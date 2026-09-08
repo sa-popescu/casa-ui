@@ -1,3 +1,4 @@
+import type { TranslationKey } from '../i18n/translations';
 import type { MockEntityState } from '../types/ha';
 
 export const ALARM_FEATURE_ARM_HOME = 1;
@@ -38,42 +39,33 @@ export function normalizeAlarmState(value: unknown): string {
   return raw;
 }
 
-export function getAlarmStateLabel(state: string): string {
-  const normalized = normalizeAlarmState(state);
-  if (normalized === 'disarmed') {
-    return 'Disinserito';
-  }
-  if (normalized === 'armed_home') {
-    return 'Inserito Casa';
-  }
-  if (normalized === 'armed_away') {
-    return 'Inserito Fuori';
-  }
-  if (normalized === 'armed_night') {
-    return 'Inserito Notte';
-  }
-  if (normalized === 'armed_vacation') {
-    return 'Inserito Vacanza';
-  }
-  if (normalized === 'armed_custom_bypass') {
-    return 'Inserito Bypass';
-  }
-  if (normalized === 'pending') {
-    return 'In attesa';
-  }
-  if (normalized === 'arming') {
-    return 'Inserimento';
-  }
-  if (normalized === 'disarming') {
-    return 'Disinserimento';
-  }
-  if (normalized === 'triggered') {
-    return 'Allarme';
-  }
-  if (normalized === 'unavailable') {
-    return 'Non disponibile';
-  }
-  return 'Sconosciuto';
+/**
+ * Translation key for each alarm state. Callers resolve it with `t()`, so the
+ * label follows the active language instead of the Italian this used to return.
+ */
+const ALARM_STATE_LABEL_KEYS: Record<string, TranslationKey> = {
+  disarmed: 'alarm.state.disarmed',
+  armed_home: 'alarm.state.armedHome',
+  armed_away: 'alarm.state.armedAway',
+  armed_night: 'alarm.state.armedNight',
+  armed_vacation: 'alarm.state.armedVacation',
+  armed_custom_bypass: 'alarm.state.armedCustomBypass',
+  pending: 'alarm.state.pending',
+  arming: 'alarm.state.arming',
+  disarming: 'alarm.state.disarming',
+  triggered: 'alarm.state.triggered',
+  unavailable: 'alarm.state.unavailable',
+};
+
+export function getAlarmStateLabelKey(state: string): TranslationKey {
+  return ALARM_STATE_LABEL_KEYS[normalizeAlarmState(state)] ?? 'alarm.state.unknown';
+}
+
+export function getAlarmStateLabel(
+  state: string,
+  t: (key: TranslationKey) => string,
+): string {
+  return t(getAlarmStateLabelKey(state));
 }
 
 /**

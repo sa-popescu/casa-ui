@@ -309,7 +309,7 @@ import {
 } from '../../services/widgetSecrets';
 import {
   type AlarmServiceName,
-  getAlarmStateLabel,
+  getAlarmStateLabelKey,
   isAlarmArmedState,
   normalizeAlarmState,
   resolveAlarmNextState,
@@ -4489,7 +4489,7 @@ export function MainBoard() {
       return {
         name: 'Allarme',
         state: 'disarmed',
-        status: getAlarmStateLabel('disarmed'),
+        status: t('alarm.state.disarmed'),
         codeArmRequired: false,
         unlockCode: undefined as string | undefined,
         localExtraCode: undefined as string | undefined,
@@ -4535,7 +4535,7 @@ export function MainBoard() {
         toTrimmedString(rawAttributes?.friendly_name) ||
         t('alarm.fallback'),
       state: resolvedState,
-      status: getAlarmStateLabel(resolvedState),
+      status: t(getAlarmStateLabelKey(resolvedState)),
       codeArmRequired,
       unlockCode: activeWidgetSecrets.values.alarmUnlockCode?.trim() || undefined,
       localExtraCode: activeWidgetSecrets.values.alarmLocalExtraCode?.trim() || undefined,
@@ -7828,7 +7828,7 @@ export function MainBoard() {
       const manualCode = manualCodeSubmission.ok ? manualCodeSubmission.haCode : undefined;
       let didRun: boolean | void;
       if (useBiometric) {
-        const verified = await authorizeAlarmDeviceAuth(getAlarmStateLabel(quickAction.state));
+        const verified = await authorizeAlarmDeviceAuth(t(getAlarmStateLabelKey(quickAction.state)));
         if (!verified) {
           return false;
         }

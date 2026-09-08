@@ -2,6 +2,8 @@ import type { AppLocale } from "./I18nProvider";
 
 const copy = {
   en: {
+    "Invia solo quando rilasci lo slider":
+      "Send only when you release the slider",
     "Meteo nella card": "Weather in the card",
     "Mostra il widget meteo dentro la card saluto.": "Show the weather widget inside the greeting card.",
     "Mostra il meteo nella card saluto": "Show weather in the greeting card",
@@ -176,6 +178,8 @@ const copy = {
     "Entita da associare": "Entity to link",
   },
   fr: {
+    "Invia solo quando rilasci lo slider":
+      "Envoyer seulement au relâchement du curseur",
     "Meteo nella card": "Météo dans la carte",
     "Mostra il widget meteo dentro la card saluto.": "Afficher le widget météo dans la carte d’accueil.",
     "Mostra il meteo nella card saluto": "Afficher la météo dans la carte d’accueil",
@@ -354,6 +358,8 @@ const copy = {
     "Entita da associare": "Entité à associer",
   },
   ro: {
+    "Invia solo quando rilasci lo slider":
+      "Trimite doar când eliberați cursorul",
     "Meteo nella card": "Vremea în card",
     "Mostra il widget meteo dentro la card saluto.": "Afișează widgetul de vreme în cardul de salut.",
     "Mostra il meteo nella card saluto": "Afișează vremea în cardul de salut",

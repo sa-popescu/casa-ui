@@ -40,9 +40,20 @@ function isCodeIdentifier(value) {
   return /^[\w.\-/@:#]+$/.test(value) || /^[\d\s.,:%-]+$/.test(value);
 }
 
+/**
+ * Strips arguments that are already going through a translator, so a lookup key
+ * is not mistaken for untranslated copy. `bt('…')` in the builder sidebar takes
+ * the Italian source string as its key and resolves it through
+ * src/i18n/builderDetailCopy.ts; scripts/check-builder-detail-copy.mjs is what
+ * verifies those.
+ */
+function stripTranslatedArguments(line) {
+  return line.replace(/\b(?:t|bt|rt|translate|translateBuilderDetail)\(\s*(['"])(?:(?!\1)[^\\]|\\.)*\1/g, '');
+}
+
 function scanLine(filePath, line, lineNumber) {
   // Match single-quoted, double-quoted and backtick literals of a useful length.
-  const literals = line.match(/'[^'\n]{4,160}'|"[^"\n]{4,160}"|`[^`\n]{4,160}`/g) ?? [];
+  const literals = stripTranslatedArguments(line).match(/'[^'\n]{4,160}'|"[^"\n]{4,160}"|`[^`\n]{4,160}`/g) ?? [];
   for (const literal of literals) {
     const body = literal.slice(1, -1);
     if (isCodeIdentifier(body)) continue;

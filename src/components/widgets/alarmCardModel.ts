@@ -7,11 +7,12 @@ import {
   ALARM_FEATURE_ARM_NIGHT,
   ALARM_FEATURE_ARM_VACATION,
   alarmSupportsFeature,
-  getAlarmStateLabel,
+  getAlarmStateLabelKey,
   normalizeAlarmState,
   resolveAlarmSupportedFeatures,
   toTrimmedString,
 } from '../../utils/alarmUtils';
+import type { TranslationKey } from '../../i18n/translations';
 import { getWidgetSecrets } from '../../services/widgetSecrets';
 
 export type AlarmArmMode = 'home' | 'away' | 'night' | 'vacation' | 'custom_bypass';
@@ -28,7 +29,7 @@ export type AlarmModeOption = {
 export type AlarmCardModel = {
   title: string;
   state: string;
-  stateLabel: string;
+  stateLabelKey: TranslationKey;
   tone: AlarmCardTone;
   isTriggered: boolean;
   isTransitioning: boolean;
@@ -94,7 +95,7 @@ export function buildAlarmCardModel(widget: Widget, liveEntity?: MockEntityState
   return {
     title: widget.title,
     state,
-    stateLabel: isTriggered ? 'Allarme' : getAlarmStateLabel(state),
+    stateLabelKey: isTriggered ? 'alarm.state.triggered' : getAlarmStateLabelKey(state),
     tone: resolveAlarmTone(state),
     isTriggered,
     isTransitioning,

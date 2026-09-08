@@ -4271,7 +4271,7 @@ export function RightSidebarManager({
                                       ),
                                     }))
                                   }
-                                  label="Invia solo quando rilasci lo slider"
+                                  label={bt('Invia solo quando rilasci lo slider')}
                                 />
                               </div>
                             </label>
