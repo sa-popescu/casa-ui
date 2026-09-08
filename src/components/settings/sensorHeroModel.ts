@@ -1,3 +1,7 @@
+import type { TranslationKey } from '../../i18n/translations';
+
+/** Resolves a catalog key. Passed in, because a module-scope helper cannot use a hook. */
+export type Translate = (key: TranslationKey) => string;
 export type SensorHeroStatusTone = 'good' | 'warning' | 'critical' | 'neutral';
 
 export type SensorHeroPresentation = {
@@ -73,7 +77,7 @@ function resolveAdaptiveRange(value: number, history: number[]): NumericRange {
   return { min: 0, max: 100 };
 }
 
-function resolveProgress(value: number | undefined, deviceClass: string, unit: string, history: number[]) {
+function resolveProgress(value: number | undefined, deviceClass: string, unit: string, history: number[], t: Translate) {
   if (value === undefined || !Number.isFinite(value)) return 0;
   const range = resolveKnownRange(deviceClass, unit) ?? resolveAdaptiveRange(value, history);
   const span = range.max - range.min;
@@ -81,11 +85,11 @@ function resolveProgress(value: number | undefined, deviceClass: string, unit: s
   return clamp((value - range.min) / span, 0, 1);
 }
 
-function resolveConfiguredStatus(status: string | undefined, value: number | undefined) {
+function resolveConfiguredStatus(status: string | undefined, value: number | undefined, t: Translate) {
   const label = status?.trim();
   if (!label) return undefined;
   const normalized = normalize(label);
-  if (['on', 'off', 'unknown', 'unavailable', 'sconosciuto', 'non disponibile'].includes(normalized)) {
+  if (['on', 'off', 'unknown', 'unavailable', t('platform.irrigation.unknownDomain'), 'non disponibile'].includes(normalized)) {
     return undefined;
   }
   const numericStatus = Number.parseFloat(normalized.replace(',', '.'));
@@ -95,70 +99,75 @@ function resolveConfiguredStatus(status: string | undefined, value: number | und
   return { label, tone: 'neutral' as const };
 }
 
-function resolveQualitativeStatus(value: number | undefined, deviceClass: string, unit: string) {
+function resolveQualitativeStatus(value: number | undefined, deviceClass: string, unit: string, t: Translate) {
   if (value === undefined || !Number.isFinite(value)) return undefined;
 
   if (deviceClass === 'humidity') {
-    if (value < 30) return { label: 'Molto bassa', tone: 'critical' as const };
-    if (value < 40) return { label: 'Bassa', tone: 'warning' as const };
-    if (value <= 60) return { label: 'Ottimale', tone: 'good' as const };
-    if (value <= 70) return { label: 'Elevata', tone: 'warning' as const };
-    return { label: 'Molto elevata', tone: 'critical' as const };
+    if (value < 30) return { label: t('platform.sensor.veryLow'), tone: 'critical' as const };
+    if (value < 40) return { label: t('platform.sensor.low'), tone: 'warning' as const };
+    if (value <= 60) return { label: t('platform.sensor.optimal'), tone: 'good' as const };
+    if (value <= 70) return { label: t('platform.sensor.high'), tone: 'warning' as const };
+    return { label: t('platform.sensor.veryHigh'), tone: 'critical' as const };
   }
   if (deviceClass === 'moisture') {
-    if (value < 30) return { label: 'Bassa', tone: 'warning' as const };
-    if (value <= 70) return { label: 'Ottimale', tone: 'good' as const };
-    return { label: 'Elevata', tone: 'warning' as const };
+    if (value < 30) return { label: t('platform.sensor.low'), tone: 'warning' as const };
+    if (value <= 70) return { label: t('platform.sensor.optimal'), tone: 'good' as const };
+    return { label: t('platform.sensor.high'), tone: 'warning' as const };
   }
   if (deviceClass === 'aqi') {
-    if (value <= 50) return { label: 'Buona', tone: 'good' as const };
-    if (value <= 100) return { label: 'Discreta', tone: 'neutral' as const };
-    if (value <= 150) return { label: 'Scadente', tone: 'warning' as const };
-    return { label: 'Critica', tone: 'critical' as const };
+    if (value <= 50) return { label: t('platform.sensor.good'), tone: 'good' as const };
+    if (value <= 100) return { label: t('platform.sensor.fair'), tone: 'neutral' as const };
+    if (value <= 150) return { label: t('platform.sensor.poor'), tone: 'warning' as const };
+    return { label: t('platform.sensor.critical'), tone: 'critical' as const };
   }
   if (deviceClass === 'carbon_dioxide') {
-    if (value <= 800) return { label: 'Ottimale', tone: 'good' as const };
-    if (value <= 1200) return { label: 'Moderata', tone: 'neutral' as const };
-    if (value <= 2000) return { label: 'Elevata', tone: 'warning' as const };
-    return { label: 'Critica', tone: 'critical' as const };
+    if (value <= 800) return { label: t('platform.sensor.optimal'), tone: 'good' as const };
+    if (value <= 1200) return { label: t('platform.sensor.moderate'), tone: 'neutral' as const };
+    if (value <= 2000) return { label: t('platform.sensor.high'), tone: 'warning' as const };
+    return { label: t('platform.sensor.critical'), tone: 'critical' as const };
   }
   if (deviceClass === 'pm25') {
-    if (value <= 15) return { label: 'Buona', tone: 'good' as const };
-    if (value <= 35) return { label: 'Moderata', tone: 'neutral' as const };
-    if (value <= 55) return { label: 'Elevata', tone: 'warning' as const };
-    return { label: 'Critica', tone: 'critical' as const };
+    if (value <= 15) return { label: t('platform.sensor.good'), tone: 'good' as const };
+    if (value <= 35) return { label: t('platform.sensor.moderate'), tone: 'neutral' as const };
+    if (value <= 55) return { label: t('platform.sensor.high'), tone: 'warning' as const };
+    return { label: t('platform.sensor.critical'), tone: 'critical' as const };
   }
   if (deviceClass === 'pm10') {
-    if (value <= 45) return { label: 'Buona', tone: 'good' as const };
-    if (value <= 90) return { label: 'Moderata', tone: 'neutral' as const };
-    if (value <= 180) return { label: 'Elevata', tone: 'warning' as const };
-    return { label: 'Critica', tone: 'critical' as const };
+    if (value <= 45) return { label: t('platform.sensor.good'), tone: 'good' as const };
+    if (value <= 90) return { label: t('platform.sensor.moderate'), tone: 'neutral' as const };
+    if (value <= 180) return { label: t('platform.sensor.high'), tone: 'warning' as const };
+    return { label: t('platform.sensor.critical'), tone: 'critical' as const };
   }
   if (deviceClass === 'temperature') {
     const celsiusValue = unit.includes('f') ? ((value - 32) * 5) / 9 : value;
-    if (celsiusValue < 10) return { label: 'Molto bassa', tone: 'critical' as const };
-    if (celsiusValue < 18) return { label: 'Bassa', tone: 'warning' as const };
-    if (celsiusValue <= 26) return { label: 'Ottimale', tone: 'good' as const };
-    if (celsiusValue <= 30) return { label: 'Elevata', tone: 'warning' as const };
-    return { label: 'Molto elevata', tone: 'critical' as const };
+    if (celsiusValue < 10) return { label: t('platform.sensor.veryLow'), tone: 'critical' as const };
+    if (celsiusValue < 18) return { label: t('platform.sensor.low'), tone: 'warning' as const };
+    if (celsiusValue <= 26) return { label: t('platform.sensor.optimal'), tone: 'good' as const };
+    if (celsiusValue <= 30) return { label: t('platform.sensor.high'), tone: 'warning' as const };
+    return { label: t('platform.sensor.veryHigh'), tone: 'critical' as const };
   }
   if (deviceClass === 'battery' || (unit === '%' && deviceClass.includes('battery'))) {
-    if (value <= 20) return { label: 'Critica', tone: 'critical' as const };
-    if (value <= 40) return { label: 'Bassa', tone: 'warning' as const };
-    return { label: 'Buona', tone: 'good' as const };
+    if (value <= 20) return { label: t('platform.sensor.critical'), tone: 'critical' as const };
+    if (value <= 40) return { label: t('platform.sensor.low'), tone: 'warning' as const };
+    return { label: t('platform.sensor.good'), tone: 'good' as const };
   }
   return undefined;
 }
 
-function formatTrendPercentage(value: number) {
+function formatTrendPercentage(value: number, locale: string) {
   const precision = value < 10 ? 1 : 0;
-  return new Intl.NumberFormat('it-IT', {
+  return new Intl.NumberFormat(locale, {
     minimumFractionDigits: precision,
     maximumFractionDigits: precision,
   }).format(value);
 }
 
-function resolveTrend(value: number | undefined, history: number[]) {
+function resolveTrend(
+  value: number | undefined,
+  history: number[],
+  t: Translate,
+  locale: string,
+) {
   const values = history.filter(Number.isFinite);
   if (value === undefined || !Number.isFinite(value) || values.length === 0) return undefined;
 
@@ -172,31 +181,38 @@ function resolveTrend(value: number | undefined, history: number[]) {
     ? (Math.abs(delta) / Math.abs(previousValue)) * 100
     : undefined;
   if (Math.abs(delta) < 0.0001 || (relativeDelta !== undefined && relativeDelta < 0.05)) {
-    return { direction: 'stable' as const, label: '→ Stabile nell’ultima ora' };
+    return { direction: 'stable' as const, label: t('platform.sensor.trendStable') };
   }
 
   const direction = delta > 0 ? 'up' as const : 'down' as const;
   const arrow = direction === 'up' ? '↑' : '↓';
-  const deltaLabel = relativeDelta === undefined ? 'variazione' : `${formatTrendPercentage(relativeDelta)}%`;
-  return { direction, label: `${arrow} ${deltaLabel} nell’ultima ora` };
+  const deltaLabel =
+    relativeDelta === undefined
+      ? t('platform.sensor.trendVariation')
+      : `${formatTrendPercentage(relativeDelta, locale)}%`;
+  return { direction, label: `${arrow} ${deltaLabel} ${t('platform.sensor.inTheLastHour')}` };
 }
 
-export function buildSensorHeroPresentation({
-  value,
-  unit,
-  deviceClass,
-  history = [],
-  status,
-}: SensorHeroPresentationInput): SensorHeroPresentation {
+export function buildSensorHeroPresentation(
+  {
+    value,
+    unit,
+    deviceClass,
+    history = [],
+    status,
+  }: SensorHeroPresentationInput,
+  t: Translate,
+  locale: string,
+): SensorHeroPresentation {
   const normalizedDeviceClass = normalize(deviceClass);
   const normalizedUnit = normalize(unit).replace(/°/g, '');
   const finiteHistory = history.filter(Number.isFinite);
 
   return {
-    progress: resolveProgress(value, normalizedDeviceClass, normalizedUnit, finiteHistory),
+    progress: resolveProgress(value, normalizedDeviceClass, normalizedUnit, finiteHistory, t),
     status:
-      resolveConfiguredStatus(status, value) ??
-      resolveQualitativeStatus(value, normalizedDeviceClass, normalizedUnit),
-    trend: resolveTrend(value, finiteHistory),
+      resolveConfiguredStatus(status, value, t) ??
+      resolveQualitativeStatus(value, normalizedDeviceClass, normalizedUnit, t),
+    trend: resolveTrend(value, finiteHistory, t, locale),
   };
 }

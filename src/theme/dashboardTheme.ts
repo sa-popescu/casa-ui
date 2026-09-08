@@ -1,12 +1,38 @@
 export type DashboardAppearance = 'dark' | 'light';
 export type DashboardAppearanceMode = DashboardAppearance | 'auto';
 
+/**
+ * Background presets. `label` is a product name where one exists, otherwise
+ * `labelKey` names the catalog entry; `descriptionKey` always does. The page
+ * that renders these resolves the keys, because a module constant cannot
+ * translate itself.
+ */
 export const DASHBOARD_BACKGROUND_PRESETS = [
-  { id: 'neutral', label: 'Neutro', description: 'Segue automaticamente Chiaro e Scuro' },
-  { id: 'home-hub', label: 'Home Hub', description: 'Glow oro su base premium' },
-  { id: 'ocean-mist', label: 'Ocean Mist', description: 'Freddo azzurro con riflessi' },
-  { id: 'sunset-amber', label: 'Sunset Amber', description: 'Caldo tramonto morbido' },
-  { id: 'forest-glass', label: 'Forest Glass', description: 'Toni naturali e profondi' },
+  {
+    id: 'neutral',
+    labelKey: 'platform.background.neutral.label',
+    descriptionKey: 'platform.background.neutral.description',
+  },
+  {
+    id: 'home-hub',
+    labelKey: 'platform.background.homeHub.label',
+    descriptionKey: 'platform.background.homeHub.description',
+  },
+  {
+    id: 'ocean-mist',
+    labelKey: 'platform.background.oceanMist.label',
+    descriptionKey: 'platform.background.oceanMist.description',
+  },
+  {
+    id: 'sunset-amber',
+    labelKey: 'platform.background.sunsetAmber.label',
+    descriptionKey: 'platform.background.sunsetAmber.description',
+  },
+  {
+    id: 'forest-glass',
+    labelKey: 'platform.background.forestGlass.label',
+    descriptionKey: 'platform.background.forestGlass.description',
+  },
 ] as const;
 
 export type DashboardBackgroundPreset = (typeof DASHBOARD_BACKGROUND_PRESETS)[number]['id'];

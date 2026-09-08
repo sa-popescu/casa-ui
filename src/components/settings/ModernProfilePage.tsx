@@ -625,7 +625,10 @@ export function ModernProfilePage({
                 icon={Sparkles}
                 title={t('profile.themes.title')}
                 subtitle={t('profile.themes.subtitle')}
-                value={DASHBOARD_BACKGROUND_PRESETS.find((preset) => preset.id === background)?.label}
+                value={(() => {
+                  const preset = DASHBOARD_BACKGROUND_PRESETS.find((entry) => entry.id === background);
+                  return preset ? t(preset.labelKey) : undefined;
+                })()}
                 onClick={() => openView('themes')}
               />
             </ProfileGroup>
@@ -781,10 +784,10 @@ export function ModernProfilePage({
                     </span>
                     <span className="min-w-0 flex-1">
                       <span className="block text-sm font-semibold text-[color:var(--ui-text-primary)]">
-                        {preset.label}
+                        {t(preset.labelKey)}
                       </span>
                       <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-                        {preset.description}
+                        {t(preset.descriptionKey)}
                       </span>
                     </span>
                     {selected ? (

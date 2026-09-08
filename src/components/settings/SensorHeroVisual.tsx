@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../../i18n/I18nProvider';
 import type { SensorVisualGroup } from '../../utils/sensorPresentation';
 import {
   buildSensorHeroPresentation,
@@ -552,13 +553,12 @@ export function SensorHeroVisual({
   history,
   status,
 }: SensorHeroVisualProps) {
-  const presentation = buildSensorHeroPresentation({
-    value: numericValue,
-    unit,
-    deviceClass,
-    history,
-    status,
-  });
+  const { t, locale } = useI18n();
+  const presentation = buildSensorHeroPresentation(
+    { value: numericValue, unit, deviceClass, history, status },
+    t,
+    locale,
+  );
   const visualProps = { value, unit, presentation };
 
   if (group === 'environment') {
