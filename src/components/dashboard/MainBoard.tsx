@@ -10216,8 +10216,8 @@ export function MainBoard() {
                 compactEditMode={isEditMode && isCompactViewport}
                 selectedCardId={selectedConsumptionCardId}
                 data={consumptionData}
-                config={consumptionConfig}
                 onDetailViewChange={setIsConsumptionDetailView}
+                onOpenConfiguration={canToggleEditMode && !isEditMode ? requestToggleEditMode : undefined}
                 onSelectCard={(cardId) => {
                   if (!isEditMode) {
                     return;

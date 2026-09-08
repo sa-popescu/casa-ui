@@ -1,37 +1,28 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Flame } from 'lucide-react';
-import { ChartCard, DetailScaffold, IntervalKey, MONTH_LABEL_KEYS, PremiumTooltip } from './shared';
+import { EMPTY_CONSUMPTION_DATA, type ConsumptionDashboardData } from '../../hooks/useConsumptionConfig';
+import { ChartCard, ChartEmptyState, DetailScaffold, IntervalKey } from './shared';
 import { NO_ORBITAL_DEVICES, OrbitalDevices } from './orbitalDevices';
 import { useI18n } from '../../i18n/I18nProvider';
-
-type Translate = ReturnType<typeof useI18n>['t'];
-
-const GAS_MONTH_VALUES = [5.2, 4.8, 4.2, 3.1, 2.3, 1.5, 1.2, 1.1, 1.9, 3.4, 4.7, 5.4];
-
-function buildGasMonthData(t: Translate) {
-  return GAS_MONTH_VALUES.map((consumo, index) => ({
-    label: t(MONTH_LABEL_KEYS[index]),
-    consumo,
-  }));
-}
 
 export function GasDetail({
   title,
   interval: _interval,
   onIntervalChange: _onIntervalChange,
   onBack,
+  dashboardData,
 }: {
   title: string;
   interval: IntervalKey;
   onIntervalChange: (value: IntervalKey) => void;
   onBack: () => void;
+  dashboardData?: ConsumptionDashboardData;
 }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   // No Home Assistant gas devices are wired to the orbital ring yet.
   const gasDevices = NO_ORBITAL_DEVICES;
-  const gasMonthData = React.useMemo(() => buildGasMonthData(t), [t]);
+  const gasTodayCubicMeters = (dashboardData ?? EMPTY_CONSUMPTION_DATA).gasTodayCubicMeters;
 
   const left = (
     <div className="relative h-full w-full overflow-hidden rounded-[1.5rem] bg-[#160e0a] bg-[radial-gradient(circle_at_center,rgba(251,146,60,0.2)_0%,#160e0a_74%)]">
@@ -64,33 +55,26 @@ export function GasDetail({
   );
 
   const right = (
-    <ChartCard title={t('consumption.gas.chart.monthly')}>
-      <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={gasMonthData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-          <defs>
-            <filter id="gasLineGlow" x="-40%" y="-40%" width="180%" height="180%">
-              <feGaussianBlur stdDeviation="3" result="blur" />
-              <feMerge>
-                <feMergeNode in="blur" />
-                <feMergeNode in="SourceGraphic" />
-              </feMerge>
-            </filter>
-          </defs>
-          <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'var(--ui-text-tertiary)', fontSize: 11 }} />
-          <YAxis axisLine={false} tickLine={false} tick={false} width={0} />
-          <Tooltip content={<PremiumTooltip suffix=" Sm3" />} />
-          <Line
-            type="monotone"
-            dataKey="consumo"
-            name={t('consumption.series.consumption')}
-            stroke="rgba(251,146,60,0.98)"
-            strokeWidth={4}
-            dot={false}
-            filter="url(#gasLineGlow)"
-          />
-        </LineChart>
-      </ResponsiveContainer>
-    </ChartCard>
+    <>
+      <ChartCard title={t('consumption.gas.chart.monthly')}>
+        <ChartEmptyState />
+      </ChartCard>
+
+      <ChartCard title={t('consumption.gas.chart.today')}>
+        {gasTodayCubicMeters === null ? (
+          <ChartEmptyState messageKey="consumption.chart.noReadings" />
+        ) : (
+          <div className="flex h-full flex-col items-center justify-center">
+            <p className="text-4xl font-semibold tracking-tight text-[color:var(--ui-text-primary)]">
+              {`${formatNumber(gasTodayCubicMeters, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} m³`}
+            </p>
+            <p className="mt-2 text-xs uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">
+              {t('consumption.card.gas.today')}
+            </p>
+          </div>
+        )}
+      </ChartCard>
+    </>
   );
 
   return <DetailScaffold title={title} onBack={onBack} left={left} right={right} />;

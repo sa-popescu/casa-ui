@@ -1,12 +1,15 @@
 import React from 'react';
-import { BarChart3, Bolt, Droplets, Flame, FlaskConical, Gauge, Leaf, MoreHorizontal, Radio } from 'lucide-react';
+import { BarChart3, Bolt, Droplets, Flame, Gauge, Leaf, MoreHorizontal, Plug, Sun } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
 import { GuidedSetupOverlay, type GuidedSetupStep } from '../components/settings/GuidedSetupOverlay';
-import type {
-  ConsumptionCardId,
-  ConsumptionDashboardData,
-  ConsumptionEntityConfig,
+import {
+  EMPTY_CONSUMPTION_DATA,
+  deriveSelfSufficiencyPct,
+  deriveSolarMixPct,
+  hasAnyConsumptionReading,
+  type ConsumptionCardId,
+  type ConsumptionDashboardData,
 } from '../hooks/useConsumptionConfig';
 import { AcquaDetail } from './consumi/AcquaDetail';
 import { EnergiaDetail } from './consumi/EnergiaDetail';
@@ -25,12 +28,13 @@ type Props = {
   suppressBrowserNavigation?: boolean;
   navigationRoute?: string;
   data?: ConsumptionDashboardData;
-  config?: ConsumptionEntityConfig;
   isEditMode?: boolean;
   compactEditMode?: boolean;
   selectedCardId?: ConsumptionCardId | null;
   onSelectCard?: (cardId: ConsumptionCardId) => void;
   onDetailViewChange?: (isDetailView: boolean) => void;
+  /** Opens the consumption entity editor. Absent when the viewer cannot edit. */
+  onOpenConfiguration?: () => void;
 };
 
 type ActiveView = 'overview' | ConsumptionCardId;
@@ -44,6 +48,7 @@ type UtilityCardDefinition = {
   id: ConsumptionCardId;
   title: string;
   metrics: UtilityMetric[];
+  emptyLabel: string;
   icon: React.ReactNode;
   glowClassName: string;
   accentClassName: string;
@@ -56,86 +61,54 @@ type GlobalMetricDefinition = {
   icon: React.ReactNode;
 };
 
-type SmartInsightStatus = 'critical' | 'warning' | 'success' | 'info';
+type SmartInsightStatus = 'setup' | 'live';
 
 type SmartInsight = {
   text: string;
   status: SmartInsightStatus;
 };
 
-type SmartInsightEnergyState = {
-  currentPowerKw: number;
-  autosufficiencyPct: number;
-};
-
-type SmartInsightWaterState = {
-  currentLiters: number;
-  goalLiters: number;
-  flowLitersPerMin: number;
-};
-
-type SmartInsightGasState = {
-  todayCubicMeters: number;
-  thermalPowerKw: number;
-  utilizationPct: number;
-};
-
 const SMART_INSIGHT_VISUALS: Record<SmartInsightStatus, { accent: string; labelKey: TranslationKey; dotClassName: string }> = {
-  critical: {
-    accent: '#FF3B30',
-    labelKey: 'consumption.insight.status.critical',
-    dotClassName: 'bg-[#FF3B30] glow-active-red animate-pulse [animation-duration:1.25s]',
-  },
-  warning: {
-    accent: '#FF9F0A',
-    labelKey: 'consumption.insight.status.warning',
-    dotClassName: 'bg-[#FF9F0A] glow-active-orange shadow-[0_0_20px_rgba(255,159,10,0.38)]',
-  },
-  success: {
-    accent: '#32D74B',
-    labelKey: 'consumption.insight.status.success',
-    dotClassName: 'bg-[#32D74B] glow-active-green',
-  },
-  info: {
+  setup: {
     accent: '#64D2FF',
-    labelKey: 'consumption.insight.status.info',
+    labelKey: 'consumption.insight.status.setup',
     dotClassName: 'bg-[#64D2FF] glow-active-blue',
   },
+  live: {
+    accent: '#32D74B',
+    labelKey: 'consumption.insight.status.live',
+    dotClassName: 'bg-[#32D74B] glow-active-green',
+  },
 };
 
+/**
+ * The banner only ever restates what the sensors report. Without readings it
+ * says so and points at the setup, and it never raises an alarm: no threshold
+ * here could know the supply contract, the tariff or the household baseline.
+ */
 function resolveSmartInsight(
   t: Translate,
-  energyState: SmartInsightEnergyState,
-  waterState: SmartInsightWaterState,
-  gasState: SmartInsightGasState,
+  formatNumber: NumberFormatter,
+  hasAnyReading: boolean,
+  solarMixPct: number | null,
 ): SmartInsight {
-  if (energyState.currentPowerKw > 5) {
+  if (!hasAnyReading) {
     return {
-      text: t('consumption.insight.gridCritical'),
-      status: 'critical',
+      text: t('consumption.insight.noData'),
+      status: 'setup',
     };
   }
 
-  if (energyState.autosufficiencyPct >= 100 && energyState.currentPowerKw <= 2.5) {
+  if (solarMixPct !== null) {
     return {
-      text: t('consumption.insight.solarSurplus'),
-      status: 'warning',
-    };
-  }
-
-  const hasSustainedWaterFlow =
-    waterState.flowLitersPerMin >= 18 &&
-    waterState.currentLiters >= waterState.goalLiters * 0.75;
-  if (hasSustainedWaterFlow) {
-    return {
-      text: t('consumption.insight.waterFlow'),
-      status: 'info',
+      text: t('consumption.insight.solarCoverage', { value: formatNumber(solarMixPct) }),
+      status: 'live',
     };
   }
 
   return {
-    text: t('consumption.insight.balancePositive'),
-    status: 'success',
+    text: t('consumption.insight.liveReadings'),
+    status: 'live',
   };
 }
 
@@ -219,22 +192,6 @@ const DEFAULT_CARD_ROUTES: Record<ConsumptionCardId, string> = {
   water: '/consumi/acqua',
   gas: '/consumi/gas',
   trend: '/consumi/report',
-};
-
-const DEFAULT_DATA: ConsumptionDashboardData = {
-  solarPowerKw: 5.0,
-  gridPowerKw: 2.5,
-  homePowerKw: 2.5,
-  batterySocPct: 60,
-  batteryPowerKw: 0.5,
-  evSocPct: 45,
-  evPowerKw: 0,
-  solarMixPct: 70,
-  waterCurrentLiters: 240,
-  waterGoalLiters: 400,
-  waterRainRecoveryLitersPerMin: 4.2,
-  gasTodayCubicMeters: 1.2,
-  weeklyTrendPoints: [46, 54, 48, 66, 60, 72, 68],
 };
 
 const FALLBACK_SEGMENT_CARD: Record<string, ConsumptionCardId> = {
@@ -398,6 +355,9 @@ function resolveActiveViewFromLocation(
   return 'overview';
 }
 
+/** Shown wherever a reading is missing, so an empty slot stays visibly empty. */
+const EMPTY_VALUE = '—';
+
 function formatDecimal(formatNumber: NumberFormatter, value: number, digits = 1) {
   return formatNumber(value, {
     minimumFractionDigits: digits,
@@ -405,11 +365,24 @@ function formatDecimal(formatNumber: NumberFormatter, value: number, digits = 1)
   });
 }
 
-function formatCurrency(formatNumber: NumberFormatter, value: number) {
-  return formatNumber(value, {
-    minimumFractionDigits: 2,
-    maximumFractionDigits: 2,
-  });
+/** Formats a measurement, or returns the empty marker when there is none. */
+function formatMeasurement(
+  formatNumber: NumberFormatter,
+  value: number | null,
+  unit: string,
+  digits = 1,
+) {
+  if (value === null) {
+    return EMPTY_VALUE;
+  }
+  return `${formatDecimal(formatNumber, value, digits)} ${unit}`;
+}
+
+function formatPercent(formatNumber: NumberFormatter, value: number | null) {
+  if (value === null) {
+    return EMPTY_VALUE;
+  }
+  return `${formatDecimal(formatNumber, value)}%`;
 }
 
 function GlobalMetric({ value, label, icon }: GlobalMetricDefinition) {
@@ -431,6 +404,7 @@ function GlobalMetric({ value, label, icon }: GlobalMetricDefinition) {
 function UtilityCard({
   title,
   metrics,
+  emptyLabel,
   icon,
   glowClassName,
   accentClassName,
@@ -441,6 +415,7 @@ function UtilityCard({
 }: {
   title: string;
   metrics: UtilityMetric[];
+  emptyLabel?: string;
   icon: React.ReactNode;
   glowClassName: string;
   accentClassName: string;
@@ -477,12 +452,16 @@ function UtilityCard({
       <h3 className="relative z-10 truncate pr-12 text-xl font-semibold tracking-tight text-white sm:pr-0 sm:text-3xl">{title}</h3>
 
       <div className="relative z-10 space-y-2 pr-12 sm:space-y-4 sm:pr-0">
-        {metrics.map((metric) => (
-          <div key={`${title}-${metric.label}`} className="min-w-0">
-            <p className="truncate text-[1.05rem] font-bold leading-none text-white sm:text-2xl">{metric.value}</p>
-            <p className="mt-1 truncate text-[0.68rem] leading-tight text-white/50 sm:text-sm">{metric.label}</p>
-          </div>
-        ))}
+        {metrics.length > 0 ? (
+          metrics.map((metric) => (
+            <div key={`${title}-${metric.label}`} className="min-w-0">
+              <p className="truncate text-[1.05rem] font-bold leading-none text-white sm:text-2xl">{metric.value}</p>
+              <p className="mt-1 truncate text-[0.68rem] leading-tight text-white/50 sm:text-sm">{metric.label}</p>
+            </div>
+          ))
+        ) : (
+          <p className="max-w-[14rem] text-[0.68rem] leading-snug text-white/55 sm:text-sm">{emptyLabel}</p>
+        )}
       </div>
 
       <div className={cn('pointer-events-none absolute -bottom-8 -right-8 h-28 w-28 rounded-full blur-2xl sm:h-44 sm:w-44', glowClassName)} />
@@ -493,20 +472,82 @@ function UtilityCard({
   );
 }
 
+/**
+ * Shown when not a single configured entity reports a value. It replaces the
+ * metric row and the utility cards so the page never fills an unconfigured
+ * installation with numbers.
+ */
+function ConsumptionSetupPanel({ onOpenConfiguration }: { onOpenConfiguration?: () => void }) {
+  const { t } = useI18n();
+
+  const items: Array<{ key: TranslationKey; icon: React.ReactNode }> = [
+    { key: 'consumption.setup.energy', icon: <Bolt size={18} /> },
+    { key: 'consumption.setup.water', icon: <Droplets size={18} /> },
+    { key: 'consumption.setup.gas', icon: <Flame size={18} /> },
+  ];
+
+  return (
+    <section className="mt-6 w-full max-w-[1280px]">
+      <div className="dashboard-content-surface rounded-[1.35rem] p-5 shadow-[0_12px_30px_var(--ui-shadow-soft)] sm:rounded-[2rem] sm:p-7">
+        <div className="flex items-start gap-3">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+            <Plug size={20} aria-hidden="true" />
+          </span>
+          <div className="min-w-0">
+            <h2 className="text-lg font-semibold tracking-tight text-[color:var(--ui-text-primary)] sm:text-xl">
+              {t('consumption.setup.title')}
+            </h2>
+            <p className="mt-1.5 max-w-[46rem] text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">
+              {t('consumption.setup.description')}
+            </p>
+          </div>
+        </div>
+
+        <ul className="mt-5 grid gap-2.5 sm:grid-cols-3">
+          {items.map((item) => (
+            <li
+              key={item.key}
+              className="flex items-center gap-2.5 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-3 text-sm text-[color:var(--ui-text-secondary)]"
+            >
+              <span className="shrink-0 text-[color:var(--ui-text-tertiary)]" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="min-w-0">{t(item.key)}</span>
+            </li>
+          ))}
+        </ul>
+
+        {onOpenConfiguration ? (
+          <button
+            type="button"
+            onClick={onOpenConfiguration}
+            className="glass-button mt-5 rounded-xl px-4 py-2.5 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
+          >
+            {t('consumption.setup.action')}
+          </button>
+        ) : null}
+        <p className="mt-3 text-xs leading-relaxed text-[color:var(--ui-text-tertiary)]">
+          {t('consumption.setup.hint')}
+        </p>
+      </div>
+    </section>
+  );
+}
+
 export function ConsumptionDashboardPage({
   embedded,
   suppressBrowserNavigation = false,
   navigationRoute,
   data,
-  config,
   isEditMode = false,
   compactEditMode = false,
   selectedCardId = null,
   onSelectCard,
   onDetailViewChange,
+  onOpenConfiguration,
 }: Props) {
-  const { t, formatNumber, formatDate } = useI18n();
-  const dashboardData = data ?? DEFAULT_DATA;
+  const { t, formatNumber } = useI18n();
+  const dashboardData = data ?? EMPTY_CONSUMPTION_DATA;
 
   const cardTitles = React.useMemo<Record<ConsumptionCardId, string>>(
     () => ({
@@ -539,17 +580,6 @@ export function ConsumptionDashboardPage({
   }, []);
 
   const energyGuideSteps = React.useMemo(() => buildEnergyGuideSteps(t), [t]);
-
-  const todayLabel = React.useMemo(
-    () =>
-      formatDate(new Date(), {
-        weekday: 'long',
-        day: '2-digit',
-        month: 'long',
-        year: 'numeric',
-      }),
-    [formatDate],
-  );
 
   const overviewRoute = React.useMemo(() => {
     if (typeof window === 'undefined') {
@@ -672,100 +702,95 @@ export function ConsumptionDashboardPage({
     pushRoute(overviewRoute);
   }, [overviewRoute, pushRoute]);
 
-  const potenzaAttualeKw = Number(
-    (Math.max(dashboardData.solarPowerKw, dashboardData.homePowerKw) + 0.2).toFixed(1),
-  );
-  const autosufficienzaPct = clamp(Number((dashboardData.solarMixPct * 0.91 + 23.6).toFixed(1)), 0, 100);
-  const efficienzaSistemaPct = clamp(Number((90 + (dashboardData.solarMixPct / 100) * 6.8).toFixed(1)), 0, 100);
+  const { solarPowerKw, gridPowerKw, homePowerKw } = dashboardData;
 
-  const energiaTotale = Number((dashboardData.homePowerKw * 4.96).toFixed(1));
-  const energiaCosto = Number((energiaTotale * 0.174).toFixed(2));
-  const ritornoSolare = clamp(Number((dashboardData.solarMixPct * 0.267).toFixed(1)), 0, 100);
+  /**
+   * Current power is the home power sensor read as it is: the instantaneous
+   * draw of the house. No arithmetic, no adjustment.
+   */
+  const currentPowerKw = homePowerKw;
 
-  const efficienzaAcqua = clamp(
-    Number(
-      (
-        100 -
-        (dashboardData.waterCurrentLiters / Math.max(1, dashboardData.waterGoalLiters)) * 28.5
-      ).toFixed(1),
-    ),
-    0,
-    100,
-  );
-  const flussoMassimo = Math.max(1, Math.round(dashboardData.waterCurrentLiters / 16));
+  const selfSufficiencyPct = React.useMemo(() => deriveSelfSufficiencyPct(dashboardData), [dashboardData]);
+  const solarMixPct = React.useMemo(() => deriveSolarMixPct(dashboardData), [dashboardData]);
+  const hasAnyReading = React.useMemo(() => hasAnyConsumptionReading(dashboardData), [dashboardData]);
 
-  const consumoGas = Number((dashboardData.gasTodayCubicMeters * 3.5).toFixed(1));
-  const potenzaTermica = Number((consumoGas * 4.14).toFixed(1));
-  const utilizzoGas = clamp(Number((consumoGas * 8.5).toFixed(1)), 0, 100);
   const smartInsight = React.useMemo(
-    () =>
-      resolveSmartInsight(
-        t,
-        {
-          currentPowerKw: potenzaAttualeKw,
-          autosufficiencyPct: autosufficienzaPct,
-        },
-        {
-          currentLiters: dashboardData.waterCurrentLiters,
-          goalLiters: dashboardData.waterGoalLiters,
-          flowLitersPerMin: flussoMassimo,
-        },
-        {
-          todayCubicMeters: dashboardData.gasTodayCubicMeters,
-          thermalPowerKw: potenzaTermica,
-          utilizationPct: utilizzoGas,
-        },
-      ),
-    [
-      autosufficienzaPct,
-      dashboardData.gasTodayCubicMeters,
-      dashboardData.waterCurrentLiters,
-      dashboardData.waterGoalLiters,
-      flussoMassimo,
-      potenzaAttualeKw,
-      potenzaTermica,
-      t,
-      utilizzoGas,
-    ],
+    () => resolveSmartInsight(t, formatNumber, hasAnyReading, solarMixPct),
+    [formatNumber, hasAnyReading, solarMixPct, t],
   );
   const smartInsightVisual = SMART_INSIGHT_VISUALS[smartInsight.status];
 
   const globalMetrics = React.useMemo<GlobalMetricDefinition[]>(
     () => [
       {
-        value: `${formatDecimal(formatNumber, potenzaAttualeKw)} kW`,
+        value: formatMeasurement(formatNumber, currentPowerKw, 'kW'),
         label: t('consumption.metric.currentPower'),
         icon: <Bolt size={20} />,
       },
       {
-        value: `${formatDecimal(formatNumber, 50)} Hz`,
-        label: t('consumption.metric.gridFrequency'),
-        icon: <Radio size={20} />,
-      },
-      {
-        value: `${formatDecimal(formatNumber, autosufficienzaPct)}%`,
+        value: formatPercent(formatNumber, selfSufficiencyPct),
         label: t('consumption.metric.selfSufficiency'),
         icon: <Leaf size={20} />,
       },
       {
-        value: `${formatDecimal(formatNumber, efficienzaSistemaPct)}%`,
-        label: t('consumption.metric.systemEfficiency'),
-        icon: <Gauge size={20} />,
+        value: formatPercent(formatNumber, solarMixPct),
+        label: t('consumption.metric.solarMix'),
+        icon: <Sun size={20} />,
       },
     ],
-    [autosufficienzaPct, efficienzaSistemaPct, formatNumber, potenzaAttualeKw, t],
+    [currentPowerKw, formatNumber, selfSufficiencyPct, solarMixPct, t],
   );
 
-  const utilityCards = React.useMemo<UtilityCardDefinition[]>(
-    () => [
+  const utilityCards = React.useMemo<UtilityCardDefinition[]>(() => {
+    // Only readings that exist are listed; a card with nothing behind it shows
+    // its empty label instead of a placeholder row of dashes.
+    const energyMetrics: UtilityMetric[] = [];
+    if (homePowerKw !== null) {
+      energyMetrics.push({ value: formatMeasurement(formatNumber, homePowerKw, 'kW'), label: t('consumption.node.home') });
+    }
+    if (solarPowerKw !== null) {
+      energyMetrics.push({ value: formatMeasurement(formatNumber, solarPowerKw, 'kW'), label: t('consumption.source.solar') });
+    }
+    if (gridPowerKw !== null) {
+      energyMetrics.push({ value: formatMeasurement(formatNumber, gridPowerKw, 'kW'), label: t('consumption.source.grid') });
+    }
+
+    const waterMetrics: UtilityMetric[] = [];
+    if (dashboardData.waterCurrentLiters !== null) {
+      waterMetrics.push({
+        value: `${formatNumber(Math.round(dashboardData.waterCurrentLiters))} L`,
+        label: t('consumption.card.water.total'),
+      });
+    }
+    if (dashboardData.waterGoalLiters !== null) {
+      waterMetrics.push({
+        value: `${formatNumber(Math.round(dashboardData.waterGoalLiters))} L`,
+        label: t('consumption.card.water.goal'),
+      });
+    }
+    if (dashboardData.waterRainRecoveryLitersPerMin !== null) {
+      waterMetrics.push({
+        value: formatMeasurement(formatNumber, dashboardData.waterRainRecoveryLitersPerMin, 'L/m'),
+        label: t('consumption.water.source.rain'),
+      });
+    }
+
+    const gasMetrics: UtilityMetric[] =
+      dashboardData.gasTodayCubicMeters === null
+        ? []
+        : [
+            {
+              value: formatMeasurement(formatNumber, dashboardData.gasTodayCubicMeters, 'm³', 2),
+              label: t('consumption.card.gas.today'),
+            },
+          ];
+
+    return [
       {
         id: 'electricity',
         title: cardTitles.electricity,
-        metrics: [
-          { value: `${formatDecimal(formatNumber, energiaTotale)} kWh`, label: t('consumption.card.energy.total') },
-          { value: `EUR ${formatCurrency(formatNumber, energiaCosto)}`, label: t('consumption.card.energy.cost') },
-          { value: `${formatDecimal(formatNumber, ritornoSolare)}%`, label: t('consumption.card.energy.solarReturn') },
-        ],
+        metrics: energyMetrics,
+        emptyLabel: t('consumption.card.energy.empty'),
         icon: <Bolt size={48} />,
         glowClassName: 'bg-emerald-400/45',
         accentClassName: 'bg-[radial-gradient(circle_at_22%_24%,rgba(16,185,129,0.28)_0%,transparent_62%)]',
@@ -774,11 +799,8 @@ export function ConsumptionDashboardPage({
       {
         id: 'water',
         title: cardTitles.water,
-        metrics: [
-          { value: `${formatNumber(Math.round(dashboardData.waterCurrentLiters))} L`, label: t('consumption.card.water.total') },
-          { value: `${formatNumber(flussoMassimo)} L/m`, label: t('consumption.card.water.peakFlow') },
-          { value: `${formatDecimal(formatNumber, efficienzaAcqua)}%`, label: t('consumption.card.water.efficiency') },
-        ],
+        metrics: waterMetrics,
+        emptyLabel: t('consumption.card.water.empty'),
         icon: <Droplets size={48} />,
         glowClassName: 'bg-cyan-400/45',
         accentClassName: 'bg-[radial-gradient(circle_at_20%_24%,rgba(34,211,238,0.3)_0%,transparent_60%)]',
@@ -787,54 +809,47 @@ export function ConsumptionDashboardPage({
       {
         id: 'gas',
         title: cardTitles.gas,
-        metrics: [
-          { value: `${formatDecimal(formatNumber, consumoGas)} Sm3`, label: t('consumption.card.gas.active') },
-          { value: `${formatDecimal(formatNumber, potenzaTermica)} kW`, label: t('consumption.card.gas.thermalPower') },
-          { value: `${formatDecimal(formatNumber, utilizzoGas)}%`, label: t('consumption.card.gas.averageUse') },
-        ],
+        metrics: gasMetrics,
+        emptyLabel: t('consumption.card.gas.empty'),
         icon: <Flame size={48} />,
         glowClassName: 'bg-orange-400/45',
         accentClassName: 'bg-[radial-gradient(circle_at_24%_26%,rgba(251,146,60,0.3)_0%,transparent_62%)]',
         backdropStyle: CARD_BACKDROP_STYLES.gas,
       },
       {
+        // Nothing generates reports yet, so this card never carries a count.
         id: 'trend',
         title: cardTitles.trend,
-        metrics: [
-          { value: formatNumber(24), label: t('consumption.card.report.active') },
-          { value: formatNumber(147), label: t('consumption.card.report.downloads') },
-          { value: formatNumber(12), label: t('consumption.card.report.shared') },
-        ],
+        metrics: [],
+        emptyLabel: t('consumption.card.report.empty'),
         icon: <BarChart3 size={48} />,
         glowClassName: 'bg-sky-400/45',
         accentClassName: 'bg-[radial-gradient(circle_at_22%_24%,rgba(56,189,248,0.3)_0%,transparent_62%)]',
         backdropStyle: CARD_BACKDROP_STYLES.trend,
       },
-    ],
-    [
-      cardTitles.electricity,
-      cardTitles.gas,
-      cardTitles.trend,
-      cardTitles.water,
-      consumoGas,
-      dashboardData.waterCurrentLiters,
-      efficienzaAcqua,
-      energiaCosto,
-      energiaTotale,
-      flussoMassimo,
-      formatNumber,
-      potenzaTermica,
-      ritornoSolare,
-      t,
-      utilizzoGas,
-    ],
-  );
+    ];
+  }, [
+    cardTitles.electricity,
+    cardTitles.gas,
+    cardTitles.trend,
+    cardTitles.water,
+    dashboardData.gasTodayCubicMeters,
+    dashboardData.waterCurrentLiters,
+    dashboardData.waterGoalLiters,
+    dashboardData.waterRainRecoveryLitersPerMin,
+    formatNumber,
+    gridPowerKw,
+    homePowerKw,
+    solarPowerKw,
+    t,
+  ]);
 
   const progressTicks = React.useMemo(() => {
     const total = 40;
-    const activeCount = Math.round((total * clamp(dashboardData.solarMixPct, 0, 100)) / 100);
+    // No solar mix reading means no filled ticks: the bar stays empty.
+    const activeCount = solarMixPct === null ? 0 : Math.round((total * clamp(solarMixPct, 0, 100)) / 100);
     return Array.from({ length: total }, (_, index) => index < activeCount);
-  }, [dashboardData.solarMixPct]);
+  }, [solarMixPct]);
 
   const detailContent = React.useMemo(() => {
     if (activeView === 'overview') {
@@ -853,7 +868,6 @@ export function ConsumptionDashboardPage({
           onIntervalChange={onIntervalChange}
           onBack={handleBackToOverview}
           dashboardData={dashboardData}
-          config={config}
         />
       );
     }
@@ -865,7 +879,6 @@ export function ConsumptionDashboardPage({
           onIntervalChange={onIntervalChange}
           onBack={handleBackToOverview}
           dashboardData={dashboardData}
-          config={config}
         />
       );
     }
@@ -876,6 +889,7 @@ export function ConsumptionDashboardPage({
           interval={interval}
           onIntervalChange={onIntervalChange}
           onBack={handleBackToOverview}
+          dashboardData={dashboardData}
         />
       );
     }
@@ -887,7 +901,7 @@ export function ConsumptionDashboardPage({
         onBack={handleBackToOverview}
       />
     );
-  }, [activeView, cardTitles, config, dashboardData, detailIntervals, handleBackToOverview, setIntervalForCard, t]);
+  }, [activeView, cardTitles, dashboardData, detailIntervals, handleBackToOverview, setIntervalForCard, t]);
 
   return (
     <div className={cn('relative h-full w-full overflow-hidden text-[color:var(--ui-text-primary)]', embedded ? '' : 'min-h-screen')}>
@@ -900,10 +914,6 @@ export function ConsumptionDashboardPage({
                   <h1 className="dashboard-page-title">
                     {t('consumption.page.title')}
                   </h1>
-                  <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--ui-text-secondary)]">
-                    <FlaskConical size={13} />
-                    {t('consumption.betaPreview')}
-                  </span>
                 </div>
                 <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[color:var(--ui-text-tertiary)] sm:text-sm">
                   {t('consumption.page.disclaimer')}
@@ -939,46 +949,53 @@ export function ConsumptionDashboardPage({
                 </div>
               </header>
 
-              <section className="mt-4 w-full max-w-[1280px] sm:mt-7">
-                <div className="dashboard-content-surface-soft rounded-full p-1 sm:p-2">
-                  <div className="flex items-center gap-[3px] sm:gap-1.5">
-                    {progressTicks.map((isActive, index) => (
-                      <span
-                        key={`tick-${index}`}
-                        className={cn(
-                          'h-3.5 min-w-0 flex-1 rounded-full transition-colors duration-300 sm:h-7',
-                          isActive ? 'bg-[color:var(--ui-success)] shadow-[0_0_18px_color-mix(in_srgb,var(--ui-success)_46%,transparent)]' : 'bg-[color:var(--ui-fill-secondary)]',
-                        )}
-                      />
-                    ))}
-                  </div>
-                </div>
+              {hasAnyReading ? (
+                <>
+                  <section className="mt-4 w-full max-w-[1280px] sm:mt-7">
+                    <div className="dashboard-content-surface-soft rounded-full p-1 sm:p-2">
+                      <div className="flex items-center gap-[3px] sm:gap-1.5">
+                        {progressTicks.map((isActive, index) => (
+                          <span
+                            key={`tick-${index}`}
+                            className={cn(
+                              'h-3.5 min-w-0 flex-1 rounded-full transition-colors duration-300 sm:h-7',
+                              isActive ? 'bg-[color:var(--ui-success)] shadow-[0_0_18px_color-mix(in_srgb,var(--ui-success)_46%,transparent)]' : 'bg-[color:var(--ui-fill-secondary)]',
+                            )}
+                          />
+                        ))}
+                      </div>
+                    </div>
 
-                <div className="mt-4 grid grid-cols-4 gap-1 sm:mt-5 sm:gap-4">
-                  {globalMetrics.map((metric) => (
-                    <GlobalMetric key={metric.label} value={metric.value} label={metric.label} icon={metric.icon} />
-                  ))}
-                </div>
-              </section>
+                    <div className="mt-4 grid grid-cols-3 gap-1 sm:mt-5 sm:gap-4">
+                      {globalMetrics.map((metric) => (
+                        <GlobalMetric key={metric.label} value={metric.value} label={metric.label} icon={metric.icon} />
+                      ))}
+                    </div>
+                  </section>
 
-              <section className="mt-6 pt-0 lg:mt-auto lg:pt-10">
-                <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-2 xl:grid-cols-4 xl:gap-8">
-                  {utilityCards.map((card) => (
-                    <UtilityCard
-                      key={card.id}
-                      title={card.title}
-                      metrics={card.metrics}
-                      icon={card.icon}
-                      glowClassName={card.glowClassName}
-                      accentClassName={card.accentClassName}
-                      backdropStyle={card.backdropStyle}
-                      compactEditMode={compactEditMode}
-                      active={isEditMode && selectedCardId === card.id}
-                      onClick={() => handleCardClick(card.id)}
-                    />
-                  ))}
-                </div>
-              </section>
+                  <section className="mt-6 pt-0 lg:mt-auto lg:pt-10">
+                    <div className="grid grid-cols-2 gap-3 sm:gap-6 md:grid-cols-2 xl:grid-cols-4 xl:gap-8">
+                      {utilityCards.map((card) => (
+                        <UtilityCard
+                          key={card.id}
+                          title={card.title}
+                          metrics={card.metrics}
+                          emptyLabel={card.emptyLabel}
+                          icon={card.icon}
+                          glowClassName={card.glowClassName}
+                          accentClassName={card.accentClassName}
+                          backdropStyle={card.backdropStyle}
+                          compactEditMode={compactEditMode}
+                          active={isEditMode && selectedCardId === card.id}
+                          onClick={() => handleCardClick(card.id)}
+                        />
+                      ))}
+                    </div>
+                  </section>
+                </>
+              ) : (
+                <ConsumptionSetupPanel onOpenConfiguration={onOpenConfiguration} />
+              )}
             </div>
           </div>
         ) : (

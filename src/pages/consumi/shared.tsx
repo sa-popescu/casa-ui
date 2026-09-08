@@ -1,5 +1,4 @@
 import React from 'react';
-import { FlaskConical } from 'lucide-react';
 import NestedPageHeader from '../../components/ui/NestedPageHeader';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
@@ -15,33 +14,6 @@ const INTERVAL_LABEL_KEYS: Record<IntervalKey, TranslationKey> = {
   '7G': 'consumption.interval.7d',
   '30G': 'consumption.interval.30d',
 };
-
-/** Short weekday names, Monday first, as used by the weekly consumption charts. */
-export const WEEKDAY_LABEL_KEYS: readonly TranslationKey[] = [
-  'consumption.weekday.mon',
-  'consumption.weekday.tue',
-  'consumption.weekday.wed',
-  'consumption.weekday.thu',
-  'consumption.weekday.fri',
-  'consumption.weekday.sat',
-  'consumption.weekday.sun',
-];
-
-/** Short month names, January first, as used by the yearly gas chart. */
-export const MONTH_LABEL_KEYS: readonly TranslationKey[] = [
-  'consumption.month.jan',
-  'consumption.month.feb',
-  'consumption.month.mar',
-  'consumption.month.apr',
-  'consumption.month.may',
-  'consumption.month.jun',
-  'consumption.month.jul',
-  'consumption.month.aug',
-  'consumption.month.sep',
-  'consumption.month.oct',
-  'consumption.month.nov',
-  'consumption.month.dec',
-];
 
 export function DetailScaffold({
   title,
@@ -66,13 +38,6 @@ export function DetailScaffold({
         backAriaLabel={t('consumption.detail.backAria')}
         onBack={onBack}
         scrollContainerRef={scrollContainerRef}
-        trailing={(
-          <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--ui-text-secondary)]">
-            <FlaskConical size={13} />
-            <span className="hidden sm:inline">{t('consumption.betaPreview')}</span>
-            <span className="sm:hidden">{t('consumption.betaShort')}</span>
-          </span>
-        )}
       />
 
       <div className="px-4 pb-[calc(var(--app-safe-bottom)+1.25rem)] pt-4 sm:px-6 sm:pb-6 sm:pt-6 lg:px-8 lg:pb-8">
@@ -180,11 +145,18 @@ export function PremiumTooltip({
   );
 }
 
-export function buildSeries(length: number, base: number, amplitude: number, phase = 0) {
-  return Array.from({ length }, (_, index) => {
-    const progress = length <= 1 ? 0 : index / (length - 1);
-    const waveA = Math.sin(progress * Math.PI * 2 + phase) * amplitude;
-    const waveB = Math.cos(progress * Math.PI * 3 + phase * 0.7) * amplitude * 0.35;
-    return Math.max(0, Math.round((base + waveA + waveB) * 10) / 10);
-  });
+/**
+ * Placeholder for a chart with nothing to draw. The dashboard reads live entity
+ * states only, so no series has any history behind it yet; saying that is the
+ * honest alternative to plotting a generated curve.
+ */
+export function ChartEmptyState({ messageKey }: { messageKey?: TranslationKey }) {
+  const { t } = useI18n();
+  return (
+    <div className="flex h-full items-center justify-center rounded-2xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 text-center">
+      <p className="max-w-[22rem] text-xs leading-relaxed text-[color:var(--ui-text-secondary)] sm:text-sm">
+        {t(messageKey ?? 'consumption.chart.noHistory')}
+      </p>
+    </div>
+  );
 }

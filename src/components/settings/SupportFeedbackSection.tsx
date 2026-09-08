@@ -102,10 +102,7 @@ export default function SupportFeedbackSection({
         />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
-            <p className="text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-              {t('settings.support.publicBeta')}
-            </p>
-            <h2 className="mt-2 text-xl font-semibold tracking-[-0.035em] sm:text-2xl">
+            <h2 className="text-xl font-semibold tracking-[-0.035em] sm:text-2xl">
               {t('settings.support.heroTitle')}
             </h2>
             <p className="mt-2 text-sm leading-6 text-[color:var(--ui-text-secondary)]">

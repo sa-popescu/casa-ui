@@ -1,21 +1,17 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import { Cell, Pie, PieChart, ResponsiveContainer, Tooltip } from 'recharts';
 import { Battery, Home, MoonStar, SunMedium, TowerControl } from 'lucide-react';
-import type { ConsumptionDashboardData, ConsumptionEntityConfig } from '../../hooks/useConsumptionConfig';
 import {
-  ChartCard,
-  DetailScaffold,
-  IntervalKey,
-  IntervalPills,
-  PremiumTooltip,
-  WEEKDAY_LABEL_KEYS,
-  buildSeries,
-} from './shared';
+  deriveSolarMixPct,
+  EMPTY_CONSUMPTION_DATA,
+  type ConsumptionDashboardData,
+} from '../../hooks/useConsumptionConfig';
+import { ChartCard, ChartEmptyState, DetailScaffold, IntervalKey, IntervalPills, PremiumTooltip } from './shared';
 import { NO_ORBITAL_DEVICES, OrbitalDevices } from './orbitalDevices';
 import { useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 
-type Translate = ReturnType<typeof useI18n>['t'];
 type NumberFormatter = ReturnType<typeof useI18n>['formatNumber'];
 
 type EnergyMode = 'GIORNO' | 'NOTTE';
@@ -25,31 +21,8 @@ const GRID_HOME_PATH = 'M 25 82 L 50 50';
 const HOME_BATTERY_PATH = 'M 50 50 L 78 50';
 const BATTERY_HOME_PATH = 'M 78 50 L 50 50';
 
-const FALLBACK_DATA: ConsumptionDashboardData = {
-  solarPowerKw: 5.0,
-  gridPowerKw: 2.5,
-  homePowerKw: 2.5,
-  batterySocPct: 60,
-  batteryPowerKw: 0.5,
-  evSocPct: 45,
-  evPowerKw: 0,
-  solarMixPct: 70,
-  waterCurrentLiters: 240,
-  waterGoalLiters: 400,
-  waterRainRecoveryLitersPerMin: 4.2,
-  gasTodayCubicMeters: 1.2,
-  weeklyTrendPoints: [46, 54, 48, 66, 60, 72, 68],
-};
-
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
-}
-
-function isConfigured(value?: string) {
-  if (value === undefined) {
-    return true;
-  }
-  return value.trim().length > 0;
 }
 
 function formatKw(formatNumber: NumberFormatter, value: number) {
@@ -57,34 +30,6 @@ function formatKw(formatNumber: NumberFormatter, value: number) {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })} kW`;
-}
-
-function buildEnergyData(
-  t: Translate,
-  interval: IntervalKey,
-  productionBase: number,
-  consumptionBase: number,
-) {
-  const length = interval === '24H' ? 24 : interval === '7G' ? 7 : 30;
-  const production = buildSeries(length, productionBase, interval === '24H' ? 1.3 : 1.1, 0.4);
-  const consumption = buildSeries(length, consumptionBase, interval === '24H' ? 1.0 : 0.8, 1.1);
-
-  const labels = Array.from({ length }, (_, index) => {
-    if (interval === '24H') {
-      return `${String(index).padStart(2, '0')}:00`;
-    }
-    if (interval === '7G') {
-      const weekdayKey = WEEKDAY_LABEL_KEYS[index];
-      return weekdayKey ? t(weekdayKey) : t('consumption.chart.dayShort', { index: index + 1 });
-    }
-    return `${index + 1}`;
-  });
-
-  return labels.map((label, index) => ({
-    label,
-    produzione: production[index],
-    consumo: consumption[index],
-  }));
 }
 
 function NodeChip({
@@ -178,48 +123,40 @@ export function EnergiaDetail({
   onIntervalChange,
   onBack,
   dashboardData,
-  config,
 }: {
   title: string;
   interval: IntervalKey;
   onIntervalChange: (value: IntervalKey) => void;
   onBack: () => void;
   dashboardData?: ConsumptionDashboardData;
-  config?: ConsumptionEntityConfig;
 }) {
   const { t, formatNumber } = useI18n();
-  const liveData = dashboardData ?? FALLBACK_DATA;
+  const liveData = dashboardData ?? EMPTY_CONSUMPTION_DATA;
 
+  // A node appears only when its sensor reports a value. A configured entity
+  // that Home Assistant does not know about counts as absent, not as zero.
   const visibleNodes = React.useMemo(
     () => ({
-      solar: isConfigured(config?.solarPowerEntityId),
-      grid: isConfigured(config?.gridPowerEntityId),
-      home: isConfigured(config?.homePowerEntityId),
-      battery:
-        isConfigured(config?.batteryPowerEntityId) &&
-        isConfigured(config?.batterySocEntityId),
+      solar: liveData.solarPowerKw !== null,
+      grid: liveData.gridPowerKw !== null,
+      home: liveData.homePowerKw !== null,
+      battery: liveData.batterySocPct !== null || liveData.batteryPowerKw !== null,
     }),
-    [
-      config?.batteryPowerEntityId,
-      config?.batterySocEntityId,
-      config?.gridPowerEntityId,
-      config?.homePowerEntityId,
-      config?.solarPowerEntityId,
-    ],
+    [liveData.batteryPowerKw, liveData.batterySocPct, liveData.gridPowerKw, liveData.homePowerKw, liveData.solarPowerKw],
   );
 
-  const solarKw = visibleNodes.solar ? Math.max(0, liveData.solarPowerKw) : 0;
-  const gridKw = visibleNodes.grid ? Math.max(0, Math.abs(liveData.gridPowerKw)) : 0;
-  const homeKw = visibleNodes.home ? Math.max(0, liveData.homePowerKw) : 0;
-  const batteryPowerKw = visibleNodes.battery ? liveData.batteryPowerKw : 0;
-  const batteryAbsKw = Math.max(0, Math.abs(batteryPowerKw));
-  const batterySocPct = visibleNodes.battery ? clamp(Math.round(liveData.batterySocPct), 0, 100) : 0;
+  const solarKw = liveData.solarPowerKw === null ? null : Math.max(0, liveData.solarPowerKw);
+  const gridKw = liveData.gridPowerKw === null ? null : Math.max(0, Math.abs(liveData.gridPowerKw));
+  const homeKw = liveData.homePowerKw === null ? null : Math.max(0, liveData.homePowerKw);
+  const batteryPowerKw = liveData.batteryPowerKw;
+  const batteryAbsKw = batteryPowerKw === null ? 0 : Math.max(0, Math.abs(batteryPowerKw));
+  const batterySocPct = liveData.batterySocPct;
 
   const canDayFlow = visibleNodes.solar && visibleNodes.home;
   const canNightFlow = visibleNodes.grid && visibleNodes.home;
-  const canBatteryFlow = visibleNodes.battery && visibleNodes.home;
-  const batteryCharging = canBatteryFlow && batteryPowerKw > 0.05;
-  const batteryDischarging = canBatteryFlow && batteryPowerKw < -0.05;
+  const canBatteryFlow = liveData.batteryPowerKw !== null && visibleNodes.home;
+  const batteryCharging = canBatteryFlow && batteryPowerKw !== null && batteryPowerKw > 0.05;
+  const batteryDischarging = canBatteryFlow && batteryPowerKw !== null && batteryPowerKw < -0.05;
   const hasAnyConfiguredFlow = canDayFlow || canNightFlow || canBatteryFlow;
 
   const [mode, setMode] = React.useState<EnergyMode>(canDayFlow ? 'GIORNO' : 'NOTTE');
@@ -234,62 +171,43 @@ export function EnergiaDetail({
     }
   }, [canDayFlow, canNightFlow, mode]);
 
-  const dayFlowKw = canDayFlow ? Math.max(0.8, Math.min(solarKw || 0, homeKw || solarKw || 0)) : 0;
-  const nightFlowKw = canNightFlow ? Math.max(0.8, gridKw || homeKw || 0) : 0;
+  // Flow amounts only drive the animation speed of the laser dots; the floor
+  // keeps a slow trickle visible and is never shown as a reading.
+  const dayFlowKw = canDayFlow ? Math.max(0.8, Math.min(solarKw ?? 0, homeKw ?? 0)) : 0;
+  const nightFlowKw = canNightFlow ? Math.max(0.8, gridKw ?? homeKw ?? 0) : 0;
   // No Home Assistant energy devices are wired to the orbital ring yet.
   const energyDevices = NO_ORBITAL_DEVICES;
 
-  const chartData = React.useMemo(
-    () =>
-      buildEnergyData(
-        t,
-        interval,
-        Math.max(0.5, canDayFlow ? solarKw : 1.8),
-        Math.max(1.2, homeKw || 2.4),
-      ),
-    [canDayFlow, homeKw, interval, solarKw, t],
-  );
+  const solarMixPct = React.useMemo(() => deriveSolarMixPct(liveData), [liveData]);
 
   const pieData = React.useMemo(() => {
-    if (!visibleNodes.solar && !visibleNodes.grid) {
-      return [{ name: t('consumption.source.none'), value: 100, color: '#475569' }];
+    if (solarMixPct === null) {
+      return [];
     }
-    if (!visibleNodes.grid) {
-      return [{ name: t('consumption.source.solar'), value: 100, color: '#34d399' }];
-    }
-    if (!visibleNodes.solar) {
-      return [{ name: t('consumption.source.grid'), value: 100, color: '#60a5fa' }];
-    }
-
-    const solarMix = clamp(liveData.solarMixPct, 0, 100);
-    const gridMix = clamp(100 - solarMix, 0, 100);
+    const gridMix = clamp(100 - solarMixPct, 0, 100);
     return [
-      { name: t('consumption.source.solar'), value: solarMix, color: '#34d399' },
+      { name: t('consumption.source.solar'), value: solarMixPct, color: '#34d399' },
       { name: t('consumption.source.grid'), value: gridMix, color: '#60a5fa' },
     ];
-  }, [liveData.solarMixPct, t, visibleNodes.grid, visibleNodes.solar]);
+  }, [solarMixPct, t]);
 
-  const impactMetrics = React.useMemo(
-    () => [
-      {
-        label: t('consumption.energy.impact.solarYield'),
-        value: t('consumption.energy.impact.solarYieldValue'),
-        // Number plus unit only, so there is nothing to translate here.
-        compactValue: '18.4 kWh',
-      },
-      {
-        label: t('consumption.energy.impact.battery'),
-        value: t('consumption.energy.impact.batteryValue'),
-        compactValue: t('consumption.energy.impact.batteryCompact'),
-      },
-      {
-        label: t('consumption.energy.impact.autonomy'),
-        value: t('consumption.energy.impact.autonomyValue'),
-        compactValue: t('consumption.energy.impact.autonomyCompact'),
-      },
-    ],
-    [t],
-  );
+  /** Storage and vehicle readings, listed only where a sensor reports one. */
+  const storageMetrics = React.useMemo(() => {
+    const entries: Array<{ labelKey: TranslationKey; value: string }> = [];
+    if (batterySocPct !== null) {
+      entries.push({ labelKey: 'consumption.node.battery', value: `${formatNumber(batterySocPct)}%` });
+    }
+    if (batteryPowerKw !== null) {
+      entries.push({ labelKey: 'consumption.energy.batteryPower', value: formatKw(formatNumber, batteryPowerKw) });
+    }
+    if (liveData.evSocPct !== null) {
+      entries.push({ labelKey: 'consumption.node.ev', value: `${formatNumber(liveData.evSocPct)}%` });
+    }
+    if (liveData.evPowerKw !== null) {
+      entries.push({ labelKey: 'consumption.energy.evPower', value: formatKw(formatNumber, liveData.evPowerKw) });
+    }
+    return entries;
+  }, [batteryPowerKw, batterySocPct, formatNumber, liveData.evPowerKw, liveData.evSocPct]);
 
   const left = (
     <div className="relative flex h-full w-full flex-col overflow-hidden rounded-[1.5rem] bg-[#07131f] bg-[radial-gradient(circle_at_50%_42%,rgba(56,189,248,0.16)_0%,#07131f_72%)]">
@@ -401,7 +319,7 @@ export function EnergiaDetail({
       </svg>
 
       {/* NODI POSIZIONATI IN MODO ORBITALE CENTRICO */}
-      {visibleNodes.solar ? (
+      {solarKw !== null ? (
         <NodeChip
           label={t('consumption.source.solar')}
           value={formatKw(formatNumber, solarKw)}
@@ -412,7 +330,7 @@ export function EnergiaDetail({
         />
       ) : null}
 
-      {visibleNodes.grid ? (
+      {gridKw !== null ? (
         <NodeChip
           label={t('consumption.source.grid')}
           value={formatKw(formatNumber, gridKw)}
@@ -423,7 +341,7 @@ export function EnergiaDetail({
         />
       ) : null}
 
-      {visibleNodes.home ? (
+      {homeKw !== null ? (
         <NodeChip
           label={t('consumption.node.home')}
           value={formatKw(formatNumber, homeKw)}
@@ -434,7 +352,7 @@ export function EnergiaDetail({
           isCenter={true}
         />
       ) : null}
-      {visibleNodes.battery ? (
+      {batterySocPct !== null ? (
         <NodeChip
           label={t('consumption.node.battery')}
           value={`${formatNumber(batterySocPct)}%`}
@@ -486,15 +404,16 @@ export function EnergiaDetail({
         </div>
       ) : null}
 
-      <div className="relative z-10 grid grid-cols-3 gap-1 border-t border-white/[0.04] bg-white/[0.01] px-2 py-2.5 sm:flex sm:justify-around sm:gap-2 sm:p-3">
-        {impactMetrics.map((metric) => (
-          <div key={metric.label} className="min-w-0 flex-1 px-1 text-center">
-            <p className="truncate text-[0.66rem] font-medium leading-tight text-white/50 sm:text-xs">{metric.label}</p>
-            <p className="mt-1 text-[0.78rem] font-semibold leading-tight text-white sm:hidden">{metric.compactValue}</p>
-            <p className="mt-1 hidden text-sm font-semibold leading-snug text-white sm:block">{metric.value}</p>
-          </div>
-        ))}
-      </div>
+      {storageMetrics.length > 0 ? (
+        <div className="relative z-10 flex gap-1 border-t border-white/[0.04] bg-white/[0.01] px-2 py-2.5 sm:justify-around sm:gap-2 sm:p-3">
+          {storageMetrics.map((metric) => (
+            <div key={metric.labelKey} className="min-w-0 flex-1 px-1 text-center">
+              <p className="truncate text-[0.66rem] font-medium leading-tight text-white/50 sm:text-xs">{t(metric.labelKey)}</p>
+              <p className="mt-1 truncate text-[0.78rem] font-semibold leading-tight text-white sm:text-sm">{metric.value}</p>
+            </div>
+          ))}
+        </div>
+      ) : null}
     </div>
   );
 
@@ -504,60 +423,13 @@ export function EnergiaDetail({
         title={t('consumption.energy.chart.productionVsConsumption')}
         controls={<IntervalPills value={interval} onChange={onIntervalChange} />}
       >
-        <ResponsiveContainer
-          width="100%"
-          height="100%"
-          minWidth={0}
-          minHeight={192}
-          initialDimension={{ width: 320, height: 192 }}
-        >
-          <AreaChart data={chartData} margin={{ top: 8, right: 8, left: -4, bottom: 0 }}>
-            <defs>
-              <linearGradient id="energiaProdFill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="rgba(50,215,75,0.15)" />
-                <stop offset="100%" stopColor="rgba(50,215,75,0)" />
-              </linearGradient>
-              <linearGradient id="energiaConsFill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="rgba(10,132,255,0.15)" />
-                <stop offset="100%" stopColor="rgba(10,132,255,0)" />
-              </linearGradient>
-            </defs>
-            <CartesianGrid vertical={false} stroke="rgba(255,255,255,0.03)" />
-            <XAxis
-              dataKey="label"
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10, fontWeight: 500 }}
-              minTickGap={16}
-            />
-            <YAxis
-              axisLine={false}
-              tickLine={false}
-              tick={{ fill: 'rgba(255,255,255,0.3)', fontSize: 10, fontWeight: 500 }}
-              width={32}
-            />
-            <Tooltip content={<PremiumTooltip suffix=" kW" />} />
-            <Area
-              type="monotone"
-              dataKey="consumo"
-              name={t('consumption.series.consumption')}
-              stroke="rgba(10,132,255,0.92)"
-              strokeWidth={2.5}
-              fill="url(#energiaConsFill)"
-            />
-            <Area
-              type="monotone"
-              dataKey="produzione"
-              name={t('consumption.series.production')}
-              stroke="rgba(50,215,75,0.92)"
-              strokeWidth={2.5}
-              fill="url(#energiaProdFill)"
-            />
-          </AreaChart>
-        </ResponsiveContainer>
+        <ChartEmptyState />
       </ChartCard>
 
       <ChartCard title={t('consumption.energy.chart.mix')}>
+        {pieData.length === 0 ? (
+          <ChartEmptyState messageKey="consumption.chart.noReadings" />
+        ) : (
         <div className="flex h-full flex-col items-center justify-center">
           <div className="relative h-40 min-h-40 w-full min-w-0 sm:h-44">
             <ResponsiveContainer
@@ -591,9 +463,7 @@ export function EnergiaDetail({
               <div className="text-center">
                 <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">{t('consumption.energy.mixShort')}</p>
                 <p className="text-xl font-bold tracking-tight text-[color:var(--ui-text-primary)]">
-                  {pieData.length > 0
-                    ? `${formatNumber(pieData[0].value, { maximumFractionDigits: 0 })}%`
-                    : '--'}
+                  {`${formatNumber(pieData[0].value, { maximumFractionDigits: 0 })}%`}
                 </p>
               </div>
             </div>
@@ -610,6 +480,7 @@ export function EnergiaDetail({
             ))}
           </div>
         </div>
+        )}
       </ChartCard>
     </>
   );

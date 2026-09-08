@@ -29,6 +29,8 @@ const ELECTRICITY_FIELDS: ConfigField[] = [
   { field: 'solarMixEntityId', labelKey: 'settings.consumption.field.solarMix', placeholder: 'sensor.solar_mix_percent' },
   { field: 'batteryPowerEntityId', labelKey: 'settings.consumption.field.batteryPower', placeholder: 'sensor.battery_power_kw' },
   { field: 'batterySocEntityId', labelKey: 'settings.consumption.field.batterySoc', placeholder: 'sensor.battery_soc' },
+  { field: 'evSocEntityId', labelKey: 'settings.consumption.field.evSoc', placeholder: 'sensor.ev_soc' },
+  { field: 'evPowerEntityId', labelKey: 'settings.consumption.field.evPower', placeholder: 'sensor.ev_charge_power_kw' },
 ];
 
 const WATER_FIELDS: ConfigField[] = [

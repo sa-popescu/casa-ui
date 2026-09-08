@@ -1,52 +1,19 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CloudRain, Droplets, Home, Waves } from 'lucide-react';
-import type { ConsumptionDashboardData, ConsumptionEntityConfig } from '../../hooks/useConsumptionConfig';
-import { ChartCard, DetailScaffold, IntervalKey, PremiumTooltip, WEEKDAY_LABEL_KEYS } from './shared';
+import { EMPTY_CONSUMPTION_DATA, type ConsumptionDashboardData } from '../../hooks/useConsumptionConfig';
+import { ChartCard, ChartEmptyState, DetailScaffold, IntervalKey } from './shared';
 import { NO_ORBITAL_DEVICES, OrbitalDevices } from './orbitalDevices';
 import { useI18n } from '../../i18n/I18nProvider';
-
-type Translate = ReturnType<typeof useI18n>['t'];
-
-type WaterMode = 'NORMALE' | 'PIOGGIA';
-
-const WATER_WEEK_LITERS = [210, 235, 198, 244, 228, 262, 240];
-
-function buildWaterWeekData(t: Translate) {
-  return WATER_WEEK_LITERS.map((litri, index) => ({
-    label: t(WEEKDAY_LABEL_KEYS[index]),
-    litri,
-  }));
-}
+import type { TranslationKey } from '../../i18n/translations';
 
 const RAIN_DROP_OFFSETS = [8, 16, 25, 33, 42, 51, 59, 67, 76, 84];
 
-const FALLBACK_DATA: ConsumptionDashboardData = {
-  solarPowerKw: 5.0,
-  gridPowerKw: 2.5,
-  homePowerKw: 2.5,
-  batterySocPct: 60,
-  batteryPowerKw: 0.5,
-  evSocPct: 45,
-  evPowerKw: 0,
-  solarMixPct: 70,
-  waterCurrentLiters: 240,
-  waterGoalLiters: 400,
-  waterRainRecoveryLitersPerMin: 4.2,
-  gasTodayCubicMeters: 1.2,
-  weeklyTrendPoints: [46, 54, 48, 66, 60, 72, 68],
-};
+/** Shown wherever a reading is missing, so an empty slot stays visibly empty. */
+const EMPTY_VALUE = '—';
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
-}
-
-function isConfigured(value?: string) {
-  if (value === undefined) {
-    return true;
-  }
-  return value.trim().length > 0;
 }
 
 function WaterNode({
@@ -137,75 +104,57 @@ export function AcquaDetail({
   onIntervalChange: _onIntervalChange,
   onBack,
   dashboardData,
-  config,
 }: {
   title: string;
   interval: IntervalKey;
   onIntervalChange: (value: IntervalKey) => void;
   onBack: () => void;
   dashboardData?: ConsumptionDashboardData;
-  config?: ConsumptionEntityConfig;
 }) {
   const { t, formatNumber } = useI18n();
-  const liveData = dashboardData ?? FALLBACK_DATA;
-  const [mode, setMode] = React.useState<WaterMode>('NORMALE');
+  const liveData = dashboardData ?? EMPTY_CONSUMPTION_DATA;
 
   // No Home Assistant water devices are wired to the orbital ring yet.
   const waterDevices = NO_ORBITAL_DEVICES;
-  const waterWeekData = React.useMemo(() => buildWaterWeekData(t), [t]);
 
-  const rainSourceConfigured = isConfigured(config?.waterRainRecoveryEntityId);
-  const currentLiters = Math.max(0, liveData.waterCurrentLiters);
-  const goalLiters = Math.max(1, liveData.waterGoalLiters);
-  const fillPct = clamp(Math.round((currentLiters / goalLiters) * 100), 20, 92);
+  const currentLiters = liveData.waterCurrentLiters;
+  const goalLiters = liveData.waterGoalLiters;
+  const rainFlow = liveData.waterRainRecoveryLitersPerMin;
+  const isRaining = rainFlow !== null && rainFlow > 0;
 
-  React.useEffect(() => {
-    if (!rainSourceConfigured && mode === 'PIOGGIA') {
-      setMode('NORMALE');
+  /**
+   * How full the tank illustration is drawn. It is the measured volume against
+   * the configured daily goal, nothing else; without both readings the tank is
+   * drawn empty rather than part-filled.
+   */
+  const fillPct =
+    currentLiters === null || goalLiters === null || goalLiters <= 0
+      ? 0
+      : clamp(Math.round((currentLiters / goalLiters) * 100), 0, 100);
+
+  /** Every water reading that a sensor actually reports, in display order. */
+  const readings = React.useMemo(() => {
+    const entries: Array<{ labelKey: TranslationKey; value: string }> = [];
+    if (currentLiters !== null) {
+      entries.push({
+        labelKey: 'consumption.card.water.total',
+        value: `${formatNumber(Math.round(currentLiters))} L`,
+      });
     }
-  }, [mode, rainSourceConfigured]);
-
-  const rainSensorFlow = rainSourceConfigured ? Math.max(0, liveData.waterRainRecoveryLitersPerMin) : 0;
-  const homeFlowBase = clamp(liveData.waterCurrentLiters / 16, 6, 22);
-  const homeFlow = Number((mode === 'PIOGGIA' ? homeFlowBase + 0.8 : homeFlowBase).toFixed(1));
-  const rainFlow = Number(
-    (
-      rainSourceConfigured
-        ? mode === 'PIOGGIA'
-          ? rainSensorFlow
-          : rainSensorFlow * 0.45
-        : 0
-    ).toFixed(1),
-  );
-  const gridFlow = Number(Math.max(0.6, homeFlow - rainFlow).toFixed(1));
-
-  const sourceMix = React.useMemo(() => {
-    if (!rainSourceConfigured) {
-      return { rete: 100, pioggia: 0 };
+    if (goalLiters !== null) {
+      entries.push({
+        labelKey: 'consumption.card.water.goal',
+        value: `${formatNumber(Math.round(goalLiters))} L`,
+      });
     }
-
-    const totalInput = gridFlow + rainFlow;
-    if (totalInput <= 0) {
-      return { rete: 100, pioggia: 0 };
+    if (rainFlow !== null) {
+      entries.push({
+        labelKey: 'consumption.water.source.rain',
+        value: `${formatNumber(rainFlow, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L/m`,
+      });
     }
-
-    const pioggia = clamp(Math.round((rainFlow / totalInput) * 100), 0, 100);
-    return {
-      rete: 100 - pioggia,
-      pioggia,
-    };
-  }, [gridFlow, rainFlow, rainSourceConfigured]);
-
-  const sourcePieData = React.useMemo(
-    () =>
-      rainSourceConfigured
-        ? [
-            { name: t('consumption.water.source.mains'), value: sourceMix.rete, color: '#38bdf8' },
-            { name: t('consumption.water.source.rain'), value: sourceMix.pioggia, color: '#22d3ee' },
-          ]
-        : [{ name: t('consumption.water.source.mains'), value: 100, color: '#38bdf8' }],
-    [rainSourceConfigured, sourceMix.pioggia, sourceMix.rete, t],
-  );
+    return entries;
+  }, [currentLiters, formatNumber, goalLiters, rainFlow]);
 
   const left = (
     <div className="relative h-full w-full overflow-hidden rounded-[1.5rem] bg-[#07131f] bg-[radial-gradient(circle_at_50%_48%,rgba(34,211,238,0.28)_0%,rgba(34,211,238,0.08)_42%,#07131f_78%)]">
@@ -240,23 +189,12 @@ export function AcquaDetail({
             </defs>
 
             <path id="water-grid-tank" d="M 18 62 L 34 62 L 44 64" stroke="rgba(255,255,255,0.08)" strokeWidth="2" fill="none" strokeLinecap="round" />
-            {rainSourceConfigured ? (
+            {rainFlow !== null ? (
               <path id="water-rain-tank" d="M 78 22 L 78 42 L 59 62 L 54 64" stroke="rgba(255,255,255,0.08)" strokeWidth="2" fill="none" strokeLinecap="round" />
             ) : null}
             <path id="water-tank-home" d="M 50 64 L 50 35" stroke="rgba(255,255,255,0.08)" strokeWidth="2" fill="none" strokeLinecap="round" />
 
-            <motion.path
-              d="M 18 62 L 34 62 L 44 64"
-              stroke="rgba(56,189,248,0.9)"
-              strokeWidth="2.4"
-              fill="none"
-              strokeLinecap="round"
-              filter="url(#waterGlow)"
-              animate={{ opacity: [0.45, 0.88, 0.45] }}
-              transition={{ duration: 2.4, repeat: Infinity, ease: 'easeInOut' }}
-            />
-
-            {rainSourceConfigured ? (
+            {rainFlow !== null ? (
               <motion.path
                 d="M 78 22 L 78 42 L 59 62 L 54 64"
                 stroke="rgba(34,211,238,0.92)"
@@ -264,30 +202,17 @@ export function AcquaDetail({
                 fill="none"
                 strokeLinecap="round"
                 filter="url(#waterGlow)"
-                animate={{ opacity: mode === 'PIOGGIA' ? [0.5, 0.96, 0.5] : [0.2, 0.45, 0.2] }}
+                animate={{ opacity: isRaining ? [0.5, 0.96, 0.5] : [0.2, 0.45, 0.2] }}
                 transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
               />
             ) : null}
 
-            <motion.path
-              d="M 50 64 L 50 35"
-              stroke="rgba(125,211,252,0.92)"
-              strokeWidth="2.5"
-              fill="none"
-              strokeLinecap="round"
-              filter="url(#waterGlow)"
-              animate={{ opacity: [0.5, 0.95, 0.5] }}
-              transition={{ duration: 2.1, repeat: Infinity, ease: 'easeInOut' }}
-            />
-
-            <WaterFlowParticles pathId="water-grid-tank" color="rgba(56,189,248,1)" amount={gridFlow} />
-            {rainSourceConfigured ? (
+            {isRaining ? (
               <WaterFlowParticles pathId="water-rain-tank" color="rgba(34,211,238,1)" amount={rainFlow} />
             ) : null}
-            <WaterFlowParticles pathId="water-tank-home" color="rgba(125,211,252,1)" amount={homeFlow} />
           </svg>
 
-          {mode === 'PIOGGIA' && rainSourceConfigured ? (
+          {isRaining ? (
             <div className="pointer-events-none absolute left-[65%] top-[3%] z-10 h-[55%] w-[25%]">
               {RAIN_DROP_OFFSETS.map((offset, index) => (
                 <motion.span
@@ -308,31 +233,31 @@ export function AcquaDetail({
 
           <WaterNode
             label={t('consumption.node.home')}
-            value={`${formatNumber(currentLiters)} L`}
+            value={currentLiters === null ? EMPTY_VALUE : `${formatNumber(Math.round(currentLiters))} L`}
             icon={<Home size={17} />}
             positionClassName="left-[50%] top-[35%]"
             accentClassName="bg-[radial-gradient(circle,rgba(125,211,252,0.4)_0%,transparent_72%)]"
-            active={true}
+            active={currentLiters !== null}
             large={true}
           />
 
           <WaterNode
             label={t('consumption.water.node.grid')}
-            value={`${formatNumber(gridFlow, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L/m`}
+            value={EMPTY_VALUE}
             icon={<Waves size={15} />}
             positionClassName="left-[18%] top-[62%]"
             accentClassName="bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,transparent_72%)]"
-            active={true}
+            active={false}
           />
 
-          {rainSourceConfigured ? (
+          {rainFlow !== null ? (
             <WaterNode
               label={t('consumption.water.node.rain')}
               value={`${formatNumber(rainFlow, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L/m`}
               icon={<CloudRain size={15} />}
               positionClassName="left-[78%] top-[22%]"
               accentClassName="bg-[radial-gradient(circle,rgba(34,211,238,0.44)_0%,transparent_72%)]"
-              active={mode === 'PIOGGIA'}
+              active={isRaining}
             />
           ) : null}
 
@@ -377,44 +302,13 @@ export function AcquaDetail({
         </div>
       </div>
 
-      <div className="absolute bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3">
-        <div className="rounded-full border border-white/10 bg-white/8 px-3 py-1.5 text-xs font-medium text-white/75 backdrop-blur-xl">
-          {t('consumption.water.gridShare', { value: formatNumber(sourceMix.rete) })}
-        </div>
-        {rainSourceConfigured ? (
-          <div className="rounded-full border border-white/10 bg-cyan-400/15 px-3 py-1.5 text-xs font-medium text-cyan-100 backdrop-blur-xl">
-            {t('consumption.water.rainShare', { value: formatNumber(sourceMix.pioggia) })}
-          </div>
-        ) : (
+      {rainFlow === null ? (
+        <div className="absolute bottom-5 left-1/2 z-40 -translate-x-1/2">
           <div className="rounded-full border border-white/10 bg-white/8 px-3 py-1.5 text-xs font-medium text-white/65 backdrop-blur-xl">
             {t('consumption.water.rainNotConfigured')}
           </div>
-        )}
-      </div>
-
-      <div className="absolute bottom-5 right-5 z-40 rounded-full border border-white/12 bg-white/10 p-1 backdrop-blur-xl">
-        <div className="flex items-center gap-1">
-          <button
-            type="button"
-            onClick={() => setMode('NORMALE')}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-              mode === 'NORMALE' ? 'bg-white/20 text-white' : 'text-white/65 hover:bg-white/10'
-            }`}
-          >
-            {t('consumption.water.mode.normal')}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('PIOGGIA')}
-            disabled={!rainSourceConfigured}
-            className={`rounded-full px-3 py-1.5 text-xs font-medium transition-colors ${
-              mode === 'PIOGGIA' ? 'bg-cyan-400/30 text-cyan-50' : 'text-white/65 hover:bg-white/10'
-            } ${!rainSourceConfigured ? 'cursor-not-allowed opacity-35' : ''}`}
-          >
-            {t('consumption.water.mode.rain')}
-          </button>
         </div>
-      </div>
+      ) : null}
 
       <p className="absolute bottom-6 left-6 text-sm text-white/65">{t('consumption.water.visualization')}</p>
     </div>
@@ -423,102 +317,25 @@ export function AcquaDetail({
   const right = (
     <>
       <ChartCard title={t('consumption.water.chart.week')}>
-        <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={waterWeekData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap={14}>
-            <defs>
-              <linearGradient id="acquaBarFill" x1="0" x2="0" y1="0" y2="1">
-                <stop offset="0%" stopColor="rgba(34,211,238,0.95)" />
-                <stop offset="100%" stopColor="rgba(8,145,178,0.58)" />
-              </linearGradient>
-            </defs>
-            <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 11 }} />
-            <YAxis axisLine={false} tickLine={false} tick={false} width={0} />
-            <Tooltip content={<PremiumTooltip suffix=" L" />} />
-            <Bar dataKey="litri" name={t('consumption.series.liters')} fill="url(#acquaBarFill)" radius={[10, 10, 0, 0]} />
-          </BarChart>
-        </ResponsiveContainer>
+        <ChartEmptyState />
       </ChartCard>
 
-      <ChartCard title={t('consumption.water.chart.source')}>
-        <div className="flex h-full flex-col items-center justify-center">
-          <div className="relative h-44 w-full">
-            <ResponsiveContainer width="100%" height="100%">
-              <PieChart>
-                <Tooltip content={<PremiumTooltip suffix="%" />} />
-                <Pie
-                  data={sourcePieData}
-                  dataKey="value"
-                  nameKey="name"
-                  innerRadius={48}
-                  outerRadius={76}
-                  startAngle={90}
-                  endAngle={-270}
-                  paddingAngle={2}
-                  stroke="rgba(255,255,255,0.05)"
-                >
-                  {sourcePieData.map((entry) => (
-                    <Cell key={entry.name} fill={entry.color} />
-                  ))}
-                </Pie>
-              </PieChart>
-            </ResponsiveContainer>
-
-            <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              <div className="text-center">
-                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">{t('consumption.water.modeLabel')}</p>
-                <p className="text-xl font-semibold text-[color:var(--ui-text-primary)]">
-                  {mode === 'PIOGGIA' ? t('consumption.water.mode.rain') : t('consumption.water.mode.normal')}
-                </p>
-              </div>
-            </div>
-          </div>
-
-          <div className="mt-2 flex flex-wrap items-center justify-center gap-x-5 gap-y-2 text-xs text-[color:var(--ui-text-secondary)]">
-            {sourcePieData.map((entry) => (
-              <div key={`legend-${entry.name}`} className="flex items-center gap-2">
-                <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
-                <span>
-                  {entry.name} {formatNumber(entry.value, { maximumFractionDigits: 0 })}%
-                </span>
+      <ChartCard title={t('consumption.water.chart.readings')}>
+        {readings.length === 0 ? (
+          <ChartEmptyState messageKey="consumption.chart.noReadings" />
+        ) : (
+          <div className="space-y-3 pt-2">
+            {readings.map((row) => (
+              <div
+                key={row.labelKey}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-2.5 text-sm"
+              >
+                <span className="min-w-0 truncate text-[color:var(--ui-text-secondary)]">{t(row.labelKey)}</span>
+                <span className="shrink-0 font-semibold text-[color:var(--ui-text-primary)]">{row.value}</span>
               </div>
             ))}
           </div>
-        </div>
-      </ChartCard>
-
-      <ChartCard title={t('consumption.water.chart.instantFlow')}>
-        <div className="space-y-4 pt-2">
-          {[
-            { label: t('consumption.water.flow.gridIn'), value: gridFlow, max: 18, color: 'rgba(56,189,248,0.88)' },
-            ...(rainSourceConfigured
-              ? [{ label: t('consumption.water.source.rain'), value: rainFlow, max: 18, color: 'rgba(34,211,238,0.9)' }]
-              : []),
-            { label: t('consumption.water.flow.homeOut'), value: homeFlow, max: 18, color: 'rgba(125,211,252,0.92)' },
-          ].map((row) => (
-            <div key={row.label}>
-              <div className="mb-1.5 flex items-center justify-between text-xs">
-                <span className="text-[color:var(--ui-text-secondary)]">{row.label}</span>
-                <span className="font-semibold text-[color:var(--ui-text-primary)]">
-                  {formatNumber(row.value, {
-                    minimumFractionDigits: 1,
-                    maximumFractionDigits: 1,
-                  })}{' '}
-                  L/m
-                </span>
-              </div>
-              <div className="h-2.5 overflow-hidden rounded-full bg-white/10">
-                <motion.div
-                  className="h-full rounded-full"
-                  style={{
-                    background: `linear-gradient(90deg, ${row.color.replace('0.88', '0.6').replace('0.9', '0.6').replace('0.92', '0.6')} 0%, ${row.color} 100%)`,
-                  }}
-                  animate={{ width: `${clamp((row.value / row.max) * 100, 6, 100)}%` }}
-                  transition={{ duration: 0.7, ease: 'easeOut' }}
-                />
-              </div>
-            </div>
-          ))}
-        </div>
+        )}
       </ChartCard>
     </>
   );
