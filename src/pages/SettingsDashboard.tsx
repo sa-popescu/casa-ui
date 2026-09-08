@@ -320,7 +320,9 @@ function classifySystemSensor(entityId: string, entity: MockEntityState): System
   if (name.includes('processor') || name.includes('cpu')) {
     return 'processorUse';
   }
-  if (name.includes('uptime') || name.includes('ultimo avvio') || name.includes('last boot')) {
+  // Matched against entity names supplied by Home Assistant, so the Italian
+  // and English wordings both belong here.
+  if (name.includes('uptime') || name.includes('ultimo avvio') || name.includes('last boot')) { // i18n-audit-ignore
     return 'uptime';
   }
   if (name.includes('throughput in') || name.includes('network in') || name.includes('rete in')) {

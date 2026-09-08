@@ -49,27 +49,27 @@ type DemoDefinition = {
 const DEMO_DEFINITIONS: Record<ComingSoonAppDemoVariant, DemoDefinition> = {
   pool: {
     image: POOL_PREVIEW_IMAGE,
-    imageAlt: 'Piscina moderna illuminata al tramonto',
-    eyebrow: 'Piscina & Spa',
-    headline: 'Acqua pronta, sempre',
-    summary: 'Temperatura, filtrazione e atmosfera in un’unica esperienza.',
+    imageAlt: 'A modern pool lit at sunset',
+    eyebrow: 'Pool and spa',
+    headline: 'Water ready, always',
+    summary: 'Temperature, filtration and atmosphere in one experience.',
     accent: '#22d3ee',
     metrics: [
       { label: 'Acqua', value: '28°C', icon: Thermometer },
-      { label: 'Qualità', value: 'pH 7.3', icon: FlaskConical },
+      { label: 'Quality', value: 'pH 7.3', icon: FlaskConical },
       { label: 'Filtrazione', value: '6h', icon: Timer },
     ],
     statuses: [
       { title: 'Ciclo filtrazione', value: 'In funzione', detail: 'Completamento previsto alle 18:30', icon: Waves, progress: 68 },
-      { title: 'Qualità acqua', value: 'Ottimale', detail: 'Valori simulati nel range ideale', icon: Droplets, progress: 86 },
-      { title: 'Atmosfera Spa', value: 'Relax', detail: 'Luci e temperatura coordinate', icon: Sparkles, progress: 54 },
+      { title: 'Water quality', value: 'Ottimale', detail: 'Valori simulati nel range ideale', icon: Droplets, progress: 86 },
+      { title: 'Atmosfera Spa', value: 'Relax', detail: 'Lighting and temperature in step', icon: Sparkles, progress: 54 },
     ],
   },
   technical: {
     image: TECHNICAL_PREVIEW_IMAGE,
-    imageAlt: 'Locale tecnico domestico moderno con impianto energetico',
+    imageAlt: 'A modern home utility room with an energy system',
     eyebrow: 'Locale tecnico',
-    headline: 'L’energia lavora per te',
+    headline: 'Energy working for you',
     summary: 'Produzione, accumulo e comfort coordinati in modo intelligente.',
     accent: '#38bdf8',
     metrics: [
@@ -78,7 +78,7 @@ const DEMO_DEFINITIONS: Record<ComingSoonAppDemoVariant, DemoDefinition> = {
       { label: 'Dalla rete', value: '0.7 kW', icon: Zap },
     ],
     statuses: [
-      { title: 'Fotovoltaico', value: 'Produzione stabile', detail: 'Casa alimentata principalmente dal sole', icon: Sun, progress: 82 },
+      { title: 'Fotovoltaico', value: 'Produzione stabile', detail: 'A home powered mainly by the sun', icon: Sun, progress: 82 },
       { title: 'Batteria domestica', value: 'In carica', detail: 'Autonomia serale stimata: 6 ore', icon: BatteryCharging, progress: 78 },
       { title: 'Pompa di calore', value: 'Comfort', detail: 'Funzionamento efficiente e regolare', icon: Heater, progress: 64 },
     ],

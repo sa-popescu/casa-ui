@@ -10,7 +10,6 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { TranslationKey } from '../../i18n/translations';
 
 export type DeviceType = 'energy' | 'water' | 'gas';
 export type DeviceIconName = 'Thermometer' | 'ChefHat' | 'Shirt' | 'Sprout' | 'Flame';
@@ -24,27 +23,12 @@ export type OrbitalDevice = {
   icon: DeviceIconName;
 };
 
-type Translate = ReturnType<typeof useI18n>['t'];
-
-const MOCK_DEVICE_DEFINITIONS: Array<Omit<OrbitalDevice, 'name'> & { nameKey: TranslationKey }> = [
-  { id: '1', nameKey: 'consumption.device.climate', type: 'energy', value: '1.2 kW', active: true, icon: 'Thermometer' },
-  { id: '2', nameKey: 'consumption.device.oven', type: 'energy', value: '2.0 kW', active: true, icon: 'ChefHat' },
-  { id: '3', nameKey: 'consumption.device.washingMachine', type: 'energy', value: '0.8 kW', active: true, icon: 'Shirt' },
-  { id: '4', nameKey: 'consumption.device.irrigation', type: 'water', value: '12 L/m', active: true, icon: 'Sprout' },
-  { id: '5', nameKey: 'consumption.device.heating', type: 'gas', value: '8 kW', active: true, icon: 'Flame' },
-];
-
 /**
- * Demonstration devices shown on the orbital rings. Their names are interface
- * copy shipped with the dashboard, not Home Assistant data, so they follow the
- * active locale; the values keep their units untranslated.
+ * Placeholder for the orbital rings until real Home Assistant entities are
+ * wired in. Shared so every consumption detail page renders an empty ring
+ * rather than inventing appliances and readings.
  */
-export function getMockDevices(t: Translate): OrbitalDevice[] {
-  return MOCK_DEVICE_DEFINITIONS.map(({ nameKey, ...device }) => ({
-    ...device,
-    name: t(nameKey),
-  }));
-}
+export const NO_ORBITAL_DEVICES: OrbitalDevice[] = [];
 
 const ICON_MAP: Record<DeviceIconName, LucideIcon> = {
   Thermometer,
@@ -102,6 +86,9 @@ export function OrbitalDevices({
     [devices],
   );
 
+  // Empty state: with no connected devices the ring is a decorative overlay on
+  // top of the flow visualization, so it renders nothing rather than an empty
+  // orbit or placeholder readings.
   if (activeDevices.length === 0) {
     return null;
   }

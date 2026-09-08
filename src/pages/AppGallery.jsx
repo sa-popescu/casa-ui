@@ -105,7 +105,7 @@ const SYSTEM_PORTALS = [
   {
     id: 'smart-irrigation',
     title: 'Irrigazione Smart',
-    description: 'Gestione valvole, programmazione cicli e previsioni meteo.',
+    description: 'Valve control, cycle scheduling and weather forecasts.',
     route: '/appgallery/irrigation',
     icon: Sprout,
     iconWrapClass: 'bg-emerald-400/20 text-emerald-200',
@@ -233,7 +233,7 @@ const DEFAULT_IRRIGATION_ZONES = [
   {
     id: 'smart-garden',
     name: 'Orto Smart',
-    detail: 'Prossimo ciclo: Domani 05:30',
+    detail: '',
     status: 'scheduled',
     enabled: false,
     iconKey: 'sprout',
@@ -258,7 +258,9 @@ const DEFAULT_IRRIGATION_ZONES = [
   },
 ];
 
-const WATER_USAGE_BARS = [52, 74, 63, 100, 47, 65, 32];
+// No water-usage history is wired to the snapshot sparkline yet; the card
+// renders its empty state until real Home Assistant history is passed in.
+const NO_WATER_USAGE_BARS = [];
 const IRRIGATION_CONSUMPTION_CACHE_TTL_MS = 5 * 60 * 1000;
 const IRRIGATION_WEEKDAY_TOKENS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
 const IRRIGATION_WEEKDAY_LABELS = {
@@ -270,17 +272,7 @@ const IRRIGATION_WEEKDAY_LABELS = {
   sat: 'S',
   sun: 'D',
 };
-const IRRIGATION_WEEKDAY_SHORT_NAMES = {
-  mon: 'Lun',
-  tue: 'Mar',
-  wed: 'Mer',
-  thu: 'Gio',
-  fri: 'Ven',
-  sat: 'Sab',
-  sun: 'Dom',
-};
 const IRRIGATION_JS_DAY_TO_TOKEN = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const IRRIGATION_JS_DAY_TO_SHORT = ['Dom', 'Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab'];
 const DEFAULT_ZONE_DAYS = ['mon', 'wed', 'fri'];
 const DEFAULT_ZONE_START_TIMES = ['05:30'];
 const DEFAULT_ZONE_BASE_DURATION = 10;
@@ -402,8 +394,8 @@ function normalizeIrrigationZone(rawZone, index, fallbackZone = DEFAULT_IRRIGATI
   const source = rawZone && typeof rawZone === 'object' ? rawZone : {};
   const fallback = fallbackZone ?? {
     id: `zona-${index + 1}`,
-    name: `Zona ${index + 1}`,
-    detail: 'Nessun ciclo programmato',
+    name: `Zone ${index + 1}`,
+    detail: '',
     progress: 0,
     status: 'idle',
     enabled: false,
@@ -488,7 +480,7 @@ function normalizeIrrigationConfig(raw) {
     let nextId = sanitizeZoneId(zone.id, `zona-${index + 1}`);
     let suffix = 2;
     while (usedIds.has(nextId)) {
-      nextId = `${sanitizeZoneId(zone.id, 'zona')}-${suffix}`;
+      nextId = `${sanitizeZoneId(zone.id, 'zona')}-${suffix}`; // i18n-audit-ignore: id slug, never displayed
       suffix += 1;
     }
     usedIds.add(nextId);
@@ -682,13 +674,14 @@ function normalizeStartTimes(startTimes, fallback = DEFAULT_ZONE_START_TIMES) {
   return [...fallback];
 }
 
-function formatForecastDayLabel(datetime, nowDate = new Date()) {
+function formatForecastDayLabel(datetime, locale, nowDate = new Date()) {
+  const today = () => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day');
   if (typeof datetime !== 'string' || !datetime.trim()) {
-    return 'oggi';
+    return today();
   }
   const candidateDate = new Date(datetime);
   if (Number.isNaN(candidateDate.getTime())) {
-    return 'oggi';
+    return today();
   }
 
   const startOfToday = new Date(nowDate);
@@ -698,15 +691,15 @@ function formatForecastDayLabel(datetime, nowDate = new Date()) {
   const daysDistance = Math.round((startOfCandidate.getTime() - startOfToday.getTime()) / 86400000);
 
   if (daysDistance <= 0) {
-    return 'oggi';
+    return today();
   }
   if (daysDistance === 1) {
-    return 'domani';
+    return new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(1, 'day');
   }
-  return IRRIGATION_JS_DAY_TO_SHORT[candidateDate.getDay()] ?? 'prossimi giorni';
+  return new Intl.DateTimeFormat(locale, { weekday: 'short' }).format(candidateDate);
 }
 
-function resolveRainForecastInfo(weatherEntity) {
+function resolveRainForecastInfo(weatherEntity, locale) {
   if (!weatherEntity || typeof weatherEntity !== 'object') {
     return null;
   }
@@ -734,7 +727,10 @@ function resolveRainForecastInfo(weatherEntity) {
     return null;
   }
 
-  const dayLabel = formatForecastDayLabel(entryWithProbability?.datetime ?? fallbackEntry?.datetime);
+  const dayLabel = formatForecastDayLabel(
+    entryWithProbability?.datetime ?? fallbackEntry?.datetime,
+    locale,
+  );
   return {
     probability: clamp(Math.round(resolvedValue), 0, 100),
     dayLabel,
@@ -1738,7 +1734,7 @@ function IrrigationDashboardView({
   const configuredWeatherEntityId = normalizeEntityId(irrigationConfig.weatherEntityId);
   const weatherEntityId = configuredWeatherEntityId || weatherOptions[0] || '';
   const weatherEntity = weatherEntityId ? haStates[weatherEntityId] : null;
-  const rainForecastInfo = resolveRainForecastInfo(weatherEntity);
+  const rainForecastInfo = resolveRainForecastInfo(weatherEntity, locale);
   const rainForecastProbability = rainForecastInfo?.probability;
   const rainForecastDayLabel = rainForecastInfo?.dayLabel ?? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day');
   const rainSensorEntity = rainSensorEntityId ? haStates[rainSensorEntityId] : null;
@@ -1811,19 +1807,33 @@ function IrrigationDashboardView({
       : moisturePct > 70
         ? t('irrigation.moisture.wet')
         : t('irrigation.moisture.ideal');
-  const waterUsageLiters = Math.max(
-    0,
-    Math.round(resolveNumericEntityValue(haStates, irrigationConfig.waterUsageEntityId, 1240)),
+  // No configured meter means the reading is unknown. Inventing one produced a
+  // confident saving percentage measured against nothing.
+  const rawWaterUsage = resolveNumericEntityValue(haStates, irrigationConfig.waterUsageEntityId, null);
+  const rawWaterAverage = resolveNumericEntityValue(
+    haStates,
+    irrigationConfig.waterAverageEntityId,
+    null,
   );
-  const waterAverageLiters = Math.max(
-    1,
-    Math.round(resolveNumericEntityValue(haStates, irrigationConfig.waterAverageEntityId, 1450)),
-  );
-  const savingsPct = Math.round(((waterAverageLiters - waterUsageLiters) / waterAverageLiters) * 100);
-  const isPositiveSavings = savingsPct >= 0;
-  const savingsLabel = `${isPositiveSavings ? '-' : '+'}${Math.abs(savingsPct)}% ${
-    isPositiveSavings ? t('irrigation.usage.saving') : t('irrigation.usage.consumption')
-  }`;
+  const waterUsageLiters =
+    typeof rawWaterUsage === 'number' && Number.isFinite(rawWaterUsage)
+      ? Math.max(0, Math.round(rawWaterUsage))
+      : null;
+  const waterAverageLiters =
+    typeof rawWaterAverage === 'number' && Number.isFinite(rawWaterAverage)
+      ? Math.max(1, Math.round(rawWaterAverage))
+      : null;
+  const savingsPct =
+    waterUsageLiters === null || waterAverageLiters === null
+      ? null
+      : Math.round(((waterAverageLiters - waterUsageLiters) / waterAverageLiters) * 100);
+  const isPositiveSavings = savingsPct === null ? true : savingsPct >= 0;
+  const savingsLabel =
+    savingsPct === null
+      ? null
+      : `${isPositiveSavings ? '-' : '+'}${Math.abs(savingsPct)}% ${
+          isPositiveSavings ? t('irrigation.usage.saving') : t('irrigation.usage.consumption')
+        }`;
   const configuredZonesCount = irrigationConfig.zones.filter((zone) => normalizeEntityId(zone.entityId)).length;
   const consumptionTotalLiters = consumptionHistory.status === 'available'
     ? Math.round(consumptionHistory.points.reduce((sum, point) => sum + point.value, 0) * 10) / 10
@@ -1885,7 +1895,7 @@ function IrrigationDashboardView({
         const liveEnabled = entity ? isEntityOnState(entity.state) : undefined;
         const enabled = liveEnabled ?? zoneEnabled[zone.id] ?? Boolean(zone.enabled);
         let status = zone.status;
-        let detail = zone.detail;
+        let detail = zone.detail || t('irrigation.zone.noSchedule');
         let progress = zone.progress;
         const manualDurationMin = clamp(
           Math.round(toNumberOrUndefined(zone.manualDurationMin) ?? 10),
@@ -2134,8 +2144,8 @@ function IrrigationDashboardView({
       const nextZone = normalizeIrrigationZone(
         {
           id: nextId,
-          name: `Zona ${nextZoneNumber}`,
-          detail: 'Nessun ciclo programmato',
+          name: t('irrigation.zone.fallbackName', { index: nextZoneNumber }),
+          detail: '',
           progress: 0,
           status: 'idle',
           enabled: false,
@@ -3020,7 +3030,7 @@ function IrrigationDashboardView({
             average={waterAverageLiters}
             savingsLabel={savingsLabel}
             positiveSavings={isPositiveSavings}
-            bars={WATER_USAGE_BARS}
+            bars={NO_WATER_USAGE_BARS}
             onOpen={() => handleWorkspaceNavigation('usage')}
           />
         </motion.section>
@@ -3296,7 +3306,7 @@ function IrrigationDashboardView({
                                   ? 'cursor-not-allowed border-white/10 bg-white/5 text-white/40'
                                   : 'border-cyan-300/35 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
                               }`}
-                              aria-label={`Programma ${zone.name}`}
+                              aria-label={t('irrigation.zone.scheduleAria', { name: zone.name })}
                             >
                               <Clock3 className="h-3.5 w-3.5" />
                               <span>Programma</span>
@@ -3307,7 +3317,7 @@ function IrrigationDashboardView({
                               onClick={() => updateZoneManualDuration(zone.id, zone.manualDurationMin - 1)}
                               disabled={isAlert || zone.manualDurationMin <= 1}
                               className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 text-white/75 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                              aria-label={`Riduci timer ${zone.name}`}
+                              aria-label={t('irrigation.zone.timerDecreaseAria', { name: zone.name })}
                             >
                               <Minus className="h-3.5 w-3.5" />
                             </button>
@@ -3319,7 +3329,7 @@ function IrrigationDashboardView({
                               onClick={() => updateZoneManualDuration(zone.id, zone.manualDurationMin + 1)}
                               disabled={isAlert || zone.manualDurationMin >= irrigationConfig.maximumManualDurationMin}
                               className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 text-white/75 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                              aria-label={`Aumenta timer ${zone.name}`}
+                              aria-label={t('irrigation.zone.timerIncreaseAria', { name: zone.name })}
                             >
                               <Plus className="h-3.5 w-3.5" />
                             </button>

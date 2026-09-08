@@ -66,7 +66,7 @@ const CAMERA_IMAGE_KEYWORDS = [
   // Italian and English wordings belong here.
   'snapshot',
   'thumbnail',
-  'ultima immagine',
+  'ultima immagine', // i18n-audit-ignore: matches Home Assistant's own text
   'last image',
 ] as const;
 
@@ -317,7 +317,7 @@ function resolveSignalState(value: unknown) {
   if (
     normalized.includes('not detected') ||
     normalized.includes('no motion') ||
-    normalized.includes('nessun movimento') ||
+    normalized.includes('nessun movimento') || // i18n-audit-ignore: matches Home Assistant's own text
     normalized.includes('idle')
   ) {
     return false;

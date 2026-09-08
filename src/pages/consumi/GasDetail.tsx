@@ -3,7 +3,7 @@ import { motion } from 'framer-motion';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Flame } from 'lucide-react';
 import { ChartCard, DetailScaffold, IntervalKey, MONTH_LABEL_KEYS, PremiumTooltip } from './shared';
-import { OrbitalDevices, getMockDevices } from './orbitalDevices';
+import { NO_ORBITAL_DEVICES, OrbitalDevices } from './orbitalDevices';
 import { useI18n } from '../../i18n/I18nProvider';
 
 type Translate = ReturnType<typeof useI18n>['t'];
@@ -29,10 +29,8 @@ export function GasDetail({
   onBack: () => void;
 }) {
   const { t } = useI18n();
-  const gasDevices = React.useMemo(
-    () => getMockDevices(t).filter((device) => device.type === 'gas'),
-    [t],
-  );
+  // No Home Assistant gas devices are wired to the orbital ring yet.
+  const gasDevices = NO_ORBITAL_DEVICES;
   const gasMonthData = React.useMemo(() => buildGasMonthData(t), [t]);
 
   const left = (

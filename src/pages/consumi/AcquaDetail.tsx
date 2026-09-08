@@ -4,7 +4,7 @@ import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis
 import { CloudRain, Droplets, Home, Waves } from 'lucide-react';
 import type { ConsumptionDashboardData, ConsumptionEntityConfig } from '../../hooks/useConsumptionConfig';
 import { ChartCard, DetailScaffold, IntervalKey, PremiumTooltip, WEEKDAY_LABEL_KEYS } from './shared';
-import { OrbitalDevices, getMockDevices } from './orbitalDevices';
+import { NO_ORBITAL_DEVICES, OrbitalDevices } from './orbitalDevices';
 import { useI18n } from '../../i18n/I18nProvider';
 
 type Translate = ReturnType<typeof useI18n>['t'];
@@ -150,10 +150,8 @@ export function AcquaDetail({
   const liveData = dashboardData ?? FALLBACK_DATA;
   const [mode, setMode] = React.useState<WaterMode>('NORMALE');
 
-  const waterDevices = React.useMemo(
-    () => getMockDevices(t).filter((device) => device.type === 'water'),
-    [t],
-  );
+  // No Home Assistant water devices are wired to the orbital ring yet.
+  const waterDevices = NO_ORBITAL_DEVICES;
   const waterWeekData = React.useMemo(() => buildWaterWeekData(t), [t]);
 
   const rainSourceConfigured = isConfigured(config?.waterRainRecoveryEntityId);

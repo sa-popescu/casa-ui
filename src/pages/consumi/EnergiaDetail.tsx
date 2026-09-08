@@ -12,7 +12,7 @@ import {
   WEEKDAY_LABEL_KEYS,
   buildSeries,
 } from './shared';
-import { OrbitalDevices, getMockDevices } from './orbitalDevices';
+import { NO_ORBITAL_DEVICES, OrbitalDevices } from './orbitalDevices';
 import { useI18n } from '../../i18n/I18nProvider';
 
 type Translate = ReturnType<typeof useI18n>['t'];
@@ -236,10 +236,8 @@ export function EnergiaDetail({
 
   const dayFlowKw = canDayFlow ? Math.max(0.8, Math.min(solarKw || 0, homeKw || solarKw || 0)) : 0;
   const nightFlowKw = canNightFlow ? Math.max(0.8, gridKw || homeKw || 0) : 0;
-  const energyDevices = React.useMemo(
-    () => getMockDevices(t).filter((device) => device.type === 'energy'),
-    [t],
-  );
+  // No Home Assistant energy devices are wired to the orbital ring yet.
+  const energyDevices = NO_ORBITAL_DEVICES;
 
   const chartData = React.useMemo(
     () =>

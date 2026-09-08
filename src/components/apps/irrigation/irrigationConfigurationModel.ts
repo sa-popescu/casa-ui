@@ -238,7 +238,7 @@ export function validateIrrigationConfiguration(
     config.maximumManualDurationMin < IRRIGATION_MINIMUM_MAX_DURATION_MIN ||
     config.maximumManualDurationMin > IRRIGATION_ABSOLUTE_MAX_DURATION_MIN
   ) {
-    issues.push({ severity: 'error', code: 'invalid_max_duration', message: 'La durata massima deve essere compresa tra 5 e 60 minuti.' });
+    issues.push({ severity: 'error', code: 'invalid_max_duration', message: 'Maximum duration must be between 5 and 60 minutes.' });
   }
   if (config.rainSensorEnabled && !config.rainSensorEntityId.trim()) {
     issues.push({ severity: 'error', code: 'missing_rain_sensor', field: 'rainSensorEntityId', message: 'La protezione pioggia richiede un sensore associato.' });

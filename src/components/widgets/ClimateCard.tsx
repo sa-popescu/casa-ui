@@ -1022,7 +1022,11 @@ export function ClimateCard({
               <Power size={isDenseCard ? 17 : 20} />
             </button>
             <p className={`mt-1.5 text-[0.68rem] ${tertiaryTextClass}`}>
-              {currentTemp !== undefined ? `Ambiente ${currentTemp.toFixed(1)}${temperatureUnit}` : 'Clima spento'}
+              {currentTemp !== undefined
+                ? t('controls.climate.ambient', {
+                    value: `${currentTemp.toFixed(1)}${temperatureUnit}`,
+                  })
+                : t('controls.climate.systemOff')}
             </p>
           </div>
         ) : null}

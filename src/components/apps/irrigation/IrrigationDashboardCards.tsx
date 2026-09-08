@@ -383,9 +383,10 @@ export function IrrigationZoneCard({ zone, onProgram, onDurationChange, onManual
 }
 
 type UsageCardProps = {
-  usage: number;
-  average: number;
-  savingsLabel: string;
+  /** Null when no water meter is configured, so nothing is invented. */
+  usage: number | null;
+  average: number | null;
+  savingsLabel: string | null;
   positiveSavings: boolean;
   bars: readonly number[];
 };
@@ -529,24 +530,39 @@ export function IrrigationConsumptionSnapshotCard({
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.usage.week')}</p>
-          <p className="mt-1 text-2xl font-semibold tracking-[-0.045em]">{formatNumber(usage)} L</p>
+          <p className="mt-1 text-2xl font-semibold tracking-[-0.045em]">
+            {usage === null ? '—' : `${formatNumber(usage)} L`}
+          </p>
         </div>
-        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-lime-500/14 text-lime-700 dark:text-lime-300' : 'bg-rose-500/14 text-rose-600 dark:text-rose-300'}`}>{savingsLabel}</span>
+        {savingsLabel ? (
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-lime-500/14 text-lime-700 dark:text-lime-300' : 'bg-rose-500/14 text-rose-600 dark:text-rose-300'}`}>{savingsLabel}</span>
+        ) : null}
       </div>
 
-      <div className="mt-4 flex min-h-[4rem] flex-1 flex-col" aria-hidden="true">
-        <div className="flex min-h-0 flex-1 items-end gap-1.5">
-          {bars.map((value, index) => (
-            <span key={`${value}-${index}`} className="block min-w-0 flex-1 rounded-full bg-lime-500/25" style={{ height: `${Math.max(14, value)}%`, opacity: index === 3 ? 1 : 0.55 }} />
-          ))}
+      {bars.length ? (
+        <div className="mt-4 flex min-h-[4rem] flex-1 flex-col" aria-hidden="true">
+          <div className="flex min-h-0 flex-1 items-end gap-1.5">
+            {bars.map((value, index) => (
+              <span key={`${value}-${index}`} className="block min-w-0 flex-1 rounded-full bg-lime-500/25" style={{ height: `${Math.max(14, value)}%`, opacity: index === 3 ? 1 : 0.55 }} />
+            ))}
+          </div>
+          <div className="mt-2 hidden grid-cols-7 text-center text-[8px] font-semibold text-[color:var(--ui-text-tertiary)] xl:grid">
+            {WEEKDAY_INITIAL_KEYS.map((dayKey) => <span key={dayKey}>{t(dayKey)}</span>)}
+          </div>
         </div>
-        <div className="mt-2 hidden grid-cols-7 text-center text-[8px] font-semibold text-[color:var(--ui-text-tertiary)] xl:grid">
-          {WEEKDAY_INITIAL_KEYS.map((dayKey) => <span key={dayKey}>{t(dayKey)}</span>)}
+      ) : (
+        <div className="mt-4 flex min-h-[4rem] flex-1 items-center rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
+          {t('irrigation.usage.empty')}
         </div>
-      </div>
+      )}
 
       <div className="mt-auto flex items-end justify-between gap-3 pt-3">
-        <div><p className="text-[10px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.usage.averageWeek')}</p><p className="mt-0.5 text-xs font-semibold">{formatNumber(average)} L</p></div>
+        <div>
+          <p className="text-[10px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.usage.averageWeek')}</p>
+          <p className="mt-0.5 text-xs font-semibold">
+            {average === null ? t('irrigation.usage.noMeter') : `${formatNumber(average)} L`}
+          </p>
+        </div>
         <span className="text-[10px] font-semibold text-[color:var(--app-workspace-accent)]">{t('irrigation.usage.openDetail')}</span>
       </div>
     </button>
@@ -555,21 +571,27 @@ export function IrrigationConsumptionSnapshotCard({
 
 export function IrrigationUsageCard({ usage, average, savingsLabel, positiveSavings, bars }: UsageCardProps) {
   const { t, formatNumber } = useI18n();
-  const usageVsAverage = Math.max(
-    0,
-    Math.min(999, Math.round((usage / Math.max(average, 1)) * 100)),
-  );
+  const usageVsAverage =
+    usage === null || average === null
+      ? null
+      : Math.max(0, Math.min(999, Math.round((usage / Math.max(average, 1)) * 100)));
   return (
     <div className="h-full rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.usage.weekly')}</p>
-          <p className="mt-1 text-2xl font-semibold tracking-[-0.04em]">{usageVsAverage}%</p>
-          <p className="text-[10px] text-[color:var(--ui-text-muted)]">{t('irrigation.usage.ofAverage')}</p>
+          <p className="mt-1 text-2xl font-semibold tracking-[-0.04em]">
+            {usageVsAverage === null ? '—' : `${usageVsAverage}%`}
+          </p>
+          <p className="text-[10px] text-[color:var(--ui-text-muted)]">
+            {usageVsAverage === null ? t('irrigation.usage.noMeter') : t('irrigation.usage.ofAverage')}
+          </p>
         </div>
-        <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-lime-500/14 text-lime-700 dark:text-lime-300' : 'bg-rose-500/14 text-rose-600 dark:text-rose-300'}`}>
-          {savingsLabel}
-        </span>
+        {savingsLabel ? (
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-lime-500/14 text-lime-700 dark:text-lime-300' : 'bg-rose-500/14 text-rose-600 dark:text-rose-300'}`}>
+            {savingsLabel}
+          </span>
+        ) : null}
       </div>
       <div className="mt-4 flex h-14 items-end gap-1">
         {bars.map((value, index) => (
@@ -579,9 +601,15 @@ export function IrrigationUsageCard({ usage, average, savingsLabel, positiveSavi
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <p className="text-[10px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.usage.water')}</p>
-          <p className="mt-0.5 text-lg font-semibold">{formatNumber(usage)} L</p>
+          <p className="mt-0.5 text-lg font-semibold">
+            {usage === null ? '—' : `${formatNumber(usage)} L`}
+          </p>
         </div>
-        <p className="text-right text-[10px] text-[color:var(--ui-text-secondary)]">{t('irrigation.usage.averageWeek')}<br />{formatNumber(average)} L</p>
+        <p className="text-right text-[10px] text-[color:var(--ui-text-secondary)]">
+          {t('irrigation.usage.averageWeek')}
+          <br />
+          {average === null ? '—' : `${formatNumber(average)} L`}
+        </p>
       </div>
     </div>
   );

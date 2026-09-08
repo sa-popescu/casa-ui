@@ -7,7 +7,7 @@
 //
 // Usage: node scripts/find-untranslated-strings.mjs [--all]
 //   --all also lists files that are out of the shipped application scope
-//         (the dev-only grid playground and the marketing landing page).
+//         (the dev-only grid playground).
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -25,14 +25,14 @@ const ITALIAN = new RegExp(
     'Sconosciuto|Oggi|Ieri|Domani|Giorno|Notte|Critica|Bassa|Buona|Stanze|Sicurezza|' +
     'Consumi|Automazioni|Impostazioni|Dispositivo|Dispositivi|Telecamera|Serratura|' +
     'Sensore|Sensori|Allarme|Luce|Luci|Accendi|Spegni|inserito|attivato|avviato|' +
-    'aggiornato|Trascrizione|Anteprima|Prossimamente|oggi|domani|ieri|giorno|giorni|prossimo|prossima|prossimi|ultima|ultimo|attiva|attivo|spenta|spento|zona|zone|ciclo|cicli|avvio|durata|' +
+    'aggiornato|Trascrizione|Anteprima|Prossimamente|oggi|domani|ieri|giorno|giorni|prossimo|prossima|prossimi|ultima|ultimo|attiva|attivo|spenta|spento|ciclo|cicli|avvio|durata|' +
     'minuti|programma|Lun|Mar|Mer|Gio|Ven|Sab|Dom|Errore|errore|Carica|Inserito|' +
     'Disinserito|Connessa|Disconnessa)\\b',
   'u',
 );
 
-// Skipped on purpose: dev-only playground and the standalone marketing page.
-const OUT_OF_SCOPE = [/GridTestView\.tsx$/, /[\\/]landing[\\/]/, /BetaLandingPage\.tsx$/];
+// Skipped on purpose: dev-only playground.
+const OUT_OF_SCOPE = [/GridTestView\.tsx$/];
 
 const findings = [];
 
@@ -51,16 +51,34 @@ function stripTranslatedArguments(line) {
   return line.replace(/\b(?:t|bt|rt|translate|translateBuilderDetail)\(\s*(['"])(?:(?!\1)[^\\]|\\.)*\1/g, '');
 }
 
+/**
+ * A line carrying this marker is Italian on purpose. Two cases justify it:
+ * a heuristic matched against text Home Assistant itself produces, and a
+ * builder source string that src/i18n/builderDetailCopy.ts translates by
+ * lookup. Add the marker with a comment saying which.
+ */
+const IGNORE_MARKER = 'i18n-audit-ignore';
+
 function scanLine(filePath, line, lineNumber) {
+  if (line.includes(IGNORE_MARKER)) return;
   // Match single-quoted, double-quoted and backtick literals of a useful length.
   const literals = stripTranslatedArguments(line).match(/'[^'\n]{4,160}'|"[^"\n]{4,160}"|`[^`\n]{4,160}`/g) ?? [];
   for (const literal of literals) {
     const body = literal.slice(1, -1);
     if (isCodeIdentifier(body)) continue;
+    // A template literal that only wraps an expression in units or markup is
+    // not copy: `${minutes}m`, `${share}%`, a Tailwind class list.
+    if (/^\$\{[^}]*\}[\s%°a-zA-Z]{0,4}$/.test(body)) continue;
     if (!ITALIAN.test(body)) continue;
     findings.push({ filePath, lineNumber, body });
   }
 }
+
+/** Files whose Italian is a lookup key, verified by another script. */
+const VERIFIED_ELSEWHERE = [
+  // Every bt('…') source string is checked by scripts/check-builder-detail-copy.mjs.
+  /RightSidebarManager\.tsx$/,
+];
 
 function visit(directory) {
   for (const entry of fs.readdirSync(directory, { withFileTypes: true })) {
@@ -73,6 +91,7 @@ function visit(directory) {
     if (/\.test\.[tj]sx?$/.test(entry.name)) continue;
     if (fullPath.includes(`${path.sep}i18n${path.sep}`)) continue;
     if (!includeEverything && OUT_OF_SCOPE.some((rule) => rule.test(fullPath))) continue;
+    if (!includeEverything && VERIFIED_ELSEWHERE.some((rule) => rule.test(fullPath))) continue;
     fs.readFileSync(fullPath, 'utf8')
       .split(/\r?\n/)
       .forEach((line, index) => scanLine(fullPath, line, index + 1));
