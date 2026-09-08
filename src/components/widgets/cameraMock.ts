@@ -149,16 +149,22 @@ export function createCameraStateMocks(locale: AppLocale = 'en'): MockEntityStat
       rawAttributes: baseAttributes('Ultimo evento', { device_class: 'camera', entity_picture: personArtwork, __last_changed: isoHoursAgo(0.35) }),
     },
     'switch.front_door_motion_detection': {
-      state: 'on', stateLabel: 'Attivo', toggleOn: true,
-      rawAttributes: baseAttributes('Rilevamento movimento'),
+      state: 'on', stateLabel: translateForLocale(locale, 'surface.mock.state.active'), toggleOn: true,
+      rawAttributes: baseAttributes(translateForLocale(locale, 'surface.mock.camera.motionDetection')),
     },
     'switch.front_door_privacy_mode': {
-      state: 'off', stateLabel: 'Disattivata', toggleOn: false,
+      state: 'off', stateLabel: translateForLocale(locale, 'surface.mock.state.disabled'), toggleOn: false,
       rawAttributes: baseAttributes(translateForLocale(locale, 'surface.mock.camera.privacyMode')),
     },
     'select.front_door_night_vision': {
       state: 'Auto', stateLabel: 'Auto',
-      rawAttributes: baseAttributes('Visione notturna', { options: ['Auto', 'Sempre attiva', 'Disattivata'] }),
+      rawAttributes: baseAttributes(translateForLocale(locale, 'surface.mock.camera.nightVision'), {
+        options: [
+          'Auto',
+          translateForLocale(locale, 'surface.mock.camera.alwaysOn'),
+          translateForLocale(locale, 'surface.mock.state.disabled'),
+        ],
+      }),
     },
     'number.front_door_detection_sensitivity': {
       state: '72', stateLabel: '72', numericValue: 72, unit: '%',

@@ -1793,7 +1793,7 @@ export function RoomsDashboard({
   onCameraPtzStop,
 }: RoomsDashboardProps) {
   const rt = useRoomsTranslations();
-  const { formatDate } = useI18n();
+  const { formatDate, t } = useI18n();
   const prefersReducedMotion = useReducedMotion();
   const roomTitleScrollerRef = React.useRef<HTMLDivElement | null>(null);
   const roomTitleDragRef = React.useRef<FloorCarouselDragState | null>(null);
@@ -4762,7 +4762,7 @@ export function RoomsDashboard({
     () => visibleActiveBuckets.cameras.map((entityId) => {
       const liveEntity = haStates[entityId];
       const widget = buildRoomWidget(entityId, 'camera', liveEntity, { i: entityId, x: 0, y: 0, w: 2, h: 2 });
-      const model = buildCameraCardModel(widget, liveEntity);
+      const model = buildCameraCardModel(widget, liveEntity, t);
       return {
         entityId,
         name: model.title,

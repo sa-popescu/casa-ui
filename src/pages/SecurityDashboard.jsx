@@ -1088,7 +1088,7 @@ export function SecurityDashboard({
           title: name,
           entityId,
           status: liveEntity ? `${liveEntity.state ?? ''}` : 'unavailable',
-        }, liveEntity);
+        }, liveEntity, t);
         return {
           entityId,
           model,
@@ -1104,7 +1104,7 @@ export function SecurityDashboard({
           },
         };
       }),
-    [cameraPtzEntityIds, selectedCameraEntityIds, haStates],
+    [cameraPtzEntityIds, selectedCameraEntityIds, haStates, t],
   );
   const activeCamera = useMemo(
     () => cameras.find((camera) => camera.entityId === activeCameraEntityId) ?? null,

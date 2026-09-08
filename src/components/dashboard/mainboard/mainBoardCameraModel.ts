@@ -62,6 +62,8 @@ const CAMERA_SOUND_KEYWORDS = ['sound', 'audio', 'suono', 'noise'] as const;
 const CAMERA_IMAGE_KEYWORDS = [
   'image',
   'immagine',
+  // Matched against entity names supplied by Home Assistant, so both the
+  // Italian and English wordings belong here.
   'snapshot',
   'thumbnail',
   'ultima immagine',

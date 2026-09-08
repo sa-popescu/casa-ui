@@ -1,8 +1,12 @@
+import type { TranslationKey } from '../../i18n/translations';
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 
 const CAMERA_FEATURE_ON_OFF = 1;
 const CAMERA_FEATURE_STREAM = 2;
+
+/** Resolves a catalog key. Passed in, because this module cannot use a hook. */
+export type Translate = (key: TranslationKey, parameters?: Record<string, string | number>) => string;
 
 export type CameraCardTone = 'live' | 'recording' | 'idle' | 'offline';
 
@@ -77,22 +81,32 @@ function resolveSubtitle({
   brand,
   model,
   supportsStream,
+  t,
 }: {
   isAvailable: boolean;
   isMotionEnabled: boolean;
   brand?: string;
   model?: string;
   supportsStream: boolean;
+  t: Translate;
 }) {
-  if (!isAvailable) return 'Non disponibile';
+  if (!isAvailable) return t('surface.camera.unavailable');
   const deviceLabel = model ?? brand;
-  if (deviceLabel && isMotionEnabled) return `${deviceLabel} • Motion attiva`;
-  if (isMotionEnabled) return 'Motion attiva';
+  if (deviceLabel && isMotionEnabled) {
+    return t('surface.camera.motionOnWithDevice', { device: deviceLabel });
+  }
+  if (isMotionEnabled) return t('surface.camera.motionOn');
   if (deviceLabel) return deviceLabel;
-  return supportsStream ? 'Stream disponibile' : 'Snapshot disponibile';
+  return supportsStream
+    ? t('surface.camera.streamAvailable')
+    : t('surface.camera.snapshotAvailable');
 }
 
-export function buildCameraCardModel(widget: Widget, liveEntity?: MockEntityState): CameraCardModel {
+export function buildCameraCardModel(
+  widget: Widget,
+  liveEntity: MockEntityState | undefined,
+  t: Translate,
+): CameraCardModel {
   const attributes = liveEntity?.rawAttributes ?? {};
   const entityId = widget.entityId;
   const state = normalizeCameraState(
@@ -130,7 +144,7 @@ export function buildCameraCardModel(widget: Widget, liveEntity?: MockEntityStat
     entityId,
     state,
     statusLabel,
-    subtitle: resolveSubtitle({ isAvailable, isMotionEnabled, brand, model, supportsStream }),
+    subtitle: resolveSubtitle({ isAvailable, isMotionEnabled, brand, model, supportsStream, t }),
     tone,
     isAvailable,
     isLive: isAvailable && (isStreaming || state === 'streaming' || state === ''),

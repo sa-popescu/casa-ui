@@ -38,7 +38,10 @@ export type IrrigationConfigurationField = Exclude<keyof IrrigationConfiguration
 export type IrrigationConfigurationIssue = {
   severity: 'error' | 'warning';
   code: string;
+  /** English summary for logs and diagnostics. The interface renders the code. */
   message: string;
+  /** Values the translated message interpolates, such as the offending entity. */
+  params?: Record<string, string | number>;
   field?: IrrigationConfigurationField;
   zoneId?: string;
 };
@@ -257,7 +260,8 @@ export function validateIrrigationConfiguration(
         severity: 'error',
         code: 'invalid_global_domain',
         field,
-        message: `${entityId} non è compatibile con questo campo. È richiesta un’entità ${expectedDomains[field]}.*.`,
+        message: `${entityId} is not compatible with this field; a ${expectedDomains[field]}.* entity is required.`,
+        params: { entityId, domain: expectedDomains[field] },
       });
     }
   });
@@ -266,14 +270,35 @@ export function validateIrrigationConfiguration(
   config.zones.forEach((zone, index) => {
     const entityId = zone.entityId.trim();
     if (!entityId) {
-      issues.push({ severity: 'error', code: 'missing_zone_entity', zoneId: zone.id, message: `${zone.name || `Zona ${index + 1}`}: associa una valvola o uno switch.` });
+      issues.push({
+        severity: 'error',
+        code: 'missing_zone_entity',
+        zoneId: zone.id,
+        message: `${zone.name || `Zone ${index + 1}`}: assign a valve or a switch.`,
+        params: { zone: zone.name || `Zone ${index + 1}` },
+      });
       return;
     }
     if (!/^(valve|switch|input_boolean)\./.test(entityId)) {
-      issues.push({ severity: 'error', code: 'invalid_zone_domain', zoneId: zone.id, message: `${zone.name || `Zona ${index + 1}`}: il dominio ${entityId.split('.')[0] || 'sconosciuto'} non può controllare una zona.` });
+      issues.push({
+        severity: 'error',
+        code: 'invalid_zone_domain',
+        zoneId: zone.id,
+        message: `${zone.name || `Zone ${index + 1}`}: the ${entityId.split('.')[0] || 'unknown'} domain cannot control a zone.`,
+        params: {
+          zone: zone.name || `Zone ${index + 1}`,
+          domain: entityId.split('.')[0] || 'unknown',
+        },
+      });
     }
     if (configuredZoneEntities.has(entityId)) {
-      issues.push({ severity: 'error', code: 'duplicate_zone_entity', zoneId: zone.id, message: `${entityId} è associata a più zone.` });
+      issues.push({
+        severity: 'error',
+        code: 'duplicate_zone_entity',
+        zoneId: zone.id,
+        message: `${entityId} is assigned to more than one zone.`,
+        params: { entityId },
+      });
     }
     configuredZoneEntities.add(entityId);
   });
@@ -292,9 +317,19 @@ export function validateIrrigationConfiguration(
   Array.from(new Set(selectedEntities)).forEach((entityId) => {
     const metadata = getIrrigationEntityMetadata(entityId, states);
     if (!metadata.exists) {
-      issues.push({ severity: 'warning', code: 'entity_missing', message: `${entityId} non è presente negli stati ricevuti da Home Assistant.` });
+      issues.push({
+        severity: 'warning',
+        code: 'entity_missing',
+        message: `${entityId} is not among the states Home Assistant reported.`,
+        params: { entityId },
+      });
     } else if (!metadata.available) {
-      issues.push({ severity: 'warning', code: 'entity_unavailable', message: `${metadata.friendlyName} è attualmente non disponibile.` });
+      issues.push({
+        severity: 'warning',
+        code: 'entity_unavailable',
+        message: `${metadata.friendlyName} is currently unavailable.`,
+        params: { name: metadata.friendlyName },
+      });
     }
   });
 

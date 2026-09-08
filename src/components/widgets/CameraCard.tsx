@@ -1,4 +1,5 @@
 import { useEffect, useMemo } from 'react';
+import { useI18n } from '../../i18n/I18nProvider';
 import { useObservedElementSize } from '../../hooks/useObservedElementSize';
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
@@ -39,12 +40,13 @@ export function CameraCard({
     layout: widget.layout,
     parentSectionId: widget.parentSectionId,
   });
+  const { t } = useI18n();
   const { ref: cardRef, size: observedSize } = useObservedElementSize<HTMLDivElement>(widget.id);
   const measuredSize = observedSize?.identity === widget.id ? observedSize : null;
   const layoutVariant = measuredSize
     ? resolveCameraPixelDisplayVariant({ width: measuredSize.width, height: measuredSize.height })
     : fallbackVariant;
-  const model = useMemo(() => buildCameraCardModel(widget, liveEntity), [liveEntity, widget]);
+  const model = useMemo(() => buildCameraCardModel(widget, liveEntity, t), [liveEntity, t, widget]);
 
   useEffect(() => {
     if (!measuredSize || !onDisplayMetricsChange) return;
