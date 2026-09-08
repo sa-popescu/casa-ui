@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { DashboardLayoutSaveStatus } from './useDashboardLayoutPersistence';
 import {
   createSharedHouseConfiguration,
   createNextSharedHouseConfiguration,
@@ -19,6 +18,7 @@ import {
   saveDashboardLayout,
   type DashboardLayoutSaveErrorCode,
   type DashboardLayoutSaveResult,
+  type DashboardLayoutSaveStatus,
 } from '../services/dashboardStorage';
 import { createDashboardStructuralFingerprint } from '../services/dashboardPersistenceProjection';
 import {
@@ -255,7 +255,6 @@ export function useHaDashboardLayoutPersistence({
           result.document.dashboard.widgetTypeLayoutOverrides,
           result.document.dashboard.responsiveLayouts,
           result.document.dashboard.widgetLayoutOverrides,
-          'real',
         );
         setLoadStatus(canManage ? 'ready' : 'read_only');
         if (canManage) {
@@ -345,7 +344,6 @@ export function useHaDashboardLayoutPersistence({
       document.dashboard.widgetTypeLayoutOverrides,
       document.dashboard.responsiveLayouts,
       document.dashboard.widgetLayoutOverrides,
-      'real',
     );
     setLoadStatus(permissionRef.current ? 'ready' : 'read_only');
   }, [cache]);
@@ -640,7 +638,6 @@ export function useHaDashboardLayoutPersistence({
           nextDashboard.widgetTypeLayoutOverrides,
           nextDashboard.responsiveLayouts,
           nextDashboard.widgetLayoutOverrides,
-          'real',
         );
         return {
           ok: true,
@@ -760,7 +757,6 @@ export function useHaDashboardLayoutPersistence({
       dashboard.widgetTypeLayoutOverrides,
       dashboard.responsiveLayouts,
       dashboard.widgetLayoutOverrides,
-      'real',
     );
     setLoadStatus('ready');
     const result: DashboardLayoutSaveResult = {

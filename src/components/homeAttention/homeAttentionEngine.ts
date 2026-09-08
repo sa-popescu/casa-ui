@@ -14,13 +14,10 @@ export type HomeAttentionCategory =
   | 'battery'
   | 'configuration';
 
-export type HomeAttentionSource = 'ha' | 'demo';
-
 export type HomeAttentionItem = {
   id: string;
   severity: HomeAttentionSeverity;
   category: HomeAttentionCategory;
-  source: HomeAttentionSource;
   title: string;
   description: string;
   entityId?: string;
@@ -38,7 +35,6 @@ export type HomeAttentionArea = {
 };
 
 export type BuildHomeAttentionItemsOptions = {
-  runtimeMode: 'real' | 'demo';
   connected: boolean;
   states: MockEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
@@ -137,59 +133,14 @@ function resolveContext(
   };
 }
 
-function createItem(
-  input: Omit<HomeAttentionItem, 'id' | 'source'> & {
-    source?: HomeAttentionSource;
-  },
-): HomeAttentionItem {
+function createItem(input: Omit<HomeAttentionItem, 'id'>): HomeAttentionItem {
   return {
     ...input,
     id: `${input.category}:${input.entityId ?? input.title}`,
-    source: input.source ?? 'ha',
   };
 }
 
-export function createDemoHomeAttentionItems(now = Date.now(), locale: AppLocale = 'it'): HomeAttentionItem[] {
-  const t = (key: Parameters<typeof translateForLocale>[1], parameters?: Parameters<typeof translateForLocale>[2]) =>
-    translateForLocale(locale, key, parameters);
-  return [
-    createItem({
-      source: 'demo',
-      severity: 'warning',
-      category: 'opening',
-      title: t('attention.demo.windowTitle'),
-      description: t('attention.openingDescription'),
-      entityId: 'binary_sensor.studio_window',
-      areaId: 'studio',
-      areaName: t('attention.demo.windowArea'),
-      activeSince: now - 18 * 60_000,
-    }),
-    createItem({
-      source: 'demo',
-      severity: 'warning',
-      category: 'availability',
-      title: t('attention.demo.wifiTitle'),
-      description: t('attention.connectionDescription'),
-      entityId: 'sensor.nest_wifi_download',
-      deviceName: 'Nest Wifi',
-      activeSince: now - 7 * 60_000,
-    }),
-    createItem({
-      source: 'demo',
-      severity: 'info',
-      category: 'battery',
-      title: t('attention.demo.batteryTitle'),
-      description: t('attention.batteryDescription', { level: 12 }),
-      entityId: 'sensor.living_room_humidity',
-      areaId: 'living_room',
-      areaName: t('attention.demo.batteryArea'),
-      value: 12,
-    }),
-  ];
-}
-
 export function buildHomeAttentionItems({
-  runtimeMode,
   connected,
   states,
   entityRegistry = [],
@@ -203,9 +154,6 @@ export function buildHomeAttentionItems({
 }: BuildHomeAttentionItemsOptions): HomeAttentionItem[] {
   const t = (key: Parameters<typeof translateForLocale>[1], parameters?: Parameters<typeof translateForLocale>[2]) =>
     translateForLocale(locale, key, parameters);
-  if (runtimeMode === 'demo') {
-    return createDemoHomeAttentionItems(now, locale);
-  }
   if (!connected) {
     return [];
   }
@@ -215,9 +163,7 @@ export function buildHomeAttentionItems({
   );
   const deviceById = new Map(deviceRegistry.map((entry) => [entry.id, entry]));
   const areaById = new Map(areas.map((entry) => [entry.area_id, entry]));
-  const monitoredWidgets = widgets.filter(
-    (widget) => widget.dataSource !== 'mock' && widget.entityId.trim().length > 0,
-  );
+  const monitoredWidgets = widgets.filter((widget) => widget.entityId.trim().length > 0);
   const monitoredEntityIds = new Set(
     monitoredWidgets.map((widget) => widget.entityId.trim().toLowerCase()),
   );

@@ -51,8 +51,6 @@ export function useVacuumCommands({
   isHaConnected,
   haStates,
   haStatesForUi,
-  vacuumStateMocks,
-  setVacuumStateMocks,
   setWidgets,
   updateWidget,
   commandCoordinator,
@@ -65,8 +63,6 @@ export function useVacuumCommands({
   isHaConnected: boolean;
   haStates: MockEntityStateMap;
   haStatesForUi: MockEntityStateMap;
-  vacuumStateMocks: MockEntityStateMap;
-  setVacuumStateMocks: React.Dispatch<React.SetStateAction<MockEntityStateMap>>;
   setWidgets: React.Dispatch<React.SetStateAction<Widget[]>>;
   updateWidget: (id: string, updater: (widget: Widget) => Widget) => void;
   commandCoordinator: CommandCoordinator;
@@ -94,56 +90,8 @@ export function useVacuumCommands({
     };
   };
 
-  const cancelVacuumReturnTimer = (widgetId: string) => {
-    const timers = vacuumReturnToBaseTimeoutRef.current;
-    const timeoutId = timers[widgetId];
-    if (timeoutId !== undefined) {
-      window.clearTimeout(timeoutId);
-      delete timers[widgetId];
-    }
-  };
-
-  const scheduleVacuumDocking = (widgetId: string, entityId?: string) => {
-    cancelVacuumReturnTimer(widgetId);
-    vacuumReturnToBaseTimeoutRef.current[widgetId] = window.setTimeout(() => {
-      setWidgets((prev) =>
-        prev.map((entry) => {
-          if (entry.id !== widgetId || entry.kind !== 'vacuum') {
-            return entry;
-          }
-          return {
-            ...entry,
-            status: 'docked',
-            isOn: false,
-          };
-        }),
-      );
-      setVacuumMockState(entityId, 'docked');
-      delete vacuumReturnToBaseTimeoutRef.current[widgetId];
-    }, 3800);
-  };
-
-  const updateVacuumMockEntity = (
-    entityId: string | undefined,
-    updater: (entity: MockEntityState) => MockEntityState,
-  ) => {
-    if (!entityId || haStates[entityId]) return;
-    setVacuumStateMocks((current) => {
-      const entity = current[entityId];
-      return entity ? { ...current, [entityId]: updater(entity) } : current;
-    });
-  };
-
-  const setVacuumMockState = (entityId: string | undefined, stateValue: string) => {
-    updateVacuumMockEntity(entityId, (entity) => ({
-      ...entity,
-      state: stateValue,
-      stateLabel: translateVacuumState(normalizeVacuumState(stateValue)),
-    }));
-  };
-
   const callVacuumService = (service: VacuumServiceName, widget?: Widget) => {
-    const { targetWidget, entityId } = resolveVacuumTargetContext(widget);
+    const { entityId } = resolveVacuumTargetContext(widget);
     if (isHaConnected && entityId && haStates[entityId]) {
       if (service === 'locate') {
         runHaCoordinatedCommand({
@@ -175,54 +123,6 @@ export function useVacuumCommands({
         )),
         errorMessage: t('surface.vacuum.stateUnconfirmed'),
       });
-      return;
-    }
-
-    if (!targetWidget) {
-      return;
-    }
-
-    const fallbackStatus =
-      service === 'start'
-        ? 'cleaning'
-        : service === 'pause'
-          ? 'paused'
-          : service === 'return_to_base'
-            ? 'returning'
-            : service === 'clean_spot'
-              ? 'cleaning'
-              : service === 'locate'
-                ? targetWidget.status
-                : 'idle';
-    setVacuumMockState(entityId, fallbackStatus);
-    cancelVacuumReturnTimer(targetWidget.id);
-    updateWidget(targetWidget.id, (current) => {
-      const normalizedFallback = normalizeVacuumState(fallbackStatus);
-      const baseArea =
-        typeof current.vacuumCleanedArea === 'number' && Number.isFinite(current.vacuumCleanedArea)
-          ? current.vacuumCleanedArea
-          : 45;
-      const baseMinutes =
-        typeof current.vacuumCleaningMinutes === 'number' && Number.isFinite(current.vacuumCleaningMinutes)
-          ? current.vacuumCleaningMinutes
-          : 32;
-
-      const nextArea =
-        service === 'clean_spot'
-          ? Math.round((baseArea + 1.2) * 10) / 10
-          : Math.round(baseArea * 10) / 10;
-      const nextMinutes = service === 'clean_spot' ? Math.round(baseMinutes + 3) : Math.round(baseMinutes);
-
-      return {
-        ...current,
-        status: fallbackStatus,
-        isOn: ['cleaning', 'paused', 'returning'].includes(normalizedFallback),
-        vacuumCleanedArea: nextArea,
-        vacuumCleaningMinutes: nextMinutes,
-      };
-    });
-    if (service === 'return_to_base') {
-      scheduleVacuumDocking(targetWidget.id, entityId);
     }
   };
 
@@ -262,7 +162,7 @@ export function useVacuumCommands({
       return;
     }
 
-    const { targetWidget, entityId } = resolveVacuumTargetContext(widget);
+    const { entityId } = resolveVacuumTargetContext(widget);
     if (isHaConnected && entityId && haStates[entityId]) {
       runHaCoordinatedCommand({
         key: 'vacuum-state',
@@ -276,44 +176,7 @@ export function useVacuumCommands({
         ) === 'cleaning',
         errorMessage: t('surface.vacuum.areasUnconfirmed'),
       });
-      return;
     }
-    setVacuumMockState(entityId, 'cleaning');
-    if (entityId && !haStates[entityId]) {
-      setVacuumStateMocks((current) => {
-        const areaEntity = current['sensor.demo_robot_cleaned_area'];
-        const timeEntity = current['sensor.demo_robot_cleaning_time'];
-        if (!areaEntity && !timeEntity) return current;
-        const nextArea = Math.round(((toFiniteNumber(areaEntity?.state) ?? 47.6) + normalizedAreaIds.length * 1.5) * 10) / 10;
-        const nextTime = Math.round((toFiniteNumber(timeEntity?.state) ?? 38) + normalizedAreaIds.length * 4);
-        return {
-          ...current,
-          ...(areaEntity ? { 'sensor.demo_robot_cleaned_area': { ...areaEntity, state: String(nextArea), stateLabel: String(nextArea), numericValue: nextArea } } : {}),
-          ...(timeEntity ? { 'sensor.demo_robot_cleaning_time': { ...timeEntity, state: String(nextTime), stateLabel: String(nextTime), numericValue: nextTime } } : {}),
-        };
-      });
-    }
-    if (!targetWidget) {
-      return;
-    }
-    cancelVacuumReturnTimer(targetWidget.id);
-    updateWidget(targetWidget.id, (current) => {
-      const baseArea =
-        typeof current.vacuumCleanedArea === 'number' && Number.isFinite(current.vacuumCleanedArea)
-          ? current.vacuumCleanedArea
-          : 45;
-      const baseMinutes =
-        typeof current.vacuumCleaningMinutes === 'number' && Number.isFinite(current.vacuumCleaningMinutes)
-          ? current.vacuumCleaningMinutes
-          : 32;
-      return {
-        ...current,
-        status: 'cleaning',
-        isOn: true,
-        vacuumCleanedArea: Math.round((baseArea + Math.max(1, normalizedAreaIds.length) * 1.5) * 10) / 10,
-        vacuumCleaningMinutes: Math.round(baseMinutes + Math.max(1, normalizedAreaIds.length) * 4),
-      };
-    });
   };
 
   const setVacuumFanSpeed = (fanSpeed: string, widget?: Widget) => {
@@ -321,32 +184,20 @@ export function useVacuumCommands({
     if (!trimmed) {
       return;
     }
-    const { targetWidget, entityId } = resolveVacuumTargetContext(widget);
-    if (isHaConnected && entityId && haStates[entityId]) {
-      runHaCoordinatedCommand({
-        key: 'vacuum-fan-speed',
-        entityId,
-        domain: 'vacuum',
-        service: 'set_fan_speed',
-        payload: { fan_speed: trimmed },
-        timeoutMs: VACUUM_COMMAND_TTL_MS,
-        confirm: (entity) => normalizeLower(toTrimmedString(entity?.rawAttributes?.fan_speed)) === normalizeLower(trimmed),
-        errorMessage: t('surface.vacuum.powerUnconfirmed'),
-      });
+    const { entityId } = resolveVacuumTargetContext(widget);
+    if (!isHaConnected || !entityId || !haStates[entityId]) {
       return;
     }
-    updateVacuumMockEntity(entityId, (entity) => ({
-      ...entity,
-      rawAttributes: { ...(entity.rawAttributes ?? {}), fan_speed: trimmed },
-    }));
-    if (!targetWidget) {
-      return;
-    }
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status: current.status,
-      vacuumFanSpeed: trimmed,
-    }));
+    runHaCoordinatedCommand({
+      key: 'vacuum-fan-speed',
+      entityId,
+      domain: 'vacuum',
+      service: 'set_fan_speed',
+      payload: { fan_speed: trimmed },
+      timeoutMs: VACUUM_COMMAND_TTL_MS,
+      confirm: (entity) => normalizeLower(toTrimmedString(entity?.rawAttributes?.fan_speed)) === normalizeLower(trimmed),
+      errorMessage: t('surface.vacuum.powerUnconfirmed'),
+    });
   };
 
   const sendVacuumCommand = (command: string, params?: unknown, widget?: Widget) => {
@@ -354,7 +205,7 @@ export function useVacuumCommands({
     if (!trimmedCommand) {
       return;
     }
-    const { entityId, targetWidget } = resolveVacuumTargetContext(widget);
+    const { entityId } = resolveVacuumTargetContext(widget);
     if (isHaConnected && entityId && haStates[entityId]) {
       const payload: Record<string, unknown> = {
         entity_id: entityId,
@@ -374,32 +225,6 @@ export function useVacuumCommands({
         confirmation: 'service_response',
         errorMessage: t('surface.vacuum.customCommandRejected'),
       });
-      return;
-    }
-    if (!targetWidget) {
-      return;
-    }
-    const normalized = trimmedCommand.toLowerCase();
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status:
-        normalized.includes('return')
-          ? 'returning'
-          : normalized.includes('pause')
-            ? 'paused'
-            : normalized.includes('start') || normalized.includes('clean')
-              ? 'cleaning'
-              : current.status,
-      isOn:
-        normalized.includes('return') ||
-        normalized.includes('pause') ||
-        normalized.includes('start') ||
-        normalized.includes('clean')
-          ? true
-          : current.isOn,
-    }));
-    if (normalized.includes('return')) {
-      scheduleVacuumDocking(targetWidget.id, entityId);
     }
   };
 
@@ -416,33 +241,6 @@ export function useVacuumCommands({
     const entityId = request.entityId.trim();
     const domain = entityId.split('.')[0]?.trim();
     if (!entityId || !domain) return false;
-
-    const mockEntity = vacuumStateMocks[entityId];
-    if (mockEntity && !haStates[entityId]) {
-      setVacuumStateMocks((current) => {
-        const entity = current[entityId];
-        if (!entity) return current;
-        if (request.action === 'toggle') {
-          const nextOn = typeof request.value === 'boolean'
-            ? request.value
-            : !(entity.toggleOn ?? entity.state === 'on');
-          return { ...current, [entityId]: { ...entity, state: nextOn ? 'on' : 'off', stateLabel: nextOn ? 'Attivo' : 'Disattivato', toggleOn: nextOn } };
-        }
-        if (request.action === 'select' && typeof request.value === 'string') {
-          return { ...current, [entityId]: { ...entity, state: request.value, stateLabel: request.value } };
-        }
-        if (request.action === 'number') {
-          const value = toFiniteNumber(request.value);
-          return value === undefined ? current : { ...current, [entityId]: { ...entity, state: String(value), stateLabel: String(value), numericValue: value } };
-        }
-        if (request.action === 'press') {
-          const timestamp = new Date().toISOString();
-          return { ...current, [entityId]: { ...entity, state: timestamp, stateLabel: 'Eseguito' } };
-        }
-        return current;
-      });
-      return true;
-    }
 
     if (!isHaConnected) return false;
     if (request.action === 'toggle') {

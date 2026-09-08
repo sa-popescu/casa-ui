@@ -5,13 +5,13 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 describe('widget configuration contract', () => {
-  it('derives card authority from the entity instead of exposing a source selector', () => {
+  it('never exposes a card data-source selector: Home Assistant is the only authority', () => {
     const source = readFileSync(
       resolve(process.cwd(), 'src/components/dashboard/RightSidebarManager.tsx'),
       'utf8',
     );
 
-    expect(source).toContain('resolveCardDataSource');
+    expect(source).not.toContain('dataSource');
     expect(source).not.toContain('Sorgente dati card');
     expect(source).not.toContain('Mock locale');
     expect(source).not.toContain("GlassSegmentSelect<'ha' | 'mock'>");

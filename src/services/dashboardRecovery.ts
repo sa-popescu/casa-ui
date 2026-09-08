@@ -1,11 +1,10 @@
-import type { DashboardRuntimeMode } from '../security/dashboardAccess';
 import {
   classifyDashboardStorageError,
   type DashboardLayoutSaveErrorCode,
 } from './dashboardStorage';
 import {
-  getDashboardLayoutStorageKey,
-  getDashboardRecoveryStorageKey,
+  REAL_DASHBOARD_LAYOUT_STORAGE_KEY,
+  REAL_DASHBOARD_RECOVERY_STORAGE_KEY,
 } from './dashboardRuntime';
 
 const RECOVERY_SCHEMA = 'ha-dashboard-layout-recovery';
@@ -14,13 +13,11 @@ const RECOVERY_VERSION = 1;
 type StoredDashboardRecoverySnapshot = {
   schema: typeof RECOVERY_SCHEMA;
   version: typeof RECOVERY_VERSION;
-  runtimeMode: DashboardRuntimeMode;
   createdAt: number;
   layout: string;
 };
 
 export type DashboardRecoverySnapshot = {
-  runtimeMode: DashboardRuntimeMode;
   createdAt: number;
 };
 
@@ -42,10 +39,7 @@ function isValidSerializedLayout(value: string) {
   }
 }
 
-function parseRecoverySnapshot(
-  value: string | null,
-  runtimeMode: DashboardRuntimeMode,
-): StoredDashboardRecoverySnapshot | null {
+function parseRecoverySnapshot(value: string | null): StoredDashboardRecoverySnapshot | null {
   if (!value) {
     return null;
   }
@@ -54,7 +48,6 @@ function parseRecoverySnapshot(
     if (
       parsed.schema !== RECOVERY_SCHEMA ||
       parsed.version !== RECOVERY_VERSION ||
-      parsed.runtimeMode !== runtimeMode ||
       typeof parsed.createdAt !== 'number' ||
       !Number.isFinite(parsed.createdAt) ||
       typeof parsed.layout !== 'string' ||
@@ -68,23 +61,19 @@ function parseRecoverySnapshot(
   }
 }
 
-export function createDashboardRecoverySnapshot(
-  runtimeMode: DashboardRuntimeMode,
-  storage: Storage,
-): DashboardRecoveryResult {
+export function createDashboardRecoverySnapshot(storage: Storage): DashboardRecoveryResult {
   try {
-    const layout = storage.getItem(getDashboardLayoutStorageKey(runtimeMode));
+    const layout = storage.getItem(REAL_DASHBOARD_LAYOUT_STORAGE_KEY);
     if (!layout || !isValidSerializedLayout(layout)) {
       return { ok: false, code: 'serialization_error' };
     }
     const snapshot: StoredDashboardRecoverySnapshot = {
       schema: RECOVERY_SCHEMA,
       version: RECOVERY_VERSION,
-      runtimeMode,
       createdAt: Date.now(),
       layout,
     };
-    storage.setItem(getDashboardRecoveryStorageKey(runtimeMode), JSON.stringify(snapshot));
+    storage.setItem(REAL_DASHBOARD_RECOVERY_STORAGE_KEY, JSON.stringify(snapshot));
     return { ok: true };
   } catch (error) {
     return { ok: false, code: classifyDashboardStorageError(error) };
@@ -92,43 +81,36 @@ export function createDashboardRecoverySnapshot(
 }
 
 export function readPendingDashboardRecoverySnapshot(
-  runtimeMode: DashboardRuntimeMode,
   storage: Storage,
 ): DashboardRecoverySnapshot | null {
   try {
-    const recoveryKey = getDashboardRecoveryStorageKey(runtimeMode);
-    const snapshot = parseRecoverySnapshot(storage.getItem(recoveryKey), runtimeMode);
+    const recoveryKey = REAL_DASHBOARD_RECOVERY_STORAGE_KEY;
+    const snapshot = parseRecoverySnapshot(storage.getItem(recoveryKey));
     if (!snapshot) {
       storage.removeItem(recoveryKey);
       return null;
     }
 
-    const currentLayout = storage.getItem(getDashboardLayoutStorageKey(runtimeMode));
+    const currentLayout = storage.getItem(REAL_DASHBOARD_LAYOUT_STORAGE_KEY);
     if (currentLayout === snapshot.layout) {
       storage.removeItem(recoveryKey);
       return null;
     }
 
-    return {
-      runtimeMode: snapshot.runtimeMode,
-      createdAt: snapshot.createdAt,
-    };
+    return { createdAt: snapshot.createdAt };
   } catch {
     return null;
   }
 }
 
-export function restoreDashboardRecoverySnapshot(
-  runtimeMode: DashboardRuntimeMode,
-  storage: Storage,
-): DashboardRecoveryResult {
-  const recoveryKey = getDashboardRecoveryStorageKey(runtimeMode);
+export function restoreDashboardRecoverySnapshot(storage: Storage): DashboardRecoveryResult {
+  const recoveryKey = REAL_DASHBOARD_RECOVERY_STORAGE_KEY;
   try {
-    const snapshot = parseRecoverySnapshot(storage.getItem(recoveryKey), runtimeMode);
+    const snapshot = parseRecoverySnapshot(storage.getItem(recoveryKey));
     if (!snapshot) {
       return { ok: false, code: 'serialization_error' };
     }
-    storage.setItem(getDashboardLayoutStorageKey(runtimeMode), snapshot.layout);
+    storage.setItem(REAL_DASHBOARD_LAYOUT_STORAGE_KEY, snapshot.layout);
     storage.removeItem(recoveryKey);
     return { ok: true };
   } catch (error) {
@@ -136,12 +118,9 @@ export function restoreDashboardRecoverySnapshot(
   }
 }
 
-export function discardDashboardRecoverySnapshot(
-  runtimeMode: DashboardRuntimeMode,
-  storage: Storage,
-): DashboardRecoveryResult {
+export function discardDashboardRecoverySnapshot(storage: Storage): DashboardRecoveryResult {
   try {
-    storage.removeItem(getDashboardRecoveryStorageKey(runtimeMode));
+    storage.removeItem(REAL_DASHBOARD_RECOVERY_STORAGE_KEY);
     return { ok: true };
   } catch (error) {
     return { ok: false, code: classifyDashboardStorageError(error) };

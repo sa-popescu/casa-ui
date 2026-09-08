@@ -1,8 +1,6 @@
 import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { HaConnectionStatus } from '../hooks/useHaLiveConnection';
 
-export type DashboardRuntimeMode = 'real' | 'demo';
-
 export type DashboardIdentityStatus = 'resolving' | 'authenticated' | 'unavailable';
 
 export type DashboardCapability =
@@ -23,11 +21,10 @@ export type DashboardAccessUser = {
 
 export type AccessDecision = {
   allowed: boolean;
-  reason?: 'demo_restricted' | 'identity_resolving' | 'identity_unavailable' | 'admin_required';
+  reason?: 'identity_resolving' | 'identity_unavailable' | 'admin_required';
 };
 
 export type DashboardSecurityValue = {
-  runtimeMode: DashboardRuntimeMode;
   identityStatus: DashboardIdentityStatus;
   user: DashboardAccessUser | null;
   decisions: Record<DashboardCapability, AccessDecision>;
@@ -44,14 +41,6 @@ const ALL_CAPABILITIES: DashboardCapability[] = [
   'developer_mode',
   'restart_home_assistant',
 ];
-
-const DEMO_CAPABILITIES = new Set<DashboardCapability>([
-  'edit_dashboard',
-  'download_backup',
-  'restore_backup',
-  'reset_dashboard',
-  'developer_mode',
-]);
 
 const ADMINISTRATIVE_API_TYPES = new Set([
   'config/area_registry/create',
@@ -75,13 +64,9 @@ export function isDashboardRestartService(domain: string, service: string) {
 }
 
 export function resolveDashboardIdentityStatus(params: {
-  runtimeMode: DashboardRuntimeMode;
   haStatus: HaConnectionStatus;
   user: DashboardAccessUser | null;
 }): DashboardIdentityStatus {
-  if (params.runtimeMode === 'demo') {
-    return 'unavailable';
-  }
   if (params.haStatus === 'connected' && params.user) {
     return 'authenticated';
   }
@@ -93,15 +78,9 @@ export function resolveDashboardIdentityStatus(params: {
 
 export function resolveDashboardAccessDecision(params: {
   capability: DashboardCapability;
-  runtimeMode: DashboardRuntimeMode;
   identityStatus: DashboardIdentityStatus;
   user: DashboardAccessUser | null;
 }): AccessDecision {
-  if (params.runtimeMode === 'demo') {
-    return DEMO_CAPABILITIES.has(params.capability)
-      ? { allowed: true }
-      : { allowed: false, reason: 'demo_restricted' };
-  }
   if (params.identityStatus === 'resolving') {
     return { allowed: false, reason: 'identity_resolving' };
   }
@@ -115,7 +94,6 @@ export function resolveDashboardAccessDecision(params: {
 }
 
 export function createDashboardSecurityValue(params: {
-  runtimeMode: DashboardRuntimeMode;
   haStatus: HaConnectionStatus;
   user: DashboardAccessUser | null;
 }): DashboardSecurityValue {
@@ -125,7 +103,6 @@ export function createDashboardSecurityValue(params: {
       capability,
       resolveDashboardAccessDecision({
         capability,
-        runtimeMode: params.runtimeMode,
         identityStatus,
         user: params.user,
       }),
@@ -133,7 +110,6 @@ export function createDashboardSecurityValue(params: {
   ) as Record<DashboardCapability, AccessDecision>;
 
   return {
-    runtimeMode: params.runtimeMode,
     identityStatus,
     user: params.user,
     decisions,
@@ -142,7 +118,6 @@ export function createDashboardSecurityValue(params: {
 }
 
 const fallbackSecurityValue = createDashboardSecurityValue({
-  runtimeMode: 'real',
   haStatus: 'disconnected',
   user: null,
 });

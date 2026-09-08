@@ -92,7 +92,7 @@ describe('useMediaCommands', () => {
     expect(updater({ status: 'idle' })).toMatchObject({ status: 'playing', isOn: true });
   });
 
-  it('falls back to the demo speaker singleton when there is no media widget at all', () => {
+  it('falls back to the local speaker state when there is no media widget at all', () => {
     const context = createHarness({ isHaConnected: false, activeWidget: undefined });
 
     act(() => {
@@ -123,7 +123,7 @@ describe('useMediaCommands', () => {
     expect(request.confirm({ state: 'playing', volumeLevel: 50 })).toBe(false);
   });
 
-  it('sets the demo speaker volume when HA is disconnected', () => {
+  it('sets the local speaker volume when HA is disconnected', () => {
     const context = createHarness({ isHaConnected: false });
 
     act(() => {
@@ -150,7 +150,7 @@ describe('useMediaCommands', () => {
     );
   });
 
-  it('stops demo playback only when the speaker is currently playing', () => {
+  it('stops local playback only when the speaker is currently playing', () => {
     const context = createHarness({ isHaConnected: false, isSpeakerPlaying: true });
 
     act(() => {

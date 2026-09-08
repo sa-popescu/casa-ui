@@ -122,7 +122,7 @@ describe('ClimateCard mode-aware controls', () => {
     expect(onPowerToggle).toHaveBeenCalledOnce();
   });
 
-  it('uses the live mock state when the original demo card points to climate.living_room', () => {
+  it('uses the live entity state when the card points to climate.living_room', () => {
     const livingRoomWidget: Widget = {
       ...widget,
       id: 'climate.air_conditioner',

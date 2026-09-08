@@ -2,13 +2,7 @@ import {
   LEGACY_WIDGET_SECRETS_STORAGE_KEY,
   WIDGET_SECRETS_STORAGE_KEY,
 } from './widgetSecrets';
-import {
-  DASHBOARD_RUNTIME_MODE_STORAGE_KEY,
-  DEMO_DASHBOARD_LAYOUT_STORAGE_KEY,
-  DEMO_DASHBOARD_RECOVERY_STORAGE_KEY,
-  REAL_DASHBOARD_RECOVERY_STORAGE_KEY,
-} from './dashboardRuntime';
-import type { DashboardRuntimeMode } from '../security/dashboardAccess';
+import { REAL_DASHBOARD_RECOVERY_STORAGE_KEY } from './dashboardRuntime';
 import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 
 const BACKUP_SCHEMA = 'ha-dashboard-builder-backup';
@@ -29,9 +23,7 @@ const BACKUP_EXCLUDED_STORAGE_KEYS = new Set([
   HA_OAUTH_TOKENS_STORAGE_KEY,
   WIDGET_SECRETS_STORAGE_KEY,
   LEGACY_WIDGET_SECRETS_STORAGE_KEY,
-  DASHBOARD_RUNTIME_MODE_STORAGE_KEY,
   REAL_DASHBOARD_RECOVERY_STORAGE_KEY,
-  DEMO_DASHBOARD_RECOVERY_STORAGE_KEY,
 ]);
 const BACKUP_EXCLUDED_STORAGE_PREFIXES = [
   DEVICE_AUTH_CREDENTIAL_STORAGE_PREFIX,
@@ -43,7 +35,6 @@ export type DashboardBackupPayload = {
   schema: typeof BACKUP_SCHEMA;
   version: typeof BACKUP_VERSION;
   exportedAt: string;
-  scope?: DashboardRuntimeMode;
   entries: Record<string, string>;
 };
 
@@ -51,14 +42,14 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
-function normalizeBackupEntries(rawEntries: unknown, scope: DashboardRuntimeMode = 'real') {
+function normalizeBackupEntries(rawEntries: unknown) {
   if (!isRecord(rawEntries)) {
     return null;
   }
 
   const entries: Record<string, string> = {};
   Object.entries(rawEntries).forEach(([key, value]) => {
-    if (!isBackupStorageKey(key, scope)) {
+    if (!isBackupStorageKey(key)) {
       return;
     }
     if (typeof value === 'string') {
@@ -121,7 +112,7 @@ function sanitizeSensitiveStorageValue(key: string, value: string) {
     });
   }
 
-  if (key === DASHBOARD_LAYOUT_STORAGE_KEY || key === DEMO_DASHBOARD_LAYOUT_STORAGE_KEY) {
+  if (key === DASHBOARD_LAYOUT_STORAGE_KEY) {
     return sanitizeDashboardLayoutValue(value);
   }
 
@@ -166,13 +157,8 @@ export function isBackupExcludedStorageKey(key: string) {
   );
 }
 
-export function isBackupStorageKey(key: string, scope: DashboardRuntimeMode = 'real') {
-  if (!isManagedStorageKey(key) || isBackupExcludedStorageKey(key)) {
-    return false;
-  }
-  return scope === 'demo'
-    ? key.startsWith('ha.dashboard.demo.')
-    : !key.startsWith('ha.dashboard.demo.');
+export function isBackupStorageKey(key: string) {
+  return isManagedStorageKey(key) && !isBackupExcludedStorageKey(key);
 }
 
 export function listManagedStorageKeys(storage: Storage) {
@@ -188,15 +174,12 @@ export function listManagedStorageKeys(storage: Storage) {
   return keys;
 }
 
-export function listBackupStorageKeys(storage: Storage, scope: DashboardRuntimeMode = 'real') {
-  return listManagedStorageKeys(storage).filter((key) => isBackupStorageKey(key, scope));
+export function listBackupStorageKeys(storage: Storage) {
+  return listManagedStorageKeys(storage).filter((key) => isBackupStorageKey(key));
 }
 
-export function createDashboardBackupPayload(
-  storage: Storage,
-  scope: DashboardRuntimeMode = 'real',
-): DashboardBackupPayload {
-  const keys = listBackupStorageKeys(storage, scope);
+export function createDashboardBackupPayload(storage: Storage): DashboardBackupPayload {
+  const keys = listBackupStorageKeys(storage);
   const entries: Record<string, string> = {};
 
   keys.forEach((key) => {
@@ -210,7 +193,6 @@ export function createDashboardBackupPayload(
     schema: BACKUP_SCHEMA,
     version: BACKUP_VERSION,
     exportedAt: new Date().toISOString(),
-    scope,
     entries,
   };
 }
@@ -234,8 +216,7 @@ export function parseDashboardBackup(raw: string): DashboardBackupPayload {
   const schema = parsed.schema;
   const version = parsed.version;
   const exportedAt = parsed.exportedAt;
-  const scope: DashboardRuntimeMode = parsed.scope === 'demo' ? 'demo' : 'real';
-  const strictEntries = normalizeBackupEntries(parsed.entries, scope);
+  const strictEntries = normalizeBackupEntries(parsed.entries);
   if (schema === BACKUP_SCHEMA && version === BACKUP_VERSION) {
     if (typeof exportedAt !== 'string' || exportedAt.trim().length === 0) {
       throw new Error('Il backup non contiene la data di esportazione.');
@@ -247,12 +228,11 @@ export function parseDashboardBackup(raw: string): DashboardBackupPayload {
       schema: BACKUP_SCHEMA,
       version: BACKUP_VERSION,
       exportedAt,
-      scope,
       entries: strictEntries,
     };
   }
 
-  const legacyEntries = strictEntries ?? normalizeBackupEntries(parsed, scope);
+  const legacyEntries = strictEntries ?? normalizeBackupEntries(parsed);
   if (legacyEntries && Object.keys(legacyEntries).length > 0) {
     return {
       schema: BACKUP_SCHEMA,
@@ -261,7 +241,6 @@ export function parseDashboardBackup(raw: string): DashboardBackupPayload {
         typeof exportedAt === 'string' && exportedAt.trim().length > 0
           ? exportedAt
           : new Date().toISOString(),
-      scope,
       entries: legacyEntries,
     };
   }
@@ -275,21 +254,8 @@ export function parseDashboardBackup(raw: string): DashboardBackupPayload {
   throw new Error('Il backup non contiene configurazioni dashboard ripristinabili.');
 }
 
-export function clearManagedDashboardStorage(
-  storage: Storage,
-  scope: DashboardRuntimeMode | 'all' = 'all',
-) {
-  const keys = listManagedStorageKeys(storage).filter((key) => {
-    if (scope === 'all') {
-      return true;
-    }
-    if (key === DASHBOARD_RUNTIME_MODE_STORAGE_KEY) {
-      return false;
-    }
-    return scope === 'demo'
-      ? key.startsWith('ha.dashboard.demo.')
-      : !key.startsWith('ha.dashboard.demo.');
-  });
+export function clearManagedDashboardStorage(storage: Storage) {
+  const keys = listManagedStorageKeys(storage);
   // Report what was actually removed: a blocked or failing storage must not
   // claim entries were cleared when they are still there.
   let removedCount = 0;
@@ -301,19 +267,15 @@ export function clearManagedDashboardStorage(
   return removedCount;
 }
 
-export function restoreDashboardBackup(
-  payload: DashboardBackupPayload,
-  storage: Storage,
-  scope: DashboardRuntimeMode = payload.scope ?? 'real',
-) {
+export function restoreDashboardBackup(payload: DashboardBackupPayload, storage: Storage) {
   const managedEntries = Object.entries(payload.entries).filter(
-    ([key, value]) => isBackupStorageKey(key, scope) && typeof value === 'string',
+    ([key, value]) => isBackupStorageKey(key) && typeof value === 'string',
   );
   if (!managedEntries.length) {
     return 0;
   }
 
-  clearManagedDashboardStorage(storage, scope);
+  clearManagedDashboardStorage(storage);
   let restoredCount = 0;
   managedEntries.forEach(([key, value]) => {
     // Only count entries that really landed, so the caller can tell the user

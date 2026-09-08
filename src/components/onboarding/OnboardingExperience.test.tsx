@@ -54,7 +54,6 @@ describe('OnboardingExperience panel discovery', () => {
     const journey: SetupJourney = {
       version: 2,
       phase: 'discover',
-      mode: 'real',
       connectionMethod: 'panel',
       updatedAt: Date.now(),
     };
@@ -81,7 +80,6 @@ describe('OnboardingExperience panel discovery', () => {
     expect(onJourneyChange).toHaveBeenCalledWith(
       expect.objectContaining({
         phase: 'scan',
-        mode: 'real',
         hassUrl: 'https://ha.example.test',
         connectionMethod: 'panel',
       }),
@@ -132,7 +130,6 @@ describe('OnboardingExperience panel discovery', () => {
     const initialJourney: SetupJourney = {
       version: 2,
       phase: 'scan',
-      mode: 'real',
       connectionMethod: 'panel',
       hassUrl: 'https://ha.example.test',
       updatedAt: Date.now(),
@@ -159,7 +156,6 @@ describe('OnboardingExperience panel discovery', () => {
     await waitFor(() => {
       expect(JSON.parse(window.localStorage.getItem('ha.dashboard.setupJourney.v2') ?? '{}')).toMatchObject({
         phase: 'done',
-        mode: 'real',
       });
     });
   });

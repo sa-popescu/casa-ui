@@ -3,7 +3,6 @@ import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,
 } from './haRegistryPresentation';
-import type { DashboardRuntimeMode } from '../security/dashboardAccess';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
 import type { MockEntityStateMap } from '../types/ha';
 import type { DeviceHealthSnapshot } from '../components/settings/deviceHealthModel';
@@ -12,7 +11,7 @@ import { summarizeDeviceHealth } from '../components/settings/deviceHealthModel'
 const SUPPORT_DIAGNOSTICS_SCHEMA = 'domus-ui-support-diagnostics';
 const SUPPORT_DIAGNOSTICS_VERSION = 1;
 
-type SupportRole = 'owner' | 'admin' | 'limited' | 'demo' | 'unverified';
+type SupportRole = 'owner' | 'admin' | 'limited' | 'unverified';
 
 export type SupportDiagnosticsReport = {
   schema: typeof SUPPORT_DIAGNOSTICS_SCHEMA;
@@ -20,7 +19,6 @@ export type SupportDiagnosticsReport = {
   generatedAt: string;
   app: {
     version: string;
-    runtimeMode: DashboardRuntimeMode;
     embedded: boolean;
     viewport: {
       width: number | null;
@@ -60,17 +58,14 @@ function countByKey(values: string[]) {
 }
 
 function resolveIdentityRole({
-  runtimeMode,
   identityAuthenticated,
   isOwner,
   isAdmin,
 }: {
-  runtimeMode: DashboardRuntimeMode;
   identityAuthenticated: boolean;
   isOwner?: boolean;
   isAdmin?: boolean;
 }): SupportRole {
-  if (runtimeMode === 'demo') return 'demo';
   if (!identityAuthenticated) return 'unverified';
   if (isOwner) return 'owner';
   if (isAdmin) return 'admin';
@@ -79,7 +74,6 @@ function resolveIdentityRole({
 
 export function buildSupportDiagnostics({
   appVersion,
-  runtimeMode,
   haStatus,
   connectionErrorPresent,
   identityAuthenticated,
@@ -97,7 +91,6 @@ export function buildSupportDiagnostics({
   generatedAt = new Date(),
 }: {
   appVersion: string;
-  runtimeMode: DashboardRuntimeMode;
   haStatus: HaConnectionStatus;
   connectionErrorPresent: boolean;
   identityAuthenticated: boolean;
@@ -130,7 +123,6 @@ export function buildSupportDiagnostics({
     generatedAt: generatedAt.toISOString(),
     app: {
       version: appVersion,
-      runtimeMode,
       embedded,
       viewport: {
         width: Number.isFinite(viewport?.width) ? Math.round(viewport!.width!) : null,
@@ -144,7 +136,6 @@ export function buildSupportDiagnostics({
       status: haStatus,
       errorPresent: connectionErrorPresent,
       identityRole: resolveIdentityRole({
-        runtimeMode,
         identityAuthenticated,
         isOwner,
         isAdmin,

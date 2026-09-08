@@ -13,7 +13,7 @@ describe('DashboardRecoveryModal', () => {
     const onRestore = vi.fn();
     const { getByRole } = render(
       <I18nProvider><DashboardRecoveryModal
-        snapshot={{ runtimeMode: 'real', createdAt: Date.now() }}
+        snapshot={{ createdAt: Date.now() }}
         onKeepCurrent={onKeepCurrent}
         onRestore={onRestore}
       /></I18nProvider>,

@@ -10,27 +10,20 @@ afterEach(cleanup);
 beforeEach(() => window.localStorage.clear());
 
 describe('HomeAttentionCenter', () => {
-  it('opens a clearly simulated responsive panel in Demo', () => {
-    render(
+  it('stays absent while Home Assistant is disconnected', () => {
+    const { container } = render(
       <HomeAttentionCenter
-        runtimeMode="demo"
         connected={false}
         states={{}}
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Open Attention Center/ }));
-
-    expect(screen.getByRole('dialog', { name: 'Attention Center' })).toBeTruthy();
-    expect(screen.getAllByText('Demo').length).toBeGreaterThan(0);
-    expect(screen.getByText(/none of these alerts comes from your home/i)).toBeTruthy();
-    expect(screen.getByText('Study window open')).toBeTruthy();
+    expect(container.firstChild).toBeNull();
   });
 
-  it('stays absent when the real home has no actionable state', () => {
+  it('stays absent when the home has no actionable state', () => {
     const { container } = render(
       <HomeAttentionCenter
-        runtimeMode="real"
         connected
         states={{
           'light.kitchen': {
@@ -48,7 +41,6 @@ describe('HomeAttentionCenter', () => {
     const onOpenItem = vi.fn();
     render(
       <HomeAttentionCenter
-        runtimeMode="real"
         connected
         states={{
           'lock.front_door': {
@@ -68,7 +60,7 @@ describe('HomeAttentionCenter', () => {
   });
 
   it('does not render categories disabled from Settings', () => {
-    saveHomeAttentionPreferences('real', {
+    saveHomeAttentionPreferences({
       ...DEFAULT_HOME_ATTENTION_PREFERENCES,
       categories: {
         ...DEFAULT_HOME_ATTENTION_PREFERENCES.categories,
@@ -78,7 +70,6 @@ describe('HomeAttentionCenter', () => {
 
     const { container } = render(
       <HomeAttentionCenter
-        runtimeMode="real"
         connected
         states={{
           'lock.front_door': {
@@ -95,7 +86,6 @@ describe('HomeAttentionCenter', () => {
   it('can ignore a non-critical item until Home Assistant changes its state', async () => {
     render(
       <HomeAttentionCenter
-        runtimeMode="real"
         connected
         states={{
           'lock.front_door': {
@@ -126,7 +116,6 @@ describe('HomeAttentionCenter', () => {
   it('keeps critical safety events visible without snooze controls', () => {
     render(
       <HomeAttentionCenter
-        runtimeMode="real"
         connected
         states={{
           'binary_sensor.smoke': {

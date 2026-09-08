@@ -20,7 +20,7 @@ export interface DashboardStateShape {
   wifiDownloadMbps: number;
   weather: {
     available: boolean;
-    source: 'ha' | 'mock' | 'unavailable' | 'offline';
+    source: 'ha' | 'unavailable' | 'offline';
     location: string;
     condition: string;
     temperature: number;
@@ -163,77 +163,36 @@ export interface DashboardStateShape {
 
 type DashboardWeatherForecast = DashboardStateShape['weather']['forecast'];
 
-const FAVORITES_SEED: FavoriteDevice[] = [
-  {
-    id: 'thermostat',
-    name: 'Thermostat',
-    status: 'Opening',
-    image: 'https://images.unsplash.com/photo-1585060544812-6b45742d762f?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-80 scale-125',
-    isOn: true,
-  },
-  {
-    id: 'google-home-max',
-    name: 'Google Home Max Charcoal',
-    status: 'Opening',
-    hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1543512214-318c7553f230?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 object-cover rounded-xl mt-2',
-    isOn: true,
-  },
-  {
-    id: 'philips-lighting-2',
-    name: 'Philips Lighting 2',
-    status: 'Closed',
-    hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1550989460-0adf9ea622e2?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 scale-110',
-    isOn: false,
-  },
-  {
-    id: 'nest-cam-iq-indoor',
-    name: 'Nest Cam IQ Indoor',
-    status: 'Opening',
-    hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1557322984-e689813740b2?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 scale-110',
-    isOn: true,
-  },
-  {
-    id: 'google-home',
-    name: 'Google Home',
-    status: 'Opening',
-    hasSettings: true,
-    image: 'https://images.unsplash.com/photo-1544244015-0df4b3ffc6b0?w=300&h=300&fit=crop',
-    imgClass: 'mix-blend-screen opacity-90 scale-110',
-    isOn: true,
-  },
-];
+// Favourites come from the dashboard layout, never from bundled sample devices.
+const FAVORITES_SEED: FavoriteDevice[] = [];
 
-const SPEAKER_OUTPUT_DEVICES_SEED = [
-  { id: 'living_room_speaker', name: 'Diffusore soggiorno', subtitle: 'Wi-Fi', kind: 'speaker' as const },
-  { id: 'kitchen_speaker', name: 'Diffusore cucina', subtitle: 'AirPlay', kind: 'speaker' as const },
-  { id: 'bedroom_tv', name: 'TV camera', subtitle: 'HDMI ARC', kind: 'tv' as const },
-];
+const SPEAKER_OUTPUT_DEVICES_SEED: Array<{
+  id: string;
+  name: string;
+  subtitle: string;
+  kind: 'speaker' | 'tv';
+}> = [];
 
-const SPEAKER_MULTIROOM_SEED = [
-  { id: 'media_player.kitchen_speaker', name: 'Diffusore cucina', subtitle: 'Cucina', kind: 'speaker' as const, grouped: false },
-  { id: 'media_player.bedroom_speaker', name: 'Diffusore camera', subtitle: 'Camera', kind: 'speaker' as const, grouped: false },
-  { id: 'media_player.living_room_tv', name: 'TV soggiorno', subtitle: 'Soggiorno', kind: 'tv' as const, grouped: false },
-];
+const SPEAKER_MULTIROOM_SEED: Array<{
+  id: string;
+  name: string;
+  subtitle: string;
+  kind: 'speaker' | 'tv';
+  grouped: boolean;
+}> = [];
 
-const CLIMATE_DEMO_MIN_TEMP = 16;
-const CLIMATE_DEMO_MAX_TEMP = 30;
-const CLIMATE_DEMO_TARGET_STEP = 0.5;
-const CLIMATE_DEMO_MIN_HUMIDITY = 30;
-const CLIMATE_DEMO_MAX_HUMIDITY = 99;
-const CLIMATE_DEMO_TARGET_HUMIDITY_STEP = 1;
-const CLIMATE_DEMO_SUPPORTED_FEATURES = 1023;
-const CLIMATE_DEMO_HVAC_MODES = ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'] as const;
-const CLIMATE_DEMO_FAN_MODES = ['auto', '1', '2', '3', '4', '5', 'quiet', 'turbo'] as const;
-const CLIMATE_DEMO_PRESET_MODES = ['none', 'eco', 'comfort', 'away', 'sleep', 'boost'] as const;
-const CLIMATE_DEMO_SWING_MODES = ['off', 'vertical', 'horizontal', 'both'] as const;
-const CLIMATE_DEMO_SWING_HORIZONTAL_MODES = ['off', 'on'] as const;
+const CLIMATE_FALLBACK_MIN_TEMP = 16;
+const CLIMATE_FALLBACK_MAX_TEMP = 30;
+const CLIMATE_FALLBACK_TARGET_STEP = 0.5;
+const CLIMATE_FALLBACK_MIN_HUMIDITY = 30;
+const CLIMATE_FALLBACK_MAX_HUMIDITY = 99;
+const CLIMATE_FALLBACK_TARGET_HUMIDITY_STEP = 1;
+const CLIMATE_FALLBACK_SUPPORTED_FEATURES = 1023;
+const CLIMATE_FALLBACK_HVAC_MODES = ['off', 'heat', 'cool', 'heat_cool', 'auto', 'dry', 'fan_only'] as const;
+const CLIMATE_FALLBACK_FAN_MODES = ['auto', '1', '2', '3', '4', '5', 'quiet', 'turbo'] as const;
+const CLIMATE_FALLBACK_PRESET_MODES = ['none', 'eco', 'comfort', 'away', 'sleep', 'boost'] as const;
+const CLIMATE_FALLBACK_SWING_MODES = ['off', 'vertical', 'horizontal', 'both'] as const;
+const CLIMATE_FALLBACK_SWING_HORIZONTAL_MODES = ['off', 'on'] as const;
 
 function clamp(value: number, min: number, max: number) {
   return Math.max(min, Math.min(max, value));
@@ -241,7 +200,7 @@ function clamp(value: number, min: number, max: number) {
 
 function normalizeClimateMode(mode: string | undefined) {
   const normalized = (mode ?? '').trim().toLowerCase();
-  if ((CLIMATE_DEMO_HVAC_MODES as readonly string[]).includes(normalized)) {
+  if ((CLIMATE_FALLBACK_HVAC_MODES as readonly string[]).includes(normalized)) {
     return normalized;
   }
   return 'auto';
@@ -286,7 +245,6 @@ function readStoredUserName() {
 type UseDashboardStateOptions = {
   haStates?: MockEntityStateMap;
   haStatus?: HaConnectionStatus;
-  allowMockFallback?: boolean;
   weatherEntityId?: string;
   weatherForecastType?: 'daily' | 'hourly' | 'twice_daily';
   haCallApi?: <TResponse = unknown>(
@@ -545,7 +503,6 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
   const [favorites, setFavorites] = useState<FavoriteDevice[]>(FAVORITES_SEED);
   const haStates = options?.haStates ?? {};
   const haConnected = options?.haStatus === 'connected';
-  const allowMockFallback = options?.allowMockFallback ?? options === undefined;
   const preferredWeatherEntityId = options?.weatherEntityId?.trim();
   const weatherForecastType = normalizeForecastType(options?.weatherForecastType);
   const callHaApi = options?.haCallApi;
@@ -632,13 +589,13 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
 
   const increaseClimateTarget = () => {
     setClimateTargetTemp((current) =>
-      clamp(Math.round((current + CLIMATE_DEMO_TARGET_STEP) * 10) / 10, CLIMATE_DEMO_MIN_TEMP, CLIMATE_DEMO_MAX_TEMP),
+      clamp(Math.round((current + CLIMATE_FALLBACK_TARGET_STEP) * 10) / 10, CLIMATE_FALLBACK_MIN_TEMP, CLIMATE_FALLBACK_MAX_TEMP),
     );
   };
 
   const decreaseClimateTarget = () => {
     setClimateTargetTemp((current) =>
-      clamp(Math.round((current - CLIMATE_DEMO_TARGET_STEP) * 10) / 10, CLIMATE_DEMO_MIN_TEMP, CLIMATE_DEMO_MAX_TEMP),
+      clamp(Math.round((current - CLIMATE_FALLBACK_TARGET_STEP) * 10) / 10, CLIMATE_FALLBACK_MIN_TEMP, CLIMATE_FALLBACK_MAX_TEMP),
     );
   };
 
@@ -651,7 +608,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
   const nudgeClimateCurrent = () => {
     setClimateCurrentTemp((current) => {
       const drift = Math.random() > 0.5 ? 0.1 : -0.1;
-      return clamp(Math.round((current + drift) * 10) / 10, CLIMATE_DEMO_MIN_TEMP, CLIMATE_DEMO_MAX_TEMP);
+      return clamp(Math.round((current + drift) * 10) / 10, CLIMATE_FALLBACK_MIN_TEMP, CLIMATE_FALLBACK_MAX_TEMP);
     });
   };
 
@@ -670,23 +627,23 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
 
   const setClimateTarget = (value: number) => {
     const nextTarget = clamp(
-      Math.round(value / CLIMATE_DEMO_TARGET_STEP) * CLIMATE_DEMO_TARGET_STEP,
-      CLIMATE_DEMO_MIN_TEMP,
-      CLIMATE_DEMO_MAX_TEMP,
+      Math.round(value / CLIMATE_FALLBACK_TARGET_STEP) * CLIMATE_FALLBACK_TARGET_STEP,
+      CLIMATE_FALLBACK_MIN_TEMP,
+      CLIMATE_FALLBACK_MAX_TEMP,
     );
     setClimateTargetTemp(nextTarget);
     setClimateTargetRangeState((currentRange) => {
-      const span = Math.max(CLIMATE_DEMO_TARGET_STEP, currentRange.high - currentRange.low);
+      const span = Math.max(CLIMATE_FALLBACK_TARGET_STEP, currentRange.high - currentRange.low);
       const halfSpan = span / 2;
       const low = clamp(
-        Math.round((nextTarget - halfSpan) / CLIMATE_DEMO_TARGET_STEP) * CLIMATE_DEMO_TARGET_STEP,
-        CLIMATE_DEMO_MIN_TEMP,
-        CLIMATE_DEMO_MAX_TEMP,
+        Math.round((nextTarget - halfSpan) / CLIMATE_FALLBACK_TARGET_STEP) * CLIMATE_FALLBACK_TARGET_STEP,
+        CLIMATE_FALLBACK_MIN_TEMP,
+        CLIMATE_FALLBACK_MAX_TEMP,
       );
       const high = clamp(
-        Math.round((nextTarget + halfSpan) / CLIMATE_DEMO_TARGET_STEP) * CLIMATE_DEMO_TARGET_STEP,
-        CLIMATE_DEMO_MIN_TEMP,
-        CLIMATE_DEMO_MAX_TEMP,
+        Math.round((nextTarget + halfSpan) / CLIMATE_FALLBACK_TARGET_STEP) * CLIMATE_FALLBACK_TARGET_STEP,
+        CLIMATE_FALLBACK_MIN_TEMP,
+        CLIMATE_FALLBACK_MAX_TEMP,
       );
       return {
         low: Math.min(low, high),
@@ -705,7 +662,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
     const normalized = mode.trim().toLowerCase();
     const fallback = climateFanMode;
     const next =
-      normalized.length > 0 && (CLIMATE_DEMO_FAN_MODES as readonly string[]).includes(normalized)
+      normalized.length > 0 && (CLIMATE_FALLBACK_FAN_MODES as readonly string[]).includes(normalized)
         ? normalized
         : fallback;
     setClimateFanModeState(next);
@@ -713,44 +670,44 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
 
   const setClimateTargetHumidity = (value: number) => {
     const next = clamp(
-      Math.round(value / CLIMATE_DEMO_TARGET_HUMIDITY_STEP) * CLIMATE_DEMO_TARGET_HUMIDITY_STEP,
-      CLIMATE_DEMO_MIN_HUMIDITY,
-      CLIMATE_DEMO_MAX_HUMIDITY,
+      Math.round(value / CLIMATE_FALLBACK_TARGET_HUMIDITY_STEP) * CLIMATE_FALLBACK_TARGET_HUMIDITY_STEP,
+      CLIMATE_FALLBACK_MIN_HUMIDITY,
+      CLIMATE_FALLBACK_MAX_HUMIDITY,
     );
     setClimateTargetHumidityState(next);
   };
 
   const setClimatePresetMode = (mode: string) => {
     const normalized = mode.trim().toLowerCase();
-    if ((CLIMATE_DEMO_PRESET_MODES as readonly string[]).includes(normalized)) {
+    if ((CLIMATE_FALLBACK_PRESET_MODES as readonly string[]).includes(normalized)) {
       setClimatePresetModeState(normalized);
     }
   };
 
   const setClimateSwingMode = (mode: string) => {
     const normalized = mode.trim().toLowerCase();
-    if ((CLIMATE_DEMO_SWING_MODES as readonly string[]).includes(normalized)) {
+    if ((CLIMATE_FALLBACK_SWING_MODES as readonly string[]).includes(normalized)) {
       setClimateSwingModeState(normalized);
     }
   };
 
   const setClimateSwingHorizontalMode = (mode: string) => {
     const normalized = mode.trim().toLowerCase();
-    if ((CLIMATE_DEMO_SWING_HORIZONTAL_MODES as readonly string[]).includes(normalized)) {
+    if ((CLIMATE_FALLBACK_SWING_HORIZONTAL_MODES as readonly string[]).includes(normalized)) {
       setClimateSwingHorizontalModeState(normalized);
     }
   };
 
   const setClimateTargetRange = (low: number, high: number) => {
     const safeLow = clamp(
-      Math.round(low / CLIMATE_DEMO_TARGET_STEP) * CLIMATE_DEMO_TARGET_STEP,
-      CLIMATE_DEMO_MIN_TEMP,
-      CLIMATE_DEMO_MAX_TEMP,
+      Math.round(low / CLIMATE_FALLBACK_TARGET_STEP) * CLIMATE_FALLBACK_TARGET_STEP,
+      CLIMATE_FALLBACK_MIN_TEMP,
+      CLIMATE_FALLBACK_MAX_TEMP,
     );
     const safeHigh = clamp(
-      Math.round(high / CLIMATE_DEMO_TARGET_STEP) * CLIMATE_DEMO_TARGET_STEP,
-      CLIMATE_DEMO_MIN_TEMP,
-      CLIMATE_DEMO_MAX_TEMP,
+      Math.round(high / CLIMATE_FALLBACK_TARGET_STEP) * CLIMATE_FALLBACK_TARGET_STEP,
+      CLIMATE_FALLBACK_MIN_TEMP,
+      CLIMATE_FALLBACK_MAX_TEMP,
     );
     const nextLow = Math.min(safeLow, safeHigh);
     const nextHigh = Math.max(safeLow, safeHigh);
@@ -967,14 +924,11 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
     const liveWifi = haConnected ? haStates['sensor.nest_wifi_download'] : undefined;
     const liveWeather = resolvedWeatherEntityId ? haStates[resolvedWeatherEntityId] : undefined;
     const hasLiveWeather = Boolean(resolvedWeatherEntityId && liveWeather);
-    const useMockWeather = !hasLiveWeather && allowMockFallback;
     const weatherSource: DashboardStateShape['weather']['source'] = hasLiveWeather
       ? 'ha'
-      : useMockWeather
-        ? 'mock'
-        : haConnected
-          ? 'unavailable'
-          : 'offline';
+      : haConnected
+        ? 'unavailable'
+        : 'offline';
     const liveLampOn =
       typeof liveLamp?.toggleOn === 'boolean' ? liveLamp.toggleOn : undefined;
     const liveClimateOn = liveClimate?.state ? liveClimate.state !== 'off' : undefined;
@@ -998,9 +952,9 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
       ? normalizeClimateMode(liveClimate?.hvacMode ?? liveClimate?.state ?? climateMode)
       : 'off';
     const climateMinValue =
-      typeof liveClimate?.minTemp === 'number' ? liveClimate.minTemp : CLIMATE_DEMO_MIN_TEMP;
+      typeof liveClimate?.minTemp === 'number' ? liveClimate.minTemp : CLIMATE_FALLBACK_MIN_TEMP;
     const climateMaxValue =
-      typeof liveClimate?.maxTemp === 'number' ? liveClimate.maxTemp : CLIMATE_DEMO_MAX_TEMP;
+      typeof liveClimate?.maxTemp === 'number' ? liveClimate.maxTemp : CLIMATE_FALLBACK_MAX_TEMP;
     const rawClimateAttributes = liveClimate?.rawAttributes;
     const climateHvacAction =
       liveClimate?.hvacAction ??
@@ -1020,7 +974,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
     const climateTargetTempStep =
       typeof liveClimate?.targetTempStep === 'number'
         ? liveClimate.targetTempStep
-        : toNumberOrUndefined(rawClimateAttributes?.target_temp_step) ?? CLIMATE_DEMO_TARGET_STEP;
+        : toNumberOrUndefined(rawClimateAttributes?.target_temp_step) ?? CLIMATE_FALLBACK_TARGET_STEP;
     const climateHvacModes =
       Array.isArray(liveClimate?.hvacModes) && liveClimate.hvacModes.length > 0
         ? liveClimate.hvacModes
@@ -1028,7 +982,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
           ? rawClimateAttributes.hvac_modes.filter(
               (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
             )
-          : [...CLIMATE_DEMO_HVAC_MODES];
+          : [...CLIMATE_FALLBACK_HVAC_MODES];
     const climateFanModeValue =
       liveClimate?.fanMode ??
       (typeof rawClimateAttributes?.fan_mode === 'string' ? rawClimateAttributes.fan_mode : undefined) ??
@@ -1040,11 +994,11 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
           ? rawClimateAttributes.fan_modes.filter(
               (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
             )
-          : [...CLIMATE_DEMO_FAN_MODES];
+          : [...CLIMATE_FALLBACK_FAN_MODES];
     const climateSupportedFeatures =
       typeof liveClimate?.supportedFeatures === 'number'
         ? liveClimate.supportedFeatures
-        : toNumberOrUndefined(rawClimateAttributes?.supported_features) ?? CLIMATE_DEMO_SUPPORTED_FEATURES;
+        : toNumberOrUndefined(rawClimateAttributes?.supported_features) ?? CLIMATE_FALLBACK_SUPPORTED_FEATURES;
     const climateCurrentHumidity =
       typeof liveClimate?.currentHumidity === 'number'
         ? liveClimate.currentHumidity
@@ -1056,15 +1010,15 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
     const climateMinHumidity =
       typeof liveClimate?.minHumidity === 'number'
         ? liveClimate.minHumidity
-        : toNumberOrUndefined(rawClimateAttributes?.min_humidity) ?? CLIMATE_DEMO_MIN_HUMIDITY;
+        : toNumberOrUndefined(rawClimateAttributes?.min_humidity) ?? CLIMATE_FALLBACK_MIN_HUMIDITY;
     const climateMaxHumidity =
       typeof liveClimate?.maxHumidity === 'number'
         ? liveClimate.maxHumidity
-        : toNumberOrUndefined(rawClimateAttributes?.max_humidity) ?? CLIMATE_DEMO_MAX_HUMIDITY;
+        : toNumberOrUndefined(rawClimateAttributes?.max_humidity) ?? CLIMATE_FALLBACK_MAX_HUMIDITY;
     const climateTargetHumidityStep =
       typeof liveClimate?.targetHumidityStep === 'number'
         ? liveClimate.targetHumidityStep
-        : toNumberOrUndefined(rawClimateAttributes?.target_humidity_step) ?? CLIMATE_DEMO_TARGET_HUMIDITY_STEP;
+        : toNumberOrUndefined(rawClimateAttributes?.target_humidity_step) ?? CLIMATE_FALLBACK_TARGET_HUMIDITY_STEP;
     const climatePresetModeValue =
       liveClimate?.presetMode ??
       (typeof rawClimateAttributes?.preset_mode === 'string' ? rawClimateAttributes.preset_mode : undefined) ??
@@ -1076,7 +1030,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
           ? rawClimateAttributes.preset_modes.filter(
               (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
             )
-          : [...CLIMATE_DEMO_PRESET_MODES];
+          : [...CLIMATE_FALLBACK_PRESET_MODES];
     const climateSwingModeValue =
       liveClimate?.swingMode ??
       (typeof rawClimateAttributes?.swing_mode === 'string' ? rawClimateAttributes.swing_mode : undefined) ??
@@ -1088,7 +1042,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
           ? rawClimateAttributes.swing_modes.filter(
               (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
             )
-          : [...CLIMATE_DEMO_SWING_MODES];
+          : [...CLIMATE_FALLBACK_SWING_MODES];
     const climateSwingHorizontalModeValue =
       liveClimate?.swingHorizontalMode ??
       (typeof rawClimateAttributes?.swing_horizontal_mode === 'string'
@@ -1102,14 +1056,14 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
           ? rawClimateAttributes.swing_horizontal_modes.filter(
               (entry): entry is string => typeof entry === 'string' && entry.trim().length > 0,
             )
-          : [...CLIMATE_DEMO_SWING_HORIZONTAL_MODES];
+          : [...CLIMATE_FALLBACK_SWING_HORIZONTAL_MODES];
     const climateRawAttributes = rawClimateAttributes ?? {
       friendly_name: 'Air Conditioner',
       hvac_mode: climateModeValue,
       hvac_action: climateHvacAction,
-      hvac_modes: [...CLIMATE_DEMO_HVAC_MODES],
+      hvac_modes: [...CLIMATE_FALLBACK_HVAC_MODES],
       fan_mode: climateFanModeValue,
-      fan_modes: [...CLIMATE_DEMO_FAN_MODES],
+      fan_modes: [...CLIMATE_FALLBACK_FAN_MODES],
       preset_mode: climatePresetModeValue,
       preset_modes: climatePresetModes,
       swing_mode: climateSwingModeValue,
@@ -1224,63 +1178,18 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
             windSpeed: entry.windSpeed,
           };
         })
-      : !useMockWeather
-        ? []
-        : weatherForecastType === 'hourly'
-        ? Array.from({ length: 5 }, (_, index) => {
-            const baseline = Math.round(weatherTemp) + (index === 0 ? 0 : index % 2 === 0 ? 1 : -1);
-            const precipitationProbability = Math.max(0, 8 + index * 3);
-            return {
-              label: formatForecastLabel(locale, t, { index, forecastType: 'hourly' }),
-              condition: liveWeather?.state ?? 'partlycloudy',
-              high: baseline,
-              low: baseline,
-              precipitation: precipitationProbability,
-              precipitationProbability,
-            };
-          })
-        : weatherForecastType === 'twice_daily'
-          ? Array.from({ length: 4 }, (_, index) => {
-              const isDaytime = index % 2 === 0;
-              const baseline = Math.round(weatherTemp) + (isDaytime ? 1 : -1);
-              const low = baseline - (isDaytime ? 2 : 3);
-              const precipitationProbability = Math.max(0, 10 + index * 4);
-              return {
-                label: formatForecastLabel(locale, t, { isDaytime, index, forecastType: 'twice_daily' }),
-                isDaytime,
-                condition: liveWeather?.state ?? 'partlycloudy',
-                high: baseline,
-                low,
-                precipitation: precipitationProbability,
-                precipitationProbability,
-              };
-            })
-        : Array.from({ length: 5 }, (_, index) => {
-            const baseline = Math.round(weatherTemp) + (index === 0 ? 0 : index % 2 === 0 ? 1 : -1);
-            const low = baseline - 4;
-            const precipitationProbability = Math.max(0, 12 + index * 5);
-            return {
-              label: formatForecastLabel(locale, t, { index, forecastType: 'daily' }),
-              condition: liveWeather?.state ?? 'partlycloudy',
-              high: baseline,
-              low,
-              precipitation: precipitationProbability,
-              precipitationProbability,
-            };
-          });
+      : [];
     const weatherHigh = weatherForecast[0]?.high ?? 31;
     const weatherLow = weatherForecast[0]?.low ?? 22;
     const weatherCondition =
-      liveWeather?.state ?? weatherForecast[0]?.condition ?? (useMockWeather ? 'partlycloudy' : 'unavailable');
+      liveWeather?.state ?? weatherForecast[0]?.condition ?? 'unavailable';
     const weatherLocation =
       (typeof liveWeather?.rawAttributes?.friendly_name === 'string'
         ? liveWeather.rawAttributes.friendly_name
         : undefined) ??
-      (useMockWeather
-        ? 'San Francisco'
-        : weatherSource === 'offline'
-          ? 'Home Assistant offline'
-          : 'Meteo non configurato');
+      (weatherSource === 'offline'
+        ? t('controls.weather.offline')
+        : t('controls.weather.notConfigured'));
     const weatherPrecipitation =
       toNumberOrUndefined(liveWeather?.rawAttributes?.precipitation_probability) ??
       toNumberOrUndefined(liveWeather?.rawAttributes?.rain_probability) ??
@@ -1338,7 +1247,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
       userName,
       wifiDownloadMbps: wifiValue,
       weather: {
-        available: hasLiveWeather || useMockWeather,
+        available: hasLiveWeather,
         source: weatherSource,
         location: weatherLocation,
         condition: weatherCondition,
@@ -1448,34 +1357,13 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
         supportsEnqueue: true,
         shuffleEnabled: speakerShuffleEnabled,
         repeatMode: speakerRepeatMode,
-        soundMode: 'Musica',
-        soundModeList: ['Musica', 'Film', 'Notte', 'Voce'],
+        soundMode: undefined,
+        soundModeList: [],
         volumeStep: 0.05,
+        // Media metadata only ever comes from a live Home Assistant entity.
         rawAttributes: {
-          media_content_id: 'mock://media/lofi-focus-session',
-          media_content_type: 'music',
-          media_title: 'Sessione focus lo-fi',
-          media_artist: 'Dashboard Studio',
-          media_album_name: 'Album demo',
-          app_name: 'Music Assistant',
           source: speakerSelectedOutputDeviceId,
-          sound_mode: 'Musica',
-          sound_mode_list: ['Musica', 'Film', 'Notte', 'Voce'],
           volume_step: 0.05,
-          media_library: [
-            {
-              title: 'Sessione focus lo-fi',
-              subtitle: 'Dashboard Studio',
-              media_content_id: 'mock://media/lofi-focus-session',
-              media_content_type: 'music',
-            },
-            {
-              title: 'Playlist serale',
-              subtitle: 'Playlist',
-              media_content_id: 'mock://playlist/evening',
-              media_content_type: 'playlist',
-            },
-          ],
         },
         outputDevices: speakerOutputDevices,
         selectedOutputDeviceId: speakerSelectedOutputDeviceId,
@@ -1517,7 +1405,6 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
     resolvedWeatherEntityId,
     liveWeatherForecast,
     weatherForecastType,
-    allowMockFallback,
   ]);
 
   return {

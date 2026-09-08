@@ -21,7 +21,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
   const callHaService = vi.fn(async () => true);
   const run = vi.fn(async (_request: DeviceCommandRequest) => true);
   const setWidgets = vi.fn();
-  const setVacuumStateMocks = vi.fn();
   const updateWidget = vi.fn();
   const vacuumReturnToBaseTimeoutRef = { current: {} as Record<string, number> };
 
@@ -30,8 +29,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     isHaConnected: true,
     haStates: {} as MockEntityStateMap,
     haStatesForUi: {} as MockEntityStateMap,
-    vacuumStateMocks: {} as MockEntityStateMap,
-    setVacuumStateMocks,
     setWidgets,
     updateWidget,
     commandCoordinator: { run },
@@ -51,7 +48,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     callHaService,
     run,
     setWidgets,
-    setVacuumStateMocks,
     updateWidget,
   };
 }
@@ -96,36 +92,21 @@ describe('useVacuumCommands', () => {
     );
   });
 
-  it('falls back to local widget/mock mutation when HA is not connected', () => {
+  it('changes nothing locally when Home Assistant is not connected', () => {
     const context = createHarness({ isHaConnected: false });
 
     act(() => {
       context.result.current.startVacuum(vacuumWidget);
+      context.result.current.returnVacuumToBase(vacuumWidget);
+    });
+
+    act(() => {
+      vi.advanceTimersByTime(5000);
     });
 
     expect(context.runHaCoordinatedCommand).not.toHaveBeenCalled();
-    expect(context.updateWidget).toHaveBeenCalledWith('vacuum-card', expect.any(Function));
-    const updater = context.updateWidget.mock.calls[0][1];
-    expect(updater({ status: 'idle', isOn: false })).toMatchObject({ status: 'cleaning', isOn: true });
-  });
-
-  it('schedules docking after a demo return-to-base command', () => {
-    const context = createHarness({ isHaConnected: false });
-
-    act(() => {
-      context.result.current.returnVacuumToBase(vacuumWidget);
-    });
+    expect(context.updateWidget).not.toHaveBeenCalled();
     expect(context.setWidgets).not.toHaveBeenCalled();
-
-    act(() => {
-      vi.advanceTimersByTime(3800);
-    });
-
-    expect(context.setWidgets).toHaveBeenCalledTimes(1);
-    const updater = context.setWidgets.mock.calls[0][0];
-    expect(
-      updater([{ id: 'vacuum-card', kind: 'vacuum', status: 'returning', isOn: true } as Widget]),
-    ).toEqual([{ id: 'vacuum-card', kind: 'vacuum', status: 'docked', isOn: false }]);
   });
 
   it('toggles between pause and start based on the current state', () => {
@@ -144,29 +125,21 @@ describe('useVacuumCommands', () => {
     );
   });
 
-  it('mutates the local mock state for a related-entity action when the entity is a mock', async () => {
-    const context = createHarness({
-      vacuumStateMocks: {
-        'sensor.vacuum_side_brush': { state: '10', stateLabel: '10', toggleOn: false },
-      } as MockEntityStateMap,
-    });
+  it('refuses a related-entity action while Home Assistant is not connected', async () => {
+    const context = createHarness({ isHaConnected: false });
 
+    let result: boolean | undefined;
     await act(async () => {
-      await context.result.current.controlVacuumRelatedEntity({
+      result = await context.result.current.controlVacuumRelatedEntity({
         entityId: 'sensor.vacuum_side_brush',
         action: 'number',
         value: 42,
       });
     });
 
-    expect(context.setVacuumStateMocks).toHaveBeenCalledTimes(1);
-    const updater = context.setVacuumStateMocks.mock.calls[0][0];
-    expect(
-      updater({ 'sensor.vacuum_side_brush': { state: '10', stateLabel: '10', toggleOn: false } }),
-    ).toEqual({
-      'sensor.vacuum_side_brush': { state: '42', stateLabel: '42', toggleOn: false, numericValue: 42 },
-    });
+    expect(result).toBe(false);
     expect(context.run).not.toHaveBeenCalled();
+    expect(context.runHaCoordinatedCommand).not.toHaveBeenCalled();
   });
 
   it('dispatches a coordinated toggle for a live related entity', async () => {

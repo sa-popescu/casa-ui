@@ -17,8 +17,7 @@ export type DashboardConfigurationScope =
   | 'shared_house'
   | 'user'
   | 'device'
-  | 'secret'
-  | 'demo';
+  | 'secret';
 
 export const SHARED_HOUSE_CONFIGURATION_SCHEMA = 'premium-home-house-configuration';
 export const SHARED_HOUSE_CONFIGURATION_VERSION = 1;

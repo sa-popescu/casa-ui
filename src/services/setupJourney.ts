@@ -1,10 +1,5 @@
 import { loadHaLiveConfig, HASS_TOKENS_KEY } from './haLive';
-import {
-  DASHBOARD_RUNTIME_MODE_STORAGE_KEY,
-  REAL_DASHBOARD_LAYOUT_STORAGE_KEY,
-  readStoredDashboardRuntimeMode,
-} from './dashboardRuntime';
-import type { DashboardRuntimeMode } from '../security/dashboardAccess';
+import { REAL_DASHBOARD_LAYOUT_STORAGE_KEY } from './dashboardRuntime';
 import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 
 export const SETUP_JOURNEY_STORAGE_KEY = 'ha.dashboard.setupJourney.v2';
@@ -12,7 +7,6 @@ export const SETUP_JOURNEY_VERSION = 2;
 
 export type SetupPhase =
   | 'welcome'
-  | 'choice'
   | 'discover'
   | 'detected'
   | 'server'
@@ -47,7 +41,6 @@ export type SetupExistingConfigurationSummary = {
 export type SetupJourney = {
   version: typeof SETUP_JOURNEY_VERSION;
   phase: SetupPhase;
-  mode: DashboardRuntimeMode | null;
   hassUrl?: string;
   connectionMethod?: SetupConnectionMethod;
   summary?: SetupScanSummary;
@@ -55,11 +48,10 @@ export type SetupJourney = {
   updatedAt: number;
 };
 
-function createJourney(phase: SetupPhase, mode: DashboardRuntimeMode | null): SetupJourney {
+function createJourney(phase: SetupPhase): SetupJourney {
   return {
     version: SETUP_JOURNEY_VERSION,
     phase,
-    mode,
     updatedAt: Date.now(),
   };
 }
@@ -67,7 +59,6 @@ function createJourney(phase: SetupPhase, mode: DashboardRuntimeMode | null): Se
 function isSetupPhase(value: unknown): value is SetupPhase {
   return [
     'welcome',
-    'choice',
     'discover',
     'detected',
     'server',
@@ -111,13 +102,18 @@ function parseStoredJourney(raw: string | null): SetupJourney | null {
     if (parsed.version !== SETUP_JOURNEY_VERSION || !isSetupPhase(parsed.phase)) {
       return null;
     }
-    const mode = parsed.mode === 'real' || parsed.mode === 'demo' ? parsed.mode : null;
+    // Journeys stored before Demo mode was removed still carry a `mode` field.
+    // Any value but 'real' means setup never reached a Home Assistant, so the
+    // stored journey is discarded and the first run starts again.
+    const storedMode = (parsed as { mode?: unknown }).mode;
+    if (storedMode !== undefined && storedMode !== null && storedMode !== 'real') {
+      return null;
+    }
     const existingConfiguration = parseExistingConfigurationSummary(parsed.existingConfiguration);
     const phase = parsed.phase === 'existing' && !existingConfiguration ? 'scan' : parsed.phase;
     return {
       version: SETUP_JOURNEY_VERSION,
       phase,
-      mode,
       hassUrl: typeof parsed.hassUrl === 'string' ? parsed.hassUrl : undefined,
       connectionMethod:
         parsed.connectionMethod === 'direct' || parsed.connectionMethod === 'panel'
@@ -132,42 +128,36 @@ function parseStoredJourney(raw: string | null): SetupJourney | null {
   }
 }
 
-function resolveLegacyInstallation(
-  storage: Storage,
-  options?: { embedded?: boolean },
-): DashboardRuntimeMode | null {
-  const runtimeMode = readStoredDashboardRuntimeMode(storage);
-  const hasRealLayout = Boolean(safeGetItem(storage, REAL_DASHBOARD_LAYOUT_STORAGE_KEY));
-  if (runtimeMode === 'demo') return runtimeMode;
-  if (hasRealLayout) {
-    return 'real';
+// True when this browser already ran a previous version of the dashboard, so the
+// first-run flow must not be shown again.
+function hasLegacyInstallation(storage: Storage, options?: { embedded?: boolean }) {
+  if (safeGetItem(storage, REAL_DASHBOARD_LAYOUT_STORAGE_KEY)) {
+    return true;
   }
   if (options?.embedded) {
-    return null;
+    return false;
   }
-  if (runtimeMode === 'real' || safeGetItem(storage, HASS_TOKENS_KEY)) return 'real';
-  const config = loadHaLiveConfig();
-  if (config.token.trim()) {
-    return 'real';
+  if (safeGetItem(storage, HASS_TOKENS_KEY)) {
+    return true;
   }
-  return null;
+  return loadHaLiveConfig().token.trim().length > 0;
 }
 
 export function readSetupJourney(
   storage?: Storage,
   options?: { embedded?: boolean },
 ): SetupJourney {
-  if (!storage) return createJourney('welcome', null);
+  if (!storage) return createJourney('welcome');
   const stored = parseStoredJourney(safeGetItem(storage, SETUP_JOURNEY_STORAGE_KEY));
   if (stored) {
     // `detected` was written by the first panel beta before the welcome step
     // was made mandatory. Bring that incomplete first run back to the start.
     if (stored.phase === 'detected') {
-      const migrated = createJourney('welcome', null);
+      const migrated = createJourney('welcome');
       safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
       return migrated;
     }
-    if (options?.embedded && stored.mode === 'real' && !stored.connectionMethod) {
+    if (options?.embedded && !stored.connectionMethod) {
       const migrated = {
         ...stored,
         connectionMethod: 'panel' as const,
@@ -180,24 +170,15 @@ export function readSetupJourney(
   }
 
   // Existing installations must not be forced through a new first-run flow.
-  const legacyMode = resolveLegacyInstallation(storage, options);
-  if (legacyMode) {
+  if (hasLegacyInstallation(storage, options)) {
     const migrated = {
-      ...createJourney('done', legacyMode),
-      connectionMethod:
-        legacyMode === 'real'
-          ? options?.embedded
-            ? 'panel' as const
-            : 'direct' as const
-          : undefined,
+      ...createJourney('done'),
+      connectionMethod: options?.embedded ? ('panel' as const) : ('direct' as const),
     };
     safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
     return migrated;
   }
-  if (options?.embedded) {
-    return createJourney('welcome', null);
-  }
-  return createJourney('welcome', null);
+  return createJourney('welcome');
 }
 
 export function saveSetupJourney(
@@ -210,18 +191,10 @@ export function saveSetupJourney(
     updatedAt: Date.now(),
   };
   safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(normalized));
-  if (normalized.mode) {
-    safeSetItem(storage, DASHBOARD_RUNTIME_MODE_STORAGE_KEY, normalized.mode);
-  }
   return normalized;
 }
 
 export function resetSetupJourney(storage?: Storage) {
   safeRemoveItem(storage, SETUP_JOURNEY_STORAGE_KEY);
-  return createJourney('welcome', null);
-}
-
-export function isDemoRouteAllowed(pathname: string) {
-  const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/';
-  return normalized === '/home' || normalized.startsWith('/home/') || normalized === '/rooms' || normalized.startsWith('/rooms/');
+  return createJourney('welcome');
 }

@@ -3,8 +3,42 @@ import { cleanup, fireEvent, render as renderUi } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { Widget } from '../../types/dashboardModels';
 import { AlarmCard } from './AlarmCard';
-import { createHomeAlarmMock } from './alarmMock';
+import type { MockEntityState } from '../../types/ha';
+import {
+  ALARM_FEATURE_ARM_AWAY,
+  ALARM_FEATURE_ARM_CUSTOM_BYPASS,
+  ALARM_FEATURE_ARM_HOME,
+  ALARM_FEATURE_ARM_NIGHT,
+  ALARM_FEATURE_ARM_VACATION,
+  ALARM_FEATURE_TRIGGER,
+} from '../../utils/alarmUtils';
 import { I18nProvider } from '../../i18n/I18nProvider';
+
+// Fixture owned by this test: a Home Assistant alarm panel exposing every mode.
+const ALL_ALARM_FEATURES =
+  ALARM_FEATURE_ARM_HOME |
+  ALARM_FEATURE_ARM_AWAY |
+  ALARM_FEATURE_ARM_NIGHT |
+  ALARM_FEATURE_TRIGGER |
+  ALARM_FEATURE_ARM_CUSTOM_BYPASS |
+  ALARM_FEATURE_ARM_VACATION;
+
+function createAlarmEntity(): MockEntityState {
+  return {
+    state: 'disarmed',
+    stateLabel: 'disarmed',
+    toggleOn: false,
+    supportedFeatures: ALL_ALARM_FEATURES,
+    rawAttributes: {
+      friendly_name: 'Allarme Casa',
+      supported_features: ALL_ALARM_FEATURES,
+      code_arm_required: false,
+      code_format: 'number',
+      changed_by: 'Mario',
+    },
+  };
+}
+
 
 const render = (ui: React.ReactElement) => {
   window.localStorage.setItem('domusui.language.v1', 'it');
@@ -31,7 +65,7 @@ describe('AlarmCard responsive safety compositions', () => {
         isSelected={false}
         isEditMode={false}
         onClick={() => undefined}
-        liveEntity={createHomeAlarmMock()}
+        liveEntity={createAlarmEntity()}
       />,
     );
 
@@ -50,7 +84,7 @@ describe('AlarmCard responsive safety compositions', () => {
         isEditMode={false}
         onClick={() => undefined}
         onQuickArm={onQuickArm}
-        liveEntity={createHomeAlarmMock()}
+        liveEntity={createAlarmEntity()}
       />,
     );
 
@@ -70,7 +104,7 @@ describe('AlarmCard responsive safety compositions', () => {
         isEditMode={false}
         onClick={() => undefined}
         onQuickDisarm={onQuickDisarm}
-        liveEntity={{ ...createHomeAlarmMock(), state: 'triggered', stateLabel: 'triggered' }}
+        liveEntity={{ ...createAlarmEntity(), state: 'triggered', stateLabel: 'triggered' }}
       />,
     );
 
@@ -88,12 +122,12 @@ describe('AlarmCard responsive safety compositions', () => {
         isEditMode={false}
         onClick={() => undefined}
         onQuickArm={onQuickArm}
-        liveEntity={createHomeAlarmMock()}
+        liveEntity={createAlarmEntity()}
       />,
     );
 
     expect(getByRole('radio', { name: 'Seleziona modalità Casa' })).not.toBeNull();
-    expect(getByText('Dashboard Demo')).not.toBeNull();
+    expect(getByText('Mario')).not.toBeNull();
     fireEvent.click(getByRole('radio', { name: 'Seleziona modalità Notte' }));
     fireEvent.click(getByRole('button', { name: 'Inserisci Notte' }));
     expect(onQuickArm).toHaveBeenCalledWith('night');
@@ -108,7 +142,7 @@ describe('AlarmCard responsive safety compositions', () => {
         isEditMode={false}
         onClick={() => undefined}
         onQuickArm={onQuickArm}
-        liveEntity={{ ...createHomeAlarmMock(), state: 'armed_home', stateLabel: 'armed_home' }}
+        liveEntity={{ ...createAlarmEntity(), state: 'armed_home', stateLabel: 'armed_home' }}
       />,
     );
 
@@ -126,7 +160,7 @@ describe('AlarmCard responsive safety compositions', () => {
         isEditMode={false}
         onClick={() => undefined}
         onQuickDisarm={onQuickDisarm}
-        liveEntity={{ ...createHomeAlarmMock(), state: 'armed_home', stateLabel: 'armed_home' }}
+        liveEntity={{ ...createAlarmEntity(), state: 'armed_home', stateLabel: 'armed_home' }}
       />,
     );
 

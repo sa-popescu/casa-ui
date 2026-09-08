@@ -52,13 +52,7 @@ function resolvePersistedLightHeight(
   return 1;
 }
 
-export function stripWidgetRuntimeState(
-  widget: Widget,
-  preserveMockFixture = true,
-): Widget {
-  if (preserveMockFixture && widget.dataSource === 'mock') {
-    return { ...widget };
-  }
+export function stripWidgetRuntimeState(widget: Widget): Widget {
   return Object.fromEntries(
     Object.entries(widget).filter(([key]) => !runtimeFieldSet.has(key)),
   ) as Widget;
@@ -78,7 +72,7 @@ export function projectDashboardForPersistence(
   return {
     ...dashboard,
     widgets: dashboard.widgets.map((widget) => {
-      const projected = stripWidgetRuntimeState(widget, true);
+      const projected = stripWidgetRuntimeState(widget);
       if (projected.kind !== 'light') return projected;
       return {
         ...projected,
@@ -102,7 +96,7 @@ export function createDashboardStructuralFingerprint(
   return createCanonicalJsonFingerprint({
     ...dashboard,
     widgets: dashboard.widgets.map((widget) => {
-      const projected = stripWidgetRuntimeState(widget, false);
+      const projected = stripWidgetRuntimeState(widget);
       if (projected.kind !== 'light') return projected;
       return {
         ...projected,

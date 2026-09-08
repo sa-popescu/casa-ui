@@ -22,7 +22,6 @@ afterEach(() => {
 });
 
 const security = createDashboardSecurityValue({
-  runtimeMode: 'real',
   haStatus: 'connected',
   user: { id: 'owner-1', isOwner: true },
 });

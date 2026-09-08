@@ -28,13 +28,6 @@ type CommandCoordinator = Pick<
   'run' | 'cancel'
 >;
 
-type DemoLightActions = {
-  toggleLamp: () => void;
-  setLampBrightness: (value: number) => void;
-  setLampColorTemp: (kelvin: number) => void;
-  setLampHsColor: (hs: [number, number]) => void;
-};
-
 type PendingController = {
   setLightTogglePending: (entityId: string, targetOn: boolean) => void;
   setLightPowerPendingIfChanged: (entityId: string, targetOn: boolean) => void;
@@ -82,7 +75,6 @@ export function useLightSwitchCommands({
   pending,
   callHaService,
   addNotification,
-  actions,
   updateWidgetWithAutoLayout,
   setWidgets,
   setActiveDevice,
@@ -103,7 +95,6 @@ export function useLightSwitchCommands({
     serviceData?: Record<string, unknown>,
   ) => Promise<boolean>;
   addNotification: (type: 'alert', message: string) => unknown;
-  actions: DemoLightActions;
   updateWidgetWithAutoLayout: (id: string, updater: (widget: Widget) => Widget) => void;
   setWidgets: React.Dispatch<React.SetStateAction<Widget[]>>;
   setActiveDevice: React.Dispatch<React.SetStateAction<ActiveDevice | null>>;
@@ -249,13 +240,6 @@ export function useLightSwitchCommands({
       return;
     }
 
-    if (targetWidget?.dataSource !== 'mock') return;
-
-    if (targetWidget?.kind === 'light' && targetWidget.id !== 'light.living_room_lamp') {
-      applyLocalToggle(!targetWidget.isOn);
-      return;
-    }
-    actions.toggleLamp();
   };
 
   const toggleSwitchEntity = (widget?: Widget) => {
@@ -331,7 +315,6 @@ export function useLightSwitchCommands({
       });
       return;
     }
-    if (targetWidget.dataSource === 'mock') applyLocalToggle(nextIsOn);
   };
 
   const setLightBrightness = (value: number, options?: LightCommandOptions) => {
@@ -344,18 +327,6 @@ export function useLightSwitchCommands({
       scheduleHaLightBrightness(entityId, safeValue, options);
       return;
     }
-    if (targetWidget?.dataSource !== 'mock') return;
-    if (targetWidget?.kind === 'light' && targetWidget.id !== 'light.living_room_lamp') {
-      updateWidgetWithAutoLayout(targetWidget.id, (current) => ({
-        ...current,
-        isOn: safeValue > 0,
-        status: safeValue > 0 ? 'Opening' : 'Closed',
-        value: safeValue,
-        layout: resolveLightLayoutForState(current, safeValue > 0),
-      }));
-      return;
-    }
-    actions.setLampBrightness(safeValue);
   };
 
   const handleWidgetBrightnessChange = (widget: Widget, value: number) => {
@@ -410,9 +381,6 @@ export function useLightSwitchCommands({
       applyLocal();
       return;
     }
-    if (widget.dataSource !== 'mock') return;
-    if (widget.id === 'light.living_room_lamp') actions.setLampBrightness(safeValue);
-    applyLocal();
   };
 
   const setLightColorTemp = (kelvin: number, options?: LightCommandOptions) => {
@@ -460,17 +428,6 @@ export function useLightSwitchCommands({
       });
       return;
     }
-    if (targetWidget?.dataSource !== 'mock') return;
-    if (targetWidget?.kind === 'light' && targetWidget.id !== 'light.living_room_lamp') {
-      updateWidgetWithAutoLayout(targetWidget.id, (current) => ({
-        ...current,
-        isOn: true,
-        status: 'Opening',
-        layout: resolveLightLayoutForState(current, true),
-      }));
-      return;
-    }
-    actions.setLampColorTemp(safeKelvin);
   };
 
   const setLightHsColor = (
@@ -518,17 +475,6 @@ export function useLightSwitchCommands({
       });
       return;
     }
-    if (targetWidget?.dataSource !== 'mock') return;
-    if (targetWidget?.kind === 'light' && targetWidget.id !== 'light.living_room_lamp') {
-      updateWidgetWithAutoLayout(targetWidget.id, (current) => ({
-        ...current,
-        isOn: true,
-        status: 'Opening',
-        layout: resolveLightLayoutForState(current, true),
-      }));
-      return;
-    }
-    actions.setLampHsColor([safeHue, safeSat]);
   };
 
   const setLightWhite = (value: number, options?: LightCommandOptions) => {
@@ -577,18 +523,6 @@ export function useLightSwitchCommands({
       });
       return;
     }
-    if (targetWidget?.dataSource !== 'mock') return;
-    if (targetWidget?.kind === 'light' && targetWidget.id !== 'light.living_room_lamp') {
-      updateWidgetWithAutoLayout(targetWidget.id, (current) => ({
-        ...current,
-        isOn: safeValue > 0,
-        status: safeValue > 0 ? 'Opening' : 'Closed',
-        value: safeValue,
-        layout: resolveLightLayoutForState(current, safeValue > 0),
-      }));
-      return;
-    }
-    actions.setLampBrightness(safeValue);
   };
 
   const setLightEffect = (effect: string, options?: LightCommandOptions) => {
@@ -625,15 +559,6 @@ export function useLightSwitchCommands({
         },
       });
       return;
-    }
-    if (targetWidget?.dataSource !== 'mock') return;
-    if (targetWidget?.kind === 'light' && targetWidget.id !== 'light.living_room_lamp') {
-      updateWidgetWithAutoLayout(targetWidget.id, (current) => ({
-        ...current,
-        isOn: true,
-        status: 'Opening',
-        layout: resolveLightLayoutForState(current, true),
-      }));
     }
   };
 

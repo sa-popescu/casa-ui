@@ -742,32 +742,10 @@ export function buildCameraDeviceContext({
   };
   const deviceId = cameraRegistryEntry?.deviceId;
   if (!deviceId) {
-    const cameraEntity =
-      haStates[normalizedCameraEntityId] ?? haStates[normalizedCameraEntityId.toLowerCase()];
-    const rawAttributes = cameraEntity?.rawAttributes;
-    const relatedIds = Array.isArray(rawAttributes?.demo_related_entities)
-      ? rawAttributes.demo_related_entities
-          .map((entry) => toTrimmedString(entry))
-          .filter((entry): entry is string => Boolean(entry && haStates[entry]))
-      : [];
-    const rawDeviceInfo = isRecordObject(rawAttributes?.demo_device_info)
-      ? rawAttributes.demo_device_info
-      : undefined;
-    const deviceInfo: CameraDeviceInfo | undefined = rawDeviceInfo
-      ? {
-          id: toTrimmedString(rawDeviceInfo.id),
-          name: toTrimmedString(rawDeviceInfo.name),
-          manufacturer: toTrimmedString(rawDeviceInfo.manufacturer),
-          model: toTrimmedString(rawDeviceInfo.model),
-          swVersion: toTrimmedString(rawDeviceInfo.swVersion),
-          hwVersion: toTrimmedString(rawDeviceInfo.hwVersion),
-          areaId: toTrimmedString(rawDeviceInfo.areaId),
-          configurationUrl: toTrimmedString(rawDeviceInfo.configurationUrl),
-        }
-      : undefined;
+    // Without a device registry entry Home Assistant exposes nothing to relate.
     return {
-      deviceInfo,
-      relatedEntities: sortRelatedEntities(relatedIds.map((entityId) => buildRelatedEntity(entityId))),
+      deviceInfo: undefined,
+      relatedEntities: [],
     };
   }
   const deviceEntry = deviceRegistry.find((entry) => entry.id === deviceId);

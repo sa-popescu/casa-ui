@@ -883,11 +883,11 @@ export default function SettingsDashboard({
     preferences: attentionPreferences,
     setPreferences: setAttentionPreferences,
     resetPreferences: resetAttentionPreferences,
-  } = useHomeAttentionPreferences(security.runtimeMode);
+  } = useHomeAttentionPreferences();
   const {
     suppressions: attentionSuppressions,
     clearSuppressions: clearAttentionSuppressions,
-  } = useHomeAttentionSuppressions(security.runtimeMode);
+  } = useHomeAttentionSuppressions();
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string>('');
   const [isActionBusy, setIsActionBusy] = useState(false);
@@ -1131,7 +1131,6 @@ export default function SettingsDashboard({
     }
     const report = buildSupportDiagnostics({
       appVersion: __APP_VERSION__,
-      runtimeMode: security.runtimeMode,
       haStatus,
       connectionErrorPresent: Boolean(haError),
       identityAuthenticated: security.identityStatus === 'authenticated',

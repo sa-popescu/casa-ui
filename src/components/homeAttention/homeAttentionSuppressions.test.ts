@@ -11,7 +11,6 @@ import {
 const NOW = Date.parse('2026-07-30T10:00:00');
 const warningItem: HomeAttentionItem = {
   id: 'opening:binary_sensor.window',
-  source: 'ha',
   severity: 'warning',
   category: 'opening',
   title: 'Finestra aperta',
@@ -26,7 +25,6 @@ describe('homeAttentionSuppressions', () => {
   it('snoozes a non-critical item only until the selected deadline', () => {
     const until = resolveHomeAttentionSnoozeUntil('hour', NOW);
     const suppressions = saveHomeAttentionSuppressions(
-      'real',
       [{
         itemId: warningItem.id,
         fingerprint: getHomeAttentionItemFingerprint(warningItem),
@@ -39,7 +37,7 @@ describe('homeAttentionSuppressions', () => {
 
     expect(isHomeAttentionItemSuppressed(warningItem, suppressions, NOW)).toBe(true);
     expect(isHomeAttentionItemSuppressed(warningItem, suppressions, until)).toBe(false);
-    expect(readHomeAttentionSuppressions('real', window.localStorage, until)).toEqual([]);
+    expect(readHomeAttentionSuppressions(window.localStorage, until)).toEqual([]);
   });
 
   it('releases an ignored item when its state fingerprint changes', () => {

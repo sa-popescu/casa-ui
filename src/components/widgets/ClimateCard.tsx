@@ -201,18 +201,8 @@ function isEquivalentMode(currentMode: string, candidateMode: string) {
   );
 }
 
-function resolveActiveMode(entity: MockEntityState | undefined, widget: Widget, state: DashboardStateShape) {
-  const isDemoClimate = !entity && widget.dataSource === 'mock' && widget.entityId === 'climate.air_conditioner';
-  const fallbackFromState =
-    isDemoClimate
-      ? toCanonicalClimateMode(state.climate.mode)
-      : '';
+function resolveActiveMode(entity: MockEntityState | undefined, widget: Widget) {
   const fallbackFromWidget = toCanonicalClimateMode(widget.status);
-
-  // Demo widget: mode selection in builder should immediately drive the card surface.
-  if (isDemoClimate && fallbackFromState) {
-    return fallbackFromState;
-  }
 
   const rawAttributes = entity?.rawAttributes;
   const hvacMode =
@@ -246,7 +236,7 @@ function resolveActiveMode(entity: MockEntityState | undefined, widget: Widget, 
   if (mode) {
     return mode;
   }
-  return fallbackFromState || fallbackFromWidget || (widget.isOn ? 'auto' : 'off');
+  return fallbackFromWidget || (widget.isOn ? 'auto' : 'off');
 }
 
 function modeToLabel(mode: string) {
@@ -509,9 +499,8 @@ export function ClimateCard({
   const cardWidth = measuredSize?.width ?? 0;
   const cardHeight = measuredSize?.height ?? 0;
   const hasCardSize = measuredSize !== null;
-  const isDemoClimate = !liveEntity && widget.dataSource === 'mock' && widget.entityId === 'climate.air_conditioner';
   const rawAttributes = liveEntity?.rawAttributes;
-  const activeMode = resolveActiveMode(liveEntity, widget, state);
+  const activeMode = resolveActiveMode(liveEntity, widget);
   const fallbackStatus = localizedModeLabel(activeMode);
   const rawStatus =
     toTrimmedString(liveEntity?.stateLabel) ??
@@ -519,63 +508,50 @@ export function ClimateCard({
       toTrimmedString(rawAttributes?.hvac_action) ??
       toTrimmedString(liveEntity?.hvacMode) ??
       toTrimmedString(rawAttributes?.hvac_mode) ??
-      toTrimmedString(liveEntity?.state) ??
-      (isDemoClimate ? toTrimmedString(state.climate.status) ?? toTrimmedString(state.climate.mode) : undefined);
+      toTrimmedString(liveEntity?.state);
   const statusLine = rawStatus ? localizedModeLabel(rawStatus) : fallbackStatus;
   const currentTemp =
     toFiniteNumber(liveEntity?.currentValue) ??
-    toFiniteNumber(rawAttributes?.current_temperature) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.currentTemp) : undefined);
+    toFiniteNumber(rawAttributes?.current_temperature);
   const targetTemp =
     toFiniteNumber(liveEntity?.targetValue) ??
-    toFiniteNumber(rawAttributes?.temperature) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.targetTemp) : undefined);
+    toFiniteNumber(rawAttributes?.temperature);
   const targetTempLow =
     toFiniteNumber(liveEntity?.targetTempLow) ??
-    toFiniteNumber(rawAttributes?.target_temp_low) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.targetTempLow) : undefined);
+    toFiniteNumber(rawAttributes?.target_temp_low);
   const targetTempHigh =
     toFiniteNumber(liveEntity?.targetTempHigh) ??
-    toFiniteNumber(rawAttributes?.target_temp_high) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.targetTempHigh) : undefined);
+    toFiniteNumber(rawAttributes?.target_temp_high);
   const minTemp =
     toFiniteNumber(liveEntity?.minTemp) ??
-    toFiniteNumber(rawAttributes?.min_temp) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.minTemp) : undefined);
+    toFiniteNumber(rawAttributes?.min_temp);
   const maxTemp =
     toFiniteNumber(liveEntity?.maxTemp) ??
-    toFiniteNumber(rawAttributes?.max_temp) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.maxTemp) : undefined);
+    toFiniteNumber(rawAttributes?.max_temp);
   const targetStep =
     toFiniteNumber(liveEntity?.targetTempStep) ??
     toFiniteNumber(rawAttributes?.target_temp_step) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.targetTempStep) : undefined) ??
     0.5;
   const supportedFeatures =
     toFiniteNumber(liveEntity?.supportedFeatures) ??
     toFiniteNumber(rawAttributes?.supported_features);
   const currentHumidity =
     toFiniteNumber(liveEntity?.currentHumidity) ??
-    toFiniteNumber(rawAttributes?.current_humidity) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.currentHumidity) : undefined);
+    toFiniteNumber(rawAttributes?.current_humidity);
   const targetHumidity =
     toFiniteNumber(liveEntity?.targetHumidity) ??
-    toFiniteNumber(rawAttributes?.humidity) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.targetHumidity) : undefined);
+    toFiniteNumber(rawAttributes?.humidity);
   const minHumidity =
     toFiniteNumber(liveEntity?.minHumidity) ??
     toFiniteNumber(rawAttributes?.min_humidity) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.minHumidity) : undefined) ??
     30;
   const maxHumidity =
     toFiniteNumber(liveEntity?.maxHumidity) ??
     toFiniteNumber(rawAttributes?.max_humidity) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.maxHumidity) : undefined) ??
     99;
   const targetHumidityStep =
     toFiniteNumber(liveEntity?.targetHumidityStep) ??
     toFiniteNumber(rawAttributes?.target_humidity_step) ??
-    (isDemoClimate ? toFiniteNumber(state.climate.targetHumidityStep) : undefined) ??
     1;
   const supportsTargetHumidity =
     climateFeatureEnabled(supportedFeatures, CLIMATE_FEATURE_TARGET_HUMIDITY) ??
@@ -587,15 +563,12 @@ export function ClimateCard({
       ? liveEntity.hvacModes
       : hvacModesFromAttributes.length > 0
         ? hvacModesFromAttributes
-        : isDemoClimate
-          ? (state.climate.hvacModes ?? [])
-          : [];
+        : [];
   const hvacModes = normalizeModes(hvacModesSource).filter((mode) => mode !== 'unavailable' && mode !== 'unknown');
   const selectedHvacMode =
     toCanonicalClimateMode(toTrimmedString(liveEntity?.hvacMode)) ||
     toCanonicalClimateMode(toTrimmedString(rawAttributes?.hvac_mode)) ||
     toCanonicalClimateMode(toTrimmedString(liveEntity?.state)) ||
-    (isDemoClimate ? toCanonicalClimateMode(toTrimmedString(state.climate.mode)) : '') ||
     activeMode;
   const fanModesFromAttributes = toStringArray(rawAttributes?.fan_modes);
   const fanModesSource =
@@ -603,14 +576,11 @@ export function ClimateCard({
       ? liveEntity.fanModes
       : fanModesFromAttributes.length > 0
         ? fanModesFromAttributes
-        : isDemoClimate
-          ? (state.climate.fanModes ?? [])
-          : [];
+        : [];
   const fanModes = normalizeModes(fanModesSource);
   const activeFanMode = normalizeMode(
     toTrimmedString(liveEntity?.fanMode) ??
       toTrimmedString(rawAttributes?.fan_mode) ??
-      (isDemoClimate ? toTrimmedString(state.climate.fanMode) : undefined) ??
       fanModes[0],
   );
   const presetModesFromAttributes = toStringArray(rawAttributes?.preset_modes);
@@ -619,14 +589,11 @@ export function ClimateCard({
       ? liveEntity.presetModes
       : presetModesFromAttributes.length > 0
         ? presetModesFromAttributes
-        : isDemoClimate
-          ? (state.climate.presetModes ?? [])
-          : [],
+        : [],
   );
   const activePresetMode = normalizeMode(
     toTrimmedString(liveEntity?.presetMode) ??
       toTrimmedString(rawAttributes?.preset_mode) ??
-      (isDemoClimate ? toTrimmedString(state.climate.presetMode) : undefined) ??
       presetModes[0],
   );
   const swingModesFromAttributes = toStringArray(rawAttributes?.swing_modes);
@@ -635,14 +602,11 @@ export function ClimateCard({
       ? liveEntity.swingModes
       : swingModesFromAttributes.length > 0
         ? swingModesFromAttributes
-        : isDemoClimate
-          ? (state.climate.swingModes ?? [])
-          : [],
+        : [],
   );
   const activeSwingMode = normalizeMode(
     toTrimmedString(liveEntity?.swingMode) ??
       toTrimmedString(rawAttributes?.swing_mode) ??
-      (isDemoClimate ? toTrimmedString(state.climate.swingMode) : undefined) ??
       swingModes[0],
   );
   const swingHorizontalModesFromAttributes = toStringArray(rawAttributes?.swing_horizontal_modes);
@@ -651,14 +615,11 @@ export function ClimateCard({
       ? liveEntity.swingHorizontalModes
       : swingHorizontalModesFromAttributes.length > 0
         ? swingHorizontalModesFromAttributes
-        : isDemoClimate
-          ? (state.climate.swingHorizontalModes ?? [])
-          : [],
+        : [],
   );
   const activeSwingHorizontalMode = normalizeMode(
     toTrimmedString(liveEntity?.swingHorizontalMode) ??
       toTrimmedString(rawAttributes?.swing_horizontal_mode) ??
-      (isDemoClimate ? toTrimmedString(state.climate.swingHorizontalMode) : undefined) ??
       swingHorizontalModes[0],
   );
   const targetPending = rawAttributes?.[CLIMATE_PENDING_TARGET_ATTRIBUTE_KEY] === true;
@@ -786,7 +747,6 @@ export function ClimateCard({
   const temperatureUnit = normalizeTemperatureUnit(
     rawAttributes?.temperature_unit ??
       liveEntity?.unit ??
-      (isDemoClimate ? state.climate.temperatureUnit : undefined) ??
       widget.unit,
   );
   const currentTempLabel =

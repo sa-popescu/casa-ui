@@ -180,13 +180,6 @@ const ALARM_ACTION_BY_STATE = {
 // text, so clearing and auto-dismiss keep working in every language.
 const EMPTY_COMMAND_FEEDBACK = Object.freeze({ kind: '', text: '' });
 
-function buildDemoSecurityLogs(t) {
-  return [
-    { id: 1, time: '14:20', message: t('security.events.demoMotion'), type: 'warning' },
-    { id: 2, time: '18:30', message: t('security.events.demoArmed'), type: 'info' },
-  ];
-}
-
 const ALARM_VISUALS = {
   disarmed: {
     icon: ShieldOff,
@@ -946,7 +939,6 @@ function SecurityCameraSection({
 export function SecurityDashboard({
   isEditMode = false,
   canManageSecurity = false,
-  runtimeMode = 'real',
   suppressBrowserNavigation = false,
   navigationRoute = '',
   haConnected = false,
@@ -962,8 +954,7 @@ export function SecurityDashboard({
   onCameraPtzStop,
 }) {
   const { locale, t } = useI18n();
-  const [logs, setLogs] = useState(() => (runtimeMode === 'demo' ? buildDemoSecurityLogs(t) : []));
-  const logsRuntimeRef = useRef(runtimeMode);
+  const [logs, setLogs] = useState([]);
   const [sensorSearchQuery, setSensorSearchQuery] = useState('');
   const [selectedAlarmEntityId, setSelectedAlarmEntityId] = useState(() => readStorageValue(STORAGE_KEYS.alarmEntityId));
   const [biometricAvailable, setBiometricAvailable] = useState(false);
@@ -987,11 +978,6 @@ export function SecurityDashboard({
   const [isCameraDirectoryView, setIsCameraDirectoryView] = useState(() => resolveSecurityCamerasFromLocation());
   const [isSensorDirectoryView, setIsSensorDirectoryView] = useState(() => resolveSecuritySensorsFromLocation());
 
-  useEffect(() => {
-    if (logsRuntimeRef.current === runtimeMode) return;
-    logsRuntimeRef.current = runtimeMode;
-    setLogs(runtimeMode === 'demo' ? buildDemoSecurityLogs(t) : []);
-  }, [runtimeMode, t]);
   const [visibleSensorEntityIds, setVisibleSensorEntityIds] = useState(() => readStoredEntitySelection(STORAGE_KEYS.visibleSensorEntityIds));
   const [visibleCameraEntityIds, setVisibleCameraEntityIds] = useState(() => readStoredEntitySelection(STORAGE_KEYS.visibleCameraEntityIds));
   const [activeCameraEntityId, setActiveCameraEntityId] = useState(null);
@@ -1162,7 +1148,6 @@ export function SecurityDashboard({
   );
   const triggerSupported = hasSupportedFeatureMask && alarmSupportsFeature(supportedAlarmFeatures, ALARM_FEATURE_TRIGGER);
   const alarmEntityAvailable =
-    runtimeMode === 'real' &&
     haConnected &&
     Boolean(activeAlarmEntity) &&
     !['unknown', 'unavailable'].includes(normalizedLiveAlarmState);
@@ -1387,10 +1372,8 @@ export function SecurityDashboard({
     setAuthPinInput('');
     setAuthError('');
     setIsAuthBusy(false);
-    if (runtimeMode === 'real') {
-      setCommandFeedback({ kind: 'controlsUnavailable', text: t('security.feedback.controlsUnavailable') });
-    }
-  }, [alarmEntityAvailable, runtimeMode, t]);
+    setCommandFeedback({ kind: 'controlsUnavailable', text: t('security.feedback.controlsUnavailable') });
+  }, [alarmEntityAvailable, t]);
 
   useEffect(() => {
     if (commandFeedback.kind !== 'stateConfirmed' && commandFeedback.kind !== 'transitionConfirmed') return undefined;
@@ -1891,11 +1874,6 @@ export function SecurityDashboard({
                     <h3 className="mt-2 text-xl font-semibold text-[color:var(--ui-text-primary)]">{t('security.events.title')}</h3>
                   </div>
                   <div className="flex items-center gap-2">
-                    {runtimeMode === 'demo' ? (
-                      <span className="inline-flex h-8 items-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--ui-text-secondary)]">
-                        {t('security.events.demoBadge')}
-                      </span>
-                    ) : null}
                   {triggerSupported ? (
                     <button
                       type="button"

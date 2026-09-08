@@ -70,7 +70,7 @@ export function SensitiveActionGateProvider({
 
   useEffect(() => {
     lock();
-  }, [lock, security.runtimeMode, security.user?.id]);
+  }, [lock, security.user?.id]);
 
   const authorize = useCallback(
     async (request: SensitiveActionRequest) => {

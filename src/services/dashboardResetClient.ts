@@ -48,8 +48,8 @@ export function invalidateLocalDashboardAfterAuthoritativeReset(
     IRRIGATION_CONFIGURATION_CACHE_KEY,
   ];
   removedKeys.forEach((key) => storage.removeItem(key));
-  if (sessionStorage) discardDashboardEditDraft(sessionStorage, 'real');
-  saveSetupJourney({ phase: 'welcome', mode: null }, storage);
+  if (sessionStorage) discardDashboardEditDraft(sessionStorage);
+  saveSetupJourney({ phase: 'welcome' }, storage);
   if (marker) acknowledgeAuthoritativeDashboardReset(storage, marker);
   return removedKeys;
 }

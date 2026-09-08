@@ -5,13 +5,16 @@ import { RoomsDashboard } from './RoomsDashboard';
 afterEach(cleanup);
 beforeEach(() => window.localStorage.clear());
 
+// Rooms only exist when Home Assistant reports areas, so the permission cases
+// render against one real area.
+const HA_AREAS = [{ area_id: 'kitchen', name: 'Cucina' }];
+
 function renderRooms(canManageRooms: boolean) {
   return render(
     <RoomsDashboard
-      runtimeMode="demo"
-      haConnected={false}
+      haConnected
       canManageRooms={canManageRooms}
-      haAreas={[]}
+      haAreas={HA_AREAS}
       haStates={{}}
     />,
   );
@@ -36,30 +39,9 @@ describe('RoomsDashboard permissions', () => {
     expect(header.getAttribute('data-compact')).toBe('false');
   });
 
-  it('keeps locally created Demo rooms out of the real house', () => {
-    window.localStorage.setItem(
-      'ha.dashboard.rooms.customRooms.v1.demo',
-      JSON.stringify([{ id: 'custom-demo-room', name: 'Stanza Demo', createdAt: 1 }]),
-    );
-
+  it('does not invent rooms when the Home Assistant registry is empty', () => {
     render(
       <RoomsDashboard
-        runtimeMode="real"
-        haConnected
-        canManageRooms
-        haAreas={[]}
-        haStates={{}}
-      />,
-    );
-
-    expect(screen.queryByText('Stanza Demo')).toBeNull();
-    expect(screen.getByText('No rooms configured')).not.toBeNull();
-  });
-
-  it('does not invent rooms when the real Home Assistant registry is empty', () => {
-    render(
-      <RoomsDashboard
-        runtimeMode="real"
         haConnected
         canManageRooms
         haAreas={[]}

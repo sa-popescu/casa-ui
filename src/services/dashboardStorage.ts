@@ -20,7 +20,6 @@ import {
   WEATHER_SECTION_CHIP_ROWS,
   createDefaultSectionLayout,
 } from '../types/dashboardModels';
-import { getInitialDashboardFixtures, normalizeWidgetsForRuntime } from '../demo/dashboardDemoFixtures';
 import { normalizeSensorDisplayPrecision } from '../utils/sensorValue';
 import {
   mergeWidgetSecretsIntoWidgets,
@@ -28,8 +27,7 @@ import {
   persistWidgetSecretsFromWidgets,
   stripWidgetSecretsFromWidgets,
 } from './widgetSecrets';
-import type { DashboardRuntimeMode } from '../security/dashboardAccess';
-import { getDashboardLayoutStorageKey } from './dashboardRuntime';
+import { REAL_DASHBOARD_LAYOUT_STORAGE_KEY } from './dashboardRuntime';
 import { getSafeStorage, safeGetItem, safeRemoveItem } from './safeStorage';
 import {
   hydrateWidgetRuntimeDefaults,
@@ -1100,7 +1098,13 @@ function normalizeWidget(widget: Widget, index: number, isRootWidget: boolean, p
       ? minHeight
       : Math.max(minHeight, Math.round(normalizedLayout.h));
   const maxX = isRootWidget ? Math.max(0, ROOT_CANVAS_COLS - targetWidth) : Number.POSITIVE_INFINITY;
-  const { sensorDisplayPrecision: _storedSensorDisplayPrecision, ...widgetWithoutSensorDisplayPrecision } = widget;
+  // `dataSource` was written by the removed Demo mode. Drop it on load so an
+  // upgraded install keeps no trace of the old mock authority.
+  const {
+    sensorDisplayPrecision: _storedSensorDisplayPrecision,
+    ...widgetWithoutSensorDisplayPrecision
+  } = widget as Widget & { dataSource?: unknown };
+  delete (widgetWithoutSensorDisplayPrecision as { dataSource?: unknown }).dataSource;
   const sensorDisplayPrecision =
     widget.kind === 'sensor'
       ? normalizeSensorDisplayPrecision(widget.sensorDisplayPrecision)
@@ -1108,7 +1112,6 @@ function normalizeWidget(widget: Widget, index: number, isRootWidget: boolean, p
 
   return {
     ...widgetWithoutSensorDisplayPrecision,
-    dataSource: widget.dataSource === 'mock' ? 'mock' : 'ha',
     ...(sensorDisplayPrecision !== undefined ? { sensorDisplayPrecision } : null),
     layout: {
       ...normalizedLayout,
@@ -1130,34 +1133,37 @@ function safeParse(raw: string | null): StoredLayout | null {
   }
 }
 
-export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real'): {
+export type DashboardLayoutSaveStatus =
+  | { phase: 'idle' }
+  | { phase: 'dirty' }
+  | { phase: 'saving' }
+  | { phase: 'saved'; savedAt: number }
+  | { phase: 'error'; attemptedAt: number; code: DashboardLayoutSaveErrorCode };
+
+export function loadDashboardLayout(): {
   sections: DashboardSection[];
   widgets: Widget[];
   widgetTypeLayoutOverrides: WidgetTypeLayoutOverrides;
   widgetLayoutOverrides: WidgetLayoutOverrides;
   responsiveLayouts: DashboardResponsiveLayouts;
 } {
-  const initial = getInitialDashboardFixtures(runtimeMode);
+  // A dashboard with no stored layout starts empty: Home Assistant is the only
+  // source of cards and their values.
+  const emptyLayout = {
+    sections: [] as DashboardSection[],
+    widgets: [] as Widget[],
+    widgetTypeLayoutOverrides: {},
+    widgetLayoutOverrides: {},
+    responsiveLayouts: createInitialResponsiveLayouts([], []),
+  };
   if (typeof window === 'undefined') {
-    return {
-      sections: initial.sections,
-      widgets: initial.widgets,
-      widgetTypeLayoutOverrides: {},
-      widgetLayoutOverrides: {},
-      responsiveLayouts: createInitialResponsiveLayouts(initial.sections, initial.widgets),
-    };
+    return emptyLayout;
   }
 
   const storage = getSafeStorage();
-  const parsed = safeParse(safeGetItem(storage, getDashboardLayoutStorageKey(runtimeMode)));
+  const parsed = safeParse(safeGetItem(storage, REAL_DASHBOARD_LAYOUT_STORAGE_KEY));
   if (!parsed) {
-    return {
-      sections: initial.sections,
-      widgets: initial.widgets,
-      widgetTypeLayoutOverrides: {},
-      widgetLayoutOverrides: {},
-      responsiveLayouts: createInitialResponsiveLayouts(initial.sections, initial.widgets),
-    };
+    return emptyLayout;
   }
   const migratedV2 = parsed.version === 1 ? migrateStoredLayoutV1ToV2(parsed) : parsed;
   const migratedV3 = migratedV2.version === 2 ? migrateStoredLayoutV2ToV3(migratedV2) : migratedV2;
@@ -1173,13 +1179,7 @@ export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real'):
   const migratedV13 = migratedV12.version === 12 ? migrateStoredLayoutV12ToV13(migratedV12) : migratedV12;
   const hydrated = migratedV13.version === 13 ? migrateStoredLayoutV13ToV14(migratedV13) : migratedV13;
   if (hydrated.version !== STORAGE_VERSION) {
-    return {
-      sections: initial.sections,
-      widgets: initial.widgets,
-      widgetTypeLayoutOverrides: {},
-      widgetLayoutOverrides: {},
-      responsiveLayouts: createInitialResponsiveLayouts(initial.sections, initial.widgets),
-    };
+    return emptyLayout;
   }
 
   const rawSections = Array.isArray(hydrated.sections) ? hydrated.sections : [];
@@ -1202,23 +1202,15 @@ export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real'):
         parentSectionId: isRootWidget ? undefined : parentSection?.id,
       };
     });
-  if (runtimeMode === 'real' && storage) {
+  if (storage) {
     migrateLegacyWidgetSecretsFromWidgets(normalizedWidgets, storage);
   }
-  const widgetsWithSecrets =
-    runtimeMode === 'real' && storage
-      ? mergeWidgetSecretsIntoWidgets(normalizedWidgets, storage)
-      : stripWidgetSecretsFromWidgets(normalizedWidgets);
-  const widgets = normalizeWidgetsForRuntime(widgetsWithSecrets, runtimeMode);
+  const widgets = storage
+    ? mergeWidgetSecretsIntoWidgets(normalizedWidgets, storage)
+    : stripWidgetSecretsFromWidgets(normalizedWidgets);
 
   if (!sections.length && !widgets.length) {
-    return {
-      sections: initial.sections,
-      widgets: initial.widgets,
-      widgetTypeLayoutOverrides: {},
-      widgetLayoutOverrides: {},
-      responsiveLayouts: createInitialResponsiveLayouts(initial.sections, initial.widgets),
-    };
+    return emptyLayout;
   }
 
   const responsiveLayouts = normalizeResponsiveLayouts(hydrated.responsiveLayouts);
@@ -1240,7 +1232,6 @@ export function saveDashboardLayout(
   widgetTypeLayoutOverrides: WidgetTypeLayoutOverrides = {},
   responsiveLayouts: DashboardResponsiveLayouts = {},
   widgetLayoutOverrides: WidgetLayoutOverrides = {},
-  runtimeMode: DashboardRuntimeMode = 'real',
 ): DashboardLayoutSaveResult {
   const attemptedAt = Date.now();
   if (typeof window === 'undefined') {
@@ -1255,19 +1246,17 @@ export function saveDashboardLayout(
     version: STORAGE_VERSION,
     sections,
     widgets: stripWidgetSecretsFromWidgets(
-      widgets.map((widget) => stripWidgetRuntimeState(widget, true)),
+      widgets.map((widget) => stripWidgetRuntimeState(widget)),
     ),
     widgetTypeLayoutOverrides: normalizeWidgetTypeLayoutOverrides(widgetTypeLayoutOverrides),
     widgetLayoutOverrides: normalizeWidgetLayoutOverrides(widgetLayoutOverrides),
     responsiveLayouts: normalizeResponsiveLayouts(responsiveLayouts),
   };
 
-  const storageKey = getDashboardLayoutStorageKey(runtimeMode);
+  const storageKey = REAL_DASHBOARD_LAYOUT_STORAGE_KEY;
 
   try {
-    if (runtimeMode === 'real') {
-      persistWidgetSecretsFromWidgets(widgets, window.localStorage);
-    }
+    persistWidgetSecretsFromWidgets(widgets, window.localStorage);
     const serializedPayload = JSON.stringify(payload);
     window.localStorage.setItem(storageKey, serializedPayload);
     return {
@@ -1285,6 +1274,6 @@ export function saveDashboardLayout(
   }
 }
 
-export function clearDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real') {
-  safeRemoveItem(getSafeStorage(), getDashboardLayoutStorageKey(runtimeMode));
+export function clearDashboardLayout() {
+  safeRemoveItem(getSafeStorage(), REAL_DASHBOARD_LAYOUT_STORAGE_KEY);
 }

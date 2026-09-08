@@ -1,8 +1,8 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { DashboardLayoutConfiguration } from './dashboardConfigurationRepository';
 import {
+  DASHBOARD_EDIT_DRAFT_STORAGE_KEY,
   discardDashboardEditDraft,
-  getDashboardEditDraftKey,
   readDashboardEditDraft,
   saveDashboardEditDraft,
 } from './dashboardEditDraft';
@@ -31,34 +31,30 @@ describe('dashboard edit draft', () => {
 
   it('round-trips a draft without runtime values or secrets', () => {
     saveDashboardEditDraft(window.sessionStorage, {
-      runtimeMode: 'real',
       createdAt: 100,
       baseRevision: 7,
       dashboard,
     });
 
-    const raw = JSON.parse(window.sessionStorage.getItem(getDashboardEditDraftKey('real')) ?? '{}');
+    const raw = JSON.parse(window.sessionStorage.getItem(DASHBOARD_EDIT_DRAFT_STORAGE_KEY) ?? '{}');
     expect(raw.dashboard.widgets[0].lockCode).toBeUndefined();
     expect(raw.dashboard.widgets[0].status).toBeUndefined();
     expect(raw.dashboard.widgets[0].value).toBeUndefined();
-    expect(readDashboardEditDraft(window.sessionStorage, 'real')).toMatchObject({
-      runtimeMode: 'real',
+    expect(readDashboardEditDraft(window.sessionStorage)).toMatchObject({
       createdAt: 100,
       baseRevision: 7,
       dashboard: { widgets: [{ status: 'unavailable', isOn: false }] },
     });
   });
 
-  it('keeps demo and real drafts isolated and supports explicit removal', () => {
+  it('supports explicit removal of a stored draft', () => {
     saveDashboardEditDraft(window.sessionStorage, {
-      runtimeMode: 'demo',
       createdAt: 200,
       baseRevision: null,
       dashboard,
     });
-    expect(readDashboardEditDraft(window.sessionStorage, 'real')).toBeNull();
-    expect(readDashboardEditDraft(window.sessionStorage, 'demo')).not.toBeNull();
-    discardDashboardEditDraft(window.sessionStorage, 'demo');
-    expect(readDashboardEditDraft(window.sessionStorage, 'demo')).toBeNull();
+    expect(readDashboardEditDraft(window.sessionStorage)).not.toBeNull();
+    discardDashboardEditDraft(window.sessionStorage);
+    expect(readDashboardEditDraft(window.sessionStorage)).toBeNull();
   });
 });

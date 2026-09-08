@@ -45,7 +45,6 @@ import {
 import { useI18n } from '../../i18n/I18nProvider';
 
 type HomeAttentionCenterProps = {
-  runtimeMode: 'real' | 'demo';
   connected: boolean;
   states: MockEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
@@ -249,7 +248,6 @@ function AttentionItemRow({
 }
 
 export function HomeAttentionCenter({
-  runtimeMode,
   connected,
   states,
   entityRegistry = [],
@@ -261,12 +259,12 @@ export function HomeAttentionCenter({
   const { locale, t } = useI18n();
   const [isOpen, setIsOpen] = useState(false);
   const [now, setNow] = useState(() => Date.now());
-  const { preferences } = useHomeAttentionPreferences(runtimeMode);
+  const { preferences } = useHomeAttentionPreferences();
   const {
     suppressions,
     suppressItem,
     pruneSuppressions,
-  } = useHomeAttentionSuppressions(runtimeMode);
+  } = useHomeAttentionSuppressions();
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -277,7 +275,6 @@ export function HomeAttentionCenter({
     () =>
       preferences.enabled
         ? buildHomeAttentionItems({
-            runtimeMode,
             connected,
             states,
             entityRegistry,
@@ -298,7 +295,6 @@ export function HomeAttentionCenter({
       locale,
       now,
       preferences,
-      runtimeMode,
       states,
       widgets,
     ],
@@ -384,11 +380,6 @@ export function HomeAttentionCenter({
             <span className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
               {t('attention.requiresAttention')}
             </span>
-            {runtimeMode === 'demo' ? (
-              <span className="shrink-0 rounded-full bg-[color:var(--ui-warning)]/12 px-2 py-0.5 text-[9px] font-bold uppercase tracking-[0.12em] text-[color:var(--ui-warning)]">
-                Demo
-              </span>
-            ) : null}
           </span>
           <span className="mt-0.5 block truncate text-xs text-[color:var(--ui-text-secondary)]">
             {primaryItem.title}
@@ -412,20 +403,10 @@ export function HomeAttentionCenter({
         isOpen={isOpen}
         onClose={() => setIsOpen(false)}
         title={t('attention.center')}
-        description={
-          runtimeMode === 'demo'
-            ? t('attention.demoDescription')
-            : t('attention.description')
-        }
+        description={t('attention.description')}
         closeLabel={t('attention.close')}
         bodyClassName="space-y-5"
       >
-        {runtimeMode === 'demo' ? (
-          <div className="rounded-[1.15rem] border border-[color:var(--ui-warning)]/25 bg-[color:var(--ui-warning)]/10 px-3.5 py-3 text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">
-            {t('attention.demoNotice')}
-          </div>
-        ) : null}
-
         {groupedItems.map((group) => {
           const meta = SEVERITY_META[group.severity];
           return (

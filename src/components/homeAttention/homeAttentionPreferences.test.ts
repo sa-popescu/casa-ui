@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
   DEFAULT_HOME_ATTENTION_PREFERENCES,
-  DEMO_HOME_ATTENTION_STORAGE_KEY,
-  REAL_HOME_ATTENTION_STORAGE_KEY,
+  HOME_ATTENTION_STORAGE_KEY,
   readHomeAttentionPreferences,
   saveHomeAttentionPreferences,
 } from './homeAttentionPreferences';
@@ -10,21 +9,23 @@ import {
 beforeEach(() => window.localStorage.clear());
 
 describe('homeAttentionPreferences', () => {
-  it('keeps Demo and real-home preferences isolated', () => {
-    saveHomeAttentionPreferences('demo', {
+  it('persists and reads back the stored preferences', () => {
+    saveHomeAttentionPreferences({
       ...DEFAULT_HOME_ATTENTION_PREFERENCES,
       enabled: false,
     });
 
-    expect(readHomeAttentionPreferences('demo').enabled).toBe(false);
-    expect(readHomeAttentionPreferences('real').enabled).toBe(true);
-    expect(window.localStorage.getItem(DEMO_HOME_ATTENTION_STORAGE_KEY)).not.toBeNull();
-    expect(window.localStorage.getItem(REAL_HOME_ATTENTION_STORAGE_KEY)).toBeNull();
+    expect(readHomeAttentionPreferences().enabled).toBe(false);
+    expect(window.localStorage.getItem(HOME_ATTENTION_STORAGE_KEY)).not.toBeNull();
+  });
+
+  it('falls back to the defaults when nothing is stored', () => {
+    expect(readHomeAttentionPreferences()).toEqual(DEFAULT_HOME_ATTENTION_PREFERENCES);
   });
 
   it('repairs unsupported thresholds and incomplete categories', () => {
     window.localStorage.setItem(
-      REAL_HOME_ATTENTION_STORAGE_KEY,
+      HOME_ATTENTION_STORAGE_KEY,
       JSON.stringify({
         enabled: true,
         categories: { battery: false },
@@ -33,7 +34,7 @@ describe('homeAttentionPreferences', () => {
       }),
     );
 
-    expect(readHomeAttentionPreferences('real')).toEqual({
+    expect(readHomeAttentionPreferences()).toEqual({
       ...DEFAULT_HOME_ATTENTION_PREFERENCES,
       categories: {
         ...DEFAULT_HOME_ATTENTION_PREFERENCES.categories,

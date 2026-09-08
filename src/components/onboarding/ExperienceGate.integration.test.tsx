@@ -14,7 +14,6 @@ vi.mock('./OnboardingExperience', () => ({
       onClick={() => onJourneyChange({
         version: 2,
         phase: 'done',
-        mode: 'real',
         connectionMethod: 'panel',
         updatedAt: Date.now(),
       })}
@@ -22,7 +21,6 @@ vi.mock('./OnboardingExperience', () => ({
       Apri la dashboard
     </button>
   ),
-  DemoLockedRoute: () => <div>Demo bloccata</div>,
 }));
 
 vi.mock('../../pages/Home', () => ({
@@ -39,7 +37,6 @@ describe('ExperienceGate onboarding completion', () => {
   it('opens the dashboard after completing onboarding while the embedded route remains /setup', async () => {
     saveSetupJourney({
       phase: 'complete',
-      mode: 'real',
       connectionMethod: 'panel',
     }, window.localStorage);
 
@@ -57,7 +54,6 @@ describe('ExperienceGate onboarding completion', () => {
   it('keeps the explicit reconnect route in the quick configuration flow', () => {
     saveSetupJourney({
       phase: 'done',
-      mode: 'real',
       connectionMethod: 'panel',
     }, window.localStorage);
 

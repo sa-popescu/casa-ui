@@ -1,4 +1,3 @@
-import type { DashboardRuntimeMode } from '../security/dashboardAccess';
 import {
   parseDashboardLayout,
   type DashboardLayoutConfiguration,
@@ -13,7 +12,6 @@ const DRAFT_VERSION = 1;
 type StoredDashboardEditDraft = {
   schema: typeof DRAFT_SCHEMA;
   version: typeof DRAFT_VERSION;
-  runtimeMode: DashboardRuntimeMode;
   createdAt: number;
   updatedAt: number;
   baseRevision: number | null;
@@ -22,9 +20,7 @@ type StoredDashboardEditDraft = {
 
 export type DashboardEditDraft = Omit<StoredDashboardEditDraft, 'schema' | 'version'>;
 
-export function getDashboardEditDraftKey(runtimeMode: DashboardRuntimeMode) {
-  return `premium-home.dashboard-edit-draft.${runtimeMode}.v1`;
-}
+export const DASHBOARD_EDIT_DRAFT_STORAGE_KEY = 'premium-home.dashboard-edit-draft.real.v1';
 
 export function saveDashboardEditDraft(
   storage: Storage,
@@ -33,7 +29,7 @@ export function saveDashboardEditDraft(
   const dashboard: DashboardLayoutConfiguration = {
     ...input.dashboard,
     widgets: stripWidgetSecretsFromWidgets(
-      input.dashboard.widgets.map((widget) => stripWidgetRuntimeState(widget, false)),
+      input.dashboard.widgets.map((widget) => stripWidgetRuntimeState(widget)),
     ),
   };
   const payload: StoredDashboardEditDraft = {
@@ -43,21 +39,17 @@ export function saveDashboardEditDraft(
     updatedAt: Date.now(),
     dashboard,
   };
-  safeSetItem(storage, getDashboardEditDraftKey(input.runtimeMode), JSON.stringify(payload));
+  safeSetItem(storage, DASHBOARD_EDIT_DRAFT_STORAGE_KEY, JSON.stringify(payload));
 }
 
-export function readDashboardEditDraft(
-  storage: Storage,
-  runtimeMode: DashboardRuntimeMode,
-): DashboardEditDraft | null {
+export function readDashboardEditDraft(storage: Storage): DashboardEditDraft | null {
   try {
-    const raw = safeGetItem(storage, getDashboardEditDraftKey(runtimeMode));
+    const raw = safeGetItem(storage, DASHBOARD_EDIT_DRAFT_STORAGE_KEY);
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredDashboardEditDraft>;
     if (
       parsed.schema !== DRAFT_SCHEMA ||
       parsed.version !== DRAFT_VERSION ||
-      parsed.runtimeMode !== runtimeMode ||
       typeof parsed.createdAt !== 'number' ||
       !Number.isFinite(parsed.createdAt) ||
       typeof parsed.updatedAt !== 'number' ||
@@ -65,16 +57,15 @@ export function readDashboardEditDraft(
       (parsed.baseRevision !== null &&
         (typeof parsed.baseRevision !== 'number' || !Number.isSafeInteger(parsed.baseRevision)))
     ) {
-      safeRemoveItem(storage, getDashboardEditDraftKey(runtimeMode));
+      safeRemoveItem(storage, DASHBOARD_EDIT_DRAFT_STORAGE_KEY);
       return null;
     }
     const dashboard = parseDashboardLayout(parsed.dashboard);
     if (!dashboard) {
-      safeRemoveItem(storage, getDashboardEditDraftKey(runtimeMode));
+      safeRemoveItem(storage, DASHBOARD_EDIT_DRAFT_STORAGE_KEY);
       return null;
     }
     return {
-      runtimeMode,
       createdAt: parsed.createdAt,
       updatedAt: parsed.updatedAt,
       baseRevision: parsed.baseRevision,
@@ -85,9 +76,6 @@ export function readDashboardEditDraft(
   }
 }
 
-export function discardDashboardEditDraft(
-  storage: Storage,
-  runtimeMode: DashboardRuntimeMode,
-) {
-  safeRemoveItem(storage, getDashboardEditDraftKey(runtimeMode));
+export function discardDashboardEditDraft(storage: Storage) {
+  safeRemoveItem(storage, DASHBOARD_EDIT_DRAFT_STORAGE_KEY);
 }

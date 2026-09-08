@@ -9,7 +9,7 @@ function renderGallery(locale, route) {
   window.history.replaceState({}, '', route);
   return render(
     <I18nProvider>
-      <AppGallery suppressBrowserNavigation navigationRoute={route} runtimeMode="demo" />
+      <AppGallery suppressBrowserNavigation navigationRoute={route} />
     </I18nProvider>,
   );
 }

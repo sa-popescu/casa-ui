@@ -1,5 +1,5 @@
 import { Redo2, TriangleAlert, Undo2 } from 'lucide-react';
-import type { DashboardLayoutSaveStatus } from '../../hooks/useDashboardLayoutPersistence';
+import type { DashboardLayoutSaveStatus } from '../../services/dashboardStorage';
 import { DashboardSaveIndicator } from './DashboardSaveIndicator';
 import { useI18n } from '../../i18n/I18nProvider';
 

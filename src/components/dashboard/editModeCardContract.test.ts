@@ -25,12 +25,12 @@ describe('edit-mode card interaction contract', () => {
     expect(renderer).toContain('const controlsEnabled = !isEditMode && isInteractive');
   });
 
-  it('removes command adapters from real cards while Home Assistant is unavailable', () => {
+  it('removes command adapters from cards while Home Assistant is unavailable', () => {
     const canvas = readSource('src/components/dashboard/GridCanvas.tsx');
     const stack = readSource('src/components/dashboard/StackGrid.tsx');
 
-    expect(canvas).toContain("isInteractive={haConnected || runtimeWidget.dataSource === 'mock'}");
-    expect(stack).toContain("isInteractive={haConnected || runtimeWidget.dataSource === 'mock'}");
+    expect(canvas).toContain('isInteractive={haConnected}');
+    expect(stack).toContain('isInteractive={haConnected}');
   });
 
   it('keeps direct resize disabled because dimensions are configured in the Builder', () => {

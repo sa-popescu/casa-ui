@@ -35,13 +35,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     }),
   };
   const updateWidgetWithAutoLayout = vi.fn();
-  const actions = {
-    toggleLamp: vi.fn(),
-    setLampBrightness: vi.fn(),
-    setLampColorTemp: vi.fn(),
-    setLampHsColor: vi.fn(),
-  };
-
   const props = {
     activeWidget: lightWidget,
     isEditMode: false,
@@ -53,7 +46,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     pending,
     callHaService,
     addNotification: vi.fn(),
-    actions,
     updateWidgetWithAutoLayout,
     setWidgets: vi.fn(),
     setActiveDevice: vi.fn(),
@@ -72,7 +64,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     pending,
     commandCoordinator,
     updateWidgetWithAutoLayout,
-    actions,
   };
 }
 

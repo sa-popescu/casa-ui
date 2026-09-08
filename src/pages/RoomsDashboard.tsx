@@ -70,7 +70,6 @@ import type { HaArea } from '../hooks/useHaLiveConnection';
 import type { DashboardSection, SceneKey, Widget, WidgetKind } from '../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
-import type { DashboardRuntimeMode } from '../security/dashboardAccess';
 import { useRoomsTranslations, type RoomsTranslator } from '../i18n/roomsTranslations';
 import { useI18n } from '../i18n/I18nProvider';
 
@@ -78,9 +77,6 @@ const CUSTOM_ROOMS_STORAGE_KEY = 'ha.dashboard.rooms.customRooms.v1';
 const ACTIVE_ROOM_STORAGE_KEY = 'ha.dashboard.rooms.activeRoomId.v1';
 const ROOM_ENTITY_VISIBILITY_STORAGE_KEY = 'ha.dashboard.rooms.hiddenEntitiesByRoom.v1';
 
-function getRoomsRuntimeStorageKey(baseKey: string, runtimeMode: DashboardRuntimeMode) {
-  return runtimeMode === 'demo' ? `${baseKey}.demo` : baseKey;
-}
 const ROOM_ID_CUSTOM_PREFIX = 'custom:';
 const ROOM_TITLE_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
 const ROOM_HEADER_COMPACT_SCROLL_PX = 48;
@@ -372,7 +368,6 @@ type SectionDeviceSheetMode = 'add' | 'move' | null;
 type HiddenRoomEntitiesByRoom = Record<string, string[]>;
 
 type RoomsDashboardProps = {
-  runtimeMode?: DashboardRuntimeMode;
   isEditMode?: boolean;
   suppressBrowserNavigation?: boolean;
   navigationRoute?: string;
@@ -394,13 +389,6 @@ type RoomsDashboardProps = {
   onCameraPtzMove?: (entityId: string, direction: CameraPtzDirection) => void;
   onCameraPtzStop?: (entityId: string) => void;
 };
-
-const DEMO_ROOM_TABS: RoomTab[] = [
-  { id: 'demo-living-room', name: 'Soggiorno', source: 'custom' },
-  { id: 'demo-bedroom', name: 'Camera', source: 'custom' },
-  { id: 'demo-kitchen', name: 'Cucina', source: 'custom' },
-  { id: 'demo-bathroom', name: 'Bagno', source: 'custom' },
-];
 
 const ENERGY_WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thr', 'Fri', 'Sat', 'Sun'];
 const GLASS_CARD_CLASS =
@@ -1242,14 +1230,12 @@ function parseCustomRooms(raw: string | null): CustomRoomRecord[] {
   }
 }
 
-function readStoredCustomRooms(runtimeMode: DashboardRuntimeMode) {
-  return parseCustomRooms(
-    safeGetItem(getSafeStorage(), getRoomsRuntimeStorageKey(CUSTOM_ROOMS_STORAGE_KEY, runtimeMode)),
-  );
+function readStoredCustomRooms() {
+  return parseCustomRooms(safeGetItem(getSafeStorage(), CUSTOM_ROOMS_STORAGE_KEY));
 }
 
-function readStoredActiveRoomId(runtimeMode: DashboardRuntimeMode) {
-  const raw = safeGetItem(getSafeStorage(), getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode));
+function readStoredActiveRoomId() {
+  const raw = safeGetItem(getSafeStorage(), ACTIVE_ROOM_STORAGE_KEY);
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
@@ -1278,9 +1264,9 @@ function parseHiddenRoomEntitiesByRoom(raw: string | null): HiddenRoomEntitiesBy
   }
 }
 
-function readStoredHiddenRoomEntitiesByRoom(runtimeMode: DashboardRuntimeMode) {
+function readStoredHiddenRoomEntitiesByRoom() {
   return parseHiddenRoomEntitiesByRoom(
-    safeGetItem(getSafeStorage(), getRoomsRuntimeStorageKey(ROOM_ENTITY_VISIBILITY_STORAGE_KEY, runtimeMode)),
+    safeGetItem(getSafeStorage(), ROOM_ENTITY_VISIBILITY_STORAGE_KEY),
   );
 }
 
@@ -1779,7 +1765,6 @@ function ClimateAction({
 }
 
 export function RoomsDashboard({
-  runtimeMode = 'real',
   isEditMode = false,
   isLoading = false,
   haConnected,
@@ -1809,18 +1794,17 @@ export function RoomsDashboard({
   const mediaSwiperSuppressClickRef = React.useRef(false);
   const sectionTargetLongPressRef = React.useRef<RoomSectionTargetLongPressState | null>(null);
   const suppressNextSectionTargetClickRef = React.useRef<string | null>(null);
-  const [customRooms, setCustomRooms] = React.useState<CustomRoomRecord[]>(() => readStoredCustomRooms(runtimeMode));
+  const [customRooms, setCustomRooms] = React.useState<CustomRoomRecord[]>(readStoredCustomRooms);
   const [isRoomsHeaderCompact, setIsRoomsHeaderCompact] = React.useState(false);
   const [roomTitleScrollEdges, setRoomTitleScrollEdges] = React.useState({
     start: false,
     end: false,
   });
   const [hiddenRoomEntitiesByRoom, setHiddenRoomEntitiesByRoom] =
-    React.useState<HiddenRoomEntitiesByRoom>(() => readStoredHiddenRoomEntitiesByRoom(runtimeMode));
-  const [roomsStateRuntime, setRoomsStateRuntime] = React.useState<DashboardRuntimeMode>(runtimeMode);
+    React.useState<HiddenRoomEntitiesByRoom>(readStoredHiddenRoomEntitiesByRoom);
   const [createdHaAreas, setCreatedHaAreas] = React.useState<HaArea[]>([]);
   const [deletedHaAreaIds, setDeletedHaAreaIds] = React.useState<string[]>([]);
-  const [activeRoomId, setActiveRoomId] = React.useState<string>(() => readStoredActiveRoomId(runtimeMode));
+  const [activeRoomId, setActiveRoomId] = React.useState<string>(readStoredActiveRoomId);
   const [activeCameraViewerEntityId, setActiveCameraViewerEntityId] = React.useState<string | null>(null);
   const [selectedFloorId, setSelectedFloorId] = React.useState<string>('all');
   const [selectedClimateEntityId, setSelectedClimateEntityId] = React.useState('');
@@ -1870,21 +1854,9 @@ export function RoomsDashboard({
   const [quickSliderDraftByEntityId, setQuickSliderDraftByEntityId] = React.useState<
     Record<string, RoomQuickSliderDraftState>
   >({});
-  const [demoToggleById, setDemoToggleById] = React.useState<Record<string, boolean>>({
-    'demo-light': true,
-    'demo-stereo': false,
-    'demo-tv': false,
-    'demo-monitoring': true,
-  });
+  // Optimistic toggle state for tiles whose service call cannot be issued.
+  const [optimisticToggleById, setOptimisticToggleById] = React.useState<Record<string, boolean>>({});
   const [sceneByRoomId, setSceneByRoomId] = React.useState<Record<string, string>>({});
-
-  React.useEffect(() => {
-    if (roomsStateRuntime === runtimeMode) return;
-    setCustomRooms(readStoredCustomRooms(runtimeMode));
-    setHiddenRoomEntitiesByRoom(readStoredHiddenRoomEntitiesByRoom(runtimeMode));
-    setActiveRoomId(readStoredActiveRoomId(runtimeMode));
-    setRoomsStateRuntime(runtimeMode);
-  }, [roomsStateRuntime, runtimeMode]);
 
   React.useEffect(() => {
     if (canManageRooms) {
@@ -2031,20 +2003,19 @@ export function RoomsDashboard({
 
   const customRoomTabs = React.useMemo<RoomTab[]>(
     () =>
-      [...(roomsStateRuntime === runtimeMode ? customRooms : [])]
+      [...customRooms]
         .sort((a, b) => a.createdAt - b.createdAt)
         .map((room) => ({
           id: room.id,
           name: room.name,
           source: 'custom',
         })),
-    [customRooms, roomsStateRuntime, runtimeMode],
+    [customRooms],
   );
 
   const allRoomTabs = React.useMemo<RoomTab[]>(() => {
-    const merged = [...haRoomTabs, ...customRoomTabs];
-    return merged.length > 0 ? merged : runtimeMode === 'demo' ? DEMO_ROOM_TABS : [];
-  }, [customRoomTabs, haRoomTabs, runtimeMode]);
+    return [...haRoomTabs, ...customRoomTabs];
+  }, [customRoomTabs, haRoomTabs]);
   const roomTabs = React.useMemo<RoomTab[]>(() => {
     if (selectedFloorId === 'all') {
       return allRoomTabs;
@@ -2172,37 +2143,33 @@ export function RoomsDashboard({
   }, [isManageOpen, resetRoomForm]);
 
   React.useEffect(() => {
-    if (!canManageRooms || roomsStateRuntime !== runtimeMode || typeof window === 'undefined') {
+    if (!canManageRooms || typeof window === 'undefined') {
       return;
     }
-    safeSetItem(
-      getSafeStorage(),
-      getRoomsRuntimeStorageKey(CUSTOM_ROOMS_STORAGE_KEY, runtimeMode),
-      JSON.stringify(customRooms),
-    );
-  }, [canManageRooms, customRooms, roomsStateRuntime, runtimeMode]);
+    safeSetItem(getSafeStorage(), CUSTOM_ROOMS_STORAGE_KEY, JSON.stringify(customRooms));
+  }, [canManageRooms, customRooms]);
 
   React.useEffect(() => {
-    if (!canManageRooms || roomsStateRuntime !== runtimeMode || typeof window === 'undefined') {
+    if (!canManageRooms || typeof window === 'undefined') {
       return;
     }
     safeSetItem(
       getSafeStorage(),
-      getRoomsRuntimeStorageKey(ROOM_ENTITY_VISIBILITY_STORAGE_KEY, runtimeMode),
+      ROOM_ENTITY_VISIBILITY_STORAGE_KEY,
       JSON.stringify(hiddenRoomEntitiesByRoom),
     );
-  }, [canManageRooms, hiddenRoomEntitiesByRoom, roomsStateRuntime, runtimeMode]);
+  }, [canManageRooms, hiddenRoomEntitiesByRoom]);
 
   React.useEffect(() => {
-    if (roomsStateRuntime !== runtimeMode || typeof window === 'undefined') {
+    if (typeof window === 'undefined') {
       return;
     }
     if (!activeRoomId) {
-      safeRemoveItem(getSafeStorage(), getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode));
+      safeRemoveItem(getSafeStorage(), ACTIVE_ROOM_STORAGE_KEY);
       return;
     }
-    safeSetItem(getSafeStorage(), getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode), activeRoomId);
-  }, [activeRoomId, roomsStateRuntime, runtimeMode]);
+    safeSetItem(getSafeStorage(), ACTIVE_ROOM_STORAGE_KEY, activeRoomId);
+  }, [activeRoomId]);
 
   React.useEffect(() => {
     setEditingRoomSection(null);
@@ -2818,21 +2785,16 @@ export function RoomsDashboard({
     canManageRooms && activeRoomTab?.source === 'ha' && haConnected && onCallApi,
   );
   const canEditActiveHaRoom = Boolean(canOpenActiveHaRoomSection && canManageRooms);
-  const isDemoSeedRoom = Boolean(activeRoomTab?.id.startsWith('demo-'));
-
   const weatherEntityId = React.useMemo(() => {
     if (visibleActiveBuckets.weathers.length > 0) {
       return visibleActiveBuckets.weathers[0];
     }
-    if (isDemoSeedRoom) {
-      return Object.keys(haStates).find((entityId) => entityId.startsWith('weather.')) ?? null;
-    }
     return null;
-  }, [haStates, isDemoSeedRoom, visibleActiveBuckets.weathers]);
+  }, [visibleActiveBuckets.weathers]);
 
   const climateEntityIds = React.useMemo(
-    () => (visibleActiveBuckets.climates.length > 0 ? visibleActiveBuckets.climates : isDemoSeedRoom ? ['climate.air_conditioner'] : []),
-    [isDemoSeedRoom, visibleActiveBuckets.climates],
+    () => visibleActiveBuckets.climates,
+    [visibleActiveBuckets.climates],
   );
 
   React.useEffect(() => {
@@ -2860,26 +2822,6 @@ export function RoomsDashboard({
 
   const doorTiles = React.useMemo<RoomDoorTile[]>(() => {
     const lockIds = visibleActiveBuckets.locks.slice(0, 2);
-    if (lockIds.length === 0 && isDemoSeedRoom) {
-      return [
-        {
-          id: 'demo-front-door',
-          title: 'Porta ingresso',
-          subtitle: 'Chiusa',
-          isClosed: true,
-          icon: <Lock size={16} />,
-          isLive: false,
-        },
-        {
-          id: 'demo-back-door',
-          title: 'Porta retro',
-          subtitle: 'Chiusa',
-          isClosed: true,
-          icon: <Lock size={16} />,
-          isLive: false,
-        },
-      ];
-    }
     if (lockIds.length === 0) {
       return [];
     }
@@ -2897,7 +2839,7 @@ export function RoomsDashboard({
         isLive: true,
       };
     });
-  }, [haStates, isDemoSeedRoom, visibleActiveBuckets.locks]);
+  }, [haStates, visibleActiveBuckets.locks]);
 
   const quickTiles = React.useMemo<RoomQuickTile[]>(() => {
     const liveCandidates = [
@@ -2933,52 +2875,9 @@ export function RoomsDashboard({
     if (liveCandidates.length > 0) {
       return liveCandidates;
     }
-    if (!isDemoSeedRoom) {
-      return [];
-    }
-
-    return [
-      {
-        id: 'demo-light',
-        title: rt('light'),
-        domain: 'light',
-        isOn: demoToggleById['demo-light'] ?? true,
-        icon: <Lightbulb size={18} />,
-        isLive: false,
-        isToggleSupported: true,
-      },
-      {
-        id: 'demo-stereo',
-        title: rt('stereo'),
-        domain: 'media_player',
-        isOn: demoToggleById['demo-stereo'] ?? false,
-        icon: <Speaker size={18} />,
-        isLive: false,
-        isToggleSupported: true,
-      },
-      {
-        id: 'demo-tv',
-        title: rt('television'),
-        domain: 'switch',
-        isOn: demoToggleById['demo-tv'] ?? false,
-        icon: <Tv size={18} />,
-        isLive: false,
-        isToggleSupported: true,
-      },
-      {
-        id: 'demo-monitoring',
-        title: rt('monitoring'),
-        domain: 'switch',
-        isOn: demoToggleById['demo-monitoring'] ?? true,
-        icon: <Video size={18} />,
-        isLive: false,
-        isToggleSupported: true,
-      },
-    ];
+    return [];
   }, [
-    demoToggleById,
     haStates,
-    isDemoSeedRoom,
     visibleActiveBuckets.lights,
     visibleActiveBuckets.medias,
     visibleActiveBuckets.switches,
@@ -2987,7 +2886,7 @@ export function RoomsDashboard({
 
   const mediaEntityIds = React.useMemo(
     () => {
-      const ids = visibleActiveBuckets.medias.length > 0 ? visibleActiveBuckets.medias : isDemoSeedRoom ? ['media_player.living_room_tv'] : [];
+      const ids = visibleActiveBuckets.medias;
       return [...ids].sort((left, right) => {
         const leftPlaying = isMediaEntityPlaying(haStates[left]);
         const rightPlaying = isMediaEntityPlaying(haStates[right]);
@@ -2997,7 +2896,7 @@ export function RoomsDashboard({
         return leftPlaying ? -1 : 1;
       });
     },
-    [haStates, isDemoSeedRoom, visibleActiveBuckets.medias],
+    [haStates, visibleActiveBuckets.medias],
   );
   const primaryPlayingMediaEntityId = React.useMemo(
     () => mediaEntityIds.find((entityId) => isMediaEntityPlaying(haStates[entityId])) ?? '',
@@ -3019,17 +2918,15 @@ export function RoomsDashboard({
 
   const mediaEntityId = selectedMediaEntityId || mediaEntityIds[0] || null;
   const mediaEntity = mediaEntityId ? haStates[mediaEntityId] : undefined;
-  const mediaTitle = mediaEntity?.mediaTitle ?? mediaEntity?.nowPlaying ?? (isDemoSeedRoom ? 'COFFIN (feat. Eminem)' : rt('mediaPlayer'));
-  const mediaArtist = mediaEntity?.mediaArtist ?? (isDemoSeedRoom ? 'Jessie Reyez, Eminem' : rt('paused'));
-  const mediaDuration = toNumber(mediaEntity?.mediaDuration) ?? (isDemoSeedRoom ? 212 : 1);
-  const mediaPosition = toNumber(mediaEntity?.mediaPosition) ?? (isDemoSeedRoom ? 131 : 0);
+  const mediaTitle = mediaEntity?.mediaTitle ?? mediaEntity?.nowPlaying ?? rt('mediaPlayer');
+  const mediaArtist = mediaEntity?.mediaArtist ?? rt('paused');
+  const mediaDuration = toNumber(mediaEntity?.mediaDuration) ?? 1;
+  const mediaPosition = toNumber(mediaEntity?.mediaPosition) ?? 0;
   const mediaProgress = Math.min(1, Math.max(0, mediaDuration > 0 ? mediaPosition / mediaDuration : 0.4));
-  const mediaIsPlaying = mediaEntity ? isEntityOn(mediaEntityId ?? '', mediaEntity) : isDemoSeedRoom;
+  const mediaIsPlaying = mediaEntity ? isEntityOn(mediaEntityId ?? '', mediaEntity) : false;
   const isAnyMediaActive = React.useMemo(
-    () =>
-      isDemoSeedRoom ||
-      mediaEntityIds.some((entityId) => isMediaEntityPlaying(haStates[entityId])),
-    [haStates, isDemoSeedRoom, mediaEntityIds],
+    () => mediaEntityIds.some((entityId) => isMediaEntityPlaying(haStates[entityId])),
+    [haStates, mediaEntityIds],
   );
 
   const energyReferenceValue = React.useMemo(() => {
@@ -3042,7 +2939,7 @@ export function RoomsDashboard({
     const entity = haStates[sensorEntityId];
     return toNumber(entity?.numericValue) ?? toNumber(entity?.state);
   }, [haStates, visibleActiveBuckets.sensors]);
-  const hasEnergyCard = energyReferenceValue !== undefined || isDemoSeedRoom;
+  const hasEnergyCard = energyReferenceValue !== undefined;
   const energyBars = React.useMemo(() => buildEnergyBars(energyReferenceValue), [energyReferenceValue]);
   const maxEnergyValue = React.useMemo(
     () => Math.max(...energyBars.map((entry) => entry.value), 1),
@@ -3055,7 +2952,7 @@ export function RoomsDashboard({
       return;
     }
     if (!tile.isLive || !tile.entityId || !onCallService) {
-      setDemoToggleById((current) => ({
+      setOptimisticToggleById((current) => ({
         ...current,
         [tile.id]: !tile.isOn,
       }));
@@ -3176,22 +3073,8 @@ export function RoomsDashboard({
         };
       });
     }
-    if (!isDemoSeedRoom) {
-      return [];
-    }
-    return quickTiles
-      .filter((tile) => ['light', 'switch', 'input_boolean', 'fan'].includes(tile.domain))
-      .slice(0, 4)
-      .map((tile) => ({
-        id: tile.id,
-        title: tile.title,
-        domain: tile.domain,
-        entityId: tile.entityId,
-        isLive: tile.isLive,
-        isOn: tile.isOn,
-        brightnessPct: tile.isOn ? 70 : 28,
-      }));
-  }, [haStates, isDemoSeedRoom, quickTiles, resolveOptimisticEntityIsOn, visibleActiveBuckets.lights, visibleActiveBuckets.switches]);
+    return [];
+  }, [haStates, resolveOptimisticEntityIsOn, visibleActiveBuckets.lights, visibleActiveBuckets.switches]);
   const activeLightCount = React.useMemo(
     () =>
       visibleActiveBuckets.lights.length > 0
@@ -3225,25 +3108,17 @@ export function RoomsDashboard({
         };
       });
     }
-    if (!isDemoSeedRoom) {
-      return [];
-    }
-    return ['Relax', 'Film', rt('sceneFocus'), rt('sceneAway')].map((label) => ({
-      id: `demo-scene-${label.toLowerCase()}`,
-      label,
-      entityId: undefined,
-      isLive: false,
-    }));
-  }, [haStates, isDemoSeedRoom, rt, sceneEntityIds]);
+    return [];
+  }, [haStates, sceneEntityIds]);
   const activeRoomKey = activeRoomTab?.id ?? 'default-room';
   const activeSceneName =
     sceneByRoomId[activeRoomKey] && sceneOptions.some((scene) => scene.label === sceneByRoomId[activeRoomKey])
       ? sceneByRoomId[activeRoomKey]
       : sceneOptions[0]?.label ?? '';
-  const hasClimateCard = Boolean(climateEntityId) || isDemoSeedRoom;
+  const hasClimateCard = Boolean(climateEntityId);
   const hasLightsCard = lightRows.length > 0;
   const hasSecurityCard = doorTiles.length > 0;
-  const hasMediaCard = Boolean(mediaEntityId) || isDemoSeedRoom;
+  const hasMediaCard = Boolean(mediaEntityId);
   const hasScenesCard = sceneOptions.length > 0;
   const roomHasCards =
     hasClimateCard ||
@@ -3313,7 +3188,7 @@ export function RoomsDashboard({
       await onCallService(light.domain, nextService, { entity_id: light.entityId });
       return;
     }
-    setDemoToggleById((current) => ({
+    setOptimisticToggleById((current) => ({
       ...current,
       [light.id]: !light.isOn,
     }));
@@ -3335,7 +3210,6 @@ export function RoomsDashboard({
   const { state: roomDashboardState } = useDashboardState({
     haStates,
     haStatus: haConnected ? 'connected' : 'disconnected',
-    allowMockFallback: isDemoSeedRoom,
     weatherEntityId: weatherEntityId ?? undefined,
     weatherForecastType: 'hourly',
     haCallApi: callHaApiForDashboard,
@@ -3355,10 +3229,10 @@ export function RoomsDashboard({
   const isCompactClimateControls = roomsGridBreakpoint === 'xs' || roomsGridBreakpoint === 'sm';
 
   const buildClimateControlModel = React.useCallback((entityId: string | null) => {
-    if (!entityId && !isDemoSeedRoom) {
+    if (!entityId) {
       return null;
     }
-    const resolvedEntityId = entityId ?? 'climate.air_conditioner';
+    const resolvedEntityId = entityId;
     const entity = haStates[resolvedEntityId];
     const rawAttributes = entity?.rawAttributes ?? {};
     const currentTemp =
@@ -3409,9 +3283,7 @@ export function RoomsDashboard({
           ? hvacModesFromEntity
           : hvacModesFromAttributes.length > 0
             ? hvacModesFromAttributes
-            : isDemoSeedRoom
-              ? ['heat', 'cool', 'auto', 'off']
-              : undefined,
+            : undefined,
       hvacAction:
         typeof entity?.hvacAction === 'string'
           ? entity.hvacAction
@@ -3441,20 +3313,20 @@ export function RoomsDashboard({
       temperatureUnit,
       rawAttributes,
     };
-  }, [haStates, isDemoSeedRoom, rt]);
+  }, [haStates, rt]);
   const climateControlModel = React.useMemo(
     () => buildClimateControlModel(climateEntityId),
     [buildClimateControlModel, climateEntityId],
   );
   const climatePanelModels = React.useMemo(
     () =>
-      (climateEntityIds.length > 0 ? climateEntityIds : isDemoSeedRoom ? ['climate.air_conditioner'] : [])
+      climateEntityIds
         .map((entityId) => {
           const model = buildClimateControlModel(entityId);
           return model ? { entityId, model } : null;
         })
         .filter((entry): entry is { entityId: string; model: NonNullable<ReturnType<typeof buildClimateControlModel>> } => Boolean(entry)),
-    [buildClimateControlModel, climateEntityIds, isDemoSeedRoom],
+    [buildClimateControlModel, climateEntityIds],
   );
   const mobileClimateWidgets = React.useMemo<Widget[]>(() => {
     if (!climateControlModel) {
@@ -3571,77 +3443,6 @@ export function RoomsDashboard({
     [haStates],
   );
 
-  const demoWidgets = React.useMemo(() => {
-    if (!isDemoSeedRoom) {
-      return {
-        climate: [],
-        lights: [],
-        switches: [],
-        sensors: [],
-        security: [],
-        media: [],
-        covers: [],
-      };
-    }
-    return {
-      climate: [
-        buildRoomWidget('climate.air_conditioner', 'climate', haStates['climate.air_conditioner'], {
-          i: 'climate.air_conditioner',
-          x: 0,
-          y: 0,
-          w: 4,
-          h: 3,
-        }),
-      ],
-      lights: [
-        buildRoomWidget('light.living_room_lamp', 'light', haStates['light.living_room_lamp'], {
-          i: 'light.living_room_lamp',
-          x: 0,
-          y: 0,
-          w: 2,
-          h: 2,
-        }),
-      ],
-      switches: [
-        buildRoomWidget('switch.smart_plug', 'switch', haStates['switch.smart_plug'], {
-          i: 'switch.smart_plug',
-          x: 0,
-          y: 0,
-          w: 2,
-          h: 1,
-        }),
-      ],
-      sensors: [
-        buildRoomWidget('sensor.living_room_humidity', 'sensor', haStates['sensor.living_room_humidity'], {
-          i: 'sensor.living_room_humidity',
-          x: 0,
-          y: 0,
-          w: 2,
-          h: 2,
-        }),
-      ],
-      security: [
-        buildRoomWidget('lock.front_door', 'lock', haStates['lock.front_door'], {
-          i: 'lock.front_door',
-          x: 0,
-          y: 0,
-          w: 2,
-          h: 2,
-        }),
-      ],
-      media: [
-        buildRoomWidget('media_player.living_room_tv', 'media', haStates['media_player.living_room_tv'], {
-          i: 'media_player.living_room_tv',
-          x: 0,
-          y: 0,
-          w: 4,
-          h: 2,
-        }),
-      ],
-      covers: [],
-    };
-  }, [haStates, isDemoSeedRoom]);
-
   const applyOptimisticRoomWidgetState = React.useCallback(
     (widget: Widget) => {
       if (widget.kind !== 'light' && widget.kind !== 'switch') {
@@ -3673,7 +3474,7 @@ export function RoomsDashboard({
     const lightWidgets =
       visibleActiveBuckets.lights.length > 0
         ? buildWidgetsForEntities(visibleActiveBuckets.lights, { i: 'lights', x: 0, y: 0, w: 2, h: 2 })
-        : demoWidgets.lights.map(applyOptimisticRoomWidgetState);
+        : [];
     const switchWidgets =
       visibleActiveBuckets.switches.length > 0
         ? visibleActiveBuckets.switches.map((entityId) =>
@@ -3685,13 +3486,13 @@ export function RoomsDashboard({
               h: 1,
             }),
           )
-        : demoWidgets.switches.map(applyOptimisticRoomWidgetState);
+        : [];
     const resolvedLightWidgets = lightWidgets.map(applyOptimisticRoomWidgetState);
     const resolvedSwitchWidgets = switchWidgets.map(applyOptimisticRoomWidgetState);
     const sensorWidgets =
       visibleActiveBuckets.sensors.length > 0
         ? buildWidgetsForEntities(visibleActiveBuckets.sensors, { i: 'sensors', x: 0, y: 0, w: 2, h: 2 })
-        : demoWidgets.sensors;
+        : [];
     const securityWidgets =
       visibleActiveBuckets.locks.length > 0 || visibleActiveBuckets.cameras.length > 0
         ? buildWidgetsForEntities([...visibleActiveBuckets.locks, ...visibleActiveBuckets.cameras], {
@@ -3701,7 +3502,7 @@ export function RoomsDashboard({
             w: 2,
             h: 2,
           })
-        : demoWidgets.security;
+        : [];
     if (resolvedLightWidgets.length > 0) clusters.push({ id: 'lights', label: rt('lights'), widgets: resolvedLightWidgets });
     if (resolvedSwitchWidgets.length > 0) clusters.push({ id: 'switches', label: rt('switches'), widgets: resolvedSwitchWidgets });
     if (sensorWidgets.length > 0) clusters.push({ id: 'sensors', label: rt('sensors'), widgets: sensorWidgets });
@@ -3710,7 +3511,6 @@ export function RoomsDashboard({
   }, [
     applyOptimisticRoomWidgetState,
     buildWidgetsForEntities,
-    demoWidgets,
     haStates,
     visibleActiveBuckets.cameras,
     visibleActiveBuckets.lights,
@@ -3723,14 +3523,14 @@ export function RoomsDashboard({
   const mediaRoomWidget = React.useMemo<Widget | null>(() => {
     const widgets = mediaEntityId
       ? buildWidgetsForEntities([mediaEntityId], { i: 'media', x: 0, y: 0, w: 4, h: 3 })
-      : demoWidgets.media;
+      : [];
     return widgets[0] ?? null;
-  }, [buildWidgetsForEntities, demoWidgets.media, mediaEntityId]);
+  }, [buildWidgetsForEntities, mediaEntityId]);
   const mediaRoomWidgets = React.useMemo<Widget[]>(() => {
     const entityIds = mediaEntityIds.length > 0 ? mediaEntityIds : mediaEntityId ? [mediaEntityId] : [];
     const widgets = entityIds.length > 0
       ? buildWidgetsForEntities(entityIds, { i: 'media', x: 0, y: 0, w: 4, h: 3 })
-      : demoWidgets.media;
+      : [];
     return widgets.map((widget) => ({
       ...widget,
       layout: {
@@ -3739,7 +3539,7 @@ export function RoomsDashboard({
         h: 3,
       },
     }));
-  }, [buildWidgetsForEntities, demoWidgets.media, mediaEntityId, mediaEntityIds]);
+  }, [buildWidgetsForEntities, mediaEntityId, mediaEntityIds]);
   const selectedMediaSlideIndex = Math.max(
     0,
     mediaRoomWidgets.findIndex((widget) => widget.entityId === mediaEntityId),
@@ -3785,7 +3585,7 @@ export function RoomsDashboard({
     return result;
   }, [sceneEntityIds, sceneKeys]);
   const roomSceneSection = React.useMemo<DashboardSection | null>(() => {
-    if (sceneEntityIds.length === 0 && !isDemoSeedRoom) {
+    if (sceneEntityIds.length === 0) {
       return null;
     }
     const scenes = sceneEntityIds.length > 0 ? sceneKeys.slice(0, sceneEntityIds.length) : sceneKeys.slice(0, 4);
@@ -3804,7 +3604,7 @@ export function RoomsDashboard({
       sceneLabels,
       layout: { i: 'rooms-scenes', x: 0, y: 0, w: 4, h: 2 },
     };
-  }, [haStates, isDemoSeedRoom, roomSceneEntityByKey, sceneEntityIds.length, sceneKeys]);
+  }, [haStates, roomSceneEntityByKey, sceneEntityIds.length, sceneKeys]);
   const weatherSection = React.useMemo<DashboardSection>(
     () => ({
       id: 'rooms-weather',
@@ -3818,7 +3618,7 @@ export function RoomsDashboard({
     }),
     [],
   );
-  const hasWeatherCard = Boolean(weatherEntityId) || isDemoSeedRoom;
+  const hasWeatherCard = Boolean(weatherEntityId);
 
   const buildSectionDeviceTargets = React.useCallback(
     (entityIds: string[]): RoomSectionDeviceTarget[] => {
@@ -7539,8 +7339,6 @@ export function RoomsDashboard({
               <div className="mt-2 min-h-0 flex-1 overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1 backdrop-blur-md">
                 <div className="h-full min-h-0 overflow-y-auto glass-scrollbar">
                   {allRoomTabs.map((tab) => {
-                    const isPersistedCustomRoom = persistedCustomRoomIds.has(tab.id);
-                    const isDemoTab = tab.source === 'custom' && !isPersistedCustomRoom;
                     const isHaTab = tab.source === 'ha';
                     const haArea = isHaTab ? effectiveHaAreas.find((area) => area.area_id === tab.id) : null;
                     const areaAction = areaActionById[tab.id];
@@ -7592,17 +7390,11 @@ export function RoomsDashboard({
                       <div key={`manager-${tab.id}`} className={rowClassName}>
                         <div className="min-w-0 flex-1">
                           <p className="text-[11px] uppercase tracking-[0.14em] text-white/42">
-                            {isHaTab ? rt('haAreaShort') : isDemoTab ? rt('demo') : rt('local')}
+                            {isHaTab ? rt('haAreaShort') : rt('local')}
                           </p>
                           <p className="truncate text-sm font-semibold text-white/92">{tab.name}</p>
                         </div>
-                        {isDemoTab ? (
-                          <span className="inline-flex shrink-0 items-center gap-1 rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] text-white/52 backdrop-blur-md">
-                            <Lock size={12} />
-                            {rt('defaultRoom')}
-                          </span>
-                        ) : (
-                          <div className="flex shrink-0 items-center gap-1.5">
+                        <div className="flex shrink-0 items-center gap-1.5">
                             <button
                               type="button"
                               onClick={() => startEditRoom(tab)}
@@ -7622,8 +7414,7 @@ export function RoomsDashboard({
                             >
                               <Trash2 size={15} />
                             </button>
-                          </div>
-                        )}
+                        </div>
                       </div>
                     );
                   })}

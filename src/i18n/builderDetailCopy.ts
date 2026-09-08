@@ -142,8 +142,6 @@ const copy = {
     Entita: "Entity",
     "Suggerimenti live dalle entita disponibili in Home Assistant.":
       "Live suggestions from entities available in Home Assistant.",
-    "Entita dimostrative disponibili esclusivamente nella Demo.":
-      "Demo entities are available only in Demo mode.",
     "Digita un entity ID oppure verifica la connessione a Home Assistant.":
       "Enter an entity ID or check the Home Assistant connection.",
     "Entita consumo": "Consumption entity",
@@ -321,8 +319,6 @@ const copy = {
     Entita: "Entité",
     "Suggerimenti live dalle entita disponibili in Home Assistant.":
       "Suggestions en direct des entités disponibles dans Home Assistant.",
-    "Entita dimostrative disponibili esclusivamente nella Demo.":
-      "Les entités de démonstration sont disponibles uniquement en mode Démo.",
     "Digita un entity ID oppure verifica la connessione a Home Assistant.":
       "Saisissez un identifiant d’entité ou vérifiez la connexion Home Assistant.",
     "Entita consumo": "Entité de consommation",
@@ -500,8 +496,6 @@ const copy = {
     Entita: "Entitate",
     "Suggerimenti live dalle entita disponibili in Home Assistant.":
       "Sugestii live din entitățile disponibile în Home Assistant.",
-    "Entita dimostrative disponibili esclusivamente nella Demo.":
-      "Entitățile demonstrative sunt disponibile doar în modul Demo.",
     "Digita un entity ID oppure verifica la connessione a Home Assistant.":
       "Introduceți un ID de entitate sau verificați conexiunea la Home Assistant.",
     "Entita consumo": "Entitate consum",

@@ -107,8 +107,6 @@ export type Widget = {
   kind: WidgetKind;
   title: string;
   entityId: string;
-  /** Explicit authority for this card. Mock sources must never reach Home Assistant APIs. */
-  dataSource?: 'ha' | 'mock';
   widgets?: MicroWidget[];
   isFavorite?: boolean;
   placementPolicy?: 'manual' | 'favorites-auto';

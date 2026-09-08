@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Check, RefreshCw, Save, SaveOff } from 'lucide-react';
-import type { DashboardLayoutSaveStatus } from '../../hooks/useDashboardLayoutPersistence';
+import type { DashboardLayoutSaveStatus } from '../../services/dashboardStorage';
 import { useI18n } from '../../i18n/I18nProvider';
 
 type DashboardSaveIndicatorProps = {

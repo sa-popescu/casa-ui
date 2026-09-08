@@ -1,5 +1,4 @@
 import { useCallback, useEffect, useState } from 'react';
-import type { DashboardRuntimeMode } from '../../security/dashboardAccess';
 import type { HomeAttentionItem } from './homeAttentionEngine';
 
 export type HomeAttentionSuppressionMode = 'snooze' | 'until_change';
@@ -12,24 +11,14 @@ export type HomeAttentionSuppression = {
   until?: number;
 };
 
-export const REAL_HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY =
+export const HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY =
   'ha.dashboard.homeAttention.suppressions.v1';
-export const DEMO_HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY =
-  'ha.dashboard.demo.homeAttention.suppressions.v1';
-
-export function getHomeAttentionSuppressionsStorageKey(
-  runtimeMode: DashboardRuntimeMode,
-) {
-  return runtimeMode === 'demo'
-    ? DEMO_HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY
-    : REAL_HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY;
-}
 
 export function getHomeAttentionItemFingerprint(item: HomeAttentionItem) {
   return [
     item.id,
     item.title,
-    item.source === 'demo' ? 'demo-state' : item.activeSince ?? '',
+    item.activeSince ?? '',
     item.value ?? '',
   ].join('|');
 }
@@ -89,16 +78,13 @@ function normalizeSuppressions(value: unknown, now = Date.now()) {
 }
 
 export function readHomeAttentionSuppressions(
-  runtimeMode: DashboardRuntimeMode,
   storage: Pick<Storage, 'getItem'> | null =
     typeof window === 'undefined' ? null : window.localStorage,
   now = Date.now(),
 ) {
   if (!storage) return [];
   try {
-    const rawValue = storage.getItem(
-      getHomeAttentionSuppressionsStorageKey(runtimeMode),
-    );
+    const rawValue = storage.getItem(HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY);
     return rawValue ? normalizeSuppressions(JSON.parse(rawValue), now) : [];
   } catch {
     return [];
@@ -106,14 +92,13 @@ export function readHomeAttentionSuppressions(
 }
 
 export function saveHomeAttentionSuppressions(
-  runtimeMode: DashboardRuntimeMode,
   suppressions: HomeAttentionSuppression[],
   storage: Pick<Storage, 'setItem' | 'removeItem'> | null =
     typeof window === 'undefined' ? null : window.localStorage,
   now = Date.now(),
 ) {
   const normalized = normalizeSuppressions(suppressions, now);
-  const storageKey = getHomeAttentionSuppressionsStorageKey(runtimeMode);
+  const storageKey = HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY;
   if (normalized.length === 0) {
     storage?.removeItem(storageKey);
   } else {
@@ -137,26 +122,22 @@ export function isHomeAttentionItemSuppressed(
   return suppression.mode === 'until_change' || Boolean(suppression.until && suppression.until > now);
 }
 
-export function useHomeAttentionSuppressions(runtimeMode: DashboardRuntimeMode) {
-  const [suppressions, setSuppressionsState] = useState(() =>
-    readHomeAttentionSuppressions(runtimeMode),
-  );
-
-  useEffect(() => {
-    setSuppressionsState(readHomeAttentionSuppressions(runtimeMode));
-  }, [runtimeMode]);
+export function useHomeAttentionSuppressions() {
+  const [suppressions, setSuppressionsState] = useState(readHomeAttentionSuppressions);
 
   useEffect(() => {
     if (typeof window === 'undefined') return undefined;
-    const storageKey = getHomeAttentionSuppressionsStorageKey(runtimeMode);
     const handleStorage = (event: StorageEvent) => {
-      if (event.storageArea === window.localStorage && event.key === storageKey) {
-        setSuppressionsState(readHomeAttentionSuppressions(runtimeMode));
+      if (
+        event.storageArea === window.localStorage &&
+        event.key === HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY
+      ) {
+        setSuppressionsState(readHomeAttentionSuppressions());
       }
     };
     window.addEventListener('storage', handleStorage);
     return () => window.removeEventListener('storage', handleStorage);
-  }, [runtimeMode]);
+  }, []);
 
   const updateSuppressions = useCallback(
     (
@@ -166,12 +147,10 @@ export function useHomeAttentionSuppressions(runtimeMode: DashboardRuntimeMode) 
     ) => {
       setSuppressionsState((current) => {
         const next = updater(current);
-        return next === current
-          ? current
-          : saveHomeAttentionSuppressions(runtimeMode, next);
+        return next === current ? current : saveHomeAttentionSuppressions(next);
       });
     },
-    [runtimeMode],
+    [],
   );
 
   const suppressItem = useCallback(
@@ -215,10 +194,8 @@ export function useHomeAttentionSuppressions(runtimeMode: DashboardRuntimeMode) 
   );
 
   const clearSuppressions = useCallback(() => {
-    setSuppressionsState(
-      saveHomeAttentionSuppressions(runtimeMode, []),
-    );
-  }, [runtimeMode]);
+    setSuppressionsState(saveHomeAttentionSuppressions([]));
+  }, []);
 
   return {
     suppressions,

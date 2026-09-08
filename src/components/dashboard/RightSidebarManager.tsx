@@ -117,7 +117,6 @@ import {
 } from '../../services/widgetSecrets';
 import { useDashboardSecurity } from '../../security/dashboardAccess';
 import { useSensitiveActionGate } from '../../security/SensitiveActionGate';
-import { resolveCardDataSource } from '../../security/mockSourcePolicy';
 import { DASHBOARD_SIDEBAR_WIDTH_CLASS } from './DashboardSidebarPlaceholder';
 import { useI18n } from '../../i18n/I18nProvider';
 import { translateBuilderDetail } from '../../i18n/builderDetailCopy';
@@ -590,7 +589,6 @@ type RightSidebarManagerProps = {
   activeGridBreakpoint: DashboardGridBreakpoint;
   widgetTypeLayoutOverrides?: WidgetTypeLayoutOverrides;
   widgetLayoutOverrides?: WidgetLayoutOverrides;
-  entityOptions: Record<WidgetKind, string[]>;
   haEntityIds?: string[];
   haConnected?: boolean;
   haStates?: MockEntityStateMap;
@@ -915,7 +913,6 @@ export function RightSidebarManager({
   activeGridBreakpoint,
   widgetTypeLayoutOverrides = {},
   widgetLayoutOverrides = {},
-  entityOptions,
   haEntityIds = [],
   haConnected = false,
   haStates = {},
@@ -1996,8 +1993,7 @@ export function RightSidebarManager({
         entityDomains.length > 0 ? entityDomains.some((domain) => entityId.startsWith(domain)) : true,
       )
     : [];
-  const staticSuggestions = selectedWidget ? entityOptions[selectedWidget.kind] ?? [] : [];
-  const entitySuggestions = Array.from(new Set([...liveEntitySuggestions, ...staticSuggestions]));
+  const entitySuggestions = Array.from(new Set(liveEntitySuggestions));
   const switchConsumptionSuggestions =
     selectedWidget?.kind === 'switch'
       ? (() => {
@@ -2024,7 +2020,6 @@ export function RightSidebarManager({
               selectedWidget.switchConsumptionEntityId?.trim() ?? '',
               ...likelyConsumptionEntityIds,
               ...liveSensorEntityIds,
-              ...(entityOptions.sensor ?? []),
             ].filter(Boolean)),
           );
         })()
@@ -3669,11 +3664,6 @@ export function RightSidebarManager({
                   onUpdateWidget(selectedWidget.id, (widget) => ({
                     ...widget,
                     entityId: nextValue,
-                    dataSource: resolveCardDataSource({
-                      entityId: nextValue,
-                      homeAssistantEntityIds: haEntityIds,
-                      demoEntityIds: entityOptions[widget.kind] ?? [],
-                    }),
                   }))
                 }
                 placeholder="Es. light.sala, climate.ac"
@@ -3681,9 +3671,7 @@ export function RightSidebarManager({
               <p className={BUILDER_HELPER_CLASS}>
                 {haConnected && liveEntitySuggestions.length > 0
                   ? bt('Suggerimenti live dalle entita disponibili in Home Assistant.')
-                  : staticSuggestions.length > 0
-                    ? bt('Entita dimostrative disponibili esclusivamente nella Demo.')
-                    : bt('Digita un entity ID oppure verifica la connessione a Home Assistant.')}
+                  : bt('Digita un entity ID oppure verifica la connessione a Home Assistant.')}
               </p>
             </label>
             {selectedWidget.kind === 'switch' ? (

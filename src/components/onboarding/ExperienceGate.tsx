@@ -1,13 +1,8 @@
-import React, { Suspense, useCallback, useEffect, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
-import {
-  isDemoRouteAllowed,
-  readSetupJourney,
-  saveSetupJourney,
-  type SetupJourney,
-} from '../../services/setupJourney';
+import React, { Suspense, useCallback, useState } from 'react';
+import { useLocation } from 'react-router';
+import { readSetupJourney, type SetupJourney } from '../../services/setupJourney';
 import GlassLoader from '../ui/GlassLoader';
-import { DemoLockedRoute, OnboardingExperience } from './OnboardingExperience';
+import { OnboardingExperience } from './OnboardingExperience';
 import { useDeviceAppearance } from './OnboardingGlass';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -47,7 +42,6 @@ function DashboardLoading() {
 
 export function ExperienceGate() {
   const location = useLocation();
-  const navigate = useNavigate();
   const [journey, setJourney] = useState<SetupJourney>(() => {
     return readSetupJourney(window.localStorage, {
       embedded: window.parent !== window,
@@ -61,36 +55,12 @@ export function ExperienceGate() {
     location.search,
   );
 
-  useEffect(() => {
-    if (journey.phase === 'done' && journey.mode === 'demo' && location.pathname === '/') {
-      navigate('/home', { replace: true });
-    }
-  }, [journey.mode, journey.phase, location.pathname, navigate]);
-
   if (journey.phase !== 'done' || (setupRoute && forceConfiguration)) {
     return (
       <OnboardingExperience
         journey={journey}
         onJourneyChange={handleJourneyChange}
         forceConfiguration={forceConfiguration}
-      />
-    );
-  }
-
-  if (journey.mode === 'demo' && !isDemoRouteAllowed(location.pathname)) {
-    return (
-      <DemoLockedRoute
-        pathname={location.pathname}
-        onConnect={() => {
-          const embedded = window.parent !== window;
-          const next = saveSetupJourney({
-            phase: 'discover',
-            mode: 'real',
-            connectionMethod: embedded ? 'panel' : 'direct',
-          }, window.localStorage);
-          setJourney(next);
-          navigate('/setup');
-        }}
       />
     );
   }

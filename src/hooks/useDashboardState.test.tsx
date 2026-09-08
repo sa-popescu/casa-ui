@@ -7,12 +7,11 @@ describe('useDashboardState weather authority', () => {
     window.localStorage.clear();
   });
 
-  it('does not fabricate weather data for a real dashboard without a weather entity', async () => {
+  it('does not fabricate weather data without a weather entity', async () => {
     const { result } = renderHook(() =>
       useDashboardState({
         haStates: {},
         haStatus: 'connected',
-        allowMockFallback: false,
       }),
     );
 
@@ -23,31 +22,17 @@ describe('useDashboardState weather authority', () => {
     expect(result.current.state.weather.forecast).toEqual([]);
   });
 
-  it('keeps the explicit mock forecast available in Demo', () => {
+  it('reports an offline dashboard instead of inventing a forecast', () => {
     const { result } = renderHook(() =>
       useDashboardState({
         haStates: {},
         haStatus: 'disconnected',
-        allowMockFallback: true,
-      }),
-    );
-
-    expect(result.current.state.weather.source).toBe('mock');
-    expect(result.current.state.weather.available).toBe(true);
-    expect(result.current.state.weather.forecast.length).toBeGreaterThan(0);
-  });
-
-  it('distinguishes an offline real dashboard from a missing weather configuration', () => {
-    const { result } = renderHook(() =>
-      useDashboardState({
-        haStates: {},
-        haStatus: 'disconnected',
-        allowMockFallback: false,
       }),
     );
 
     expect(result.current.state.weather.source).toBe('offline');
     expect(result.current.state.weather.available).toBe(false);
+    expect(result.current.state.weather.forecast).toEqual([]);
   });
 
   it('does not invent a default user name and removes an empty preference', () => {

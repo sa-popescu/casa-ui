@@ -1,12 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { buildHomeAttentionItems, createDemoHomeAttentionItems } from './homeAttentionEngine';
+import { buildHomeAttentionItems } from './homeAttentionEngine';
 
 const NOW = Date.parse('2026-07-30T10:00:00Z');
 
 describe('homeAttentionEngine', () => {
   it('detects and prioritizes safety, security, openings and low batteries', () => {
     const items = buildHomeAttentionItems({
-      runtimeMode: 'real',
       connected: true,
       now: NOW,
       states: {
@@ -48,9 +47,8 @@ describe('homeAttentionEngine', () => {
     expect(items[3].value).toBe(9);
   });
 
-  it('reports unavailable or missing entities only when they are configured in the real dashboard', () => {
+  it('reports unavailable or missing entities only when they are configured on the dashboard', () => {
     const items = buildHomeAttentionItems({
-      runtimeMode: 'real',
       connected: true,
       states: {
         'light.kitchen': {
@@ -68,7 +66,6 @@ describe('homeAttentionEngine', () => {
           kind: 'light',
           title: 'Luce cucina',
           entityId: 'light.kitchen',
-          dataSource: 'ha',
           status: 'unavailable',
           isOn: false,
           layout: { i: 'light.kitchen', x: 0, y: 0, w: 1, h: 1 },
@@ -78,20 +75,9 @@ describe('homeAttentionEngine', () => {
           kind: 'sensor',
           title: 'Sensore esterno',
           entityId: 'sensor.missing',
-          dataSource: 'ha',
           status: 'unknown',
           isOn: false,
           layout: { i: 'sensor.missing', x: 1, y: 0, w: 1, h: 1 },
-        },
-        {
-          id: 'sensor.demo',
-          kind: 'sensor',
-          title: 'Mock',
-          entityId: 'sensor.demo',
-          dataSource: 'mock',
-          status: 'demo',
-          isOn: false,
-          layout: { i: 'sensor.demo', x: 2, y: 0, w: 1, h: 1 },
         },
       ],
     });
@@ -102,7 +88,6 @@ describe('homeAttentionEngine', () => {
 
   it('ignores hidden registry entities', () => {
     const items = buildHomeAttentionItems({
-      runtimeMode: 'real',
       connected: true,
       states: {
         'binary_sensor.hidden_smoke': {
@@ -124,7 +109,6 @@ describe('homeAttentionEngine', () => {
 
   it('reuses device health for diagnostic entities and primary battery attributes', () => {
     const items = buildHomeAttentionItems({
-      runtimeMode: 'real',
       connected: true,
       states: {
         'lock.garage': {
@@ -169,27 +153,8 @@ describe('homeAttentionEngine', () => {
     );
   });
 
-  it('uses explicit simulated items in Demo and never scans live states', () => {
-    const items = buildHomeAttentionItems({
-      runtimeMode: 'demo',
-      connected: true,
-      states: {
-        'binary_sensor.real_smoke': {
-          state: 'on',
-          rawAttributes: { device_class: 'smoke' },
-        },
-      },
-      now: NOW,
-    });
-
-    expect(items).toEqual(createDemoHomeAttentionItems(NOW));
-    expect(items.every((item) => item.source === 'demo')).toBe(true);
-    expect(items.some((item) => item.entityId === 'binary_sensor.real_smoke')).toBe(false);
-  });
-
-  it('stays silent while the real connection is unavailable', () => {
+  it('stays silent while the Home Assistant connection is unavailable', () => {
     expect(buildHomeAttentionItems({
-      runtimeMode: 'real',
       connected: false,
       states: {
         'binary_sensor.smoke': {

@@ -14,7 +14,6 @@ function buildDashboard(): DashboardLayoutConfiguration {
       kind: 'light',
       title: 'Luce',
       entityId: 'light.luce',
-      dataSource: 'ha',
       status: 'Accesa',
       isOn: true,
       value: 67,
@@ -68,7 +67,6 @@ describe('dashboard persistence projection', () => {
         value: widget.value,
         isOn: widget.isOn,
         status: widget.status,
-        dataSource: widget.dataSource,
         entityId: widget.entityId,
         title: widget.title,
         kind: widget.kind,
@@ -82,14 +80,4 @@ describe('dashboard persistence projection', () => {
       .toBe(createDashboardStructuralFingerprint(first));
   });
 
-  it('keeps explicit mock fixture values available to the demo', () => {
-    const dashboard = buildDashboard();
-    dashboard.widgets[0] = { ...dashboard.widgets[0], dataSource: 'mock' };
-
-    expect(projectDashboardForPersistence(dashboard).widgets[0]).toMatchObject({
-      status: 'Accesa',
-      isOn: true,
-      value: 67,
-    });
-  });
 });

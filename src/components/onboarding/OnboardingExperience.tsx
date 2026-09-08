@@ -231,38 +231,6 @@ function WelcomeStep({ onContinue }: { onContinue: () => void }) {
   );
 }
 
-function ChoiceStep({ onDemo, onConfigure, onBack }: { onDemo: () => void; onConfigure: () => void; onBack: () => void }) {
-  const { locale } = useI18n();
-  const ot = (key: OnboardingTranslationKey) => translateOnboarding(locale, key);
-  return (
-    <SetupBackdrop>
-      <section className="onboarding-window w-full max-w-4xl !min-h-0 flex-col p-5 sm:p-8 lg:p-10">
-        <div className="flex items-center justify-start">
-          <SetupBackButton onClick={onBack} />
-        </div>
-        <div className="mt-8 max-w-2xl">
-          <h1 className="text-[clamp(2rem,6vw,3.15rem)] font-semibold leading-none tracking-[-0.05em] text-[color:var(--ui-text-primary)]">{ot('choice.title')}</h1>
-          <p className="mt-3 text-sm leading-6 text-[color:var(--ui-text-secondary)] sm:text-base">{ot('choice.description')}</p>
-        </div>
-        <div className="mt-7 grid gap-3 md:grid-cols-2">
-          <button type="button" onClick={onDemo} className="onboarding-choice-card group">
-            <span className="onboarding-choice-icon"><Sparkles size={20} /></span>
-            <h2 className="mt-6 text-xl font-semibold tracking-[-0.025em] text-[color:var(--ui-text-primary)]">{ot('choice.demo.title')}</h2>
-            <p className="mt-2 text-sm leading-6 text-[color:var(--ui-text-secondary)]">{ot('choice.demo.description')}</p>
-            <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[color:rgb(var(--ui-accent-rgb))]">{ot('choice.demo.action')} <ChevronRight size={15} /></span>
-          </button>
-          <button type="button" onClick={onConfigure} className="onboarding-choice-card onboarding-choice-card-active group">
-            <span className="onboarding-choice-icon"><Network size={20} /></span>
-            <h2 className="mt-6 text-xl font-semibold tracking-[-0.025em] text-[color:var(--ui-text-primary)]">{ot('choice.connect.title')}</h2>
-            <p className="mt-2 text-sm leading-6 text-[color:var(--ui-text-secondary)]">{ot('choice.connect.description')}</p>
-            <span className="mt-6 inline-flex items-center gap-1.5 text-sm font-semibold text-[color:rgb(var(--ui-accent-rgb))]">{ot('choice.connect.action')} <ChevronRight size={15} /></span>
-          </button>
-        </div>
-      </section>
-    </SetupBackdrop>
-  );
-}
-
 function countRegistryEntries(payload: unknown, key: 'entities' | 'devices') {
   if (Array.isArray(payload)) return payload.length;
   if (!payload || typeof payload !== 'object') return 0;
@@ -337,7 +305,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         ...journey,
         ...patch,
         phase: patch.phase ?? journey.phase,
-        mode: patch.mode === undefined ? journey.mode : patch.mode,
       },
       onJourneyChange,
     );
@@ -352,7 +319,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       persistJourney(
         {
           phase: 'discover',
-          mode: 'real',
           hassUrl: panelConnection.hassUrl,
           connectionMethod: 'panel',
         },
@@ -367,7 +333,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     setFlowError(null);
     setUrlError(null);
     setScanBusy(false);
-    persistJourney({ phase: 'server', mode: 'real', hassUrl, connectionMethod: 'direct' }, onJourneyChange);
+    persistJourney({ phase: 'server', hassUrl, connectionMethod: 'direct' }, onJourneyChange);
     navigateInsideApp('/setup?reconnect=1');
   };
 
@@ -390,7 +356,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       persistJourney(
         {
           phase: 'server',
-          mode: 'real',
           connectionMethod: 'direct',
         },
         onJourneyChange,
@@ -441,7 +406,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         if (returnPath !== '/setup') {
           persistJourney({
             phase: 'done',
-            mode: 'real',
             hassUrl: validation.payload.hassUrl,
             connectionMethod: 'direct',
           }, onJourneyChange);
@@ -451,7 +415,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         }
         persistJourney({
           phase: 'scan',
-          mode: 'real',
           hassUrl: validation.payload.hassUrl,
           connectionMethod: 'direct',
         }, onJourneyChange);
@@ -462,7 +425,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
           setFlowError(ot('connection.error.oauth'));
           persistJourney({
             phase: 'server',
-            mode: 'real',
             hassUrl: validation.payload.hassUrl,
             connectionMethod: 'direct',
           }, onJourneyChange);
@@ -516,7 +478,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         setScanStage(ot('scan.stage.sharedFound'));
         persistJourney({
           phase: 'existing',
-          mode: 'real',
           hassUrl: usesPanelConnection ? panelConnection.hassUrl : hassUrl,
           connectionMethod: usesPanelConnection ? 'panel' : 'direct',
           existingConfiguration: {
@@ -587,7 +548,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       setScanStage(ot('scan.stage.complete'));
       persistJourney({
         phase: 'scan',
-        mode: 'real',
         hassUrl: usesPanelConnection ? panelConnection.hassUrl : hassUrl,
         connectionMethod: usesPanelConnection ? 'panel' : 'direct',
         summary,
@@ -613,21 +573,11 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   ]);
 
   if (effectivePhase === 'welcome') {
-    return <WelcomeStep onContinue={() => updateJourney({ phase: 'choice' })} />;
-  }
-
-  if (effectivePhase === 'choice') {
     return (
-      <ChoiceStep
-        onBack={() => updateJourney({ phase: 'welcome' })}
-        onDemo={() => {
-          persistJourney({ phase: 'done', mode: 'demo' }, onJourneyChange);
-          navigateInsideApp('/home');
-        }}
-        onConfigure={() => {
+      <WelcomeStep
+        onContinue={() => {
           persistJourney({
             phase: 'discover',
-            mode: 'real',
             connectionMethod: isEmbedded ? 'panel' : 'direct',
           }, onJourneyChange);
           navigateInsideApp('/setup');
@@ -645,7 +595,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       persistJourney(
         {
           phase: 'server',
-          mode: 'real',
           connectionMethod: 'direct',
         },
         onJourneyChange,
@@ -658,7 +607,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       persistJourney(
         {
           phase: 'scan',
-          mode: 'real',
           hassUrl: detectedUrl,
           connectionMethod: 'panel',
         },
@@ -677,8 +625,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
             : ot('discovery.search.description')
         }
         onBack={() => updateJourney({
-          phase: 'choice',
-          mode: null,
+          phase: 'welcome',
           connectionMethod: undefined,
         })}
       >
@@ -774,7 +721,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       saveHaLiveConfig({ url: normalizedUrl, token: '', rememberToken: false });
       persistJourney({
         phase: 'authorize',
-        mode: 'real',
         hassUrl: normalizedUrl,
         connectionMethod: 'direct',
       }, onJourneyChange);
@@ -791,7 +737,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         navigateInsideApp('/home');
         return;
       }
-      updateJourney({ phase: 'choice', mode: null });
+      updateJourney({ phase: 'welcome' });
     };
     const connectionContent = (
       <>
@@ -996,7 +942,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
             persistJourney({
               ...journey,
               phase: 'done',
-              mode: 'real',
             }, onJourneyChange);
             navigateInsideApp('/home');
           }}>
@@ -1036,24 +981,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   return (
     <WizardShell stepIndex={4} stepLabel={ot('complete.label')} title={ot('complete.title')} description={ot('complete.description')} compact>
       <div className="onboarding-card flex flex-col items-center px-5 py-8 text-center"><span className="flex h-20 w-20 items-center justify-center rounded-full border border-emerald-200/24 bg-emerald-400/14 text-emerald-100 shadow-[0_20px_70px_rgba(16,185,129,0.18)]"><Check size={34} /></span><div className="mt-6 text-lg font-semibold text-[color:var(--ui-text-primary)]">{ot('complete.connected')}</div><div className="mt-2 max-w-sm text-sm leading-6 text-[color:var(--ui-text-secondary)]">{ot('complete.builder')}</div></div>
-      <WizardActions><SetupActionButton onClick={() => { persistJourney({ ...journey, phase: 'done', mode: 'real' }, onJourneyChange); navigateInsideApp('/home'); }}>{ot('complete.open')}</SetupActionButton></WizardActions>
+      <WizardActions><SetupActionButton onClick={() => { persistJourney({ ...journey, phase: 'done' }, onJourneyChange); navigateInsideApp('/home'); }}>{ot('complete.open')}</SetupActionButton></WizardActions>
     </WizardShell>
-  );
-}
-
-export function DemoLockedRoute({ pathname, onConnect }: { pathname: string; onConnect: () => void }) {
-  const { locale } = useI18n();
-  const ot = (key: OnboardingTranslationKey, parameters?: Record<string, string | number>) =>
-    translateOnboarding(locale, key, parameters);
-  return (
-    <SetupBackdrop>
-      <section className="onboarding-window w-full max-w-xl !min-h-0 flex-col items-center p-6 text-center sm:p-10">
-        <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-amber-200/22 bg-amber-400/12 text-amber-100"><LockKeyhole size={25} /></span>
-        <div className="mt-6 text-[10px] font-semibold uppercase tracking-[0.2em] text-amber-100/72">{ot('demoLocked.label')}</div>
-        <h1 className="mt-3 text-3xl font-semibold tracking-[-0.04em] text-[color:var(--ui-text-primary)]">{ot('demoLocked.title')}</h1>
-        <p className="mt-3 text-sm leading-6 text-[color:var(--ui-text-secondary)]">{ot('demoLocked.description', { section: pathname.replace('/', '') || 'Home' })}</p>
-        <div className="mt-8 flex w-full flex-col-reverse justify-center gap-2 sm:w-auto sm:flex-row"><SetupSecondaryButton onClick={() => window.location.assign('/home')}>{ot('demoLocked.back')}</SetupSecondaryButton><SetupActionButton onClick={onConnect}>{ot('demoLocked.connect')}</SetupActionButton></div>
-      </section>
-    </SetupBackdrop>
   );
 }

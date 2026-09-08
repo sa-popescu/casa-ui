@@ -26,7 +26,7 @@ function Probe() {
 describe('SensitiveActionGate destructive confirmation', () => {
   it('always displays the summary and requires the RESET phrase', async () => {
     const security = createDashboardSecurityValue({
-      runtimeMode: 'real', haStatus: 'connected', user: { id: 'owner', isOwner: true },
+      haStatus: 'connected', user: { id: 'owner', isOwner: true },
     });
     render(
       <DashboardSecurityProvider value={security}>

@@ -9,7 +9,6 @@ describe('supportDiagnostics', () => {
   it('exports useful aggregate diagnostics without entity names, states or secrets', () => {
     const report = buildSupportDiagnostics({
       appVersion: '0.1.0-beta.5',
-      runtimeMode: 'real',
       haStatus: 'connected',
       connectionErrorPresent: true,
       identityAuthenticated: true,

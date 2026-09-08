@@ -17,13 +17,11 @@ afterEach(() => {
 });
 
 const ownerSecurity = createDashboardSecurityValue({
-  runtimeMode: 'real',
   haStatus: 'connected',
   user: { id: 'owner-1', isOwner: true },
 });
 
 const limitedSecurity = createDashboardSecurityValue({
-  runtimeMode: 'real',
   haStatus: 'connected',
   user: { id: 'limited-1' },
 });

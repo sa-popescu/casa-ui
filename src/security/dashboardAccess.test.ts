@@ -16,14 +16,12 @@ describe('dashboard capability policy', () => {
     ['owner', { id: 'owner', isOwner: true }],
     ['admin', { id: 'admin', isAdmin: true }],
   ])('allows every structural capability to an authenticated %s', (_label, user) => {
-    const security = createDashboardSecurityValue({ runtimeMode: 'real', haStatus: 'connected', user });
+    const security = createDashboardSecurityValue({ haStatus: 'connected', user });
     expect(STRUCTURAL_CAPABILITIES.every((capability) => security.can(capability))).toBe(true);
   });
 
   it('denies structural actions to a limited HA user', () => {
-    const security = createDashboardSecurityValue({
-      runtimeMode: 'real', haStatus: 'connected', user: { id: 'limited' },
-    });
+    const security = createDashboardSecurityValue({ haStatus: 'connected', user: { id: 'limited' } });
     expect(STRUCTURAL_CAPABILITIES.every((capability) => !security.can(capability))).toBe(true);
     expect(security.decisions.edit_dashboard.reason).toBe('admin_required');
   });
@@ -31,18 +29,16 @@ describe('dashboard capability policy', () => {
   it.each(['connecting', 'disconnected', 'error'] as const)(
     'fails closed while identity is %s',
     (haStatus) => {
-      const security = createDashboardSecurityValue({ runtimeMode: 'real', haStatus, user: null });
+      const security = createDashboardSecurityValue({ haStatus, user: null });
       expect(security.can('edit_dashboard')).toBe(false);
       expect(security.can('restore_backup')).toBe(false);
     },
   );
 
-  it('allows editing only inside Demo and denies HA/security administration', () => {
-    const security = createDashboardSecurityValue({ runtimeMode: 'demo', haStatus: 'disconnected', user: null });
-    expect(security.can('edit_dashboard')).toBe(true);
-    expect(security.can('manage_rooms')).toBe(false);
-    expect(security.can('manage_security_config')).toBe(false);
-    expect(security.can('restart_home_assistant')).toBe(false);
+  it('denies every capability while Home Assistant is disconnected', () => {
+    const security = createDashboardSecurityValue({ haStatus: 'disconnected', user: null });
+    expect(STRUCTURAL_CAPABILITIES.every((capability) => !security.can(capability))).toBe(true);
+    expect(security.decisions.edit_dashboard.reason).toBe('identity_unavailable');
   });
 
   it('classifies administrative mutations separately from reads and entity commands', () => {

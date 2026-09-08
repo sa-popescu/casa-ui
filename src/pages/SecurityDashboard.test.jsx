@@ -73,11 +73,10 @@ describe('/security alarm authorization', () => {
 
   afterEach(cleanup);
 
-  it('does not present invented security events in real mode', async () => {
+  it('does not present invented security events', async () => {
     const view = renderSecurity();
 
     await view.findByText('No event recorded in this session.');
-    expect(view.queryByText('Demo data')).toBeNull();
     expect(view.queryByText('Motion detected')).toBeNull();
     expect(view.queryByText('Alarm armed')).toBeNull();
   });

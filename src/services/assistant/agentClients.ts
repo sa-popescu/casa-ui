@@ -129,19 +129,3 @@ export function createHomeAssistantAssistAgentClient({
   };
 }
 
-export function createDemoAgentClient(locale: AppLocale = DEFAULT_LOCALE): AssistantAgentClient {
-  return {
-    id: 'demo-offline-agent',
-    label: translateForLocale(locale, 'platform.assistant.demoLabel'),
-    isReady: true,
-    sendText: async (text, context) => {
-      const normalized = text.trim();
-      return {
-        text: normalized
-          ? translateForLocale(locale, 'platform.assistant.demoReply', { message: normalized })
-          : translateForLocale(locale, 'platform.assistant.demoIdle'),
-        conversationId: context?.conversationId,
-      };
-    },
-  };
-}

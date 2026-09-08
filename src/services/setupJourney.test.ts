@@ -1,6 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-  isDemoRouteAllowed,
   readSetupJourney,
   saveSetupJourney,
   SETUP_JOURNEY_STORAGE_KEY,
@@ -10,12 +9,12 @@ describe('setup journey', () => {
   beforeEach(() => window.localStorage.clear());
 
   it('starts a fresh installation from the welcome experience', () => {
-    expect(readSetupJourney(window.localStorage)).toMatchObject({ phase: 'welcome', mode: null });
+    expect(readSetupJourney(window.localStorage)).toMatchObject({ phase: 'welcome' });
   });
 
   it('migrates an existing real installation without replaying onboarding', () => {
     window.localStorage.setItem('hass_auth_tokens', '{}');
-    expect(readSetupJourney(window.localStorage)).toMatchObject({ phase: 'done', mode: 'real' });
+    expect(readSetupJourney(window.localStorage)).toMatchObject({ phase: 'done' });
     expect(window.localStorage.getItem(SETUP_JOURNEY_STORAGE_KEY)).not.toBeNull();
   });
 
@@ -24,7 +23,6 @@ describe('setup journey', () => {
 
     expect(readSetupJourney(window.localStorage, { embedded: true })).toMatchObject({
       phase: 'welcome',
-      mode: null,
     });
     expect(window.localStorage.getItem(SETUP_JOURNEY_STORAGE_KEY)).toBeNull();
   });
@@ -35,7 +33,6 @@ describe('setup journey', () => {
       JSON.stringify({
         version: 2,
         phase: 'detected',
-        mode: 'real',
         connectionMethod: 'panel',
         updatedAt: Date.now(),
       }),
@@ -43,7 +40,6 @@ describe('setup journey', () => {
 
     expect(readSetupJourney(window.localStorage, { embedded: true })).toMatchObject({
       phase: 'welcome',
-      mode: null,
     });
   });
 
@@ -52,7 +48,6 @@ describe('setup journey', () => {
 
     expect(readSetupJourney(window.localStorage, { embedded: true })).toMatchObject({
       phase: 'done',
-      mode: 'real',
       connectionMethod: 'panel',
     });
   });
@@ -63,7 +58,6 @@ describe('setup journey', () => {
       JSON.stringify({
         version: 2,
         phase: 'done',
-        mode: 'real',
         updatedAt: Date.now(),
       }),
     );
@@ -78,7 +72,6 @@ describe('setup journey', () => {
     saveSetupJourney(
       {
         phase: 'scan',
-        mode: 'real',
         hassUrl: 'https://ha.example.test',
         connectionMethod: 'panel',
       },
@@ -96,7 +89,6 @@ describe('setup journey', () => {
     saveSetupJourney(
       {
         phase: 'existing',
-        mode: 'real',
         hassUrl: 'https://ha.example.test',
         connectionMethod: 'direct',
         existingConfiguration: {
@@ -111,7 +103,6 @@ describe('setup journey', () => {
 
     expect(readSetupJourney(window.localStorage)).toMatchObject({
       phase: 'existing',
-      mode: 'real',
       existingConfiguration: {
         revision: 44,
         sections: 3,
@@ -120,15 +111,35 @@ describe('setup journey', () => {
     });
   });
 
-  it('keeps Demo navigation limited to Home and Rooms', () => {
-    expect(isDemoRouteAllowed('/home')).toBe(true);
-    expect(isDemoRouteAllowed('/rooms/kitchen')).toBe(true);
-    expect(isDemoRouteAllowed('/security')).toBe(false);
-    expect(isDemoRouteAllowed('/settings')).toBe(false);
+  it('discards a stored journey left behind by the removed Demo mode', () => {
+    window.localStorage.setItem(
+      SETUP_JOURNEY_STORAGE_KEY,
+      JSON.stringify({
+        version: 2,
+        phase: 'done',
+        mode: 'demo',
+        updatedAt: Date.now(),
+      }),
+    );
+
+    expect(readSetupJourney(window.localStorage)).toMatchObject({ phase: 'welcome' });
   });
 
-  it('persists runtime mode with the journey', () => {
-    saveSetupJourney({ phase: 'done', mode: 'demo' }, window.localStorage);
-    expect(window.localStorage.getItem('ha.dashboard.runtimeMode.v1')).toBe('demo');
+  it('keeps a stored journey written before Demo mode was removed', () => {
+    window.localStorage.setItem(
+      SETUP_JOURNEY_STORAGE_KEY,
+      JSON.stringify({
+        version: 2,
+        phase: 'done',
+        mode: 'real',
+        connectionMethod: 'direct',
+        updatedAt: Date.now(),
+      }),
+    );
+
+    expect(readSetupJourney(window.localStorage)).toMatchObject({
+      phase: 'done',
+      connectionMethod: 'direct',
+    });
   });
 });

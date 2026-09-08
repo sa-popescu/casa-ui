@@ -33,7 +33,6 @@ export function LightCard({
   liveLightState,
   onDisplayMetricsChange,
 }: LightCardProps) {
-  const isPrimaryLamp = widget.dataSource === 'mock' && widget.id === 'light.living_room_lamp';
   const { ref: cardRef, size: observedSize } = useObservedElementSize<HTMLDivElement>(widget.id);
   const measuredSize = observedSize?.identity === widget.id ? observedSize : null;
   const measuredVariant = measuredSize
@@ -43,12 +42,12 @@ export function LightCard({
     () => buildLightCardModel({
       widget,
       liveEntity: liveLightState,
-      fallbackBrightness: isPrimaryLamp ? state.lamp.brightness : widget.value,
-      fallbackHsColor: isPrimaryLamp ? state.lamp.hsColor : undefined,
-      fallbackColorTempKelvin: isPrimaryLamp ? state.lamp.colorTemp : undefined,
-      activeTimerEnd: isPrimaryLamp ? state.lamp.activeTimerEnd : undefined,
+      fallbackBrightness: widget.value,
+      fallbackHsColor: undefined,
+      fallbackColorTempKelvin: undefined,
+      activeTimerEnd: undefined,
     }),
-    [isPrimaryLamp, liveLightState, state.lamp.activeTimerEnd, state.lamp.brightness, state.lamp.colorTemp, state.lamp.hsColor, widget],
+    [liveLightState, widget],
   );
 
   useEffect(() => {

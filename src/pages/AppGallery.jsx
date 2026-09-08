@@ -179,13 +179,6 @@ const IRRIGATION_SECTION_ROUTES = {
   configuration: '/appgallery/irrigation/settings',
 };
 
-const IRRIGATION_DEMO_ZONE_NAME_KEYS = {
-  'north-lawn': 'irrigation.demoZone.north-lawn',
-  'entry-flowerbeds': 'irrigation.demoZone.entry-flowerbeds',
-  'smart-garden': 'irrigation.demoZone.smart-garden',
-  'perimeter-hedge': 'irrigation.demoZone.perimeter-hedge',
-};
-
 const COMING_SOON_WORKSPACE_NAVIGATION = [
   { id: 'overview', label: 'Panoramica', icon: LayoutDashboard },
 ];
@@ -971,26 +964,6 @@ function getEntityAttributes(entity) {
   return entity?.rawAttributes ?? entity?.attributes ?? {};
 }
 
-function buildDemoConsumptionSeries(period) {
-  const source = period === '7d'
-    ? WATER_USAGE_BARS
-    : period === '30d'
-      ? [55, 68, 42, 76, 62, 88, 51, 70, 59, 81, 46, 65, 72, 57, 39]
-      : [48, 55, 67, 74, 82, 96, 100, 91, 73, 61, 52, 46];
-  const total = period === '7d' ? 1240 : period === '30d' ? 5314 : 64657;
-  const weight = source.reduce((sum, value) => sum + value, 0);
-  const monthNames = ['Set', 'Ott', 'Nov', 'Dic', 'Gen', 'Feb', 'Mar', 'Apr', 'Mag', 'Giu', 'Lug', 'Ago'];
-  return source.map((value, index) => ({
-    key: `demo-${period}-${index}`,
-    label: period === '7d'
-      ? ['Lu', 'Ma', 'Me', 'Gi', 'Ve', 'Sa', 'Do'][index]
-      : period === '12m'
-        ? monthNames[index]
-        : `${index * 2 + 1}`,
-    value: Math.round((total * value / Math.max(weight, 1)) * 10) / 10,
-  }));
-}
-
 function resolveIrrigationSectionFromTarget(pathLike) {
   const fallback = 'overview';
   try {
@@ -1354,7 +1327,6 @@ function IrrigationRouteHeader({ eyebrow, title, description, action }) {
 function IrrigationDashboardView({
   canConfigureApps = false,
   currentUserId = null,
-  runtimeMode = 'real',
   haConnected = false,
   haStates = {},
   haEntityIds = [],
@@ -1398,11 +1370,11 @@ function IrrigationDashboardView({
   const [persistedConfigurationSignature, setPersistedConfigurationSignature] = React.useState('');
   const [consumptionPeriod, setConsumptionPeriod] = React.useState('7d');
   const [consumptionHistory, setConsumptionHistory] = React.useState({
-    status: runtimeMode === 'demo' ? 'available' : 'empty',
-    points: runtimeMode === 'demo' ? buildDemoConsumptionSeries('7d') : [],
+    status: 'empty',
+    points: [],
     isRefreshing: false,
     isStale: false,
-    updatedAt: runtimeMode === 'demo' ? Date.now() : null,
+    updatedAt: null,
   });
   const consumptionHistoryCacheRef = React.useRef(new Map());
   const manualZoneTimeoutsRef = React.useRef({});
@@ -1411,10 +1383,10 @@ function IrrigationDashboardView({
   const configuredConsumptionEntityId = normalizeEntityId(irrigationConfig.waterUsageEntityId);
   const configuredConsumptionEntity = configuredConsumptionEntityId ? haStates[configuredConsumptionEntityId] : null;
   const configuredConsumptionUnit = getEntityAttributes(configuredConsumptionEntity).unit_of_measurement ?? '';
-  const resolveConfiguredZoneName = React.useCallback((zone, index) => {
-    const demoKey = runtimeMode === 'demo' ? IRRIGATION_DEMO_ZONE_NAME_KEYS[zone?.id] : null;
-    return demoKey ? t(demoKey) : zone?.name?.trim() || t('irrigation.summary.zoneNumber', { count: index + 1 });
-  }, [runtimeMode, t]);
+  const resolveConfiguredZoneName = React.useCallback(
+    (zone, index) => zone?.name?.trim() || t('irrigation.summary.zoneNumber', { count: index + 1 }),
+    [t],
+  );
 
   React.useEffect(() => {
     if (!navigationRoute) return;
@@ -1468,17 +1440,6 @@ function IrrigationDashboardView({
 
   React.useEffect(() => {
     if (activeWorkspaceSection !== 'usage') return undefined;
-
-    if (runtimeMode === 'demo') {
-      setConsumptionHistory({
-        status: 'available',
-        points: buildDemoConsumptionSeries(consumptionPeriod),
-        isRefreshing: false,
-        isStale: false,
-        updatedAt: Date.now(),
-      });
-      return undefined;
-    }
 
     const entityId = configuredConsumptionEntityId;
     const cacheKey = `${entityId}|${configuredConsumptionUnit}|${consumptionPeriod}`;
@@ -1584,7 +1545,7 @@ function IrrigationDashboardView({
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceSection, configuredConsumptionEntityId, Boolean(configuredConsumptionEntity), configuredConsumptionUnit, consumptionPeriod, haConnected, haToken, haUrl, onCallApi, runtimeMode]);
+  }, [activeWorkspaceSection, configuredConsumptionEntityId, Boolean(configuredConsumptionEntity), configuredConsumptionUnit, consumptionPeriod, haConnected, haToken, haUrl, onCallApi]);
   const appConfigurationsRepository = React.useMemo(
     () => typeof onCallApi === 'function'
       ? createHaAppConfigurationsRepository({
@@ -1878,11 +1839,9 @@ function IrrigationDashboardView({
   const configuredAverageMultiplier = waterUnitMultiplier(
     getEntityAttributes(configuredAverageEntity).unit_of_measurement,
   );
-  const consumptionReferenceLiters = runtimeMode === 'demo'
-    ? consumptionTotalLiters === null ? null : consumptionTotalLiters / 0.86
-    : configuredAverageRaw === null
-      ? null
-      : configuredAverageRaw * configuredAverageMultiplier * (consumptionDays / 7);
+  const consumptionReferenceLiters = configuredAverageRaw === null
+    ? null
+    : configuredAverageRaw * configuredAverageMultiplier * (consumptionDays / 7);
   const consumptionComparisonPct = consumptionTotalLiters === null || consumptionReferenceLiters === null || consumptionReferenceLiters <= 0
     ? null
     : Math.round(((consumptionTotalLiters - consumptionReferenceLiters) / consumptionReferenceLiters) * 100);
@@ -1909,9 +1868,7 @@ function IrrigationDashboardView({
     })
     .filter((zone) => zone.plannedMinutes > 0)
     .sort((first, second) => second.plannedMinutes - first.plannedMinutes);
-  const consumptionDataSourceLabel = runtimeMode === 'demo'
-    ? t('irrigation.source.demo')
-    : consumptionHistory.isRefreshing
+  const consumptionDataSourceLabel = consumptionHistory.isRefreshing
       ? t('irrigation.source.updating')
       : consumptionHistory.isStale
         ? t('irrigation.source.latest')
@@ -1967,9 +1924,7 @@ function IrrigationDashboardView({
         }
 
         const fallbackName = t('irrigation.summary.zoneNumber', { count: index + 1 });
-        const displayName = runtimeMode === 'demo'
-          ? resolveConfiguredZoneName(zone, index)
-          : zone.name?.trim() || resolveEntityDisplayName(entityId, entity, fallbackName);
+        const displayName = zone.name?.trim() || resolveEntityDisplayName(entityId, entity, fallbackName);
         const Icon = IRRIGATION_ZONE_ICON_COMPONENTS[zone.iconKey] ?? Droplets;
 
         return {
@@ -1988,7 +1943,7 @@ function IrrigationDashboardView({
           isCommandPending: Boolean(zoneCommandPending[zone.id]),
         };
       }),
-    [haConnected, haStates, irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, locale, manualNowTs, manualZoneSessions, resolveConfiguredZoneName, runtimeMode, zoneCommandPending, zoneEnabled],
+    [haConnected, haStates, irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, locale, manualNowTs, manualZoneSessions, resolveConfiguredZoneName, zoneCommandPending, zoneEnabled],
   );
 
   const calendarZones = React.useMemo(
@@ -2004,10 +1959,10 @@ function IrrigationDashboardView({
         irrigationConfig.maximumManualDurationMin,
       ),
       scheduleEnabled: irrigationConfig.zones.find((configuredZone) => configuredZone.id === zone.id)?.enabled !== false,
-      available: runtimeMode === 'demo' || !haConnected || Boolean(zone.entityId && haStates[zone.entityId] && !isEntityUnavailableState(haStates[zone.entityId].state)),
+      available: !haConnected || Boolean(zone.entityId && haStates[zone.entityId] && !isEntityUnavailableState(haStates[zone.entityId].state)),
       running: zone.isManualActive,
     })),
-    [haConnected, haStates, irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, runtimeMode, zones],
+    [haConnected, haStates, irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, zones],
   );
 
   const overviewNextCycleLabel = React.useMemo(() => {
@@ -2535,11 +2490,6 @@ function IrrigationDashboardView({
     const entityId = normalizeEntityId(zone.entityId);
     if (!entityId) return false;
 
-    if (runtimeMode === 'demo') {
-      setZoneEnabled((current) => ({ ...current, [zone.id]: shouldTurnOn }));
-      return true;
-    }
-
     if (!haConnected || typeof onCallService !== 'function') {
       if (typeof onNotify === 'function') {
         onNotify('error', t('irrigation.notify.offline'));
@@ -2617,11 +2567,11 @@ function IrrigationDashboardView({
       return;
     }
 
-    if (runtimeMode !== 'demo' && rainSensorEnabled && rainSensorActive) {
+    if (rainSensorEnabled && rainSensorActive) {
       if (typeof onNotify === 'function') onNotify('warning', t('irrigation.notify.raining'));
       return;
     }
-    if (runtimeMode !== 'demo' && rainSensorEnabled && rainSensorUnavailable && irrigationConfig.blockOnRainSensorUnavailable) {
+    if (rainSensorEnabled && rainSensorUnavailable && irrigationConfig.blockOnRainSensorUnavailable) {
       if (typeof onNotify === 'function') onNotify('warning', t('irrigation.notify.rainBlocked'));
       return;
     }
@@ -2890,7 +2840,7 @@ function IrrigationDashboardView({
 
               {!haConnected ? (
                 <p className="rounded-xl border border-amber-300/30 bg-amber-400/12 px-3 py-2 text-xs text-amber-100">
-                  Home Assistant non connesso: visualizzi dati demo e configurazione locale.
+                  {t('irrigation.notify.offline')}
                 </p>
               ) : null}
             </div>
@@ -3498,7 +3448,6 @@ function ComingSoonPortalView({ view, onNavigate = navigateTo }) {
  * @property {boolean=} suppressBrowserNavigation
  * @property {string=} navigationRoute
  * @property {boolean=} haConnected
- * @property {'real' | 'demo'=} runtimeMode
  * @property {Record<string, unknown>=} haStates
  * @property {string[]=} haEntityIds
  * @property {string=} haUrl
@@ -3515,7 +3464,6 @@ function ComingSoonPortalView({ view, onNavigate = navigateTo }) {
 export function AppGallery({
   canConfigureApps = false,
   currentUserId = null,
-  runtimeMode = 'real',
   suppressBrowserNavigation = false,
   navigationRoute = '',
   haConnected = false,
@@ -3584,7 +3532,6 @@ export function AppGallery({
         <IrrigationDashboardView
           canConfigureApps={canConfigureApps}
           currentUserId={currentUserId}
-          runtimeMode={runtimeMode}
           haConnected={haConnected}
           haStates={haStates}
           haEntityIds={haEntityIds}

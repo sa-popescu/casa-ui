@@ -1964,7 +1964,7 @@ function StackGridComponent({
                         widget={runtimeWidget}
                         dashboardState={state}
                         isEditMode={isEditMode}
-                        isInteractive={haConnected || runtimeWidget.dataSource === 'mock'}
+                        isInteractive={haConnected}
                         isSelected={selectedWidgetId === widget.id}
                         gridBreakpoint={gridBreakpoint}
                         value={value}

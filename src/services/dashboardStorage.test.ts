@@ -30,33 +30,28 @@ beforeEach(() => {
 });
 
 describe('dashboard storage widget secrets', () => {
-  it('keeps a clean real installation empty and seeds only the explicit Demo', () => {
-    const realLayout = loadDashboardLayout('real');
-    const demoLayout = loadDashboardLayout('demo');
+  it('keeps a clean installation empty instead of seeding sample cards', () => {
+    const layout = loadDashboardLayout();
 
-    expect(realLayout.sections).toEqual([]);
-    expect(realLayout.widgets).toEqual([]);
-    expect(demoLayout.sections.length).toBeGreaterThan(0);
-    expect(demoLayout.widgets.length).toBeGreaterThan(0);
-    expect(demoLayout.widgets.every((widget) => widget.dataSource === 'mock')).toBe(true);
+    expect(layout.sections).toEqual([]);
+    expect(layout.widgets).toEqual([]);
   });
 
-  it('never restores a persisted mock source inside the real runtime', () => {
+  it('drops the legacy mock authority flag from a persisted layout', () => {
     window.localStorage.setItem(
       DASHBOARD_LAYOUT_STORAGE_KEY,
       JSON.stringify({
         version: 14,
         sections: [],
-        widgets: [buildWidget({ dataSource: 'mock' })],
+        widgets: [{ ...buildWidget({}), dataSource: 'mock' }],
       }),
     );
 
-    expect(loadDashboardLayout('real').widgets[0]?.dataSource).toBe('ha');
-    expect(loadDashboardLayout('demo').widgets[0]?.dataSource).toBe('mock');
+    expect(loadDashboardLayout().widgets[0]).not.toHaveProperty('dataSource');
   });
 
   it('reports a successful layout write instead of failing silently', () => {
-    const result = saveDashboardLayout([], [], {}, {}, {}, 'demo');
+    const result = saveDashboardLayout([], []);
 
     expect(result.ok).toBe(true);
     if (result.ok) {
@@ -74,7 +69,7 @@ describe('dashboard storage widget secrets', () => {
       });
 
     try {
-      const result = saveDashboardLayout([], [], {}, {}, {}, 'demo');
+      const result = saveDashboardLayout([], []);
 
       expect(result).toMatchObject({ ok: false, code: 'quota_exceeded' });
     } finally {
