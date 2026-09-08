@@ -53,11 +53,11 @@ describe('MediaCard', () => {
     expect(container.querySelector('.ha-media-card__name')?.textContent).toContain('Home screen');
     expect(container.querySelector('.ha-media-card__status')?.textContent).toContain('Dashboard Artist \u2022 Living Room TV');
     expect(container.querySelector('.ha-media-card__track')).toBeNull();
-    expect((getByLabelText('Riproduci') as HTMLButtonElement).disabled).toBe(false);
-    expect((getByLabelText('Traccia precedente') as HTMLButtonElement).disabled).toBe(true);
-    expect((getByLabelText('Traccia successiva') as HTMLButtonElement).disabled).toBe(true);
-    expect((getByLabelText('Riproduzione casuale') as HTMLButtonElement).disabled).toBe(true);
-    expect((getByLabelText('Ripeti: disattivato') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Play') as HTMLButtonElement).disabled).toBe(false);
+    expect((getByLabelText('Previous track') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Next track') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Shuffle playback') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Repeat: off') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('keeps transport controls visible for powered-off players with turn-on support', () => {
@@ -86,11 +86,11 @@ describe('MediaCard', () => {
     );
 
     expect(container.querySelector('.ha-media-card__transport')).not.toBeNull();
-    expect((getByLabelText('Riproduci') as HTMLButtonElement).disabled).toBe(false);
-    expect((getByLabelText('Traccia precedente') as HTMLButtonElement).disabled).toBe(true);
-    expect((getByLabelText('Traccia successiva') as HTMLButtonElement).disabled).toBe(true);
-    expect((getByLabelText('Riproduzione casuale') as HTMLButtonElement).disabled).toBe(true);
-    expect((getByLabelText('Ripeti: disattivato') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Play') as HTMLButtonElement).disabled).toBe(false);
+    expect((getByLabelText('Previous track') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Next track') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Shuffle playback') as HTMLButtonElement).disabled).toBe(true);
+    expect((getByLabelText('Repeat: off') as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('keeps title and subtitle visible in the mini media layout', () => {

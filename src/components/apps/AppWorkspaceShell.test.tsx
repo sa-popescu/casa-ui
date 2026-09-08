@@ -40,7 +40,7 @@ describe('AppWorkspaceShell', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Configura' })[0]);
     expect(onNavigationChange).toHaveBeenCalledWith('configuration');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Torna a Domus UI' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Domus UI' })[0]);
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 
@@ -63,8 +63,8 @@ describe('AppWorkspaceShell', () => {
     );
 
     expect(screen.getByTestId('app-workspace-shell').querySelector('header')).toBeNull();
-    const mobileNavigation = screen.getAllByRole('navigation', { name: 'Navigazione Irrigazione Smart' }).at(-1);
-    expect(mobileNavigation?.textContent).toContain('Libreria');
+    const mobileNavigation = screen.getAllByRole('navigation', { name: 'Irrigazione Smart navigation' }).at(-1);
+    expect(mobileNavigation?.textContent).toContain('Library');
     expect(mobileNavigation?.textContent).not.toContain('Configura');
     fireEvent.click(screen.getAllByRole('button', { name: 'Torna alla libreria' }).at(-1)!);
     expect(onBack).toHaveBeenCalledTimes(1);

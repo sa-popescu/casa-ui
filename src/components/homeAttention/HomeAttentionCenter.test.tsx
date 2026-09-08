@@ -19,12 +19,12 @@ describe('HomeAttentionCenter', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Apri Centro Attenzione/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Attention Center/ }));
 
-    expect(screen.getByRole('dialog', { name: 'Centro Attenzione' })).toBeTruthy();
+    expect(screen.getByRole('dialog', { name: 'Attention Center' })).toBeTruthy();
     expect(screen.getAllByText('Demo').length).toBeGreaterThan(0);
-    expect(screen.getByText(/nessuno di questi avvisi proviene dalla tua casa/i)).toBeTruthy();
-    expect(screen.getByText('Finestra studio aperta')).toBeTruthy();
+    expect(screen.getByText(/none of these alerts comes from your home/i)).toBeTruthy();
+    expect(screen.getByText('Study window open')).toBeTruthy();
   });
 
   it('stays absent when the real home has no actionable state', () => {
@@ -60,8 +60,8 @@ describe('HomeAttentionCenter', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Apri Centro Attenzione/ }));
-    fireEvent.click(screen.getByRole('button', { name: 'Controlla Porta ingresso sbloccata' }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Attention Center/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Check Porta ingresso unlocked' }));
 
     expect(onOpenItem).toHaveBeenCalledTimes(1);
     expect(onOpenItem.mock.calls[0][0].entityId).toBe('lock.front_door');
@@ -109,16 +109,16 @@ describe('HomeAttentionCenter', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Apri Centro Attenzione/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Attention Center/ }));
     fireEvent.click(
       screen.getByRole('button', {
-        name: 'Ignora finché cambia stato: Porta ingresso sbloccata',
+        name: 'Ignore until status changes: Porta ingresso unlocked',
       }),
     );
 
     await waitFor(() =>
       expect(
-        screen.queryByRole('button', { name: /Apri Centro Attenzione/ }),
+        screen.queryByRole('button', { name: /Open Attention Center/ }),
       ).toBeNull(),
     );
   });
@@ -141,10 +141,10 @@ describe('HomeAttentionCenter', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Apri Centro Attenzione/ }));
+    fireEvent.click(screen.getByRole('button', { name: /Open Attention Center/ }));
 
-    expect(screen.getByText('Sempre visibile')).toBeTruthy();
-    expect(screen.queryByText('Ricordamelo')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Ignora finché cambia stato/ })).toBeNull();
+    expect(screen.getByText('Always visible')).toBeTruthy();
+    expect(screen.queryByText('Remind me later')).toBeNull();
+    expect(screen.queryByRole('button', { name: /Ignore until status changes/ })).toBeNull();
   });
 });

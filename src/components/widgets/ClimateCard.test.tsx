@@ -56,11 +56,11 @@ describe('ClimateCard mode-aware controls', () => {
       />,
     );
 
-    fireEvent.click(getByRole('button', { name: 'Modalità: Riscaldamento' }));
-    expect(getByRole('dialog', { name: 'Scegli la funzionalità' })).not.toBeNull();
-    fireEvent.click(getByRole('button', { name: 'Imposta modalità Raffrescamento' }));
+    fireEvent.click(getByRole('button', { name: 'Mode: Heating' }));
+    expect(getByRole('dialog', { name: 'Choose a feature' })).not.toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Set mode to Cooling' }));
     expect(onModeChange).toHaveBeenCalledWith('cool');
-    expect(queryByRole('dialog', { name: 'Scegli la funzionalità' })).toBeNull();
+    expect(queryByRole('dialog', { name: 'Choose a feature' })).toBeNull();
   });
 
   it('uses humidity controls in dry mode', () => {
@@ -86,8 +86,8 @@ describe('ClimateCard mode-aware controls', () => {
       />,
     );
 
-    expect(queryByRole('button', { name: 'Aumenta temperatura target' })).toBeNull();
-    fireEvent.click(getByRole('button', { name: 'Aumenta umidità target' }));
+    expect(queryByRole('button', { name: 'Increase target temperature' })).toBeNull();
+    fireEvent.click(getByRole('button', { name: 'Increase target humidity' }));
     expect(onTargetHumidityChange).toHaveBeenCalledWith(61);
   });
 
@@ -104,8 +104,8 @@ describe('ClimateCard mode-aware controls', () => {
       />,
     );
 
-    expect(getByText('Velocità ventola')).not.toBeNull();
-    expect(queryByRole('button', { name: 'Aumenta temperatura target' })).toBeNull();
+    expect(getByText('Fan speed')).not.toBeNull();
+    expect(queryByRole('button', { name: 'Increase target temperature' })).toBeNull();
 
     rerender(
       <ClimateCard
@@ -118,7 +118,7 @@ describe('ClimateCard mode-aware controls', () => {
         liveEntity={{ state: 'off', hvacMode: 'off', currentValue: 20 }}
       />,
     );
-    fireEvent.click(getByRole('button', { name: 'Accendi clima' }));
+    fireEvent.click(getByRole('button', { name: 'Turn climate on' }));
     expect(onPowerToggle).toHaveBeenCalledOnce();
   });
 
@@ -151,8 +151,8 @@ describe('ClimateCard mode-aware controls', () => {
       />,
     );
 
-    expect(getByRole('button', { name: 'Aumenta umidità target' })).not.toBeNull();
-    expect(queryByRole('button', { name: 'Aumenta temperatura target' })).toBeNull();
+    expect(getByRole('button', { name: 'Increase target humidity' })).not.toBeNull();
+    expect(queryByRole('button', { name: 'Increase target temperature' })).toBeNull();
   });
 
   it('adds fan, preset and swing controls only when the measured composition has room', () => {
@@ -185,7 +185,7 @@ describe('ClimateCard mode-aware controls', () => {
       />,
     );
 
-    expect(queryByRole('button', { name: 'Imposta modalità ventola Auto' })).toBeNull();
+    expect(queryByRole('button', { name: 'Set fan mode to Auto' })).toBeNull();
     expect(queryByRole('button', { name: 'Preset: Comfort' })).toBeNull();
 
     rerender(
@@ -202,9 +202,9 @@ describe('ClimateCard mode-aware controls', () => {
       />,
     );
 
-    expect(getByRole('button', { name: 'Imposta modalità ventola Auto' })).not.toBeNull();
+    expect(getByRole('button', { name: 'Set fan mode to Auto' })).not.toBeNull();
     fireEvent.click(getByRole('button', { name: 'Preset: Comfort' }));
-    fireEvent.click(getByRole('button', { name: 'Oscillazione: Ferma' }));
+    fireEvent.click(getByRole('button', { name: 'Swing: Stopped' }));
     expect(onPresetModeChange).toHaveBeenCalledWith('eco');
     expect(onSwingModeChange).toHaveBeenCalledWith('vertical');
   });
@@ -222,6 +222,6 @@ describe('ClimateCard mode-aware controls', () => {
       />,
     );
 
-    expect(getByRole('button', { name: 'Modalità: Riscaldamento' }).textContent).toBe('');
+    expect(getByRole('button', { name: 'Mode: Heating' }).textContent).toBe('');
   });
 });

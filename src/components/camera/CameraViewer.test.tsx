@@ -36,7 +36,7 @@ describe('CameraViewer', () => {
     );
 
     expect(screen.getByRole('dialog', { name: 'Ingresso' })).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Telecamera successiva' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next camera' }));
     expect(onActiveEntityChange).toHaveBeenCalledWith('camera.giardino');
   });
 
@@ -55,9 +55,9 @@ describe('CameraViewer', () => {
       />,
     );
 
-    expect(screen.queryByRole('button', { name: 'Attiva audio' })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Mostra controllo PTZ' }));
-    const moveUp = screen.getByRole('button', { name: 'PTZ in alto' });
+    expect(screen.queryByRole('button', { name: 'Turn audio on' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Show PTZ control' }));
+    const moveUp = screen.getByRole('button', { name: 'PTZ up' });
     fireEvent.pointerDown(moveUp, { pointerId: 1 });
     expect(onPtzMove).toHaveBeenCalledWith('camera.ingresso', 'up');
     fireEvent.pointerUp(moveUp, { pointerId: 1 });
@@ -78,6 +78,6 @@ describe('CameraViewer', () => {
       />,
     );
 
-    expect((screen.getByRole('button', { name: 'Mostra controllo PTZ' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('button', { name: 'Show PTZ control' }) as HTMLButtonElement).disabled).toBe(true);
   });
 });

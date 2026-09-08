@@ -9,6 +9,10 @@ export const commonUiTranslations = {
     'common.removeFilter': 'Rimuovi filtro {label}',
     'common.filters': 'Filtri',
     'common.filtersDescription': 'Affina i risultati senza perdere la ricerca corrente.',
+    'common.featurePreview.eyebrow': 'Anteprima',
+    'common.featurePreview.headline': 'Stiamo preparando qualcosa di speciale',
+    'common.featurePreview.status': 'Prossimamente',
+    'common.back': 'Indietro',
   },
   en: {
     'common.search': 'Search',
@@ -20,6 +24,10 @@ export const commonUiTranslations = {
     'common.removeFilter': 'Remove {label} filter',
     'common.filters': 'Filters',
     'common.filtersDescription': 'Refine the results without losing your current search.',
+    'common.featurePreview.eyebrow': 'Preview',
+    'common.featurePreview.headline': 'We are preparing something special',
+    'common.featurePreview.status': 'Coming soon',
+    'common.back': 'Back',
   },
   fr: {
     'common.search': 'Rechercher',
@@ -31,6 +39,10 @@ export const commonUiTranslations = {
     'common.removeFilter': 'Retirer le filtre {label}',
     'common.filters': 'Filtres',
     'common.filtersDescription': 'Affinez les résultats sans perdre la recherche en cours.',
+    'common.featurePreview.eyebrow': 'Aperçu',
+    'common.featurePreview.headline': 'Nous préparons quelque chose de spécial',
+    'common.featurePreview.status': 'Bientôt disponible',
+    'common.back': 'Retour',
   },
   ro: {
     'common.search': 'Caută',
@@ -42,5 +54,9 @@ export const commonUiTranslations = {
     'common.removeFilter': 'Elimină filtrul {label}',
     'common.filters': 'Filtre',
     'common.filtersDescription': 'Rafinați rezultatele fără a pierde căutarea curentă.',
+    'common.featurePreview.eyebrow': 'Previzualizare',
+    'common.featurePreview.headline': 'Pregătim ceva special',
+    'common.featurePreview.status': 'În curând',
+    'common.back': 'Înapoi',
   },
 } as const;

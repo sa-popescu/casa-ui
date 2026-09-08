@@ -50,7 +50,7 @@ describe('LightCard', () => {
     expect(container.querySelector('.light-card__controls')).not.toBeNull();
     expect(container.querySelector('.light-card__details')).not.toBeNull();
     expect(container.firstElementChild?.hasAttribute('data-light-variant')).toBe(false);
-    fireEvent.click(getByRole('button', { name: 'Colore' }));
+    fireEvent.click(getByRole('button', { name: 'Colour' }));
     expect(container.firstElementChild?.getAttribute('data-light-mode')).toBe('color');
     expect(getByRole('slider').getAttribute('max')).toBe('360');
   });
@@ -71,7 +71,7 @@ describe('LightCard', () => {
 
     fireEvent.change(getByRole('slider'), { target: { value: '37' } });
 
-    expect(getByText('Accesa · 37%')).not.toBeNull();
+    expect(getByText('On · 37%')).not.toBeNull();
     expect(onBrightnessChange).not.toHaveBeenCalled();
   });
 
@@ -136,7 +136,7 @@ describe('LightCard', () => {
       />,
     );
 
-    fireEvent.click(getByRole('button', { name: 'Configura Luce test' }));
+    fireEvent.click(getByRole('button', { name: 'Configure Luce test' }));
 
     expect(onSelect).toHaveBeenCalledTimes(1);
     expect(container.querySelector('.light-card__toggle')).toBeNull();

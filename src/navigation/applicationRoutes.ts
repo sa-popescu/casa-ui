@@ -45,10 +45,10 @@ type ApplicationRouteDefinition = Readonly<{
 export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] = [
   { id: 'appgallery', label: 'App Gallery', path: '/appgallery', icon: 'dashboard' },
   { id: 'home', label: 'Home', path: '/home', icon: 'home' },
-  { id: 'rooms', label: 'Stanze', path: '/rooms', icon: 'rooms' },
-  { id: 'automation', label: 'Automazioni', path: '/automations', icon: 'automation' },
-  { id: 'security', label: 'Sicurezza', path: '/security', icon: 'security' },
-  { id: 'consumi', label: 'Consumi', path: '/consumi', icon: 'chart' },
+  { id: 'rooms', label: 'Rooms', path: '/rooms', icon: 'rooms' },
+  { id: 'automation', label: 'Automations', path: '/automations', icon: 'automation' },
+  { id: 'security', label: 'Security', path: '/security', icon: 'security' },
+  { id: 'consumi', label: 'Consumption', path: '/consumi', icon: 'chart' },
 ] as const;
 
 const ROUTE_BY_ID = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.id, route] as const));

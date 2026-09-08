@@ -31,12 +31,12 @@ describe('GlassSearchFilterBar', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Cancella ricerca' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Clear search' }));
     expect(onQueryChange).toHaveBeenCalledWith('');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Rimuovi filtro Tipo' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Tipo filter' }));
     expect(filters[0].onChange).toHaveBeenCalledWith('all');
-    expect(screen.getByText('3 risultati')).toBeTruthy();
+    expect(screen.getByText('3 results')).toBeTruthy();
   });
 
   it('opens the compact filter sheet and exposes the result action', () => {
@@ -50,10 +50,10 @@ describe('GlassSearchFilterBar', () => {
       />,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Filtri, 1 attivi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Filters, 1 active' }));
     expect(screen.getByRole('dialog')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Filtri' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: '12 risultati' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Filters' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: '12 results' })).toBeTruthy();
   });
 
   it('works as a compact search-only control without exposing empty filters', () => {
@@ -69,7 +69,7 @@ describe('GlassSearchFilterBar', () => {
     );
 
     expect(screen.getByRole('searchbox', { name: 'Cerca una card' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Apri filtri' })).toBeNull();
-    expect(screen.getByText('5 risultati')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Open filters' })).toBeNull();
+    expect(screen.getByText('5 results')).toBeTruthy();
   });
 });
