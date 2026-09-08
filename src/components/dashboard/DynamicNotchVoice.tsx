@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'framer-motion';
 import { Loader2, Mic } from 'lucide-react';
 import type { AssistantAgentClient } from '../../services/assistant/agentClients';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SPEECH_RECOGNITION_LANGUAGES } from '../../i18n/speechLocales';
 
 type AssistantState = 'idle' | 'listening' | 'processing';
 
@@ -121,7 +122,7 @@ function stopRecognitionSafely(recognition: SpeechRecognitionLike | null) {
 }
 
 export function DynamicNotchVoice({ agentClient }: DynamicNotchVoiceProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [assistantState, setAssistantState] = useState<AssistantState>('idle');
   const [liveTranscript, setLiveTranscript] = useState('');
   const [statusMessage, setStatusMessage] = useState('');
@@ -273,7 +274,7 @@ export function DynamicNotchVoice({ agentClient }: DynamicNotchVoiceProps) {
 
     const SpeechRecognitionCtor = getSpeechRecognitionCtor();
     if (!SpeechRecognitionCtor) {
-      setStatusMessage('Trascrizione vocale non supportata in questo browser.');
+      setStatusMessage(t('assistant.transcriptionUnsupported'));
       setAssistantState('processing');
       settleBackToIdle();
       return;
@@ -284,7 +285,7 @@ export function DynamicNotchVoice({ agentClient }: DynamicNotchVoiceProps) {
     resetVoiceDraft();
 
     const recognition = new SpeechRecognitionCtor();
-    recognition.lang = 'it-IT';
+    recognition.lang = SPEECH_RECOGNITION_LANGUAGES[locale];
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;
@@ -329,7 +330,7 @@ export function DynamicNotchVoice({ agentClient }: DynamicNotchVoiceProps) {
         return;
       }
       if (errorCode.length > 0) {
-        cancelListening(`Trascrizione vocale interrotta (${errorCode}).`);
+        cancelListening(t('assistant.transcriptionInterrupted', { error: errorCode }));
       }
     };
 
@@ -358,8 +359,10 @@ export function DynamicNotchVoice({ agentClient }: DynamicNotchVoiceProps) {
     clearProcessingResetTimer,
     clearVoiceCommitTimer,
     commitCurrentVoiceDraft,
+    locale,
     resetVoiceDraft,
     settleBackToIdle,
+    t,
   ]);
 
   useEffect(() => {

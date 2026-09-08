@@ -11,3 +11,6 @@ __pycache__/
 *.py[cod]
 *.log
 .env*
+
+# Scratch space for locale extraction and translation work
+.i18n-work/

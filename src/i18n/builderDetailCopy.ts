@@ -353,6 +353,183 @@ const copy = {
     "Tipo grafico": "Type de graphique",
     "Entita da associare": "Entité à associer",
   },
+  ro: {
+    "Meteo nella card": "Vremea în card",
+    "Mostra il widget meteo dentro la card saluto.": "Afișează widgetul de vreme în cardul de salut.",
+    "Mostra il meteo nella card saluto": "Afișează vremea în cardul de salut",
+    "In questa card unificata il meteo usa chip su xs/sm e card previsioni su md/lg.": "În acest card unificat, vremea folosește chipuri pe xs/sm și carduri de prognoză pe md/lg.",
+    Giornaliero: "Zilnic",
+    Orario: "Orar",
+    Servizio: "Serviciu",
+    Automatico: "Automat",
+    "1 decimale": "1 zecimală",
+    decimali: "zecimale",
+    ore: "ore",
+    giorni: "zile",
+    colonne: "coloane",
+    righe: "rânduri",
+    Pioggia: "Ploaie",
+    Vento: "Vânt",
+    Umidita: "Umiditate",
+    Pressione: "Presiune",
+    Visibilita: "Vizibilitate",
+    Nuvolosita: "Nebulozitate",
+    Condizione: "Condiție",
+    "2 colonne": "2 coloane",
+    "2 righe": "2 rânduri",
+    "4 colonne": "4 coloane",
+    "4 righe": "4 rânduri",
+    "Stack verticale con una sola colonna.": "Stivă verticală cu o singură coloană.",
+    "Stack orizzontale: usa la griglia derivata dal canvas.":
+      "Stivă orizontală: folosește grila moștenită din canvas.",
+    "Stack a griglia: larghezza automatica derivata dalle card interne.":
+      "Stivă în grilă: lățime automată în funcție de cardurile sale.",
+    "Stack a griglia: larghezza manuale impostata dal pannello.":
+      "Stivă în grilă: lățime manuală setată din panou.",
+    "Automatico usa la precisione suggerita da Home Assistant o il default del device class.":
+      "Modul automat folosește precizia sugerată de Home Assistant sau valoarea implicită a clasei dispozitivului.",
+    "Entita opzionali per metadati sensore. Se lasci vuoto, il pannello contestuale prova a leggere batteria, stato e connessione dagli attributi dell'entita principale.":
+      "Entități opționale pentru metadatele senzorului. Când sunt goale, panoul contextual citește bateria, starea și conexiunea din atributele entității principale.",
+    "Di base la dashboard usa il PIN Home Assistant. Se aggiungi un codice extra locale, nel popup inserirai PIN HA + codice extra: ad Home Assistant verra inviato solo il PIN HA. L'autenticazione dispositivo, se attiva, viene provata per prima.":
+      "Implicit, panoul folosește PIN-ul Home Assistant. Cu un cod local suplimentar, fereastra le cere pe amândouă, însă la server se trimite doar PIN-ul Home Assistant. Confirmarea pe dispozitiv este încercată prima, dacă este activă.",
+    "Conservato solo fino al refresh. Puoi scegliere sotto se ricordarlo su questo dispositivo.":
+      "Păstrat doar până la reîmprospătare. Puteți alege mai jos să fie reținut pe acest dispozitiv.",
+    "Usa Windows Hello, Face ID, impronta o passkey come metodo rapido prima del PIN allarme.":
+      "Folosește Windows Hello, Face ID, amprenta sau o passkey înainte de PIN-ul alarmei.",
+    "Viene inviato ad Home Assistant solo quando richiesto. Per default si cancella al refresh.":
+      "Se trimite la Home Assistant doar când este necesar. Implicit se șterge la reîmprospătare.",
+    "Prova prima Face ID, impronta, PIN dispositivo o passkey; se non riesce, richiede il codice serratura configurato.":
+      "Încearcă întâi Face ID, amprenta, PIN-ul dispozitivului sau o passkey; dacă nu reușește, cere codul de încuietoare configurat.",
+    "Automatico (Home Assistant)": "Automat (Home Assistant)",
+    "Auto responsive": "Auto adaptiv",
+    "Passa automaticamente tra chip e card in base allo spazio disponibile.":
+      "Comută automat între chip și card în funcție de spațiul disponibil.",
+    "Chip fisso 2x2": "Chip fix 2x2",
+    "Formato compatto: temperatura, icona animata e seconda info.":
+      "Format compact: temperatură, pictogramă animată și info secundară.",
+    "Card fissa 4x4": "Card fix 4x4",
+    "Formato esteso: header meteo completo con previsioni sottostanti.":
+      "Format extins: antet complet pentru vreme, cu prognoza dedesubt.",
+    "Scelta automatica in base ai dati disponibili.":
+      "Alegere automată în funcție de datele disponibile.",
+    "Probabilita di precipitazione.": "Probabilitatea de precipitații.",
+    "Velocita del vento.": "Viteza vântului.",
+    "Percentuale umidita relativa.": "Procentul de umiditate relativă.",
+    "Pressione atmosferica.": "Presiunea atmosferică.",
+    "Distanza di visibilita.": "Distanța de vizibilitate.",
+    "Indice UV": "Indice UV",
+    "Indice UV attuale.": "Indicele UV curent.",
+    "Copertura nuvolosa.": "Gradul de nebulozitate.",
+    "Punto di rugiada.": "Punctul de rouă.",
+    "Descrizione meteo sintetica.": "Descriere scurtă a vremii.",
+    "Temperatura minima e massima.": "Temperatura minimă și maximă.",
+    "Valore principale con label secondaria.":
+      "Valoare principală cu etichetă secundară.",
+    "Indicatore stato con glow dinamico.":
+      "Indicator de stare cu strălucire dinamică.",
+    "Ring compatto con progress circolare.":
+      "Inel compact cu progres circular.",
+    "Interruttore mini con stato on/off.":
+      "Întrerupător mini cu stare pornit/oprit.",
+    "Pulsante con azione push, switch o pagina.":
+      "Buton cu acțiune push, comutator sau pagină.",
+    "Controllo numerico per entita input_number/number.":
+      "Control numeric pentru entități input_number/number.",
+    "Controllo orizzontale con incremento/decremento su + e -.":
+      "Control orizontal cu ajustare plus și minus.",
+    "Grafico mini live con scelta tipo line/area/bar.":
+      "Grafic mini live cu stil linie, arie sau bare.",
+    "Auto (da contenuto)": "Auto (din conținut)",
+    "Manca servizio": "Lipsește serviciul",
+    "JSON non valido": "JSON nevalid",
+    "Manca script": "Lipsește scriptul",
+    "Titolo e info": "Titlu și informații",
+    "Nome utente": "Nume utilizator",
+    "Con Home Assistant connesso, il saluto usa automaticamente l utente autenticato.":
+      "Când Home Assistant este conectat, salutul folosește automat utilizatorul autentificat.",
+    "Usato nei saluti automatici.": "Folosit în saluturile automate.",
+    Titolo: "Titlu",
+    Sottotitolo: "Subtitlu",
+    "Layout meteo responsive": "Aranjament adaptiv pentru vreme",
+    Unita: "Unitate",
+    "Entita meteo": "Entitate vreme",
+    "Seconda info": "Info secundară",
+    Forecast: "Prognoză",
+    Layout: "Aranjament",
+    "Suggerimenti live dalle entita weather.* di Home Assistant.":
+      "Sugestii live din entitățile weather.* din Home Assistant.",
+    "Inserisci manualmente l'entity id weather.* da usare per questa card.":
+      "Introduceți ID-ul entității weather.* de folosit pentru acest card.",
+    "Consiglio provider": "Recomandare furnizor",
+    Anteprima: "Previzualizare",
+    "Scene visibili": "Scene vizibile",
+    Scene: "Scene",
+    "Nascondi scena": "Ascunde scena",
+    "Mostra scena": "Afișează scena",
+    "Nome scena": "Nume scenă",
+    Icona: "Pictogramă",
+    "Tipo azione": "Tip acțiune",
+    "Entity ID": "ID entitate",
+    "Payload JSON": "Conținut JSON",
+    Colonne: "Coloane",
+    "Auto: la larghezza viene calcolata dalle card interne.":
+      "Auto: lățimea este calculată din cardurile din interior.",
+    "Manuale: imposta quante colonne canvas deve occupare lo stack.":
+      "Manual: setați câte coloane din canvas ocupă stiva.",
+    "Questa sezione non e configurabile.":
+      "Această secțiune nu poate fi configurată.",
+    "Preview live": "Previzualizare live",
+    Dimensione: "Dimensiune",
+    "Espansione automatica": "Extindere automată",
+    "Espansione automatica luce": "Extindere automată pentru lumină",
+    "Applica a": "Aplică la",
+    "Questa card": "Acest card",
+    Tutte: "Toate",
+    "Applica solo alla card selezionata": "Aplică doar cardului selectat",
+    "Applica a tutte le card dello stesso tipo":
+      "Aplică tuturor cardurilor de același tip",
+    Avanzato: "Avansat",
+    "Controllo manuale colonne × righe": "Control manual coloane × rânduri",
+    Righe: "Rânduri",
+    Entita: "Entitate",
+    "Suggerimenti live dalle entita disponibili in Home Assistant.":
+      "Sugestii live din entitățile disponibile în Home Assistant.",
+    "Entita dimostrative disponibili esclusivamente nella Demo.":
+      "Entitățile demonstrative sunt disponibile doar în modul Demo.",
+    "Digita un entity ID oppure verifica la connessione a Home Assistant.":
+      "Introduceți un ID de entitate sau verificați conexiunea la Home Assistant.",
+    "Entita consumo": "Entitate consum",
+    "Decimali visualizzati": "Zecimale afișate",
+    "Entita batteria": "Entitate baterie",
+    "Entita stato": "Entitate stare",
+    "Entita connessione": "Entitate conexiune",
+    "Override batteria": "Suprascriere baterie",
+    "Override connessione": "Suprascriere conexiune",
+    "Sbloccare i codici di sicurezza?": "Deblocați codurile de securitate?",
+    "I codici resteranno accessibili soltanto fino al refresh o alla chiusura della pagina.":
+      "Codurile rămân accesibile doar până la reîmprospătare sau până la închiderea paginii.",
+    "Sblocca configurazione sicurezza":
+      "Deblochează configurarea de securitate",
+    "Come funziona": "Cum funcționează",
+    "PIN Home Assistant": "PIN Home Assistant",
+    "Codice extra locale": "Cod local suplimentar",
+    "Codice Home Assistant serratura": "Cod încuietoare Home Assistant",
+    "Ricorda su questo dispositivo": "Reține pe acest dispozitiv",
+    "Ricorda i codici di questa card sul dispositivo":
+      "Reține codurile acestui card pe dispozitiv",
+    "Attivita recente": "Activitate recentă",
+    "Elementi visibili": "Elemente vizibile",
+    "Finestra storico (ore)": "Interval istoric (ore)",
+    "Dispositivi correlati": "Dispozitive asociate",
+    "Anteprima pannello live": "Previzualizare panou live",
+    "Configurazione widget selezionato": "Configurarea widgetului selectat",
+    Funzione: "Funcție",
+    "Invio segnale": "Trimitere semnal",
+    "Pagina destinazione": "Pagină destinație",
+    "Invio valore": "Trimitere valoare",
+    "Tipo grafico": "Tip grafic",
+    "Entita da associare": "Entitate de asociat",
+  },
 } as const;
 
 export function translateBuilderDetail(locale: AppLocale, value: string) {

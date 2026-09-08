@@ -84,11 +84,15 @@ export function extractIrrigationHistoryEntries(payload: unknown, entityId: stri
     .sort((first, second) => first.timestamp - second.timestamp);
 }
 
-function bucketDescriptor(period: IrrigationConsumptionPeriod, timestamp: number) {
+function bucketDescriptor(
+  period: IrrigationConsumptionPeriod,
+  timestamp: number,
+  locale?: string,
+) {
   const date = new Date(timestamp);
   if (period === '12m') {
     const key = `${date.getFullYear()}-${date.getMonth()}`;
-    return { key, label: date.toLocaleDateString('it-IT', { month: 'short' }).replace('.', '') };
+    return { key, label: date.toLocaleDateString(locale, { month: 'short' }).replace('.', '') };
   }
 
   const bucketSizeDays = period === '30d' ? 2 : 1;
@@ -98,8 +102,8 @@ function bucketDescriptor(period: IrrigationConsumptionPeriod, timestamp: number
   return {
     key: `${bucketStart}`,
     label: period === '7d'
-      ? bucketDate.toLocaleDateString('it-IT', { weekday: 'short' }).slice(0, 2)
-      : bucketDate.toLocaleDateString('it-IT', { day: 'numeric', month: 'short' }).replace('.', ''),
+      ? bucketDate.toLocaleDateString(locale, { weekday: 'short' }).slice(0, 2)
+      : bucketDate.toLocaleDateString(locale, { day: 'numeric', month: 'short' }).replace('.', ''),
   };
 }
 
@@ -113,6 +117,7 @@ export function buildIrrigationConsumptionSeries(
   entityId: string,
   period: IrrigationConsumptionPeriod,
   unitMultiplier = 1,
+  locale?: string,
 ): IrrigationConsumptionPoint[] {
   const entries = extractIrrigationHistoryEntries(payload, entityId);
   if (entries.length < 2) return [];
@@ -124,7 +129,7 @@ export function buildIrrigationConsumptionSeries(
     const rawDelta = current >= previous ? current - previous : Math.max(0, current);
     const delta = rawDelta * unitMultiplier;
     if (!Number.isFinite(delta) || delta < 0) continue;
-    const descriptor = bucketDescriptor(period, entries[index].timestamp);
+    const descriptor = bucketDescriptor(period, entries[index].timestamp, locale);
     const existing = buckets.get(descriptor.key);
     buckets.set(descriptor.key, {
       ...descriptor,

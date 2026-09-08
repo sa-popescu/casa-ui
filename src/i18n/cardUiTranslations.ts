@@ -8,4 +8,20 @@ export const cardUiTranslations = {
   fr: {
     'card.configure': 'Configurer {name}', 'card.turnOn': 'Allumer {name}', 'card.turnOff': 'Éteindre {name}', 'card.timerActive': 'Minuteur actif', 'card.details': 'Détails de {name}', 'card.degrees': '{value} degrés', 'card.openingPercent': '{value} % ouvert', 'card.editSlats': 'Passer au contrôle des lames', 'card.editPosition': 'Revenir au contrôle de position', 'card.slats': 'Lames', 'card.quickCommands': 'Commandes rapides de {name}', 'card.editTilt': 'Inclinaison des lames de {name}', 'card.editPositionAria': 'Position de {name}', 'card.editEffect': 'Effet',
   },
+  ro: {
+    'card.configure': 'Configurează {name}',
+    'card.turnOn': 'Pornește {name}',
+    'card.turnOff': 'Oprește {name}',
+    'card.timerActive': 'Temporizator activ',
+    'card.details': 'Detalii {name}',
+    'card.degrees': '{value} grade',
+    'card.openingPercent': '{value}% deschis',
+    'card.editSlats': 'Comută la comanda lamelelor',
+    'card.editPosition': 'Revino la comanda poziției',
+    'card.slats': 'Lamele',
+    'card.quickCommands': 'Comenzi rapide {name}',
+    'card.editTilt': 'Înclinare lamele {name}',
+    'card.editPositionAria': 'Poziție {name}',
+    'card.editEffect': 'Efect',
+  },
 } as const;

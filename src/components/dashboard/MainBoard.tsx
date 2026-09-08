@@ -735,8 +735,8 @@ function resolveActivityMaxEntries(value: unknown) {
   return Math.max(MIN_ACTIVITY_MAX_ENTRIES, Math.min(MAX_ACTIVITY_MAX_ENTRIES, Math.round(parsed as number)));
 }
 
-function formatActivityTimeLabel(timestampMs: number) {
-  return new Date(timestampMs).toLocaleTimeString('it-IT', {
+function formatActivityTimeLabel(timestampMs: number, locale?: string) {
+  return new Date(timestampMs).toLocaleTimeString(locale, {
     hour: '2-digit',
     minute: '2-digit',
   });

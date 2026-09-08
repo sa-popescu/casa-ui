@@ -32,4 +32,15 @@ export const commonUiTranslations = {
     'common.filters': 'Filtres',
     'common.filtersDescription': 'Affinez les résultats sans perdre la recherche en cours.',
   },
+  ro: {
+    'common.search': 'Caută',
+    'common.results': '{count} rezultate',
+    'common.clearSearch': 'Șterge căutarea',
+    'common.filtersActive': 'Filtre, {count} active',
+    'common.openFilters': 'Deschide filtrele',
+    'common.reset': 'Resetează',
+    'common.removeFilter': 'Elimină filtrul {label}',
+    'common.filters': 'Filtre',
+    'common.filtersDescription': 'Rafinați rezultatele fără a pierde căutarea curentă.',
+  },
 } as const;

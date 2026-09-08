@@ -9,8 +9,22 @@ import {
 } from 'react';
 import { TRANSLATIONS, type TranslationKey } from './translations';
 
-export const SUPPORTED_LOCALES = ['it', 'en', 'fr'] as const;
+export const SUPPORTED_LOCALES = ['it', 'en', 'fr', 'ro'] as const;
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
+
+/**
+ * Locale used when neither the user, Home Assistant nor the browser expresses a
+ * usable preference. English is the neutral default: every catalog is complete
+ * in English, so it never leaks another language into the interface.
+ */
+export const DEFAULT_LOCALE: AppLocale = 'en';
+
+/**
+ * Order in which catalogs are consulted when a key is missing from the active
+ * locale. English comes first because it is the reference catalog; Italian is
+ * kept as a last resort so historical keys never render as a raw identifier.
+ */
+const FALLBACK_LOCALES: readonly AppLocale[] = ['en', 'it'];
 
 export const LANGUAGE_STORAGE_KEY = 'domusui.language.v1';
 
@@ -39,18 +53,27 @@ export function normalizeAppLocale(value: unknown): AppLocale | null {
 }
 
 export function detectBrowserLocale(): AppLocale {
-  if (typeof navigator === 'undefined') return 'it';
+  if (typeof navigator === 'undefined') return DEFAULT_LOCALE;
   const candidates = [...(navigator.languages ?? []), navigator.language];
   for (const candidate of candidates) {
     const locale = normalizeAppLocale(candidate);
     if (locale) return locale;
   }
-  return 'it';
+  return DEFAULT_LOCALE;
 }
 
+/**
+ * Reads the device-local language choice. Storage access can throw when the
+ * dashboard runs inside a restricted iframe or with site data blocked, so a
+ * failure degrades to "no explicit preference" instead of breaking the app.
+ */
 function readStoredLocale(): AppLocale | null {
   if (typeof window === 'undefined') return null;
-  return normalizeAppLocale(window.localStorage.getItem(LANGUAGE_STORAGE_KEY));
+  try {
+    return normalizeAppLocale(window.localStorage.getItem(LANGUAGE_STORAGE_KEY));
+  } catch {
+    return null;
+  }
 }
 
 function interpolate(message: string, parameters?: TranslationParameters) {
@@ -60,12 +83,22 @@ function interpolate(message: string, parameters?: TranslationParameters) {
   );
 }
 
+function resolveMessage(locale: AppLocale, key: TranslationKey): string {
+  const message = TRANSLATIONS[locale]?.[key];
+  if (typeof message === 'string') return message;
+  for (const fallback of FALLBACK_LOCALES) {
+    const candidate = TRANSLATIONS[fallback]?.[key];
+    if (typeof candidate === 'string') return candidate;
+  }
+  return key;
+}
+
 export function translateForLocale(
   locale: AppLocale,
   key: TranslationKey,
   parameters?: TranslationParameters,
 ) {
-  return interpolate(TRANSLATIONS[locale][key] ?? TRANSLATIONS.it[key], parameters);
+  return interpolate(resolveMessage(locale, key), parameters);
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
@@ -77,8 +110,11 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   const setLocale = useCallback((nextLocale: AppLocale) => {
     if (!SUPPORTED_LOCALES.includes(nextLocale)) return;
     setExplicitLocale(nextLocale);
-    if (typeof window !== 'undefined') {
+    if (typeof window === 'undefined') return;
+    try {
       window.localStorage.setItem(LANGUAGE_STORAGE_KEY, nextLocale);
+    } catch {
+      // The choice still applies to this session even if it cannot be persisted.
     }
   }, []);
 
@@ -105,12 +141,12 @@ export function I18nProvider({ children }: { children: ReactNode }) {
 }
 
 const fallbackI18nContext: I18nContextValue = {
-  locale: 'it',
+  locale: DEFAULT_LOCALE,
   setLocale: () => undefined,
   setHomeAssistantLocale: () => undefined,
-  t: (key, parameters) => translateForLocale('it', key, parameters),
-  formatNumber: (value, options) => new Intl.NumberFormat('it', options).format(value),
-  formatDate: (value, options) => new Intl.DateTimeFormat('it', options).format(value),
+  t: (key, parameters) => translateForLocale(DEFAULT_LOCALE, key, parameters),
+  formatNumber: (value, options) => new Intl.NumberFormat(DEFAULT_LOCALE, options).format(value),
+  formatDate: (value, options) => new Intl.DateTimeFormat(DEFAULT_LOCALE, options).format(value),
 };
 
 export function useI18n() {

@@ -1,4 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n/I18nProvider';
+import { formatForecastLabel } from '../i18n/forecastLabels';
 import type { MockEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
 import type { HaConnectionStatus } from './useHaLiveConnection';
 
@@ -502,57 +504,6 @@ function extractForecastPayloadFromWeatherApiResponse(
   return undefined;
 }
 
-function formatForecastLabel(
-  value: string | undefined,
-  isDaytime: boolean | undefined,
-  index: number,
-  forecastType: ResolvedWeatherForecastType,
-) {
-  if (!value) {
-    if (forecastType === 'hourly') {
-      return `${String(index + 1).padStart(2, '0')}:00`;
-    }
-    if (forecastType === 'twice_daily') {
-      return index === 0 ? 'Oggi Giorno' : `Slot ${index + 1}`;
-    }
-    return index === 0 ? 'Oggi' : `Giorno ${index + 1}`;
-  }
-  const parsed = new Date(value);
-  if (!Number.isFinite(parsed.getTime())) {
-    if (forecastType === 'hourly') {
-      return `${String(index + 1).padStart(2, '0')}:00`;
-    }
-    if (forecastType === 'twice_daily') {
-      return index === 0 ? 'Oggi Giorno' : `Slot ${index + 1}`;
-    }
-    return index === 0 ? 'Oggi' : `Giorno ${index + 1}`;
-  }
-  if (forecastType === 'hourly') {
-    try {
-      return new Intl.DateTimeFormat('it-IT', { hour: '2-digit' }).format(parsed);
-    } catch {
-      return `${String(parsed.getHours()).padStart(2, '0')}:00`;
-    }
-  }
-  if (forecastType === 'twice_daily') {
-    try {
-      const day = new Intl.DateTimeFormat('it-IT', { weekday: 'short' }).format(parsed);
-      const slot = isDaytime === undefined ? '' : isDaytime ? ' Giorno' : ' Notte';
-      return `${day}${slot}`;
-    } catch {
-      return isDaytime === false ? 'Notte' : 'Giorno';
-    }
-  }
-  if (index === 0) {
-    return 'Oggi';
-  }
-  try {
-    return new Intl.DateTimeFormat('it-IT', { weekday: 'short' }).format(parsed);
-  } catch {
-    return parsed.toLocaleDateString();
-  }
-}
-
 export function useDashboardState(): ReturnType<typeof useDashboardStateInternal>;
 export function useDashboardState(options: UseDashboardStateOptions): ReturnType<typeof useDashboardStateInternal>;
 export function useDashboardState(options?: UseDashboardStateOptions) {
@@ -560,6 +511,7 @@ export function useDashboardState(options?: UseDashboardStateOptions) {
 }
 
 function useDashboardStateInternal(options?: UseDashboardStateOptions) {
+  const { locale, t } = useI18n();
   const [userName, setUserNameState] = useState(readStoredUserName);
   const [lampOn, setLampOn] = useState(true);
   const [lampBrightness, setLampBrightnessState] = useState(40);
@@ -1253,7 +1205,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
             toNumberOrUndefined(liveWeather?.precipitation) ??
             0;
           return {
-            label: formatForecastLabel(entry.datetime, entry.isDaytime, index, weatherForecastType),
+            label: formatForecastLabel(locale, t, { datetime: entry.datetime, isDaytime: entry.isDaytime, index, forecastType: weatherForecastType }),
             datetime: entry.datetime,
             isDaytime: entry.isDaytime,
             condition: entry.condition ?? liveWeather?.state ?? 'sunny',
@@ -1280,7 +1232,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
             const baseline = Math.round(weatherTemp) + (index === 0 ? 0 : index % 2 === 0 ? 1 : -1);
             const precipitationProbability = Math.max(0, 8 + index * 3);
             return {
-              label: formatForecastLabel(undefined, undefined, index, 'hourly'),
+              label: formatForecastLabel(locale, t, { index, forecastType: 'hourly' }),
               condition: liveWeather?.state ?? 'partlycloudy',
               high: baseline,
               low: baseline,
@@ -1295,7 +1247,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
               const low = baseline - (isDaytime ? 2 : 3);
               const precipitationProbability = Math.max(0, 10 + index * 4);
               return {
-                label: formatForecastLabel(undefined, isDaytime, index, 'twice_daily'),
+                label: formatForecastLabel(locale, t, { isDaytime, index, forecastType: 'twice_daily' }),
                 isDaytime,
                 condition: liveWeather?.state ?? 'partlycloudy',
                 high: baseline,
@@ -1309,7 +1261,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
             const low = baseline - 4;
             const precipitationProbability = Math.max(0, 12 + index * 5);
             return {
-              label: formatForecastLabel(undefined, undefined, index, 'daily'),
+              label: formatForecastLabel(locale, t, { index, forecastType: 'daily' }),
               condition: liveWeather?.state ?? 'partlycloudy',
               high: baseline,
               low,

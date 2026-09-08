@@ -6,6 +6,7 @@ import type { ForecastDensity, WeatherSecondaryInfo } from '../../types/dashboar
 import { AnimatedWeatherIcon } from './AnimatedWeatherIcon';
 import { useCardSize } from './useCardSize';
 import { useI18n } from '../../i18n/I18nProvider';
+import { formatForecastLabel } from '../../i18n/forecastLabels';
 
 type WeatherCardProps = {
   weather: DashboardStateShape['weather'];
@@ -33,57 +34,6 @@ function toFahrenheit(temp: number) {
 
 function toFiniteNumber(value: unknown) {
   return typeof value === 'number' && Number.isFinite(value) ? value : undefined;
-}
-
-function normalizeForecastLabel(
-  label: string,
-  datetime: string | undefined,
-  isDaytime: boolean | undefined,
-  index: number,
-  forecastType: 'daily' | 'hourly' | 'twice_daily',
-) {
-  if (forecastType === 'hourly') {
-    if (datetime) {
-      const parsed = new Date(datetime);
-      if (Number.isFinite(parsed.getTime())) {
-        try {
-          return new Intl.DateTimeFormat('it-IT', { hour: '2-digit' }).format(parsed);
-        } catch {
-          return `${String(parsed.getHours()).padStart(2, '0')}:00`;
-        }
-      }
-    }
-    return `${String(index + 1).padStart(2, '0')}:00`;
-  }
-  if (forecastType === 'twice_daily') {
-    if (datetime) {
-      const parsed = new Date(datetime);
-      if (Number.isFinite(parsed.getTime())) {
-        try {
-          const day = new Intl.DateTimeFormat('it-IT', { weekday: 'short' }).format(parsed);
-          const slot = isDaytime === undefined ? '' : isDaytime ? ' Giorno' : ' Notte';
-          return `${day}${slot}`;
-        } catch {
-          return isDaytime === false ? 'Notte' : 'Giorno';
-        }
-      }
-    }
-    return isDaytime === false ? 'Notte' : index === 0 ? 'Oggi Giorno' : `Slot ${index + 1}`;
-  }
-  const trimmed = (label ?? '').trim();
-  if (trimmed.length > 0) {
-    return index === 0 ? 'Oggi' : trimmed.length > 4 ? trimmed.slice(0, 3) : trimmed;
-  }
-  if (index === 0) {
-    return 'Oggi';
-  }
-  try {
-    const day = new Date();
-    day.setDate(day.getDate() + index);
-    return new Intl.DateTimeFormat('it-IT', { weekday: 'short' }).format(day);
-  } catch {
-    return `G${index + 1}`;
-  }
 }
 
 function resolveDisplayMode(
@@ -157,7 +107,7 @@ export function WeatherCard({
   conditionOverride,
   clampTypography = false,
 }: WeatherCardProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const { ref: cardRef, density: cardDensity, width: cardWidth, height: cardHeight, hasSize: hasCardSize } = useCardSize({
     tinyWidth: 270,
     tinyHeight: 165,
@@ -404,7 +354,7 @@ export function WeatherCard({
                       isToday ? `${compactTodayLabelClass} text-[color:var(--ui-text-primary)]` : `${compactDayLabelClass} text-[color:var(--ui-text-tertiary)]`
                     }`}
                   >
-                    {normalizeForecastLabel(entry.label, entry.datetime, entry.isDaytime, index, forecastType)}
+                    {formatForecastLabel(locale, t, { datetime: entry.datetime, isDaytime: entry.isDaytime, index, forecastType, fallbackLabel: entry.label })}
                   </p>
                   <div className={`mt-0.5 flex items-center ${isToday ? 'gap-1' : 'gap-0.5'}`}>
                     <span className="shrink-0 text-[color:var(--ui-text-primary)] leading-none">
@@ -546,7 +496,7 @@ export function WeatherCard({
             return (
               <div key={`${entry.label}-${index}`} className="min-w-0 flex flex-1 flex-col items-center text-center">
                 <p className={`${forecastLabelClass} font-medium text-[color:var(--ui-text-secondary)]`}>
-                  {normalizeForecastLabel(entry.label, entry.datetime, entry.isDaytime, index, forecastType)}
+                  {formatForecastLabel(locale, t, { datetime: entry.datetime, isDaytime: entry.isDaytime, index, forecastType, fallbackLabel: entry.label })}
                 </p>
                 <span className="mt-1 text-[color:var(--ui-text-primary)]">
                   <AnimatedWeatherIcon condition={entry.condition} size={forecastIconSize} />

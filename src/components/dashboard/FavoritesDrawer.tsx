@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { Keyboard, Mic, MicOff, PencilLine, SendHorizontal, Sparkles, X } from 'lucide-react';
 import type { AssistantAgentClient } from '../../services/assistant/agentClients';
 import { useI18n } from '../../i18n/I18nProvider';
+import { SPEECH_RECOGNITION_LANGUAGES } from '../../i18n/speechLocales';
 
 type FavoritesDrawerProps = {
   isOpen: boolean;
@@ -669,7 +670,7 @@ export function FavoritesDrawer({ isOpen, onOpen, onClose, agentClient, haEntity
     }
 
     const recognition = new SpeechRecognitionCtor();
-    recognition.lang = locale === 'fr' ? 'fr-FR' : locale === 'en' ? 'en-US' : 'it-IT';
+    recognition.lang = SPEECH_RECOGNITION_LANGUAGES[locale];
     recognition.continuous = true;
     recognition.interimResults = true;
     recognition.maxAlternatives = 1;

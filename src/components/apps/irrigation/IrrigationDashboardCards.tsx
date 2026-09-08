@@ -17,6 +17,18 @@ import {
 import GlassToggle from '../../ui/GlassToggle';
 import { IRRIGATION_ABSOLUTE_MAX_DURATION_MIN } from './irrigationConfigurationModel';
 import { useI18n } from '../../../i18n/I18nProvider';
+import type { TranslationKey } from '../../../i18n/translations';
+
+/** Monday-first weekday initials for the weekly consumption sparkline. */
+const WEEKDAY_INITIAL_KEYS: readonly TranslationKey[] = [
+  'irrigation.weekday.mon',
+  'irrigation.weekday.tue',
+  'irrigation.weekday.wed',
+  'irrigation.weekday.thu',
+  'irrigation.weekday.fri',
+  'irrigation.weekday.sat',
+  'irrigation.weekday.sun',
+];
 
 const IRRIGATION_HERO_IMAGE = new URL(
   '../../../assets/irrigation-smart-hero.jpg',
@@ -529,7 +541,7 @@ export function IrrigationConsumptionSnapshotCard({
           ))}
         </div>
         <div className="mt-2 hidden grid-cols-7 text-center text-[8px] font-semibold text-[color:var(--ui-text-tertiary)] xl:grid">
-          {['L', 'M', 'M', 'G', 'V', 'S', 'D'].map((day, index) => <span key={`${day}-${index}`}>{day}</span>)}
+          {WEEKDAY_INITIAL_KEYS.map((dayKey) => <span key={dayKey}>{t(dayKey)}</span>)}
         </div>
       </div>
 
@@ -567,7 +579,7 @@ export function IrrigationUsageCard({ usage, average, savingsLabel, positiveSavi
       <div className="mt-3 flex items-end justify-between gap-3">
         <div>
           <p className="text-[10px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.usage.water')}</p>
-          <p className="mt-0.5 text-lg font-semibold">{usage.toLocaleString('it-IT')} L</p>
+          <p className="mt-0.5 text-lg font-semibold">{formatNumber(usage)} L</p>
         </div>
         <p className="text-right text-[10px] text-[color:var(--ui-text-secondary)]">{t('irrigation.usage.averageWeek')}<br />{formatNumber(average)} L</p>
       </div>

@@ -23,4 +23,12 @@ export const routeTranslations = {
     'route.comingSoon.description': 'Cette section est encore en cours de traduction. Elle sera disponible dans votre langue lors d’une prochaine mise à jour.',
     'route.comingSoon.back': 'Retour à l’accueil',
   },
+  ro: {
+    'route.loading.title': 'Se pregătește panoul…',
+    'route.loading.description': 'Se încarcă locuința și comenzile ei.',
+    'route.comingSoon.eyebrow': 'Domus UI',
+    'route.comingSoon.title': 'În curând',
+    'route.comingSoon.description': 'Această secțiune este încă în traducere. Va fi disponibilă în limba dvs. într-o actualizare viitoare.',
+    'route.comingSoon.back': 'Înapoi la Acasă',
+  },
 } as const;

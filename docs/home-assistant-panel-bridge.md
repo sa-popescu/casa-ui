@@ -140,7 +140,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
     if (this._iframe) return;
 
     const appUrl = new URL(this._panel?.config?.app_url || "/local/dashboard/index.html", window.location.origin);
-    if (appUrl.origin !== window.location.origin) throw new Error("Il panel deve essere same-origin.");
+    if (appUrl.origin !== window.location.origin) throw new Error("The Domus UI panel must be served from the same origin.");
     this._iframe = document.createElement("iframe");
     this._iframe.id = "ha-dashboard-frame";
     this._iframe.src = appUrl.toString();
@@ -261,10 +261,10 @@ class HaDashboardBuilderPanel extends HTMLElement {
       const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
       try {
         if (!REQUEST_ID.test(requestId) || !isValidService(payload.domain, payload.service, payload.serviceData ?? {})) {
-          throw new Error("Richiesta servizio non ammessa.");
+          throw new Error("Service request not allowed.");
         }
         if (!this._hass?.callService) {
-          throw new Error("Home Assistant callService non disponibile.");
+          throw new Error("Home Assistant callService is not available.");
         }
         await this._hass.callService(payload.domain, payload.service, payload.serviceData ?? {});
         this._postToIframe({ type: "ha-panel-call-service-result", requestId, ok: true });
@@ -273,7 +273,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
           type: "ha-panel-call-service-result",
           requestId,
           ok: false,
-          error: error instanceof Error ? error.message : "Servizio Home Assistant fallito.",
+          error: error instanceof Error ? error.message : "The Home Assistant service call failed.",
         });
       }
       return;
@@ -284,7 +284,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
       try {
         const message = payload.message;
         if (!REQUEST_ID.test(requestId) || !isValidWsMessage(message)) {
-          throw new Error("Messaggio call-api non ammesso.");
+          throw new Error("call-api message not allowed.");
         }
         let result;
         if (this._hass?.connection?.sendMessagePromise) {
@@ -292,7 +292,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
         } else if (typeof this._hass?.callWS === "function") {
           result = await this._hass.callWS(message);
         } else {
-          throw new Error("Canale API websocket Home Assistant non disponibile.");
+          throw new Error("The Home Assistant websocket API channel is not available.");
         }
         this._postToIframe({
           type: "ha-panel-call-api-result",
@@ -305,7 +305,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
           type: "ha-panel-call-api-result",
           requestId,
           ok: false,
-          error: error instanceof Error ? error.message : "Richiesta API Home Assistant fallita.",
+          error: error instanceof Error ? error.message : "The Home Assistant API request failed.",
         });
       }
     }
