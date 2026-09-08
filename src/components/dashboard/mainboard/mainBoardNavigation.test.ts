@@ -60,7 +60,7 @@ describe('mainBoardNavigation', () => {
   });
 
   it('recognizes nested routes in embedded and query-based navigation', () => {
-    expect(isNestedDashboardNavigationTarget('/panel_iframe/domusos#/settings/entities')).toBe(
+    expect(isNestedDashboardNavigationTarget('/panel_iframe/casaui#/settings/entities')).toBe(
       true,
     );
     expect(isNestedDashboardNavigationTarget('/?view=settings-entities')).toBe(true);

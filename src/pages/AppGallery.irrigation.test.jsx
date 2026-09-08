@@ -64,7 +64,7 @@ describe('Irrigation App Library configuration', () => {
       'Irrigation configuration saved for the whole home.',
     ));
     expect(stored).toMatchObject({
-      schema: 'domusos-app-configurations',
+      schema: 'casaui-app-configurations',
       revision: 1,
       updatedByUserId: 'owner-1',
       apps: { irrigation: expect.any(Object) },

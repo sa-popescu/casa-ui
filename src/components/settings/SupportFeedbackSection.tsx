@@ -12,7 +12,7 @@ import type { ReactNode } from 'react';
 import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
 import { useI18n } from '../../i18n/I18nProvider';
 
-const REPOSITORY_URL = 'https://github.com/Mattia2399/DomusUI';
+const REPOSITORY_URL = 'https://github.com/sa-popescu/casa-ui';
 
 type SupportFeedbackSectionProps = {
   appVersion: string;

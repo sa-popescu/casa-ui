@@ -1,0 +1,14 @@
+{
+  "title": "Casa UI",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configura Casa UI",
+        "description": "Aggiungi Casa UI alla barra laterale. Userà l'account Home Assistant attuale per identità, permessi e comandi."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Casa UI è già configurato."
+    }
+  }
+}

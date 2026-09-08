@@ -1,4 +1,4 @@
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -9,12 +9,11 @@ function readProjectFile(relativePath: string) {
 }
 
 describe('Home Assistant panel distribution contract', () => {
-  it('keeps the HACS integration aligned with the registered custom element', () => {
+  it('keeps the integration aligned with the registered custom element', () => {
     const installation = readProjectFile('docs/installation-beta.md');
     const bridge = readProjectFile('docs/home-assistant-panel-bridge.md');
-    const integrationConstants = readProjectFile('custom_components/domusos/const.py');
-    const integrationSetup = readProjectFile('custom_components/domusos/__init__.py');
-    const hacsManifest = JSON.parse(readProjectFile('hacs.json')) as Record<string, unknown>;
+    const integrationConstants = readProjectFile('custom_components/casaui/const.py');
+    const integrationSetup = readProjectFile('custom_components/casaui/__init__.py');
     const viteConfig = readProjectFile('vite.config.ts');
 
     expect(installation).toContain('You do not need to edit `configuration.yaml`');
@@ -23,12 +22,26 @@ describe('Home Assistant panel distribution contract', () => {
     expect(integrationSetup).toContain('getattr(frontend, "async_panel_exists", None)');
     expect(integrationSetup).not.toContain('if frontend.async_panel_exists(');
     expect(integrationSetup).toContain('"app_url": f"{STATIC_URL_PATH}/index.html?v={VERSION}"');
-    expect(hacsManifest).toMatchObject({
-      zip_release: true,
-      filename: 'domusos.zip',
-    });
     expect(bridge).toContain(`customElements.define("${PANEL_ELEMENT_NAME}"`);
     expect(bridge).toContain('"config/area_registry/list"');
     expect(viteConfig).toContain("fileName: 'ha-dashboard-builder-panel.js'");
+  });
+
+  it('is installed locally rather than through HACS', () => {
+    // The fork is deployed by scripts/deploy-to-homeassistant.sh. A HACS
+    // manifest reappearing would mean the integration can be overwritten by an
+    // automatic update, which is exactly what this project moved away from.
+    expect(existsSync(resolve(process.cwd(), 'hacs.json'))).toBe(false);
+
+    const deployScript = readProjectFile('scripts/deploy-to-homeassistant.sh');
+    expect(deployScript).toContain('/config/custom_components');
+    expect(deployScript).toContain('Backing up the current install');
+  });
+
+  it('keeps the upstream attribution the licence requires', () => {
+    const notice = readProjectFile('NOTICE.md');
+    expect(notice).toContain('Mattia2399/DomusUI');
+    expect(notice).toContain('GNU General Public License');
+    expect(existsSync(resolve(process.cwd(), 'LICENSE'))).toBe(true);
   });
 });

@@ -26,7 +26,7 @@ vi.mock('./OnboardingExperience', () => ({
 }));
 
 vi.mock('../../pages/Home', () => ({
-  default: () => <div>Dashboard Domus UI</div>,
+  default: () => <div>Dashboard Casa UI</div>,
 }));
 
 describe('ExperienceGate onboarding completion', () => {
@@ -51,7 +51,7 @@ describe('ExperienceGate onboarding completion', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Apri la dashboard' }));
 
-    expect(await screen.findByText('Dashboard Domus UI')).toBeTruthy();
+    expect(await screen.findByText('Dashboard Casa UI')).toBeTruthy();
   });
 
   it('keeps the explicit reconnect route in the quick configuration flow', () => {
@@ -68,6 +68,6 @@ describe('ExperienceGate onboarding completion', () => {
     );
 
     expect(screen.getByRole('button', { name: 'Apri la dashboard' })).toBeTruthy();
-    expect(screen.queryByText('Dashboard Domus UI')).toBeNull();
+    expect(screen.queryByText('Dashboard Casa UI')).toBeNull();
   });
 });

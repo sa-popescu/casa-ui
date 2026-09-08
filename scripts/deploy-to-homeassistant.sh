@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
-# Installs a locally built Domus UI over the copy on a Home Assistant host.
+# Installs a locally built Casa UI over the copy on a Home Assistant host.
 #
-# Intended for testing a build before it is released through HACS. HACS will
-# overwrite this on its next update of the integration, which is the point: the
-# host stays a normal HACS install and this is only a temporary override.
+# This is how Casa UI is installed. The project is not distributed through
+# HACS, so nothing else writes to this directory and no automatic update can
+# overwrite it. The previous install is backed up into /config first.
 #
 # Usage:
 #   scripts/deploy-to-homeassistant.sh [ssh-host]
@@ -14,10 +14,10 @@
 set -euo pipefail
 
 HOST="${1:-haos}"
-REMOTE_DIR="/config/custom_components/domusos"
+REMOTE_DIR="/config/custom_components/casaui"
 PROJECT_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-STAGE="${TMPDIR:-/tmp}/domusos-deploy"
-ARCHIVE="${TMPDIR:-/tmp}/domusos-deploy.tar.gz"
+STAGE="${TMPDIR:-/tmp}/casaui-deploy"
+ARCHIVE="${TMPDIR:-/tmp}/casaui-deploy.tar.gz"
 
 cd "$PROJECT_ROOT"
 
@@ -38,43 +38,43 @@ fi
 
 echo "Staging the payload…"
 rm -rf "$STAGE"
-mkdir -p "$STAGE/domusos"
+mkdir -p "$STAGE/casaui"
 
 # The Python side of the integration.
-cp custom_components/domusos/*.py "$STAGE/domusos/"
-cp custom_components/domusos/manifest.json "$STAGE/domusos/"
-cp custom_components/domusos/strings.json "$STAGE/domusos/"
-mkdir -p "$STAGE/domusos/translations"
-cp custom_components/domusos/translations/*.json "$STAGE/domusos/translations/"
-if [[ -d custom_components/domusos/brand ]]; then
-  mkdir -p "$STAGE/domusos/brand"
-  cp custom_components/domusos/brand/* "$STAGE/domusos/brand/"
+cp custom_components/casaui/*.py "$STAGE/casaui/"
+cp custom_components/casaui/manifest.json "$STAGE/casaui/"
+cp custom_components/casaui/strings.json "$STAGE/casaui/"
+mkdir -p "$STAGE/casaui/translations"
+cp custom_components/casaui/translations/*.json "$STAGE/casaui/translations/"
+if [[ -d custom_components/casaui/brand ]]; then
+  mkdir -p "$STAGE/casaui/brand"
+  cp custom_components/casaui/brand/* "$STAGE/casaui/brand/"
 fi
 
 # The built frontend, including the panel bridge vite emits from the docs.
-mkdir -p "$STAGE/domusos/frontend"
-cp -r dist/. "$STAGE/domusos/frontend/"
+mkdir -p "$STAGE/casaui/frontend"
+cp -r dist/. "$STAGE/casaui/frontend/"
 
 echo "Creating the archive…"
 rm -f "$ARCHIVE"
 # Windows ships bsdtar as tar.exe; both accept these flags.
-tar -czf "$ARCHIVE" -C "$STAGE" domusos
+tar -czf "$ARCHIVE" -C "$STAGE" casaui
 
 echo "Copying to $HOST…"
-scp -q "$ARCHIVE" "$HOST:/tmp/domusos-deploy.tar.gz"
+scp -q "$ARCHIVE" "$HOST:/tmp/casaui-deploy.tar.gz"
 
 echo "Installing on $HOST…"
 ssh "$HOST" bash -s <<REMOTE
 set -euo pipefail
-BACKUP="/config/domusos-backup-\$(date +%Y%m%d-%H%M%S).tar.gz"
+BACKUP="/config/casaui-backup-\$(date +%Y%m%d-%H%M%S).tar.gz"
 if [ -d "$REMOTE_DIR" ]; then
   echo "Backing up the current install to \$BACKUP"
-  tar -czf "\$BACKUP" -C /config/custom_components domusos
+  tar -czf "\$BACKUP" -C /config/custom_components casaui
 fi
 rm -rf "$REMOTE_DIR"
 mkdir -p /config/custom_components
-tar -xzf /tmp/domusos-deploy.tar.gz -C /config/custom_components
-rm -f /tmp/domusos-deploy.tar.gz
+tar -xzf /tmp/casaui-deploy.tar.gz -C /config/custom_components
+rm -f /tmp/casaui-deploy.tar.gz
 echo "Installed files:"
 find "$REMOTE_DIR" -maxdepth 1 -mindepth 1 | sort
 REMOTE

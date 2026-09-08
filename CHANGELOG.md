@@ -54,7 +54,7 @@
   respect the configured column count in manual mode.
 - Favorites stacks populate automatically without removing cards that were
   already placed manually on the canvas.
-- Public repository assets and documentation aligned with the Domus UI brand
+- Public repository assets and documentation aligned with the Casa UI brand
   and the HACS information view.
 
 ### Fixed
@@ -70,13 +70,13 @@
 
 ### Changed
 
-- The public product name is now **Domus UI**, better reflecting its role as a
+- The public product name is now **Casa UI**, better reflecting its role as a
   Home Assistant dashboard and builder.
-- The public repository was renamed to `Mattia2399/DomusUI`; GitHub preserves a
+- The public repository was renamed to `sa-popescu/casa-ui`; GitHub preserves a
   redirect from the previous address.
 - Panel title, Config Flow, HACS, onboarding, documentation, and user-facing
   messages now use the new brand consistently.
-- `domusos` remains the compatible technical domain for the integration,
+- `casaui` remains the compatible technical domain for the integration,
   storage, internal URLs, and HACS package; existing layouts require no
   migration.
 - Added 256/512 px icons and documentation for Home Assistant brand assets.
@@ -116,7 +116,7 @@
 - Real consumption history for 7 days, 30 days, and 12 months, including data
   caching and refreshes that preserve existing values instead of showing `N/A`.
 - Clearly separated Demo mockups for Utility Room and Pool & Spa.
-- Recognition of an existing shared Domus UI configuration from a new origin,
+- Recognition of an existing shared Casa UI configuration from a new origin,
   including `localhost`, avoiding repeated setup for the same home.
 - Roadmap for a server-side irrigation engine with scheduler, watchdog, safe
   recovery, and fail-closed controls in the HACS integration.
@@ -187,7 +187,7 @@
 - Public **DomusOS** identity applied to the app, GitHub project, Home Assistant
   panel, and HACS distribution.
 - HACS integration with Config Flow and automatic panel registration.
-- `domusos.zip` release package, HACS validation, and tag-based automated
+- `casaui.zip` release package, HACS validation, and tag-based automated
   publishing.
 - Complete GitHub README with real screenshots, page matrix, and HACS
   installation.

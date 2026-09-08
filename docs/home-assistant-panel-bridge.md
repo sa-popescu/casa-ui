@@ -34,7 +34,7 @@ const REQUEST_ID = /^ha-panel-call-(?:service|api)-\d{10,}-[a-z0-9]+$/;
 const SHARED_HOUSE_KEY = "premium-home.shared-house.v1";
 const DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1";
 const DASHBOARD_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1";
-const APP_CONFIGURATIONS_KEY = "domusos.app-configurations.v1";
+const APP_CONFIGURATIONS_KEY = "casaui.app-configurations.v1";
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const isValidService = (domain, service, data) =>
   typeof domain === "string" && HA_NAME.test(domain) &&
@@ -63,7 +63,7 @@ const isValidDashboardRevisionHistory = (value) =>
   );
 const isValidDashboardResetMarker = (value) =>
   isRecord(value) &&
-  value.schema === "domusos-dashboard-reset" &&
+  value.schema === "casaui-dashboard-reset" &&
   value.version === 1 &&
   (value.status === "pending" || value.status === "complete") &&
   typeof value.resetId === "string" && /^[a-z0-9-]{8,160}$/i.test(value.resetId) &&
@@ -76,7 +76,7 @@ const isValidDashboardResetMarker = (value) =>
     (typeof value.completedAt === "string" && Number.isFinite(Date.parse(value.completedAt))));
 const isValidAppConfigurations = (value) =>
   isRecord(value) &&
-  value.schema === "domusos-app-configurations" &&
+  value.schema === "casaui-app-configurations" &&
   value.version === 1 &&
   Number.isSafeInteger(value.revision) && value.revision > 0 &&
   typeof value.updatedAt === "string" && Number.isFinite(Date.parse(value.updatedAt)) &&
@@ -140,7 +140,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
     if (this._iframe) return;
 
     const appUrl = new URL(this._panel?.config?.app_url || "/local/dashboard/index.html", window.location.origin);
-    if (appUrl.origin !== window.location.origin) throw new Error("The Domus UI panel must be served from the same origin.");
+    if (appUrl.origin !== window.location.origin) throw new Error("The Casa UI panel must be served from the same origin.");
     this._iframe = document.createElement("iframe");
     this._iframe.id = "ha-dashboard-frame";
     this._iframe.src = appUrl.toString();

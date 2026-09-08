@@ -1,0 +1,14 @@
+{
+  "title": "Casa UI",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurați Casa UI",
+        "description": "Adăugați Casa UI în bara laterală. Aplicația folosește contul Home Assistant curent pentru identitate, permisiuni și comenzi."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Casa UI este deja configurat."
+    }
+  }
+}

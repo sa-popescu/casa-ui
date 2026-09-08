@@ -4,15 +4,15 @@ Updated: 2026-09-02
 
 ## Before updating
 
-1. Download a dashboard backup from Domus UI.
+1. Download a dashboard backup from Casa UI.
 2. Create a Home Assistant backup.
 3. Read the new release notes in `CHANGELOG.md`.
-4. Confirm that the GitHub Release contains `domusos.zip` and `SHA256SUMS`.
+4. Confirm that the GitHub Release contains `casaui.zip` and `SHA256SUMS`.
 5. Remember that backups and synchronization exclude tokens, PINs, codes, and passkeys.
 
 ## Update through HACS
 
-1. Open HACS and select Domus UI.
+1. Open HACS and select Casa UI.
 2. Install the offered release.
 3. Restart Home Assistant when requested.
 4. Hard-refresh the browser or fully reopen the Home Assistant app.
@@ -33,7 +33,7 @@ HACS updates the integration, bridge, and frontend together. Do not manually ove
 
 ## Roll back the integration
 
-1. Open Domus UI in HACS.
+1. Open Casa UI in HACS.
 2. From the download menu, select one of the available previous releases.
 3. Reinstall it and restart Home Assistant.
 4. Hard-refresh the browser.
@@ -43,10 +43,10 @@ HACS rollback and layout restore are separate operations: the first changes appl
 
 ## Emergency recovery
 
-If Domus UI does not open:
+If Casa UI does not open:
 
 - use the standard Home Assistant dashboard;
-- temporarily disable or remove the Domus UI integration;
+- temporarily disable or remove the Casa UI integration;
 - reinstall a known release from HACS and restart Home Assistant;
-- record the installed version, browser, operating system, and `domusos` log messages;
+- record the installed version, browser, operating system, and `casaui` log messages;
 - never share tokens, PINs, or complete storage files in support tickets.

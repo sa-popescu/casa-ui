@@ -590,7 +590,7 @@ function AutomationsWorkspace({
       alias: title,
       // Stored inside the Home Assistant automation config, so it must not
       // depend on the locale the author happened to be using.
-      description: 'Created from the Domus UI dashboard builder',
+      description: 'Created from the Casa UI dashboard builder',
       trigger: [trigger],
       condition: payloadConditions,
       action: actionSequence,

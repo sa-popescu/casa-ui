@@ -1,0 +1,14 @@
+{
+  "title": "Casa UI",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Casa UI",
+        "description": "Add Casa UI to the sidebar. It uses the current Home Assistant account for identity, permissions and commands."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Casa UI is already configured."
+    }
+  }
+}

@@ -1,4 +1,4 @@
-# Romanian glossary for Domus UI
+# Romanian glossary for Casa UI
 
 Reference for the `ro` locale. Keep these terms consistent everywhere so the
 interface reads as one product rather than a collection of separate screens.
@@ -11,7 +11,7 @@ interface reads as one product rather than a collection of separate screens.
 - Buttons and menu entries use the infinitive or a noun: "Salvează" is avoided in
   favour of "Salvați" for actions the user confirms, and plain nouns for tabs.
 - Keep `{placeholder}` tokens byte for byte, including their surrounding spacing.
-- Never translate product names: Home Assistant, Domus UI, HACS, Wi-Fi, Zigbee,
+- Never translate product names: Home Assistant, Casa UI, HACS, Wi-Fi, Zigbee,
   Z-Wave, Matter, Thread, Bluetooth, MQTT, Sonos, Google Cast, Music Assistant.
 - Keep ellipsis characters (…) and non-breaking punctuation as they appear in English.
 - Sentence case for titles, no title case.

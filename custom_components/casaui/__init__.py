@@ -1,4 +1,4 @@
-"""Domus UI integration."""
+"""Casa UI integration."""
 
 from __future__ import annotations
 
@@ -56,7 +56,7 @@ def _remove_panel(hass: HomeAssistant, frontend_url_path: str) -> None:
     The removal is unconditional on purpose. `_panel_exists` relies on
     Home Assistant internals that are not part of the public API, so a probe
     that stops resolving would silently skip the removal and leave the next
-    setup to fail with "Overwriting panel domusos".
+    setup to fail with "Overwriting panel casaui".
     """
     remove_panel = frontend.async_remove_panel
     keyword_arguments: dict[str, Any] = {}
@@ -70,14 +70,14 @@ def _remove_panel(hass: HomeAssistant, frontend_url_path: str) -> None:
 
 
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
-    """Set up Domus UI."""
+    """Set up Casa UI."""
     return True
 
 
 async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
-    """Register the Domus UI static frontend and sidebar panel."""
+    """Register the Casa UI static frontend and sidebar panel."""
     frontend_directory = Path(__file__).parent / "frontend"
 
     assets_present = await hass.async_add_executor_job(
@@ -87,7 +87,7 @@ async def async_setup_entry(
         # ConfigEntryError, not FileNotFoundError: only the ConfigEntry
         # exceptions are turned into a readable reason on the integrations page.
         raise ConfigEntryError(
-            "Domus UI frontend assets are missing. Reinstall the integration from HACS."
+            "Casa UI frontend assets are missing. Reinstall the integration from HACS."
         )
 
     domain_data = hass.data.setdefault(DOMAIN, {})
@@ -105,7 +105,7 @@ async def async_setup_entry(
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(
-            "The 'domusos' panel path is already in use. Remove the legacy "
+            "The 'casaui' panel path is already in use. Remove the legacy "
             "panel_custom entry before setting up the HACS integration."
         )
 
@@ -140,6 +140,6 @@ async def async_setup_entry(
 async def async_unload_entry(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
-    """Unload Domus UI and remove its sidebar panel."""
+    """Unload Casa UI and remove its sidebar panel."""
     _remove_panel(hass, PANEL_URL_PATH)
     return True

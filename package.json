@@ -1,8 +1,8 @@
 {
-  "name": "domusos",
+  "name": "casaui",
   "private": true,
   "version": "0.1.0-beta.14",
-  "description": "Domus UI — premium responsive dashboard and visual builder for Home Assistant",
+  "description": "Casa UI - responsive dashboard and visual builder for Home Assistant",
   "type": "module",
   "engines": {
     "node": ">=22.22.0"
@@ -14,20 +14,18 @@
     "runtime:check": "node scripts/check-runtime.mjs",
     "check": "tsc --noEmit",
     "lint": "tsc --noEmit",
-    "audit:release": "node scripts/audit-release.mjs",
     "i18n:audit": "node scripts/find-untranslated-strings.mjs",
     "i18n:parity": "node scripts/check-locale-parity.mjs",
     "i18n:scope": "node scripts/check-i18n-scope.mjs",
     "build:budget": "node scripts/check-bundle-budget.mjs",
-    "release:notes": "node scripts/generate-release-notes.mjs",
-    "release:notes:check": "node scripts/generate-release-notes.mjs --check",
-    "release:package": "npm run build && node scripts/package-release.mjs",
-    "release:gate": "npm run runtime:check && npm run release:notes:check && npm run check && npm run i18n:parity && npm run test:unit && npm run build && npm run build:budget && npm run audit:release && npm run test:e2e",
     "test": "npm run test:unit",
     "test:unit": "vitest run",
     "test:e2e": "playwright test",
     "test:all": "npm run test:unit && npm run test:e2e",
-    "test:watch": "vitest"
+    "test:watch": "vitest",
+    "verify": "npm run check && npm run i18n:parity && npm run test:unit && npm run build && npm run build:budget && npm run audit",
+    "deploy": "bash scripts/deploy-to-homeassistant.sh",
+    "audit": "node scripts/audit-dependencies.mjs"
   },
   "dependencies": {
     "@headlessui/react": "^2.2.10",

@@ -1,7 +1,7 @@
 import { spawnSync } from 'node:child_process';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { evaluateAuditReport } from './audit-release-policy.mjs';
+import { evaluateAuditReport } from './audit-policy.mjs';
 import { validateRouterMode } from './router-mode-contract.mjs';
 
 const scriptsDirectory = dirname(fileURLToPath(import.meta.url));

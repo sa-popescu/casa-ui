@@ -32,7 +32,7 @@ Le route non ancora tradotte dovranno mostrare, quando la lingua attiva non è l
 - `/appgallery` e l’app Irrigazione completate in IT/EN/FR: launcher, shell dedicata, panoramica, zone, programmazione, calendario, consumi, configurazione, messaggi operativi e anteprime demo delle app in arrivo.
 - Le altre route restano protette dal gate localizzato quando la lingua attiva non è l’italiano.
 - Stati, anomalie e domini dell’inventario Home Assistant vengono tradotti nell’interfaccia senza alterare nomi di entità, dispositivi, aree o persone forniti dal server.
-- Traduzione francese dell'integrazione Home Assistant in `custom_components/domusos/translations/fr.json`.
+- Traduzione francese dell'integrazione Home Assistant in `custom_components/casaui/translations/fr.json`.
 
 ## Verifiche già superate
 

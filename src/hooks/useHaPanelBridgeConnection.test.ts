@@ -35,7 +35,7 @@ describe('Home Assistant panel bridge schema', () => {
     })).toBe(true);
     expect(validatePanelApiMessage({
       type: 'frontend/get_system_data',
-      key: 'domusos.app-configurations.v1',
+      key: 'casaui.app-configurations.v1',
     })).toBe(true);
     expect(validatePanelApiMessage({
       type: 'frontend/set_system_data',
@@ -61,7 +61,7 @@ describe('Home Assistant panel bridge schema', () => {
       type: 'frontend/set_system_data',
       key: 'premium-home.dashboard-reset.v1',
       value: {
-        schema: 'domusos-dashboard-reset',
+        schema: 'casaui-dashboard-reset',
         version: 1,
         resetId: 'reset-123456',
         status: 'complete',
@@ -72,9 +72,9 @@ describe('Home Assistant panel bridge schema', () => {
     })).toBe(true);
     expect(validatePanelApiMessage({
       type: 'frontend/set_system_data',
-      key: 'domusos.app-configurations.v1',
+      key: 'casaui.app-configurations.v1',
       value: {
-        schema: 'domusos-app-configurations',
+        schema: 'casaui-app-configurations',
         version: 1,
         revision: 1,
         updatedAt: '2026-08-26T10:00:00.000Z',

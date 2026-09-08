@@ -1,6 +1,6 @@
-# Contributing to Domus UI
+# Contributing to Casa UI
 
-Thank you for helping improve Domus UI. Before starting a substantial change, open a Discussion or an issue so its goal and compatibility with the roadmap can be agreed upon.
+Thank you for helping improve Casa UI. Before starting a substantial change, open a Discussion or an issue so its goal and compatibility with the roadmap can be agreed upon.
 
 ## Development setup
 

@@ -1,13 +1,13 @@
 {
-  "domain": "domusos",
-  "name": "Domus UI",
+  "domain": "casaui",
+  "name": "Casa UI",
   "codeowners": ["@Mattia2399"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom"],
-  "documentation": "https://github.com/Mattia2399/DomusUI",
+  "documentation": "https://github.com/sa-popescu/casa-ui",
   "integration_type": "service",
   "iot_class": "local_push",
-  "issue_tracker": "https://github.com/Mattia2399/DomusUI/issues",
+  "issue_tracker": "https://github.com/sa-popescu/casa-ui/issues",
   "single_config_entry": true,
   "version": "0.1.0-beta.14"
 }

@@ -1,7 +1,7 @@
 /**
  * Guarded access to Web Storage.
  *
- * Domus UI renders inside an iframe in the Home Assistant panel, and browsers
+ * Casa UI renders inside an iframe in the Home Assistant panel, and browsers
  * configured to block site data throw a `SecurityError` on the
  * `window.localStorage` property access itself, not merely on read and write.
  * Several call sites read storage from a `useState` initializer during the very

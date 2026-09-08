@@ -11,7 +11,7 @@ export type DashboardResetStage =
 export type DashboardResetProgressReporter = (stage: DashboardResetStage) => void;
 
 export const HA_DASHBOARD_RESET_MARKER_KEY = 'premium-home.dashboard-reset.v1';
-export const DASHBOARD_RESET_MARKER_SCHEMA = 'domusos-dashboard-reset';
+export const DASHBOARD_RESET_MARKER_SCHEMA = 'casaui-dashboard-reset';
 export const DASHBOARD_RESET_MARKER_VERSION = 1;
 
 export type DashboardResetMarker = {

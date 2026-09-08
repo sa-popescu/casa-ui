@@ -1,6 +1,6 @@
-# Domus UI security policy
+# Casa UI security policy
 
-Domus UI is in public beta. It is not a certified alarm, security, or safety system, and Home Assistant remains the final authority for identity, permissions, and commands.
+Casa UI is in public beta. It is not a certified alarm, security, or safety system, and Home Assistant remains the final authority for identity, permissions, and commands.
 
 ## Supported versions
 
@@ -12,7 +12,7 @@ Do not open a public issue for vulnerabilities, tokens, PINs, private URLs, or h
 
 Use **Security -> Report a vulnerability** in this GitHub repository. Include:
 
-- the Domus UI and Home Assistant versions;
+- the Casa UI and Home Assistant versions;
 - the installation method;
 - impact and prerequisites;
 - the minimum steps needed to reproduce the issue;

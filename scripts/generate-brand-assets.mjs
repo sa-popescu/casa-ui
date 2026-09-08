@@ -22,7 +22,7 @@ await renderIcon(512, 'brand/icon@2x.png');
 await browser.close();
 
 const integrationBrandDirectory = path.resolve(
-  'custom_components/domusos/brand',
+  'custom_components/casaui/brand',
 );
 await mkdir(integrationBrandDirectory, { recursive: true });
 await copyFile(

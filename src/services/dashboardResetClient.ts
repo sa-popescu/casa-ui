@@ -12,7 +12,7 @@ import {
 import type { DashboardResetMarker } from './dashboardReset';
 import { IRRIGATION_CONFIGURATION_CACHE_KEY } from './haAppConfigurationsRepository';
 
-export const DASHBOARD_RESET_ACK_STORAGE_KEY = 'domusos.dashboard-reset-ack.v1';
+export const DASHBOARD_RESET_ACK_STORAGE_KEY = 'casaui.dashboard-reset-ack.v1';
 
 export function acknowledgeAuthoritativeDashboardReset(
   storage: Storage,

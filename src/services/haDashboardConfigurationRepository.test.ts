@@ -259,7 +259,7 @@ describe('HA dashboard configuration repository', () => {
     let storedConfiguration: unknown = buildDocument(4);
     let storedHistory: unknown = { entries: [{ revision: 3 }] };
     let storedResetMarker: unknown = null;
-    let storedAppConfigurations: unknown = { schema: 'domusos-app-configurations' };
+    let storedAppConfigurations: unknown = { schema: 'casaui-app-configurations' };
     const progress: string[] = [];
     const callApi = vi.fn(async (message: Record<string, unknown>) => {
       if (message.type === 'frontend/set_system_data') {
@@ -298,7 +298,7 @@ describe('HA dashboard configuration repository', () => {
     expect(storedConfiguration).toBeNull();
     expect(storedAppConfigurations).toBeNull();
     expect(storedResetMarker).toMatchObject({
-      schema: 'domusos-dashboard-reset',
+      schema: 'casaui-dashboard-reset',
       status: 'complete',
       requestedByUserId: 'owner-1',
     });

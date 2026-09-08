@@ -12,7 +12,7 @@ const navigationItems = [
 ];
 
 describe('AppWorkspaceShell', () => {
-  it('exposes contextual navigation and a route back to Domus UI', () => {
+  it('exposes contextual navigation and a route back to Casa UI', () => {
     const onBack = vi.fn();
     const onNavigationChange = vi.fn();
 
@@ -40,7 +40,7 @@ describe('AppWorkspaceShell', () => {
     fireEvent.click(screen.getAllByRole('button', { name: 'Configura' })[0]);
     expect(onNavigationChange).toHaveBeenCalledWith('configuration');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Domus UI' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Casa UI' })[0]);
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 

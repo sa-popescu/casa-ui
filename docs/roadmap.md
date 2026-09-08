@@ -1,10 +1,10 @@
-# Domus UI roadmap
+# Casa UI roadmap
 
 Aggiornata: 2026-08-31
 
 ## Obiettivo
 
-Portare Domus UI da beta avanzata a prodotto distribuibile e vendibile, mantenendo la qualita visiva attuale ma rendendo affidabili sicurezza, connessione Home Assistant, griglia responsive, persistenza e flussi di comando.
+Portare Casa UI da beta avanzata a prodotto distribuibile e vendibile, mantenendo la qualita visiva attuale ma rendendo affidabili sicurezza, connessione Home Assistant, griglia responsive, persistenza e flussi di comando.
 
 La regola fino alla chiusura dei gate P0 e': non aggiungere nuove famiglie di card. Prima consolidiamo quelle gia presenti e l'esperienza completa di `/home`.
 
@@ -61,7 +61,7 @@ I tre test unitari rossi riguardano:
 | P5 - Editor e griglia | Completato per lo scope beta | Le tre varianti pubbliche, persistenza, cronologia e collaudo geometrico finale sono verdi; le ulteriori migrazioni container-owned restano sospese e non bloccano la beta. |
 | P6 - Architettura e performance | In corso avanzato | Route secondarie, Profilo, Builder, pannelli contestuali e overlay rari sono caricati su richiesta; la separazione Profilo/Impostazioni e completata e il pannello ibrido e stato eliminato. Restano gli orchestratori della griglia e i warning di budget complessivo/CSS. |
 | P7 - Accessibilita e design system | Completato per la baseline beta | Lingua e metadati, focus, target touch primari, reduced motion, contrasto semantico, annunci live e modifica canvas/stack da tastiera sono coperti; la riduzione ulteriore del CSS arbitrario prosegue come manutenzione del design system. |
-| P8 - Domus UI | In corso | P8.1 Centro Attenzione e P8.2 inventario Dispositivi health-aware implementati; aggiunto il blocco P8.3 di rifinitura navigazione, notifiche ed Edit Mode prima della prossima release. |
+| P8 - Casa UI | In corso | P8.1 Centro Attenzione e P8.2 inventario Dispositivi health-aware implementati; aggiunto il blocco P8.3 di rifinitura navigazione, notifiche ed Edit Mode prima della prossima release. |
 | P9 - Distribuzione | In corso finale | Integrazione e pacchetto HACS, workflow release, README, licenza e centro feedback completati; restano il collaudo finale HACS e i materiali commerciali definitivi. |
 
 ### Gate tecnico verificato
@@ -424,7 +424,7 @@ Done quando:
 
 Priorita: P1 per la crescita internazionale successiva alla prima beta pubblica.
 
-Stato: infrastruttura e prima migrazione avviate il 2 settembre 2026. Le lingue supportate sono italiano, inglese e francese. Al primo accesso Domus UI usa la lingua comunicata da Home Assistant e, se non disponibile o non supportata, quella del browser; l'italiano resta il fallback finale. Il Profilo espone soltanto le lingue disponibili e una scelta esplicita viene salvata esclusivamente sul dispositivo corrente. Non esiste una voce `Auto`: l'automatismo opera solo finche l'utente non effettua una scelta manuale.
+Stato: infrastruttura e prima migrazione avviate il 2 settembre 2026. Le lingue supportate sono italiano, inglese e francese. Al primo accesso Casa UI usa la lingua comunicata da Home Assistant e, se non disponibile o non supportata, quella del browser; l'italiano resta il fallback finale. Il Profilo espone soltanto le lingue disponibili e una scelta esplicita viene salvata esclusivamente sul dispositivo corrente. Non esiste una voce `Auto`: l'automatismo opera solo finche l'utente non effettua una scelta manuale.
 
 Regole:
 
@@ -458,7 +458,7 @@ Done quando:
 - selezione esplicita, lingua HA, fallback browser e fallback italiano sono coperti da test;
 - i testi lunghi inglesi e francesi non introducono clipping nei breakpoint supportati.
 
-### P8 - Livello Domus UI
+### P8 - Livello Casa UI
 
 Priorita: P1 dopo la stabilizzazione.
 
@@ -527,19 +527,19 @@ Stato: nome pubblico scelto il 31 agosto 2026; asset locali conformi alla policy
 
 Architettura del marchio:
 
-- **Domus UI**: prodotto pubblico attuale, dashboard e builder per Home Assistant;
+- **Casa UI**: prodotto pubblico attuale, dashboard e builder per Home Assistant;
 - **Domus Core**: nome riservato al futuro motore server-side per scheduler, watchdog, automazioni e servizi autorevoli;
 - **Domus OS**: nome riservato a un eventuale ecosistema autonomo futuro e non utilizzabile finché il prodotto non costituisce realmente una piattaforma operativa completa.
 
-- [x] nome pubblico definitivo: **Domus UI**, aderente al ruolo di interfaccia e builder senza presentare il prodotto come un sistema operativo;
-- mantenere inizialmente `domusos` come dominio tecnico Home Assistant e namespace di storage, anche se cambia il nome visuale, per non interrompere installazioni, aggiornamenti e configurazioni esistenti;
+- [x] nome pubblico definitivo: **Casa UI**, aderente al ruolo di interfaccia e builder senza presentare il prodotto come un sistema operativo;
+- mantenere inizialmente `casaui` come dominio tecnico Home Assistant e namespace di storage, anche se cambia il nome visuale, per non interrompere installazioni, aggiornamenti e configurazioni esistenti;
 - [x] completate icone PNG 256/512 px nel pacchetto; la [submission di verifica](https://github.com/home-assistant/brands/pull/11076) ha confermato che da Home Assistant 2026.3 le custom integration forniscono direttamente i propri asset;
 - [x] aggiornati nome, descrizione e topic GitHub usati dalla scheda HACS;
 - [x] completato README con hero, screenshot responsive, badge, matrice funzionale e limiti della beta;
 - eseguire un controllo visuale finale Light/Dark sulle route principali a 390, 820, 1180 e 1920 px;
 - non lasciare controlli interattivi senza un comportamento reale: rimuoverli oppure marcarli chiaramente come `Prossimamente`.
 
-Stato: la diagnostica per il supporto è ora scaricabile esplicitamente da `Impostazioni > Avanzate`. Il report contiene esclusivamente versione applicativa, modalità runtime, stato connessione, viewport e conteggi aggregati di registri, domini, widget e Device Health. Non legge il localStorage e non include URL Home Assistant, token, PIN, credential WebAuthn, identificativi, nomi, stanze, coordinate o valori delle entità. Il 25 agosto 2026 sono stati aggiunti integrazione HACS con Config Flow, pacchetto `domusos.zip`, validazione dedicata e workflow di pubblicazione GitHub Release. Il panel bridge manuale resta solo un percorso legacy interno.
+Stato: la diagnostica per il supporto è ora scaricabile esplicitamente da `Impostazioni > Avanzate`. Il report contiene esclusivamente versione applicativa, modalità runtime, stato connessione, viewport e conteggi aggregati di registri, domini, widget e Device Health. Non legge il localStorage e non include URL Home Assistant, token, PIN, credential WebAuthn, identificativi, nomi, stanze, coordinate o valori delle entità. Il 25 agosto 2026 sono stati aggiunti integrazione HACS con Config Flow, pacchetto `casaui.zip`, validazione dedicata e workflow di pubblicazione GitHub Release. Il panel bridge manuale resta solo un percorso legacy interno.
 
 Per la prima beta il Costruttore Automazioni resta esplicitamente in anteprima: la route mostra uno stato `Prossimamente` coerente con Light/Dark, mentre il workspace incompleto non viene montato e non effettua letture o salvataggi. L'implementazione esistente resta dietro un unico release flag e verrà riattivata dopo la sua ristrutturazione.
 
@@ -777,7 +777,7 @@ La UI Irrigazione, la configurazione condivisa, il calendario, i consumi e i
 comandi supervisionati sono disponibili nella beta. La programmazione autonoma
 non viene ancora presentata come motore affidabile per utilizzo non presidiato:
 le automazioni generate e i timer del browser verranno sostituiti da un'unica
-autorita residente nell'integrazione HACS Domus UI.
+autorita residente nell'integrazione HACS Casa UI.
 
 Architettura prevista:
 
@@ -798,9 +798,9 @@ Architettura prevista:
   durante il ciclo;
 - impedire sovrapposizioni non consentite e predisporre il supporto a pompa
   principale, ritardi idraulici e politica una/piu zone simultanee;
-- registrare azioni HA `domusos.start_irrigation_zone`,
-  `domusos.stop_irrigation_zone`, `domusos.stop_all_irrigation`,
-  `domusos.pause_irrigation` e `domusos.resume_irrigation`;
+- registrare azioni HA `casaui.start_irrigation_zone`,
+  `casaui.stop_irrigation_zone`, `casaui.stop_all_irrigation`,
+  `casaui.pause_irrigation` e `casaui.resume_irrigation`;
 - esporre comandi WebSocket tipizzati per configurazione, stato live, timer,
   cronologia e sottoscrizione push della UI;
 - applicare nel backend i permessi Owner/Admin per la configurazione e i
@@ -814,7 +814,7 @@ Architettura prevista:
 Done quando:
 
 - nessun timer operativo dipende da una pagina browser aperta;
-- chiudere Domus UI o riavviare Home Assistant non puo lasciare una valvola
+- chiudere Casa UI o riavviare Home Assistant non puo lasciare una valvola
   aperta senza watchdog;
 - programmazione, pausa globale e arresto di emergenza sono autorevoli e
   condivisi tra tutti i dispositivi;
@@ -829,13 +829,13 @@ Done quando:
 Stato: pianificato dopo la prima beta pubblica; non blocca il rilascio iniziale.
 
 La beta continua a usare le entita `alarm_control_panel` e i permessi di Home
-Assistant come autorita effettiva. Domus UI non viene presentato come un
+Assistant come autorita effettiva. Casa UI non viene presentato come un
 sistema di allarme autonomo o certificato e non dipende da Alarmo o da altre
 integrazioni non ufficiali per offrire le funzioni attuali.
 
 L'evoluzione futura prevede un motore locale sempre attivo, posseduto e
 manutenuto dal progetto, distribuito insieme al frontend in una sola
-installazione Domus UI. Non sara implementato nel solo browser e non
+installazione Casa UI. Non sara implementato nel solo browser e non
 richiedera all'utente di installare separatamente una custom integration.
 
 Intervento futuro:
@@ -867,7 +867,7 @@ Done quando:
 
 - il motore continua a funzionare senza una pagina browser aperta e recupera
   deterministicamente lo stato dopo un riavvio;
-- l'utente installa un solo prodotto Domus UI senza YAML o componenti
+- l'utente installa un solo prodotto Casa UI senza YAML o componenti
   separati;
 - nessun comando o segreto sensibile dipende dal frontend come autorita;
 - disconnessioni, errori e dati mancanti non producono falsi stati di
@@ -899,7 +899,7 @@ Comportamento richiesto:
 - mostrare una schermata dedicata, ad esempio: `Abbiamo trovato una casa su questo server`;
 - indicare in modo chiaro account, server e riepilogo iniziale disponibili, senza mostrare token o altri segreti;
 - consentire di confermare la casa rilevata oppure cambiare connessione;
-- dopo la conferma verificare prima lo storage condiviso: una casa nuova prosegue con analisi, scelta layout e organizzazione, mentre una casa Domus UI esistente usa il percorso rapido;
+- dopo la conferma verificare prima lo storage condiviso: una casa nuova prosegue con analisi, scelta layout e organizzazione, mentre una casa Casa UI esistente usa il percorso rapido;
 - mostrare la guida della Home soltanto dopo il completamento effettivo del setup;
 - distinguere primo accesso, riconnessione e installazione gia configurata, senza riaprire passaggi non pertinenti.
 
@@ -916,7 +916,7 @@ Risultato:
 
 Aggiornamento 26 agosto 2026: anche un client con origine nuova, ad esempio
 `localhost` durante lo sviluppo, interroga ora la configurazione condivisa subito
-dopo l'autenticazione. Se trova un documento Domus UI valido mostra revisione,
+dopo l'autenticazione. Se trova un documento Casa UI valido mostra revisione,
 data, sezioni e card, quindi permette di ereditare direttamente la casa senza
 ripetere layout e organizzazione. Una risposta assente avvia il setup completo;
 una risposta non verificabile o non valida blocca invece il percorso per evitare
@@ -997,7 +997,7 @@ Risultato Greeting e meteo:
 
 #### Pannello contestuale Meteo - moduli ambientali evoluti
 
-Stato: pianificato post-beta. Il riferimento visuale ricevuto il 28 agosto 2026 introduce una composizione modulare di card ambientali compatte, da reinterpretare con il design system Domus UI e non da replicare come immagine statica.
+Stato: pianificato post-beta. Il riferimento visuale ricevuto il 28 agosto 2026 introduce una composizione modulare di card ambientali compatte, da reinterpretare con il design system Casa UI e non da replicare come immagine statica.
 
 Moduli previsti:
 
@@ -1096,6 +1096,6 @@ La beta puo essere distribuita a pagamento quando sono soddisfatti tutti questi 
 5. Editor, griglia e persistenza.
 6. Architettura, performance e accessibilita.
 7. Correzione onboarding iframe/panel, route non modificabili e rifinitura Greeting/meteo; snackbar essenziali nella beta e centro notifiche completo post-beta.
-8. Funzioni Domus UI.
+8. Funzioni Casa UI.
 9. Distribuzione e crescita commerciale.
 10. Calendar, Mappa e Liste dopo la specifica tecnica e la stabilizzazione beta.
