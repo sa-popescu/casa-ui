@@ -174,6 +174,9 @@ export const dashboardSurfaceTranslations = {
     'surface.mock.camera.privacyMode': 'Modalità privacy',
     'surface.mock.camera.detectionSensitivity': 'Sensibilità rilevamento',
     'surface.mock.vacuum.mopIntensity': 'Intensità lavaggio',
+    'surface.alarm.authPrompt': 'Allarme {label}',
+    'surface.alarm.pinInvalid': 'Tentativo PIN allarme non valido.',
+    'surface.command.unauthorized': 'Comando non autorizzato o non completato.',
   },
   en: {
     'surface.logbook.lock.unlocked': '{actor} unlocked {entity} at {time}',
@@ -342,6 +345,9 @@ export const dashboardSurfaceTranslations = {
     'surface.mock.camera.privacyMode': 'Privacy mode',
     'surface.mock.camera.detectionSensitivity': 'Detection sensitivity',
     'surface.mock.vacuum.mopIntensity': 'Mop intensity',
+    'surface.alarm.authPrompt': 'Alarm {label}',
+    'surface.alarm.pinInvalid': 'Invalid alarm PIN attempt.',
+    'surface.command.unauthorized': 'The command was not authorised or did not complete.',
   },
   fr: {
     'surface.logbook.lock.unlocked': '{actor} a déverrouillé {entity} à {time}',
@@ -510,6 +516,9 @@ export const dashboardSurfaceTranslations = {
     'surface.mock.camera.privacyMode': 'Mode confidentialité',
     'surface.mock.camera.detectionSensitivity': 'Sensibilité de détection',
     'surface.mock.vacuum.mopIntensity': 'Intensité du lavage',
+    'surface.alarm.authPrompt': 'Alarme {label}',
+    'surface.alarm.pinInvalid': 'Tentative de code PIN d’alarme non valide.',
+    'surface.command.unauthorized': 'La commande n’a pas été autorisée ou n’a pas abouti.',
   },
   ro: {
     'surface.logbook.lock.unlocked': '{actor} a descuiat {entity} la {time}',
@@ -678,5 +687,8 @@ export const dashboardSurfaceTranslations = {
     'surface.mock.camera.privacyMode': 'Mod confidențialitate',
     'surface.mock.camera.detectionSensitivity': 'Sensibilitate detecție',
     'surface.mock.vacuum.mopIntensity': 'Intensitate spălare',
+    'surface.alarm.authPrompt': 'Alarmă {label}',
+    'surface.alarm.pinInvalid': 'Încercare nevalidă de PIN pentru alarmă.',
+    'surface.command.unauthorized': 'Comanda nu a fost autorizată sau nu a fost finalizată.',
   },
 } as const;

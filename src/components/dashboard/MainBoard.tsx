@@ -1026,6 +1026,8 @@ function resolveLockActivityVerbKey(event: HaLogbookEvent): TranslationKey {
   if (normalizedState === 'open' || message.includes(' open')) {
     return 'surface.logbook.lock.opened';
   }
+  // These compare against Home Assistant logbook text, which is not ours to
+  // translate; both the Italian and English wordings are matched on purpose.
   if (normalizedState === 'unavailable' || message.includes('non disponibile') || message.includes('unavailable')) {
     return 'surface.logbook.lock.unavailable';
   }
@@ -1760,7 +1762,7 @@ export function MainBoard() {
       }
       if (isDashboardAdministrativeApiMessage(message) && !administrativeAccessRef.current.manageRooms) {
         if (options?.throwOnError) {
-          return Promise.reject(new Error('Permesso amministrativo Home Assistant richiesto.'));
+          return Promise.reject(new Error(t('surface.ha.adminPermissionRequired')));
         }
         return Promise.resolve(null);
       }
@@ -2409,7 +2411,7 @@ export function MainBoard() {
         haCurrentUser?.email ??
         haCurrentUser?.name ??
         'current_user',
-      displayName: haCurrentUser?.name ?? haCurrentUser?.username ?? 'Utente Corrente',
+      displayName: haCurrentUser?.name ?? haCurrentUser?.username ?? t('surface.user.current'),
     }),
     [haCurrentUser?.email, haCurrentUser?.id, haCurrentUser?.name, haCurrentUser?.username],
   );
@@ -3669,7 +3671,7 @@ export function MainBoard() {
         if (reconnectToastId) {
           removeNotification(reconnectToastId);
         }
-        reconnectToastIdRef.current = addNotification('warning', 'Riconnessione Home Assistant in corso...');
+        reconnectToastIdRef.current = addNotification('warning', t('surface.ha.reconnecting'));
       }
     }
 
@@ -3680,7 +3682,7 @@ export function MainBoard() {
         reconnectToastIdRef.current = null;
       }
       if (reconnectInFlightRef.current) {
-        addNotification('info', 'Home Assistant riconnesso con successo.');
+        addNotification('info', t('surface.ha.reconnected'));
         reconnectInFlightRef.current = false;
       }
     }
@@ -3694,8 +3696,8 @@ export function MainBoard() {
         addNotification(
           'alert',
           haStatus === 'reauth_required'
-            ? 'Sessione Home Assistant scaduta. Accedi nuovamente.'
-            : 'Riconnessione Home Assistant non riuscita.',
+            ? t('surface.ha.sessionExpired')
+            : t('surface.ha.reconnectFailed'),
         );
         reconnectInFlightRef.current = false;
       }
@@ -4164,7 +4166,7 @@ export function MainBoard() {
           cameraEntityId,
           status: 'error',
           entries: [],
-          error: 'Cronologia Home Assistant non disponibile.',
+          error: t('surface.camera.historyUnavailable'),
         });
         return;
       }
@@ -4767,7 +4769,7 @@ export function MainBoard() {
       if (!linkedUser) {
         return 'Membro';
       }
-      return linkedUser.isOwner ? 'Creatore' : linkedUser.isAdmin ? 'Admin' : 'Membro';
+      return linkedUser.isOwner ? t('surface.user.role.owner') : linkedUser.isAdmin ? 'Admin' : 'Membro';
     };
 
     const addMember = (member: ProfileHouseMember) => {
@@ -6235,7 +6237,7 @@ export function MainBoard() {
         'alert',
         dashboardSecurity.identityStatus === 'resolving'
           ? t('home.edit.identityResolving')
-          : 'Sessione di modifica chiusa: servono i permessi Owner o Admin.',
+          : t('surface.edit.sessionClosedPermissions'),
       );
     }
   }, [addNotification, dashboardSecurity, isEditMode]);
@@ -6300,7 +6302,7 @@ export function MainBoard() {
     if (oauthError) {
       window.sessionStorage.removeItem(HA_OAUTH_SESSION_STATE_KEY);
       setOAuthFlowError(
-        oauthErrorDescription?.trim() || `Autorizzazione Home Assistant interrotta: ${oauthError}.`,
+        oauthErrorDescription?.trim() || t('surface.oauth.interrupted', { error: oauthError }),
       );
       cleanupUrl();
       return;
@@ -6308,7 +6310,7 @@ export function MainBoard() {
 
     if (!oauthCode || !oauthState) {
       window.sessionStorage.removeItem(HA_OAUTH_SESSION_STATE_KEY);
-      setOAuthFlowError('Risposta OAuth Home Assistant non valida.');
+      setOAuthFlowError(t('surface.oauth.invalidResponse'));
       cleanupUrl();
       return;
     }
@@ -6343,7 +6345,7 @@ export function MainBoard() {
       } catch (error) {
         if (!cancelled) {
           window.sessionStorage.removeItem(HA_OAUTH_SESSION_STATE_KEY);
-          setOAuthFlowError(error instanceof Error ? error.message : 'Autenticazione OAuth fallita.');
+          setOAuthFlowError(error instanceof Error ? error.message : t('surface.oauth.failed'));
         }
       } finally {
         if (!cancelled) {
@@ -7432,7 +7434,7 @@ export function MainBoard() {
         },
         onRollback: (reason) => reportUnconfirmedCommand(
           reason,
-          'Il climatizzatore non ha confermato il nuovo stato.',
+          t('surface.climate.stateUnconfirmed'),
         ),
       });
       return;
@@ -7701,7 +7703,7 @@ export function MainBoard() {
           removePendingEntities(setAlarmPendingByEntity, [entityId]);
           clearTimeoutForEntity(alarmPendingTimeoutRef, entityId);
           if (reason !== 'superseded' && reason !== 'cancelled' && reason !== 'connection_lost') {
-            addNotification('alert', 'Home Assistant non ha confermato il nuovo stato dell’allarme.');
+            addNotification('alert', t('surface.alarm.stateUnconfirmed'));
           }
         },
       });
@@ -7750,7 +7752,7 @@ export function MainBoard() {
 
     setIsLockAuthBusy(true);
     try {
-      return await deviceAuth.authenticate(`Allarme ${label}`);
+      return await deviceAuth.authenticate(t('surface.alarm.authPrompt', { label }));
     } finally {
       setIsLockAuthBusy(false);
     }
@@ -7792,7 +7794,7 @@ export function MainBoard() {
     if (!useBiometric && rateLimitStatus.isLocked) {
       appendSecurityAuditEvent({
         tone: 'warning',
-        message: 'PIN allarme bloccato temporaneamente.',
+        message: t('surface.alarm.pinTemporarilyLocked'),
         context: quickAction.widget.entityId || quickAction.widget.title,
       });
       return;
@@ -7815,7 +7817,7 @@ export function MainBoard() {
         setQuickAlarmAuthAttemptState(recordAuthFailure(quickAlarmAuthAttemptState));
         appendSecurityAuditEvent({
           tone: 'warning',
-          message: 'Tentativo PIN allarme non valido.',
+          message: t('surface.alarm.pinInvalid'),
           context: quickAction.widget.entityId || quickAction.widget.title,
         });
         return;
@@ -7850,11 +7852,11 @@ export function MainBoard() {
         );
       }
       if (didRun === false) {
-        setQuickAlarmSubmissionError('Comando non autorizzato o non completato.');
+        setQuickAlarmSubmissionError(t('surface.command.unauthorized'));
         setQuickAlarmAuthAttemptState(recordAuthFailure(quickAlarmAuthAttemptState));
         appendSecurityAuditEvent({
           tone: 'warning',
-          message: 'Comando allarme non autorizzato o non completato.',
+          message: t('surface.alarm.commandUnauthorizedAudit'),
           context: quickAction.widget.entityId || quickAction.widget.title,
         });
         return false;
@@ -7863,7 +7865,7 @@ export function MainBoard() {
       if (needsManualCode) {
         appendSecurityAuditEvent({
           tone: 'success',
-          message: 'PIN allarme verificato.',
+          message: t('alarm.audit.pinVerified'),
           context: quickAction.widget.entityId || quickAction.widget.title,
         });
       }
@@ -8004,7 +8006,7 @@ export function MainBoard() {
             }));
           }
           if (reason !== 'superseded' && reason !== 'cancelled' && reason !== 'connection_lost') {
-            addNotification('alert', 'Home Assistant non ha confermato il comando della serratura.');
+            addNotification('alert', t('surface.lock.commandUnconfirmed'));
           }
         },
       });
@@ -8095,7 +8097,7 @@ export function MainBoard() {
       }
       appendSecurityAuditEvent({
         tone: 'success',
-        message: 'Sblocco serratura autorizzato con biometria.',
+        message: t('surface.lock.biometricAuthorized'),
         context: targetWidget.entityId || targetWidget.title,
       });
       if (action === 'open') {
@@ -8494,7 +8496,7 @@ export function MainBoard() {
       setQuickLockAuthAttemptState(recordAuthFailure(quickLockAuthAttemptState));
       appendSecurityAuditEvent({
         tone: 'warning',
-        message: 'Autorizzazione locale serratura non completata.',
+        message: t('surface.lock.localAuthIncomplete'),
         context: quickAction.widget.entityId || quickAction.widget.title,
       });
       return false;
@@ -8676,7 +8678,7 @@ export function MainBoard() {
         const isOn = typeof entity?.toggleOn === 'boolean' ? entity.toggleOn : state === 'on';
         return isOn === nextActive;
       },
-      onRollback: (reason) => reportUnconfirmedCommand(reason, 'Il controllo rapido non ha confermato il nuovo stato.'),
+      onRollback: (reason) => reportUnconfirmedCommand(reason, t('surface.quickControl.stateUnconfirmed')),
     });
   };
 
@@ -8702,7 +8704,7 @@ export function MainBoard() {
         toFiniteNumber(entity?.numericValue) ?? toFiniteNumber(entity?.state),
         value,
       ),
-      errorMessage: 'Il controllo rapido non ha confermato il nuovo valore.',
+      errorMessage: t('surface.quickControl.valueUnconfirmed'),
     });
   };
 
@@ -8890,7 +8892,7 @@ export function MainBoard() {
         service: 'ptz',
         confirmation: 'service_response',
         send: () => runCameraPtzButtonPresses(buttonSequence),
-        onRollback: (reason) => reportUnconfirmedCommand(reason, 'La videocamera non ha accettato il movimento PTZ.'),
+        onRollback: (reason) => reportUnconfirmedCommand(reason, t('surface.camera.ptzRejected')),
       });
       return;
     }
@@ -8913,7 +8915,7 @@ export function MainBoard() {
         }
         return false;
       },
-      onRollback: (reason) => reportUnconfirmedCommand(reason, 'La videocamera non ha accettato il movimento PTZ.'),
+      onRollback: (reason) => reportUnconfirmedCommand(reason, t('surface.camera.ptzRejected')),
     });
   };
 
@@ -8968,7 +8970,7 @@ export function MainBoard() {
       },
       onRollback: (reason) => {
         cameraPtzControlModeRef.current = null;
-        reportUnconfirmedCommand(reason, 'La videocamera non ha accettato l’arresto PTZ.');
+        reportUnconfirmedCommand(reason, t('surface.camera.ptzStopRejected'));
       },
     });
   };
@@ -8995,7 +8997,7 @@ export function MainBoard() {
           [entityId]: {
             ...states[entityId],
             state: nextOn ? 'on' : 'off',
-            stateLabel: nextOn ? 'Attivo' : 'Disattivato',
+            stateLabel: nextOn ? t('surface.state.active') : t('surface.state.inactive'),
             toggleOn: nextOn,
           },
         }));
@@ -9025,7 +9027,7 @@ export function MainBoard() {
           const previousEvents = Array.isArray(cameraAttributes.event_log) ? cameraAttributes.event_log : [];
           cameraAttributes.event_log = [
             {
-              title: 'Istantanea acquisita',
+              title: t('surface.camera.snapshotCaptured'),
               type: 'motion',
               timestamp,
               thumbnail_url: camera?.imageUrl,
@@ -9034,7 +9036,7 @@ export function MainBoard() {
           ].slice(0, 20);
           return {
             ...states,
-            [entityId]: { ...states[entityId], state: timestamp, stateLabel: 'Eseguito' },
+            [entityId]: { ...states[entityId], state: timestamp, stateLabel: t('surface.state.executed') },
             [CAMERA_MAX_COMPAT_MOCK_ENTITY_ID]: { ...camera, rawAttributes: cameraAttributes },
           };
         });
@@ -9058,7 +9060,7 @@ export function MainBoard() {
         service: 'press',
         timeoutMs: MEDIA_COMMAND_TTL_MS,
         confirmation: 'service_response',
-        errorMessage: 'Il controllo della videocamera non ha accettato il comando.',
+        errorMessage: t('surface.camera.controlRejected'),
       });
     }
 
@@ -9075,7 +9077,7 @@ export function MainBoard() {
         payload: { option },
         timeoutMs: MEDIA_COMMAND_TTL_MS,
         confirm: (entity) => normalizeLower(toTrimmedString(entity?.state)) === normalizeLower(option),
-        errorMessage: 'Il controllo della videocamera non ha confermato la selezione.',
+        errorMessage: t('surface.camera.controlSelectionUnconfirmed'),
       });
     }
 
@@ -9095,7 +9097,7 @@ export function MainBoard() {
           toFiniteNumber(entity?.numericValue) ?? toFiniteNumber(entity?.state),
           value,
         ),
-        errorMessage: 'Il controllo della videocamera non ha confermato il valore.',
+        errorMessage: t('surface.camera.controlValueUnconfirmed'),
       });
     }
 
@@ -9125,7 +9127,7 @@ export function MainBoard() {
             : ['on', 'open', 'playing', 'recording', 'detected', 'active', 'home'].includes(state);
           return nextIsOn === !currentIsOn;
         },
-        onRollback: (reason) => reportUnconfirmedCommand(reason, 'Il controllo della videocamera non ha confermato il nuovo stato.'),
+        onRollback: (reason) => reportUnconfirmedCommand(reason, t('surface.camera.controlStateUnconfirmed')),
       });
     }
 
@@ -9634,7 +9636,7 @@ export function MainBoard() {
 
     const sceneLabel = section.sceneLabels?.[sceneId]?.trim() || sceneId.replace(/-/g, ' ');
     if (!isHaConnected) {
-      addNotification('warning', 'Connetti Home Assistant per eseguire le azioni delle scene.');
+      addNotification('warning', t('surface.scene.connectRequired'));
       return;
     }
 
@@ -9647,7 +9649,7 @@ export function MainBoard() {
       if (!configuredService || dotIndex <= 0 || dotIndex === configuredService.length - 1) {
         addNotification(
           'warning',
-          `Servizio non valido per la scena "${sceneLabel}". Usa formato dominio.servizio (es. light.turn_on).`,
+          t('surface.scene.invalidService', { scene: sceneLabel }),
         );
         return;
       }
@@ -9661,12 +9663,12 @@ export function MainBoard() {
         try {
           const parsedPayload = JSON.parse(payloadText);
           if (!parsedPayload || typeof parsedPayload !== 'object' || Array.isArray(parsedPayload)) {
-            addNotification('alert', `Payload JSON non valido per la scena "${sceneLabel}".`);
+            addNotification('alert', t('surface.scene.invalidPayload', { scene: sceneLabel }));
             return;
           }
           serviceData = { ...(parsedPayload as Record<string, unknown>) };
         } catch {
-          addNotification('alert', `Payload JSON non valido per la scena "${sceneLabel}".`);
+          addNotification('alert', t('surface.scene.invalidPayload', { scene: sceneLabel }));
           return;
         }
       }
@@ -9700,7 +9702,7 @@ export function MainBoard() {
         });
       }
       if (!serviceOk) {
-        addNotification('alert', `Azione scena "${sceneLabel}" non riuscita.`);
+        addNotification('alert', t('surface.scene.actionFailed', { scene: sceneLabel }));
       }
       return;
     }
@@ -9735,7 +9737,7 @@ export function MainBoard() {
         delete next[section.id];
         return next;
       });
-      addNotification('alert', `Esecuzione scena "${sceneLabel}" non riuscita.`);
+      addNotification('alert', t('surface.scene.runFailed', { scene: sceneLabel }));
     }
   };
 
@@ -9888,7 +9890,7 @@ export function MainBoard() {
         isFavorite: Boolean(targetSection?.kind === 'stack-grid' && (targetSection.stackUseFavoritesGrid ?? false)),
         placementPolicy: 'manual',
         status: !defaultEntityId
-          ? 'Non configurata'
+          ? t('surface.widget.notConfigured')
           : kind === 'media'
             ? 'paused'
             : kind === 'switch'
@@ -9974,7 +9976,7 @@ export function MainBoard() {
               scenes: ['music', 'going-out', 'night', 'movie'],
               scenesShowBackground: true,
               scenesShowBorder: true,
-              title: 'Scenari',
+              title: t('surface.builder.placeholder.scenes'),
             }
           : {}),
         ...(kind === 'stack-vertical'
@@ -10160,7 +10162,7 @@ export function MainBoard() {
 
     const normalizedUrl = normalizeHassUrl(haUrl);
     if (!normalizedUrl) {
-      throw new Error('Inserisci URL Home Assistant prima di avviare OAuth.');
+      throw new Error(t('surface.oauth.missingUrl'));
     }
 
     const nonce = createOAuthNonce();
@@ -10264,10 +10266,10 @@ export function MainBoard() {
         const message = resetResult.status === 'offline'
           ? t('home.reset.offline')
           : resetResult.status === 'unauthorized'
-            ? 'Non hai i permessi necessari per eliminare la configurazione condivisa.'
+            ? t('surface.reset.unauthorized')
             : resetResult.status === 'unsupported'
-              ? 'Questa installazione non supporta il reset della configurazione condivisa.'
-              : 'Home Assistant non ha confermato il reset. I dati locali non sono stati eliminati.';
+              ? t('surface.reset.unsupported')
+              : t('surface.reset.unconfirmed');
         throw new Error(message);
       }
       authoritativeResetMarker = resetResult.marker;
@@ -10511,7 +10513,7 @@ export function MainBoard() {
             'alert',
             saveResult.code === 'server_conflict'
               ? t('home.persistence.changedElsewhere')
-              : 'Home Assistant non ha confermato il salvataggio. Le modifiche restano aperte e non sono state perse.',
+              : t('surface.save.unconfirmed'),
           );
           setEditConfirm(null);
           return;
@@ -10644,7 +10646,7 @@ export function MainBoard() {
   const profileUserEmail =
     haCurrentUser?.email ??
     (haCurrentUser?.username && haCurrentUser.username.includes('@') ? haCurrentUser.username : undefined);
-  const profileUserRoleLabel = haCurrentUser?.isOwner ? 'Creatore' : haCurrentUser?.isAdmin ? 'Admin' : 'Utente';
+  const profileUserRoleLabel = haCurrentUser?.isOwner ? t('surface.user.role.owner') : haCurrentUser?.isAdmin ? 'Admin' : t('surface.user.role.user');
   const canManageRooms = dashboardSecurity.can('manage_rooms');
   const securityAlarmProfiles = useMemo(
     () =>
