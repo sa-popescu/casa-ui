@@ -237,6 +237,9 @@ export function WeatherControlsPanel({
   const [selectedForecastIndex, setSelectedForecastIndex] = React.useState(0);
   const condition = conditionOverride ?? weather.condition;
   const visual = getWeatherVisual(condition);
+  // An unfamiliar condition is shown as Home Assistant reported it, rather
+  // than flattened to a generic word.
+  const conditionLabel = visual.rawLabel ?? t(visual.labelKey);
   const panelAtmosphere = getPanelAtmosphere(condition);
 
   const displayTemp = unit === 'F' ? toFahrenheit(weather.temperature) : weather.temperature;
@@ -335,7 +338,7 @@ export function WeatherControlsPanel({
               <h2 className="truncate text-2xl font-semibold text-[color:var(--ui-text-primary)]">{weather.location}</h2>
               <p className="mt-1 text-6xl font-thin leading-none tracking-[-0.04em] text-[color:var(--ui-text-primary)]">{`${Math.round(displayTemp)}\u00B0`}</p>
               <p className="mt-2 truncate text-sm text-[color:var(--ui-text-secondary)]">
-                {`${visual.label} • H:${Math.round(displayHigh)}\u00B0 L:${Math.round(displayLow)}\u00B0`}
+                {`${conditionLabel} • H:${Math.round(displayHigh)}\u00B0 L:${Math.round(displayLow)}\u00B0`}
               </p>
             </div>
             <span className="mt-1 shrink-0 text-[color:var(--ui-text-primary)]">

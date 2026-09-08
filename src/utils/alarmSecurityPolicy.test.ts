@@ -17,7 +17,7 @@ describe('alarm security policy', () => {
       needsHaCode: true,
       needsDashboardPin: false,
       allowsDeviceAuth: true,
-      inputLabel: 'PIN allarme',
+      inputLabel: 'Alarm PIN',
       codeFormat: 'number',
     });
   });
@@ -37,7 +37,7 @@ describe('alarm security policy', () => {
       needsHaCode: true,
       needsDashboardPin: true,
       allowsDeviceAuth: true,
-      inputLabel: 'PIN allarme + extra',
+      inputLabel: 'Alarm PIN + extra',
       risk: 'sensitive',
     });
   });

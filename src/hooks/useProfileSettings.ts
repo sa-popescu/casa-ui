@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadHaLiveConfig, saveHaLiveConfig } from '../services/haLive';
+import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
 import {
   DASHBOARD_BACKGROUND_PRESETS,
   normalizeDashboardBackground,
@@ -59,29 +60,20 @@ function resolveThemeMode(mode: DashboardAppearanceMode): DashboardAppearance {
 }
 
 function readStoredThemePreferences() {
-  if (typeof window === 'undefined') {
-    return resolveDashboardThemePreferences(null, null);
-  }
+  const storage = getSafeStorage();
   return resolveDashboardThemePreferences(
-    window.localStorage.getItem(THEME_STORAGE_KEY),
-    window.localStorage.getItem(BACKGROUND_STORAGE_KEY) ?? window.localStorage.getItem(LEGACY_WALLPAPER_STORAGE_KEY),
+    safeGetItem(storage, THEME_STORAGE_KEY),
+    safeGetItem(storage, BACKGROUND_STORAGE_KEY) ?? safeGetItem(storage, LEGACY_WALLPAPER_STORAGE_KEY),
   );
 }
 
 function readStoredDeveloperMode(): boolean {
-  if (typeof window === 'undefined') {
-    return false;
-  }
-  const stored = window.localStorage.getItem(DEVELOPER_MODE_STORAGE_KEY);
+  const stored = safeGetItem(getSafeStorage(), DEVELOPER_MODE_STORAGE_KEY);
   return stored === '1' || stored === 'true';
 }
 
 function readStoredSidebarPaths(): SidebarQuickPath[] {
-  if (typeof window === 'undefined') {
-    return createDefaultSidebarPaths();
-  }
-
-  const raw = window.localStorage.getItem(SIDEBAR_PATHS_STORAGE_KEY);
+  const raw = safeGetItem(getSafeStorage(), SIDEBAR_PATHS_STORAGE_KEY);
   if (!raw) {
     return createDefaultSidebarPaths();
   }
@@ -172,7 +164,7 @@ export function useProfileSettings() {
     if (typeof window === 'undefined') {
       return;
     }
-    window.localStorage.setItem(THEME_STORAGE_KEY, appearanceMode);
+    safeSetItem(getSafeStorage(), THEME_STORAGE_KEY, appearanceMode);
   }, [appearanceMode]);
 
   useEffect(() => {
@@ -191,8 +183,8 @@ export function useProfileSettings() {
     if (typeof window === 'undefined') {
       return;
     }
-    window.localStorage.setItem(BACKGROUND_STORAGE_KEY, background);
-    window.localStorage.removeItem(LEGACY_WALLPAPER_STORAGE_KEY);
+    safeSetItem(getSafeStorage(), BACKGROUND_STORAGE_KEY, background);
+    safeRemoveItem(getSafeStorage(), LEGACY_WALLPAPER_STORAGE_KEY);
   }, [background]);
 
   useEffect(() => {
@@ -210,7 +202,7 @@ export function useProfileSettings() {
     if (typeof window === 'undefined') {
       return;
     }
-    window.localStorage.setItem(DEVELOPER_MODE_STORAGE_KEY, developerMode ? '1' : '0');
+    safeSetItem(getSafeStorage(), DEVELOPER_MODE_STORAGE_KEY, developerMode ? '1' : '0');
   }, [developerMode]);
 
   useEffect(() => {
@@ -225,7 +217,7 @@ export function useProfileSettings() {
     if (typeof window === 'undefined') {
       return;
     }
-    window.localStorage.setItem(SIDEBAR_PATHS_STORAGE_KEY, JSON.stringify(sidebarPaths));
+    safeSetItem(getSafeStorage(), SIDEBAR_PATHS_STORAGE_KEY, JSON.stringify(sidebarPaths));
   }, [sidebarPaths]);
 
   return {

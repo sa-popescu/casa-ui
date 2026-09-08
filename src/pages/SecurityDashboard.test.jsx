@@ -76,28 +76,28 @@ describe('/security alarm authorization', () => {
   it('does not present invented security events in real mode', async () => {
     const view = renderSecurity();
 
-    await view.findByText('Nessun evento registrato in questa sessione.');
-    expect(view.queryByText('Dati demo')).toBeNull();
-    expect(view.queryByText('Movimento rilevato')).toBeNull();
-    expect(view.queryByText('Allarme inserito')).toBeNull();
+    await view.findByText('No event recorded in this session.');
+    expect(view.queryByText('Demo data')).toBeNull();
+    expect(view.queryByText('Motion detected')).toBeNull();
+    expect(view.queryByText('Alarm armed')).toBeNull();
   });
 
   it('validates the combined local credential and sends only the HA PIN', async () => {
     const { getByRole, findAllByText, findByText, queryByText, onCallService } = renderSecurity();
 
-    await findAllByText('Disinserito');
-    fireEvent.click(getByRole('radio', { name: 'Casa' }));
+    await findAllByText('Disarmed');
+    fireEvent.click(getByRole('radio', { name: 'Home' }));
 
     expect(queryByText(/non valido/i)).toBeNull();
     enterNumericCode(getByRole, '999956');
-    fireEvent.click(getByRole('button', { name: 'Conferma' }));
+    fireEvent.click(getByRole('button', { name: 'Confirm' }));
 
-    await findByText('Comando non autorizzato o non completato.');
+    await findByText('Command not authorized or not completed.');
     expect(onCallService).not.toHaveBeenCalled();
 
-    fireEvent.click(getByRole('button', { name: 'Cancella' }));
+    fireEvent.click(getByRole('button', { name: 'Clear' }));
     enterNumericCode(getByRole, '123456');
-    fireEvent.click(getByRole('button', { name: 'Conferma' }));
+    fireEvent.click(getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
       expect(onCallService).toHaveBeenCalledWith('alarm_control_panel', 'alarm_arm_home', {
@@ -111,13 +111,13 @@ describe('/security alarm authorization', () => {
   it('waits for the Home Assistant state before presenting the command as confirmed', async () => {
     const view = renderSecurity({ profile: null });
 
-    await view.findAllByText('Disinserito');
-    fireEvent.click(view.getByRole('radio', { name: 'Casa' }));
+    await view.findAllByText('Disarmed');
+    fireEvent.click(view.getByRole('radio', { name: 'Home' }));
     enterNumericCode(view.getByRole, '1234');
-    fireEvent.click(view.getByRole('button', { name: 'Conferma' }));
+    fireEvent.click(view.getByRole('button', { name: 'Confirm' }));
 
-    await view.findByText(/In attesa della conferma di Home Assistant/i);
-    expect(view.getAllByText('Disinserito').length).toBeGreaterThan(0);
+    await view.findByText(/Waiting for Home Assistant to confirm/i);
+    expect(view.getAllByText('Disarmed').length).toBeGreaterThan(0);
 
     view.rerender(
       <SecurityDashboard
@@ -126,8 +126,8 @@ describe('/security alarm authorization', () => {
       />,
     );
 
-    await view.findByText(/Stato confermato: Inserito Casa/i);
-    expect(view.getAllByText('Inserito Casa').length).toBeGreaterThan(0);
+    await view.findByText(/State confirmed: Armed home/i);
+    expect(view.getAllByText('Armed home').length).toBeGreaterThan(0);
   });
 
   it('gives configured device confirmation precedence and uses the stored HA PIN after success', async () => {
@@ -138,9 +138,9 @@ describe('/security alarm authorization', () => {
     const securedProfile = { ...alarmProfile, requireDeviceConfirmation: true };
     const view = renderSecurity({ profile: securedProfile, onCallService });
 
-    await view.findAllByText('Disinserito');
+    await view.findAllByText('Disarmed');
     await waitFor(() => expect(deviceAuth.isBiometricAvailable).toHaveBeenCalled());
-    fireEvent.click(view.getByRole('radio', { name: 'Casa' }));
+    fireEvent.click(view.getByRole('radio', { name: 'Home' }));
 
     await waitFor(() => expect(deviceAuth.authenticate).toHaveBeenCalledOnce());
     await waitFor(() => {
@@ -163,30 +163,30 @@ describe('/security alarm authorization', () => {
     };
     const view = renderSecurity({ entity: entityWithoutCode, profile: null, onCallService });
 
-    await view.findAllByText('Disinserito');
-    fireEvent.click(view.getByRole('radio', { name: 'Casa' }));
+    await view.findAllByText('Disarmed');
+    fireEvent.click(view.getByRole('radio', { name: 'Home' }));
 
     await waitFor(() => {
       expect(onCallService).toHaveBeenCalledWith('alarm_control_panel', 'alarm_arm_home', {
         entity_id: alarmEntityId,
       });
     });
-    expect(view.queryByText('Conferma sicura')).toBeNull();
+    expect(view.queryByText('Secure confirmation')).toBeNull();
   });
 
   it('never lets SOS bypass the explicit danger confirmation and the configured Alarm credential', async () => {
     const onCallService = vi.fn(async () => true);
     const view = renderSecurity({ onCallService });
 
-    await view.findAllByText('Disinserito');
+    await view.findAllByText('Disarmed');
     fireEvent.click(view.getByRole('button', { name: 'SOS' }));
-    await view.findByRole('heading', { name: 'Attivare SOS emergenza?' });
+    await view.findByRole('heading', { name: 'Trigger the SOS emergency?' });
     expect(onCallService).not.toHaveBeenCalled();
 
-    fireEvent.click(view.getByRole('button', { name: 'Attiva SOS' }));
-    await view.findByText('Conferma sicura');
+    fireEvent.click(view.getByRole('button', { name: 'Trigger SOS' }));
+    await view.findByText('Secure confirmation');
     enterNumericCode(view.getByRole, '123456');
-    fireEvent.click(view.getByRole('button', { name: 'Conferma' }));
+    fireEvent.click(view.getByRole('button', { name: 'Confirm' }));
 
     await waitFor(() => {
       expect(onCallService).toHaveBeenCalledWith('alarm_control_panel', 'alarm_trigger', {
@@ -200,8 +200,8 @@ describe('/security alarm authorization', () => {
     const onCallService = vi.fn(async () => true);
     const { getByRole, findAllByText } = renderSecurity({ connected: false, onCallService });
 
-    await findAllByText('Non disponibile');
-    const primaryControl = getByRole('button', { name: /Non disponibile/i });
+    await findAllByText('Unavailable');
+    const primaryControl = getByRole('button', { name: /Unavailable/i });
     expect(primaryControl.disabled).toBe(true);
     expect(onCallService).not.toHaveBeenCalled();
   });
@@ -223,8 +223,8 @@ describe('/security alarm authorization', () => {
 
     await view.findByText('Contatto ausiliario');
     await view.findByText('Ingresso');
-    expect(view.queryByText('Nessun sensore disponibile.')).toBeNull();
-    expect(view.queryByText('Nessuna telecamera `camera.*` trovata.')).toBeNull();
+    expect(view.queryByText('No sensor available.')).toBeNull();
+    expect(view.queryByText('No `camera.*` camera found.')).toBeNull();
   });
 
   it('keeps an explicit v2 empty selection empty', async () => {
@@ -235,7 +235,7 @@ describe('/security alarm authorization', () => {
 
     const view = renderSecurity({ cameraEntityOptions: ['camera.ingresso'] });
 
-    await view.findByText('Nessuna telecamera `camera.*` trovata.');
+    await view.findByText('No `camera.*` camera found.');
     expect(view.queryByText('Ingresso')).toBeNull();
   });
 
@@ -289,27 +289,27 @@ describe('/security alarm authorization', () => {
       },
     });
 
-    fireEvent.click(await view.findByRole('button', { name: 'Apri Ingresso principale' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Open Ingresso principale' }));
 
     await view.findByRole('dialog', { name: 'Ingresso principale' });
-    expect(view.getByRole('button', { name: 'Chiudi telecamera' })).toBeTruthy();
+    expect(view.getByRole('button', { name: 'Close camera' })).toBeTruthy();
   });
 
   it('offers a permission-gated local edit mode for the mobile security page', async () => {
     const restrictedView = renderSecurity();
-    await restrictedView.findAllByText('Disinserito');
-    expect(restrictedView.queryByRole('button', { name: 'Modifica sicurezza' })).toBeNull();
+    await restrictedView.findAllByText('Disarmed');
+    expect(restrictedView.queryByRole('button', { name: 'Edit security' })).toBeNull();
     restrictedView.unmount();
 
     const adminView = renderSecurity({ canManageSecurity: true });
-    await adminView.findAllByText('Disinserito');
-    fireEvent.click(adminView.getByRole('button', { name: 'Modifica sicurezza' }));
+    await adminView.findAllByText('Disarmed');
+    fireEvent.click(adminView.getByRole('button', { name: 'Edit security' }));
 
-    await adminView.findByText('Impostazioni Sicurezza');
-    expect(adminView.queryByRole('button', { name: /Disinserire|Inserire/i })).toBeNull();
+    await adminView.findByText('Security settings');
+    expect(adminView.queryByRole('button', { name: /\b(Disarm|Arm)\b/i })).toBeNull();
 
-    fireEvent.click(adminView.getByRole('button', { name: 'Termina modifica sicurezza' }));
-    await adminView.findAllByText('Disinserito');
+    fireEvent.click(adminView.getByRole('button', { name: 'Finish editing security' }));
+    await adminView.findAllByText('Disarmed');
   });
 
   it('opens the complete nested sensor page from the clickable perimeter title', async () => {
@@ -323,10 +323,10 @@ describe('/security alarm authorization', () => {
     ]));
     const view = renderSecurity({ extraStates, sensorEntityOptions: sensorIds });
 
-    fireEvent.click(await view.findByRole('button', { name: 'Perimetro' }));
+    fireEvent.click(await view.findByRole('button', { name: 'Perimeter' }));
 
     await view.findByRole('button', { name: 'Indietro' });
-    await view.findByText('Sensori del perimetro');
+    await view.findByText('Perimeter sensors');
     expect(window.location.pathname).toBe('/security/sensors');
     expect(view.getAllByText('Porta 6').length).toBeGreaterThan(0);
   });

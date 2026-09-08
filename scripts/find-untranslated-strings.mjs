@@ -25,7 +25,9 @@ const ITALIAN = new RegExp(
     'Sconosciuto|Oggi|Ieri|Domani|Giorno|Notte|Critica|Bassa|Buona|Stanze|Sicurezza|' +
     'Consumi|Automazioni|Impostazioni|Dispositivo|Dispositivi|Telecamera|Serratura|' +
     'Sensore|Sensori|Allarme|Luce|Luci|Accendi|Spegni|inserito|attivato|avviato|' +
-    'aggiornato|Trascrizione|Anteprima|Prossimamente)\\b',
+    'aggiornato|Trascrizione|Anteprima|Prossimamente|oggi|domani|ieri|giorno|giorni|prossimo|prossima|prossimi|ultima|ultimo|attiva|attivo|spenta|spento|zona|zone|ciclo|cicli|avvio|durata|' +
+    'minuti|programma|Lun|Mar|Mer|Gio|Ven|Sab|Dom|Errore|errore|Carica|Inserito|' +
+    'Disinserito|Connessa|Disconnessa)\\b',
   'u',
 );
 

@@ -6,10 +6,10 @@ const read = (relativePath: string) =>
   readFileSync(resolve(process.cwd(), relativePath), 'utf8');
 
 describe('global accessibility contract', () => {
-  it('declares the Italian language and adaptive browser colors', () => {
+  it('declares the default English language and adaptive browser colors', () => {
     const html = read('index.html');
 
-    expect(html).toContain('<html lang="it">');
+    expect(html).toContain('<html lang="en">');
     expect(html).toContain('name="color-scheme" content="light dark"');
     expect(html).toContain('media="(prefers-color-scheme: light)"');
     expect(html).toContain('media="(prefers-color-scheme: dark)"');

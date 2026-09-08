@@ -14,6 +14,11 @@ import { GasDetail } from './consumi/GasDetail';
 import { ReportDetail } from './consumi/ReportDetail';
 import type { IntervalKey } from './consumi/shared';
 import { isOnboardingCompleted, markOnboardingCompleted } from '../services/onboardingStorage';
+import { useI18n } from '../i18n/I18nProvider';
+import type { TranslationKey } from '../i18n/translations';
+
+type Translate = ReturnType<typeof useI18n>['t'];
+type NumberFormatter = ReturnType<typeof useI18n>['formatNumber'];
 
 type Props = {
   embedded?: boolean;
@@ -75,44 +80,45 @@ type SmartInsightGasState = {
   utilizationPct: number;
 };
 
-const SMART_INSIGHT_VISUALS: Record<SmartInsightStatus, { accent: string; label: string; dotClassName: string }> = {
+const SMART_INSIGHT_VISUALS: Record<SmartInsightStatus, { accent: string; labelKey: TranslationKey; dotClassName: string }> = {
   critical: {
     accent: '#FF3B30',
-    label: 'Criticità rete',
+    labelKey: 'consumption.insight.status.critical',
     dotClassName: 'bg-[#FF3B30] glow-active-red animate-pulse [animation-duration:1.25s]',
   },
   warning: {
     accent: '#FF9F0A',
-    label: 'Ottimizzazione',
+    labelKey: 'consumption.insight.status.warning',
     dotClassName: 'bg-[#FF9F0A] glow-active-orange shadow-[0_0_20px_rgba(255,159,10,0.38)]',
   },
   success: {
     accent: '#32D74B',
-    label: 'Bilancio positivo',
+    labelKey: 'consumption.insight.status.success',
     dotClassName: 'bg-[#32D74B] glow-active-green',
   },
   info: {
     accent: '#64D2FF',
-    label: 'Anomalia acqua',
+    labelKey: 'consumption.insight.status.info',
     dotClassName: 'bg-[#64D2FF] glow-active-blue',
   },
 };
 
 function resolveSmartInsight(
+  t: Translate,
   energyState: SmartInsightEnergyState,
   waterState: SmartInsightWaterState,
   gasState: SmartInsightGasState,
 ): SmartInsight {
   if (energyState.currentPowerKw > 5) {
     return {
-      text: '⚠️ Carico di rete critico. Rischio distacco contatore imminente. Valuta di spegnere i carichi pesanti.',
+      text: t('consumption.insight.gridCritical'),
       status: 'critical',
     };
   }
 
   if (energyState.autosufficiencyPct >= 100 && energyState.currentPowerKw <= 2.5) {
     return {
-      text: '☀️ Splende il sole. La casa è autosufficiente al 100%. Hai energia in eccesso da poter sfruttare per i tuoi elettrodomestici.',
+      text: t('consumption.insight.solarSurplus'),
       status: 'warning',
     };
   }
@@ -122,13 +128,13 @@ function resolveSmartInsight(
     waterState.currentLiters >= waterState.goalLiters * 0.75;
   if (hasSustainedWaterFlow) {
     return {
-      text: "💧 Attenzione: rilevato un flusso d'acqua costante. Verifica che non ci siano rubinetti rimasti aperti in giardino o nei bagni.",
+      text: t('consumption.insight.waterFlow'),
       status: 'info',
     };
   }
 
   return {
-    text: '📉 Ottimo bilancio energetico. Oggi i consumi complessivi sono inferiori del 14% rispetto alla media stagionale della tua abitazione.',
+    text: t('consumption.insight.balancePositive'),
     status: 'success',
   };
 }
@@ -201,11 +207,11 @@ const CARD_BACKDROP_STYLES: Record<ConsumptionCardId, React.CSSProperties> = {
   ),
 };
 
-const DEFAULT_CARD_TITLES: Record<ConsumptionCardId, string> = {
-  electricity: 'Energia',
-  water: 'Acqua',
-  gas: 'Gas',
-  trend: 'Report',
+const CARD_TITLE_KEYS: Record<ConsumptionCardId, TranslationKey> = {
+  electricity: 'settings.consumption.energy',
+  water: 'settings.consumption.water',
+  gas: 'settings.consumption.gas',
+  trend: 'settings.consumption.report',
 };
 
 const DEFAULT_CARD_ROUTES: Record<ConsumptionCardId, string> = {
@@ -251,27 +257,26 @@ const DETAIL_INTERVAL_DEFAULT: Record<ConsumptionCardId, IntervalKey> = {
 };
 
 const ENERGY_GUIDE_STORAGE_KEY = 'ha.dashboard.onboarding.energy.v1';
-const ENERGY_GUIDE_STEPS: GuidedSetupStep[] = [
-  {
-    title: 'Panoramica energia',
-    description:
-      'Questa vista mostra produzione, rete, accumulo e consumi in tempo reale con indicatori rapidi di efficienza.',
-    icon: Bolt,
-  },
-  {
-    title: 'Dettagli e confronto',
-    description:
-      'Apri la card Energia per entrare nel dettaglio e analizzare andamento, trend e costi stimati della giornata.',
-    icon: BarChart3,
-  },
-  {
-    title: 'Configurazione guidata sensori',
-    description:
-      'In modalita edit puoi associare le entita Home Assistant per alimentare il pannello con i tuoi dati reali.',
-    hint: 'La configurazione del pannello consumi si salva automaticamente.',
-    icon: Gauge,
-  },
-];
+function buildEnergyGuideSteps(t: Translate): GuidedSetupStep[] {
+  return [
+    {
+      title: t('consumption.guide.step1.title'),
+      description: t('consumption.guide.step1.description'),
+      icon: Bolt,
+    },
+    {
+      title: t('consumption.guide.step2.title'),
+      description: t('consumption.guide.step2.description'),
+      icon: BarChart3,
+    },
+    {
+      title: t('consumption.guide.step3.title'),
+      description: t('consumption.guide.step3.description'),
+      hint: t('consumption.guide.step3.hint'),
+      icon: Gauge,
+    },
+  ];
+}
 
 function cn(...values: Array<string | false | null | undefined>) {
   return twMerge(clsx(values));
@@ -393,15 +398,15 @@ function resolveActiveViewFromLocation(
   return 'overview';
 }
 
-function formatDecimal(value: number, digits = 1) {
-  return value.toLocaleString('it-IT', {
+function formatDecimal(formatNumber: NumberFormatter, value: number, digits = 1) {
+  return formatNumber(value, {
     minimumFractionDigits: digits,
     maximumFractionDigits: digits,
   });
 }
 
-function formatCurrency(value: number) {
-  return value.toLocaleString('it-IT', {
+function formatCurrency(formatNumber: NumberFormatter, value: number) {
+  return formatNumber(value, {
     minimumFractionDigits: 2,
     maximumFractionDigits: 2,
   });
@@ -500,9 +505,18 @@ export function ConsumptionDashboardPage({
   onSelectCard,
   onDetailViewChange,
 }: Props) {
+  const { t, formatNumber, formatDate } = useI18n();
   const dashboardData = data ?? DEFAULT_DATA;
 
-  const cardTitles = DEFAULT_CARD_TITLES;
+  const cardTitles = React.useMemo<Record<ConsumptionCardId, string>>(
+    () => ({
+      electricity: t(CARD_TITLE_KEYS.electricity),
+      water: t(CARD_TITLE_KEYS.water),
+      gas: t(CARD_TITLE_KEYS.gas),
+      trend: t(CARD_TITLE_KEYS.trend),
+    }),
+    [t],
+  );
   const routesByCard = DEFAULT_CARD_ROUTES;
 
   const [activeView, setActiveView] = React.useState<ActiveView>(() => {
@@ -524,15 +538,17 @@ export function ConsumptionDashboardPage({
     setIsEnergyGuideCompleted(true);
   }, []);
 
+  const energyGuideSteps = React.useMemo(() => buildEnergyGuideSteps(t), [t]);
+
   const todayLabel = React.useMemo(
     () =>
-      new Intl.DateTimeFormat('it-IT', {
+      formatDate(new Date(), {
         weekday: 'long',
         day: '2-digit',
         month: 'long',
         year: 'numeric',
-      }).format(new Date()),
-    [],
+      }),
+    [formatDate],
   );
 
   const overviewRoute = React.useMemo(() => {
@@ -684,6 +700,7 @@ export function ConsumptionDashboardPage({
   const smartInsight = React.useMemo(
     () =>
       resolveSmartInsight(
+        t,
         {
           currentPowerKw: potenzaAttualeKw,
           autosufficiencyPct: autosufficienzaPct,
@@ -707,6 +724,7 @@ export function ConsumptionDashboardPage({
       flussoMassimo,
       potenzaAttualeKw,
       potenzaTermica,
+      t,
       utilizzoGas,
     ],
   );
@@ -715,27 +733,27 @@ export function ConsumptionDashboardPage({
   const globalMetrics = React.useMemo<GlobalMetricDefinition[]>(
     () => [
       {
-        value: `${formatDecimal(potenzaAttualeKw)} kW`,
-        label: 'POTENZA ATTUALE',
+        value: `${formatDecimal(formatNumber, potenzaAttualeKw)} kW`,
+        label: t('consumption.metric.currentPower'),
         icon: <Bolt size={20} />,
       },
       {
-        value: '50.0 Hz',
-        label: 'FREQUENZA RETE',
+        value: `${formatDecimal(formatNumber, 50)} Hz`,
+        label: t('consumption.metric.gridFrequency'),
         icon: <Radio size={20} />,
       },
       {
-        value: `${formatDecimal(autosufficienzaPct)}%`,
-        label: 'AUTOSUFFICIENZA',
+        value: `${formatDecimal(formatNumber, autosufficienzaPct)}%`,
+        label: t('consumption.metric.selfSufficiency'),
         icon: <Leaf size={20} />,
       },
       {
-        value: `${formatDecimal(efficienzaSistemaPct)}%`,
-        label: 'EFFICIENZA SISTEMA',
+        value: `${formatDecimal(formatNumber, efficienzaSistemaPct)}%`,
+        label: t('consumption.metric.systemEfficiency'),
         icon: <Gauge size={20} />,
       },
     ],
-    [autosufficienzaPct, efficienzaSistemaPct, potenzaAttualeKw],
+    [autosufficienzaPct, efficienzaSistemaPct, formatNumber, potenzaAttualeKw, t],
   );
 
   const utilityCards = React.useMemo<UtilityCardDefinition[]>(
@@ -744,9 +762,9 @@ export function ConsumptionDashboardPage({
         id: 'electricity',
         title: cardTitles.electricity,
         metrics: [
-          { value: `${formatDecimal(energiaTotale)} kWh`, label: 'Totale Odierno' },
-          { value: `EUR ${formatCurrency(energiaCosto)}`, label: 'Costo Stimato' },
-          { value: `${formatDecimal(ritornoSolare)}%`, label: 'Ritorno Solare' },
+          { value: `${formatDecimal(formatNumber, energiaTotale)} kWh`, label: t('consumption.card.energy.total') },
+          { value: `EUR ${formatCurrency(formatNumber, energiaCosto)}`, label: t('consumption.card.energy.cost') },
+          { value: `${formatDecimal(formatNumber, ritornoSolare)}%`, label: t('consumption.card.energy.solarReturn') },
         ],
         icon: <Bolt size={48} />,
         glowClassName: 'bg-emerald-400/45',
@@ -757,9 +775,9 @@ export function ConsumptionDashboardPage({
         id: 'water',
         title: cardTitles.water,
         metrics: [
-          { value: `${Math.round(dashboardData.waterCurrentLiters)} L`, label: 'Erogazione Totale' },
-          { value: `${flussoMassimo} L/m`, label: 'Flusso Massimo' },
-          { value: `${formatDecimal(efficienzaAcqua)}%`, label: 'Efficienza Rete' },
+          { value: `${formatNumber(Math.round(dashboardData.waterCurrentLiters))} L`, label: t('consumption.card.water.total') },
+          { value: `${formatNumber(flussoMassimo)} L/m`, label: t('consumption.card.water.peakFlow') },
+          { value: `${formatDecimal(formatNumber, efficienzaAcqua)}%`, label: t('consumption.card.water.efficiency') },
         ],
         icon: <Droplets size={48} />,
         glowClassName: 'bg-cyan-400/45',
@@ -770,9 +788,9 @@ export function ConsumptionDashboardPage({
         id: 'gas',
         title: cardTitles.gas,
         metrics: [
-          { value: `${formatDecimal(consumoGas)} Sm3`, label: 'Consumo Attivo' },
-          { value: `${formatDecimal(potenzaTermica)} kW`, label: 'Potenza Termica' },
-          { value: `${formatDecimal(utilizzoGas)}%`, label: 'Utilizzo Medio' },
+          { value: `${formatDecimal(formatNumber, consumoGas)} Sm3`, label: t('consumption.card.gas.active') },
+          { value: `${formatDecimal(formatNumber, potenzaTermica)} kW`, label: t('consumption.card.gas.thermalPower') },
+          { value: `${formatDecimal(formatNumber, utilizzoGas)}%`, label: t('consumption.card.gas.averageUse') },
         ],
         icon: <Flame size={48} />,
         glowClassName: 'bg-orange-400/45',
@@ -783,9 +801,9 @@ export function ConsumptionDashboardPage({
         id: 'trend',
         title: cardTitles.trend,
         metrics: [
-          { value: '24', label: 'Report Attivi' },
-          { value: '147', label: 'Download Totali' },
-          { value: '12', label: 'Condivisi' },
+          { value: formatNumber(24), label: t('consumption.card.report.active') },
+          { value: formatNumber(147), label: t('consumption.card.report.downloads') },
+          { value: formatNumber(12), label: t('consumption.card.report.shared') },
         ],
         icon: <BarChart3 size={48} />,
         glowClassName: 'bg-sky-400/45',
@@ -804,8 +822,10 @@ export function ConsumptionDashboardPage({
       energiaCosto,
       energiaTotale,
       flussoMassimo,
+      formatNumber,
       potenzaTermica,
       ritornoSolare,
+      t,
       utilizzoGas,
     ],
   );
@@ -822,7 +842,7 @@ export function ConsumptionDashboardPage({
     }
 
     const interval = detailIntervals[activeView];
-    const title = `Dettaglio ${cardTitles[activeView]}`;
+    const title = t('consumption.detail.title', { name: cardTitles[activeView] });
     const onIntervalChange = (value: IntervalKey) => setIntervalForCard(activeView, value);
 
     if (activeView === 'electricity') {
@@ -867,7 +887,7 @@ export function ConsumptionDashboardPage({
         onBack={handleBackToOverview}
       />
     );
-  }, [activeView, cardTitles, config, dashboardData, detailIntervals, handleBackToOverview, setIntervalForCard]);
+  }, [activeView, cardTitles, config, dashboardData, detailIntervals, handleBackToOverview, setIntervalForCard, t]);
 
   return (
     <div className={cn('relative h-full w-full overflow-hidden text-[color:var(--ui-text-primary)]', embedded ? '' : 'min-h-screen')}>
@@ -878,15 +898,15 @@ export function ConsumptionDashboardPage({
               <header>
                 <div className="flex flex-wrap items-center gap-3">
                   <h1 className="dashboard-page-title">
-                    Hub Sostenibilità e Consumi
+                    {t('consumption.page.title')}
                   </h1>
                   <span className="inline-flex h-8 items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--ui-text-secondary)]">
                     <FlaskConical size={13} />
-                    Anteprima beta
+                    {t('consumption.betaPreview')}
                   </span>
                 </div>
                 <p className="mt-2 max-w-3xl text-xs leading-relaxed text-[color:var(--ui-text-tertiary)] sm:text-sm">
-                  I valori collegati arrivano da Home Assistant; storici, confronti e dati mancanti possono essere dimostrativi.
+                  {t('consumption.page.disclaimer')}
                 </p>
                 <div className="mt-4 max-w-3xl" aria-live="polite">
                   <div className="flex min-w-0 flex-wrap items-center gap-2.5">
@@ -903,14 +923,14 @@ export function ConsumptionDashboardPage({
                       />
                     </span>
                     <span className="text-[0.68rem] font-semibold uppercase leading-none tracking-[0.18em] text-[color:var(--ui-text-tertiary)]">
-                      Monitoraggio
+                      {t('consumption.page.monitoring')}
                     </span>
                     <span className="h-px w-10 bg-gradient-to-r from-[color:var(--ui-separator)] to-transparent" aria-hidden="true" />
                     <span
                       className="text-[0.68rem] font-semibold uppercase leading-none tracking-[0.18em]"
                       style={{ color: smartInsightVisual.accent }}
                     >
-                      {smartInsightVisual.label}
+                      {t(smartInsightVisual.labelKey)}
                     </span>
                   </div>
                   <p className="mt-2 max-w-[46rem] text-sm font-medium leading-relaxed text-[color:var(--ui-text-secondary)] sm:text-[0.95rem]">
@@ -968,13 +988,13 @@ export function ConsumptionDashboardPage({
 
       <GuidedSetupOverlay
         isOpen={shouldShowEnergyGuide}
-        tag="Pannello energia"
-        heading="Configurazione guidata energia"
-        description="Impara a leggere i flussi energetici e collega i sensori necessari per ottenere dati reali."
-        steps={ENERGY_GUIDE_STEPS}
+        tag={t('consumption.guide.tag')}
+        heading={t('consumption.guide.heading')}
+        description={t('consumption.guide.description')}
+        steps={energyGuideSteps}
         onDismiss={dismissEnergyGuide}
-        completeLabel="Inizia monitoraggio"
-        skipLabel="Chiudi"
+        completeLabel={t('consumption.guide.complete')}
+        skipLabel={t('consumption.guide.skip')}
       />
     </div>
   );

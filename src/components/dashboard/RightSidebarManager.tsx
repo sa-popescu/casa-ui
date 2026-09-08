@@ -2191,7 +2191,8 @@ export function RightSidebarManager({
     return sceneIcons[sceneId] ?? fallback;
   };
   const resolveSceneIconLabel = (iconKey: SceneIconKey) => {
-    return SCENE_ICON_OPTIONS.find((option) => option.id === iconKey)?.label ?? iconKey;
+    const match = SCENE_ICON_OPTIONS.find((option) => option.id === iconKey);
+    return match ? t(match.labelKey) : iconKey;
   };
   const resolveSceneActionStatus = (
     sceneId: SceneKey,
@@ -2994,10 +2995,10 @@ export function RightSidebarManager({
                     const actionType: SceneActionType = actionConfig.type === 'service' ? 'service' : 'script';
                     const actionStatus = resolveSceneActionStatus(scene.id, isActive, actionConfig);
                     const iconOptions = [
-                      { id: '', name: `Predefinita (${resolveSceneIconLabel(scene.defaultIcon)})` },
+                      { id: '', name: t('surface.builder.defaultIcon', { icon: resolveSceneIconLabel(scene.defaultIcon) }) },
                       ...SCENE_ICON_OPTIONS.map((iconOption) => ({
                         id: iconOption.id,
-                        name: iconOption.label,
+                        name: t(iconOption.labelKey),
                       })),
                     ];
                     return (

@@ -1770,7 +1770,7 @@ function StackGridComponent({
       }
 
       if (!hasGridItemMoved(current, nextItem)) {
-        setKeyboardLayoutAnnouncement(`${itemLabel}: limite dello stack raggiunto.`);
+        setKeyboardLayoutAnnouncement(t('surface.stack.limitAnnouncement', { item: itemLabel }));
         return;
       }
 
@@ -1779,8 +1779,12 @@ function StackGridComponent({
       commitStackLayout(nextLayout);
       setKeyboardLayoutAnnouncement(
         isResize
-          ? `${itemLabel}: dimensione ${nextItem.w} colonne per ${nextItem.h} righe.`
-          : `${itemLabel}: posizione colonna ${nextItem.x + 1}, riga ${nextItem.y + 1}.`,
+          ? t('surface.grid.sizeAnnouncement', { item: itemLabel, columns: nextItem.w, rows: nextItem.h })
+          : t('surface.grid.positionAnnouncement', {
+              item: itemLabel,
+              column: nextItem.x + 1,
+              row: nextItem.y + 1,
+            }),
       );
     },
     [
@@ -1791,6 +1795,7 @@ function StackGridComponent({
       liveStackLayout,
       onSelectSection,
       onSelectWidget,
+      t,
       updateStackPreviewLayout,
     ],
   );

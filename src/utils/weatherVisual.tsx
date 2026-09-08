@@ -12,28 +12,53 @@ import {
   Sun,
   Wind,
 } from 'lucide-react';
+import type { TranslationKey } from '../i18n/translations';
 
-const weatherVisualMap: Record<string, { icon: LucideIcon; label: string }> = {
-  sunny: { icon: Sun, label: 'Soleggiato' },
-  'clear-night': { icon: Moon, label: 'Sereno (notte)' },
-  partlycloudy: { icon: CloudSun, label: 'Parzialmente nuvoloso' },
-  cloudy: { icon: Cloud, label: 'Nuvoloso' },
-  fog: { icon: CloudFog, label: 'Nebbia' },
-  rainy: { icon: CloudRain, label: 'Pioggia' },
-  pouring: { icon: CloudDrizzle, label: 'Pioggia intensa' },
-  lightning: { icon: CloudLightning, label: 'Temporale' },
-  'lightning-rainy': { icon: CloudLightning, label: 'Temporale con pioggia' },
-  snowy: { icon: CloudSnow, label: 'Neve' },
-  'snowy-rainy': { icon: CloudSnow, label: 'Nevischio' },
-  hail: { icon: CloudSnow, label: 'Grandine' },
-  windy: { icon: Wind, label: 'Ventoso' },
-  'windy-variant': { icon: Wind, label: 'Ventoso' },
-  exceptional: { icon: CloudMoon, label: 'Meteo instabile' },
+/**
+ * Icon and label for each Home Assistant weather condition.
+ *
+ * The label is a translation key rather than a string: this map used to hold
+ * Italian words, which meant every language showed Italian weather conditions.
+ */
+const weatherVisualMap: Record<string, { icon: LucideIcon; labelKey: TranslationKey }> = {
+  sunny: { icon: Sun, labelKey: 'controls.weather.condition.sunny' },
+  'clear-night': { icon: Moon, labelKey: 'controls.weather.condition.clearNight' },
+  partlycloudy: { icon: CloudSun, labelKey: 'controls.weather.condition.partlycloudy' },
+  cloudy: { icon: Cloud, labelKey: 'controls.weather.condition.cloudy' },
+  fog: { icon: CloudFog, labelKey: 'controls.weather.condition.fog' },
+  rainy: { icon: CloudRain, labelKey: 'controls.weather.condition.rainy' },
+  pouring: { icon: CloudDrizzle, labelKey: 'controls.weather.condition.pouring' },
+  lightning: { icon: CloudLightning, labelKey: 'controls.weather.condition.lightning' },
+  'lightning-rainy': { icon: CloudLightning, labelKey: 'controls.weather.condition.lightningRainy' },
+  snowy: { icon: CloudSnow, labelKey: 'controls.weather.condition.snowy' },
+  'snowy-rainy': { icon: CloudSnow, labelKey: 'controls.weather.condition.snowyRainy' },
+  hail: { icon: CloudSnow, labelKey: 'controls.weather.condition.hail' },
+  windy: { icon: Wind, labelKey: 'controls.weather.condition.windy' },
+  'windy-variant': { icon: Wind, labelKey: 'controls.weather.condition.windyVariant' },
+  exceptional: { icon: CloudMoon, labelKey: 'controls.weather.condition.exceptional' },
 };
 
 export const WEATHER_CONDITIONS = Object.keys(weatherVisualMap);
 
-export function getWeatherVisual(condition: string | undefined) {
+export type WeatherVisual = {
+  icon: LucideIcon;
+  /** Translate this with `t()` to get the label to display. */
+  labelKey: TranslationKey;
+  /**
+   * Set when Home Assistant reported a condition this map does not know about.
+   * Prefer it over the translated fallback, so an unfamiliar condition is shown
+   * as reported instead of being flattened to a generic word.
+   */
+  rawLabel?: string;
+};
+
+export function getWeatherVisual(condition: string | undefined): WeatherVisual {
   const normalizedCondition = (condition ?? '').trim().toLowerCase();
-  return weatherVisualMap[normalizedCondition] ?? { icon: CloudSun, label: condition || 'Weather' };
+  const known = weatherVisualMap[normalizedCondition];
+  if (known) return known;
+  return {
+    icon: CloudSun,
+    labelKey: 'controls.weather.condition.unknown',
+    rawLabel: condition?.trim() || undefined,
+  };
 }

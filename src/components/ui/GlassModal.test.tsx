@@ -21,7 +21,7 @@ describe('GlassModal', () => {
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalledTimes(1);
 
-    await waitFor(() => expect(document.activeElement).toBe(getByRole('button', { name: 'Chiudi finestra' })));
+    await waitFor(() => expect(document.activeElement).toBe(getByRole('button', { name: 'Close window' })));
   });
 
   it('keeps a non-dismissible modal open and exposes its busy close state', () => {
@@ -34,7 +34,7 @@ describe('GlassModal', () => {
 
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).not.toHaveBeenCalled();
-    expect(getByRole('button', { name: 'Chiudi finestra' }).hasAttribute('disabled')).toBe(true);
+    expect(getByRole('button', { name: 'Close window' }).hasAttribute('disabled')).toBe(true);
   });
 
   it('anchors confirmation actions to the bottom of responsive layouts', () => {

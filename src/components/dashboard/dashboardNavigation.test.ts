@@ -13,9 +13,9 @@ describe('dashboardNavigation', () => {
 
     expect(entries.map(({ id, path, label }) => ({ id, path, label }))).toEqual([
       { id: 'home', path: '/home', label: 'Dashboard' },
-      { id: 'rooms', path: '/rooms', label: 'Stanze' },
-      { id: 'security', path: '/security', label: 'Sicurezza' },
-      { id: 'consumi', path: '/consumi', label: 'Consumi' },
+      { id: 'rooms', path: '/rooms', label: 'Rooms' },
+      { id: 'security', path: '/security', label: 'Security' },
+      { id: 'consumi', path: '/consumi', label: 'Consumption' },
     ]);
   });
 

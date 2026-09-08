@@ -33,7 +33,7 @@ function panelBridgeDistributionPlugin(): Plugin {
       );
       const bridgeMatch = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/);
       if (!bridgeMatch) {
-        this.error('Il bridge panel non è presente nella documentazione ufficiale del progetto.');
+        this.error('The panel bridge source is missing from docs/home-assistant-panel-bridge.md.');
         return;
       }
       this.emitFile({

@@ -1,9 +1,10 @@
 import React from 'react';
 import GlassDropdown from '../../components/ui/GlassDropdown';
+import { useI18n } from '../../i18n/I18nProvider';
 import {
-  SORT_OPTIONS,
-  SOURCE_FILTER_OPTIONS,
-  STATUS_FILTER_OPTIONS,
+  createSortOptions,
+  createSourceFilterOptions,
+  createStatusFilterOptions,
 } from './utils';
 
 export function SearchControls({
@@ -16,24 +17,32 @@ export function SearchControls({
   sourceFilter,
   onSourceFilterChange,
 }) {
-  const statusOptions = STATUS_FILTER_OPTIONS.map((entry) => ({ id: entry.value, name: entry.label }));
-  const sortOptions = SORT_OPTIONS.map((entry) => ({ id: entry.value, name: entry.label }));
+  const { t } = useI18n();
+  const sourceFilterOptions = React.useMemo(() => createSourceFilterOptions(t), [t]);
+  const statusOptions = React.useMemo(
+    () => createStatusFilterOptions(t).map((entry) => ({ id: entry.value, name: entry.label })),
+    [t],
+  );
+  const sortOptions = React.useMemo(
+    () => createSortOptions(t).map((entry) => ({ id: entry.value, name: entry.label })),
+    [t],
+  );
 
   return (
     <section className="rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4 backdrop-blur-2xl">
       <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-        Filtri e ordinamento
+        {t('automations.search.title')}
       </p>
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <input
           value={searchQuery}
           onChange={(eventInput) => onSearchQueryChange(eventInput.target.value)}
-          placeholder="Cerca nome, entita o testo..."
+          placeholder={t('automations.search.placeholder')}
           className="w-full rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-2 text-sm text-[color:var(--ui-text-primary)] placeholder:text-[color:var(--ui-text-disabled)] focus:border-emerald-300/45 focus:outline-none"
         />
 
         <div className="flex items-center gap-2 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-1">
-          {SOURCE_FILTER_OPTIONS.map((entry) => (
+          {sourceFilterOptions.map((entry) => (
             <button
               key={entry.value}
               type="button"

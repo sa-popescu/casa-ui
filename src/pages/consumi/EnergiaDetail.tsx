@@ -3,8 +3,20 @@ import { motion } from 'framer-motion';
 import { Area, AreaChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Battery, Home, MoonStar, SunMedium, TowerControl } from 'lucide-react';
 import type { ConsumptionDashboardData, ConsumptionEntityConfig } from '../../hooks/useConsumptionConfig';
-import { ChartCard, DetailScaffold, IntervalKey, IntervalPills, PremiumTooltip, buildSeries } from './shared';
-import { MOCK_DEVICES, OrbitalDevices } from './orbitalDevices';
+import {
+  ChartCard,
+  DetailScaffold,
+  IntervalKey,
+  IntervalPills,
+  PremiumTooltip,
+  WEEKDAY_LABEL_KEYS,
+  buildSeries,
+} from './shared';
+import { OrbitalDevices, getMockDevices } from './orbitalDevices';
+import { useI18n } from '../../i18n/I18nProvider';
+
+type Translate = ReturnType<typeof useI18n>['t'];
+type NumberFormatter = ReturnType<typeof useI18n>['formatNumber'];
 
 type EnergyMode = 'GIORNO' | 'NOTTE';
 
@@ -40,14 +52,19 @@ function isConfigured(value?: string) {
   return value.trim().length > 0;
 }
 
-function formatKw(value: number) {
-  return `${value.toLocaleString('it-IT', {
+function formatKw(formatNumber: NumberFormatter, value: number) {
+  return `${formatNumber(value, {
     minimumFractionDigits: 1,
     maximumFractionDigits: 1,
   })} kW`;
 }
 
-function buildEnergyData(interval: IntervalKey, productionBase: number, consumptionBase: number) {
+function buildEnergyData(
+  t: Translate,
+  interval: IntervalKey,
+  productionBase: number,
+  consumptionBase: number,
+) {
   const length = interval === '24H' ? 24 : interval === '7G' ? 7 : 30;
   const production = buildSeries(length, productionBase, interval === '24H' ? 1.3 : 1.1, 0.4);
   const consumption = buildSeries(length, consumptionBase, interval === '24H' ? 1.0 : 0.8, 1.1);
@@ -57,7 +74,8 @@ function buildEnergyData(interval: IntervalKey, productionBase: number, consumpt
       return `${String(index).padStart(2, '0')}:00`;
     }
     if (interval === '7G') {
-      return ['Lun', 'Mar', 'Mer', 'Gio', 'Ven', 'Sab', 'Dom'][index] ?? `G${index + 1}`;
+      const weekdayKey = WEEKDAY_LABEL_KEYS[index];
+      return weekdayKey ? t(weekdayKey) : t('consumption.chart.dayShort', { index: index + 1 });
     }
     return `${index + 1}`;
   });
@@ -169,6 +187,7 @@ export function EnergiaDetail({
   dashboardData?: ConsumptionDashboardData;
   config?: ConsumptionEntityConfig;
 }) {
+  const { t, formatNumber } = useI18n();
   const liveData = dashboardData ?? FALLBACK_DATA;
 
   const visibleNodes = React.useMemo(
@@ -218,58 +237,60 @@ export function EnergiaDetail({
   const dayFlowKw = canDayFlow ? Math.max(0.8, Math.min(solarKw || 0, homeKw || solarKw || 0)) : 0;
   const nightFlowKw = canNightFlow ? Math.max(0.8, gridKw || homeKw || 0) : 0;
   const energyDevices = React.useMemo(
-    () => MOCK_DEVICES.filter((device) => device.type === 'energy'),
-    [],
+    () => getMockDevices(t).filter((device) => device.type === 'energy'),
+    [t],
   );
 
   const chartData = React.useMemo(
     () =>
       buildEnergyData(
+        t,
         interval,
         Math.max(0.5, canDayFlow ? solarKw : 1.8),
         Math.max(1.2, homeKw || 2.4),
       ),
-    [canDayFlow, homeKw, interval, solarKw],
+    [canDayFlow, homeKw, interval, solarKw, t],
   );
 
   const pieData = React.useMemo(() => {
     if (!visibleNodes.solar && !visibleNodes.grid) {
-      return [{ name: 'Nessuna Fonte', value: 100, color: '#475569' }];
+      return [{ name: t('consumption.source.none'), value: 100, color: '#475569' }];
     }
     if (!visibleNodes.grid) {
-      return [{ name: 'Solare', value: 100, color: '#34d399' }];
+      return [{ name: t('consumption.source.solar'), value: 100, color: '#34d399' }];
     }
     if (!visibleNodes.solar) {
-      return [{ name: 'Rete', value: 100, color: '#60a5fa' }];
+      return [{ name: t('consumption.source.grid'), value: 100, color: '#60a5fa' }];
     }
 
     const solarMix = clamp(liveData.solarMixPct, 0, 100);
     const gridMix = clamp(100 - solarMix, 0, 100);
     return [
-      { name: 'Solare', value: solarMix, color: '#34d399' },
-      { name: 'Rete', value: gridMix, color: '#60a5fa' },
+      { name: t('consumption.source.solar'), value: solarMix, color: '#34d399' },
+      { name: t('consumption.source.grid'), value: gridMix, color: '#60a5fa' },
     ];
-  }, [liveData.solarMixPct, visibleNodes.grid, visibleNodes.solar]);
+  }, [liveData.solarMixPct, t, visibleNodes.grid, visibleNodes.solar]);
 
   const impactMetrics = React.useMemo(
     () => [
       {
-        label: 'Resa Solare',
-        value: 'Rendimento odierno: 18.4 kWh',
+        label: t('consumption.energy.impact.solarYield'),
+        value: t('consumption.energy.impact.solarYieldValue'),
+        // Number plus unit only, so there is nothing to translate here.
         compactValue: '18.4 kWh',
       },
       {
-        label: 'Stato Batteria',
-        value: 'Cicli oggi: 1.2 • Efficienza: 96%',
-        compactValue: '1.2 cicli • 96%',
+        label: t('consumption.energy.impact.battery'),
+        value: t('consumption.energy.impact.batteryValue'),
+        compactValue: t('consumption.energy.impact.batteryCompact'),
       },
       {
-        label: 'Autonomia',
-        value: 'Batteria residua: ~5 ore',
-        compactValue: '~5 ore',
+        label: t('consumption.energy.impact.autonomy'),
+        value: t('consumption.energy.impact.autonomyValue'),
+        compactValue: t('consumption.energy.impact.autonomyCompact'),
       },
     ],
-    [],
+    [t],
   );
 
   const left = (
@@ -384,8 +405,8 @@ export function EnergiaDetail({
       {/* NODI POSIZIONATI IN MODO ORBITALE CENTRICO */}
       {visibleNodes.solar ? (
         <NodeChip
-          label="Solare"
-          value={formatKw(solarKw)}
+          label={t('consumption.source.solar')}
+          value={formatKw(formatNumber, solarKw)}
           icon={<SunMedium size={18} />}
           positionClassName="left-[50%] top-[18%]"
           active={mode === 'GIORNO' && canDayFlow}
@@ -395,8 +416,8 @@ export function EnergiaDetail({
 
       {visibleNodes.grid ? (
         <NodeChip
-          label="Rete"
-          value={formatKw(gridKw)}
+          label={t('consumption.source.grid')}
+          value={formatKw(formatNumber, gridKw)}
           icon={<TowerControl size={18} />}
           positionClassName="left-[25%] top-[82%]"
           active={mode === 'NOTTE' && canNightFlow}
@@ -406,8 +427,8 @@ export function EnergiaDetail({
 
       {visibleNodes.home ? (
         <NodeChip
-          label="Casa"
-          value={formatKw(homeKw)}
+          label={t('consumption.node.home')}
+          value={formatKw(formatNumber, homeKw)}
           icon={<Home size={22} />}
           positionClassName="left-[50%] top-[50%]"
           active={(mode === 'GIORNO' && canDayFlow) || (mode === 'NOTTE' && canNightFlow)}
@@ -417,8 +438,8 @@ export function EnergiaDetail({
       ) : null}
       {visibleNodes.battery ? (
         <NodeChip
-          label="Batteria"
-          value={`${batterySocPct}%`}
+          label={t('consumption.node.battery')}
+          value={`${formatNumber(batterySocPct)}%`}
           icon={<Battery size={18} />}
           positionClassName="left-[78%] top-[50%]"
           active={batteryCharging || batteryDischarging}
@@ -440,7 +461,7 @@ export function EnergiaDetail({
               } ${!canDayFlow ? 'cursor-not-allowed opacity-35' : ''}`}
             >
               <SunMedium size={13} />
-              Giorno
+              {t('consumption.energy.mode.day')}
             </button>
             <button
               type="button"
@@ -453,7 +474,7 @@ export function EnergiaDetail({
               } ${!canNightFlow ? 'cursor-not-allowed opacity-35' : ''}`}
             >
               <MoonStar size={13} />
-              Notte
+              {t('consumption.energy.mode.night')}
             </button>
           </div>
         </div>
@@ -462,7 +483,7 @@ export function EnergiaDetail({
       {!hasAnyConfiguredFlow ? (
         <div className="absolute inset-0 z-30 flex items-center justify-center px-6">
           <div className="liquid-glass-card px-5 py-4 text-center">
-            <p className="text-sm font-medium text-[color:var(--ui-text-primary)]">Configura almeno Casa + Solare, Casa + Rete o Casa + Batteria in modalita edit.</p>
+            <p className="text-sm font-medium text-[color:var(--ui-text-primary)]">{t('consumption.energy.setupHint')}</p>
           </div>
         </div>
       ) : null}
@@ -481,7 +502,10 @@ export function EnergiaDetail({
 
   const right = (
     <>
-      <ChartCard title="Produzione vs Consumo" controls={<IntervalPills value={interval} onChange={onIntervalChange} />}>
+      <ChartCard
+        title={t('consumption.energy.chart.productionVsConsumption')}
+        controls={<IntervalPills value={interval} onChange={onIntervalChange} />}
+      >
         <ResponsiveContainer
           width="100%"
           height="100%"
@@ -515,13 +539,27 @@ export function EnergiaDetail({
               width={32}
             />
             <Tooltip content={<PremiumTooltip suffix=" kW" />} />
-            <Area type="monotone" dataKey="consumo" stroke="rgba(10,132,255,0.92)" strokeWidth={2.5} fill="url(#energiaConsFill)" />
-            <Area type="monotone" dataKey="produzione" stroke="rgba(50,215,75,0.92)" strokeWidth={2.5} fill="url(#energiaProdFill)" />
+            <Area
+              type="monotone"
+              dataKey="consumo"
+              name={t('consumption.series.consumption')}
+              stroke="rgba(10,132,255,0.92)"
+              strokeWidth={2.5}
+              fill="url(#energiaConsFill)"
+            />
+            <Area
+              type="monotone"
+              dataKey="produzione"
+              name={t('consumption.series.production')}
+              stroke="rgba(50,215,75,0.92)"
+              strokeWidth={2.5}
+              fill="url(#energiaProdFill)"
+            />
           </AreaChart>
         </ResponsiveContainer>
       </ChartCard>
 
-      <ChartCard title="Mix Energetico">
+      <ChartCard title={t('consumption.energy.chart.mix')}>
         <div className="flex h-full flex-col items-center justify-center">
           <div className="relative h-40 min-h-40 w-full min-w-0 sm:h-44">
             <ResponsiveContainer
@@ -553,10 +591,10 @@ export function EnergiaDetail({
 
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="text-center">
-                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">Mix</p>
+                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">{t('consumption.energy.mixShort')}</p>
                 <p className="text-xl font-bold tracking-tight text-[color:var(--ui-text-primary)]">
                   {pieData.length > 0
-                    ? `${pieData[0].value.toLocaleString('it-IT', { maximumFractionDigits: 0 })}%`
+                    ? `${formatNumber(pieData[0].value, { maximumFractionDigits: 0 })}%`
                     : '--'}
                 </p>
               </div>
@@ -568,7 +606,7 @@ export function EnergiaDetail({
               <div key={`legend-${entry.name}`} className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
                 <span>
-                  {entry.name} {entry.value.toLocaleString('it-IT', { maximumFractionDigits: 0 })}%
+                  {entry.name} {formatNumber(entry.value, { maximumFractionDigits: 0 })}%
                 </span>
               </div>
             ))}

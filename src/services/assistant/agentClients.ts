@@ -1,3 +1,9 @@
+import {
+  DEFAULT_LOCALE,
+  translateForLocale,
+  type AppLocale,
+} from '../../i18n/I18nProvider';
+
 export type AgentChatContext = {
   conversationId?: string;
   agentId?: string;
@@ -26,6 +32,7 @@ type HomeAssistantAssistParams = {
   isConnected: boolean;
   language?: string;
   agentId?: string;
+  locale?: AppLocale;
 };
 
 function asRecord(value: unknown): Record<string, unknown> | null {
@@ -82,6 +89,7 @@ export function createHomeAssistantAssistAgentClient({
   isConnected,
   language = 'it',
   agentId,
+  locale = DEFAULT_LOCALE,
 }: HomeAssistantAssistParams): AssistantAgentClient {
   return {
     id: 'home-assistant-assist',
@@ -89,7 +97,7 @@ export function createHomeAssistantAssistAgentClient({
     isReady: isConnected,
     sendText: async (text, context) => {
       if (!isConnected) {
-        throw new Error('Home Assistant non connesso.');
+        throw new Error(translateForLocale(locale, 'platform.assistant.notConnected'));
       }
 
       const message: Record<string, unknown> = {
@@ -107,13 +115,13 @@ export function createHomeAssistantAssistAgentClient({
 
       const payload = await callApi<unknown>(message, { reportError: false });
       if (payload === null) {
-        throw new Error('Assist non ha restituito una risposta valida.');
+        throw new Error(translateForLocale(locale, 'platform.assistant.noReply'));
       }
 
       const textReply = resolveReplyFromAssistPayload(payload);
       const conversationId = resolveConversationId(payload);
       return {
-        text: textReply || 'Comando ricevuto da Home Assistant Assist.',
+        text: textReply || translateForLocale(locale, 'platform.assistant.commandReceived'),
         conversationId,
         raw: payload,
       };
@@ -121,17 +129,17 @@ export function createHomeAssistantAssistAgentClient({
   };
 }
 
-export function createDemoAgentClient(): AssistantAgentClient {
+export function createDemoAgentClient(locale: AppLocale = DEFAULT_LOCALE): AssistantAgentClient {
   return {
     id: 'demo-offline-agent',
-    label: 'Assistente Demo',
+    label: translateForLocale(locale, 'platform.assistant.demoLabel'),
     isReady: true,
     sendText: async (text, context) => {
       const normalized = text.trim();
       return {
         text: normalized
-          ? `Modalita demo: ho ricevuto "${normalized}". Collega Home Assistant per usare Assist reale.`
-          : 'Modalita demo attiva.',
+          ? translateForLocale(locale, 'platform.assistant.demoReply', { message: normalized })
+          : translateForLocale(locale, 'platform.assistant.demoIdle'),
         conversationId: context?.conversationId,
       };
     },

@@ -343,11 +343,17 @@ async function resolveHaApiContext(haUrl, haToken) {
   const baseUrl = directUrl || oauthUrl;
   const token = directToken || oauthToken;
 
+  // This helper is module scoped and cannot translate, so it reports a
+  // stable code and the caller turns it into a message.
   if (!baseUrl) {
-    throw new Error('URL Home Assistant mancante. Apri Impostazioni e completa la configurazione.');
+    const error = new Error('Home Assistant URL missing');
+    error.code = 'ha_url_missing';
+    throw error;
   }
   if (!token) {
-    throw new Error('Token Home Assistant mancante. Inserisci token o riconnetti OAuth.');
+    const error = new Error('Home Assistant token missing');
+    error.code = 'ha_token_missing';
+    throw error;
   }
   return { baseUrl, token };
 }
@@ -2344,12 +2350,20 @@ function IrrigationDashboardView({
       }
       return true;
     } catch (error) {
-      const rawMessage = toErrorMessage(error, 'Errore sconosciuto');
+      const rawMessage = toErrorMessage(error, t('common.error.unknown'));
       const networkLikeFailure =
         error instanceof TypeError && /fetch/i.test(rawMessage.toLowerCase());
-      const detailMessage = networkLikeFailure
-        ? 'Richiesta REST non riuscita (possibile CORS/rete).'
-        : rawMessage;
+      const credentialKey =
+        error?.code === 'ha_url_missing'
+          ? 'common.haUrlMissing'
+          : error?.code === 'ha_token_missing'
+            ? 'common.haTokenMissing'
+            : null;
+      const detailMessage = credentialKey
+        ? t(credentialKey)
+        : networkLikeFailure
+          ? t('common.error.restFailed')
+          : rawMessage;
 
       if (notifyError && typeof onNotify === 'function') {
         onNotify('alert', `${t('irrigation.notify.automationFailed')} ${detailMessage}`);
@@ -2830,22 +2844,22 @@ function IrrigationDashboardView({
                 {[
                   {
                     key: 'rainSensorEntityId',
-                    label: 'Sensore Pioggia',
+                    label: t('irrigation.sensor.rain'),
                     options: buildEntityOptions(binarySensorOptions, irrigationConfig.rainSensorEntityId),
                   },
                   {
                     key: 'weatherEntityId',
-                    label: 'Sorgente Meteo',
+                    label: t('irrigation.sensor.weatherSource'),
                     options: buildEntityOptions(weatherOptions, irrigationConfig.weatherEntityId),
                   },
                   {
                     key: 'humidityEntityId',
-                    label: 'Sensore Umidita Aria',
+                    label: t('irrigation.sensor.humidity'),
                     options: buildEntityOptions(sensorOptions, irrigationConfig.humidityEntityId),
                   },
                   {
                     key: 'outdoorTempEntityId',
-                    label: 'Sensore Temperatura Esterna',
+                    label: t('irrigation.sensor.outdoorTemp'),
                     options: buildEntityOptions(sensorOptions, irrigationConfig.outdoorTempEntityId),
                   },
                 ].map((field) => (

@@ -20,6 +20,7 @@ import {
 import type { SceneIconKey, SceneKey } from '../../types/dashboardModels';
 import { useCardSize } from './useCardSize';
 import { useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 
 type SceneItem = {
   id: SceneKey;
@@ -39,19 +40,21 @@ export const SCENES_CATALOG: SceneItem[] = [
   { id: 'morning', label: 'Morning', color: 'from-orange-400 to-orange-600', accentRgb: '249,115,22', defaultIcon: 'sun' },
 ];
 
-export const SCENE_ICON_OPTIONS: Array<{ id: SceneIconKey; label: string }> = [
-  { id: 'music', label: 'Musica' },
-  { id: 'person', label: 'Persona' },
-  { id: 'moon', label: 'Luna' },
-  { id: 'film', label: 'Film' },
-  { id: 'car', label: 'Auto' },
-  { id: 'sun', label: 'Sole' },
-  { id: 'home', label: 'Casa' },
-  { id: 'sparkles', label: 'Sparkles' },
-  { id: 'bed', label: 'Letto' },
-  { id: 'coffee', label: 'Caffe' },
-  { id: 'tv', label: 'TV' },
-  { id: 'leaf', label: 'Foglia' },
+// The label of each icon lives in the dashboardSurface catalog; consumers resolve
+// labelKey through t() so the builder shows the icon name in the active locale.
+export const SCENE_ICON_OPTIONS: Array<{ id: SceneIconKey; labelKey: TranslationKey }> = [
+  { id: 'music', labelKey: 'surface.sceneIcon.music' },
+  { id: 'person', labelKey: 'surface.sceneIcon.person' },
+  { id: 'moon', labelKey: 'surface.sceneIcon.moon' },
+  { id: 'film', labelKey: 'surface.sceneIcon.film' },
+  { id: 'car', labelKey: 'surface.sceneIcon.car' },
+  { id: 'sun', labelKey: 'surface.sceneIcon.sun' },
+  { id: 'home', labelKey: 'surface.sceneIcon.home' },
+  { id: 'sparkles', labelKey: 'surface.sceneIcon.sparkles' },
+  { id: 'bed', labelKey: 'surface.sceneIcon.bed' },
+  { id: 'coffee', labelKey: 'surface.sceneIcon.coffee' },
+  { id: 'tv', labelKey: 'surface.sceneIcon.tv' },
+  { id: 'leaf', labelKey: 'surface.sceneIcon.leaf' },
 ];
 
 const SCENE_ICON_COMPONENTS: Record<Exclude<SceneIconKey, 'car'>, LucideIcon> = {

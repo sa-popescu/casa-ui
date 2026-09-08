@@ -17,9 +17,9 @@ function isSupportedNode(version) {
 
 if (!isSupportedNode(process.versions.node)) {
   console.error(
-    `Node.js ${process.versions.node} non supportato. Usa Node.js 22.22.0 o successivo.`,
+    `Node.js ${process.versions.node} is not supported. Use Node.js 22.22.0 or newer.`,
   );
   process.exit(1);
 }
 
-console.log(`Runtime supportato: Node.js ${process.versions.node}.`);
+console.log(`Supported runtime: Node.js ${process.versions.node}.`);

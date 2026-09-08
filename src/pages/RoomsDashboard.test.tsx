@@ -53,7 +53,7 @@ describe('RoomsDashboard permissions', () => {
     );
 
     expect(screen.queryByText('Stanza Demo')).toBeNull();
-    expect(screen.getByText('Nessuna stanza configurata')).not.toBeNull();
+    expect(screen.getByText('No rooms configured')).not.toBeNull();
   });
 
   it('does not invent rooms when the real Home Assistant registry is empty', () => {
@@ -67,7 +67,7 @@ describe('RoomsDashboard permissions', () => {
       />,
     );
 
-    expect(screen.getByText('Nessuna stanza configurata')).not.toBeNull();
+    expect(screen.getByText('No rooms configured')).not.toBeNull();
     expect(screen.queryByText('Soggiorno')).toBeNull();
     expect(screen.queryByText('Camera')).toBeNull();
     expect(screen.queryByText('Cucina')).toBeNull();
@@ -79,20 +79,20 @@ describe('RoomsDashboard permissions', () => {
 
     expect(screen.queryByRole('button', { name: /^Aggiungi dispositivi$/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: /Apri lista piani/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open floor list/i }));
 
     expect(screen.queryByRole('button', { name: /Modifica piano/i })).toBeNull();
     expect(screen.queryByRole('button', { name: /Elimina piano/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Aggiungi un piano/i })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Gestisci o Aggiungi Stanza/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Add a floor/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Manage or add a room/i })).toBeNull();
   });
 
   it('exposes local room management to an authorized dashboard editor', () => {
     renderRooms(true);
 
-    fireEvent.click(screen.getByRole('button', { name: /Apri lista piani/i }));
+    fireEvent.click(screen.getByRole('button', { name: /Open floor list/i }));
 
-    expect(screen.getByRole('button', { name: /Aggiungi un piano/i })).not.toBeNull();
-    expect(screen.getByRole('button', { name: /Gestisci o Aggiungi Stanza/i })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Add a floor/i })).not.toBeNull();
+    expect(screen.getByRole('button', { name: /Manage or add a room/i })).not.toBeNull();
   });
 });

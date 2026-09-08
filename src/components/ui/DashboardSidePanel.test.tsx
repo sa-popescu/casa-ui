@@ -23,7 +23,7 @@ describe('DashboardSidePanel', () => {
     expect(screen.getByRole('dialog', { name: 'Attenzione' })).toBeTruthy();
     expect(screen.getByText('Contenuto pannello')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Chiudi pannello' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Close panel' }));
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

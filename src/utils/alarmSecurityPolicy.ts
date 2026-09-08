@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
+
 export type AlarmSecurityActionKind =
   | 'arm_home'
   | 'arm_away'
@@ -40,6 +42,8 @@ export type ResolveAlarmSecurityRequirementOptions = {
   storedHaPinConfigured?: boolean;
   localExtraPinConfigured?: boolean;
   deviceAuthEnabled?: boolean;
+  /** Locale used for the human readable title, description and input label. */
+  locale?: AppLocale;
 };
 
 const ARM_ACTIONS = new Set<AlarmSecurityActionKind>([
@@ -68,6 +72,7 @@ export function resolveAlarmSecurityRequirement({
   storedHaPinConfigured = false,
   localExtraPinConfigured = false,
   deviceAuthEnabled = false,
+  locale = DEFAULT_LOCALE,
 }: ResolveAlarmSecurityRequirementOptions): AlarmSecurityRequirement {
   const normalizedCodeFormat = normalizeCodeFormat(codeFormat);
   const entityCanUseCode = normalizedCodeFormat !== 'unknown' || storedHaPinConfigured || codeArmRequired;
@@ -76,7 +81,10 @@ export function resolveAlarmSecurityRequirement({
     (isAlarmArmAction(action) && codeArmRequired) ||
     (isSensitiveAction && (entityCanUseCode || localExtraPinConfigured));
   const allowsDeviceAuth = deviceAuthEnabled && (needsAlarmPin || isSensitiveAction);
-  const inputLabel = localExtraPinConfigured ? 'PIN allarme + extra' : 'PIN allarme';
+  const inputLabel = translateForLocale(
+    locale,
+    localExtraPinConfigured ? 'alarm.auth.combinedPin' : 'alarm.auth.pin',
+  );
 
   if (needsAlarmPin) {
     return {
@@ -87,8 +95,8 @@ export function resolveAlarmSecurityRequirement({
       allowsDeviceAuth,
       risk: action === 'trigger' ? 'danger' : action === 'disarm' ? 'sensitive' : 'normal',
       codeFormat: normalizedCodeFormat,
-      title: 'Conferma comando',
-      description: 'Inserisci il PIN allarme per continuare.',
+      title: translateForLocale(locale, 'platform.alarm.confirmTitle'),
+      description: translateForLocale(locale, 'platform.alarm.enterPin'),
       inputLabel,
     };
   }
@@ -101,8 +109,11 @@ export function resolveAlarmSecurityRequirement({
     allowsDeviceAuth,
     risk: action === 'trigger' ? 'danger' : action === 'disarm' ? 'sensitive' : 'normal',
     codeFormat: normalizedCodeFormat,
-    title: 'Conferma comando',
-    description: allowsDeviceAuth ? 'Verifica il dispositivo per continuare.' : 'Nessuna conferma richiesta.',
+    title: translateForLocale(locale, 'platform.alarm.confirmTitle'),
+    description: translateForLocale(
+      locale,
+      allowsDeviceAuth ? 'platform.alarm.verifyDevice' : 'platform.alarm.noConfirmation',
+    ),
     inputLabel,
   };
 }

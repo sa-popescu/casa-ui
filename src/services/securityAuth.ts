@@ -1,3 +1,5 @@
+import { getSafeStorage, safeGetItem, safeSetItem } from './safeStorage';
+
 export type AuthAttemptState = {
   failedCount: number;
   lockedUntil: number;
@@ -117,7 +119,7 @@ function normalizeAuditEvent(value: unknown): SecurityAuditEvent | null {
 
 function readAuditEventsFromStorage(storage: Storage): SecurityAuditEvent[] {
   try {
-    const parsed = JSON.parse(storage.getItem(SECURITY_AUDIT_STORAGE_KEY) ?? '[]') as unknown;
+    const parsed = JSON.parse(safeGetItem(storage, SECURITY_AUDIT_STORAGE_KEY) ?? '[]') as unknown;
     if (!Array.isArray(parsed)) {
       return [];
     }
@@ -128,14 +130,13 @@ function readAuditEventsFromStorage(storage: Storage): SecurityAuditEvent[] {
 }
 
 function writeAuditEventsToStorage(storage: Storage, events: SecurityAuditEvent[]) {
-  storage.setItem(SECURITY_AUDIT_STORAGE_KEY, JSON.stringify(events.slice(0, SECURITY_AUDIT_MAX_ENTRIES)));
+  // The audit log is a convenience, not a source of truth: a blocked or full
+  // storage must never abort the PIN attempt that triggered the entry.
+  safeSetItem(storage, SECURITY_AUDIT_STORAGE_KEY, JSON.stringify(events.slice(0, SECURITY_AUDIT_MAX_ENTRIES)));
 }
 
 function getBrowserStorage() {
-  if (typeof window === 'undefined') {
-    return null;
-  }
-  return window.localStorage;
+  return getSafeStorage();
 }
 
 export function readSecurityAuditEvents(storage = getBrowserStorage()) {

@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useI18n } from '../../i18n/I18nProvider';
-import type { ActiveDevice, SensorConnectionState } from '../settings/types';
+import { useI18n, type TranslationParameters } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
+import type { ActiveDevice } from '../settings/types';
 import { useLocation, useNavigate } from 'react-router';
 import { useDashboardState } from '../../hooks/useDashboardState';
 import DeferredGlassLoader from '../ui/DeferredGlassLoader';
@@ -377,6 +378,10 @@ import {
   resolveSettingsFromLocation,
   shouldUseBrowserRouteNavigation,
 } from './mainboard/mainBoardNavigation';
+
+// Helper functions defined outside the component receive the translator as a
+// parameter, because hooks can only be called inside components.
+type SurfaceTranslate = (key: TranslationKey, parameters?: TranslationParameters) => string;
 
 const loadConsumptionDashboard = () => import('../../pages/Consumi');
 const loadConsumptionEditor = () => import('../settings/ConsumptionEditorSidebar');
@@ -998,7 +1003,7 @@ function resolveActivityActor(
   return fallbackActor?.trim() || '';
 }
 
-function resolveLockActivityVerb(event: HaLogbookEvent) {
+function resolveLockActivityVerbKey(event: HaLogbookEvent): TranslationKey {
   const normalizedState = normalizeLockState(toTrimmedString(event.state));
   const message = normalizeLower(toTrimmedString(event.message));
   if (
@@ -1007,7 +1012,7 @@ function resolveLockActivityVerb(event: HaLogbookEvent) {
     message.includes('unlock') ||
     message.includes('sblocc')
   ) {
-    return 'ha sbloccato';
+    return 'surface.logbook.lock.unlocked';
   }
   if (
     normalizedState === 'locked' ||
@@ -1016,68 +1021,82 @@ function resolveLockActivityVerb(event: HaLogbookEvent) {
     message.startsWith('locked') ||
     message.includes(' blocc')
   ) {
-    return 'ha bloccato';
+    return 'surface.logbook.lock.locked';
   }
   if (normalizedState === 'open' || message.includes(' open')) {
-    return 'ha aperto';
+    return 'surface.logbook.lock.opened';
   }
   if (normalizedState === 'unavailable' || message.includes('non disponibile') || message.includes('unavailable')) {
-    return 'ha reso non disponibile';
+    return 'surface.logbook.lock.unavailable';
   }
-  return 'ha aggiornato la serratura';
+  return 'surface.logbook.lock.updated';
 }
 
-function resolveAlarmActivityVerb(event: HaLogbookEvent) {
+function resolveAlarmActivityVerbKey(event: HaLogbookEvent): TranslationKey {
   const normalizedState = normalizeAlarmState(toTrimmedString(event.state));
   const message = normalizeLower(toTrimmedString(event.message));
   if (normalizedState === 'disarmed' || message.includes('disarm') || message.includes('disinser')) {
-    return 'ha disinserito';
+    return 'surface.logbook.alarm.disarmed';
   }
   if (normalizedState === 'armed_home' || message.includes('armed_home') || message.includes('arm home')) {
-    return 'ha inserito Casa';
+    return 'surface.logbook.alarm.armedHome';
   }
   if (normalizedState === 'armed_away' || message.includes('armed_away') || message.includes('arm away')) {
-    return 'ha inserito Fuori';
+    return 'surface.logbook.alarm.armedAway';
   }
   if (normalizedState === 'armed_night' || message.includes('armed_night') || message.includes('arm night')) {
-    return 'ha inserito Notte';
+    return 'surface.logbook.alarm.armedNight';
   }
   if (normalizedState === 'armed_vacation' || message.includes('armed_vacation') || message.includes('vacation')) {
-    return 'ha inserito Vacanza';
+    return 'surface.logbook.alarm.armedVacation';
   }
   if (
     normalizedState === 'armed_custom_bypass' ||
     message.includes('custom_bypass') ||
     message.includes('bypass')
   ) {
-    return 'ha inserito Bypass';
+    return 'surface.logbook.alarm.armedCustomBypass';
   }
   if (normalizedState === 'triggered' || message.includes('trigger')) {
-    return 'ha attivato il trigger';
+    return 'surface.logbook.alarm.triggered';
   }
   if (normalizedState === 'arming' || normalizedState === 'pending') {
-    return 'ha avviato inserimento';
+    return 'surface.logbook.alarm.arming';
   }
   if (normalizedState === 'disarming') {
-    return 'ha avviato disinserimento';
+    return 'surface.logbook.alarm.disarming';
   }
-  return "ha aggiornato l'allarme";
+  return 'surface.logbook.alarm.updated';
 }
 
-function resolveLockLogbookText(actor: string, verb: string, entityName: string, timestampMs: number) {
-  return `${actor} ${verb} ${entityName} ${formatActivityTimeLabel(timestampMs)}`;
-}
-
-function resolveAlarmLogbookText(actor: string, verb: string, entityName: string, timestampMs: number) {
-  return `${actor} ${verb} ${entityName} ${formatActivityTimeLabel(timestampMs)}`;
+// One translated sentence per event, so every language decides its own word
+// order. Actor, entity name and time come from Home Assistant and stay verbatim.
+function resolveLogbookEntryText(
+  t: SurfaceTranslate,
+  locale: string,
+  verbKey: TranslationKey,
+  actor: string,
+  entityName: string,
+  timestampMs: number,
+) {
+  return t(verbKey, {
+    actor,
+    entity: entityName,
+    time: formatActivityTimeLabel(timestampMs, locale),
+  });
 }
 
 function buildTimelineEntries(
   events: HaLogbookEvent[],
   actorResolver: (event: HaLogbookEvent) => string,
-  verbResolver: (event: HaLogbookEvent) => string,
+  verbResolver: (event: HaLogbookEvent) => TranslationKey,
   maxEntries: number,
-  textResolver?: (event: HaLogbookEvent, timestampMs: number, actor: string, verb: string) => string,
+  textResolver: (
+    event: HaLogbookEvent,
+    timestampMs: number,
+    actor: string,
+    verbKey: TranslationKey,
+  ) => string,
 ) {
   return events
     .map((event, index) => {
@@ -1087,13 +1106,13 @@ function buildTimelineEntries(
       }
       const entityId = toTrimmedString(event.entity_id);
       const actor = actorResolver(event);
-      const verb = verbResolver(event);
+      const verbKey = verbResolver(event);
       return {
         id: `${entityId ?? 'event'}-${timestampMs}-${index}`,
         entityId,
         timestampMs,
         actor,
-        text: textResolver?.(event, timestampMs, actor, verb) ?? `${actor} ${verb} ${formatActivityTimeLabel(timestampMs)}`,
+        text: textResolver(event, timestampMs, actor, verbKey),
       } satisfies ActivityTimelineEntry;
     })
     .filter((entry): entry is ActivityTimelineEntry => entry !== null)
@@ -1297,32 +1316,34 @@ function isLockLockedState(state: string) {
   return state === 'locked' || state === 'locking';
 }
 
-function translateLockState(state: string) {
+// Defined outside the component, so the translator is passed in instead of
+// being read from a hook.
+function translateLockState(state: string, t: SurfaceTranslate) {
   if (state === 'locked') {
-    return 'Bloccata';
+    return t('surface.lockState.locked');
   }
   if (state === 'unlocked') {
-    return 'Sbloccata';
+    return t('surface.lockState.unlocked');
   }
   if (state === 'locking') {
-    return 'Blocco...';
+    return t('surface.lockState.locking');
   }
   if (state === 'unlocking') {
-    return 'Sblocco...';
+    return t('surface.lockState.unlocking');
   }
   if (state === 'opening') {
-    return 'Apertura...';
+    return t('surface.lockState.opening');
   }
   if (state === 'jammed') {
-    return 'Inceppata';
+    return t('surface.lockState.jammed');
   }
   if (state === 'open') {
-    return 'Aperta';
+    return t('surface.lockState.open');
   }
   if (state === 'unavailable') {
-    return 'Non disponibile';
+    return t('builder.unavailable');
   }
-  return 'Sconosciuta';
+  return t('surface.lockState.unknown');
 }
 
 function resolveLockPendingTargetState(action: LockPendingAction) {
@@ -4534,7 +4555,7 @@ export function MainBoard() {
       return {
         name: t('home.lock'),
         state: 'unknown',
-        status: translateLockState('unknown'),
+        status: translateLockState('unknown', t),
         changedBy: undefined as string | undefined,
         activityLogLimit: DEFAULT_ACTIVITY_MAX_ENTRIES,
         activityLogHours: DEFAULT_ACTIVITY_WINDOW_HOURS,
@@ -4590,7 +4611,7 @@ export function MainBoard() {
         toTrimmedString(rawAttributes?.friendly_name) ||
         t('home.lock'),
       state: stateValue,
-      status: translateLockState(stateValue),
+      status: translateLockState(stateValue, t),
       changedBy,
       activityLogLimit,
       activityLogHours,
@@ -5462,15 +5483,17 @@ export function MainBoard() {
               ? t('home.system')
               : activeActivityFallbackActor ?? haCurrentUser?.name ?? t('home.system'),
           ),
-        activeActivityKind === 'lock' ? resolveLockActivityVerb : resolveAlarmActivityVerb,
+        activeActivityKind === 'lock' ? resolveLockActivityVerbKey : resolveAlarmActivityVerbKey,
         activeActivityMaxEntries,
-        activeActivityKind === 'lock'
-          ? (event, timestampMs, actor, verb) =>
-              resolveLockLogbookText(actor, verb, toTrimmedString(event.name) ?? activeActivityEntityName, timestampMs)
-          : activeActivityKind === 'alarm'
-            ? (event, timestampMs, actor, verb) =>
-                resolveAlarmLogbookText(actor, verb, toTrimmedString(event.name) ?? activeActivityEntityName, timestampMs)
-          : undefined,
+        (event, timestampMs, actor, verbKey) =>
+          resolveLogbookEntryText(
+            t,
+            locale,
+            verbKey,
+            actor,
+            toTrimmedString(event.name) ?? activeActivityEntityName,
+            timestampMs,
+          ),
       );
 
       if (cancelled || fetchSeq !== activityFetchSeqRef.current) {
@@ -5524,6 +5547,7 @@ export function MainBoard() {
     haCurrentUser?.name,
     haUserNamesById,
     isHaConnected,
+    locale,
     t,
   ]);
 
@@ -9476,7 +9500,7 @@ export function MainBoard() {
           toTrimmedString(rawAttributes?.friendly_name) ||
           t('home.lock'),
         microWidgets,
-        status: translateLockState(stateValue),
+        status: translateLockState(stateValue, t),
         lockState: stateValue,
         lockChangedBy: toTrimmedString(rawAttributes?.changed_by),
         lockSupportsOpen: supportsOpen,

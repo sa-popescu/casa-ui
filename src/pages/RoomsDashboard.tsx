@@ -65,6 +65,7 @@ import { buildCameraCardModel } from '../components/widgets/cameraCardModel';
 import CameraViewer from '../components/camera/CameraViewer';
 import type { CameraPtzDirection } from '../components/camera/CameraPtzJoystick';
 import { useDashboardState } from '../hooks/useDashboardState';
+import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
 import type { HaArea } from '../hooks/useHaLiveConnection';
 import type { DashboardSection, SceneKey, Widget, WidgetKind } from '../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
@@ -1242,19 +1243,13 @@ function parseCustomRooms(raw: string | null): CustomRoomRecord[] {
 }
 
 function readStoredCustomRooms(runtimeMode: DashboardRuntimeMode) {
-  if (typeof window === 'undefined') {
-    return [];
-  }
   return parseCustomRooms(
-    window.localStorage.getItem(getRoomsRuntimeStorageKey(CUSTOM_ROOMS_STORAGE_KEY, runtimeMode)),
+    safeGetItem(getSafeStorage(), getRoomsRuntimeStorageKey(CUSTOM_ROOMS_STORAGE_KEY, runtimeMode)),
   );
 }
 
 function readStoredActiveRoomId(runtimeMode: DashboardRuntimeMode) {
-  if (typeof window === 'undefined') {
-    return '';
-  }
-  const raw = window.localStorage.getItem(getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode));
+  const raw = safeGetItem(getSafeStorage(), getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode));
   return typeof raw === 'string' ? raw.trim() : '';
 }
 
@@ -1284,11 +1279,8 @@ function parseHiddenRoomEntitiesByRoom(raw: string | null): HiddenRoomEntitiesBy
 }
 
 function readStoredHiddenRoomEntitiesByRoom(runtimeMode: DashboardRuntimeMode) {
-  if (typeof window === 'undefined') {
-    return {};
-  }
   return parseHiddenRoomEntitiesByRoom(
-    window.localStorage.getItem(getRoomsRuntimeStorageKey(ROOM_ENTITY_VISIBILITY_STORAGE_KEY, runtimeMode)),
+    safeGetItem(getSafeStorage(), getRoomsRuntimeStorageKey(ROOM_ENTITY_VISIBILITY_STORAGE_KEY, runtimeMode)),
   );
 }
 
@@ -2183,7 +2175,8 @@ export function RoomsDashboard({
     if (!canManageRooms || roomsStateRuntime !== runtimeMode || typeof window === 'undefined') {
       return;
     }
-    window.localStorage.setItem(
+    safeSetItem(
+      getSafeStorage(),
       getRoomsRuntimeStorageKey(CUSTOM_ROOMS_STORAGE_KEY, runtimeMode),
       JSON.stringify(customRooms),
     );
@@ -2193,7 +2186,8 @@ export function RoomsDashboard({
     if (!canManageRooms || roomsStateRuntime !== runtimeMode || typeof window === 'undefined') {
       return;
     }
-    window.localStorage.setItem(
+    safeSetItem(
+      getSafeStorage(),
       getRoomsRuntimeStorageKey(ROOM_ENTITY_VISIBILITY_STORAGE_KEY, runtimeMode),
       JSON.stringify(hiddenRoomEntitiesByRoom),
     );
@@ -2204,10 +2198,10 @@ export function RoomsDashboard({
       return;
     }
     if (!activeRoomId) {
-      window.localStorage.removeItem(getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode));
+      safeRemoveItem(getSafeStorage(), getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode));
       return;
     }
-    window.localStorage.setItem(getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode), activeRoomId);
+    safeSetItem(getSafeStorage(), getRoomsRuntimeStorageKey(ACTIVE_ROOM_STORAGE_KEY, runtimeMode), activeRoomId);
   }, [activeRoomId, roomsStateRuntime, runtimeMode]);
 
   React.useEffect(() => {
@@ -2591,7 +2585,7 @@ export function RoomsDashboard({
     }
     const nextLevel = parseOptionalInteger(newFloorDraft.level);
     if (nextLevel === undefined) {
-      setFloorCreateError('Il livello deve essere un numero intero.');
+      setFloorCreateError(rt('levelMustBeInteger'));
       return;
     }
 
@@ -2646,7 +2640,7 @@ export function RoomsDashboard({
     }
     const nextLevel = parseOptionalInteger(draft.level);
     if (nextLevel === undefined) {
-      setFloorErrorById((current) => ({ ...current, [floorId]: 'Il livello deve essere un numero intero.' }));
+      setFloorErrorById((current) => ({ ...current, [floorId]: rt('levelMustBeInteger') }));
       return;
     }
 

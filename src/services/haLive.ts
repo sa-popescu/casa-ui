@@ -2,6 +2,13 @@ import type { AuthData, HassEntities } from 'home-assistant-js-websocket';
 import type { MockEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
 import { translateMediaPlayerState } from '../utils/mediaPlayerState';
 import { sanitizeDynamicUrl } from '../security/safeUrl';
+import {
+  DEFAULT_LOCALE,
+  translateForLocale,
+  type AppLocale,
+  type TranslationParameters,
+} from '../i18n/I18nProvider';
+import type { TranslationKey } from '../i18n/translations';
 
 const STORAGE_KEY = 'ha-external-dashboard:ha-live:v1';
 export const HASS_TOKENS_KEY = 'hass_auth_tokens';
@@ -17,6 +24,7 @@ export type HaOAuthAuthorizeParams = {
   clientId: string;
   redirectUri: string;
   state: string;
+  locale?: AppLocale;
 };
 
 export type HaOAuthTokenResponse = {
@@ -124,6 +132,14 @@ export type HassUrlValidation =
   | { ok: true; url: string; warning?: string }
   | { ok: false; error: string };
 
+/**
+ * This service has no React context, so callers hand it the active locale.
+ * English is used when they do not, which matches the application default.
+ */
+function message(locale: AppLocale, key: TranslationKey, parameters?: TranslationParameters) {
+  return translateForLocale(locale, key, parameters);
+}
+
 function isPrivateIpv4(hostname: string) {
   const parts = hostname.split('.').map((part) => Number.parseInt(part, 10));
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
@@ -152,35 +168,35 @@ export function isLocalHassHostname(hostname: string) {
   );
 }
 
-export function validateHassUrl(rawUrl: string): HassUrlValidation {
+export function validateHassUrl(rawUrl: string, locale: AppLocale = DEFAULT_LOCALE): HassUrlValidation {
   const candidate = rawUrl.trim();
   if (!candidate) {
-    return { ok: false, error: 'URL Home Assistant obbligatorio.' };
+    return { ok: false, error: message(locale, 'platform.haLive.urlRequired') };
   }
   let parsed: URL;
   try {
     parsed = new URL(candidate);
   } catch {
-    return { ok: false, error: 'Usa un URL Home Assistant completo con http:// o https://.' };
+    return { ok: false, error: message(locale, 'platform.haLive.urlIncomplete') };
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { ok: false, error: 'Sono ammessi soltanto URL http o https.' };
+    return { ok: false, error: message(locale, 'platform.haLive.urlSchemeUnsupported') };
   }
   if (parsed.username || parsed.password) {
-    return { ok: false, error: 'L’URL non può contenere credenziali.' };
+    return { ok: false, error: message(locale, 'platform.haLive.urlCredentials') };
   }
   if (parsed.search || parsed.hash) {
-    return { ok: false, error: 'L’URL non può contenere query o fragment.' };
+    return { ok: false, error: message(locale, 'platform.haLive.urlQueryFragment') };
   }
   if (parsed.protocol === 'http:' && !isLocalHassHostname(parsed.hostname)) {
-    return { ok: false, error: 'Per host pubblici è obbligatorio HTTPS.' };
+    return { ok: false, error: message(locale, 'platform.haLive.httpsRequired') };
   }
   const normalized = parsed.toString().replace(/\/+$/, '');
   return {
     ok: true,
     url: normalized,
     ...(parsed.protocol === 'http:'
-      ? { warning: 'Connessione HTTP locale: il traffico non è cifrato.' }
+      ? { warning: message(locale, 'platform.haLive.httpWarning') }
       : null),
   };
 }
@@ -195,16 +211,17 @@ export function buildHaOAuthAuthorizeUrl({
   clientId,
   redirectUri,
   state,
+  locale = DEFAULT_LOCALE,
 }: HaOAuthAuthorizeParams) {
   const normalizedUrl = normalizeHassUrl(hassUrl);
   if (!normalizedUrl) {
-    throw new Error('URL Home Assistant non valido.');
+    throw new Error(message(locale, 'platform.haLive.urlInvalid'));
   }
   if (!clientId.trim()) {
-    throw new Error('Client ID OAuth non valido.');
+    throw new Error(message(locale, 'platform.haLive.oauthClientIdInvalid'));
   }
   if (!redirectUri.trim()) {
-    throw new Error('Redirect URI OAuth non valido.');
+    throw new Error(message(locale, 'platform.haLive.oauthRedirectInvalid'));
   }
 
   const url = new URL(`${normalizedUrl}/auth/authorize`);
@@ -215,9 +232,9 @@ export function buildHaOAuthAuthorizeUrl({
   return url.toString();
 }
 
-function normalizeOAuthTokenPayload(payload: unknown): HaOAuthTokenResponse {
+function normalizeOAuthTokenPayload(payload: unknown, locale: AppLocale): HaOAuthTokenResponse {
   if (!payload || typeof payload !== 'object') {
-    throw new Error('Risposta OAuth Home Assistant non valida.');
+    throw new Error(message(locale, 'platform.haLive.oauthResponseInvalid'));
   }
 
   const source = payload as Record<string, unknown>;
@@ -232,13 +249,13 @@ function normalizeOAuthTokenPayload(payload: unknown): HaOAuthTokenResponse {
   const tokenType = typeof source.token_type === 'string' ? source.token_type : 'Bearer';
 
   if (!accessToken) {
-    throw new Error('OAuth Home Assistant non ha restituito access token.');
+    throw new Error(message(locale, 'platform.haLive.oauthNoAccessToken'));
   }
   if (!refreshToken) {
-    throw new Error('OAuth Home Assistant non ha restituito refresh token.');
+    throw new Error(message(locale, 'platform.haLive.oauthNoRefreshToken'));
   }
   if (!Number.isFinite(expiresIn) || expiresIn <= 0) {
-    throw new Error('OAuth Home Assistant ha restituito expires_in non valido.');
+    throw new Error(message(locale, 'platform.haLive.oauthExpiresInInvalid'));
   }
 
   return {
@@ -269,18 +286,20 @@ export async function exchangeHaOAuthCode(params: {
   code: string;
   signal?: AbortSignal;
   timeoutMs?: number;
+  locale?: AppLocale;
 }) {
+  const locale = params.locale ?? DEFAULT_LOCALE;
   const normalizedUrl = normalizeHassUrl(params.hassUrl);
   if (!normalizedUrl) {
-    throw new Error('URL Home Assistant non valido.');
+    throw new Error(message(locale, 'platform.haLive.urlInvalid'));
   }
   const clientId = params.clientId.trim();
   const code = params.code.trim();
   if (!clientId) {
-    throw new Error('Client ID OAuth mancante.');
+    throw new Error(message(locale, 'platform.haLive.oauthClientIdMissing'));
   }
   if (!code) {
-    throw new Error('Authorization code OAuth mancante.');
+    throw new Error(message(locale, 'platform.haLive.oauthCodeMissing'));
   }
 
   const tokenEndpoint = `${normalizedUrl}/auth/token`;
@@ -319,16 +338,12 @@ export async function exchangeHaOAuthCode(params: {
     });
   } catch (error) {
     if (params.signal?.aborted) {
-      throw new Error('Richiesta OAuth annullata.');
+      throw new Error(message(locale, 'platform.haLive.oauthCancelled'));
     }
     if (requestAbortController.signal.aborted) {
-      throw new Error(
-        `Timeout durante richiesta OAuth verso ${tokenEndpoint}. Verifica URL, porta, DNS e accesso esterno da browser.`,
-      );
+      throw new Error(message(locale, 'platform.haLive.oauthTimeout', { endpoint: tokenEndpoint }));
     }
-    throw new Error(
-      `Impossibile raggiungere ${tokenEndpoint}. Verifica connettivita, certificato HTTPS e reverse proxy.`,
-    );
+    throw new Error(message(locale, 'platform.haLive.oauthUnreachable', { endpoint: tokenEndpoint }));
   } finally {
     if (timeoutId !== null) {
       globalThis.clearTimeout(timeoutId);
@@ -348,14 +363,12 @@ export async function exchangeHaOAuthCode(params: {
   if (!response.ok) {
     const description = parseOAuthErrorPayload(payload);
     if (description && /invalid code/i.test(description)) {
-      throw new Error(
-        'Authorization code non valido o gia usato. Riavvia "Accedi con OAuth" e completa di nuovo il login.',
-      );
+      throw new Error(message(locale, 'platform.haLive.oauthCodeInvalid'));
     }
-    throw new Error(description ?? `OAuth Home Assistant fallito (HTTP ${response.status}).`);
+    throw new Error(description ?? message(locale, 'platform.haLive.oauthFailed', { status: response.status }));
   }
 
-  return normalizeOAuthTokenPayload(payload);
+  return normalizeOAuthTokenPayload(payload, locale);
 }
 
 function toStringOrUndefined(value: unknown) {

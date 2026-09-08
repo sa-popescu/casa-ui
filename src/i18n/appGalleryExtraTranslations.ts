@@ -12,6 +12,10 @@ export const appGalleryExtraTranslations = {
     'irrigation.moisture.dry': 'Terreno secco', 'irrigation.moisture.wet': 'Terreno ben idratato', 'irrigation.moisture.ideal': 'Umidità terreno nel range ideale', 'irrigation.usage.saving': 'Risparmio', 'irrigation.usage.consumption': 'Consumo', 'irrigation.source.demo': 'Dati dimostrativi', 'irrigation.source.updating': 'Aggiornamento in corso', 'irrigation.source.latest': 'Ultimi dati disponibili', 'irrigation.source.history': 'Storico Home Assistant', 'irrigation.source.unavailable': 'Dato non disponibile', 'irrigation.action.manage': 'Gestisci', 'irrigation.action.manageZones': 'Gestisci zone irrigazione',
     'irrigation.notify.incomplete': 'Configurazione incompleta nell’Edit Mode', 'irrigation.notify.offline': 'Home Assistant non è raggiungibile. Nessun comando è stato eseguito.', 'irrigation.notify.unconfirmed': 'Comando inviato, ma lo stato della zona non è stato confermato.', 'irrigation.notify.rainBlocked': 'Avvio bloccato: il sensore pioggia non è verificabile.', 'irrigation.notify.saved': 'Configurazione irrigazione salvata per tutta la casa.', 'irrigation.notify.conflict': 'La configurazione è cambiata su un altro dispositivo. Controlla e salva nuovamente.', 'irrigation.notify.saveFailed': 'Impossibile salvare la configurazione irrigazione su Home Assistant.',
     'irrigation.notScheduled': 'non programmata',
+    'irrigation.sensor.rain': 'Sensore Pioggia',
+    'irrigation.sensor.weatherSource': 'Sorgente Meteo',
+    'irrigation.sensor.humidity': 'Sensore Umidita Aria',
+    'irrigation.sensor.outdoorTemp': 'Sensore Temperatura Esterna',
   },
   en: {
     'irrigation.system': 'Irrigation system',
@@ -26,6 +30,10 @@ export const appGalleryExtraTranslations = {
     'irrigation.moisture.dry': 'Dry soil', 'irrigation.moisture.wet': 'Well-hydrated soil', 'irrigation.moisture.ideal': 'Soil moisture in the ideal range', 'irrigation.usage.saving': 'Saving', 'irrigation.usage.consumption': 'Usage', 'irrigation.source.demo': 'Demo data', 'irrigation.source.updating': 'Updating', 'irrigation.source.latest': 'Latest available data', 'irrigation.source.history': 'Home Assistant history', 'irrigation.source.unavailable': 'Data unavailable', 'irrigation.action.manage': 'Manage', 'irrigation.action.manageZones': 'Manage irrigation zones',
     'irrigation.notify.incomplete': 'Configuration incomplete in Edit Mode', 'irrigation.notify.offline': 'Home Assistant is unreachable. No command was executed.', 'irrigation.notify.unconfirmed': 'Command sent, but the zone state was not confirmed.', 'irrigation.notify.rainBlocked': 'Start blocked: the rain sensor cannot be verified.', 'irrigation.notify.saved': 'Irrigation configuration saved for the whole home.', 'irrigation.notify.conflict': 'The configuration changed on another device. Review and save again.', 'irrigation.notify.saveFailed': 'Could not save the irrigation configuration to Home Assistant.',
     'irrigation.notScheduled': 'not scheduled',
+    'irrigation.sensor.rain': 'Rain sensor',
+    'irrigation.sensor.weatherSource': 'Weather source',
+    'irrigation.sensor.humidity': 'Air humidity sensor',
+    'irrigation.sensor.outdoorTemp': 'Outdoor temperature sensor',
   },
   fr: {
     'irrigation.system': 'Système d’irrigation',
@@ -40,6 +48,10 @@ export const appGalleryExtraTranslations = {
     'irrigation.moisture.dry': 'Sol sec', 'irrigation.moisture.wet': 'Sol bien hydraté', 'irrigation.moisture.ideal': 'Humidité du sol dans la plage idéale', 'irrigation.usage.saving': 'Économie', 'irrigation.usage.consumption': 'Consommation', 'irrigation.source.demo': 'Données de démonstration', 'irrigation.source.updating': 'Mise à jour', 'irrigation.source.latest': 'Dernières données disponibles', 'irrigation.source.history': 'Historique Home Assistant', 'irrigation.source.unavailable': 'Données indisponibles', 'irrigation.action.manage': 'Gérer', 'irrigation.action.manageZones': 'Gérer les zones d’irrigation',
     'irrigation.notify.incomplete': 'Configuration incomplète en mode Édition', 'irrigation.notify.offline': 'Home Assistant est inaccessible. Aucune commande n’a été exécutée.', 'irrigation.notify.unconfirmed': 'Commande envoyée, mais l’état de la zone n’a pas été confirmé.', 'irrigation.notify.rainBlocked': 'Démarrage bloqué : le capteur de pluie ne peut pas être vérifié.', 'irrigation.notify.saved': 'Configuration d’irrigation enregistrée pour toute la maison.', 'irrigation.notify.conflict': 'La configuration a changé sur un autre appareil. Vérifiez-la et enregistrez à nouveau.', 'irrigation.notify.saveFailed': 'Impossible d’enregistrer la configuration dans Home Assistant.',
     'irrigation.notScheduled': 'non programmée',
+    'irrigation.sensor.rain': 'Capteur de pluie',
+    'irrigation.sensor.weatherSource': 'Source météo',
+    'irrigation.sensor.humidity': 'Capteur d’humidité de l’air',
+    'irrigation.sensor.outdoorTemp': 'Capteur de température extérieure',
   },
   ro: {
     'irrigation.system': 'Sistem de irigație',
@@ -136,5 +148,9 @@ export const appGalleryExtraTranslations = {
     'irrigation.notify.conflict': 'Configurarea s-a modificat pe alt dispozitiv. Verificați și salvați din nou.',
     'irrigation.notify.saveFailed': 'Configurarea irigației nu a putut fi salvată în Home Assistant.',
     'irrigation.notScheduled': 'neprogramat',
+    'irrigation.sensor.rain': 'Senzor de ploaie',
+    'irrigation.sensor.weatherSource': 'Sursă meteo',
+    'irrigation.sensor.humidity': 'Senzor de umiditate a aerului',
+    'irrigation.sensor.outdoorTemp': 'Senzor de temperatură exterioară',
   },
 } as const;

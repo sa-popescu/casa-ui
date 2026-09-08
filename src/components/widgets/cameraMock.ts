@@ -1,4 +1,5 @@
 import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
 
 export const CAMERA_MAX_COMPAT_MOCK_ENTITY_ID = 'camera.front_door';
 export const CAMERA_MOCK_DEVICE_ID = 'demo-camera-front-door-device';
@@ -59,7 +60,9 @@ function baseAttributes(friendlyName: string, extra: Record<string, unknown> = {
   };
 }
 
-export function createCameraStateMocks(): MockEntityStateMap {
+// Demo data is also built outside React (tests, module setup), so the locale is a
+// plain parameter instead of a hook and defaults to the application default.
+export function createCameraStateMocks(locale: AppLocale = 'en'): MockEntityStateMap {
   const liveArtwork = createCameraArtwork();
   const personArtwork = createCameraArtwork('#ffbf69', '#ff5d8f');
   const doorbellArtwork = createCameraArtwork('#8fffd3', '#2fa7ff');
@@ -151,7 +154,7 @@ export function createCameraStateMocks(): MockEntityStateMap {
     },
     'switch.front_door_privacy_mode': {
       state: 'off', stateLabel: 'Disattivata', toggleOn: false,
-      rawAttributes: baseAttributes('Modalità privacy'),
+      rawAttributes: baseAttributes(translateForLocale(locale, 'surface.mock.camera.privacyMode')),
     },
     'select.front_door_night_vision': {
       state: 'Auto', stateLabel: 'Auto',
@@ -159,7 +162,12 @@ export function createCameraStateMocks(): MockEntityStateMap {
     },
     'number.front_door_detection_sensitivity': {
       state: '72', stateLabel: '72', numericValue: 72, unit: '%',
-      rawAttributes: baseAttributes('Sensibilità rilevamento', { min: 0, max: 100, step: 1, unit_of_measurement: '%' }),
+      rawAttributes: baseAttributes(translateForLocale(locale, 'surface.mock.camera.detectionSensitivity'), {
+        min: 0,
+        max: 100,
+        step: 1,
+        unit_of_measurement: '%',
+      }),
     },
     'button.front_door_snapshot': {
       state: isoHoursAgo(2), stateLabel: 'Pronto',

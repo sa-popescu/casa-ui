@@ -30,6 +30,7 @@ import {
 } from './widgetSecrets';
 import type { DashboardRuntimeMode } from '../security/dashboardAccess';
 import { getDashboardLayoutStorageKey } from './dashboardRuntime';
+import { getSafeStorage, safeGetItem, safeRemoveItem } from './safeStorage';
 import {
   hydrateWidgetRuntimeDefaults,
   stripWidgetRuntimeState,
@@ -1147,7 +1148,8 @@ export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real'):
     };
   }
 
-  const parsed = safeParse(window.localStorage.getItem(getDashboardLayoutStorageKey(runtimeMode)));
+  const storage = getSafeStorage();
+  const parsed = safeParse(safeGetItem(storage, getDashboardLayoutStorageKey(runtimeMode)));
   if (!parsed) {
     return {
       sections: initial.sections,
@@ -1200,12 +1202,12 @@ export function loadDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real'):
         parentSectionId: isRootWidget ? undefined : parentSection?.id,
       };
     });
-  if (runtimeMode === 'real') {
-    migrateLegacyWidgetSecretsFromWidgets(normalizedWidgets, window.localStorage);
+  if (runtimeMode === 'real' && storage) {
+    migrateLegacyWidgetSecretsFromWidgets(normalizedWidgets, storage);
   }
   const widgetsWithSecrets =
-    runtimeMode === 'real'
-      ? mergeWidgetSecretsIntoWidgets(normalizedWidgets, window.localStorage)
+    runtimeMode === 'real' && storage
+      ? mergeWidgetSecretsIntoWidgets(normalizedWidgets, storage)
       : stripWidgetSecretsFromWidgets(normalizedWidgets);
   const widgets = normalizeWidgetsForRuntime(widgetsWithSecrets, runtimeMode);
 
@@ -1284,8 +1286,5 @@ export function saveDashboardLayout(
 }
 
 export function clearDashboardLayout(runtimeMode: DashboardRuntimeMode = 'real') {
-  if (typeof window === 'undefined') {
-    return;
-  }
-  window.localStorage.removeItem(getDashboardLayoutStorageKey(runtimeMode));
+  safeRemoveItem(getSafeStorage(), getDashboardLayoutStorageKey(runtimeMode));
 }

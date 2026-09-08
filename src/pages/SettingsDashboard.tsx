@@ -670,6 +670,7 @@ function DangerButton({
     onConfirm();
   };
 
+  const { t } = useI18n();
   const progress = clamp((remaining / 5) * 100, 0, 100);
 
   return (
@@ -687,10 +688,10 @@ function DangerButton({
         <Icon size={16} className="shrink-0 text-rose-300" />
         <span className="min-w-0">
           <span className="block truncate text-sm font-semibold text-rose-100">
-            {armed ? `Confermi? (${Math.ceil(remaining)}s)` : label}
+            {armed ? t('common.confirmCountdown', { seconds: Math.ceil(remaining) }) : label}
           </span>
           <span className="mt-0.5 block truncate text-[11px] font-medium text-rose-200/60">
-            {armed ? 'Tocca di nuovo per eseguire' : hint}
+            {armed ? t('common.tapAgainToRun') : hint}
           </span>
         </span>
       </span>

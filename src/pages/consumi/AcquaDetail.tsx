@@ -3,20 +3,22 @@ import { motion } from 'framer-motion';
 import { Bar, BarChart, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { CloudRain, Droplets, Home, Waves } from 'lucide-react';
 import type { ConsumptionDashboardData, ConsumptionEntityConfig } from '../../hooks/useConsumptionConfig';
-import { ChartCard, DetailScaffold, IntervalKey, PremiumTooltip } from './shared';
-import { MOCK_DEVICES, OrbitalDevices } from './orbitalDevices';
+import { ChartCard, DetailScaffold, IntervalKey, PremiumTooltip, WEEKDAY_LABEL_KEYS } from './shared';
+import { OrbitalDevices, getMockDevices } from './orbitalDevices';
+import { useI18n } from '../../i18n/I18nProvider';
+
+type Translate = ReturnType<typeof useI18n>['t'];
 
 type WaterMode = 'NORMALE' | 'PIOGGIA';
 
-const WATER_WEEK_DATA = [
-  { label: 'Lun', litri: 210 },
-  { label: 'Mar', litri: 235 },
-  { label: 'Mer', litri: 198 },
-  { label: 'Gio', litri: 244 },
-  { label: 'Ven', litri: 228 },
-  { label: 'Sab', litri: 262 },
-  { label: 'Dom', litri: 240 },
-];
+const WATER_WEEK_LITERS = [210, 235, 198, 244, 228, 262, 240];
+
+function buildWaterWeekData(t: Translate) {
+  return WATER_WEEK_LITERS.map((litri, index) => ({
+    label: t(WEEKDAY_LABEL_KEYS[index]),
+    litri,
+  }));
+}
 
 const RAIN_DROP_OFFSETS = [8, 16, 25, 33, 42, 51, 59, 67, 76, 84];
 
@@ -144,13 +146,15 @@ export function AcquaDetail({
   dashboardData?: ConsumptionDashboardData;
   config?: ConsumptionEntityConfig;
 }) {
+  const { t, formatNumber } = useI18n();
   const liveData = dashboardData ?? FALLBACK_DATA;
   const [mode, setMode] = React.useState<WaterMode>('NORMALE');
 
   const waterDevices = React.useMemo(
-    () => MOCK_DEVICES.filter((device) => device.type === 'water'),
-    [],
+    () => getMockDevices(t).filter((device) => device.type === 'water'),
+    [t],
   );
+  const waterWeekData = React.useMemo(() => buildWaterWeekData(t), [t]);
 
   const rainSourceConfigured = isConfigured(config?.waterRainRecoveryEntityId);
   const currentLiters = Math.max(0, liveData.waterCurrentLiters);
@@ -198,11 +202,11 @@ export function AcquaDetail({
     () =>
       rainSourceConfigured
         ? [
-            { name: 'Rete Idrica', value: sourceMix.rete, color: '#38bdf8' },
-            { name: 'Recupero Pioggia', value: sourceMix.pioggia, color: '#22d3ee' },
+            { name: t('consumption.water.source.mains'), value: sourceMix.rete, color: '#38bdf8' },
+            { name: t('consumption.water.source.rain'), value: sourceMix.pioggia, color: '#22d3ee' },
           ]
-        : [{ name: 'Rete Idrica', value: 100, color: '#38bdf8' }],
-    [rainSourceConfigured, sourceMix.pioggia, sourceMix.rete],
+        : [{ name: t('consumption.water.source.mains'), value: 100, color: '#38bdf8' }],
+    [rainSourceConfigured, sourceMix.pioggia, sourceMix.rete, t],
   );
 
   const left = (
@@ -305,8 +309,8 @@ export function AcquaDetail({
           ) : null}
 
           <WaterNode
-            label="Casa"
-            value={`${currentLiters} L`}
+            label={t('consumption.node.home')}
+            value={`${formatNumber(currentLiters)} L`}
             icon={<Home size={17} />}
             positionClassName="left-[50%] top-[35%]"
             accentClassName="bg-[radial-gradient(circle,rgba(125,211,252,0.4)_0%,transparent_72%)]"
@@ -315,8 +319,8 @@ export function AcquaDetail({
           />
 
           <WaterNode
-            label="Rete"
-            value={`${gridFlow.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L/m`}
+            label={t('consumption.water.node.grid')}
+            value={`${formatNumber(gridFlow, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L/m`}
             icon={<Waves size={15} />}
             positionClassName="left-[18%] top-[62%]"
             accentClassName="bg-[radial-gradient(circle,rgba(56,189,248,0.42)_0%,transparent_72%)]"
@@ -325,8 +329,8 @@ export function AcquaDetail({
 
           {rainSourceConfigured ? (
             <WaterNode
-              label="Pioggia"
-              value={`${rainFlow.toLocaleString('it-IT', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L/m`}
+              label={t('consumption.water.node.rain')}
+              value={`${formatNumber(rainFlow, { minimumFractionDigits: 1, maximumFractionDigits: 1 })} L/m`}
               icon={<CloudRain size={15} />}
               positionClassName="left-[78%] top-[22%]"
               accentClassName="bg-[radial-gradient(circle,rgba(34,211,238,0.44)_0%,transparent_72%)]"
@@ -368,7 +372,7 @@ export function AcquaDetail({
 
               <div className="absolute inset-0 flex flex-col items-center justify-center text-cyan-100/90">
                 <Droplets size={44} />
-                <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-cyan-100/80">Serbatoio</p>
+                <p className="mt-1 text-[10px] uppercase tracking-[0.12em] text-cyan-100/80">{t('consumption.water.tank')}</p>
               </div>
             </div>
           </motion.div>
@@ -377,15 +381,15 @@ export function AcquaDetail({
 
       <div className="absolute bottom-5 left-1/2 z-40 flex -translate-x-1/2 items-center gap-3">
         <div className="rounded-full border border-white/10 bg-white/8 px-3 py-1.5 text-xs font-medium text-white/75 backdrop-blur-xl">
-          Rete {sourceMix.rete}%
+          {t('consumption.water.gridShare', { value: formatNumber(sourceMix.rete) })}
         </div>
         {rainSourceConfigured ? (
           <div className="rounded-full border border-white/10 bg-cyan-400/15 px-3 py-1.5 text-xs font-medium text-cyan-100 backdrop-blur-xl">
-            Recupero Pioggia {sourceMix.pioggia}%
+            {t('consumption.water.rainShare', { value: formatNumber(sourceMix.pioggia) })}
           </div>
         ) : (
           <div className="rounded-full border border-white/10 bg-white/8 px-3 py-1.5 text-xs font-medium text-white/65 backdrop-blur-xl">
-            Recupero Pioggia non configurato
+            {t('consumption.water.rainNotConfigured')}
           </div>
         )}
       </div>
@@ -399,7 +403,7 @@ export function AcquaDetail({
               mode === 'NORMALE' ? 'bg-white/20 text-white' : 'text-white/65 hover:bg-white/10'
             }`}
           >
-            Normale
+            {t('consumption.water.mode.normal')}
           </button>
           <button
             type="button"
@@ -409,20 +413,20 @@ export function AcquaDetail({
               mode === 'PIOGGIA' ? 'bg-cyan-400/30 text-cyan-50' : 'text-white/65 hover:bg-white/10'
             } ${!rainSourceConfigured ? 'cursor-not-allowed opacity-35' : ''}`}
           >
-            Pioggia
+            {t('consumption.water.mode.rain')}
           </button>
         </div>
       </div>
 
-      <p className="absolute bottom-6 left-6 text-sm text-white/65">Visualizzazione Flusso Acqua</p>
+      <p className="absolute bottom-6 left-6 text-sm text-white/65">{t('consumption.water.visualization')}</p>
     </div>
   );
 
   const right = (
     <>
-      <ChartCard title="Consumo ultimi 7 giorni">
+      <ChartCard title={t('consumption.water.chart.week')}>
         <ResponsiveContainer width="100%" height="100%">
-          <BarChart data={WATER_WEEK_DATA} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap={14}>
+          <BarChart data={waterWeekData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }} barCategoryGap={14}>
             <defs>
               <linearGradient id="acquaBarFill" x1="0" x2="0" y1="0" y2="1">
                 <stop offset="0%" stopColor="rgba(34,211,238,0.95)" />
@@ -432,12 +436,12 @@ export function AcquaDetail({
             <XAxis dataKey="label" axisLine={false} tickLine={false} tick={{ fill: 'rgba(255,255,255,0.5)', fontSize: 11 }} />
             <YAxis axisLine={false} tickLine={false} tick={false} width={0} />
             <Tooltip content={<PremiumTooltip suffix=" L" />} />
-            <Bar dataKey="litri" fill="url(#acquaBarFill)" radius={[10, 10, 0, 0]} />
+            <Bar dataKey="litri" name={t('consumption.series.liters')} fill="url(#acquaBarFill)" radius={[10, 10, 0, 0]} />
           </BarChart>
         </ResponsiveContainer>
       </ChartCard>
 
-      <ChartCard title="Origine approvvigionamento">
+      <ChartCard title={t('consumption.water.chart.source')}>
         <div className="flex h-full flex-col items-center justify-center">
           <div className="relative h-44 w-full">
             <ResponsiveContainer width="100%" height="100%">
@@ -463,8 +467,10 @@ export function AcquaDetail({
 
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
               <div className="text-center">
-                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">Modalita</p>
-                <p className="text-xl font-semibold text-[color:var(--ui-text-primary)]">{mode === 'PIOGGIA' ? 'Pioggia' : 'Normale'}</p>
+                <p className="text-[10px] uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">{t('consumption.water.modeLabel')}</p>
+                <p className="text-xl font-semibold text-[color:var(--ui-text-primary)]">
+                  {mode === 'PIOGGIA' ? t('consumption.water.mode.rain') : t('consumption.water.mode.normal')}
+                </p>
               </div>
             </div>
           </div>
@@ -474,7 +480,7 @@ export function AcquaDetail({
               <div key={`legend-${entry.name}`} className="flex items-center gap-2">
                 <span className="h-2.5 w-2.5 rounded-full" style={{ backgroundColor: entry.color }} />
                 <span>
-                  {entry.name} {entry.value.toLocaleString('it-IT', { maximumFractionDigits: 0 })}%
+                  {entry.name} {formatNumber(entry.value, { maximumFractionDigits: 0 })}%
                 </span>
               </div>
             ))}
@@ -482,20 +488,20 @@ export function AcquaDetail({
         </div>
       </ChartCard>
 
-      <ChartCard title="Flusso istantaneo">
+      <ChartCard title={t('consumption.water.chart.instantFlow')}>
         <div className="space-y-4 pt-2">
           {[
-            { label: 'Ingresso Rete', value: gridFlow, max: 18, color: 'rgba(56,189,248,0.88)' },
+            { label: t('consumption.water.flow.gridIn'), value: gridFlow, max: 18, color: 'rgba(56,189,248,0.88)' },
             ...(rainSourceConfigured
-              ? [{ label: 'Recupero Pioggia', value: rainFlow, max: 18, color: 'rgba(34,211,238,0.9)' }]
+              ? [{ label: t('consumption.water.source.rain'), value: rainFlow, max: 18, color: 'rgba(34,211,238,0.9)' }]
               : []),
-            { label: 'Uscita verso Casa', value: homeFlow, max: 18, color: 'rgba(125,211,252,0.92)' },
+            { label: t('consumption.water.flow.homeOut'), value: homeFlow, max: 18, color: 'rgba(125,211,252,0.92)' },
           ].map((row) => (
             <div key={row.label}>
               <div className="mb-1.5 flex items-center justify-between text-xs">
                 <span className="text-[color:var(--ui-text-secondary)]">{row.label}</span>
                 <span className="font-semibold text-[color:var(--ui-text-primary)]">
-                  {row.value.toLocaleString('it-IT', {
+                  {formatNumber(row.value, {
                     minimumFractionDigits: 1,
                     maximumFractionDigits: 1,
                   })}{' '}

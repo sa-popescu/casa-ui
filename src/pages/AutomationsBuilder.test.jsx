@@ -11,9 +11,9 @@ describe('AutomationsBuilder release availability', () => {
     render(<AutomationsBuilder />);
 
     expect(AUTOMATIONS_WORKSPACE_AVAILABLE).toBe(false);
-    expect(screen.getByRole('heading', { name: 'Costruttore Automazioni' })).toBeTruthy();
-    expect(screen.getByText('Prossimamente')).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Questa pagina sta evolvendo' })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Nuova Automazione' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Automation builder' })).toBeTruthy();
+    expect(screen.getByText('Coming soon')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'This page is evolving' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'New automation' })).toBeNull();
   });
 });

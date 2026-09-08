@@ -2,13 +2,16 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Download, FileText } from 'lucide-react';
 import { DetailScaffold, IntervalKey } from './shared';
+import { useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 
-const PDF_REPORTS = [
-  { id: 'pdf-1', name: 'Report Consumi Marzo 2026', date: '31 Mar 2026' },
-  { id: 'pdf-2', name: 'Analisi Efficienza Acqua', date: '28 Mar 2026' },
-  { id: 'pdf-3', name: 'Sintesi Gas Settimanale', date: '27 Mar 2026' },
-  { id: 'pdf-4', name: 'Bilancio Energetico Casa', date: '25 Mar 2026' },
-  { id: 'pdf-5', name: 'Confronto Tariffe Energia', date: '21 Mar 2026' },
+// Dates are kept as ISO values so the list can render them in the active locale.
+const PDF_REPORTS: Array<{ id: string; nameKey: TranslationKey; date: string }> = [
+  { id: 'pdf-1', nameKey: 'consumption.report.item.marchConsumption', date: '2026-03-31' },
+  { id: 'pdf-2', nameKey: 'consumption.report.item.waterEfficiency', date: '2026-03-28' },
+  { id: 'pdf-3', nameKey: 'consumption.report.item.gasWeekly', date: '2026-03-27' },
+  { id: 'pdf-4', nameKey: 'consumption.report.item.energyBalance', date: '2026-03-25' },
+  { id: 'pdf-5', nameKey: 'consumption.report.item.tariffComparison', date: '2026-03-21' },
 ];
 
 export function ReportDetail({
@@ -22,6 +25,22 @@ export function ReportDetail({
   onIntervalChange: (value: IntervalKey) => void;
   onBack: () => void;
 }) {
+  const { t, formatDate } = useI18n();
+
+  const reports = React.useMemo(
+    () =>
+      PDF_REPORTS.map((report) => ({
+        id: report.id,
+        name: t(report.nameKey),
+        date: formatDate(new Date(`${report.date}T00:00:00`), {
+          day: '2-digit',
+          month: 'short',
+          year: 'numeric',
+        }),
+      })),
+    [formatDate, t],
+  );
+
   const left = (
     <div className="relative h-full w-full overflow-hidden rounded-[1.5rem] bg-[#07131f] bg-[radial-gradient(circle_at_center,rgba(56,189,248,0.2)_0%,#07131f_74%)]">
       <div className="absolute inset-0 bg-[linear-gradient(145deg,rgba(255,255,255,0.07)_0%,rgba(255,255,255,0.02)_44%,rgba(15,23,42,0.22)_100%)]" />
@@ -36,15 +55,15 @@ export function ReportDetail({
         </div>
       </motion.div>
 
-      <p className="absolute bottom-6 left-6 text-sm text-white/65">Archivio report scaricabili</p>
+      <p className="absolute bottom-6 left-6 text-sm text-white/65">{t('consumption.report.archive')}</p>
     </div>
   );
 
   const right = (
     <div className="rounded-[2rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-bg-elevated)] p-5 backdrop-blur-2xl shadow-[var(--ui-shadow-card)]">
-      <p className="mb-4 text-sm font-medium uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">PDF Disponibili</p>
+      <p className="mb-4 text-sm font-medium uppercase tracking-[0.14em] text-[color:var(--ui-text-tertiary)]">{t('consumption.report.availablePdf')}</p>
       <div className="space-y-3">
-        {PDF_REPORTS.map((report) => (
+        {reports.map((report) => (
           <button
             key={report.id}
             type="button"

@@ -9,6 +9,7 @@ import {
   REAL_DASHBOARD_RECOVERY_STORAGE_KEY,
 } from './dashboardRuntime';
 import type { DashboardRuntimeMode } from '../security/dashboardAccess';
+import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 
 const BACKUP_SCHEMA = 'ha-dashboard-builder-backup';
 const BACKUP_VERSION = 1;
@@ -199,7 +200,7 @@ export function createDashboardBackupPayload(
   const entries: Record<string, string> = {};
 
   keys.forEach((key) => {
-    const value = storage.getItem(key);
+    const value = safeGetItem(storage, key);
     if (value !== null) {
       entries[key] = sanitizeSensitiveStorageValue(key, value);
     }
@@ -289,8 +290,15 @@ export function clearManagedDashboardStorage(
       ? key.startsWith('ha.dashboard.demo.')
       : !key.startsWith('ha.dashboard.demo.');
   });
-  keys.forEach((key) => storage.removeItem(key));
-  return keys.length;
+  // Report what was actually removed: a blocked or failing storage must not
+  // claim entries were cleared when they are still there.
+  let removedCount = 0;
+  keys.forEach((key) => {
+    if (safeRemoveItem(storage, key)) {
+      removedCount += 1;
+    }
+  });
+  return removedCount;
 }
 
 export function restoreDashboardBackup(
@@ -308,8 +316,11 @@ export function restoreDashboardBackup(
   clearManagedDashboardStorage(storage, scope);
   let restoredCount = 0;
   managedEntries.forEach(([key, value]) => {
-    storage.setItem(key, sanitizeSensitiveStorageValue(key, value));
-    restoredCount += 1;
+    // Only count entries that really landed, so the caller can tell the user
+    // when a restore silently wrote nothing.
+    if (safeSetItem(storage, key, sanitizeSensitiveStorageValue(key, value))) {
+      restoredCount += 1;
+    }
   });
 
   return restoredCount;

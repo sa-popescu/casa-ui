@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useI18n } from '../i18n/I18nProvider';
 
 export type AuthUserContext = {
   id: string;
@@ -77,6 +78,7 @@ function notifyCredentialChange(storageKey: string, credentialId: string) {
 }
 
 export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
+  const { t } = useI18n();
   const userKey = useMemo(() => {
     const fallbackId = 'current_user';
     const id = currentUser?.id?.trim() || fallbackId;
@@ -156,7 +158,7 @@ export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
   }, []);
 
   const enroll = useCallback(
-    async (actionName = 'Configura Autenticazione Dispositivo'): Promise<boolean> => {
+    async (actionName = t('platform.deviceAuth.setupAction')): Promise<boolean> => {
       if (!hasWebAuthnSupport()) {
         return false;
       }
@@ -191,20 +193,20 @@ export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
         notifyCredentialChange(credentialStorageKey, nextCredentialId);
         return true;
       } catch (error) {
-        console.warn(`[DeviceAuth] Registrazione fallita o annullata per ${actionName}:`, error);
+        console.warn(`[DeviceAuth] Enrolment failed or was cancelled for ${actionName}:`, error);
         return false;
       }
     },
-    [credentialStorageKey, userMetadata],
+    [credentialStorageKey, t, userMetadata],
   );
 
   const authenticate = useCallback(
-    async (actionName = 'Autorizza Azione'): Promise<boolean> => {
+    async (actionName = t('platform.deviceAuth.authorizeAction')): Promise<boolean> => {
       if (!hasWebAuthnSupport()) {
         return false;
       }
       if (!credentialId) {
-        console.warn(`[DeviceAuth] Nessuna passkey registrata per ${actionName}.`);
+        console.warn(`[DeviceAuth] No passkey is enrolled for ${actionName}.`);
         return false;
       }
 
@@ -229,7 +231,7 @@ export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
         const credential = await Promise.race([credentialRequest, applicationTimeout]);
         return Boolean(credential);
       } catch (error) {
-        console.warn(`[DeviceAuth] Autenticazione fallita o annullata per ${actionName}:`, error);
+        console.warn(`[DeviceAuth] Authentication failed or was cancelled for ${actionName}:`, error);
         return false;
       } finally {
         if (timeoutId !== null) {
@@ -237,7 +239,7 @@ export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
         }
       }
     },
-    [credentialId],
+    [credentialId, t],
   );
 
   const clearCredential = useCallback(() => {
@@ -251,10 +253,10 @@ export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
   const isEnrolled = credentialId.length > 0;
 
   const verifyOrEnroll = useCallback(
-    async (actionName = 'Autorizza Azione'): Promise<boolean> => {
+    async (actionName = t('platform.deviceAuth.authorizeAction')): Promise<boolean> => {
       return isEnrolled ? authenticate(actionName) : enroll(actionName);
     },
-    [authenticate, enroll, isEnrolled],
+    [authenticate, enroll, isEnrolled, t],
   );
 
   return useMemo(

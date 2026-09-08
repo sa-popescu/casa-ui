@@ -1,5 +1,6 @@
 import { useMemo, useSyncExternalStore } from 'react';
 import type { Widget } from '../types/dashboardModels';
+import { getSafeStorage, safeRemoveItem, safeSetItem } from './safeStorage';
 
 export const LEGACY_WIDGET_SECRETS_STORAGE_KEY = 'ha.dashboard.secrets.widgetCodes.v1';
 export const WIDGET_SECRETS_STORAGE_KEY = 'ha.dashboard.secrets.widgetCodes.v2';
@@ -26,7 +27,7 @@ let storeVersion = 0;
 let activeStorage: Storage | null = null;
 
 function hydrateWidgetSecrets(storage: Storage) {
-  storage.removeItem(LEGACY_WIDGET_SECRETS_STORAGE_KEY);
+  safeRemoveItem(storage, LEGACY_WIDGET_SECRETS_STORAGE_KEY);
   activeStorage = storage;
   memorySecrets.clear();
   rememberedWidgetIds.clear();
@@ -94,10 +95,13 @@ function writePayload(storage: Storage) {
     widgets[widgetId] = { ...secrets, rememberOnDevice: true };
   });
   if (Object.keys(widgets).length === 0) {
-    storage.removeItem(WIDGET_SECRETS_STORAGE_KEY);
+    safeRemoveItem(storage, WIDGET_SECRETS_STORAGE_KEY);
     return;
   }
-  storage.setItem(
+  // Runs on every keystroke of a remembered PIN field: a full or blocked
+  // storage keeps the value in memory instead of breaking the dialog.
+  safeSetItem(
+    storage,
     WIDGET_SECRETS_STORAGE_KEY,
     JSON.stringify({ version: WIDGET_SECRETS_VERSION, widgets } satisfies WidgetSecretsPayload),
   );
@@ -112,8 +116,8 @@ function ensureStorage(storage?: Storage) {
   if (storage) {
     activeStorage = storage;
   }
-  if (!activeStorage && typeof window !== 'undefined') {
-    activeStorage = window.localStorage;
+  if (!activeStorage) {
+    activeStorage = getSafeStorage();
   }
   return activeStorage;
 }
@@ -193,8 +197,8 @@ export function clearAllWidgetSecrets(storage?: Storage) {
   memorySecrets.clear();
   rememberedWidgetIds.clear();
   const targetStorage = ensureStorage(storage);
-  targetStorage?.removeItem(WIDGET_SECRETS_STORAGE_KEY);
-  targetStorage?.removeItem(LEGACY_WIDGET_SECRETS_STORAGE_KEY);
+  safeRemoveItem(targetStorage, WIDGET_SECRETS_STORAGE_KEY);
+  safeRemoveItem(targetStorage, LEGACY_WIDGET_SECRETS_STORAGE_KEY);
   emitChange();
 }
 
@@ -231,7 +235,7 @@ export function stripWidgetSecretsFromWidgets(widgets: Widget[]): Widget[] {
 
 // Legacy compatibility: old values are deliberately discarded, never silently persisted.
 export function migrateLegacyWidgetSecretsFromWidgets(_widgets: Widget[], storage: Storage) {
-  storage.removeItem(LEGACY_WIDGET_SECRETS_STORAGE_KEY);
+  safeRemoveItem(storage, LEGACY_WIDGET_SECRETS_STORAGE_KEY);
 }
 
 export function mergeWidgetSecretsIntoWidgets(widgets: Widget[], storage: Storage): Widget[] {
@@ -243,5 +247,5 @@ export function mergeWidgetSecretsIntoWidgets(widgets: Widget[], storage: Storag
 }
 
 export function persistWidgetSecretsFromWidgets(_widgets: Widget[], storage: Storage) {
-  storage.removeItem(LEGACY_WIDGET_SECRETS_STORAGE_KEY);
+  safeRemoveItem(storage, LEGACY_WIDGET_SECRETS_STORAGE_KEY);
 }

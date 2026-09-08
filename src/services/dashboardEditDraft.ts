@@ -4,6 +4,7 @@ import {
   type DashboardLayoutConfiguration,
 } from './dashboardConfigurationRepository';
 import { stripWidgetRuntimeState } from './dashboardPersistenceProjection';
+import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 import { stripWidgetSecretsFromWidgets } from './widgetSecrets';
 
 const DRAFT_SCHEMA = 'premium-home-dashboard-edit-draft';
@@ -42,7 +43,7 @@ export function saveDashboardEditDraft(
     updatedAt: Date.now(),
     dashboard,
   };
-  storage.setItem(getDashboardEditDraftKey(input.runtimeMode), JSON.stringify(payload));
+  safeSetItem(storage, getDashboardEditDraftKey(input.runtimeMode), JSON.stringify(payload));
 }
 
 export function readDashboardEditDraft(
@@ -50,7 +51,7 @@ export function readDashboardEditDraft(
   runtimeMode: DashboardRuntimeMode,
 ): DashboardEditDraft | null {
   try {
-    const raw = storage.getItem(getDashboardEditDraftKey(runtimeMode));
+    const raw = safeGetItem(storage, getDashboardEditDraftKey(runtimeMode));
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<StoredDashboardEditDraft>;
     if (
@@ -64,12 +65,12 @@ export function readDashboardEditDraft(
       (parsed.baseRevision !== null &&
         (typeof parsed.baseRevision !== 'number' || !Number.isSafeInteger(parsed.baseRevision)))
     ) {
-      storage.removeItem(getDashboardEditDraftKey(runtimeMode));
+      safeRemoveItem(storage, getDashboardEditDraftKey(runtimeMode));
       return null;
     }
     const dashboard = parseDashboardLayout(parsed.dashboard);
     if (!dashboard) {
-      storage.removeItem(getDashboardEditDraftKey(runtimeMode));
+      safeRemoveItem(storage, getDashboardEditDraftKey(runtimeMode));
       return null;
     }
     return {
@@ -88,5 +89,5 @@ export function discardDashboardEditDraft(
   storage: Storage,
   runtimeMode: DashboardRuntimeMode,
 ) {
-  storage.removeItem(getDashboardEditDraftKey(runtimeMode));
+  safeRemoveItem(storage, getDashboardEditDraftKey(runtimeMode));
 }

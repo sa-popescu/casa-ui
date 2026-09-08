@@ -51,14 +51,14 @@ describe('IrrigationZonesManagementPage', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Gestisci zone' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Aggiungi zona' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Sposta Prato Nord sotto' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Cicli automatici Prato Sud' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Rimuovi Prato Sud' }));
-    expect(screen.getByRole('heading', { name: 'Rimuovere Prato Sud?' })).toBeTruthy();
-    fireEvent.click(screen.getByRole('button', { name: 'Rimuovi zona' }));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Salva zone' })[0]!);
+    expect(screen.getByRole('heading', { name: 'Manage zones' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Add zone' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Move Prato Nord down' }));
+    fireEvent.click(screen.getByRole('switch', { name: 'Automatic cycles for Prato Sud' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Prato Sud' }));
+    expect(screen.getByRole('heading', { name: 'Remove Prato Sud?' })).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove zone' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save zones' })[0]!);
 
     expect(onAddZone).toHaveBeenCalledTimes(1);
     expect(onMoveZone).toHaveBeenCalledWith('north', 1);
@@ -86,8 +86,8 @@ describe('IrrigationZonesManagementPage', () => {
       />,
     );
 
-    expect(screen.getByText(/Solo Owner e Admin/)).toBeTruthy();
-    expect((screen.getByRole('button', { name: 'Aggiungi zona' }) as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getAllByRole('button', { name: 'Salva zone' })[0] as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Only Owners and Admins can change the zone structure/)).toBeTruthy();
+    expect((screen.getByRole('button', { name: 'Add zone' }) as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getAllByRole('button', { name: 'Save zones' })[0] as HTMLButtonElement).disabled).toBe(true);
   });
 });

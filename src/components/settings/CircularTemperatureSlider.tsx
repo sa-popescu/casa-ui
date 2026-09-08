@@ -1,4 +1,5 @@
 import React, { useRef, useState } from 'react';
+import { useI18n } from '../../i18n/I18nProvider';
 
 const SLIDER_CENTER = 100;
 const SLIDER_RADIUS = 74;
@@ -110,11 +111,16 @@ export function CircularTemperatureSlider({
   onChange,
   onCommit,
 }: CircularTemperatureSliderProps) {
+  const { t } = useI18n();
   const [isDragging, setIsDragging] = useState(false);
   const lastInteractionValueRef = useRef<number | undefined>(value);
   const canUseSlider = !disabled && min !== undefined && max !== undefined && max > min;
   const snappedValue =
     canUseSlider && value !== undefined ? snapTemperatureToStep(clamp(value, min, max), step, min) : undefined;
+  const sliderHint =
+    canUseSlider && min !== undefined && max !== undefined
+      ? t('platform.ui.temperatureSliderHint', { min, max, unit })
+      : undefined;
   const arcProgress = getArcProgressFromValue(snappedValue, min, max);
   const sliderTrackPath = getSliderArcPath(SLIDER_ARC_START, SLIDER_ARC_END);
   const activeArcDistance = getProgressDistanceFromStart(arcProgress);
@@ -238,7 +244,7 @@ export function CircularTemperatureSlider({
       onPointerCancel={handlePointerCancel}
       onKeyDown={handleKeyDown}
       style={{ touchAction: 'none' }}
-      title={canUseSlider && min !== undefined && max !== undefined ? `Scorri per impostare da ${min}${unit} a ${max}${unit}` : undefined}
+      title={sliderHint}
     >
       <svg className="absolute inset-0 h-full w-full" viewBox="0 0 200 200" aria-hidden="true">
         {Array.from({ length: SLIDER_TICK_COUNT }).map((_, index) => {

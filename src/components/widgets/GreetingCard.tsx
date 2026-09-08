@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import type { DashboardStateShape } from '../../hooks/useDashboardState';
-import { useI18n } from '../../i18n/I18nProvider';
-import { italianTranslations, type TranslationKey } from '../../i18n/translations';
+import { DEFAULT_LOCALE, translateForLocale, useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 import { useCardSize } from './useCardSize';
 
 export type GreetingDefaults = {
@@ -17,13 +17,10 @@ const GREETING_REFRESH_MS = 60000;
 
 type GreetingTranslator = (key: TranslationKey, parameters?: Record<string, string | number>) => string;
 
-const defaultGreetingTranslator: GreetingTranslator = (key, parameters) => {
-  const message = italianTranslations[key];
-  if (!parameters) return message;
-  return message.replace(/\{([a-zA-Z0-9_]+)\}/g, (match, parameter: string) =>
-    Object.prototype.hasOwnProperty.call(parameters, parameter) ? String(parameters[parameter]) : match,
-  );
-};
+// Used when the card renders outside the provider. It follows the same default
+// locale as the provider's own fallback rather than pinning itself to Italian.
+const defaultGreetingTranslator: GreetingTranslator = (key, parameters) =>
+  translateForLocale(DEFAULT_LOCALE, key, parameters);
 
 function resolveTimeGreetingLabel(now: Date, t: GreetingTranslator) {
   const hour = now.getHours();

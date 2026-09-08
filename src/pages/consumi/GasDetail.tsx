@@ -2,23 +2,20 @@ import React from 'react';
 import { motion } from 'framer-motion';
 import { Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Flame } from 'lucide-react';
-import { ChartCard, DetailScaffold, IntervalKey, PremiumTooltip } from './shared';
-import { MOCK_DEVICES, OrbitalDevices } from './orbitalDevices';
+import { ChartCard, DetailScaffold, IntervalKey, MONTH_LABEL_KEYS, PremiumTooltip } from './shared';
+import { OrbitalDevices, getMockDevices } from './orbitalDevices';
+import { useI18n } from '../../i18n/I18nProvider';
 
-const GAS_MONTH_DATA = [
-  { label: 'Gen', consumo: 5.2 },
-  { label: 'Feb', consumo: 4.8 },
-  { label: 'Mar', consumo: 4.2 },
-  { label: 'Apr', consumo: 3.1 },
-  { label: 'Mag', consumo: 2.3 },
-  { label: 'Giu', consumo: 1.5 },
-  { label: 'Lug', consumo: 1.2 },
-  { label: 'Ago', consumo: 1.1 },
-  { label: 'Set', consumo: 1.9 },
-  { label: 'Ott', consumo: 3.4 },
-  { label: 'Nov', consumo: 4.7 },
-  { label: 'Dic', consumo: 5.4 },
-];
+type Translate = ReturnType<typeof useI18n>['t'];
+
+const GAS_MONTH_VALUES = [5.2, 4.8, 4.2, 3.1, 2.3, 1.5, 1.2, 1.1, 1.9, 3.4, 4.7, 5.4];
+
+function buildGasMonthData(t: Translate) {
+  return GAS_MONTH_VALUES.map((consumo, index) => ({
+    label: t(MONTH_LABEL_KEYS[index]),
+    consumo,
+  }));
+}
 
 export function GasDetail({
   title,
@@ -31,10 +28,12 @@ export function GasDetail({
   onIntervalChange: (value: IntervalKey) => void;
   onBack: () => void;
 }) {
+  const { t } = useI18n();
   const gasDevices = React.useMemo(
-    () => MOCK_DEVICES.filter((device) => device.type === 'gas'),
-    [],
+    () => getMockDevices(t).filter((device) => device.type === 'gas'),
+    [t],
   );
+  const gasMonthData = React.useMemo(() => buildGasMonthData(t), [t]);
 
   const left = (
     <div className="relative h-full w-full overflow-hidden rounded-[1.5rem] bg-[#160e0a] bg-[radial-gradient(circle_at_center,rgba(251,146,60,0.2)_0%,#160e0a_74%)]">
@@ -62,14 +61,14 @@ export function GasDetail({
         </motion.div>
       </div>
 
-      <p className="absolute bottom-6 left-6 text-sm text-white/65">Visualizzazione Termica Gas</p>
+      <p className="absolute bottom-6 left-6 text-sm text-white/65">{t('consumption.gas.visualization')}</p>
     </div>
   );
 
   const right = (
-    <ChartCard title="Consumo mensile">
+    <ChartCard title={t('consumption.gas.chart.monthly')}>
       <ResponsiveContainer width="100%" height="100%">
-        <LineChart data={GAS_MONTH_DATA} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+        <LineChart data={gasMonthData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
           <defs>
             <filter id="gasLineGlow" x="-40%" y="-40%" width="180%" height="180%">
               <feGaussianBlur stdDeviation="3" result="blur" />
@@ -85,6 +84,7 @@ export function GasDetail({
           <Line
             type="monotone"
             dataKey="consumo"
+            name={t('consumption.series.consumption')}
             stroke="rgba(251,146,60,0.98)"
             strokeWidth={4}
             dot={false}

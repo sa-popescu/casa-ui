@@ -1,4 +1,5 @@
 import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
 import {
   VACUUM_FEATURE_CLEAN_AREA,
   VACUUM_FEATURE_CLEAN_SPOT,
@@ -72,7 +73,9 @@ function attrs(name: string, extra: Record<string, unknown> = {}) {
   return { friendly_name: name, demo_device_id: VACUUM_MOCK_DEVICE_ID, ...extra };
 }
 
-export function createVacuumStateMocks(): MockEntityStateMap {
+// Demo data is also built outside React (tests, module setup), so the locale is a
+// plain parameter instead of a hook and defaults to the application default.
+export function createVacuumStateMocks(locale: AppLocale = 'en'): MockEntityStateMap {
   const mapUrl = createVacuumMapArtwork();
   const related = [...VACUUM_MOCK_RELATED_ENTITY_IDS];
   const registryOptions = {
@@ -167,7 +170,9 @@ export function createVacuumStateMocks(): MockEntityStateMap {
     },
     'select.demo_robot_mop_intensity': {
       state: 'Standard', stateLabel: 'Standard',
-      rawAttributes: attrs('Intensità lavaggio', { options: ['Delicato', 'Standard', 'Profondo'] }),
+      rawAttributes: attrs(translateForLocale(locale, 'surface.mock.vacuum.mopIntensity'), {
+        options: ['Delicato', 'Standard', 'Profondo'],
+      }),
     },
     'switch.demo_robot_dnd': {
       state: 'off', stateLabel: 'Disattivata', toggleOn: false,

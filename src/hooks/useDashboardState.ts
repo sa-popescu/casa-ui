@@ -3,6 +3,7 @@ import { useI18n } from '../i18n/I18nProvider';
 import { formatForecastLabel } from '../i18n/forecastLabels';
 import type { MockEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
 import type { HaConnectionStatus } from './useHaLiveConnection';
+import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
 
 export interface FavoriteDevice {
   id: string;
@@ -272,13 +273,11 @@ function formatStatus(isOn: boolean) {
 const USER_NAME_STORAGE_KEY = 'ha.dashboard.userName';
 
 function readStoredUserName() {
-  if (typeof window === 'undefined') {
-    return '';
-  }
-  const stored = window.localStorage.getItem(USER_NAME_STORAGE_KEY);
+  const storage = getSafeStorage();
+  const stored = safeGetItem(storage, USER_NAME_STORAGE_KEY);
   const normalized = stored?.trim() ?? '';
   if (!normalized || normalized === 'Ahang') {
-    window.localStorage.removeItem(USER_NAME_STORAGE_KEY);
+    safeRemoveItem(storage, USER_NAME_STORAGE_KEY);
     return '';
   }
   return normalized;
@@ -587,9 +586,9 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
     setUserNameState(next);
     if (typeof window !== 'undefined') {
       if (next) {
-        window.localStorage.setItem(USER_NAME_STORAGE_KEY, next);
+        safeSetItem(getSafeStorage(), USER_NAME_STORAGE_KEY, next);
       } else {
-        window.localStorage.removeItem(USER_NAME_STORAGE_KEY);
+        safeRemoveItem(getSafeStorage(), USER_NAME_STORAGE_KEY);
       }
     }
   };

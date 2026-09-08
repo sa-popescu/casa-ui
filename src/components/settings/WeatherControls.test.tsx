@@ -37,9 +37,9 @@ describe('WeatherControlsPanel data truth', () => {
   it('does not synthesize forecast slots when Home Assistant returns none', () => {
     render(<WeatherControlsPanel weather={buildWeather()} forecastDays={5} />);
 
-    expect(screen.getByText('PREVISIONI NON DISPONIBILI')).toBeTruthy();
-    expect(screen.getByText('Home Assistant non ha restituito previsioni per questa entità.')).toBeTruthy();
-    expect(screen.queryByText('Oggi')).toBeNull();
+    expect(screen.getByText('FORECAST UNAVAILABLE')).toBeTruthy();
+    expect(screen.getByText('Home Assistant did not return a forecast for this entity.')).toBeTruthy();
+    expect(screen.queryByText('Today')).toBeNull();
   });
 
   it('explains how to configure weather when no entity is available', () => {
@@ -54,7 +54,7 @@ describe('WeatherControlsPanel data truth', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Meteo non configurato' })).toBeTruthy();
-    expect(screen.getByText(/Seleziona un’entità weather/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Weather not configured' })).toBeTruthy();
+    expect(screen.getByText(/Select a weather.\* entity in the section settings/)).toBeTruthy();
   });
 });

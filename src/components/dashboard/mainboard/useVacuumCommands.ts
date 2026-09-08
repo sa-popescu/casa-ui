@@ -1,6 +1,7 @@
 import type React from 'react';
 import type { Widget } from '../../../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import { useI18n } from '../../../i18n/I18nProvider';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
 import type { VacuumRelatedEntityActionRequest } from '../../settings/VacuumControls';
@@ -74,6 +75,8 @@ export function useVacuumCommands({
   reportUnconfirmedCommand: ReportUnconfirmedCommand;
   vacuumReturnToBaseTimeoutRef: React.MutableRefObject<Record<string, number>>;
 }) {
+  const { t } = useI18n();
+
   const resolveVacuumTargetContext = (widget?: Widget) => {
     const targetWidget = widget?.kind === 'vacuum' ? widget : activeWidget?.kind === 'vacuum' ? activeWidget : undefined;
     const entityId = targetWidget?.entityId;
@@ -150,7 +153,7 @@ export function useVacuumCommands({
           service,
           timeoutMs: VACUUM_COMMAND_TTL_MS,
           confirmation: 'service_response',
-          errorMessage: 'Il robot non ha accettato il comando di localizzazione.',
+          errorMessage: t('surface.vacuum.locateRejected'),
         });
         return;
       }
@@ -170,7 +173,7 @@ export function useVacuumCommands({
         confirm: (entity) => expectedStates[service].includes(normalizeVacuumState(
           toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel),
         )),
-        errorMessage: 'Il robot non ha confermato il nuovo stato.',
+        errorMessage: t('surface.vacuum.stateUnconfirmed'),
       });
       return;
     }
@@ -271,7 +274,7 @@ export function useVacuumCommands({
         confirm: (entity) => normalizeVacuumState(
           toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel),
         ) === 'cleaning',
-        errorMessage: 'Il robot non ha confermato la pulizia delle aree selezionate.',
+        errorMessage: t('surface.vacuum.areasUnconfirmed'),
       });
       return;
     }
@@ -328,7 +331,7 @@ export function useVacuumCommands({
         payload: { fan_speed: trimmed },
         timeoutMs: VACUUM_COMMAND_TTL_MS,
         confirm: (entity) => normalizeLower(toTrimmedString(entity?.rawAttributes?.fan_speed)) === normalizeLower(trimmed),
-        errorMessage: 'Il robot non ha confermato la nuova potenza.',
+        errorMessage: t('surface.vacuum.powerUnconfirmed'),
       });
       return;
     }
@@ -369,7 +372,7 @@ export function useVacuumCommands({
         payload: commandPayload,
         timeoutMs: VACUUM_COMMAND_TTL_MS,
         confirmation: 'service_response',
-        errorMessage: 'Il robot non ha accettato il comando personalizzato.',
+        errorMessage: t('surface.vacuum.customCommandRejected'),
       });
       return;
     }
@@ -459,7 +462,7 @@ export function useVacuumCommands({
             : normalizeLower(entity?.state) === 'on';
           return confirmedOn === !isOn;
         },
-        onRollback: (reason) => reportUnconfirmedCommand(reason, 'Il controllo del robot non ha confermato il nuovo stato.'),
+        onRollback: (reason) => reportUnconfirmedCommand(reason, t('surface.vacuum.controlStateUnconfirmed')),
       });
     }
     if (request.action === 'select' && typeof request.value === 'string') {
@@ -472,7 +475,7 @@ export function useVacuumCommands({
         payload: { option },
         timeoutMs: VACUUM_COMMAND_TTL_MS,
         confirm: (entity) => normalizeLower(toTrimmedString(entity?.state)) === normalizeLower(option),
-        errorMessage: 'Il controllo del robot non ha confermato la selezione.',
+        errorMessage: t('surface.vacuum.controlSelectionUnconfirmed'),
       });
     }
     if (request.action === 'number') {
@@ -490,7 +493,7 @@ export function useVacuumCommands({
               toFiniteNumber(entity?.numericValue) ?? toFiniteNumber(entity?.state),
               value,
             ),
-            errorMessage: 'Il controllo del robot non ha confermato il valore.',
+            errorMessage: t('surface.vacuum.controlValueUnconfirmed'),
           });
     }
     if (request.action === 'press') {
@@ -501,7 +504,7 @@ export function useVacuumCommands({
         service: 'press',
         timeoutMs: VACUUM_COMMAND_TTL_MS,
         confirmation: 'service_response',
-        errorMessage: 'Il controllo del robot non ha accettato il comando.',
+        errorMessage: t('surface.vacuum.controlRejected'),
       });
     }
     return false;

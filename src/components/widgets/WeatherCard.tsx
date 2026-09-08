@@ -145,6 +145,9 @@ export function WeatherCard({
   }
 
   const visual = getWeatherVisual(condition);
+  // An unfamiliar condition is shown as Home Assistant reported it, rather
+  // than flattened to a generic word.
+  const conditionLabel = visual.rawLabel ?? t(visual.labelKey);
   const displayTemp = unit === 'F' ? toFahrenheit(weather.temperature) : weather.temperature;
   const displayHigh = unit === 'F' ? toFahrenheit(weather.high) : weather.high;
   const displayLow = unit === 'F' ? toFahrenheit(weather.low) : weather.low;
@@ -189,7 +192,7 @@ export function WeatherCard({
         ? t('controls.weather.clouds', { value: Math.round(Math.max(0, cloudCoverageValue)) })
         : undefined,
     dew_point: dewPointValue !== undefined ? t('controls.weather.dewPoint', { value: Math.round(displayDewPoint) }) : undefined,
-    condition: showCondition && visual.label.trim().length > 0 ? visual.label : undefined,
+    condition: showCondition && conditionLabel.trim().length > 0 ? conditionLabel : undefined,
     range: rangeLabel,
   };
 

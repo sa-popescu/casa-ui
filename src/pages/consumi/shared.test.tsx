@@ -5,6 +5,8 @@ import { DetailScaffold } from './shared';
 afterEach(cleanup);
 
 describe('Consumption detail scaffold', () => {
+  // Rendered without an I18nProvider, so the scaffold falls back to the
+  // default English catalog for its own copy; the title stays a caller prop.
   it('uses the shared nested-page header and returns to the overview', () => {
     const onBack = vi.fn();
 
@@ -19,7 +21,7 @@ describe('Consumption detail scaffold', () => {
 
     expect(screen.getByTestId('nested-page-header')).not.toBeNull();
     expect(screen.getByRole('heading', { name: 'Dettaglio Energia' })).not.toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: 'Torna a Consumi' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back to Consumption' }));
     expect(onBack).toHaveBeenCalledOnce();
   });
 });

@@ -38,7 +38,7 @@ describe('SensitiveActionGate destructive confirmation', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Avvia reset' }));
     expect(await screen.findByText('Riepilogo distruttivo')).toBeTruthy();
-    const confirm = screen.getByRole('button', { name: 'Conferma' }) as HTMLButtonElement;
+    const confirm = screen.getByRole('button', { name: 'Confirm' }) as HTMLButtonElement;
     expect(confirm.disabled).toBe(true);
     fireEvent.change(screen.getByRole('textbox'), { target: { value: 'RESET' } });
     await waitFor(() => expect(confirm.disabled).toBe(false));

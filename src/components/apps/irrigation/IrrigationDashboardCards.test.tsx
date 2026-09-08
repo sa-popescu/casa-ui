@@ -38,11 +38,11 @@ describe('Irrigation dashboard cards', () => {
     );
 
     expect(container.querySelector('img')?.getAttribute('src')).toContain('irrigation-smart-hero');
-    expect(screen.getByRole('heading', { name: 'Il giardino è pronto' })).toBeTruthy();
-    expect(screen.getByText('Protezione pioggia')).toBeTruthy();
-    expect(screen.getByText('Sensore attivo sui cicli')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Your garden is ready' })).toBeTruthy();
+    expect(screen.getByText('Rain protection')).toBeTruthy();
+    expect(screen.getByText('Sensor active for cycles')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Avvia irrigazione' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start irrigation' }));
     expect(onPrimaryAction).toHaveBeenCalledTimes(1);
   });
 
@@ -81,9 +81,9 @@ describe('Irrigation dashboard cards', () => {
 
     expect(screen.getByText('45%')).toBeTruthy();
     expect(screen.getByText('86%')).toBeTruthy();
-    expect(screen.getByText('della media')).toBeTruthy();
+    expect(screen.getByText('of average')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Avvia Prato Nord' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start Prato Nord' }));
     expect(onManualToggle).toHaveBeenCalledTimes(1);
   });
 
@@ -127,12 +127,12 @@ describe('Irrigation dashboard cards', () => {
     );
 
     expect(screen.getByText('Prato Nord · oggi alle 18:30')).toBeTruthy();
-    expect(screen.getByText('1 attiva')).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Apri riepilogo idrico' }).textContent).toContain('1240 L');
+    expect(screen.getByText('1 active')).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Open water usage summary' }).textContent).toContain('1,240 L');
     expect(screen.getByText('domani 05:30')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apri riepilogo settori irrigui' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Apri riepilogo idrico' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open irrigation zones summary' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Open water usage summary' }));
     expect(onOpenZones).toHaveBeenCalledTimes(1);
     expect(onOpenConsumption).toHaveBeenCalledTimes(1);
   });

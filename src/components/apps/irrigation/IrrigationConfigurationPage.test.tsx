@@ -53,22 +53,22 @@ describe('IrrigationConfigurationPage', () => {
   it('summarizes the shared mapping and saves an explicit draft', () => {
     const props = renderPage();
 
-    expect(screen.getByRole('heading', { name: 'Impostazioni irrigazione' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Irrigation settings' })).toBeTruthy();
     expect(screen.getByText('7/7')).toBeTruthy();
     expect(screen.getByText('1/1')).toBeTruthy();
-    expect(screen.getByRole('slider', { name: 'Durata massima irrigazione manuale' }).getAttribute('max')).toBe('60');
+    expect(screen.getByRole('slider', { name: 'Maximum manual irrigation duration' }).getAttribute('max')).toBe('60');
     expect(screen.getByTestId('irrigation-mobile-save-dock').className).toContain('fixed');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Salva configurazione' })[0]);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save configuration' })[0]);
     expect(props.onSave).toHaveBeenCalledTimes(1);
   });
 
   it('is read-only for a user without house-management permission', () => {
     renderPage({ canConfigure: false });
 
-    expect(screen.getByText(/Solo Owner e Admin/)).toBeTruthy();
-    expect((screen.getAllByRole('button', { name: 'Salva configurazione' })[0] as HTMLButtonElement).disabled).toBe(true);
-    expect((screen.getByRole('switch', { name: 'Blocca quando piove' }) as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText(/Only Owners and Admins can edit it/)).toBeTruthy();
+    expect((screen.getAllByRole('button', { name: 'Save configuration' })[0] as HTMLButtonElement).disabled).toBe(true);
+    expect((screen.getByRole('switch', { name: 'Block when raining' }) as HTMLButtonElement).disabled).toBe(true);
   });
 
   it('applies ranked Home Assistant suggestions through one explicit action', () => {
@@ -83,7 +83,7 @@ describe('IrrigationConfigurationPage', () => {
       onApplySuggestedConfiguration,
     });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Completa sorgenti' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Complete sources' }));
     expect(onApplySuggestedConfiguration).toHaveBeenCalledTimes(1);
     expect(onApplySuggestedConfiguration.mock.calls[0]?.[0]).toMatchObject({
       rainSensorEntityId: 'binary_sensor.rain',
@@ -105,8 +105,8 @@ describe('IrrigationConfigurationPage', () => {
       onSave,
     });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Salva configurazione' })[0]!);
+    fireEvent.click(screen.getAllByRole('button', { name: 'Save configuration' })[0]!);
     expect(onSave).not.toHaveBeenCalled();
-    expect(screen.getByText(/problemi da correggere/)).toBeTruthy();
+    expect(screen.getByText(/issues to fix/)).toBeTruthy();
   });
 });

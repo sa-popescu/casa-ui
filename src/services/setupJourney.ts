@@ -5,6 +5,7 @@ import {
   readStoredDashboardRuntimeMode,
 } from './dashboardRuntime';
 import type { DashboardRuntimeMode } from '../security/dashboardAccess';
+import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 
 export const SETUP_JOURNEY_STORAGE_KEY = 'ha.dashboard.setupJourney.v2';
 export const SETUP_JOURNEY_VERSION = 2;
@@ -136,7 +137,7 @@ function resolveLegacyInstallation(
   options?: { embedded?: boolean },
 ): DashboardRuntimeMode | null {
   const runtimeMode = readStoredDashboardRuntimeMode(storage);
-  const hasRealLayout = Boolean(storage.getItem(REAL_DASHBOARD_LAYOUT_STORAGE_KEY));
+  const hasRealLayout = Boolean(safeGetItem(storage, REAL_DASHBOARD_LAYOUT_STORAGE_KEY));
   if (runtimeMode === 'demo') return runtimeMode;
   if (hasRealLayout) {
     return 'real';
@@ -144,7 +145,7 @@ function resolveLegacyInstallation(
   if (options?.embedded) {
     return null;
   }
-  if (runtimeMode === 'real' || storage.getItem(HASS_TOKENS_KEY)) return 'real';
+  if (runtimeMode === 'real' || safeGetItem(storage, HASS_TOKENS_KEY)) return 'real';
   const config = loadHaLiveConfig();
   if (config.token.trim()) {
     return 'real';
@@ -157,13 +158,13 @@ export function readSetupJourney(
   options?: { embedded?: boolean },
 ): SetupJourney {
   if (!storage) return createJourney('welcome', null);
-  const stored = parseStoredJourney(storage.getItem(SETUP_JOURNEY_STORAGE_KEY));
+  const stored = parseStoredJourney(safeGetItem(storage, SETUP_JOURNEY_STORAGE_KEY));
   if (stored) {
     // `detected` was written by the first panel beta before the welcome step
     // was made mandatory. Bring that incomplete first run back to the start.
     if (stored.phase === 'detected') {
       const migrated = createJourney('welcome', null);
-      storage.setItem(SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
+      safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
       return migrated;
     }
     if (options?.embedded && stored.mode === 'real' && !stored.connectionMethod) {
@@ -172,7 +173,7 @@ export function readSetupJourney(
         connectionMethod: 'panel' as const,
         updatedAt: Date.now(),
       };
-      storage.setItem(SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
+      safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
       return migrated;
     }
     return stored;
@@ -190,7 +191,7 @@ export function readSetupJourney(
             : 'direct' as const
           : undefined,
     };
-    storage.setItem(SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
+    safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
     return migrated;
   }
   if (options?.embedded) {
@@ -208,15 +209,15 @@ export function saveSetupJourney(
     version: SETUP_JOURNEY_VERSION,
     updatedAt: Date.now(),
   };
-  storage?.setItem(SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(normalized));
+  safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(normalized));
   if (normalized.mode) {
-    storage?.setItem(DASHBOARD_RUNTIME_MODE_STORAGE_KEY, normalized.mode);
+    safeSetItem(storage, DASHBOARD_RUNTIME_MODE_STORAGE_KEY, normalized.mode);
   }
   return normalized;
 }
 
 export function resetSetupJourney(storage?: Storage) {
-  storage?.removeItem(SETUP_JOURNEY_STORAGE_KEY);
+  safeRemoveItem(storage, SETUP_JOURNEY_STORAGE_KEY);
   return createJourney('welcome', null);
 }
 

@@ -31,7 +31,7 @@ describe('IrrigationCalendarPage', () => {
     );
 
     expect(screen.getAllByText('Prato Nord')).toHaveLength(2);
-    expect(screen.getAllByText('Programmato')).toHaveLength(2);
+    expect(screen.getAllByText('Scheduled')).toHaveLength(2);
     expect(screen.getByText('14')).toBeTruthy();
     fireEvent.click(screen.getAllByText('Prato Nord')[0]);
     expect(onOpenProgram).toHaveBeenCalledWith('north');
@@ -47,8 +47,8 @@ describe('IrrigationCalendarPage', () => {
       />,
     );
 
-    expect(screen.getByText('Cicli sospesi per pioggia')).toBeTruthy();
-    expect(screen.getAllByText('Sospeso per pioggia')).toHaveLength(2);
+    expect(screen.getByText('Cycles paused due to rain')).toBeTruthy();
+    expect(screen.getAllByText('Paused due to rain')).toHaveLength(2);
     expect(screen.queryByText('Completato')).toBeNull();
   });
 });

@@ -250,9 +250,9 @@ export function LockCardView({
 
   const sliderLabel =
     model.primaryAction === 'unlock'
-      ? 'Scorri per aprire'
+      ? t('surface.lock.slideToOpen')
       : model.primaryAction === 'lock'
-        ? 'Blocca'
+        ? t('card.lock.lock')
         : model.stateLabel;
   const sliderStyle = {
     ...progressStyle,
@@ -354,11 +354,11 @@ export function LockCardView({
         <span className="lock-card__details">
           <span>
             <small>{t('card.edit')}</small>
-            <strong>{model.changedBy ?? 'Sincronizzata'}</strong>
+            <strong>{model.changedBy ?? t('alarm.card.synchronized')}</strong>
           </span>
           <span>
             <small>{t('card.lock.latch')}</small>
-            <strong>{model.supportsOpen ? 'Supportato' : 'Non esposto'}</strong>
+            <strong>{model.supportsOpen ? t('surface.lock.latchSupported') : t('surface.lock.latchNotExposed')}</strong>
           </span>
         </span>
 

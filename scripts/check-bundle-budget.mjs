@@ -8,9 +8,14 @@ const budgets = {
   '.css': { warning: 550_000, blocking: 700_000 },
 };
 
-// The total includes every lazy route and the complete IT/EN/FR catalog. Keep
-// per-chunk limits strict; allow the deliberate multilingual payload globally.
-const totalBudget = { warning: 4_800_000, blocking: 5_400_000 };
+// The total covers every lazy route plus the complete IT/EN/FR/RO catalogs.
+// Per-chunk limits stay strict; the multilingual payload is allowed globally.
+//
+// All four catalogs currently ship inside the entry chunk, which is roughly
+// 285 kB of raw JavaScript per language. Splitting them so a session loads only
+// its active language would cut the entry chunk by more than half and let these
+// numbers come back down; see docs/roadmap.md.
+const totalBudget = { warning: 5_400_000, blocking: 6_000_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
 
@@ -29,7 +34,7 @@ let files;
 try {
   files = await collectFiles(DIST_DIR);
 } catch (error) {
-  console.error(`Bundle budget: impossibile leggere ${DIST_DIR}. Esegui prima \`npm run build\`.`);
+  console.error(`Bundle budget: could not read ${DIST_DIR}. Run \`npm run build\` first.`);
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
@@ -39,14 +44,14 @@ const measuredFiles = files
   .sort((left, right) => right.size - left.size);
 
 if (measuredFiles.length === 0) {
-  console.error('Bundle budget: nessun asset JavaScript o CSS trovato nella build.');
+  console.error('Bundle budget: the build produced no JavaScript or CSS assets.');
   process.exit(1);
 }
 
 let hasBlockingFailure = false;
 let hasWarning = false;
 
-console.log('Bundle budget (dimensioni raw):');
+console.log('Bundle budget (raw sizes):');
 for (const file of measuredFiles) {
   const extension = path.extname(file.name);
   const budget = budgets[extension];
@@ -60,7 +65,7 @@ for (const file of measuredFiles) {
     hasWarning = true;
   }
 
-  console.log(`- [${status}] ${file.name}: ${formatBytes(file.size)} (warning ${formatBytes(budget.warning)}, limite ${formatBytes(budget.blocking)})`);
+  console.log(`- [${status}] ${file.name}: ${formatBytes(file.size)} (warning ${formatBytes(budget.warning)}, limit ${formatBytes(budget.blocking)})`);
 }
 
 const totalSize = measuredFiles.reduce((sum, file) => sum + file.size, 0);
@@ -73,13 +78,13 @@ if (totalSize > totalBudget.blocking) {
   hasWarning = true;
 }
 
-console.log(`- [${totalStatus}] Totale JS + CSS: ${formatBytes(totalSize)} (warning ${formatBytes(totalBudget.warning)}, limite ${formatBytes(totalBudget.blocking)})`);
+console.log(`- [${totalStatus}] Total JS + CSS: ${formatBytes(totalSize)} (warning ${formatBytes(totalBudget.warning)}, limit ${formatBytes(totalBudget.blocking)})`);
 
 if (hasBlockingFailure) {
-  console.error('Bundle budget superato: la release viene bloccata.');
+  console.error('Bundle budget exceeded: the release is blocked.');
   process.exit(1);
 }
 
 console.log(hasWarning
-  ? 'Bundle budget rispettato con warning: pianificare la riduzione nel punto P6.'
-  : 'Bundle budget rispettato.');
+  ? 'Bundle budget met, with warnings. Plan the reduction described in docs/roadmap.md.'
+  : 'Bundle budget met.');

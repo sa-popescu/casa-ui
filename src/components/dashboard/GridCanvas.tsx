@@ -1995,7 +1995,7 @@ export function GridCanvas({
   const stackSections = useMemo(() => sections.filter(isStackSection), [sections]);
   const catalogDestinationOptions = useMemo(
     () => [
-      { id: 'canvas', name: 'Dashboard principale' },
+      { id: 'canvas', name: t('surface.grid.mainDashboard') },
       ...stackSections.map((section) => {
         const cardsCount = widgets.filter((widget) => widget.parentSectionId === section.id).length;
         const sectionName = section.title?.trim() || sectionLabel(section.kind);
@@ -2005,7 +2005,7 @@ export function GridCanvas({
         };
       }),
     ],
-    [stackSections, widgets],
+    [stackSections, t, widgets],
   );
   const selectedCatalogDestinationOption = useMemo(() => {
     const destinationId = catalogDestination.type === 'stack' ? catalogDestination.sectionId : 'canvas';
@@ -2380,13 +2380,17 @@ export function GridCanvas({
         const resolved = committedActiveLayout.find((item) => item.i === itemId) ?? nextItem;
         setKeyboardLayoutAnnouncement(
           isResize
-            ? `${itemLabel}: dimensione ${resolved.w} colonne per ${resolved.h} righe.`
-            : `${itemLabel}: posizione colonna ${resolved.x + 1}, riga ${resolved.y + 1}.`,
+            ? t('surface.grid.sizeAnnouncement', { item: itemLabel, columns: resolved.w, rows: resolved.h })
+            : t('surface.grid.positionAnnouncement', {
+                item: itemLabel,
+                column: resolved.x + 1,
+                row: resolved.y + 1,
+              }),
         );
         return;
       }
 
-      setKeyboardLayoutAnnouncement(`${itemLabel}: limite della griglia raggiunto.`);
+      setKeyboardLayoutAnnouncement(t('surface.grid.limitAnnouncement', { item: itemLabel }));
     },
     [
       commitGridEngineLayouts,
@@ -2396,6 +2400,7 @@ export function GridCanvas({
       hasGridItemMoved,
       isEditMode,
       liveGridEngineLayouts,
+      t,
       updateGridEngineLayouts,
     ],
   );

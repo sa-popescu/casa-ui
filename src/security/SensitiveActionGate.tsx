@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useRef, useSt
 import GlassModal from '../components/ui/GlassModal';
 import { useDeviceAuth, type AuthUserContext } from '../hooks/useDeviceAuth';
 import { useDashboardSecurity, type DashboardCapability } from './dashboardAccess';
+import { useI18n } from '../i18n/I18nProvider';
 
 export type SensitiveActionKind =
   | 'view_security_codes'
@@ -41,6 +42,7 @@ export function SensitiveActionGateProvider({
   user?: Partial<AuthUserContext>;
   children: ReactNode;
 }) {
+  const { t } = useI18n();
   const security = useDashboardSecurity();
   const deviceAuth = useDeviceAuth(user);
   const [isUnlocked, setIsUnlocked] = useState(false);
@@ -110,6 +112,10 @@ export function SensitiveActionGateProvider({
   );
 
   const expectedPhrase = pending?.confirmationPhrase ?? '';
+  // The confirmation phrase is emphasised inside the sentence, so the single
+  // translated string is split around its {phrase} token instead of being cut
+  // into two separate keys.
+  const [phrasePromptBefore, phrasePromptAfter] = t('platform.gate.phrasePrompt').split('{phrase}');
   const canConfirm = expectedPhrase.length === 0 || phraseInput.trim() === expectedPhrase;
   const confirmPending = useCallback(async () => {
     if (!pendingRef.current || !canConfirm || isConfirming) return;
@@ -132,8 +138,8 @@ export function SensitiveActionGateProvider({
       <GlassModal
         isOpen={Boolean(pending)}
         onClose={() => settlePending(false)}
-        eyebrow="Conferma locale"
-        title={pending?.title ?? 'Conferma azione'}
+        eyebrow={t('platform.gate.eyebrow')}
+        title={pending?.title ?? t('platform.gate.title')}
         description={pending?.description}
         variant="responsive"
         size="sm"
@@ -147,7 +153,7 @@ export function SensitiveActionGateProvider({
               onClick={() => settlePending(false)}
               className="glass-button rounded-xl px-4 py-2.5 text-sm text-white/70"
             >
-              Annulla
+              {t('platform.gate.cancel')}
             </button>
             <button
               type="button"
@@ -155,18 +161,18 @@ export function SensitiveActionGateProvider({
               disabled={!canConfirm || isConfirming}
               className="glass-button rounded-xl border-blue-300/45 bg-blue-500/18 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:cursor-not-allowed disabled:opacity-45"
             >
-              {isConfirming ? 'Verifica...' : 'Conferma'}
+              {isConfirming ? t('auth.checking') : t('auth.confirm')}
             </button>
           </>
         }
       >
-        <p className="text-xs leading-relaxed text-white/55">
-          Questa verifica conferma la presenza sul dispositivo. L&apos;autorizzazione effettiva resta quella di Home Assistant.
-        </p>
+        <p className="text-xs leading-relaxed text-white/55">{t('platform.gate.note')}</p>
         {expectedPhrase ? (
           <label className="mt-4 block">
             <span className="text-xs font-medium text-white/65">
-              Digita <strong className="text-white">{expectedPhrase}</strong> per continuare
+              {phrasePromptBefore}
+              <strong className="text-white">{expectedPhrase}</strong>
+              {phrasePromptAfter}
             </span>
             <input
               value={phraseInput}

@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HassEntities } from 'home-assistant-js-websocket';
 import { mapHassEntitiesToMock, normalizeHassUrl } from '../services/haLive';
+import { useI18n } from '../i18n/I18nProvider';
 import type { MockEntityStateMap } from '../types/ha';
 import type { HaArea, HaConnectionStatus } from './useHaLiveConnection';
 import {
@@ -270,6 +271,7 @@ function createRequestId(prefix: string) {
 }
 
 export function useHaPanelBridgeConnection() {
+  const { t } = useI18n();
   const [status, setStatus] = useState<HaConnectionStatus>('disconnected');
   const [error, setError] = useState<string | null>(null);
   const [haStates, setHaStates] = useState<MockEntityStateMap>({});
@@ -329,19 +331,19 @@ export function useHaPanelBridgeConnection() {
       payload: Record<string, unknown>,
     ) => {
       if (!isInIframe || !isManagedByParent || isPaused || status !== 'connected') {
-        return Promise.reject(new Error('Bridge Home Assistant non disponibile.'));
+        return Promise.reject(new Error(t('platform.bridge.unavailable')));
       }
       const validPayload = type === 'ha-panel-call-service'
         ? validatePanelServiceRequest(payload.domain, payload.service, payload.serviceData)
         : validatePanelApiMessage(payload.message);
       if (!validPayload) {
-        return Promise.reject(new Error('Richiesta bridge Home Assistant non ammessa.'));
+        return Promise.reject(new Error(t('platform.bridge.requestRejected')));
       }
 
       const requestId = createRequestId(type);
       return new Promise<TResponse>((resolve, reject) => {
         const timeoutId = globalThis.setTimeout(() => {
-          rejectPendingRequest(requestId, new Error('Timeout richiesta verso Home Assistant.'));
+          rejectPendingRequest(requestId, new Error(t('platform.bridge.requestTimeout')));
         }, REQUEST_TIMEOUT_MS);
         pendingRequestsRef.current.set(requestId, {
           resolve: (value) => resolve(value as TResponse),
@@ -359,7 +361,7 @@ export function useHaPanelBridgeConnection() {
         }
       });
     },
-    [isInIframe, isManagedByParent, isPaused, postToParent, rejectPendingRequest, status],
+    [isInIframe, isManagedByParent, isPaused, postToParent, rejectPendingRequest, status, t],
   );
 
   const applySnapshot = useCallback((payload: HaPanelSnapshotPayload) => {
@@ -513,7 +515,7 @@ export function useHaPanelBridgeConnection() {
           const message =
             typeof resultPayload.error === 'string' && resultPayload.error.trim().length > 0
               ? resultPayload.error
-              : 'Richiesta Home Assistant fallita.';
+              : t('platform.connection.requestFailed');
           rejectPendingRequest(requestId, new Error(message));
         }
         return;
@@ -532,7 +534,7 @@ export function useHaPanelBridgeConnection() {
           const message =
             typeof resultPayload.error === 'string' && resultPayload.error.trim().length > 0
               ? resultPayload.error
-              : 'Richiesta Home Assistant fallita.';
+              : t('platform.connection.requestFailed');
           rejectPendingRequest(requestId, new Error(message));
         }
       }
@@ -551,6 +553,7 @@ export function useHaPanelBridgeConnection() {
     postToParent,
     rejectPendingRequest,
     resolvePendingRequest,
+    t,
   ]);
 
   useEffect(() => {
@@ -562,31 +565,31 @@ export function useHaPanelBridgeConnection() {
       const heartbeatStatus = resolvePanelBridgeHeartbeatStatus(elapsed);
       if (heartbeatStatus === 'offline') {
         setStatus('offline');
-        setError('Il bridge Home Assistant non risponde. I controlli sono temporaneamente bloccati.');
+        setError(t('platform.bridge.offline'));
       } else if (heartbeatStatus === 'reconnecting') {
         setStatus('reconnecting');
-        setError('Riconnessione al pannello Home Assistant in corso.');
+        setError(t('platform.bridge.reconnecting'));
       }
       postToParent({ type: 'ha-panel-request-sync' });
     };
     const intervalId = window.setInterval(checkBridge, BRIDGE_HEARTBEAT_INTERVAL_MS);
     return () => window.clearInterval(intervalId);
-  }, [isInIframe, isManagedByParent, isPaused, postToParent]);
+  }, [isInIframe, isManagedByParent, isPaused, postToParent, t]);
 
   useEffect(() => {
     return () => {
       pendingRequestsRef.current.forEach((pending, requestId) => {
         pendingRequestsRef.current.delete(requestId);
         globalThis.clearTimeout(pending.timeoutId);
-        pending.reject(new Error('Bridge Home Assistant chiuso.'));
+        pending.reject(new Error(t('platform.bridge.closed')));
       });
     };
-  }, []);
+  }, [t]);
 
   const connect = useCallback(async () => {
     if (!isInIframe || !isManagedByParent) {
       setStatus('error');
-      setError('Bridge Home Assistant non disponibile in questa pagina.');
+      setError(t('platform.bridge.notInPage'));
       return;
     }
     setIsPaused(false);
@@ -594,7 +597,7 @@ export function useHaPanelBridgeConnection() {
     setError(null);
     lastBridgeMessageAtRef.current = Date.now();
     postToParent({ type: 'ha-panel-request-sync' });
-  }, [isInIframe, isManagedByParent, postToParent]);
+  }, [isInIframe, isManagedByParent, postToParent, t]);
 
   const disconnect = useCallback(() => {
     setIsPaused(true);
@@ -611,7 +614,7 @@ export function useHaPanelBridgeConnection() {
   const callService = useCallback(
     async (domain: string, service: string, serviceData: Record<string, unknown>) => {
       if (!validatePanelServiceRequest(domain, service, serviceData)) {
-        setError('Richiesta servizio Home Assistant non valida.');
+        setError(t('platform.bridge.serviceRequestInvalid'));
         return false;
       }
       try {
@@ -623,11 +626,11 @@ export function useHaPanelBridgeConnection() {
         setError(null);
         return true;
       } catch (requestError) {
-        setError(requestError instanceof Error ? requestError.message : 'Richiesta Home Assistant fallita.');
+        setError(requestError instanceof Error ? requestError.message : t('platform.connection.requestFailed'));
         return false;
       }
     },
-    [sendRequest],
+    [sendRequest, t],
   );
 
   const callApi = useCallback(
@@ -636,7 +639,7 @@ export function useHaPanelBridgeConnection() {
       options?: { reportError?: boolean; throwOnError?: boolean },
     ) => {
       if (!validatePanelApiMessage(message)) {
-        const validationError = new Error('Tipo richiesta Home Assistant non ammesso dal bridge.');
+        const validationError = new Error(t('platform.bridge.apiTypeNotAllowed'));
         if (options?.reportError !== false) {
           setError(validationError.message);
         }
@@ -653,7 +656,7 @@ export function useHaPanelBridgeConnection() {
         return response;
       } catch (requestError) {
         if (options?.reportError !== false) {
-          setError(requestError instanceof Error ? requestError.message : 'Richiesta Home Assistant fallita.');
+          setError(requestError instanceof Error ? requestError.message : t('platform.connection.requestFailed'));
         }
         if (options?.throwOnError) {
           throw requestError;
@@ -661,7 +664,7 @@ export function useHaPanelBridgeConnection() {
         return null;
       }
     },
-    [sendRequest],
+    [sendRequest, t],
   );
 
   return {

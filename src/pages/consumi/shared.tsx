@@ -1,8 +1,47 @@
 import React from 'react';
 import { FlaskConical } from 'lucide-react';
 import NestedPageHeader from '../../components/ui/NestedPageHeader';
+import { useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 
 export type IntervalKey = '24H' | '7G' | '30G';
+
+/**
+ * The interval keys stay stable across locales because they are also used as
+ * state identifiers; only the label shown on the pill is translated.
+ */
+const INTERVAL_LABEL_KEYS: Record<IntervalKey, TranslationKey> = {
+  '24H': 'consumption.interval.24h',
+  '7G': 'consumption.interval.7d',
+  '30G': 'consumption.interval.30d',
+};
+
+/** Short weekday names, Monday first, as used by the weekly consumption charts. */
+export const WEEKDAY_LABEL_KEYS: readonly TranslationKey[] = [
+  'consumption.weekday.mon',
+  'consumption.weekday.tue',
+  'consumption.weekday.wed',
+  'consumption.weekday.thu',
+  'consumption.weekday.fri',
+  'consumption.weekday.sat',
+  'consumption.weekday.sun',
+];
+
+/** Short month names, January first, as used by the yearly gas chart. */
+export const MONTH_LABEL_KEYS: readonly TranslationKey[] = [
+  'consumption.month.jan',
+  'consumption.month.feb',
+  'consumption.month.mar',
+  'consumption.month.apr',
+  'consumption.month.may',
+  'consumption.month.jun',
+  'consumption.month.jul',
+  'consumption.month.aug',
+  'consumption.month.sep',
+  'consumption.month.oct',
+  'consumption.month.nov',
+  'consumption.month.dec',
+];
 
 export function DetailScaffold({
   title,
@@ -15,22 +54,23 @@ export function DetailScaffold({
   left: React.ReactNode;
   right: React.ReactNode;
 }) {
+  const { t } = useI18n();
   const scrollContainerRef = React.useRef<HTMLDivElement>(null);
 
   return (
     <div ref={scrollContainerRef} className="h-full w-full overflow-y-auto">
       <NestedPageHeader
         title={title}
-        subtitle="Analisi consumi e andamento"
-        backLabel="Consumi"
-        backAriaLabel="Torna a Consumi"
+        subtitle={t('consumption.detail.subtitle')}
+        backLabel={t('navigation.consumption')}
+        backAriaLabel={t('consumption.detail.backAria')}
         onBack={onBack}
         scrollContainerRef={scrollContainerRef}
         trailing={(
           <span className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] font-semibold uppercase tracking-[0.13em] text-[color:var(--ui-text-secondary)]">
             <FlaskConical size={13} />
-            <span className="hidden sm:inline">Anteprima beta</span>
-            <span className="sm:hidden">Beta</span>
+            <span className="hidden sm:inline">{t('consumption.betaPreview')}</span>
+            <span className="sm:hidden">{t('consumption.betaShort')}</span>
           </span>
         )}
       />
@@ -77,6 +117,7 @@ export function IntervalPills({
   value: IntervalKey;
   onChange: (value: IntervalKey) => void;
 }) {
+  const { t } = useI18n();
   const options: IntervalKey[] = ['24H', '7G', '30G'];
   return (
     <div className="flex rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-0.5">
@@ -91,7 +132,7 @@ export function IntervalPills({
               : 'text-[color:var(--ui-text-tertiary)] hover:text-[color:var(--ui-text-primary)]'
           }`}
         >
-          {option}
+          {t(INTERVAL_LABEL_KEYS[option])}
         </button>
       ))}
     </div>
@@ -115,6 +156,8 @@ export function PremiumTooltip({
   label?: string | number;
   suffix?: string;
 }) {
+  const { t } = useI18n();
+
   if (!active || !payload || payload.length === 0) {
     return null;
   }
@@ -125,7 +168,7 @@ export function PremiumTooltip({
       <div className="space-y-1">
         {payload.map((item, index) => (
           <div key={`${item.name ?? 'value'}-${index}`} className="flex items-center justify-between gap-4">
-            <span className="text-[color:var(--ui-text-secondary)]">{item.name ?? 'Valore'}</span>
+            <span className="text-[color:var(--ui-text-secondary)]">{item.name ?? t('consumption.tooltip.value')}</span>
             <span className="font-semibold text-[color:var(--ui-text-primary)]">
               {item.value}
               {suffix}

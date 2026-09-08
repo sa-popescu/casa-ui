@@ -27,29 +27,29 @@ const baseProps = {
 describe('IrrigationConsumptionPage', () => {
   it('shows real summaries, the chart and the estimated zone disclosure', () => {
     render(<IrrigationConsumptionPage {...baseProps} />);
-    expect(screen.getByText('Seleziona il periodo da analizzare')).toBeTruthy();
-    expect(screen.getByLabelText('Grafico consumi irrigazione')).toBeTruthy();
+    expect(screen.getByText('Select a period to analyze')).toBeTruthy();
+    expect(screen.getByLabelText('Irrigation usage chart')).toBeTruthy();
     expect(screen.getByText('Prato Nord')).toBeTruthy();
-    expect(screen.getByText(/Stima proporzionale/)).toBeTruthy();
+    expect(screen.getByText(/Estimate proportional to scheduled minutes/)).toBeTruthy();
   });
 
   it('changes period through the shared segmented control', () => {
     const onPeriodChange = vi.fn();
     render(<IrrigationConsumptionPage {...baseProps} onPeriodChange={onPeriodChange} />);
-    fireEvent.click(screen.getByRole('radio', { name: '30 giorni' }));
+    fireEvent.click(screen.getByRole('radio', { name: '30 days' }));
     expect(onPeriodChange).toHaveBeenCalledWith('30d');
   });
 
   it('does not expose configuration actions without authorization', () => {
     render(<IrrigationConsumptionPage {...baseProps} status="empty" points={[]} totalLiters={null} onOpenSettings={undefined} onManageZones={undefined} />);
-    expect(screen.queryByRole('button', { name: /Configura contatore/ })).toBeNull();
-    expect(screen.getByText('Gestite da Owner e Admin')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Configure meter/ })).toBeNull();
+    expect(screen.getByText('Managed by Owners and Admins')).toBeTruthy();
   });
 
   it('distinguishes missing history from a missing counter configuration', () => {
     render(<IrrigationConsumptionPage {...baseProps} status="insufficient" points={[]} totalLiters={null} />);
-    expect(screen.getByText('Storico non ancora sufficiente')).toBeTruthy();
-    expect(screen.queryByText('Collega un contatore dell’acqua')).toBeNull();
+    expect(screen.getByText('Not enough history yet')).toBeTruthy();
+    expect(screen.queryByText('Connect a water meter')).toBeNull();
   });
 
   it('uses stable skeletons instead of N/D while the first period is loading', () => {
@@ -63,7 +63,7 @@ describe('IrrigationConsumptionPage', () => {
         comparisonPct={null}
       />,
     );
-    expect(screen.getAllByLabelText('Caricamento valore')).toHaveLength(3);
-    expect(screen.getByLabelText('Caricamento grafico consumi')).toBeTruthy();
+    expect(screen.getAllByLabelText('Loading value')).toHaveLength(3);
+    expect(screen.getByLabelText('Loading usage chart')).toBeTruthy();
   });
 });

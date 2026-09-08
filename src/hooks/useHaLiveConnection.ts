@@ -24,6 +24,9 @@ import {
   isHaAuthenticationFailure,
   type HaConnectionStatus,
 } from '../services/haConnectionState';
+import { useI18n } from '../i18n/I18nProvider';
+
+type Translate = ReturnType<typeof useI18n>['t'];
 
 export type { HaConnectionStatus } from '../services/haConnectionState';
 
@@ -92,17 +95,18 @@ function parseAreaRegistryPayload(payload: unknown): HaArea[] {
     .filter((entry): entry is HaArea => entry !== null);
 }
 
-function toHaErrorMessage(error: unknown) {
+function toHaErrorMessage(error: unknown, t: Translate) {
   if (isHaAuthenticationFailure(error)) {
-    return 'Autenticazione Home Assistant non valida o revocata.';
+    return t('platform.connection.authRevoked');
   }
   if (error instanceof Error && error.message.trim().length > 0) {
     return error.message;
   }
-  return 'Connessione Home Assistant fallita.';
+  return t('platform.connection.failed');
 }
 
 export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
+  const { t, locale } = useI18n();
   const [status, setStatus] = useState<HaConnectionStatus>('disconnected');
   const [error, setError] = useState<string | null>(null);
   const [haStates, setHaStates] = useState<MockEntityStateMap>({});
@@ -240,10 +244,10 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       offlineTimeoutRef.current = null;
       if (statusRef.current === 'reconnecting') {
         updateStatus('offline');
-        setError('Home Assistant non Ã¨ raggiungibile. I dati mostrati potrebbero non essere aggiornati.');
+        setError(t('platform.connection.offline'));
       }
     }, HA_CONNECTION_OFFLINE_DELAY_MS);
-  }, [clearOfflineTimeout, updateStatus]);
+  }, [clearOfflineTimeout, t, updateStatus]);
 
   const markTransientDisconnection = useCallback(() => {
     if (manualDisconnectRef.current || statusRef.current === 'reauth_required') {
@@ -251,9 +255,9 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     }
     clearWatchdog();
     updateStatus('reconnecting');
-    setError('Connessione temporaneamente interrotta. Riconnessione automatica in corso.');
+    setError(t('platform.connection.reconnecting'));
     scheduleOfflineState();
-  }, [clearWatchdog, scheduleOfflineState, updateStatus]);
+  }, [clearWatchdog, scheduleOfflineState, t, updateStatus]);
 
   const startWatchdog = useCallback((connection: Connection) => {
     clearWatchdog();
@@ -297,13 +301,13 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   }, [teardownConnection, updateStatus]);
 
   const connect = useCallback(async () => {
-    const urlValidation = validateHassUrl(url);
+    const urlValidation = validateHassUrl(url, locale);
     const hassUrl = urlValidation.ok ? urlValidation.url : '';
     const tokenValue = token.trim();
 
     if (!hassUrl) {
       setStatus('error');
-      setError(urlValidation.ok === false ? urlValidation.error : 'URL Home Assistant non valido.');
+      setError(urlValidation.ok === false ? urlValidation.error : t('platform.haLive.urlInvalid'));
       return;
     }
 
@@ -351,7 +355,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
           clearWatchdog();
           clearHassAuthTokensStorage();
           updateStatus('reauth_required');
-          setError('La sessione Home Assistant non Ã¨ piÃ¹ valida. Accedi nuovamente.');
+          setError(t('platform.connection.sessionExpired'));
           return;
         }
         markTransientDisconnection();
@@ -400,10 +404,10 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         clearHassAuthTokensStorage();
       }
       updateStatus(failureStatus);
-      setError(toHaErrorMessage(err));
+      setError(toHaErrorMessage(err, t));
       setHaAreas([]);
     }
-  }, [clearOfflineTimeout, clearWatchdog, markTransientDisconnection, queueEntitySnapshot, startWatchdog, teardownConnection, token, updateStatus, url]);
+  }, [clearOfflineTimeout, clearWatchdog, locale, markTransientDisconnection, queueEntitySnapshot, startWatchdog, t, teardownConnection, token, updateStatus, url]);
 
   const callService = useCallback(
     async (domain: string, service: string, serviceData: Record<string, unknown>) => {
@@ -412,7 +416,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         !connectionRef.current ||
         !connectionRef.current.connected
       ) {
-        setError('Connessione Home Assistant non disponibile.');
+        setError(t('platform.connection.unavailable'));
         return false;
       }
 
@@ -421,11 +425,11 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         setError(null);
         return true;
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Richiesta Home Assistant fallita.');
+        setError(err instanceof Error ? err.message : t('platform.connection.requestFailed'));
         return false;
       }
     },
-    [],
+    [t],
   );
 
   const callApi = useCallback(
@@ -438,7 +442,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         !connectionRef.current ||
         !connectionRef.current.connected
       ) {
-        const connectionError = new Error('Connessione Home Assistant non disponibile.');
+        const connectionError = new Error(t('platform.connection.unavailable'));
         if (options?.reportError !== false) {
           setError(connectionError.message);
         }
@@ -458,7 +462,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         return response;
       } catch (err) {
         if (options?.reportError !== false) {
-          setError(err instanceof Error ? err.message : 'Richiesta Home Assistant fallita.');
+          setError(err instanceof Error ? err.message : t('platform.connection.requestFailed'));
         }
         if (options?.throwOnError) {
           throw err;
@@ -466,7 +470,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         return null;
       }
     },
-    [],
+    [t],
   );
 
   useEffect(() => () => {

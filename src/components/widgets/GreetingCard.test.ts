@@ -63,9 +63,9 @@ describe('GreetingCard summary', () => {
   it('summarizes the home without duplicating weather or individual device values', () => {
     const defaults = getGreetingDefaults(buildState(), new Date('2026-07-28T14:00:00'));
 
-    expect(defaults.title).toBe('Buon pomeriggio, Mattia!');
-    expect(defaults.subtitle).toBe('Casa pronta. 2 preferiti attivi.');
-    expect(defaults.subtitle.toLowerCase()).not.toContain('pioggia');
+    expect(defaults.title).toBe('Good afternoon, Mattia!');
+    expect(defaults.subtitle).toBe('Your home is ready. 2 favorites are active.');
+    expect(defaults.subtitle.toLowerCase()).not.toContain('rain');
     expect(defaults.subtitle).not.toContain('900');
     expect(defaults.subtitle).not.toContain('67');
   });
@@ -76,7 +76,7 @@ describe('GreetingCard summary', () => {
 
     const defaults = getGreetingDefaults(state, new Date('2026-07-28T14:00:00'));
 
-    expect(defaults.title).toBe('Buon pomeriggio!');
+    expect(defaults.title).toBe('Good afternoon!');
     expect(defaults.name).toBe('');
   });
 

@@ -28,7 +28,7 @@ import GlassSlider from '../ui/GlassSlider';
 import { CONTEXT_PANEL_LAYOUT } from './layoutClasses';
 import { ContextPanelHeader } from './ContextPanelHeader';
 import { ContextSecondaryPage } from './ContextSecondaryPage';
-import { useI18n } from '../../i18n/I18nProvider';
+import { DEFAULT_LOCALE, translateForLocale, useI18n, type AppLocale } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 
 export type CameraRelatedEntityCategory =
@@ -141,16 +141,16 @@ function formatEventDayKey(timestampMs: number | undefined) {
   return `${date.getFullYear()}-${`${date.getMonth() + 1}`.padStart(2, '0')}-${`${date.getDate()}`.padStart(2, '0')}`;
 }
 
-function formatEventDayLabel(timestampMs: number | undefined) {
-  if (!timestampMs) return 'Data sconosciuta';
+function formatEventDayLabel(timestampMs: number | undefined, locale: AppLocale) {
+  if (!timestampMs) return translateForLocale(locale, 'platform.day.unknownDate');
   const date = new Date(timestampMs);
   const today = new Date();
   const yesterday = new Date(today);
   yesterday.setDate(today.getDate() - 1);
   const key = formatEventDayKey(timestampMs);
-  if (key === formatEventDayKey(today.getTime())) return 'Oggi';
-  if (key === formatEventDayKey(yesterday.getTime())) return 'Ieri';
-  return new Intl.DateTimeFormat('it-IT', { weekday: 'short', day: 'numeric', month: 'short' }).format(date);
+  if (key === formatEventDayKey(today.getTime())) return translateForLocale(locale, 'platform.day.today');
+  if (key === formatEventDayKey(yesterday.getTime())) return translateForLocale(locale, 'platform.day.yesterday');
+  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'short' }).format(date);
 }
 
 function toTrimmedString(value: unknown) {
@@ -178,11 +178,11 @@ function toTimestampMs(value: unknown) {
   return undefined;
 }
 
-function formatClockFromTimestamp(timestampMs: number | undefined) {
+function formatClockFromTimestamp(timestampMs: number | undefined, locale: AppLocale) {
   if (!timestampMs || Number.isNaN(timestampMs)) {
     return undefined;
   }
-  return new Intl.DateTimeFormat('it-IT', {
+  return new Intl.DateTimeFormat(locale, {
     hour: '2-digit',
     minute: '2-digit',
     second: '2-digit',
@@ -216,7 +216,10 @@ function firstStringValue(source: Record<string, unknown>, keys: string[]) {
   return undefined;
 }
 
-export function buildLiveEventLogs(rawAttributes: Record<string, unknown> | undefined) {
+export function buildLiveEventLogs(
+  rawAttributes: Record<string, unknown> | undefined,
+  locale: AppLocale = DEFAULT_LOCALE,
+) {
   const events: CameraEvent[] = [];
   const pushEvent = (event: CameraEvent) => {
     events.push(event);
@@ -261,7 +264,7 @@ export function buildLiveEventLogs(rawAttributes: Record<string, unknown> | unde
         type,
         title,
         timestampMs,
-        time: formatClockFromTimestamp(timestampMs) ?? '--:--:--',
+        time: formatClockFromTimestamp(timestampMs, locale) ?? '--:--:--',
         clipUrl,
         thumbnailUrl,
         source: 'attribute',
@@ -278,7 +281,7 @@ export function buildLiveEventLogs(rawAttributes: Record<string, unknown> | unde
       type: 'motion',
       title: 'Last Motion',
       timestampMs: lastMotionTimestamp,
-      time: formatClockFromTimestamp(lastMotionTimestamp) ?? '--:--:--',
+      time: formatClockFromTimestamp(lastMotionTimestamp, locale) ?? '--:--:--',
       source: 'attribute',
     });
   }
@@ -291,7 +294,7 @@ export function buildLiveEventLogs(rawAttributes: Record<string, unknown> | unde
       type: 'sound',
       title: 'Last Sound',
       timestampMs: lastSoundTimestamp,
-      time: formatClockFromTimestamp(lastSoundTimestamp) ?? '--:--:--',
+      time: formatClockFromTimestamp(lastSoundTimestamp, locale) ?? '--:--:--',
       source: 'attribute',
     });
   }
@@ -321,6 +324,7 @@ function isActiveCameraHistoryState(value: string) {
 export function buildHistoryEventLogs(
   historyEntries: CameraHistoryEntry[],
   relatedEntities: CameraRelatedEntityInfo[],
+  locale: AppLocale = DEFAULT_LOCALE,
 ) {
   const metadataById = new Map(relatedEntities.map((entity) => [entity.entityId.toLowerCase(), entity]));
   return historyEntries
@@ -353,9 +357,12 @@ export function buildHistoryEventLogs(
       return {
         id: `history-${entry.entityId}-${entry.timestampMs}`,
         type,
-        title: metadata?.name ?? (type === 'sound' ? 'Suono rilevato' : 'Movimento rilevato'),
+        title: metadata?.name ?? translateForLocale(
+          locale,
+          type === 'sound' ? 'platform.camera.soundDetected' : 'platform.camera.motionDetected',
+        ),
         timestampMs: entry.timestampMs,
-        time: formatClockFromTimestamp(entry.timestampMs) ?? '--:--:--',
+        time: formatClockFromTimestamp(entry.timestampMs, locale) ?? '--:--:--',
         clipUrl,
         thumbnailUrl,
         entityId: entry.entityId,
@@ -414,21 +421,22 @@ function isLikelyVideoUrl(url: string | undefined) {
   return /\.(mp4|webm|ogg|m3u8)(?:$|[?#])/i.test(url);
 }
 
-function formatRelatedEntityValue(entity: CameraRelatedEntityInfo) {
+function formatRelatedEntityValue(entity: CameraRelatedEntityInfo, t: (key: TranslationKey) => string) {
+  const notAvailable = t('platform.value.notAvailableShort');
   const rawValue = entity.stateLabel ?? entity.state;
-  if (!rawValue) return 'ND';
+  if (!rawValue) return notAvailable;
   const normalized = rawValue.trim().toLowerCase();
   const translated =
     normalized === 'on'
-      ? 'Attivo'
+      ? t('surface.state.active')
       : normalized === 'off'
-        ? 'Spento'
+        ? t('controls.common.off')
         : normalized === 'unavailable'
-          ? 'Non disponibile'
+          ? t('controls.common.unavailable')
           : normalized === 'unknown'
-            ? 'ND'
+            ? notAvailable
             : rawValue;
-  return entity.unit && translated !== 'ND' ? `${translated} ${entity.unit}` : translated;
+  return entity.unit && translated !== notAvailable ? `${translated} ${entity.unit}` : translated;
 }
 
 function normalizeEntityState(value: string | undefined) {
@@ -573,7 +581,7 @@ function RelatedEntityGrid({
                 <span className="mt-0.5 block truncate text-[10px] text-[color:var(--ui-text-secondary)]">{formatEntityKind(entity, t)}</span>
               </span>
               <span className={`max-w-[38%] truncate text-right text-[11px] font-semibold ${unavailable ? 'text-[color:var(--ui-text-secondary)]' : active ? 'text-[color:rgb(var(--ui-accent-rgb)/0.95)]' : 'text-[color:var(--ui-text-primary)]'}`}>
-                {formatRelatedEntityValue(entity)}
+                {formatRelatedEntityValue(entity, t)}
               </span>
             </div>
           );
@@ -942,7 +950,7 @@ export function CameraControlsPanel({
   onSecondaryPageChange,
   commandsEnabled = true,
 }: CameraControlsProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const clipVideoRef = useRef<HTMLVideoElement | null>(null);
   const refreshResetTimeoutRef = useRef<number | null>(null);
   const [selectedTimelineId, setSelectedTimelineId] = useState('');
@@ -1061,10 +1069,10 @@ export function CameraControlsPanel({
 
   const eventLogs = useMemo(
     () => mergeCameraEvents(
-      buildHistoryEventLogs(historyEntries, relatedEntities),
-      buildLiveEventLogs(rawAttributes),
+      buildHistoryEventLogs(historyEntries, relatedEntities, locale),
+      buildLiveEventLogs(rawAttributes, locale),
     ),
-    [historyEntries, rawAttributes, relatedEntities],
+    [historyEntries, locale, rawAttributes, relatedEntities],
   );
 
   const clipEvents = useMemo(
@@ -1078,10 +1086,10 @@ export function CameraControlsPanel({
       const key = formatEventDayKey(event.timestampMs);
       if (seen.has(key)) return days;
       seen.add(key);
-      days.push({ key, label: formatEventDayLabel(event.timestampMs) });
+      days.push({ key, label: formatEventDayLabel(event.timestampMs, locale) });
       return days;
     }, []);
-  }, [eventLogs]);
+  }, [eventLogs, locale]);
 
   useEffect(() => {
     if (eventDays.length === 0) {
