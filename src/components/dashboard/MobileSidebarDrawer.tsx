@@ -191,7 +191,7 @@ export function MobileSidebarDrawer({
         aria-label={t('navigation.menu.main')}
         tabIndex={-1}
         inert={!isOpen}
-        className={`liquid-glass-panel fixed left-0 top-0 z-[181] flex h-[100dvh] w-[min(84vw,21rem)] max-w-[21rem] flex-col overflow-hidden rounded-none border-y-0 border-l-0 px-5 pb-[calc(env(safe-area-inset-bottom)+1rem)] pt-[calc(env(safe-area-inset-top)+1rem)] text-[color:var(--ui-text-primary)] shadow-[24px_0_70px_var(--ui-glass-shadow)] transition-transform duration-250 ease-out md:hidden ${
+        className={`liquid-glass-panel fixed left-0 top-0 z-[181] flex h-[100dvh] w-[min(84vw,21rem)] max-w-[21rem] flex-col overflow-hidden rounded-none border-y-0 border-l-0 px-5 pb-[calc(var(--app-safe-bottom)+1rem)] pt-[calc(var(--app-safe-top)+1rem)] text-[color:var(--ui-text-primary)] shadow-[24px_0_70px_var(--ui-glass-shadow)] transition-transform duration-250 ease-out md:hidden ${
           isOpen ? 'translate-x-0' : '-translate-x-[105%]'
         }`}
         aria-hidden={!isOpen}

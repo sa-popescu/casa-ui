@@ -72,7 +72,7 @@ export function NestedPageHeader({
       />
       <div
         className={clsx(
-          'relative mx-auto flex min-h-[calc(env(safe-area-inset-top)+4.65rem)] w-full items-center gap-3 px-4 pt-[env(safe-area-inset-top)] sm:min-h-[4.65rem] sm:px-6 sm:pt-0 lg:px-8',
+          'relative mx-auto flex min-h-[calc(var(--app-safe-top)+4.65rem)] w-full items-center gap-3 px-4 pt-[var(--app-safe-top)] sm:min-h-[4.65rem] sm:px-6 sm:pt-0 lg:px-8',
           maxWidthClassName,
           contentClassName,
         )}

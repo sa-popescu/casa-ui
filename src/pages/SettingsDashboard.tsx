@@ -842,7 +842,7 @@ function SettingsDetailShell({
         onBack={onBack}
         contentClassName="lg:!px-10"
       />
-      <main className="dashboard-page-content-wide px-4 pb-[calc(env(safe-area-inset-bottom)+6.25rem)] pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-10">
+      <main className="dashboard-page-content-wide px-4 pb-[calc(var(--app-safe-bottom)+6.25rem)] pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-10">
         {children}
       </main>
     </div>

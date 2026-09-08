@@ -182,10 +182,10 @@ export function GlassModal({
     className,
   );
   const responsivePanelClass = isResponsive
-    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:rounded-[2rem] md:border md:p-6'
+    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:rounded-[2rem] md:border md:p-6'
     : '';
   const fullscreenPanelClass = isFullscreen
-    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)]'
+    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)]'
     : '';
 
   const modal = (

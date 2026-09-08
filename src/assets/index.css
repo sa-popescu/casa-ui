@@ -2,6 +2,28 @@
 @config "../../tailwind.config.js";
 
 :root {
+  /* ── Safe-area tokens ────────────────────────────────────────────────────
+     Single source of truth for the device insets (iPhone status bar / notch,
+     home indicator, landscape rounded corners). Every consumer reads the
+     token instead of calling `env()` inline, so there is exactly one place to
+     override them and a hard 0px fallback for engines without `env()`.
+
+     Override point: the app is served inside a same-origin iframe by the Home
+     Assistant custom panel, and `env(safe-area-inset-*)` always resolves to 0
+     in a nested browsing context. `syncSafeAreaInsets()` (see
+     src/utils/safeAreaInsets.ts) re-writes these four properties from the host
+     document at runtime; the `env()` values below stay as the standalone /
+     top-level fallback. */
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+
+  /* Gutter `.dashboard-page-scroll` adds on top of the inset. It is a token so
+     a pinned header's glass backdrop can reach the top of the scroll port
+     without repeating the breakpoint values. */
+  --app-page-gutter-top: 1rem;
+
   /* Native UI typeface on every platform. `-apple-system` is intentionally
      first: Safari and Home Assistant's iOS WKWebView resolve it to San
      Francisco without downloading or impersonating a web font. */
@@ -9,6 +31,18 @@
     Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
   --ui-font-display: -apple-system, BlinkMacSystemFont, system-ui, "Segoe UI",
     Roboto, Helvetica, Arial, sans-serif;
+}
+
+@media (min-width: 640px) {
+  :root {
+    --app-page-gutter-top: 1.5rem;
+  }
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --app-page-gutter-top: 2.5rem;
+  }
 }
 
 @theme {
@@ -188,6 +222,25 @@
       0 9px 26px var(--ui-shadow-soft),
       inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.34),
       inset 0 -1px 0 rgb(var(--ui-glass-highlight-rgb, 255 255 255) / 0.07);
+  }
+
+  /* Minimum comfortable pointer target. Grows the hit area of a control that
+     is painted smaller than 44px (compact headers, dense toolbars) without
+     changing its visual size or taking part in layout. */
+  .touch-target-44 {
+    position: relative;
+  }
+
+  .touch-target-44::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    transform: translate(-50%, -50%);
   }
 
   .liquid-glass-selection {
@@ -599,20 +652,25 @@
     min-height: 0;
     width: 100%;
     overflow-y: auto;
-    padding: 1rem 1rem calc(env(safe-area-inset-bottom) + 6.25rem);
+    padding: calc(var(--app-safe-top) + var(--app-page-gutter-top)) 1rem calc(var(--app-safe-bottom) + 6.25rem);
     color: var(--dashboard-text, #fff);
   }
 
+  /* The `padding` shorthand in these breakpoints used to reset the top and
+     bottom insets back to a flat value. Both keep reading the tokens so the
+     inset survives a rotation into landscape, where the notch moves to the
+     side but the bottom home indicator stays. */
   @media (min-width: 640px) {
     .dashboard-page-scroll {
-      padding: 1.5rem;
-      padding-bottom: calc(env(safe-area-inset-bottom) + 1.5rem);
+      padding: calc(var(--app-safe-top) + var(--app-page-gutter-top)) 1.5rem;
+      padding-bottom: calc(var(--app-safe-bottom) + 1.5rem);
     }
   }
 
   @media (min-width: 1024px) {
     .dashboard-page-scroll {
-      padding: 2.5rem;
+      padding: calc(var(--app-safe-top) + var(--app-page-gutter-top)) 2.5rem;
+      padding-bottom: calc(var(--app-safe-bottom) + 2.5rem);
     }
   }
 
@@ -1126,11 +1184,11 @@
     }
 
     .onboarding-mobile-header {
-      padding-top: max(0.8rem, env(safe-area-inset-top));
+      padding-top: max(0.8rem, var(--app-safe-top));
     }
 
     .onboarding-content {
-      padding-bottom: calc(12rem + env(safe-area-inset-bottom));
+      padding-bottom: calc(12rem + var(--app-safe-bottom));
     }
 
     .onboarding-actions {
@@ -1141,7 +1199,7 @@
       z-index: 20;
       margin: 0;
       flex-direction: column !important;
-      padding: 0.85rem 1rem calc(0.85rem + env(safe-area-inset-bottom));
+      padding: 0.85rem 1rem calc(0.85rem + var(--app-safe-bottom));
       background: var(--ui-page-bg);
       box-shadow: 0 -18px 44px rgb(0 0 0 / 0.08);
       backdrop-filter: blur(28px) saturate(135%);
@@ -1152,7 +1210,7 @@
 
 .dashboard-skip-link {
   position: fixed;
-  top: max(0.5rem, env(safe-area-inset-top));
+  top: max(0.5rem, var(--app-safe-top));
   left: 50%;
   z-index: 500;
   min-height: 2.75rem;
@@ -1757,6 +1815,12 @@ body {
 }
 
 .rooms-page-header {
+  /* `top` stays at 0 on purpose. Measured in both Blink and WebKit, a sticky
+     element's constraint rectangle already includes the scroll container's
+     padding, so `.dashboard-page-scroll`'s `padding-top: safe-top + gutter`
+     is what parks the pinned header below the status bar. Adding the inset
+     here as well would push it down a second time and leave a dead band. */
+  position: -webkit-sticky;
   position: sticky;
   top: 0;
   z-index: 30;
@@ -1774,6 +1838,13 @@ body {
   content: "";
   position: absolute;
   inset: -0.55rem -0.7rem;
+  /* Stretch the glass up through the inset and the page gutter so content
+     scrolling underneath a pinned header never shows through behind the
+     status bar. The scroll container clips at its padding box, so the surplus
+     is trimmed at the top of the scroll port. The extra height is always
+     present (it is invisible while the surface sits at opacity 0), which
+     avoids a jump when the compact state fades it in. */
+  top: calc(-0.55rem - var(--app-safe-top) - var(--app-page-gutter-top));
   z-index: -1;
   border: 1px solid transparent;
   border-radius: 1.35rem;

@@ -5006,7 +5006,7 @@ export function RoomsDashboard({
       return null;
     }
     return (
-      <div className="fixed inset-x-0 bottom-[calc(env(safe-area-inset-bottom)+4.9rem)] z-[160] px-2 md:hidden">
+      <div className="fixed inset-x-0 bottom-[calc(var(--app-safe-bottom)+4.9rem)] z-[160] px-2 md:hidden">
         <div className="relative mx-auto max-w-xl overflow-hidden rounded-[1.35rem] border border-white/12 bg-[#16171d]/88 shadow-[0_18px_48px_rgba(0,0,0,0.38)] backdrop-blur-2xl">
           {mediaCoverUrl ? (
             <div
@@ -5798,7 +5798,7 @@ export function RoomsDashboard({
     return (
       <div className="fixed inset-0 z-[260] overflow-hidden bg-[#05070d]/86 text-white backdrop-blur-3xl">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02)_28%,rgba(0,0,0,0.18))]" />
-        <div className="relative z-10 flex h-full min-h-0 w-full flex-col p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] sm:p-6 lg:p-8">
+        <div className="relative z-10 flex h-full min-h-0 w-full flex-col p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] sm:p-6 lg:p-8">
           <header className="relative flex shrink-0 items-start justify-center">
             {!isSectionTargetSelectionMode ? (
               <button
@@ -6645,7 +6645,11 @@ export function RoomsDashboard({
                 type="button"
                 onClick={() => setIsFloorLayerOpen(true)}
                 className={cn(
-                  'liquid-glass-control inline-flex shrink-0 cursor-pointer items-center justify-center p-0 text-xs font-semibold tracking-tight transition-all active:scale-95 sm:w-auto sm:gap-1 sm:px-4',
+                  // `touch-target-44` keeps the painted size while guaranteeing a
+                  // 44px pointer target in the compact state (36px painted).
+                  // `mr-1` pulls the control off the rounded screen corner on
+                  // phones, where the page gutter alone leaves it hard to reach.
+                  'liquid-glass-control touch-target-44 mr-1 inline-flex shrink-0 cursor-pointer items-center justify-center p-0 text-xs font-semibold tracking-tight transition-all active:scale-95 sm:mr-0 sm:w-auto sm:gap-1 sm:px-4',
                   isRoomsHeaderCompact ? 'h-9 w-9' : 'h-11 w-11',
                 )}
                 aria-label={rt('openFloors', { floor: currentFloorLabel })}
@@ -7125,7 +7129,7 @@ export function RoomsDashboard({
             onClick={() => setIsManageOpen(false)}
             aria-label={rt('closeRoomManagement')}
           />
-          <section className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 p-4 pt-[calc(env(safe-area-inset-top)+1rem)] pb-[calc(env(safe-area-inset-bottom)+1rem)] md:h-[calc(100dvh-4rem)] md:max-h-[46rem] md:max-w-3xl md:rounded-[2rem] md:border md:p-6">
+          <section className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-[calc(100dvh-4rem)] md:max-h-[46rem] md:max-w-3xl md:rounded-[2rem] md:border md:p-6">
             <button
               type="button"
               onClick={() => setIsManageOpen(false)}

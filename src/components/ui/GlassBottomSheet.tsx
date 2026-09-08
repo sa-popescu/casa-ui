@@ -58,7 +58,7 @@ export function GlassBottomSheet({
         className,
       )}
       panelClassName={clsx(
-        'liquid-glass-sheet !max-w-none !rounded-b-none !rounded-t-[2rem] border-x border-b-0 border-t !p-4 !pb-[calc(env(safe-area-inset-bottom)+1rem)] !pt-8 before:absolute before:left-1/2 before:top-3 before:h-1 before:w-10 before:-translate-x-1/2 before:rounded-full before:bg-[color:var(--ui-border-strong)] sm:!max-w-md sm:!rounded-[2rem] sm:border-b sm:!p-4 sm:!pt-8',
+        'liquid-glass-sheet !max-w-none !rounded-b-none !rounded-t-[2rem] border-x border-b-0 border-t !p-4 !pb-[calc(var(--app-safe-bottom)+1rem)] !pt-8 before:absolute before:left-1/2 before:top-3 before:h-1 before:w-10 before:-translate-x-1/2 before:rounded-full before:bg-[color:var(--ui-border-strong)] sm:!max-w-md sm:!rounded-[2rem] sm:border-b sm:!p-4 sm:!pt-8',
         panelClassName,
       )}
       headerClassName={clsx(

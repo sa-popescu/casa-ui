@@ -92,7 +92,7 @@ export function IrrigationHero({
         style={{ opacity: 'calc(var(--irrigation-scroll-progress) * 0.5)' }}
       />
 
-      <div className="relative z-10 flex flex-1 flex-col px-4 pb-5 pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:p-7 lg:p-8">
+      <div className="relative z-10 flex flex-1 flex-col px-4 pb-5 pt-[calc(var(--app-safe-top)+1.25rem)] sm:p-7 lg:p-8">
         <div
           data-testid="irrigation-progressive-header"
           className="flex items-end justify-between gap-4 motion-reduce:!opacity-100 motion-reduce:!transform-none md:!opacity-100 md:!transform-none"

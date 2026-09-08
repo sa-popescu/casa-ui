@@ -69,7 +69,7 @@ export function FeatureAvailabilityPage({
   if (!nested) {
     return (
       <div className="dashboard-page-scroll">
-        <div className="dashboard-page-content dashboard-page-content-wide gap-6 pb-[calc(env(safe-area-inset-bottom)+6rem)] md:pb-10">
+        <div className="dashboard-page-content dashboard-page-content-wide gap-6 pb-[calc(var(--app-safe-bottom)+6rem)] md:pb-10">
           <header>
             <p className="dashboard-page-eyebrow">{t('common.featurePreview.eyebrow')}</p>
             <h1 className="dashboard-page-title">{title}</h1>
@@ -93,7 +93,7 @@ export function FeatureAvailabilityPage({
           contentClassName="lg:!px-10"
         />
       ) : null}
-      <main className="px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-10">
+      <main className="px-4 pb-[calc(var(--app-safe-bottom)+1.5rem)] pt-4 sm:px-6 sm:pb-6 sm:pt-5 lg:px-10">
         {preview}
       </main>
     </div>

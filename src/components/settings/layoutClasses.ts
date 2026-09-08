@@ -1,6 +1,6 @@
 export const CONTEXT_PANEL_LAYOUT = {
   shell:
-    'flex flex-col gap-4 px-[clamp(0.75rem,2.8vw,1.5rem)] pt-[clamp(0.75rem,2.8vw,1.5rem)] pb-[max(1rem,env(safe-area-inset-bottom))] sm:gap-5',
+    'flex flex-col gap-4 px-[clamp(0.75rem,2.8vw,1.5rem)] pt-[clamp(0.75rem,2.8vw,1.5rem)] pb-[max(1rem,var(--app-safe-bottom))] sm:gap-5',
   section:
     'context-content-surface rounded-[clamp(1.25rem,4.6vw,2rem)] p-[clamp(0.9rem,3vw,1.6rem)]',
   sectionSoft:

@@ -893,7 +893,7 @@ export function ConsumptionDashboardPage({
     <div className={cn('relative h-full w-full overflow-hidden text-[color:var(--ui-text-primary)]', embedded ? '' : 'min-h-screen')}>
       <div className="relative z-10 h-full min-h-0">
         {activeView === 'overview' ? (
-          <div className="h-full min-h-0 overflow-y-auto px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+6.25rem)] sm:p-6 sm:pb-[calc(env(safe-area-inset-bottom)+1.5rem)] lg:p-10">
+          <div className="h-full min-h-0 overflow-y-auto px-4 py-4 pb-[calc(var(--app-safe-bottom)+6.25rem)] pt-[calc(var(--app-safe-top)+1rem)] sm:p-6 sm:pb-[calc(var(--app-safe-bottom)+1.5rem)] lg:p-10">
             <div className="flex min-h-full flex-col">
               <header>
                 <div className="flex flex-wrap items-center gap-3">

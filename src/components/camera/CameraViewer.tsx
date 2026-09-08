@@ -256,7 +256,7 @@ export function CameraViewer({
           </div>
         ) : null}
 
-        <div className="absolute bottom-[max(0.75rem,env(safe-area-inset-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-white/12 bg-black/28 p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.34)] backdrop-blur-2xl">
+        <div className="absolute bottom-[max(0.75rem,var(--app-safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-white/12 bg-black/28 p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.34)] backdrop-blur-2xl">
           {canUseAudio ? (
           <button type="button" className={controlClass} onClick={() => setIsMuted((value) => !value)} aria-label={isMuted ? t('camera.preview.audioOn') : t('camera.preview.audioOff')}>{isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
           ) : null}

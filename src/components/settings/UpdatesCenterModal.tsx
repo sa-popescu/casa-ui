@@ -138,7 +138,7 @@ export function UpdatesCenterModal({
             className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full min-h-0 max-w-none flex-col overflow-hidden rounded-none border-0 text-[color:var(--ui-text-primary)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:w-full md:max-w-lg md:rounded-[2rem] md:border"
           >
             {/* Header with back arrow */}
-            <div className="shrink-0 border-b border-[color:var(--ui-border)] px-5 pb-4 pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:px-6 md:pt-6">
+            <div className="shrink-0 border-b border-[color:var(--ui-border)] px-5 pb-4 pt-[calc(var(--app-safe-top)+1.25rem)] sm:px-6 md:pt-6">
               <button
                 type="button"
                 onClick={onClose}
@@ -291,7 +291,7 @@ export function UpdatesCenterModal({
 
             {/* Footer: bulk action (only when there is something to update) */}
             {count > 0 ? (
-              <div className="shrink-0 border-t border-[color:var(--ui-border)] px-5 pb-[calc(env(safe-area-inset-bottom)+1.25rem)] pt-4 sm:px-6 md:pb-6">
+              <div className="shrink-0 border-t border-[color:var(--ui-border)] px-5 pb-[calc(var(--app-safe-bottom)+1.25rem)] pt-4 sm:px-6 md:pb-6">
                 <button
                   type="button"
                   onClick={onUpdateAll}

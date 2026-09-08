@@ -10011,7 +10011,7 @@ export function MainBoard() {
           : 'py-1.5 px-0.5 sm:p-2 md:p-2.5 lg:p-4 xl:p-5 gap-1.5 sm:gap-2 md:gap-2.5 lg:gap-4 xl:gap-6'
       } ${
         shouldShowMobileSidebarShell
-          ? '!pt-[calc(env(safe-area-inset-top)+4rem)]'
+          ? '!pt-[calc(var(--app-safe-top)+4rem)]'
           : ''
       } ${
         appearance === 'light'
@@ -10025,7 +10025,7 @@ export function MainBoard() {
       </a>
 
       {canPersistDashboardLayout && !isCompactViewport ? (
-        <div className="fixed left-1/2 top-[calc(env(safe-area-inset-top)+0.75rem)] z-[215] -translate-x-1/2 md:top-6 lg:hidden">
+        <div className="fixed left-1/2 top-[calc(var(--app-safe-top)+0.75rem)] z-[215] -translate-x-1/2 md:top-6 lg:hidden">
           <DashboardEditToolbar
             saveStatus={dashboardLayoutSaveStatus}
             canUndo={canUndoDashboardEdit}
@@ -10039,7 +10039,7 @@ export function MainBoard() {
       ) : null}
 
       {canPersistDashboardLayout && isDashboardCanvasView && !isCatalogOpen && !isXsViewport ? (
-        <div className="pointer-events-none fixed inset-x-2 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-[215] flex justify-center md:bottom-5">
+        <div className="pointer-events-none fixed inset-x-2 bottom-[calc(var(--app-safe-bottom)+0.75rem)] z-[215] flex justify-center md:bottom-5">
           <div className="pointer-events-auto max-w-full">
             <DashboardViewportPreviewBar
               previewMode={viewportPreviewMode}
@@ -10093,8 +10093,8 @@ export function MainBoard() {
             aria-label={isEditMode ? t('dashboard.history') : undefined}
             className={`fixed top-0 z-[174] md:hidden ${
             isEditMode
-              ? 'liquid-glass-navigation left-3 right-3 mt-[calc(env(safe-area-inset-top)+0.5rem)] flex items-center gap-1 p-1'
-              : 'inset-x-0 flex items-center justify-between px-4 pt-[calc(env(safe-area-inset-top)+0.65rem)]'
+              ? 'liquid-glass-navigation left-3 right-3 mt-[calc(var(--app-safe-top)+0.5rem)] flex items-center gap-1 p-1'
+              : 'inset-x-0 flex items-center justify-between px-4 pt-[calc(var(--app-safe-top)+0.65rem)]'
           }`}
           >
             {isEditMode ? (

@@ -250,8 +250,8 @@ export function GuidedSetupOverlay({
   onDismiss,
   onStepChange,
   isStepComplete,
-  completeLabel = 'Fine guida',
-  skipLabel = 'Salta guida',
+  completeLabel,
+  skipLabel,
 }: GuidedSetupOverlayProps) {
   const { t } = useI18n();
   const appearance = useDeviceAppearance();
@@ -425,7 +425,7 @@ export function GuidedSetupOverlay({
           style={{ top: placement.top, left: placement.left, width: calloutWidth }}
         >
           {!targetSnapshot ? (
-            <GlassLoader size="sm" ariaLabel="Preparazione del passaggio guidato" className="mb-4" />
+            <GlassLoader size="sm" ariaLabel={t('guide.preparing')} className="mb-4" />
           ) : null}
           <div className="flex items-start gap-3">
             <span className="onboarding-choice-icon !h-10 !w-10 !rounded-[0.85rem]">
@@ -450,7 +450,7 @@ export function GuidedSetupOverlay({
           ) : null}
           <div className="mt-5 flex items-center justify-between gap-2 border-t border-[color:var(--ui-border)] pt-4">
             <button type="button" onClick={onDismiss} className="shrink-0 whitespace-nowrap px-1 text-xs font-semibold text-[color:var(--ui-text-secondary)] transition hover:text-[color:var(--ui-text-primary)]">
-              {skipLabel}
+              {skipLabel ?? t('guide.skip')}
             </button>
             <div className="flex gap-2">
               {safeStepIndex > 0 ? <SetupSecondaryButton onClick={goBack} className="shrink-0 whitespace-nowrap !min-h-10 !px-4">Indietro</SetupSecondaryButton> : null}
@@ -467,7 +467,7 @@ export function GuidedSetupOverlay({
                 fullOnMobile={false}
                 className="whitespace-nowrap !min-h-10 !px-4"
               >
-                {currentStep.actionLabel ?? 'Mostrami'}
+                {currentStep.actionLabel ?? t('guide.showMe')}
               </SetupActionButton>
             </div>
           </div>
@@ -497,11 +497,11 @@ export function GuidedSetupOverlay({
       backdropClassName="!bg-[color:var(--ui-scrim)]"
       footer={(
         <>
-          <SetupSecondaryButton onClick={onDismiss} className="guided-setup-skip">{skipLabel}</SetupSecondaryButton>
+          <SetupSecondaryButton onClick={onDismiss} className="guided-setup-skip">{skipLabel ?? t('guide.skip')}</SetupSecondaryButton>
           <div className="guided-setup-navigation flex min-w-0 gap-2">
             {safeStepIndex > 0 ? <SetupSecondaryButton onClick={goBack} className="min-w-0 flex-1 sm:flex-none">Indietro</SetupSecondaryButton> : null}
             <SetupActionButton onClick={goForward} trailingArrow={!isLastStep} fullOnMobile={false} className="min-w-0 flex-1 sm:flex-none">
-              {isLastStep ? completeLabel : 'Continua'}
+              {isLastStep ? (completeLabel ?? t('guide.finish')) : t('guide.continue')}
             </SetupActionButton>
           </div>
         </>
@@ -509,7 +509,7 @@ export function GuidedSetupOverlay({
     >
       <div className="guided-setup-progress lg:hidden">
         <div className="flex items-center justify-between gap-3 text-[11px] font-semibold text-[color:var(--ui-text-secondary)]">
-          <span>Passaggio {safeStepIndex + 1} di {safeSteps.length}</span><span>{Math.round(progress)}%</span>
+          <span>{t('guide.step.of', { current: safeStepIndex + 1, total: safeSteps.length })}</span><span>{Math.round(progress)}%</span>
         </div>
         <div className="onboarding-progress-track mt-2" aria-hidden><span style={{ width: `${progress}%` }} /></div>
       </div>
@@ -522,7 +522,7 @@ export function GuidedSetupOverlay({
             return (
               <button key={`${step.title}-${index}`} type="button" onClick={() => setStepIndex(index)} className={`onboarding-step-item w-full text-left ${active ? 'onboarding-step-item-active' : ''} ${complete ? 'onboarding-step-item-complete' : ''}`} aria-current={active ? 'step' : undefined}>
                 <span className="onboarding-step-icon">{complete ? <Check size={14} strokeWidth={2.5} /> : <StepIcon size={15} />}</span>
-                <span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.14em] opacity-50">Passaggio {index + 1}</span><span className="mt-0.5 block truncate text-sm font-semibold">{step.title}</span></span>
+                <span className="min-w-0"><span className="block text-[10px] font-semibold uppercase tracking-[0.14em] opacity-50">{t('guide.step.number', { number: index + 1 })}</span><span className="mt-0.5 block truncate text-sm font-semibold">{step.title}</span></span>
               </button>
             );
           })}
@@ -531,7 +531,7 @@ export function GuidedSetupOverlay({
           <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-[rgb(var(--ui-accent-rgb)/0.09)] blur-3xl" aria-hidden />
           <motion.div key={`${heading}-${safeStepIndex}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} className="relative">
             <span className="onboarding-choice-icon !h-12 !w-12 !rounded-[1rem] sm:!h-14 sm:!w-14"><CurrentIcon size={22} strokeWidth={1.8} /></span>
-            <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.17em] text-[color:var(--ui-text-secondary)]">Passaggio {safeStepIndex + 1}</p>
+            <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.17em] text-[color:var(--ui-text-secondary)]">{t('guide.step.number', { number: safeStepIndex + 1 })}</p>
             <h3 className="mt-2 text-[clamp(1.35rem,4vw,2rem)] font-semibold leading-tight tracking-[-0.035em] text-[color:var(--ui-text-primary)]">{currentStep.title}</h3>
             <p className="mt-3 max-w-xl text-sm leading-6 text-[color:var(--ui-text-secondary)] sm:text-[0.95rem]">{currentStep.description}</p>
             {currentStep.hint ? <div className="onboarding-notice mt-5 !p-3.5"><span className="onboarding-notice-icon !h-8 !w-8"><Info size={15} /></span><p className="min-w-0 text-xs leading-5 text-[color:var(--ui-text-secondary)]">{currentStep.hint}</p></div> : null}

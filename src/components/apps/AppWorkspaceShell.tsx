@@ -144,7 +144,7 @@ export function AppWorkspaceShell({
       <div className="relative flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden">
         {!mobileHeaderHidden ? <header
           className={clsx(
-            'z-30 flex min-h-[calc(env(safe-area-inset-top)+4.5rem)] shrink-0 items-center gap-3 px-3 pt-[env(safe-area-inset-top)] md:hidden',
+            'z-30 flex min-h-[calc(var(--app-safe-top)+4.5rem)] shrink-0 items-center gap-3 px-3 pt-[var(--app-safe-top)] md:hidden',
             mobileHeaderOverlay
               ? 'absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 via-black/15 to-transparent text-white'
               : 'liquid-glass-navigation relative rounded-none border-x-0 border-t-0',
@@ -180,15 +180,15 @@ export function AppWorkspaceShell({
           className={clsx(
             'min-h-0 flex-1 overflow-y-auto custom-scrollbar md:pb-0',
             mobileNavigationHidden
-              ? 'pb-[env(safe-area-inset-bottom)]'
-              : 'pb-[calc(env(safe-area-inset-bottom)+5.75rem)]',
+              ? 'pb-[var(--app-safe-bottom)]'
+              : 'pb-[calc(var(--app-safe-bottom)+5.75rem)]',
             contentClassName,
           )}
         >
           {children}
         </main>
 
-        {!mobileNavigationHidden ? <nav className="liquid-glass-navigation absolute inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.65rem)] z-30 grid min-h-14 grid-flow-col auto-cols-fr rounded-[1.35rem] p-1.5 md:hidden" aria-label={t('apps.shell.navigation', { app: appName })}>
+        {!mobileNavigationHidden ? <nav className="liquid-glass-navigation absolute inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.65rem)] z-30 grid min-h-14 grid-flow-col auto-cols-fr rounded-[1.35rem] p-1.5 md:hidden" aria-label={t('apps.shell.navigation', { app: appName })}>
           {mobileNavigationItems.map((item) => {
             const ItemIcon = item.icon;
             const isActive = item.id === activeNavigationId;

@@ -41,7 +41,7 @@ export function BottomBarNav({
   ).map((entry) => ({ entry }) satisfies BottomBarPrimaryAction);
 
   return (
-    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[170] px-2 pb-[calc(env(safe-area-inset-bottom)+0.5rem)]">
+    <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[170] px-2 pb-[calc(var(--app-safe-bottom)+0.5rem)]">
       <nav
         className="liquid-glass-navigation pointer-events-auto relative mx-auto max-w-xl"
         aria-label={t('navigation.main')}

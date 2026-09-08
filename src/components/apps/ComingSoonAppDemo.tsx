@@ -187,7 +187,7 @@ export function ComingSoonAppDemo({ variant }: { variant: ComingSoonAppDemoVaria
             style={{ opacity: 'calc(var(--demo-scroll-progress) * 0.5)' }}
           />
         ) : null}
-        <div className="relative z-10 flex h-full min-h-[28rem] flex-col px-4 pb-12 pt-[calc(env(safe-area-inset-top)+1.25rem)] sm:p-7 lg:p-8">
+        <div className="relative z-10 flex h-full min-h-[28rem] flex-col px-4 pb-12 pt-[calc(var(--app-safe-top)+1.25rem)] sm:p-7 lg:p-8">
           <div
             data-testid="coming-soon-demo-header"
             className="flex items-start justify-between gap-3 motion-reduce:!transform-none motion-reduce:!opacity-100"
@@ -231,7 +231,7 @@ export function ComingSoonAppDemo({ variant }: { variant: ComingSoonAppDemoVaria
       <section
         data-testid="coming-soon-demo-sheet"
         className={`${usesCollapsingHero
-          ? 'sticky top-[calc(env(safe-area-inset-top)+0.5rem)] z-10 isolate -mt-28 min-h-[calc(100svh-env(safe-area-inset-top)-7.75rem)] rounded-t-[2rem] border-0 bg-transparent px-4 pb-8 pt-5 shadow-[0_-12px_34px_rgba(2,6,23,0.12)]'
+          ? 'sticky top-[calc(var(--app-safe-top)+0.5rem)] z-10 isolate -mt-28 min-h-[calc(100svh-var(--app-safe-top)-7.75rem)] rounded-t-[2rem] border-0 bg-transparent px-4 pb-8 pt-5 shadow-[0_-12px_34px_rgba(2,6,23,0.12)]'
           : 'relative z-10 -mt-8 min-h-[calc(100svh-5rem)] rounded-t-[2rem] border border-b-0 bg-[color:var(--ui-surface-primary)] p-4 pb-8 shadow-[0_-18px_44px_rgba(2,6,23,0.2)]'} flex flex-col border-[color:var(--ui-border)] md:static md:mt-0 md:min-h-0 md:rounded-[1.7rem] md:border md:bg-[color:var(--ui-surface-primary)] md:p-5 md:shadow-[var(--ui-shadow-card)] xl:col-span-4`}
       >
         {usesCollapsingHero ? (

@@ -2793,7 +2793,7 @@ export function GridCanvas({
     <div className="relative flex-1 min-w-0 h-full min-h-0">
       <div
         ref={canvasScrollRef}
-        className={`h-full pb-[calc(env(safe-area-inset-bottom)+8.25rem)] sm:pb-10 [scroll-padding-bottom:calc(env(safe-area-inset-bottom)+8.25rem)] sm:[scroll-padding-bottom:2.5rem] glass-scrollbar ${
+        className={`h-full pb-[calc(var(--app-safe-bottom)+8.25rem)] sm:pb-10 [scroll-padding-bottom:calc(var(--app-safe-bottom)+8.25rem)] sm:[scroll-padding-bottom:2.5rem] glass-scrollbar ${
           isCompactEditCardMenuMode && isCanvasTouchLocked ? 'overflow-hidden [touch-action:none]' : 'overflow-y-scroll'
         }`}
       >

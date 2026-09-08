@@ -1257,7 +1257,7 @@ export function RightSidebarManager({
                       ) : null}
                     </div>
 
-                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain glass-scrollbar [touch-action:pan-y] [-webkit-overflow-scrolling:touch] px-3 pb-[calc(env(safe-area-inset-bottom)+0.9rem)] [&_.context-panel-header]:hidden">
+                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain glass-scrollbar [touch-action:pan-y] [-webkit-overflow-scrolling:touch] px-3 pb-[calc(var(--app-safe-bottom)+0.9rem)] [&_.context-panel-header]:hidden">
                       {contextSidebarPanel}
                     </div>
                   </div>

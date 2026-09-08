@@ -91,7 +91,7 @@ export function IrrigationZonesManagementPage({
   };
 
   return (
-    <div className="mx-auto w-full max-w-[76rem] px-3 pb-[calc(env(safe-area-inset-bottom)+6rem)] pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-6 md:pb-6 md:pt-6 lg:px-8">
+    <div className="mx-auto w-full max-w-[76rem] px-3 pb-[calc(var(--app-safe-bottom)+6rem)] pt-[calc(var(--app-safe-top)+1rem)] sm:px-6 md:pb-6 md:pt-6 lg:px-8">
       <button type="button" onClick={onBack} className="liquid-glass-control mb-4 inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-xs font-semibold">
         <ChevronLeft className="h-4 w-4" /> {t('irrigation.zones.back')}
       </button>
@@ -165,7 +165,7 @@ export function IrrigationZonesManagementPage({
         ))}
       </section>
 
-      <div className="fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+0.75rem)] z-40 md:hidden">
+      <div className="fixed inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.75rem)] z-40 md:hidden">
         <button type="button" onClick={onSave} disabled={saveDisabled} className="liquid-glass-navigation flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-45">
           {status === 'saving' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : hasUnsavedChanges ? <Save className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
           {hasUnsavedChanges ? t('irrigation.zones.save') : t('irrigation.zones.saved')}

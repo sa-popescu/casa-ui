@@ -98,7 +98,7 @@ export function DashboardSidePanel({
 
         <div
           className={clsx(
-            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+1rem)] glass-scrollbar md:pb-4',
+            'min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 pb-[calc(var(--app-safe-bottom)+1rem)] glass-scrollbar md:pb-4',
             bodyClassName,
           )}
         >

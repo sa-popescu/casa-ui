@@ -82,7 +82,7 @@ export function HomeAssistantRecoveryBanner({
     <section
       role="alert"
       aria-live="assertive"
-      className="liquid-glass-navigation fixed inset-x-3 bottom-[calc(env(safe-area-inset-bottom)+5.25rem)] z-[230] mx-auto max-w-xl p-3.5 text-[color:var(--ui-text-primary)] sm:p-4 md:bottom-auto md:top-5"
+      className="liquid-glass-navigation fixed inset-x-3 bottom-[calc(var(--app-safe-bottom)+5.25rem)] z-[230] mx-auto max-w-xl p-3.5 text-[color:var(--ui-text-primary)] sm:p-4 md:bottom-auto md:top-5"
     >
       <div className="flex items-start gap-3">
         <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-rose-300/24 bg-rose-500/12 text-rose-300">

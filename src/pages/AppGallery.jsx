@@ -2771,7 +2771,7 @@ function IrrigationDashboardView({
         variants={containerVariants}
         initial="hidden"
         animate="visible"
-        className={`relative isolate grid min-h-full content-start grid-cols-1 bg-[color:var(--ui-bg-grouped)] pb-6 md:bg-transparent xl:grid-cols-12 ${activeWorkspaceSection === 'overview' ? 'gap-0 md:gap-5 md:px-6 md:pt-6 lg:px-8 xl:px-10' : 'gap-4 px-3 pt-[calc(env(safe-area-inset-top)+1rem)] sm:px-5 md:gap-5 md:px-6 md:pt-6 lg:px-8 xl:px-10'}`}
+        className={`relative isolate grid min-h-full content-start grid-cols-1 bg-[color:var(--ui-bg-grouped)] pb-6 md:bg-transparent xl:grid-cols-12 ${activeWorkspaceSection === 'overview' ? 'gap-0 md:gap-5 md:px-6 md:pt-6 lg:px-8 xl:px-10' : 'gap-4 px-3 pt-[calc(var(--app-safe-top)+1rem)] sm:px-5 md:gap-5 md:px-6 md:pt-6 lg:px-8 xl:px-10'}`}
         style={{ '--irrigation-scroll-progress': 0 }}
       >
         <motion.section
@@ -2879,7 +2879,7 @@ function IrrigationDashboardView({
         <div
           data-testid="irrigation-progressive-sheet"
           className={activeWorkspaceSection === 'overview'
-            ? 'sticky top-[calc(env(safe-area-inset-top)+0.5rem)] z-10 isolate -mt-28 min-h-[calc(100svh-env(safe-area-inset-top)-7.75rem)] rounded-t-[2rem] pb-4 pt-4 shadow-[0_-12px_34px_rgba(2,6,23,0.12)] md:contents md:min-h-0 md:rounded-none md:pb-0 md:pt-0 md:shadow-none'
+            ? 'sticky top-[calc(var(--app-safe-top)+0.5rem)] z-10 isolate -mt-28 min-h-[calc(100svh-var(--app-safe-top)-7.75rem)] rounded-t-[2rem] pb-4 pt-4 shadow-[0_-12px_34px_rgba(2,6,23,0.12)] md:contents md:min-h-0 md:rounded-none md:pb-0 md:pt-0 md:shadow-none'
             : 'contents'}
         >
           {activeWorkspaceSection === 'overview' ? <div

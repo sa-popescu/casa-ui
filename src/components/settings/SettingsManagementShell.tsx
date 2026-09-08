@@ -107,11 +107,11 @@ export function SettingsManagementShell({
   if (isCompactViewport) {
     return (
       <div className="fixed inset-0 z-[220] flex h-[100dvh] flex-col overflow-hidden bg-[var(--ui-page-bg)] text-[color:var(--ui-text-primary)]">
-        <header className="flex shrink-0 items-center gap-3 border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-surface-glass-soft)] px-3 pb-3 pt-[calc(env(safe-area-inset-top)+0.65rem)] backdrop-blur-3xl">
+        <header className="flex shrink-0 items-center gap-3 border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-surface-glass-soft)] px-3 pb-3 pt-[calc(var(--app-safe-top)+0.65rem)] backdrop-blur-3xl">
           <button
             type="button"
             onClick={onBack}
-            className="liquid-glass-control flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-transform active:scale-[0.96]"
+            className="liquid-glass-control touch-target-44 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-transform active:scale-[0.96]"
             aria-label={showDetailOnCompact ? t('settings.management.backTo', { title: menuTitle }) : t('settings.management.backDashboard')}
           >
             <ChevronLeft size={18} />
@@ -127,7 +127,7 @@ export function SettingsManagementShell({
         </header>
 
         {showMenuOnCompact ? (
-          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4">
+          <div className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--app-safe-bottom)+1.5rem)] pt-4">
             <ProfileIdentity
               compact
               displayName={displayName}
@@ -145,7 +145,7 @@ export function SettingsManagementShell({
         ) : null}
 
         {showDetailOnCompact ? (
-          <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(env(safe-area-inset-bottom)+1.5rem)] pt-4">
+          <main className="min-h-0 flex-1 overflow-y-auto px-4 pb-[calc(var(--app-safe-bottom)+1.5rem)] pt-4">
             {children}
           </main>
         ) : null}

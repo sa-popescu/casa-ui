@@ -154,7 +154,7 @@ export default function IrrigationConsumptionPage({
     : null;
 
   return (
-    <div className="mx-auto w-full max-w-[92rem] pb-[calc(env(safe-area-inset-bottom)+5rem)] md:pb-1">
+    <div className="mx-auto w-full max-w-[92rem] pb-[calc(var(--app-safe-bottom)+5rem)] md:pb-1">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-h-5 items-center gap-2 text-xs text-[color:var(--ui-text-secondary)]">
           {isRefreshing ? <RefreshCw className="h-3.5 w-3.5 animate-spin" /> : null}

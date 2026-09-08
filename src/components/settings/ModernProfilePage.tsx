@@ -240,7 +240,7 @@ function ProfileOverviewHeader({
         className="pointer-events-none absolute inset-0 border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-bg-grouped)] shadow-[0_10px_30px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:hidden"
         style={{ opacity: collapseProgress }}
       />
-      <div className="relative mx-auto flex min-h-[calc(env(safe-area-inset-top)+4.5rem)] w-full max-w-[48rem] items-center gap-3 px-4 pt-[env(safe-area-inset-top)] sm:min-h-14 sm:px-6 sm:pt-0 lg:px-8">
+      <div className="relative mx-auto flex min-h-[calc(var(--app-safe-top)+4.5rem)] w-full max-w-[48rem] items-center gap-3 px-4 pt-[var(--app-safe-top)] sm:min-h-14 sm:px-6 sm:pt-0 lg:px-8">
         <button
           type="button"
           onClick={onBack}
@@ -514,7 +514,7 @@ export function ModernProfilePage({
       )}
 
       <main
-        className={`mx-auto w-full max-w-[48rem] px-4 pb-[calc(env(safe-area-inset-bottom)+2.5rem)] sm:px-6 lg:px-8 ${
+        className={`mx-auto w-full max-w-[48rem] px-4 pb-[calc(var(--app-safe-bottom)+2.5rem)] sm:px-6 lg:px-8 ${
           view === 'overview'
             ? 'pt-3 sm:pt-2'
             : 'pt-5 sm:pt-7'
