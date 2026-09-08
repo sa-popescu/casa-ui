@@ -65,7 +65,11 @@ const CONNECTION_OFF_VALUES = new Set([
 function toFiniteNumber(value: unknown) {
   if (typeof value === 'number' && Number.isFinite(value)) return value;
   if (typeof value !== 'string' || value.trim().length === 0) return undefined;
-  const parsed = Number.parseFloat(value.trim().replace(',', '.'));
+  const normalized = value.trim().replace(',', '.');
+  // The whole string must be a number. Number.parseFloat would accept a
+  // timestamp such as "2026-01-05T10:00:00" and quietly return 2026.
+  if (!/^[-+]?\d+(?:\.\d+)?$/.test(normalized)) return undefined;
+  const parsed = Number(normalized);
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
@@ -102,7 +106,10 @@ export function resolveDeviceBatteryLevel(
 
 function normalizeConnectionState(value: unknown): DeviceConnectionState {
   if (typeof value === 'boolean') return value ? 'online' : 'offline';
-  if (typeof value === 'number') return Number.isFinite(value) ? 'online' : 'unknown';
+  if (typeof value === 'number') {
+    if (!Number.isFinite(value)) return 'unknown';
+    return value === 0 ? 'offline' : 'online';
+  }
   if (typeof value !== 'string') return 'unknown';
   const normalized = value.trim().toLowerCase().replace(/[\s-]+/g, '_');
   if (CONNECTION_ON_VALUES.has(normalized)) return 'online';
@@ -241,25 +248,34 @@ export function resolveDeviceConnection(
   }
 
   if (connectionEntity && relatedNumeric !== undefined) {
+    // Only claim a percentage when the entity actually says so; otherwise show
+    // the bare reading rather than inventing a unit for it.
+    const isPercentage = relatedUnit === '%' || relatedDeviceClass === 'battery';
     return {
       state: 'online',
-      label: `${Math.round(relatedNumeric)}${relatedUnit ? ` ${relatedUnit}` : '%'}`,
+      label: `${Math.round(relatedNumeric)}${relatedUnit ? ` ${relatedUnit}` : isPercentage ? '%' : ''}`,
     };
   }
 
-  if (attribute?.key === 'rssi') {
-    const rssi = toFiniteNumber(source);
+  if (!connectionEntity && attribute?.key === 'rssi') {
+    const rssi = toFiniteNumber(attribute.value);
     return {
       state: rssi === undefined ? 'unknown' : 'online',
       label: rssi === undefined ? 'Non disponibile' : `${Math.round(rssi)} dBm`,
     };
   }
 
-  if (attribute?.key === 'linkquality' || attribute?.key === 'link_quality') {
-    const quality = toFiniteNumber(source);
+  if (!connectionEntity && (attribute?.key === 'linkquality' || attribute?.key === 'link_quality')) {
+    // Zigbee link quality is reported on a 0-255 scale, so it has to be scaled
+    // before it can carry a percent sign. Zero means the link is gone.
+    const quality = toFiniteNumber(attribute.value);
+    if (quality === undefined) {
+      return { state: 'unknown', label: 'Non disponibile' };
+    }
+    const percentage = Math.max(0, Math.min(100, Math.round((quality / 255) * 100)));
     return {
-      state: quality === undefined ? 'unknown' : 'online',
-      label: quality === undefined ? 'Non disponibile' : `${Math.round(quality)}%`,
+      state: quality === 0 ? 'offline' : 'online',
+      label: `${percentage}%`,
     };
   }
 

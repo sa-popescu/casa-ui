@@ -784,10 +784,10 @@ function findNextIrrigationSlot(days, startTimes, nowDate = new Date()) {
   return null;
 }
 
-function formatNextIrrigationLabel(days, startTimes, nowDate = new Date(), locale = 'it') {
+function formatNextIrrigationLabel(days, startTimes, nowDate = new Date(), locale = 'en', t) {
   const nextSlot = findNextIrrigationSlot(days, startTimes, nowDate);
   if (!nextSlot) {
-    return ({ it: 'non programmata', en: 'not scheduled', fr: 'non programmée' })[locale] ?? 'not scheduled';
+    return t ? t('irrigation.notScheduled') : 'not scheduled';
   }
 
   const startOfToday = new Date(nowDate);
@@ -1933,7 +1933,7 @@ function IrrigationDashboardView({
         const manualRemainingSeconds = manualSession
           ? Math.max(0, Math.ceil((manualSession.endAt - manualNowTs) / 1000))
           : 0;
-        const nextIrrigationLabel = formatNextIrrigationLabel(zone.days, zone.startTimes, new Date(), locale);
+        const nextIrrigationLabel = formatNextIrrigationLabel(zone.days, zone.startTimes, new Date(), locale, t);
 
         if (entityId) {
           if (hasUnavailableEntity && haConnected) {
@@ -2016,7 +2016,7 @@ function IrrigationDashboardView({
 
     if (!nextZone) return t('irrigation.summary.noCycle');
     const displayName = resolveConfiguredZoneName(nextZone.zone, irrigationConfig.zones.indexOf(nextZone.zone));
-    return `${displayName} · ${formatNextIrrigationLabel(nextZone.zone.days, nextZone.zone.startTimes, new Date(), locale)}`;
+    return `${displayName} · ${formatNextIrrigationLabel(nextZone.zone.days, nextZone.zone.startTimes, new Date(), locale, t)}`;
   }, [irrigationConfig.zones, locale, resolveConfiguredZoneName, t]);
 
   const overviewScheduleItems = React.useMemo(() => irrigationConfig.zones
@@ -2032,7 +2032,7 @@ function IrrigationDashboardView({
     .map(({ zone, index }) => ({
       id: zone.id,
       name: resolveConfiguredZoneName(zone, index),
-      when: formatNextIrrigationLabel(zone.days, zone.startTimes, new Date(), locale),
+      when: formatNextIrrigationLabel(zone.days, zone.startTimes, new Date(), locale, t),
       durationMin: clamp(
         Math.round(toNumberOrUndefined(zone.baseDuration) ?? DEFAULT_ZONE_BASE_DURATION),
         1,

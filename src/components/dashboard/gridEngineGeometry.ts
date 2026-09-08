@@ -130,8 +130,14 @@ export function sortByTopLeft(layouts: GridItem[]) {
     if (firstX !== secondX) {
       return firstX - secondX;
     }
-    return first.i.localeCompare(second.i, 'it-IT');
+    return first.i.localeCompare(second.i, 'en');
   });
+}
+
+export function hasLayoutCollisions(layouts: readonly GridItem[]): boolean {
+  return layouts.some((item, index) =>
+    layouts.some((other, otherIndex) => otherIndex !== index && intersects(item, other)),
+  );
 }
 
 export function compactLayoutUp(layouts: GridItem[], cols: number): GridItem[] {
@@ -144,6 +150,12 @@ export function compactLayoutUp(layouts: GridItem[], cols: number): GridItem[] {
     const safeH = Math.max(1, Math.round(item.h));
     const safeX = Math.min(Math.max(0, Math.round(item.x)), Math.max(0, safeCols - safeW));
     let safeY = Math.max(0, Math.round(item.y));
+
+    while (
+      placed.some((existing) => intersects({ x: safeX, y: safeY, w: safeW, h: safeH }, existing))
+    ) {
+      safeY += 1;
+    }
 
     while (safeY > 0) {
       const candidate = { x: safeX, y: safeY - 1, w: safeW, h: safeH };

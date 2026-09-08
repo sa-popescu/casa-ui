@@ -257,10 +257,17 @@ export function useDeviceCommandCoordinator({
     });
   }, [cancelAll, entities, isReliable, settleConfirmed]);
 
-  useEffect(() => () => {
-    mountedRef.current = false;
-    runtimeRef.current.forEach(clearRuntimeTimer);
-    runtimeRef.current.clear();
+  useEffect(() => {
+    // Re-arm on mount. React StrictMode mounts, unmounts and mounts again in
+    // development, and without this the cleanup left the flag false for the
+    // life of the hook, so no command ever reported its sending or pending
+    // state again.
+    mountedRef.current = true;
+    return () => {
+      mountedRef.current = false;
+      runtimeRef.current.forEach(clearRuntimeTimer);
+      runtimeRef.current.clear();
+    };
   }, [clearRuntimeTimer]);
 
   return {

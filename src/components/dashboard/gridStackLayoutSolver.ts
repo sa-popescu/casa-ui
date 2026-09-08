@@ -1,5 +1,5 @@
 import type { GridItem } from '../../types/dashboardModels';
-import { normalizeRuntimeLayout, packLayoutDense } from './gridEngineGeometry';
+import { hasLayoutCollisions, normalizeRuntimeLayout, packLayoutDense } from './gridEngineGeometry';
 
 export type GridStackWidthMode = 'auto' | 'manual';
 
@@ -40,9 +40,15 @@ export function solveGridStackLayout(
   }
 
   if (widthMode === 'manual') {
-    const geometry = measureLayout(normalized);
+    // normalizeRuntimeLayout clamps x into range but does not separate items,
+    // so narrowing the column count can fold widgets on top of each other.
+    // Pack only when that actually happened, to keep manual placement intact.
+    const resolved = hasLayoutCollisions(normalized)
+      ? packLayoutDense(normalized, safeAvailableCols)
+      : normalized;
+    const geometry = measureLayout(resolved);
     return {
-      layout: normalized,
+      layout: resolved,
       usedCols: safeAvailableCols,
       usedRows: Math.max(1, geometry.usedRows),
     };

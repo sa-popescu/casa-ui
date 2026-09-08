@@ -73,12 +73,30 @@ export function getAlarmStateLabel(state: string): string {
   if (normalized === 'unavailable') {
     return 'Non disponibile';
   }
-  return state || 'Sconosciuto';
+  return 'Sconosciuto';
 }
 
+/**
+ * States in which the alarm is armed, arming, or actively firing.
+ *
+ * This used to be expressed as "anything that is not disarmed", which meant an
+ * unrecognised value — a translated status read back from a saved layout, for
+ * example — reported the alarm as armed while it was not.
+ */
+const ARMED_ALARM_STATES = new Set([
+  'armed_home',
+  'armed_away',
+  'armed_night',
+  'armed_vacation',
+  'armed_custom_bypass',
+  'arming',
+  'pending',
+  'disarming',
+  'triggered',
+]);
+
 export function isAlarmArmedState(state: string): boolean {
-  const normalized = normalizeAlarmState(state);
-  return !['disarmed', 'off', 'unknown', 'unavailable'].includes(normalized);
+  return ARMED_ALARM_STATES.has(normalizeAlarmState(state));
 }
 
 export function resolveAlarmSupportedFeatures(entity: MockEntityState | undefined): number | undefined {

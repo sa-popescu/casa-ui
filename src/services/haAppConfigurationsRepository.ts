@@ -51,7 +51,9 @@ function classifyFailure(error: unknown, connected: boolean) {
   if (!connected) return 'offline' as const;
   const message = failureMessage(error).toLowerCase();
   if (/unauthor|forbidden|permission|\b401\b|\b403\b/.test(message)) return 'unauthorized' as const;
-  if (/unknown command|not found|unsupported|not supported|not allowed|non ammesso/.test(message)) {
+  // 'non ammess' matches both the masculine and feminine Italian rejections
+  // the panel bridge can produce, so neither is misreported as a server error.
+  if (/unknown command|not found|unsupported|not supported|not allowed|non ammess/.test(message)) {
     return 'unsupported' as const;
   }
   return 'error' as const;
