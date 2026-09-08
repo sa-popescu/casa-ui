@@ -1,115 +1,75 @@
-# Handoff internazionalizzazione essenziale
+# Internationalization handoff
 
-Ultimo aggiornamento: 7 settembre 2026.
+Last updated: 8 September 2026.
 
-## Obiettivo di release
+## Release goal
 
-Non pubblicare la release multilingua finché `/home`, `/rooms` e `/settings` non sono complete end-to-end in italiano, inglese e francese. Per complete si intendono anche pagine nidificate, Builder e pannelli raggiungibili, popup, conferme, errori, stati vuoti, etichette accessibili e testi responsive.
+The multilingual release is no longer gated on a subset of routes. Every application route is expected to be complete end-to-end in all four languages, and "complete" includes nested pages, the Builder and any reachable panel, popups, confirmations, errors, empty states, accessible labels and responsive copy.
 
-Le route non ancora tradotte dovranno mostrare, quando la lingua attiva non è l'italiano, una schermata localizzata `Disponibile prossimamente` invece di un'interfaccia mista.
+There is no longer a localized `Coming soon` gate on any route. The security, automations and consumption routes used to be Italian-only behind that gate; they are translated and the gate is gone. Strings such as `automations.comingSoon.headline` are ordinary in-page content, translated in every locale, not a language gate.
 
-## Stato completato
+## Completed state
 
-- Provider centrale in `src/i18n/I18nProvider.tsx`.
-- Cataloghi tipizzati in `src/i18n/translations.ts`.
-- Lingue disponibili: `it`, `en`, `fr`.
-- Lingua iniziale da Home Assistant, poi browser, con italiano come fallback.
-- Preferenza esplicita salvata solo sul dispositivo corrente.
-- Selettore lingua nella pagina Profilo.
-- Shell di navigazione principale, Profilo, onboarding, setup, organizzazione e riconnessione.
-- Parti essenziali della Home già migrate: saluto, notifiche, Undo/Redo, indicatore di salvataggio, azioni principali Edit Mode e relativi dialoghi.
-- Home: migrati anche catalogo componenti, selezione destinazione, anteprima breakpoint, recupero bozze, stato connessione, guida iniziale e dialoghi di stack/versione remota.
-- Pannelli contestuali Home completati in IT/EN/FR: Light, Switch, Cover, Climate, Media Player e Sensor; Lock è migrato nelle superfici principali e negli stati attività.
-- Le route non ancora tradotte mostrano ora un gate localizzato `Disponibile prossimamente` quando la lingua attiva non è l’italiano, evitando interfacce miste.
-- `/rooms` migrata in IT/EN/FR, compresi:
-  - titoli, sezioni, form, gestione piani e stanze;
-  - selezione, aggiunta, spostamento e rimozione dispositivi;
-  - stati vuoti, errori e conferme;
-  - domini e stati reali Home Assistant per luci, switch, ventole, media player, cover, lock, binary sensor e climate;
-  - guida `Tieni premuto per organizzare`;
-  - formattazione dell'orario con la lingua attiva.
-- `/settings` completata end-to-end in IT/EN/FR, incluse anteprime, inventario entità e dispositivi, Centro Attenzione, connessione Home Assistant, persone e accessi, dati e backup, cronologia versioni, sistema, supporto, shell e navigazione nidificata.
-- `/appgallery` e l’app Irrigazione completate in IT/EN/FR: launcher, shell dedicata, panoramica, zone, programmazione, calendario, consumi, configurazione, messaggi operativi e anteprime demo delle app in arrivo.
-- Le altre route restano protette dal gate localizzato quando la lingua attiva non è l’italiano.
-- Stati, anomalie e domini dell’inventario Home Assistant vengono tradotti nell’interfaccia senza alterare nomi di entità, dispositivi, aree o persone forniti dal server.
-- Traduzione francese dell'integrazione Home Assistant in `custom_components/casaui/translations/fr.json`.
+- Central provider in `src/i18n/I18nProvider.tsx`.
+- Typed catalogs split across the modules in `src/i18n/`, aggregated by `src/i18n/translations.ts`.
+- Available languages: `it`, `en`, `fr`, `ro`, declared as `SUPPORTED_LOCALES` in `src/i18n/I18nProvider.tsx`. Romanian is complete.
+- English is the default locale (`DEFAULT_LOCALE`) and the first fallback; Italian is the second (`FALLBACK_LOCALES = ['en', 'it']`). A key missing everywhere returns the key itself instead of a blank string.
+- Initial language taken from Home Assistant, then from the browser, with English as the default when neither yields a supported locale.
+- Explicit preference saved only on the current device.
+- Language selector in the Profile page (`src/components/settings/ModernProfilePage.tsx`).
+- Romanian terminology is recorded in `docs/romanian-glossary.md`. That file is the reference other translation work is checked against; the Romanian in it is deliberate, not an untranslated leftover.
+- Main navigation shell, Profile, onboarding, setup, organization and reconnection.
+- Home: greeting, notifications, Undo/Redo, save indicator, main Edit Mode actions and their dialogs; component catalog, destination selection, breakpoint preview, draft recovery, connection status, initial guide and stack/remote-version dialogs.
+- Home contextual panels completed: Light, Switch, Cover, Climate, Media Player, Sensor and Lock, including their activity states.
+- `/rooms` migrated, including:
+  - titles, sections, forms, floor and room management;
+  - device selection, addition, moving and removal;
+  - empty states, errors and confirmations;
+  - real Home Assistant domains and states for lights, switches, fans, media players, covers, locks, binary sensors and climate;
+  - the `Press and hold to organize` guide;
+  - time formatting following the active language.
+- `/settings` completed end-to-end, including previews, entity and device inventory, Attention Center, Home Assistant connection, people and access, data and backup, version history, system, support, shell and nested navigation.
+- `/appgallery` and the Irrigation app completed: launcher, dedicated shell, overview, zones, scheduling, calendar, consumption, configuration, operational messages and demo previews of the upcoming apps.
+- `/security`, `/automations` and the consumption route are translated in every locale, with their own catalogs in `src/i18n/securityTranslations.ts`, `src/i18n/automationsTranslations.ts` and `src/i18n/consumptionTranslations.ts`.
+- Home Assistant inventory states, anomalies and domains are translated in the interface without altering entity, device, area or person names supplied by the server.
+- Home Assistant integration translations in `custom_components/casaui/translations/`: `en.json`, `fr.json`, `it.json` and `ro.json`.
 
-## Verifiche già superate
+## Automated guards
 
-- `npm.cmd run check`
-- `npm.cmd run test:unit -- src/components/settings src/pages/SettingsDashboard.test.tsx`
-  - 23 file e 82 test superati;
-  - inclusi casi espliciti per inglese e francese.
-- `npm.cmd run test:unit -- src/components/rooms/RoomSectionInteractionGuide.test.tsx`
-  - 2 test superati;
-  - coperta anche la lingua inglese selezionata esplicitamente.
-- `npm.cmd run test:unit -- src/pages/AppGallery.i18n.test.jsx src/pages/AppGallery.irrigation.test.jsx src/components/apps`
-  - 11 file e 36 test superati;
-  - coperti launcher inglese e workspace Irrigazione francese.
+- `scripts/check-locale-parity.mjs` checks that every locale block in the `src/i18n` modules exposes the same keys. Run it with `npm run i18n:parity`. It is part of `npm run verify`.
+- `scripts/find-untranslated-strings.mjs` finds interface copy still hardcoded in Italian anywhere under `src/`. Run it with `npm run i18n:audit`. It supersedes `scripts/check-i18n-scope.mjs`, which only covered a handful of directories and a short word list, and so missed whole files. The older script is still reachable as `npm run i18n:scope`.
+- `scripts/check-builder-detail-copy.mjs` checks the builder sidebar's source-string map in `src/i18n/builderDetailCopy.ts`, reporting Italian builder strings that reach `translateBuilderDetail` without a matching entry, which would render as Italian in every other language.
+- `src/i18n/localeCompleteness.test.ts` fails the suite on a missing key, a blank message, or a dropped interpolation placeholder, and also asserts the English-then-Italian fallback order.
 
-## Ordine esatto di ripresa
+## Checks already passed
 
-### 1. Completare `/settings` — completato
+- `npm run check`
+- `npm run i18n:parity`
+- `npm run i18n:audit`: no obvious Italian UI string in the multilingual scope.
+- `npm run test:unit -- src/components/settings src/pages/SettingsDashboard.test.tsx`
+  - 23 files and 82 tests passed;
+  - including explicit cases for English and French.
+- `npm run test:unit -- src/components/rooms/RoomSectionInteractionGuide.test.tsx`
+  - 2 tests passed;
+  - explicitly selected English covered as well.
+- `npm run test:unit -- src/pages/AppGallery.i18n.test.jsx src/pages/AppGallery.irrigation.test.jsx src/components/apps`
+  - 11 files and 36 tests passed;
+  - English launcher and French Irrigation workspace covered.
+- 20 targeted tests for panels, cards and the Attention Center.
+- 8 final targeted tests for Light and Climate.
 
-La route e tutti i componenti raggiungibili elencati sotto sono stati migrati:
+## Rules that still apply
 
-- `SettingsCardPreview.tsx`;
-- `SettingsDevicesList.tsx` e dettaglio dispositivo;
-- `SettingsEntitiesList.tsx`;
-- `SettingsAttentionSection.tsx`;
-- `SettingsHouseAccessSection.tsx`;
-- `SettingsDataBackupSection.tsx`;
-- `SettingsLayoutVersionsSection.tsx`;
-- `SettingsHomeAssistantSection.tsx`;
-- `SupportFeedbackSection.tsx`;
-- shell e navigazione delle sezioni gestite.
+Do not translate entity, device, area or person names, or any other content coming from Home Assistant. The same holds for demo data: names supplied by Home Assistant or by the demonstration dataset stay unchanged intentionally.
 
-Percorsi da collaudare:
+When adding a key, add it to every locale block in the same module. Parity, completeness and placeholder consistency are enforced automatically, so a partial addition fails the suite rather than silently shipping a blank or an Italian string.
 
-- `/settings`;
-- `/settings/home`;
-- `/settings/devices` e `/settings/devices/:id`;
-- `/settings/entities`;
-- `/settings/dashboard`;
-- `/settings/attention`;
-- `/settings/security`;
-- `/settings/advanced`;
-- `/settings/access`;
-- `/settings/connections`;
-- `/settings/data` e `/settings/data/history`;
-- `/settings/system`;
-- `/support`.
+## Remaining work
 
-Non tradurre nomi di entità, dispositivi, aree, persone o altri contenuti provenienti da Home Assistant.
+- Manually test desktop, tablet and smartphone in the four languages.
+- Check clipping, buttons that are too narrow and bottom sheets with the longer French and Romanian copy.
+- Run `npm run verify` before any release.
 
-### 2. Completare `/home` — implementazione completata
+## Notes on the worktree
 
-Auditare `MainBoard`, catalogo, Builder, toolbar, popup e pannelli contestuali. Migrare le card realmente utilizzabili e tutte le azioni raggiungibili. Prestare particolare attenzione agli stati generati da Home Assistant e alle stringhe presenti nei callback, non soltanto al JSX visibile.
-
-Sono stati migrati Alarm, Camera, Vacuum, Weather, Centro Attenzione, le configurazioni del Builder in `RightSidebarManager`, le card e i callback residui principali di `MainBoard`. Anche ricerca/filtri condivisi, timeline posizione e date seguono ora la lingua attiva. I nomi delle entità e gli altri contenuti forniti da Home Assistant o dai dati dimostrativi restano invariati intenzionalmente.
-
-Verifiche aggiuntive superate:
-
-- `npm.cmd run i18n:audit`: nessuna stringa UI italiana evidente nello scope multilingua;
-- `npm.cmd run check`;
-- 20 test mirati per pannelli, card e Centro Attenzione;
-- 8 test mirati finali per Light e Climate.
-
-### 3. Gestire le route fuori scope — completato
-
-Implementare il gate localizzato `Disponibile prossimamente` per le route non ancora complete quando `locale !== 'it'`. Non bloccare `/home`, `/rooms`, `/settings`, Profilo e primo accesso.
-
-### 4. Audit e collaudo finale
-
-- aggiungere un controllo automatico delle stringhe italiane residue nello scope multilingua;
-- verificare che ogni chiave italiana esista anche in inglese e francese;
-- eseguire test unitari mirati, suite completa, type-check e build;
-- collaudare manualmente desktop, tablet e smartphone nelle tre lingue;
-- controllare clipping, pulsanti troppo stretti e bottom sheet con testi francesi più lunghi;
-- eseguire `npm.cmd run release:gate` soltanto a migrazione conclusa.
-
-## Note sul worktree
-
-Il worktree contiene molte modifiche precedenti e tutte devono essere preservate. Non usare reset, checkout distruttivi o pulizie massive. Prima di creare commit o release, separare consapevolmente il checkpoint i18n dalle altre modifiche oppure verificare l'intero insieme.
-
-Non è stata pubblicata alcuna release durante questo checkpoint.
+The worktree contains many earlier changes and all of them must be preserved. Do not use resets, destructive checkouts or bulk cleanups. Before creating commits or a release, deliberately separate the i18n checkpoint from the other changes, or verify the whole set together.

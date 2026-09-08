@@ -119,6 +119,10 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   const entityUpdateTimeoutRef = useRef<number | null>(null);
   const statusRef = useRef<HaConnectionStatus>('disconnected');
   const manualDisconnectRef = useRef(false);
+  // Bumped by every connect() call. A call whose generation is stale lost a
+  // race with a newer one and must close the connection it just opened
+  // rather than overwrite the refs and orphan the live socket.
+  const connectGenerationRef = useRef(0);
   const removeConnectionListenersRef = useRef<(() => void) | null>(null);
   const offlineTimeoutRef = useRef<number | null>(null);
   const watchdogIntervalRef = useRef<number | null>(null);
@@ -301,6 +305,9 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   }, [teardownConnection, updateStatus]);
 
   const connect = useCallback(async () => {
+    const generation = connectGenerationRef.current + 1;
+    connectGenerationRef.current = generation;
+    const isStale = () => connectGenerationRef.current !== generation;
     const urlValidation = validateHassUrl(url, locale);
     const hassUrl = urlValidation.ok ? urlValidation.url : '';
     const tokenValue = token.trim();
@@ -327,7 +334,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
             limitHassInstance: true,
           });
       const connection = await createConnection({ auth, setupRetry: 2 });
-      if (manualDisconnectRef.current) {
+      if (manualDisconnectRef.current || isStale()) {
         connection.close();
         return;
       }
@@ -373,6 +380,14 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       const unsubscribe = subscribeEntities(connection, (entities: HassEntities) => {
         queueEntitySnapshot(entities, hassUrl);
       });
+
+      if (manualDisconnectRef.current || isStale()) {
+        unsubscribe();
+        removeConnectionListenersRef.current?.();
+        removeConnectionListenersRef.current = null;
+        connection.close();
+        return;
+      }
 
       connectionRef.current = connection;
       unsubscribeRef.current = unsubscribe;

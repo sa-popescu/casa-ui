@@ -6,7 +6,7 @@
 
 - Essential multilingual experience in Italian, English, and French, with the
   initial language detected from Home Assistant or the browser and an explicit
-  per-device language selector in Profile.
+  language selector in Profile, saved on each device.
 - Complete translations for onboarding and reconnection, Home, Rooms,
   Settings, App Library, and the Irrigation workspace, including their nested
   pages, dialogs, empty states, errors, and accessible labels.

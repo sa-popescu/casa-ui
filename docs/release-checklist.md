@@ -1,72 +1,72 @@
-# Checklist rilascio beta
+# Beta release checklist
 
-Aggiornata: 2026-09-01
+Updated: 2026-09-01
 
-## Gate automatico
+## Automated gate
 
-- [x] Node minimo fissato a 22.22.0.
-- [x] TypeScript senza errori.
-- [x] Unit test verdi.
-- [x] Build di produzione verde.
-- [x] Bundle sotto i limiti bloccanti.
-- [x] Audit senza vulnerabilità moderate, high o critical.
-- [x] E2E Chromium verdi.
-- [x] Route applicative immutabili.
-- [x] Primo setup panel/iframe coperto da E2E.
-- [x] Struttura integrazione e pacchetto HACS validabili in CI.
-- [x] Coerenza Light/Dark verificata sulle route principali e nidificate, senza overflow mobile.
+- [x] Minimum Node fixed at 22.22.0.
+- [x] TypeScript without errors.
+- [x] Unit tests green.
+- [x] Production build green.
+- [x] Bundle under the blocking limits.
+- [x] Audit without moderate, high or critical vulnerabilities.
+- [x] Chromium E2E green.
+- [x] Application routes immutable.
+- [x] First panel/iframe setup covered by E2E.
+- [x] Integration structure and local install package validatable in CI.
+- [x] Light/Dark consistency verified on the main and nested routes, without mobile overflow.
 
-Comando:
+Command:
 
 ```bash
-npm run release:gate
+npm run verify
 ```
 
-## Collaudo manuale obbligatorio
+## Mandatory manual testing
 
-- [x] Panel bridge su Home Assistant reale.
-- [ ] Installazione HACS pulita su Home Assistant reale.
-- [ ] Aggiornamento e rollback HACS tra due release pubblicate.
-- [ ] OAuth esterno su HTTPS.
-- [ ] Owner, Admin non Owner e utente limitato.
-- [ ] Backup e restore su due browser o dispositivi.
-- [ ] Reset totale su HA reale: conferma informativa, avanzamento, ritorno al primo avvio e nessuna reidratazione del vecchio layout su un secondo dispositivo.
-- [ ] Aggiornamento da una directory versionata e rollback.
-- [ ] Alarm SOS su entità mock o impianto di test sicuro.
-- [ ] Lock `open` su entità che espone lo scrocco.
-- [ ] Stati Lock transitori e `jammed`.
-- [ ] `/security`: errore generico, rate limit e fallback tastierino.
-- [ ] Smoke CSP per Camera, Media, Mappa, OAuth e WebSocket.
-- [ ] Matrice anti-clipping finale sui breakpoint supportati.
+- [x] Panel bridge on a real Home Assistant.
+- [ ] Clean local installation on a real Home Assistant.
+- [ ] Update and rollback between two published releases.
+- [ ] External OAuth over HTTPS.
+- [ ] Owner, an Admin who is not the Owner, and a limited user.
+- [ ] Backup and restore on two browsers or devices.
+- [ ] Full reset on real HA: informative confirmation, progress, return to first launch and no rehydration of the old layout on a second device.
+- [ ] Update from a versioned directory and rollback.
+- [ ] Alarm SOS on a mock entity or a safe test installation.
+- [ ] Lock `open` on an entity that exposes the latch.
+- [ ] Transient Lock states and `jammed`.
+- [ ] `/security`: generic error, rate limit and keypad fallback.
+- [ ] CSP smoke test for Camera, Media, Map, OAuth and WebSocket.
+- [ ] Final anti-clipping matrix on the supported breakpoints.
 
-## Pacchetto e documentazione
+## Package and documentation
 
-- [x] La versione corrente ha una sezione completa e in inglese in `CHANGELOG.md`.
-- [x] `npm run release:notes` genera `release-artifacts/RELEASE_NOTES.md` con contenuto verificato.
-- [x] L'anteprima aggiornamento HACS mostra note della release e il confronto completo.
-- [x] README coerente con lo scope reale.
-- [x] Istruzioni HACS come unico canale beta distribuito.
-- [x] Procedura aggiornamento e rollback.
-- [x] Pagina Sicurezza e privacy.
-- [x] Roadmap pubblica e limiti dichiarati.
-- [x] Numero versione tecnica `0.1.0-beta.14`.
-- [x] Versione leggibile nella pagina Impostazioni.
-- [x] Archivio release riproducibile, manifest file e checksum SHA-256.
-- [x] Diagnostica supporto aggregata e priva di segreti.
-- [x] Licenza GPL-3.0 OSI compatibile con HACS.
-- [ ] Condizioni commerciali/Early Access.
-- [x] Canale supporto e feedback con Issues, Discussions, advisory privata e diagnostica locale.
-- [x] Screenshot desktop/mobile reali nel README.
-- [ ] Video e landing page definitivi.
+- [x] The current version has a complete section, in English, in `CHANGELOG.md`.
+- [x] The release notes for the current version are produced from `CHANGELOG.md` with verified content.
+- [x] The update preview shows the release notes and the full comparison.
+- [x] README consistent with the real scope.
+- [x] Local installation instructions as the only distributed beta channel.
+- [x] Update and rollback procedure.
+- [x] Security and privacy page.
+- [x] Public roadmap and declared limits.
+- [x] Technical version number `0.1.0-beta.14`.
+- [x] Readable version in the Settings page.
+- [x] Reproducible release archive, file manifest and SHA-256 checksums.
+- [x] Aggregated support diagnostics, free of secrets.
+- [x] GPL-3.0 OSI licence, inherited from the upstream project.
+- [ ] Commercial/Early Access terms.
+- [x] Support and feedback channel with Issues, Discussions, private advisory and local diagnostics.
+- [x] Real desktop/mobile screenshots in the README.
+- [ ] Final video and landing page.
 
 ## Go/no-go
 
-Non pubblicare se:
+Do not publish if:
 
-- un test automatico è rosso;
-- backup o restore espongono segreti;
-- un utente limitato può modificare la dashboard;
-- Alarm/Lock accettano un codice non valido;
-- panel o OAuth non hanno un percorso di recupero;
-- esiste clipping bloccante nel layout predefinito;
-- non è disponibile un rollback documentato.
+- an automated test is red;
+- backup or restore expose secrets;
+- a limited user can modify the dashboard;
+- Alarm/Lock accept an invalid code;
+- panel or OAuth have no recovery path;
+- there is blocking clipping in the default layout;
+- a documented rollback is not available.

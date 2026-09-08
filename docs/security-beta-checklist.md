@@ -1,22 +1,22 @@
 # Security beta checklist
 
-Aggiornata: 2026-08-03
+Updated: 2026-08-03
 
-Obiettivo: verificare manualmente i flussi sensibili prima di distribuire la beta. Questa checklist non rende la dashboard un sistema di sicurezza certificato; serve a evitare falle evidenti nella UX, nello storage locale e nei backup.
+Goal: manually verify the sensitive flows before distributing the beta. This checklist does not make the dashboard a certified security system; it serves to avoid obvious holes in the UX, in local storage, and in backups.
 
-## Storage e backup
+## Storage and backup
 
-- [x] Backup JSON non contiene `hass_auth_tokens`.
-- [x] Backup JSON non contiene token manuali Home Assistant.
-- [x] Backup JSON non contiene `alarmUnlockCode`, `alarmLocalExtraCode` o `lockCode`.
-- [x] Backup JSON non contiene `ha.dashboard.secrets.widgetCodes.v1`.
-- [x] Backup JSON non contiene `ha.dashboard.secrets.widgetCodes.v2`.
-- [x] Restore di un backup vecchio/sporco non ripristina token, passkey, PIN locali o codici widget.
-- [x] Condivisione configurazione/ruolo non contiene token, passkey, PIN locali o codici widget.
-- [x] Reset totale rimuove documento condiviso e cronologia da Home Assistant; sul dispositivo che avvia il reset elimina anche token, codici e credential locali soltanto dopo la conferma server.
-- [x] Un tombstone condiviso impedisce agli altri dispositivi di ripubblicare cache obsolete dopo il reset; questi eliminano layout, bozze e segreti delle vecchie card ma preservano credenziali HA, passkey e preferenze personali.
+- [x] The JSON backup does not contain `hass_auth_tokens`.
+- [x] The JSON backup does not contain manual Home Assistant tokens.
+- [x] The JSON backup does not contain `alarmUnlockCode`, `alarmLocalExtraCode` or `lockCode`.
+- [x] The JSON backup does not contain `ha.dashboard.secrets.widgetCodes.v1`.
+- [x] The JSON backup does not contain `ha.dashboard.secrets.widgetCodes.v2`.
+- [x] Restoring an old/dirty backup does not restore tokens, passkeys, local PINs or widget codes.
+- [x] Configuration/role sharing does not contain tokens, passkeys, local PINs or widget codes.
+- [x] A full reset removes the shared document and the history from Home Assistant; on the device that starts the reset it also deletes tokens, codes and local credentials, but only after the server confirmation.
+- [x] A shared tombstone prevents the other devices from republishing stale caches after the reset; those devices delete layouts, drafts and secrets of the old cards but preserve HA credentials, passkeys and personal preferences.
 
-Verifica automatica 2026-07-17:
+Automated verification 2026-07-17:
 
 - `src/services/configBackup.test.ts`
 - `src/services/haUserConfigSync.test.ts`
@@ -24,134 +24,134 @@ Verifica automatica 2026-07-17:
 - `src/services/widgetSecrets.test.ts`
 - `src/services/dashboardRuntime.test.ts`
 
-## Identita, permessi e runtime
+## Identity, permissions and runtime
 
-- [x] Matrice automatica Owner/Admin/utente limitato/loading/offline/Demo.
-- [x] Modalita reale fail-closed senza identita HA verificata.
-- [x] Autosave, callback amministrative, Builder e catalogo protetti dalla capability centrale.
-- [x] Layout Demo e Reale usano storage separati.
-- [x] Card con sorgente `mock` non possono inviare servizi o API ad HA.
-- [x] Stati automatici separati per riconnessione tecnica, offline, nuova autenticazione e disconnessione volontaria.
-- [x] Perdita della WebSocket rende immediatamente indisponibile l'identita, blocca comandi/autosave e conserva solo l'ultimo snapshot reale.
-- [x] Revoca manuale della sessione verificata: nuovo accesso richiesto, layout preservato e nessun ritorno al setup iniziale.
-- [x] Verificare visivamente overlay bloccante e pagina breve di riconnessione dopo una nuova revoca reale.
-- [x] Verificare manualmente perdita connessione durante una sessione edit: Edit Mode chiusa, comandi bloccati e riconnessione automatica riuscita.
-- [x] Rivalidazione automatica `auth/current_user` ogni 15 secondi e su focus/visibilita, con decadenza fail-closed dei privilegi memorizzati.
-- [x] Verificare manualmente cambio ruolo durante una sessione edit: privilegi aggiornati senza refresh, Edit Mode e Builder chiusi entro la finestra di rivalidazione.
-- [x] Verificare manualmente Owner su un'istanza HA reale: ruolo Creatore riconosciuto, funzioni amministrative disponibili e layout persistito correttamente.
-- [x] Verificare manualmente Admin non Owner su un'istanza HA reale: Edit Mode, Builder, catalogo, riordino, salvataggio layout, gestione stanze, backup e configurazione sicurezza disponibili.
-- [x] Verificare manualmente utente limitato su un'istanza HA reale: modifiche, autosave e funzioni amministrative risultano bloccati.
-- [x] Ricontrollare visivamente `/rooms` dopo la correzione: aggiunta dispositivi, modifica piani e gestione stanze non devono comparire.
+- [x] Automated Owner/Admin/limited user/loading/offline/Demo matrix.
+- [x] Real mode is fail-closed without a verified HA identity.
+- [x] Autosave, administrative callbacks, Builder and catalog protected by the central capability.
+- [x] Demo and Real layouts use separate storage.
+- [x] Cards with a `mock` source cannot send services or API calls to HA.
+- [x] Separate automatic states for technical reconnection, offline, re-authentication and voluntary disconnection.
+- [x] Losing the WebSocket immediately makes the identity unavailable, blocks commands/autosave and keeps only the last real snapshot.
+- [x] Manual revocation of the session verified: a new sign-in is required, the layout is preserved and there is no return to the initial setup.
+- [x] Visually verify the blocking overlay and the short reconnection page after a new real revocation.
+- [x] Manually verify connection loss during an edit session: Edit Mode closed, commands blocked and automatic reconnection successful.
+- [x] Automatic `auth/current_user` revalidation every 15 seconds and on focus/visibility, with fail-closed decay of the memorized privileges.
+- [x] Manually verify a role change during an edit session: privileges updated without a refresh, Edit Mode and Builder closed within the revalidation window.
+- [x] Manually verify Owner on a real HA instance: Creator role recognized, administrative functions available and layout persisted correctly.
+- [x] Manually verify an Admin who is not the Owner on a real HA instance: Edit Mode, Builder, catalog, reordering, layout saving, room management, backup and security configuration available.
+- [x] Manually verify a limited user on a real HA instance: edits, autosave and administrative functions turn out to be blocked.
+- [x] Visually re-check `/rooms` after the fix: adding devices, editing floors and room management must not appear.
 
-Test: `src/security/dashboardAccess.test.ts`, `src/security/mockSourcePolicy.test.ts`.
+Tests: `src/security/dashboardAccess.test.ts`, `src/security/mockSourcePolicy.test.ts`.
 
-## Alarm card e pannello contestuale
+## Alarm card and contextual panel
 
-Verifica automatica parziale 2026-07-08:
+Partial automated verification 2026-07-08:
 
 - `src/utils/alarmSecurityPolicy.test.ts`
 - `src/services/securityAuth.test.ts`
 - `src/components/security/SecurityAuthModal.test.tsx`
 - `src/components/widgets/AlarmCard.test.tsx`
 
-- [x] Un PIN diverso da quello HA configurato viene respinto localmente con errore generico e senza inviare il servizio.
+- [x] A PIN different from the configured HA one is rejected locally with a generic error and without sending the service.
 
-- [x] Arm home/away/night/vacation/custom bypass invia il servizio corretto; card e pannello si allineano soltanto allo stato confermato da HA.
-- [x] Disarm richiede autenticazione quando configurata.
-- [x] Con il solo PIN HA configurato, un codice differente viene bloccato e quello corretto disinserisce l'allarme.
-- [x] Se e' configurato il codice extra locale, il popup richiede PIN HA + codice extra.
-- [x] Il codice extra locale non viene inviato ad Home Assistant.
-- [x] L'autenticazione dispositivo viene provata prima del tastierino.
-- [x] Se l'autenticazione dispositivo viene annullata, fallisce o scade, appare il tastierino.
-- [x] Il popup non mostra "codice non valido" prima dell'invio.
-- [x] Dopo troppi tentativi scatta il rate limit e durante il blocco non viene inviato alcun comando.
-- [x] Il bottone SOS compare solo con feature `TRIGGER`, richiede una conferma di pericolo esplicita e non bypassa PIN/codice locale o conferma dispositivo. Copertura automatica; la prova su impianto reale resta da eseguire soltanto in un ambiente sicuro.
+- [x] Arm home/away/night/vacation/custom bypass sends the correct service; card and panel align only with the state confirmed by HA.
+- [x] Disarm requires authentication when configured.
+- [x] With only the HA PIN configured, a different code is blocked and the correct one disarms the alarm.
+- [x] If the local extra code is configured, the popup asks for the HA PIN + the extra code.
+- [x] The local extra code is not sent to Home Assistant.
+- [x] Device authentication is attempted before the keypad.
+- [x] If device authentication is cancelled, fails or expires, the keypad appears.
+- [x] The popup does not show "invalid code" before submission.
+- [x] After too many attempts the rate limit kicks in and during the block no command is sent.
+- [x] The SOS button appears only with the `TRIGGER` feature, requires an explicit danger confirmation and does not bypass the PIN/local code or the device confirmation. Automated coverage; the test on a real installation still remains to be carried out, and only in a safe environment.
 
-## Lock card e pannello contestuale
+## Lock card and contextual panel
 
-- [x] Unlock tramite slider richiede autenticazione quando configurata; con `Conferma dispositivo` disattivata apre direttamente il tastierino.
-- [x] Un PIN Lock errato viene respinto localmente con errore generico e senza inviare il servizio; il PIN corretto esegue lo sblocco.
-- [x] Lock tramite bottone resta rapido, non richiede autenticazione e resta coerente con lo stato confermato dall'entita.
-- [ ] Open, se supportato, invia il codice HA solo quando necessario. Prova rinviata: l'entita Lock utilizzata non espone lo scrocco.
-- [ ] Il codice lock resta nello storage segreti locale.
-- [x] Batteria e connessione vengono mostrate soltanto nel pannello contestuale quando HA espone attributi o entita diagnostiche reali dello stesso dispositivo; la card resta priva di telemetria secondaria.
-- [ ] Gli stati `locking`, `unlocking`, `jammed`, `open`, `locked`, `unlocked` restano leggibili.
+- [x] Unlock via the slider requires authentication when configured; with `Device confirmation` disabled it opens the keypad directly.
+- [x] A wrong Lock PIN is rejected locally with a generic error and without sending the service; the correct PIN performs the unlock.
+- [x] Lock via the button stays fast, does not require authentication and stays consistent with the state confirmed by the entity.
+- [ ] Open, if supported, sends the HA code only when necessary. Test postponed: the Lock entity used does not expose the latch.
+- [ ] The lock code stays in the local secrets storage.
+- [x] Battery and connection are shown only in the contextual panel when HA exposes real diagnostic attributes or entities of the same device; the card remains free of secondary telemetry.
+- [ ] The `locking`, `unlocking`, `jammed`, `open`, `locked`, `unlocked` states stay readable.
 
-## Pagina `/security`
+## `/security` page
 
-- [x] Il PIN autonomo `ha.dashboard.security.alarmPin` viene eliminato e non viene esportato.
-- [x] La pagina riutilizza configurazione e segreti della card Alarm corrispondente.
-- [x] La pagina non mostra feedback negativo prima dell'invio e usa un errore generico dopo un tentativo fallito.
-- [x] Rate limit e fallback al tastierino riusano il motore condiviso di Alarm; la conferma dispositivo ha la precedenza quando configurata.
-- [x] Un'entita HA senza codice esegue il comando senza creare un PIN locale autonomo.
-- [x] Il codice combinato viene verificato nel client e soltanto il PIN HA viene inviato al servizio.
-- [x] La pagina resta fail-closed offline e non simula stati locali in modalita reale.
-- [x] Lo stato finale viene mostrato soltanto dopo la conferma ricevuta dagli stati Home Assistant; un comando senza conferma scade con messaggio neutro.
-- [x] Le modalita Casa, Fuori, Notte, Vacanza, Bypass e SOS derivano da `supported_features`.
+- [x] The standalone `ha.dashboard.security.alarmPin` PIN is deleted and is not exported.
+- [x] The page reuses the configuration and secrets of the corresponding Alarm card.
+- [x] The page does not show negative feedback before submission and uses a generic error after a failed attempt.
+- [x] Rate limit and keypad fallback reuse the shared Alarm engine; device confirmation takes precedence when configured.
+- [x] An HA entity without a code runs the command without creating a standalone local PIN.
+- [x] The combined code is verified in the client and only the HA PIN is sent to the service.
+- [x] The page stays fail-closed offline and does not simulate local states in real mode.
+- [x] The final state is shown only after the confirmation received from Home Assistant states; a command without confirmation expires with a neutral message.
+- [x] The Home, Away, Night, Vacation, Bypass and SOS modes derive from `supported_features`.
 
-Test: `src/pages/SecurityDashboard.test.jsx`, `src/components/security/SecurityAuthModal.test.tsx`, `src/utils/alarmSecurityPolicy.test.ts`, `tests/security-responsive.spec.cjs`.
+Tests: `src/pages/SecurityDashboard.test.jsx`, `src/components/security/SecurityAuthModal.test.tsx`, `src/utils/alarmSecurityPolicy.test.ts`, `tests/security-responsive.spec.cjs`.
 
-## Connessione e contenuti dinamici
+## Connection and dynamic content
 
-- [x] OAuth state monouso, confronto integrale e scadenza a 10 minuti.
-- [x] Return URL OAuth limitato allo stesso origin.
-- [x] URL HA pericolosi, credenziali incorporate, query/fragment e HTTP pubblico rifiutati.
-- [x] Bridge same-origin con schema, request ID e allowlist WebSocket.
-- [x] CSP senza `unsafe-eval` e template header stretti documentati.
-- [x] Sanitizzatore condiviso per URL dinamici.
-- [ ] Smoke test manuale camera, media, mappe, OAuth e WebSocket con gli header di produzione.
+- [x] Single-use OAuth state, full comparison and 10-minute expiry.
+- [x] OAuth return URL limited to the same origin.
+- [x] Dangerous HA URLs, embedded credentials, query/fragment and public HTTP rejected.
+- [x] Same-origin bridge with schema, request ID and WebSocket allowlist.
+- [x] CSP without `unsafe-eval` and strict header templates documented.
+- [x] Shared sanitizer for dynamic URLs.
+- [ ] Manual smoke test of camera, media, maps, OAuth and WebSocket with the production headers.
 
-Test: `src/security/oauthState.test.ts`, `src/services/haLive.test.ts`, `src/hooks/useHaPanelBridgeConnection.test.ts`, `src/security/safeUrl.test.ts`, `src/security/cspPolicy.test.ts`.
+Tests: `src/security/oauthState.test.ts`, `src/services/haLive.test.ts`, `src/hooks/useHaPanelBridgeConnection.test.ts`, `src/security/safeUrl.test.ts`, `src/security/cspPolicy.test.ts`.
 
-## Gate automatico corrente
+## Current automated gate
 
-Verifica 2026-08-03:
+Verification 2026-08-03:
 
-- TypeScript: superato;
-- unit test: `548/548` su 142 file;
-- build e bundle budget: superati, con warning di peso assegnati al P6;
-- audit dipendenze di produzione: zero vulnerabilita e nessuna eccezione attiva;
-- Playwright mirato `/security` e coerenza route principali: `6/6` scenari superati, inclusi viewport da 320 a 1024 px e temi light/dark.
+- TypeScript: passed;
+- unit tests: `548/548` across 142 files;
+- build and bundle budget: passed, with weight warnings assigned to P6;
+- production dependency audit: zero vulnerabilities and no active exception;
+- targeted Playwright run for `/security` and consistency of the main routes: `6/6` scenarios passed, including viewports from 320 to 1024 px and light/dark themes.
 
-### Primo setup panel
+### First panel setup
 
-- [x] Un iframe nuovo non viene più marcato automaticamente come setup completato.
-- [x] Anche nel panel il primo accesso parte sempre da Welcome e scelta Demo/Casa reale.
-- [x] La scelta Casa reale mostra il loader di ricerca prima della conferma o del fallback manuale.
-- [x] Un token già visibile nel contesto embedded non salta Analisi, Layout e Organizza.
-- [x] Il metodo `panel` resta selezionato durante refresh e passaggi successivi.
-- [x] Le navigazioni del wizard non abbandonano il documento `/local/.../index.html`.
-- [x] Il callback OAuth embedded usa il percorso reale del documento.
+- [x] A new iframe is no longer automatically marked as setup completed.
+- [x] In the panel too, the first access always starts from Welcome and the Demo/real Home choice.
+- [x] The real Home choice shows the discovery loader before the confirmation or the manual fallback.
+- [x] A token already visible in the embedded context does not skip Analysis, Layout and Organize.
+- [x] The `panel` method stays selected across refreshes and subsequent steps.
+- [x] The wizard navigations do not leave the `/local/.../index.html` document.
+- [x] The embedded OAuth callback uses the real path of the document.
 
-### Backup tra browser isolati
+### Backup between isolated browsers
 
-- [x] Il backup Demo viene esportato dal primo contesto browser e ripristinato nel secondo.
-- [x] Il restore sostituisce soltanto lo spazio Demo e conserva storage estraneo all’app.
-- [x] Token OAuth e codici widget iniettati nel browser sorgente non compaiono nel file.
-- [x] Il runtime del browser destinazione resta Demo dopo il ripristino.
-- [ ] Ripetere manualmente il flusso reale su due dispositivi prima della pubblicazione.
+- [x] The Demo backup is exported from the first browser context and restored in the second.
+- [x] The restore replaces only the Demo space and preserves storage foreign to the app.
+- [x] OAuth tokens and widget codes injected in the source browser do not appear in the file.
+- [x] The runtime of the destination browser stays Demo after the restore.
+- [ ] Manually repeat the real flow on two devices before publication.
 
-### React Router 8 e audit senza eccezioni
+### React Router 8 and audit without exceptions
 
-- [x] Runtime minimo Node 22.22.0 verificato dal release gate.
-- [x] React e React DOM 19.2.8.
-- [x] React Router 8.3.0 senza `react-router-dom`.
-- [x] Il progetto usa soltanto la modalita SPA dichiarativa.
-- [x] Un contratto automatico vieta API Router Data, Framework e RSC.
-- [x] Qualsiasi advisory `moderate`, `high` o `critical` blocca il release gate senza whitelist.
-- [x] `GHSA-qwww-vcr4-c8h2` risolto e relativa eccezione rimossa.
+- [x] Minimum Node 22.22.0 runtime verified by `npm run verify`.
+- [x] React and React DOM 19.2.8.
+- [x] React Router 8.3.0 without `react-router-dom`.
+- [x] The project uses only the declarative SPA mode.
+- [x] An automated contract forbids Router Data, Framework and RSC APIs.
+- [x] Any `moderate`, `high` or `critical` advisory blocks `npm run verify` without a whitelist.
+- [x] `GHSA-qwww-vcr4-c8h2` resolved and the related exception removed.
 
-Dettagli e criteri di rimozione: `docs/security-audit-exceptions.md`.
+Details and removal criteria: `docs/security-audit-exceptions.md`.
 
-Il gate automatico non sostituisce le prove con utenti, permessi, codici e dispositivi Home Assistant reali elencate sopra.
+The automated gate does not replace the tests with real Home Assistant users, permissions, codes and devices listed above.
 
-## Comunicazione beta
+## Beta communication
 
-- [x] UI connessione HA avvisa che il token manuale, se ricordato, vive nel browser.
-- [x] UI Alarm/Lock distingue memoria temporanea e persistenza locale esplicita non protetta da vault.
-- [x] README dichiara che la beta non e' un sistema di sicurezza certificato.
-- [x] README consiglia l'integrazione HACS con panel same-origin per evitare token nel browser.
+- [x] The HA connection UI warns that the manual token, if remembered, lives in the browser.
+- [x] The Alarm/Lock UI distinguishes temporary memory from explicit local persistence not protected by a vault.
+- [x] The README declares that the beta is not a certified security system.
+- [x] The README recommends the local installation with a same-origin panel to avoid tokens in the browser.
 
-## Limiti dichiarati
+## Declared limits
 
-Il rate limit e il registro attivita locali sono protezioni UX modificabili dal proprietario del browser. Non costituiscono una barriera server-side o un audit immutabile. Queste garanzie richiedono una futura integrazione/backend Home Assistant.
+The local rate limit and activity log are UX protections modifiable by the owner of the browser. They do not constitute a server-side barrier or an immutable audit. Those guarantees require a future Home Assistant integration/backend.

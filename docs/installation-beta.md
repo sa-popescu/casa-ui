@@ -1,110 +1,109 @@
-# HACS installation
+# Installation
 
-Updated: 2026-09-02
+Casa UI is installed by copying the integration onto the Home Assistant host.
+It is not distributed through HACS, so nothing else writes to its directory and
+no automatic update can overwrite local work. Earlier manual `/www` and
+`panel_custom` installations are legacy and are not part of this path.
 
-HACS is the only distributed installation channel for the Casa UI public beta. The future official app will become the second supported method. Previous manual `/www` and `panel_custom` installations are considered legacy and are not part of the public installation path.
+If the host previously ran the upstream Domus UI, follow
+[Migrating an existing Domus UI install](migration-from-domus-ui.md) first: the
+old integration has to be removed from HACS before Casa UI is installed, or HACS
+will keep reinstating it.
 
 ## Requirements
 
 - Home Assistant 2025.1.0 or newer;
-- HACS configured;
-- Owner/Admin access to install and add the integration;
-- a recent Home Assistant backup;
-- a Casa UI GitHub Release containing `casaui.zip`.
+- an account with Owner or Administrator permissions;
+- SSH access to the host, reachable by name from your `~/.ssh/config`;
+- Node.js on the machine that builds the frontend.
 
-## Installation
+## Install
 
-1. Open the repository directly in HACS:
+From a checkout of this project:
 
-   [![Open the repository in HACS](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=Mattia2399&repository=DomusUI&category=integration)
+```bash
+npm install
+npm run build
+npm run deploy          # copies to the host in ~/.ssh/config as "haos"
+ssh haos 'ha core restart'
+```
 
-2. If the link does not import the repository, open the custom repositories menu in HACS and add:
+`scripts/deploy-to-homeassistant.sh` writes
+`/config/custom_components/casaui/` and archives whatever was already there into
+`/config` first, so a rollback is one extraction away. Pass a different SSH host
+as the first argument.
 
-   ```text
-   https://github.com/sa-popescu/casa-ui
-   ```
+Then:
 
-   Category: `Integration`.
+1. Go to **Settings → Devices and services → Add integration**.
+2. Search for **Casa UI** and confirm.
+3. Open **Casa UI** from the sidebar and complete onboarding.
 
-3. Download the latest **Casa UI** release.
-4. Restart Home Assistant.
-5. Go to **Settings -> Devices & services -> Add integration**.
-6. Search for **Casa UI** and confirm.
-7. Open **Casa UI** from the sidebar and complete onboarding.
-
-The integration registers the panel and frontend files automatically. You do not need to edit `configuration.yaml`, create a token, or copy files to `/config/www`.
+The integration registers the panel and serves the frontend itself. You do not need to edit `configuration.yaml`, create a token, or copy files to `/config/www`.
 
 ## First launch
 
 1. The welcome screen with `Get started` must appear.
-2. Choose between Demo mode and connecting your home.
-3. In the HACS panel, Casa UI discovers the home through the already authenticated Home Assistant session.
-4. Even when the home is detected automatically, complete Analysis, Layout, and Organize.
-5. At the end, choose whether to keep the guided-demo layout or start from an empty canvas when that option is available in the installed release.
+2. Casa UI discovers the home through the already authenticated Home Assistant session, because the panel is served from the same origin.
+3. Even when the home is detected automatically, complete Analysis, Layout, and Organize.
+4. At the end, choose whether to keep the suggested layout or start from an empty canvas.
 
 ## Updating
 
 1. Create a Casa UI dashboard backup and a Home Assistant backup.
-2. Install the update offered by HACS.
-3. Restart Home Assistant if HACS requests it.
-4. Hard-refresh the browser, or fully close and reopen the Home Assistant app.
-5. Check the version in Settings, then verify Home, Rooms, and Security.
-
-HACS installs published GitHub Releases, not standalone Git tags. The `Publish release` workflow generates and attaches `casaui.zip` when a tag matching the version in `package.json` is published.
-
-Public beta versions keep the SemVer `-beta.N` suffix but are published as standard GitHub Releases. This lets HACS select `casaui.zip` instead of attempting to install a commit from the default branch.
-
-## Rollback
-
-Open Casa UI in HACS, select one of the available previous releases, and reinstall it. After restarting, verify that the existing layout format is still supported. Rolling back the integration does not restore an older layout by itself.
+2. Pull or edit the project, then run `npm run verify` to confirm the build is sound.
+3. Run `npm run build && npm run deploy`.
+4. Restart Home Assistant.
+5. Hard-refresh the browser, or fully close and reopen the Home Assistant app.
 
 See [Updates and rollback](update-and-rollback.md) for the complete procedure.
+
+## Rolling back
+
+The deploy script leaves a timestamped archive in `/config`:
+
+```bash
+ssh haos 'ls /config/casaui-backup-*.tar.gz'
+ssh haos 'rm -rf /config/custom_components/casaui && tar -xzf /config/<backup>.tar.gz -C /config/custom_components'
+ssh haos 'ha core restart'
+```
+
+Rolling the integration back does not restore an older layout by itself. Restore
+the dashboard backup separately if the layout also has to go back.
 
 ## Troubleshooting
 
 ### Casa UI does not appear in the integrations list
 
-- Restart Home Assistant after installing through HACS.
+- Restart Home Assistant after deploying.
 - Clear the browser cache.
 - Confirm that `/config/custom_components/casaui/manifest.json` exists.
 - Check Home Assistant logs for `casaui` errors.
 
 ### The panel is black or does not load
 
-- Reinstall the release from HACS to restore the `frontend` directory included in the ZIP.
-- Confirm that `casaui.zip` belongs to the version shown by the release.
+- Confirm that `/config/custom_components/casaui/frontend/index.html` exists. If it is missing, the build did not run before the deploy; run `npm run build` and deploy again.
 - Hard-refresh the browser.
 - Check the browser console for failed requests under `/casaui_static/`.
 
 ### Edit Mode is unavailable
 
-- Confirm that the Home Assistant identity is Owner/Admin.
-- Check the connection status shown by Casa UI.
-- Wait for shared configuration hydration to finish.
-- Do not use mock entities to send Home Assistant services.
+- Confirm the account has Owner or Administrator permissions in Home Assistant.
+- Confirm the panel is open through Home Assistant rather than a direct URL to the built files, since the panel bridge only works same-origin.
 
-## Minimum post-installation verification
+### The sidebar entry survives an uninstall
 
-- Welcome and onboarding appear on first launch.
-- The displayed Home Assistant role is correct.
-- A limited user cannot enter Edit Mode.
-- The layout is saved to Home Assistant and loaded by a second device.
-- Home and Rooms navigate without reloading the document.
-- Real commands are blocked while the connection is offline.
-- Backups and layout versions do not expose tokens, PINs, or codes.
+Home Assistant occasionally keeps a panel registered after a failed unload. Restart Home Assistant; the integration removes the panel unconditionally on unload.
 
-## Building from source
-
-For maintainers:
+## Building
 
 ```bash
-npm ci
-npm run release:gate
-npm run release:package
+npm install
+npm run verify          # typecheck, locale parity, unit tests, build, budget, audit
+npm run build
 ```
 
-The packaging command creates:
-
-- `release-artifacts/casaui.zip` for HACS;
-- the diagnostic web archive;
-- `release-artifacts/SHA256SUMS`.
+`npm run verify` is the gate to pass before deploying. The build emits `dist/`,
+including `ha-dashboard-builder-panel.js`, which Vite extracts verbatim from the
+fenced block in [the panel bridge document](home-assistant-panel-bridge.md).
+Edit that document rather than the built file.

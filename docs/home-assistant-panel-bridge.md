@@ -1,10 +1,10 @@
 # Home Assistant Panel Bridge (Iframe)
 
-Se installi la dashboard come `panel_custom` in Home Assistant, puoi evitare token/OAuth dentro l'iframe e usare direttamente la sessione HA gia autenticata del parent.
+If you install the dashboard as `panel_custom` in Home Assistant, you can avoid tokens/OAuth inside the iframe and directly use the already authenticated HA session of the parent.
 
-Il valore `name` in `configuration.yaml` deve essere esattamente `ha-dashboard-builder-panel`, perché deve coincidere con il nome registrato tramite `customElements.define`.
+The `name` value in `configuration.yaml` must be exactly `ha-dashboard-builder-panel`, because it has to match the name registered through `customElements.define`.
 
-## Panel JS aggiornato
+## Updated panel JS
 
 ```js
 const PANEL_BRIDGE_PROTOCOL_VERSION = 2;
@@ -315,7 +315,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
 customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
 ```
 
-## Protocollo messaggi
+## Message protocol
 
 - Parent -> iframe:
   - `ha-panel-context`
@@ -329,15 +329,15 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
   - `ha-panel-call-service`
   - `ha-panel-call-api`
 
-Il bridge accetta messaggi soltanto dal `contentWindow` dell’iframe e dallo stesso origin, valida request ID, domain, service, payload e una allowlist dei tipi WebSocket effettivamente usati. L’identità e i ruoli non vengono accettati dal payload del parent: la dashboard li richiede con `auth/current_user`, lasciando a Home Assistant l’autorità finale. Timeout e correlazione richiesta/risposta restano obbligatori anche se il browser e il parent sono controllati dallo stesso utente.
+The bridge accepts messages only from the `contentWindow` of the iframe and from the same origin, and validates request ID, domain, service, payload and an allowlist of the WebSocket types actually used. Identity and roles are not accepted from the parent payload: the dashboard requests them with `auth/current_user`, leaving Home Assistant the final authority. Timeouts and request/response correlation remain mandatory even if the browser and the parent are controlled by the same user.
 
-## Heartbeat e perdita del bridge
+## Heartbeat and bridge loss
 
-La dashboard usa `ha-panel-request-sync` anche come heartbeat same-origin. Se il parent non risponde:
+The dashboard also uses `ha-panel-request-sync` as a same-origin heartbeat. If the parent does not respond:
 
-- dopo 20 secondi lo stato passa a `reconnecting`;
-- dopo 40 secondi passa a `offline`;
-- l'ultimo snapshot resta visibile ma tutti i comandi vengono bloccati;
-- il primo nuovo snapshot riporta lo stato a `connected` senza riaprire il setup.
+- after 20 seconds the state moves to `reconnecting`;
+- after 40 seconds it moves to `offline`;
+- the last snapshot stays visible but all commands are blocked;
+- the first new snapshot brings the state back to `connected` without reopening the setup.
 
-Il bridge non trasforma mai una perdita di collegamento in un errore OAuth: l'autenticazione resta responsabilita della sessione Home Assistant che ospita il pannello.
+The bridge never turns a loss of connection into an OAuth error: authentication remains the responsibility of the Home Assistant session hosting the panel.

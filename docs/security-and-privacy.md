@@ -32,7 +32,7 @@ The `/security` page shows only modes declared by `supported_features`. In real 
 
 ## Tokens
 
-- The HACS integration registers a same-origin panel that reuses the authenticated HA session.
+- The integration registers a same-origin panel that reuses the authenticated HA session.
 - OAuth uses revocable tokens and never asks Casa UI to store the HA password.
 - Manual tokens remain an advanced internal path and must be treated as sensitive if remembered.
 - OAuth and manual tokens are excluded from backups and diagnostics.

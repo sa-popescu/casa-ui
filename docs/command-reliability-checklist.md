@@ -1,55 +1,55 @@
-# P4 - Checklist affidabilita comandi
+# P4 - Command reliability checklist
 
-Ultimo aggiornamento: 2026-07-22.
+Last updated: 2026-07-22.
 
-Questa checklist verifica che la dashboard non mostri come riuscito un comando che Home Assistant non ha confermato.
+This checklist verifies that the dashboard does not show as successful a command that Home Assistant has not confirmed.
 
-## Connessione
+## Connection
 
-- [x] Durante `offline`, `reconnecting` e `reauth_required` nessun comando viene inviato. Verificato scollegando fisicamente Ethernet il 2026-07-22.
-- [x] Se la connessione cade durante un comando, l'anteprima ottimistica viene rimossa. Verificato su HA reale il 2026-07-22.
-- [x] Dopo la riconnessione la UI riparte dallo stato HA, non dall'ultimo valore locale. Verificato su HA reale il 2026-07-22.
+- [x] During `offline`, `reconnecting` and `reauth_required` no command is sent. Verified by physically unplugging Ethernet on 2026-07-22.
+- [x] If the connection drops during a command, the optimistic preview is removed. Verified on real HA on 2026-07-22.
+- [x] After reconnecting the UI restarts from the HA state, not from the last local value. Verified on real HA on 2026-07-22.
 
-## Light e Climate
+## Light and Climate
 
-- [x] Trascinare rapidamente la luminosita: soltanto l'ultimo valore resta visibile e viene confermato. Verificato su card e pannello HA reale il 2026-07-22.
-- [x] Cambiare rapidamente colore o temperatura colore: una conferma precedente non sovrascrive l'ultima scelta. Colore RGB verificato su HA reale il 2026-07-22.
-- [ ] Modificare temperatura, range, umidita, ventola, preset e oscillazione Climate.
-  - [x] Temperatura target verificata da card e pannello su HA reale il 2026-07-22; supportati anche gli alias di setpoint dell'integrazione provata.
-  - [ ] Range temperatura e umidita target, se supportati. Rinviato: entita Climate di collaudo non funzionante.
-  - [ ] Modalita HVAC, ventola, preset e oscillazione, se supportati. Rinviato: entita Climate di collaudo non funzionante.
-- [ ] Rifiuto del servizio o timeout ripristinano il valore HA senza lasciare un falso successo; il timeout del setpoint Climate resta silenzioso per non generare notifiche invasive.
+- [x] Dragging brightness quickly: only the last value stays visible and is confirmed. Verified on card and panel on real HA on 2026-07-22.
+- [x] Changing color or color temperature quickly: an earlier confirmation does not overwrite the latest choice. RGB color verified on real HA on 2026-07-22.
+- [ ] Change Climate temperature, range, humidity, fan, preset and swing.
+  - [x] Target temperature verified from card and panel on real HA on 2026-07-22; the setpoint aliases of the integration under test are supported as well.
+  - [ ] Temperature range and target humidity, if supported. Postponed: the Climate test entity is not working.
+  - [ ] HVAC mode, fan, preset and swing, if supported. Postponed: the Climate test entity is not working.
+- [ ] Service refusal or timeout restore the HA value without leaving a false success; the Climate setpoint timeout stays silent so as not to generate intrusive notifications.
 
-## Cover, Alarm e Lock
+## Cover, Alarm and Lock
 
-- [ ] Inviare `Apri`, poi subito `Chiudi`: il comando piu recente sostituisce quello precedente.
-- [ ] Verificare posizione e lamelle con una cover che espone gli attributi reali.
-- Test Cover rinviati: nessuna entita reale disponibile nell'impianto di collaudo.
-- [ ] Alarm e Lock cambiano stato soltanto dopo la conferma finale HA.
-- [ ] Una perdita di connessione non lascia stati `arming`, `unlocking` o `opening` bloccati.
+- [ ] Send `Open`, then immediately `Close`: the more recent command replaces the previous one.
+- [ ] Verify position and slats with a cover that exposes the real attributes.
+- Cover tests postponed: no real entity available in the test installation.
+- [ ] Alarm and Lock change state only after the final HA confirmation.
+- [ ] A connection loss does not leave `arming`, `unlocking` or `opening` states stuck.
 
 ## Media Player
 
-- [x] Play/Pausa, Stop e Power attendono il nuovo stato HA. Verificato su HA reale il 2026-07-22.
-- [x] Volume, mute, shuffle, repeat, sorgente, modalita audio e seek attendono il relativo attributo. Funzioni supportate verificate su HA reale il 2026-07-22.
-- [x] Traccia precedente/successiva e pulizia playlist terminano sulla risposta positiva del servizio. Funzioni supportate verificate su HA reale il 2026-07-22.
-- [x] Join/Unjoin verificano `group_members` quando disponibile. Verificato quando esposto dal dispositivo il 2026-07-22.
-- [x] Il bordo di attesa compare soltanto durante `sending` o `awaiting_confirmation`. Verificato il 2026-07-22.
+- [x] Play/Pause, Stop and Power wait for the new HA state. Verified on real HA on 2026-07-22.
+- [x] Volume, mute, shuffle, repeat, source, sound mode and seek wait for the related attribute. Supported functions verified on real HA on 2026-07-22.
+- [x] Previous/next track and playlist clearing end on the positive response of the service. Supported functions verified on real HA on 2026-07-22.
+- [x] Join/Unjoin verify `group_members` when available. Verified when exposed by the device on 2026-07-22.
+- [x] The waiting border appears only during `sending` or `awaiting_confirmation`. Verified on 2026-07-22.
 
 ## Switch
 
-- [x] Accensione e spegnimento da card, pannello e Home Assistant restano sincronizzati. Verificato su HA reale il 2026-07-22.
-- [x] In Edit Mode i controlli non inviano comandi. Coperto dal contratto automatico e verificato nel collaudo della dashboard.
+- [x] Turning on and off from card, panel and Home Assistant stay synchronized. Verified on real HA on 2026-07-22.
+- [x] In Edit Mode the controls do not send commands. Covered by the automated contract and verified during dashboard testing.
 
-## Vacuum e controlli secondari
+## Vacuum and secondary controls
 
-- [ ] Start, Pausa, Stop, Rientro, pulizia spot/area e potenza attendono lo stato o attributo HA.
-- [ ] `Locate` e comandi proprietari terminano sulla risposta positiva del servizio.
-- Test Vacuum rinviati: nessuna entita reale disponibile nell'impianto di collaudo.
-- [ ] PTZ e flash luce non inventano uno stato: usano la risposta del servizio.
-- [ ] I controlli correlati Select/Number/Toggle attendono il nuovo valore HA.
-- [ ] Lo sblocco Lock da un micro-controllo generico resta bloccato e rimanda alla card protetta.
+- [ ] Start, Pause, Stop, Return, spot/area cleaning and power wait for the HA state or attribute.
+- [ ] `Locate` and proprietary commands end on the positive response of the service.
+- Vacuum tests postponed: no real entity available in the test installation.
+- [ ] PTZ and light flash do not invent a state: they use the response of the service.
+- [ ] The related Select/Number/Toggle controls wait for the new HA value.
+- [ ] Lock unlocking from a generic micro control stays blocked and defers to the protected card.
 
-## Esito richiesto
+## Required outcome
 
-Il nucleo P4 e collaudato su HA reale per Light, Switch, Media Player e perdita intenzionale della connessione. Climate avanzato, Cover e Vacuum restano nella matrice hardware rinviata e dovranno essere verificati quando saranno disponibili entita reali compatibili.
+The P4 core is tested on real HA for Light, Switch, Media Player and intentional connection loss. Advanced Climate, Cover and Vacuum remain in the postponed hardware matrix and will have to be verified once compatible real entities are available.
