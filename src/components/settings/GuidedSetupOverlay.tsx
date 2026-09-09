@@ -434,7 +434,7 @@ export function GuidedSetupOverlay({
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-3 text-[10px] font-semibold uppercase tracking-[0.14em] text-[color:var(--ui-text-secondary)]">
                 <span>{tag}</span>
-                <span>{safeStepIndex + 1} di {safeSteps.length}</span>
+                <span>{t('guide.stepShort', { current: safeStepIndex + 1, total: safeSteps.length })}</span>
               </div>
               <h3 className="mt-2 text-xl font-semibold tracking-[-0.03em] text-[color:var(--ui-text-primary)]">
                 {currentStep.title}
@@ -453,7 +453,7 @@ export function GuidedSetupOverlay({
               {skipLabel ?? t('guide.skip')}
             </button>
             <div className="flex gap-2">
-              {safeStepIndex > 0 ? <SetupSecondaryButton onClick={goBack} className="shrink-0 whitespace-nowrap !min-h-10 !px-4">Indietro</SetupSecondaryButton> : null}
+              {safeStepIndex > 0 ? <SetupSecondaryButton onClick={goBack} className="shrink-0 whitespace-nowrap !min-h-10 !px-4">{t('guide.back')}</SetupSecondaryButton> : null}
               <SetupActionButton
                 onClick={() => {
                   if (currentStep.actionBehavior === 'continue') {
@@ -499,7 +499,7 @@ export function GuidedSetupOverlay({
         <>
           <SetupSecondaryButton onClick={onDismiss} className="guided-setup-skip">{skipLabel ?? t('guide.skip')}</SetupSecondaryButton>
           <div className="guided-setup-navigation flex min-w-0 gap-2">
-            {safeStepIndex > 0 ? <SetupSecondaryButton onClick={goBack} className="min-w-0 flex-1 sm:flex-none">Indietro</SetupSecondaryButton> : null}
+            {safeStepIndex > 0 ? <SetupSecondaryButton onClick={goBack} className="min-w-0 flex-1 sm:flex-none">{t('guide.back')}</SetupSecondaryButton> : null}
             <SetupActionButton onClick={goForward} trailingArrow={!isLastStep} fullOnMobile={false} className="min-w-0 flex-1 sm:flex-none">
               {isLastStep ? (completeLabel ?? t('guide.finish')) : t('guide.continue')}
             </SetupActionButton>

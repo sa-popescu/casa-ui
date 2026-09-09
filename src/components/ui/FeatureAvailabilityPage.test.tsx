@@ -23,7 +23,7 @@ describe('FeatureAvailabilityPage', () => {
     expect(screen.getByRole('heading', { name: 'Locale Tecnico', level: 1 })).toBeTruthy();
     expect(within(header).getByText('Pompe di calore e stato rete')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'App Library' }));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 });

@@ -10,6 +10,8 @@ export const settingsExtraTranslations = {
     'guide.skip': 'Salta guida',
     'guide.showMe': 'Mostrami',
     'guide.preparing': 'Preparazione del passaggio guidato',
+    'guide.back': 'Indietro',
+    'guide.stepShort': '{current} di {total}',
   },
   en: {
     'settings.guide.quick': 'Quick guide', 'settings.guide.noSteps': 'No steps configured.',
@@ -22,6 +24,8 @@ export const settingsExtraTranslations = {
     'guide.skip': 'Skip guide',
     'guide.showMe': 'Show me',
     'guide.preparing': 'Preparing the guided step',
+    'guide.back': 'Back',
+    'guide.stepShort': '{current} of {total}',
   },
   fr: {
     'settings.guide.quick': 'Guide rapide', 'settings.guide.noSteps': 'Aucune étape configurée.',
@@ -34,6 +38,8 @@ export const settingsExtraTranslations = {
     'guide.skip': 'Passer le guide',
     'guide.showMe': 'Montrer',
     'guide.preparing': 'Préparation de l’étape guidée',
+    'guide.back': 'Retour',
+    'guide.stepShort': '{current} sur {total}',
   },
   ro: {
     'settings.guide.quick': 'Ghid rapid',
@@ -81,5 +87,7 @@ export const settingsExtraTranslations = {
     'guide.skip': 'Sari peste ghid',
     'guide.showMe': 'Arată-mi',
     'guide.preparing': 'Se pregătește pasul ghidat',
+    'guide.back': 'Înapoi',
+    'guide.stepShort': '{current} din {total}',
   },
 } as const;

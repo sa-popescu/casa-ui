@@ -64,7 +64,7 @@ describe('GuidedSetupOverlay', () => {
     expect(screen.getByRole('heading', { name: 'Personalizza' })).toBeTruthy();
     expect(screen.getByText('Le modifiche vengono salvate automaticamente.')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Back' }));
     expect(screen.getByRole('heading', { name: 'Scopri la Home' })).toBeTruthy();
 
     fireEvent.click(screen.getByRole('button', { name: 'Continue' }));

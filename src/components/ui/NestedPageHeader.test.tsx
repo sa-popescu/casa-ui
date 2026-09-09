@@ -18,7 +18,7 @@ describe('NestedPageHeader', () => {
       </div>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Impostazioni' }));
     expect(onBack).toHaveBeenCalledTimes(1);
     expect(screen.getByRole('heading', { name: 'Entità' })).toBeTruthy();
     expect(screen.getByText('Consulta e filtra le entità')).toBeTruthy();

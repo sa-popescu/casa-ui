@@ -6,14 +6,51 @@
 // catches sentences that contain no accented characters.
 //
 // Usage: node scripts/find-untranslated-strings.mjs [--all]
-//   --all also lists files that are out of the shipped application scope
-//         (the dev-only grid playground).
+//   --all  also lists files that are out of the shipped application scope
+//          (the dev-only grid playground).
+//   --deep also matches against scripts/italian-lexicon.json, ~1500 words
+//          derived from the project's own it catalogs. Finds far more than the
+//          hand-written list, including whole families of canonical lookup
+//          labels that are Italian on purpose, so its findings need triage
+//          before it can gate. Default off until that triage is done.
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+// The hand-written list below only ever contained what its author thought of,
+// which is how 'Preferiti' and 'Indietro' both shipped. This lexicon is derived
+// from the project's own `it` catalog blocks by scripts/build-italian-lexicon.mjs
+// and covers about 1500 words, so it grows with the project instead of drifting.
+// Rebuild it whenever the Italian catalog changes.
+
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const includeEverything = process.argv.includes('--all');
+const useLexicon = process.argv.includes('--deep');
+
+const lexiconPath = path.join(projectRoot, 'scripts', 'italian-lexicon.json');
+const LEXICON = fs.existsSync(lexiconPath)
+  ? new Set(JSON.parse(fs.readFileSync(lexiconPath, 'utf8')))
+  : new Set();
+
+/**
+ * True when a literal contains a word only the Italian catalogs use.
+ *
+ * Restricted to literals that begin with a capital, which is what separates
+ * interface copy from data. Rendered copy is capitalised: 'Indietro',
+ * 'Preferiti', 'Spento'. The lowercase Italian in this codebase is almost
+ * always the other thing — a fragment matched against entity ids and states
+ * that Home Assistant itself produces in the user's language, such as
+ * `includes('movimento')` or an entity-id token like 'clima'. Those must stay
+ * Italian, so firing on them would train everyone to ignore this script.
+ */
+function usesItalianLexicon(value) {
+  if (!useLexicon) return false;
+  if (!/^[A-ZÀ-Þ]/.test(value.trim())) return false;
+  for (const word of value.toLowerCase().split(/[^a-zà-ÿ']+/)) {
+    if (word.length >= 4 && LEXICON.has(word)) return true;
+  }
+  return false;
+}
 
 const ITALIAN = new RegExp(
   '[\\u00e0\\u00e8\\u00e9\\u00ec\\u00f2\\u00f9\\u00c0\\u00c8\\u00c9\\u00cc\\u00d2\\u00d9]' +
@@ -67,11 +104,11 @@ function scanLine(filePath, line, lineNumber) {
     const body = literal.slice(1, -1);
     // Check Italian before the identifier shortcut: a single word such as
     // 'Preferiti' looks exactly like an identifier and was slipping through.
-    if (!ITALIAN.test(body) && isCodeIdentifier(body)) continue;
+    if (!ITALIAN.test(body) && !usesItalianLexicon(body) && isCodeIdentifier(body)) continue;
     // A template literal that only wraps an expression in units or markup is
     // not copy: `${minutes}m`, `${share}%`, a Tailwind class list.
     if (/^\$\{[^}]*\}[\s%°a-zA-Z]{0,4}$/.test(body)) continue;
-    if (!ITALIAN.test(body)) continue;
+    if (!ITALIAN.test(body) && !usesItalianLexicon(body)) continue;
     findings.push({ filePath, lineNumber, body });
   }
 }
