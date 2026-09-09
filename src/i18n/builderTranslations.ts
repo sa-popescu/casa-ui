@@ -1,5 +1,6 @@
 export const builderTranslations = {
   it: {
+    'builder.variant.fan.mini': 'Titolo, stato e accensione', 'builder.variant.fan.standard': 'Velocità a scatti', 'builder.variant.fan.expanded': 'Velocità e modalità del ventilatore',
     'builder.variant.unavailable': 'Non disponibile qui',
     'builder.variant.sensor.mini': 'Valore, unità e stato', 'builder.variant.sensor.standard': 'Valore, trend e grafico', 'builder.variant.sensor.expanded': 'Grafico e statistiche',
     'builder.variant.light.mini': 'Icona, titolo e stato', 'builder.variant.light.standard': 'Stato e controllo rapido', 'builder.variant.light.expanded': 'Controlli e dettagli completi',
@@ -63,6 +64,7 @@ export const builderTranslations = {
     'context.members.noRelated': 'Nessun dispositivo correlato.',
   },
   en: {
+    'builder.variant.fan.mini': 'Title, status and power', 'builder.variant.fan.standard': 'Stepped speed control', 'builder.variant.fan.expanded': 'Fan speed and modes',
     'builder.variant.unavailable': 'Unavailable here',
     'builder.variant.sensor.mini': 'Value, unit, and status', 'builder.variant.sensor.standard': 'Value, trend, and chart', 'builder.variant.sensor.expanded': 'Chart and statistics',
     'builder.variant.light.mini': 'Icon, title, and status', 'builder.variant.light.standard': 'Status and quick control', 'builder.variant.light.expanded': 'Full controls and details',
@@ -126,6 +128,7 @@ export const builderTranslations = {
     'context.members.noRelated': 'No related devices.',
   },
   fr: {
+    'builder.variant.fan.mini': 'Titre, état et alimentation', 'builder.variant.fan.standard': 'Vitesse par paliers', 'builder.variant.fan.expanded': 'Vitesse et modes du ventilateur',
     'builder.variant.unavailable': 'Indisponible ici',
     'builder.variant.sensor.mini': 'Valeur, unité et état', 'builder.variant.sensor.standard': 'Valeur, tendance et graphique', 'builder.variant.sensor.expanded': 'Graphique et statistiques',
     'builder.variant.light.mini': 'Icône, titre et état', 'builder.variant.light.standard': 'État et commande rapide', 'builder.variant.light.expanded': 'Commandes et détails complets',
@@ -189,6 +192,9 @@ export const builderTranslations = {
     'context.members.noRelated': 'Aucun appareil associé.',
   },
   ro: {
+    'builder.variant.fan.mini': 'Titlu, stare și pornire',
+    'builder.variant.fan.standard': 'Viteză în trepte',
+    'builder.variant.fan.expanded': 'Viteza și modurile ventilatorului',
     'builder.variant.unavailable': 'Indisponibil aici',
     'builder.variant.sensor.mini': 'Valoare, unitate și stare',
     'builder.variant.sensor.standard': 'Valoare, tendință și grafic',

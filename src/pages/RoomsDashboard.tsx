@@ -95,6 +95,7 @@ import type { DashboardSection, SceneKey, Widget, WidgetKind } from '../types/da
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
 import { useRoomsTranslations, type RoomsTranslator } from '../i18n/roomsTranslations';
+import { fanSpeedToPercentage, resolveFanSpeedCount } from '../utils/fanUtils';
 import { useI18n } from '../i18n/I18nProvider';
 
 const CUSTOM_ROOMS_STORAGE_KEY = 'ha.dashboard.rooms.customRooms.v1';
@@ -206,6 +207,7 @@ export type CustomRoomRecord = {
 export type RoomEntityBuckets = {
   lights: string[];
   climates: string[];
+  fans: string[];
   locks: string[];
   medias: string[];
   switches: string[];
@@ -853,7 +855,8 @@ function resolveWidgetKindFromEntityId(entityId: string): WidgetKind | null {
   if (domain === 'media_player') return 'media';
   if (domain === 'lock') return 'lock';
   if (domain === 'cover') return 'cover';
-  if (domain === 'switch' || domain === 'input_boolean' || domain === 'fan') return 'switch';
+  if (domain === 'fan') return 'fan';
+  if (domain === 'switch' || domain === 'input_boolean') return 'switch';
   if (domain === 'sensor' || domain === 'binary_sensor') return 'sensor';
   return null;
 }
@@ -888,9 +891,11 @@ function translateEntityStateValue(domain: string, value: string, rt: RoomsTrans
     if (normalized === 'on') return rt('stateOnMasculine');
     if (normalized === 'off') return rt('stateOffMasculine');
   }
+  // Masculine, to agree with the noun every locale uses for the domain:
+  // Ventilatore, Ventilateur, Ventilator.
   if (domain === 'fan') {
-    if (normalized === 'on') return rt('stateOnFeminine');
-    if (normalized === 'off') return rt('stateOffFeminine');
+    if (normalized === 'on') return rt('stateOnMasculine');
+    if (normalized === 'off') return rt('stateOffMasculine');
   }
   if (domain === 'media_player') {
     const mediaState = normalizeMediaPlayerStateKey(value);
@@ -979,13 +984,15 @@ function doesEntityMatchRoomSection(entityId: string, sectionId: string) {
     return domain === 'light';
   }
   if (sectionId === 'switches') {
-    return domain === 'switch' || domain === 'input_boolean' || domain === 'fan';
+    return domain === 'switch' || domain === 'input_boolean';
   }
   if (sectionId === 'lights_switches') {
-    return domain === 'light' || domain === 'switch' || domain === 'input_boolean' || domain === 'fan';
+    return domain === 'light' || domain === 'switch' || domain === 'input_boolean';
   }
+  // A fan is a comfort device, which is where Home Assistant's own area cards
+  // put it, so it belongs to the climate section rather than the switch one.
   if (sectionId === 'clima') {
-    return domain === 'climate';
+    return domain === 'climate' || domain === 'fan';
   }
   if (sectionId === 'media') {
     return domain === 'media_player';
@@ -1055,6 +1062,9 @@ function resolveRoomWidgetSpan(widget: Widget, breakpoint: GridEngineBreakpoint)
   }
   if (widget.kind === 'cover') {
     return resolveWidgetTypeLayoutSpan('cover', breakpoint, {});
+  }
+  if (widget.kind === 'fan') {
+    return resolveWidgetTypeLayoutSpan('fan', breakpoint, {});
   }
   return {
     w: Math.max(1, Math.round(widget.layout.w)),
@@ -1322,6 +1332,7 @@ function createEmptyBuckets(): RoomEntityBuckets {
   return {
     lights: [],
     climates: [],
+    fans: [],
     locks: [],
     medias: [],
     switches: [],
@@ -1343,6 +1354,10 @@ function bucketEntityId(entityId: string, buckets: RoomEntityBuckets) {
     buckets.climates.push(entityId);
     return;
   }
+  if (domain === 'fan') {
+    buckets.fans.push(entityId);
+    return;
+  }
   if (domain === 'lock') {
     buckets.locks.push(entityId);
     return;
@@ -1351,7 +1366,7 @@ function bucketEntityId(entityId: string, buckets: RoomEntityBuckets) {
     buckets.medias.push(entityId);
     return;
   }
-  if (domain === 'switch' || domain === 'input_boolean' || domain === 'fan') {
+  if (domain === 'switch' || domain === 'input_boolean') {
     buckets.switches.push(entityId);
     return;
   }
@@ -1381,6 +1396,7 @@ function filterRoomEntityBuckets(
   return {
     lights: buckets.lights.filter(predicate),
     climates: buckets.climates.filter(predicate),
+    fans: buckets.fans.filter(predicate),
     locks: buckets.locks.filter(predicate),
     medias: buckets.medias.filter(predicate),
     switches: buckets.switches.filter(predicate),
@@ -1403,7 +1419,7 @@ function getRoomSectionEntityIds(sectionId: string, buckets: RoomEntityBuckets) 
     return [...buckets.lights, ...buckets.switches];
   }
   if (sectionId === 'clima') {
-    return buckets.climates;
+    return [...buckets.climates, ...buckets.fans];
   }
   if (sectionId === 'media') {
     return buckets.medias;
@@ -3095,6 +3111,7 @@ export function RoomsDashboard({
     const liveCandidates = [
       ...visibleActiveBuckets.lights,
       ...visibleActiveBuckets.switches,
+      ...visibleActiveBuckets.fans,
       ...visibleActiveBuckets.medias,
     ]
       .slice(0, 4)
@@ -3104,6 +3121,8 @@ export function RoomsDashboard({
         const icon =
           domain === 'media_player' ? (
             <Speaker size={18} />
+          ) : domain === 'fan' ? (
+            <Fan size={18} />
           ) : domain === 'switch' || domain === 'input_boolean' ? (
             <Tv size={18} />
           ) : (
@@ -3128,6 +3147,7 @@ export function RoomsDashboard({
     return [];
   }, [
     haStates,
+    visibleActiveBuckets.fans,
     visibleActiveBuckets.lights,
     visibleActiveBuckets.medias,
     visibleActiveBuckets.switches,
@@ -3739,6 +3759,18 @@ export function RoomsDashboard({
         : [];
     const resolvedLightWidgets = lightWidgets.map(applyOptimisticRoomWidgetState);
     const resolvedSwitchWidgets = switchWidgets.map(applyOptimisticRoomWidgetState);
+    const fanWidgets =
+      visibleActiveBuckets.fans.length > 0
+        ? visibleActiveBuckets.fans.map((entityId) =>
+            buildRoomWidget(entityId, 'fan', haStates[entityId], {
+              i: entityId,
+              x: 0,
+              y: 0,
+              w: 2,
+              h: 3,
+            }),
+          )
+        : [];
     const sensorWidgets =
       visibleActiveBuckets.sensors.length > 0
         ? buildWidgetsForEntities(visibleActiveBuckets.sensors, { i: 'sensors', x: 0, y: 0, w: 2, h: 2 })
@@ -3755,6 +3787,7 @@ export function RoomsDashboard({
         : [];
     if (resolvedLightWidgets.length > 0) clusters.push({ id: 'lights', label: rt('lights'), widgets: resolvedLightWidgets });
     if (resolvedSwitchWidgets.length > 0) clusters.push({ id: 'switches', label: rt('switches'), widgets: resolvedSwitchWidgets });
+    if (fanWidgets.length > 0) clusters.push({ id: 'fans', label: rt('fans'), widgets: fanWidgets });
     if (sensorWidgets.length > 0) clusters.push({ id: 'sensors', label: rt('sensors'), widgets: sensorWidgets });
     if (securityWidgets.length > 0) clusters.push({ id: 'security', label: rt('security'), widgets: securityWidgets });
     return clusters;
@@ -3763,6 +3796,7 @@ export function RoomsDashboard({
     buildWidgetsForEntities,
     haStates,
     visibleActiveBuckets.cameras,
+    visibleActiveBuckets.fans,
     visibleActiveBuckets.lights,
     visibleActiveBuckets.locks,
     visibleActiveBuckets.sensors,
@@ -4364,7 +4398,11 @@ export function RoomsDashboard({
           void onCallService?.('media_player', 'media_play_pause', { entity_id: widget.entityId });
           return;
         }
-        if (['light', 'switch', 'input_boolean', 'fan'].includes(domain)) {
+        // A fan is deliberately not in this list, for the same reason a
+        // climate device is not: its card carries its own toggle, speed and
+        // preset controls, so a tap on the surface must not also flip the whole
+        // device on or off underneath the control the user was reaching for.
+        if (['light', 'switch', 'input_boolean'].includes(domain)) {
           const nextIsOn = !widget.isOn;
           const nextBrightnessPct =
             domain === 'light' && nextIsOn
@@ -4432,6 +4470,31 @@ export function RoomsDashboard({
         void onCallService?.('climate', 'set_fan_mode', {
           entity_id: nextWidget.entityId,
           fan_mode: mode,
+        });
+      }}
+      onFanToggle={(nextWidget) => {
+        // No optimistic write: the card keeps showing the state the fan
+        // reported until the fan reports a new one.
+        void onCallService?.('fan', nextWidget.isOn ? 'turn_off' : 'turn_on', {
+          entity_id: nextWidget.entityId,
+        });
+      }}
+      onFanSpeedChange={(nextWidget, speed) => {
+        const speedCount = resolveFanSpeedCount(haStates[nextWidget.entityId]?.rawAttributes);
+        if (speedCount === undefined) {
+          return;
+        }
+        void onCallService?.('fan', 'set_percentage', {
+          entity_id: nextWidget.entityId,
+          // The percentage Home Assistant itself would report for this detent,
+          // so the fan lands on the speed the user picked and not the next one.
+          percentage: fanSpeedToPercentage(speed, speedCount),
+        });
+      }}
+      onFanPresetModeChange={(nextWidget, presetMode) => {
+        void onCallService?.('fan', 'set_preset_mode', {
+          entity_id: nextWidget.entityId,
+          preset_mode: presetMode,
         });
       }}
       onMediaToggle={(nextWidget) => {
@@ -4859,6 +4922,7 @@ export function RoomsDashboard({
   };
 
   const lightsCluster = roomWidgetClusters.find((cluster) => cluster.id === 'lights');
+  const fansCluster = roomWidgetClusters.find((cluster) => cluster.id === 'fans');
   const switchesCluster = roomWidgetClusters.find((cluster) => cluster.id === 'switches');
   const sensorsCluster = roomWidgetClusters.find((cluster) => cluster.id === 'sensors');
   const securityCluster = roomWidgetClusters.find((cluster) => cluster.id === 'security');
@@ -5345,7 +5409,7 @@ export function RoomsDashboard({
     }
 
     const emptySections = [
-      !climateControlModel
+      !climateControlModel && !fansCluster
         ? renderEmptyRoomArea(
             'clima-empty',
             rt('noClimate'),
@@ -5738,6 +5802,8 @@ export function RoomsDashboard({
       return;
     }
     if (entity.domain === 'switch' || entity.domain === 'input_boolean' || entity.domain === 'fan') {
+      // fan.turn_on and fan.turn_off take the same shape as the switch call,
+      // so the branch is shared; entity.domain is what is actually sent.
       const nextIsOn = !isOn;
       markQuickEntityTogglePending(entity.entityId, nextIsOn);
       void onCallService(entity.domain, nextIsOn ? 'turn_on' : 'turn_off', { entity_id: entity.entityId }).then((success) => {
@@ -6894,7 +6960,7 @@ export function RoomsDashboard({
 
   const mobileVisibleGridAreas = React.useMemo(() => {
     const areas: string[] = [];
-    if (climateControlModel) {
+    if (climateControlModel || fansCluster) {
       areas.push('clima');
     }
     if (lightsCluster || switchesCluster) {
@@ -6912,6 +6978,7 @@ export function RoomsDashboard({
     return areas;
   }, [
     climateControlModel,
+    fansCluster,
     lightsCluster,
     mediaRoomWidget,
     mediaRoomWidgets.length,
@@ -7511,7 +7578,14 @@ export function RoomsDashboard({
             </div>
           </header>
 
-          {climateControlModel ? (
+          {/*
+            The comfort area. A fan is a climate device, so it rides here with
+            the thermostats instead of in the switch grid, and the area is
+            rendered whenever either one exists.
+          */}
+          {climateControlModel || fansCluster ? (
+            <div className="flex min-w-0 flex-col gap-4 xl:gap-5" style={{ gridArea: 'clima' }}>
+            {climateControlModel ? (
             <section
               className={cn(
                 'relative min-h-0 min-w-0 max-w-full p-0',
@@ -7519,7 +7593,6 @@ export function RoomsDashboard({
                   ? 'overflow-visible'
                   : 'overflow-visible lg:min-h-[min(540px,calc(100dvh-13rem))] xl:min-h-[min(600px,calc(100dvh-12rem))]',
               )}
-              style={{ gridArea: 'clima' }}
             >
               {renderFloatingSectionEditButton({
                 kind: 'widgets',
@@ -7675,6 +7748,14 @@ export function RoomsDashboard({
                 </div>
               )}
             </section>
+            ) : null}
+            {renderWidgetCluster(fansCluster, {
+              sectionId: 'fans',
+              label: rt('fans'),
+              allEntityIds: visibleActiveBuckets.fans,
+              suppressMobileEmpty: true,
+            })}
+            </div>
           ) : (
             renderEmptyRoomArea(
               'clima',

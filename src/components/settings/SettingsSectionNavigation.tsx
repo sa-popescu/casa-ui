@@ -1,6 +1,7 @@
 import {
   ChevronRight,
   Link2,
+  PanelLeftClose,
   RotateCcw,
   Users,
   type LucideIcon,
@@ -14,6 +15,7 @@ import type {
 const SECTION_ICONS: Record<SettingsManagementSectionIconKey, LucideIcon> = {
   members: Users,
   ha: Link2,
+  panel: PanelLeftClose,
   config: RotateCcw,
 };
 

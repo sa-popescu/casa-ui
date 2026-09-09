@@ -21,6 +21,7 @@ import { VacuumControls, type VacuumRelatedEntityActionRequest } from './VacuumC
 import type { VacuumDeviceInfo, VacuumMappedArea, VacuumRelatedEntityInfo } from '../widgets/vacuumDeviceModel';
 import { LockControls } from './LockControls';
 import { CoverControls } from './CoverControls';
+import { FanControls, type FanControlsDescriptor } from './FanControls';
 import { SwitchControls } from './SwitchControls';
 import { CONTEXT_PANEL_LAYOUT } from './layoutClasses';
 import { ContextPanelHeader } from './ContextPanelHeader';
@@ -268,6 +269,7 @@ interface ContextSidebarProps {
     supportsStopTilt?: boolean;
     rawAttributes?: Record<string, unknown>;
   };
+  fan: FanControlsDescriptor;
   weatherConfig?: {
     unit?: 'C' | 'F';
     forecastType?: 'daily' | 'hourly' | 'twice_daily';
@@ -348,6 +350,11 @@ interface ContextSidebarProps {
     closeCoverTilt?: () => void;
     stopCoverTilt?: () => void;
     setCoverTiltPosition?: (position: number) => void;
+    toggleFan: () => void;
+    setFanSpeed?: (speed: number) => void;
+    setFanPresetMode?: (presetMode: string) => void;
+    setFanDirection?: (direction: 'forward' | 'reverse') => void;
+    setFanOscillating?: (oscillating: boolean) => void;
     moveCameraPtz?: (direction: CameraPtzDirection) => void;
     stopCameraPtz?: () => void;
     runCameraRelatedEntityAction?: (
@@ -433,6 +440,7 @@ export function ContextSidebar({
   alarm,
   lock,
   cover,
+  fan,
   weatherConfig,
   onToggleMicroWidget,
   onSetMicroSliderValue,
@@ -729,6 +737,17 @@ export function ContextSidebar({
           onLock={actions.lockDoor}
           onUnlock={actions.unlockDoor}
           onOpen={actions.openDoor}
+        />
+      ) : null}
+
+      {activeDevice?.type === 'fan' ? (
+        <FanControls
+          fan={{ ...fan, name: activeDevice.name }}
+          onToggle={actions.toggleFan}
+          onSetSpeed={actions.setFanSpeed}
+          onSetPresetMode={actions.setFanPresetMode}
+          onSetDirection={actions.setFanDirection}
+          onToggleOscillation={actions.setFanOscillating}
         />
       ) : null}
 

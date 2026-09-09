@@ -30,6 +30,14 @@ import { ClimateDisplayVariantSkeleton } from '../settings/ClimateDisplayVariant
 import { AlarmDisplayVariantSkeleton } from '../settings/AlarmDisplayVariantSkeleton';
 import { LockDisplayVariantSkeleton } from '../settings/LockDisplayVariantSkeleton';
 import { CoverDisplayVariantSkeleton } from '../settings/CoverDisplayVariantSkeleton';
+import { FanDisplayVariantSkeleton } from '../settings/FanDisplayVariantSkeleton';
+import type { FanControlsDescriptor } from '../settings/FanControls';
+import {
+  fanSupportsPresetMode,
+  fanSupportsSetSpeed,
+  resolveFanSpeedCount,
+  resolveFanSupportedFeatures,
+} from '../../utils/fanUtils';
 import { MediaDisplayVariantSkeleton } from '../settings/MediaDisplayVariantSkeleton';
 import { CameraDisplayVariantSkeleton } from '../settings/CameraDisplayVariantSkeleton';
 import { VacuumDisplayVariantSkeleton } from '../settings/VacuumDisplayVariantSkeleton';
@@ -49,6 +57,7 @@ import {
   CAMERA_CARD_CAPABILITY,
   CLIMATE_CARD_CAPABILITY,
   COVER_CARD_CAPABILITY,
+  FAN_CARD_CAPABILITY,
   getCardCapability,
   LIGHT_CARD_CAPABILITY,
   LOCK_CARD_CAPABILITY,
@@ -195,6 +204,11 @@ type ContextSidebarActions = {
   closeCoverTilt: () => void;
   stopCoverTilt: () => void;
   setCoverTiltPosition: (position: number) => void;
+  toggleFan: () => void;
+  setFanSpeed: (speed: number) => void;
+  setFanPresetMode: (presetMode: string) => void;
+  setFanDirection: (direction: 'forward' | 'reverse') => void;
+  setFanOscillating: (oscillating: boolean) => void;
   moveCameraPtz: (direction: CameraPtzDirection) => void;
   stopCameraPtz: () => void;
   runCameraRelatedEntityAction?: (
@@ -571,6 +585,7 @@ type RightSidebarManagerProps = {
     supportsStopTilt?: boolean;
     rawAttributes?: Record<string, unknown>;
   };
+  fan: FanControlsDescriptor;
   vacuumAreas?: VacuumMappedArea[];
   actions: ContextSidebarActions;
   onAuthorizeAlarmDeviceAuth?: (label: string) => Promise<boolean>;
@@ -895,6 +910,7 @@ export function RightSidebarManager({
   vacuum,
   lock,
   cover,
+  fan,
   vacuumAreas = [],
   actions,
   onAuthorizeAlarmDeviceAuth,
@@ -1173,6 +1189,7 @@ export function RightSidebarManager({
       alarm={alarm}
       lock={lock}
       cover={cover}
+      fan={fan}
       weatherConfig={
         weatherConfig
           ? {
@@ -1290,6 +1307,7 @@ export function RightSidebarManager({
           alarm={alarm}
           lock={lock}
           cover={cover}
+          fan={fan}
           weatherConfig={
             weatherConfig
               ? {
@@ -1764,6 +1782,41 @@ export function RightSidebarManager({
           };
         })
       : [];
+  const fanDisplayVariantOptions =
+    selectedWidget?.kind === 'fan'
+      ? FAN_CARD_CAPABILITY.variants.map((option) => {
+          const target = FAN_CARD_CAPABILITY.resolveVariantTarget(option.id, {
+            cols: layoutEditorCols,
+            breakpoint: activeGridBreakpoint,
+            isInsideStack: Boolean(selectedWidget.parentSectionId),
+          });
+          const targetW = clampGridSpan(target.w, layoutEditorCols);
+          const targetH = clampGridSpan(target.h, GRID_LAYOUT_PREVIEW_MAX_ROWS);
+          const resolvedTargetVariant = resolveWidgetDisplayVariant({
+            kind: 'fan',
+            breakpoint: activeGridBreakpoint,
+            layout: { w: targetW, h: targetH },
+            parentSectionId: selectedWidget.parentSectionId,
+          });
+          return {
+            ...option,
+            targetW,
+            targetH,
+            isActive: selectedWidgetLayoutVariant === option.id,
+            isAvailable:
+              resolveCardLayoutVariant(FAN_CARD_CAPABILITY, resolvedTargetVariant) === option.id,
+          };
+        })
+      : [];
+  // The preview draws the detents the entity actually has, so a three-speed fan
+  // is not previewed with six and a fan without SET_SPEED gets no speed rail.
+  const selectedFanSpeedCount =
+    selectedWidget?.kind === 'fan' ? resolveFanSpeedCount(fan.entity?.rawAttributes) : undefined;
+  const selectedFanSupportedFeatures =
+    selectedWidget?.kind === 'fan' ? resolveFanSupportedFeatures(fan.entity) : undefined;
+  const selectedFanSupportsSpeed = fanSupportsSetSpeed(selectedFanSupportedFeatures);
+  const selectedFanSupportsPresets = fanSupportsPresetMode(selectedFanSupportedFeatures);
+
   const selectedCoverHasTilt =
     selectedWidget?.kind === 'cover' &&
     (cover.supportsSetTiltPosition === true ||
@@ -1869,6 +1922,8 @@ export function RightSidebarManager({
             ? alarmDisplayVariantOptions
             : selectedWidget?.kind === 'lock'
               ? lockDisplayVariantOptions
+              : selectedWidget?.kind === 'fan'
+                ? fanDisplayVariantOptions
               : selectedWidget?.kind === 'cover'
                 ? coverDisplayVariantOptions
                 : selectedWidget?.kind === 'media'
@@ -3412,7 +3467,7 @@ export function RightSidebarManager({
                     La dimensione decide automaticamente quali elementi mostrare.
                   </p>
                 </div>
-                {(selectedWidget.kind === 'sensor' || selectedWidget.kind === 'light' || selectedWidget.kind === 'switch' || selectedWidget.kind === 'climate' || selectedWidget.kind === 'alarm' || selectedWidget.kind === 'lock' || selectedWidget.kind === 'cover' || selectedWidget.kind === 'media' || selectedWidget.kind === 'camera' || selectedWidget.kind === 'vacuum') && selectedDisplayVariantOptions.length > 0 ? (
+                {(selectedWidget.kind === 'sensor' || selectedWidget.kind === 'light' || selectedWidget.kind === 'switch' || selectedWidget.kind === 'climate' || selectedWidget.kind === 'alarm' || selectedWidget.kind === 'lock' || selectedWidget.kind === 'cover' || selectedWidget.kind === 'fan' || selectedWidget.kind === 'media' || selectedWidget.kind === 'camera' || selectedWidget.kind === 'vacuum') && selectedDisplayVariantOptions.length > 0 ? (
                   <div className="grid grid-cols-2 gap-2">
                     {selectedDisplayVariantOptions.map((option) => (
                       <button
@@ -3423,7 +3478,7 @@ export function RightSidebarManager({
                           : applyWidgetTypeLayoutSelection(option.targetW, option.targetH)}
                         disabled={!option.isAvailable}
                         className={`min-w-0 rounded-2xl border p-2 text-left transition-all active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-45 ${
-                          (selectedWidget.kind === 'climate' || selectedWidget.kind === 'alarm' || selectedWidget.kind === 'lock' || selectedWidget.kind === 'cover' || selectedWidget.kind === 'media' || selectedWidget.kind === 'camera' || selectedWidget.kind === 'vacuum') && option.id === 'expanded' ? 'col-span-2' : ''
+                          (selectedWidget.kind === 'climate' || selectedWidget.kind === 'alarm' || selectedWidget.kind === 'lock' || selectedWidget.kind === 'cover' || selectedWidget.kind === 'fan' || selectedWidget.kind === 'media' || selectedWidget.kind === 'camera' || selectedWidget.kind === 'vacuum') && option.id === 'expanded' ? 'col-span-2' : ''
                         } ${
                           option.isActive
                             ? 'border-[color:rgb(var(--ui-accent-rgb)/0.58)] bg-[color:rgb(var(--ui-accent-rgb)/0.12)] shadow-[0_12px_26px_rgba(0,0,0,0.18)]'
@@ -3471,6 +3526,14 @@ export function RightSidebarManager({
                             supportsPosition={selectedCoverSupportsPosition}
                             position={cover.position}
                             tiltPosition={cover.tiltPosition}
+                          />
+                        ) : selectedWidgetSkeletonKind === 'fan' ? (
+                          <FanDisplayVariantSkeleton
+                            variant={option.previewVariant}
+                            active={option.isActive}
+                            disabled={!option.isAvailable}
+                            speedCount={selectedFanSupportsSpeed ? selectedFanSpeedCount ?? 3 : 0}
+                            showPresets={selectedFanSupportsPresets}
                           />
                         ) : selectedWidgetSkeletonKind === 'media' ? (
                           <MediaDisplayVariantSkeleton

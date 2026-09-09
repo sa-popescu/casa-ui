@@ -9,6 +9,7 @@ import { AlarmCard } from './AlarmCard';
 import { VacuumCard } from './VacuumCard';
 import { LockCard } from './LockCard';
 import { CoverCard } from './CoverCard';
+import { FanCard } from './FanCard';
 import { MembersCard } from './MembersCard';
 import { GreetingCard } from './GreetingCard';
 import { GreetingWeatherCard } from './GreetingWeatherCard';
@@ -77,6 +78,9 @@ type WidgetCardRendererProps = {
   onCoverOpen?: (widget: Widget) => void;
   onCoverStop?: (widget: Widget) => void;
   onCoverClose?: (widget: Widget) => void;
+  onFanToggle?: (widget: Widget) => void;
+  onFanSpeedChange?: (widget: Widget, speed: number) => void;
+  onFanPresetModeChange?: (widget: Widget, presetMode: string) => void;
   onMembersOpenPanel?: (widget: Widget) => void;
   liveEntity?: MockEntityState;
   gridBreakpoint?: GridEngineBreakpoint;
@@ -128,6 +132,9 @@ function WidgetCardRendererComponent({
   onCoverOpen,
   onCoverStop,
   onCoverClose,
+  onFanToggle,
+  onFanSpeedChange,
+  onFanPresetModeChange,
   onMembersOpenPanel,
   liveEntity,
   gridBreakpoint,
@@ -313,6 +320,27 @@ function WidgetCardRendererComponent({
     );
   }
 
+  if (widget.kind === 'fan') {
+    return (
+      <FanCard
+        widget={widget}
+        isSelected={isSelected}
+        isEditMode={isEditMode}
+        onClick={onClick}
+        liveEntity={liveEntity}
+        isConnectionDown={isConnectionDown}
+        gridBreakpoint={gridBreakpoint}
+        displayVariant={displayVariant}
+        onDisplayMetricsChange={onDisplayMetricsChange}
+        onToggle={controlsEnabled && onFanToggle ? () => onFanToggle(widget) : undefined}
+        onSpeedChange={controlsEnabled && onFanSpeedChange ? (speed) => onFanSpeedChange(widget, speed) : undefined}
+        onPresetModeChange={
+          controlsEnabled && onFanPresetModeChange ? (mode) => onFanPresetModeChange(widget, mode) : undefined
+        }
+      />
+    );
+  }
+
   if (widget.kind === 'members') {
     return (
       <MembersCard
@@ -426,6 +454,15 @@ function areWidgetCardRendererPropsEqual(prevProps: WidgetCardRendererProps, nex
     return false;
   }
   if (prevProps.onCoverClose !== nextProps.onCoverClose) {
+    return false;
+  }
+  if (prevProps.onFanToggle !== nextProps.onFanToggle) {
+    return false;
+  }
+  if (prevProps.onFanSpeedChange !== nextProps.onFanSpeedChange) {
+    return false;
+  }
+  if (prevProps.onFanPresetModeChange !== nextProps.onFanPresetModeChange) {
     return false;
   }
   if (!areWidgetEntitiesEqual(prevProps.liveEntity, nextProps.liveEntity)) {

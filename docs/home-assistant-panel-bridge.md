@@ -18,6 +18,7 @@ const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "config/auth/list", "get_services",
   "weather/get_forecasts", "call_service", "history/history_during_period",
   "logbook/get_events", "frontend/get_system_data", "frontend/set_system_data",
+  "frontend/get_user_data", "frontend/set_user_data",
   "config/entity_registry/list",
   "config/entity_registry/list_for_display", "config/entity_registry/update",
   "config/device_registry/list", "config/device_registry/list_for_display",
@@ -35,6 +36,9 @@ const SHARED_HOUSE_KEY = "premium-home.shared-house.v1";
 const DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1";
 const DASHBOARD_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1";
 const APP_CONFIGURATIONS_KEY = "casaui.app-configurations.v1";
+const FRONTEND_CORE_USER_DATA_KEY = "core";
+const PANEL_URL_PATH = /^[a-z0-9_-]{1,64}$/i;
+const CORE_FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const isValidService = (domain, service, data) =>
   typeof domain === "string" && HA_NAME.test(domain) &&
@@ -82,6 +86,22 @@ const isValidAppConfigurations = (value) =>
   typeof value.updatedAt === "string" && Number.isFinite(Date.parse(value.updatedAt)) &&
   typeof value.updatedByUserId === "string" &&
   isRecord(value.apps);
+const isValidCoreUserData = (value) => {
+  if (!isRecord(value)) return false;
+  const fields = Object.keys(value);
+  if (fields.length > 32) return false;
+  if (!fields.every((field) => CORE_FIELD_NAME.test(field))) return false;
+  if ("default_panel" in value) {
+    const panel = value.default_panel;
+    const clears = panel === null || panel === undefined;
+    if (!clears && !(typeof panel === "string" && PANEL_URL_PATH.test(panel))) return false;
+  }
+  try {
+    return JSON.stringify(value).length <= 8192;
+  } catch {
+    return false;
+  }
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type === "frontend/get_system_data") {
@@ -98,6 +118,12 @@ const isValidWsMessage = (message) => {
     if (message.key === DASHBOARD_RESET_MARKER_KEY) return isValidDashboardResetMarker(message.value);
     if (message.key === APP_CONFIGURATIONS_KEY) return isValidAppConfigurations(message.value);
     return false;
+  }
+  if (message.type === "frontend/get_user_data") {
+    return message.key === FRONTEND_CORE_USER_DATA_KEY;
+  }
+  if (message.type === "frontend/set_user_data") {
+    return message.key === FRONTEND_CORE_USER_DATA_KEY && isValidCoreUserData(message.value);
   }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});

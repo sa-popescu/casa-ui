@@ -25,6 +25,7 @@ import { comingSoonAppTranslations } from './comingSoonAppTranslations';
 
 export const homeTranslations = {
   it: {
+    'home.catalog.widget.fan': 'Ventilatore', 'home.catalog.description.fan': 'Velocità, modalità e direzione',
     ...homeGuideTranslations.it,
     ...contextPanelTranslations.it,
     ...routeTranslations.it,
@@ -110,6 +111,7 @@ export const homeTranslations = {
     'home.section.favorites': 'Preferiti',
   },
   en: {
+    'home.catalog.widget.fan': 'Fan', 'home.catalog.description.fan': 'Speed, modes and direction',
     ...homeGuideTranslations.en,
     ...contextPanelTranslations.en,
     ...routeTranslations.en,
@@ -151,6 +153,7 @@ export const homeTranslations = {
     'home.section.favorites': 'Favourites',
   },
   fr: {
+    'home.catalog.widget.fan': 'Ventilateur', 'home.catalog.description.fan': 'Vitesse, modes et sens de rotation',
     ...homeGuideTranslations.fr,
     ...contextPanelTranslations.fr,
     ...routeTranslations.fr,
@@ -192,6 +195,8 @@ export const homeTranslations = {
     'home.section.favorites': 'Favoris',
   },
   ro: {
+    'home.catalog.widget.fan': 'Ventilator',
+    'home.catalog.description.fan': 'Viteză, moduri și sens de rotație',
     ...homeGuideTranslations.ro,
     ...contextPanelTranslations.ro,
     ...routeTranslations.ro,

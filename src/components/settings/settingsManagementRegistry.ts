@@ -1,7 +1,8 @@
-export type SettingsManagementSectionId = 'members' | 'ha' | 'config';
+export type SettingsManagementSectionId = 'members' | 'ha' | 'panel' | 'config';
 export type SettingsManagementSectionIconKey =
   | 'members'
   | 'ha'
+  | 'panel'
   | 'config';
 
 export type SettingsManagementSectionDefinition = {
@@ -24,6 +25,12 @@ export const SETTINGS_MANAGEMENT_SECTIONS:
       label: 'Home Assistant',
       hint: 'Connessione live', // i18n-audit-ignore: registry fallback localized by the settings shell.
       icon: 'ha',
+    },
+    {
+      id: 'panel',
+      label: 'Pannello e barra laterale',
+      hint: 'Come Casa UI si inserisce in Home Assistant', // i18n-audit-ignore: registry fallback localized by the settings shell.
+      icon: 'panel',
     },
     {
       id: 'config',

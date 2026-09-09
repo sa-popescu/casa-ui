@@ -25,6 +25,9 @@ const SettingsDataBackupSection = React.lazy(
 const SettingsHouseAccessSection = React.lazy(
   () => import('./SettingsHouseAccessSection'),
 );
+const SettingsPanelShellSection = React.lazy(
+  () => import('./SettingsPanelShellSection'),
+);
 
 export type SettingsManagementPanelProps = {
   isOpen: boolean;
@@ -56,6 +59,10 @@ export type SettingsManagementPanelProps = {
   onRestoreBackup: (file: File) => Promise<void>;
   onResetAll: (reportProgress?: DashboardResetProgressReporter) => Promise<void>;
   onOpenLayoutVersions?: () => void;
+  onCallHaApi?: <TResponse = unknown>(
+    message: Record<string, unknown>,
+    options?: { reportError?: boolean; throwOnError?: boolean },
+  ) => Promise<TResponse | null>;
 };
 
 const SETTINGS_BREAKPOINT_PX = 768;
@@ -98,12 +105,27 @@ export function SettingsManagementPanel({
   onRestoreBackup,
   onResetAll,
   onOpenLayoutVersions,
+  onCallHaApi,
 }: SettingsManagementPanelProps) {
   const { t } = useI18n();
   const localizedSections = SETTINGS_MANAGEMENT_SECTIONS.map((section) => ({
     ...section,
-    label: section.id === 'members' ? t('settings.management.homeAccess') : section.id === 'ha' ? 'Home Assistant' : t('settings.data.title'),
-    hint: section.id === 'members' ? t('settings.management.homeAccessHint') : section.id === 'ha' ? t('settings.management.haHint') : t('settings.management.dataHint'),
+    label:
+      section.id === 'members'
+        ? t('settings.management.homeAccess')
+        : section.id === 'ha'
+          ? 'Home Assistant'
+          : section.id === 'panel'
+            ? t('settings.panel.title')
+            : t('settings.data.title'),
+    hint:
+      section.id === 'members'
+        ? t('settings.management.homeAccessHint')
+        : section.id === 'ha'
+          ? t('settings.management.haHint')
+          : section.id === 'panel'
+            ? t('settings.panel.subtitle')
+            : t('settings.management.dataHint'),
   }));
   const resolvedInitialSection =
     resolveSettingsManagementSection(initialSection);
@@ -266,6 +288,25 @@ export function SettingsManagementPanel({
             onDisconnect={onDisconnect}
             onStartOAuth={onStartOAuth}
             isOAuthBusy={isOAuthBusy}
+          />
+        </React.Suspense>
+      ) : null}
+
+      {activeSection === 'panel' ? (
+        <React.Suspense
+          fallback={
+            <DeferredGlassLoader
+              label={t('settings.panel.title')}
+              description={t('settings.panel.subtitle')}
+            />
+          }
+        >
+          <SettingsPanelShellSection
+            isBridgeAvailable={Boolean(haManagedByParent) && Boolean(onCallHaApi)}
+            callHaApi={
+              onCallHaApi ??
+              (() => Promise.reject(new Error('bridge_unavailable')))
+            }
           />
         </React.Suspense>
       ) : null}

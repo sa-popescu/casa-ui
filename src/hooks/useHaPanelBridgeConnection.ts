@@ -20,6 +20,10 @@ import {
   HA_APP_CONFIGURATIONS_KEY,
   parseSharedAppConfigurationsDocument,
 } from '../services/haAppConfigurationsRepository';
+import {
+  HA_FRONTEND_CORE_USER_DATA_KEY,
+  isHaFrontendCoreUserData,
+} from '../services/haShellPreferences';
 
 type HaPanelPayloadBase = {
   type: string;
@@ -137,6 +141,10 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'config/floor_registry/delete',
   'frontend/get_system_data',
   'frontend/set_system_data',
+  // Per-user frontend preferences. Both are locked to the `core` key below,
+  // which is the object Home Assistant keeps `default_panel` in.
+  'frontend/get_user_data',
+  'frontend/set_user_data',
 ]);
 
 export function resolvePanelBridgeHeartbeatStatus(elapsedMs: number): 'connected' | 'reconnecting' | 'offline' {
@@ -205,6 +213,18 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
       return parseSharedAppConfigurationsDocument(message.value) !== null;
     }
     return false;
+  }
+  if (message.type === 'frontend/get_user_data') {
+    return message.key === HA_FRONTEND_CORE_USER_DATA_KEY;
+  }
+  if (message.type === 'frontend/set_user_data') {
+    // Only the `core` object, only in a shape that keeps `default_panel` to a
+    // panel url_path. Every other user-data key — `theme`, `sidebar`,
+    // `language` — stays unreachable from this app.
+    return (
+      message.key === HA_FRONTEND_CORE_USER_DATA_KEY &&
+      isHaFrontendCoreUserData(message.value)
+    );
   }
   return true;
 }

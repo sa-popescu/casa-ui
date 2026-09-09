@@ -22,6 +22,7 @@ import {
   LockKeyhole,
   MapPin,
   Network,
+  PanelLeftClose,
   Power,
   RefreshCw,
   Router,
@@ -1151,7 +1152,9 @@ export default function SettingsDashboard({
   const settingsPath =
     navigationRoute?.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/settings';
   const navigateTo = (path: string) => onNavigate?.(path);
-  const openConfiguration = (path: '/settings/access' | '/settings/connections' | '/settings/data') => {
+  const openConfiguration = (
+    path: '/settings/access' | '/settings/connections' | '/settings/panel' | '/settings/data',
+  ) => {
     navigateTo(path);
   };
   const hasSystemTelemetry = [cpuValue, ramPercent, tempValue, diskPercent].some(
@@ -1375,6 +1378,15 @@ export default function SettingsDashboard({
                 statusLabel={statusLabel(haStatus, t)}
               />
             </SettingsHubCard>
+
+            <SettingsHubCard
+              icon={PanelLeftClose}
+              title={t('settings.panel.title')}
+              subtitle={t('settings.panel.subtitle')}
+              className="sm:col-span-1 xl:col-span-3"
+              accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(139,92,246,0.15),transparent_58%)]"
+              onClick={() => openConfiguration('/settings/panel')}
+            />
 
             {security.can('manage_security_config') ? (
               <SettingsHubCard

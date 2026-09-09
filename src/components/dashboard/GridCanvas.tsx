@@ -3,6 +3,7 @@ import { Responsive, type ResponsiveLayouts } from 'react-grid-layout/legacy';
 import {
   Activity,
   Blinds,
+  Fan,
   Bot,
   Camera,
   Check,
@@ -156,6 +157,9 @@ type GridCanvasProps = {
   onWidgetCoverOpen: (widget: Widget) => void;
   onWidgetCoverStop: (widget: Widget) => void;
   onWidgetCoverClose: (widget: Widget) => void;
+  onWidgetFanToggle: (widget: Widget) => void;
+  onWidgetFanSpeedChange: (widget: Widget, speed: number) => void;
+  onWidgetFanPresetModeChange: (widget: Widget, presetMode: string) => void;
   onOpenMembersPanel: () => void;
   onWidgetLayoutChange: (sectionId: string, next: GridItem[]) => void;
   onSectionsLayoutChange: (next: GridItem[]) => void;
@@ -192,14 +196,14 @@ const CATALOG_FAMILY_KEYS: Record<CatalogWidgetFamily, TranslationKey> = {
 };
 
 const WIDGET_LABEL_KEYS: Record<WidgetKind, TranslationKey> = {
-  light: 'home.catalog.widget.light', switch: 'home.catalog.widget.switch', climate: 'home.catalog.widget.climate', camera: 'home.catalog.widget.camera', sensor: 'home.catalog.widget.sensor', media: 'home.catalog.widget.media', alarm: 'home.catalog.widget.alarm', vacuum: 'home.catalog.widget.vacuum', lock: 'home.catalog.widget.lock', cover: 'home.catalog.widget.cover', members: 'home.catalog.widget.members',
+  light: 'home.catalog.widget.light', switch: 'home.catalog.widget.switch', climate: 'home.catalog.widget.climate', camera: 'home.catalog.widget.camera', sensor: 'home.catalog.widget.sensor', media: 'home.catalog.widget.media', alarm: 'home.catalog.widget.alarm', vacuum: 'home.catalog.widget.vacuum', lock: 'home.catalog.widget.lock', cover: 'home.catalog.widget.cover', fan: 'home.catalog.widget.fan', members: 'home.catalog.widget.members',
 };
 
 const WIDGET_CATALOG_META: Record<
   WidgetKind,
   { descriptionKey: TranslationKey; family: CatalogWidgetFamily; icon: LucideIcon }
 > = {
-  light: { descriptionKey: 'home.catalog.description.light', family: 'controls', icon: Lightbulb }, switch: { descriptionKey: 'home.catalog.description.switch', family: 'controls', icon: ToggleRight }, cover: { descriptionKey: 'home.catalog.description.cover', family: 'controls', icon: Blinds }, lock: { descriptionKey: 'home.catalog.description.lock', family: 'controls', icon: LockKeyhole }, climate: { descriptionKey: 'home.catalog.description.climate', family: 'comfort', icon: Thermometer }, sensor: { descriptionKey: 'home.catalog.description.sensor', family: 'comfort', icon: Activity }, alarm: { descriptionKey: 'home.catalog.description.alarm', family: 'security', icon: Shield }, camera: { descriptionKey: 'home.catalog.description.camera', family: 'security', icon: Camera }, media: { descriptionKey: 'home.catalog.description.media', family: 'entertainment', icon: Music2 }, vacuum: { descriptionKey: 'home.catalog.description.vacuum', family: 'services', icon: Bot }, members: { descriptionKey: 'home.catalog.description.members', family: 'services', icon: Users },
+  light: { descriptionKey: 'home.catalog.description.light', family: 'controls', icon: Lightbulb }, switch: { descriptionKey: 'home.catalog.description.switch', family: 'controls', icon: ToggleRight }, cover: { descriptionKey: 'home.catalog.description.cover', family: 'controls', icon: Blinds }, lock: { descriptionKey: 'home.catalog.description.lock', family: 'controls', icon: LockKeyhole }, climate: { descriptionKey: 'home.catalog.description.climate', family: 'comfort', icon: Thermometer }, fan: { descriptionKey: 'home.catalog.description.fan', family: 'comfort', icon: Fan }, sensor: { descriptionKey: 'home.catalog.description.sensor', family: 'comfort', icon: Activity }, alarm: { descriptionKey: 'home.catalog.description.alarm', family: 'security', icon: Shield }, camera: { descriptionKey: 'home.catalog.description.camera', family: 'security', icon: Camera }, media: { descriptionKey: 'home.catalog.description.media', family: 'entertainment', icon: Music2 }, vacuum: { descriptionKey: 'home.catalog.description.vacuum', family: 'services', icon: Bot }, members: { descriptionKey: 'home.catalog.description.members', family: 'services', icon: Users },
 };
 
 const SECTION_CATALOG_META: Record<SectionKind, { descriptionKey: TranslationKey; icon: LucideIcon }> = {
@@ -1161,6 +1165,9 @@ export function GridCanvas({
   onWidgetCoverOpen,
   onWidgetCoverStop,
   onWidgetCoverClose,
+  onWidgetFanToggle,
+  onWidgetFanSpeedChange,
+  onWidgetFanPresetModeChange,
   onOpenMembersPanel,
   onWidgetLayoutChange,
   onSectionsLayoutChange,
@@ -2688,6 +2695,9 @@ export function GridCanvas({
                 onWidgetCoverOpen={onWidgetCoverOpen}
                 onWidgetCoverStop={onWidgetCoverStop}
                 onWidgetCoverClose={onWidgetCoverClose}
+                onWidgetFanToggle={onWidgetFanToggle}
+                onWidgetFanSpeedChange={onWidgetFanSpeedChange}
+                onWidgetFanPresetModeChange={onWidgetFanPresetModeChange}
                 onOpenMembersPanel={onOpenMembersPanel}
                 onWidgetLayoutChange={onWidgetLayoutChange}
                 onStackBreakpointLayoutChange={onStackBreakpointLayoutChange}
@@ -3133,6 +3143,9 @@ export function GridCanvas({
                       onCoverOpen={onWidgetCoverOpen}
                       onCoverStop={onWidgetCoverStop}
                       onCoverClose={onWidgetCoverClose}
+                      onFanToggle={onWidgetFanToggle}
+                      onFanSpeedChange={onWidgetFanSpeedChange}
+                      onFanPresetModeChange={onWidgetFanPresetModeChange}
                       onMembersOpenPanel={() => onOpenMembersPanel()}
                       liveEntity={haStates[widget.entityId]}
                       switchConsumptionEntity={

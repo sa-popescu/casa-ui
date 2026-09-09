@@ -54,4 +54,18 @@ describe('Settings management lazy boundaries', () => {
       "{activeSection === 'members' ? (",
     );
   });
+  it('loads the panel and sidebar preferences only when their section is opened', () => {
+    expect(settingsManagementPanelSource).toContain(
+      "const SettingsPanelShellSection = React.lazy(",
+    );
+    expect(settingsManagementPanelSource).toContain(
+      "() => import('./SettingsPanelShellSection')",
+    );
+    expect(settingsManagementPanelSource).not.toContain(
+      "from './SettingsPanelShellSection'",
+    );
+    expect(settingsManagementPanelSource).toContain(
+      "{activeSection === 'panel' ? (",
+    );
+  });
 });

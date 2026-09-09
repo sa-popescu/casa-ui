@@ -136,4 +136,57 @@ describe('Home Assistant panel bridge schema', () => {
     expect(parsePanelLocale({ language: '' })).toBeNull();
     expect(parsePanelLocale(null)).toBeNull();
   });
+  it('lets the panel write the default-panel preference and nothing else in user data', () => {
+    // The one write this app is allowed: the `core` object, carrying a panel
+    // url_path in `default_panel` alongside whatever else was already there.
+    expect(validatePanelApiMessage({
+      type: 'frontend/set_user_data',
+      key: 'core',
+      value: { showAdvanced: true, default_panel: 'casaui' },
+    })).toBe(true);
+    expect(validatePanelApiMessage({
+      type: 'frontend/get_user_data',
+      key: 'core',
+    })).toBe(true);
+    // Clearing the preference omits the field rather than writing a junk value.
+    expect(validatePanelApiMessage({
+      type: 'frontend/set_user_data',
+      key: 'core',
+      value: { showAdvanced: true },
+    })).toBe(true);
+  });
+
+  it('refuses every user-data key other than the one holding the default panel', () => {
+    for (const key of ['theme', 'sidebar', 'language', 'core_extra', '', 'CORE']) {
+      expect(validatePanelApiMessage({
+        type: 'frontend/set_user_data',
+        key,
+        value: { default_panel: 'casaui' },
+      })).toBe(false);
+      expect(validatePanelApiMessage({ type: 'frontend/get_user_data', key })).toBe(false);
+    }
+    expect(validatePanelApiMessage({ type: 'frontend/set_user_data', value: {} })).toBe(false);
+  });
+
+  it('refuses a malformed value even on the permitted key', () => {
+    const malformed: unknown[] = [
+      null,
+      undefined,
+      'core',
+      42,
+      [{ default_panel: 'casaui' }],
+      { default_panel: '../../lovelace' },
+      { default_panel: 'two words' },
+      { default_panel: 7 },
+      { 'default panel': 'casaui' },
+      { blob: 'x'.repeat(9000) },
+    ];
+    for (const value of malformed) {
+      expect(validatePanelApiMessage({
+        type: 'frontend/set_user_data',
+        key: 'core',
+        value,
+      })).toBe(false);
+    }
+  });
 });

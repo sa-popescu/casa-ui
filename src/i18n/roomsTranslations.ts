@@ -2,6 +2,9 @@ import { useCallback } from 'react';
 import { useI18n, type AppLocale } from './I18nProvider';
 
 const it = {
+  fans: 'Ventilatori',
+  noFans: 'Nessun ventilatore configurato per questa stanza',
+  fansEmptyDescription: 'Assegna un ventilatore alla stanza per regolarne velocità e modalità da qui.',
   allFloors: 'Tutti i Piani',
   rooms: 'Stanze',
   deviceCountOne: '{count} dispositivo',
@@ -169,7 +172,7 @@ const it = {
   noLightsSwitches: 'Nessuna luce o interruttore configurato per questa stanza',
   lightsSwitchesDescription: 'Collega luci, interruttori o ventole all’area per controllarli da questa sezione.',
   lightsAndSwitches: 'Luci e interruttori',
-  domainMedia: 'Media', domainSensor: 'Sensore', domainSwitch: 'Interruttore', domainLight: 'Luce', domainClimate: 'Clima', domainFan: 'Ventola', domainLock: 'Serratura', domainCamera: 'Videocamera', domainCover: 'Tapparella', domainWeather: 'Meteo', domainScene: 'Scena',
+  domainMedia: 'Media', domainSensor: 'Sensore', domainSwitch: 'Interruttore', domainLight: 'Luce', domainClimate: 'Clima', domainFan: 'Ventilatore', domainLock: 'Serratura', domainCamera: 'Videocamera', domainCover: 'Tapparella', domainWeather: 'Meteo', domainScene: 'Scena',
   stateOnFeminine: 'Accesa', stateOffFeminine: 'Spenta', stateOnMasculine: 'Acceso', stateOffMasculine: 'Spento', stateOpen: 'Aperta', stateClosed: 'Chiusa', stateOpening: 'In apertura', stateClosing: 'In chiusura', stateLocked: 'Bloccata', stateUnlocked: 'Sbloccata', stateActive: 'Attivo', stateInactive: 'Inattivo', stateHeating: 'Riscaldamento', stateCooling: 'Raffrescamento', stateDrying: 'Deumidificazione', stateFanOnly: 'Ventilazione', stateAutomatic: 'Automatico', statePlaying: 'In riproduzione', statePaused: 'In pausa', stateBuffering: 'Caricamento', stateStandby: 'Standby',
   guideAria: 'Guida gestione dispositivi', guideTitle: 'Tieni premuto per organizzare', guideDescription: 'Tieni premuta una card, poi tocca le altre per selezionarle. Su desktop puoi anche usare il clic destro.', guideAdd: 'Aggiungi', guideNew: 'nuovi', guideMove: 'Sposta', guideRoom: 'stanza', guideRemove: 'Rimuovi', guideFromRoom: 'dalla stanza',
   areaCreateFailed: 'Non sono riuscito a creare l’area su Home Assistant.', areaSaveFailed: 'Non sono riuscito a salvare l’area su Home Assistant.', areaDeleteConfirm: 'Vuoi eliminare l’area "{name}" da Home Assistant?', areaDeleteFailed: 'Non sono riuscito a eliminare l’area su Home Assistant.', light: 'Luce', lightOn: 'Luce accesa', lightPercentage: 'Luce {value}%', climateSummary: 'Clima {value}°', sceneSummary: 'Scena {name}', climateActive: 'Clima attivo', areaDetails: 'Dettagli area', haAreaShort: 'Area HA', browserEditStorage: 'Le modifiche resteranno salvate solo in questo browser.', currentHaArea: 'Area Home Assistant corrente.',
@@ -227,6 +230,9 @@ type RoomsTranslationKey = keyof typeof it;
 type RoomsCatalog = Record<RoomsTranslationKey, string>;
 
 const en: RoomsCatalog = {
+  fans: 'Fans',
+  noFans: 'No fan configured for this room',
+  fansEmptyDescription: 'Assign a fan to the room to set its speed and modes from here.',
   ready: 'Ready',
   properties: 'Homes',
   chooseProperty: 'Choose a home',
@@ -279,6 +285,9 @@ const en: RoomsCatalog = {
 };
 
 const fr: RoomsCatalog = {
+  fans: 'Ventilateurs',
+  noFans: 'Aucun ventilateur configuré pour cette pièce',
+  fansEmptyDescription: 'Attribuez un ventilateur à la pièce pour régler sa vitesse et ses modes ici.',
   ready: 'Prêt',
   properties: 'Logements',
   chooseProperty: 'Choisissez un logement',
@@ -332,6 +341,9 @@ const fr: RoomsCatalog = {
 };
 
 const ro: RoomsCatalog = {
+  fans: 'Ventilatoare',
+  noFans: 'Niciun ventilator configurat pentru această cameră',
+  fansEmptyDescription: 'Atribuiți un ventilator camerei pentru a-i regla viteza și modurile de aici.',
   ready: 'Pregătit',
   properties: 'Locuințe',
   chooseProperty: 'Alegeți locuința',

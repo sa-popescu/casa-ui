@@ -5,6 +5,7 @@ import {
   CAMERA_CARD_CAPABILITY,
   CLIMATE_CARD_CAPABILITY,
   COVER_CARD_CAPABILITY,
+  FAN_CARD_CAPABILITY,
   LIGHT_CARD_CAPABILITY,
   LOCK_CARD_CAPABILITY,
   MEDIA_CARD_CAPABILITY,
@@ -70,6 +71,11 @@ type ResolveCoverPixelDisplayVariantInput = {
 };
 
 type ResolveVacuumPixelDisplayVariantInput = {
+  width: number;
+  height: number;
+};
+
+type ResolveFanPixelDisplayVariantInput = {
   width: number;
   height: number;
 };
@@ -143,6 +149,13 @@ export function resolveVacuumPixelDisplayVariant({
   height,
 }: ResolveVacuumPixelDisplayVariantInput): WidgetDisplayVariant {
   return VACUUM_CARD_CAPABILITY.resolvePixelDisplayVariant({ width, height });
+}
+
+export function resolveFanPixelDisplayVariant({
+  width,
+  height,
+}: ResolveFanPixelDisplayVariantInput): WidgetDisplayVariant {
+  return FAN_CARD_CAPABILITY.resolvePixelDisplayVariant({ width, height });
 }
 
 type ResolveWidgetDisplayVariantInput = {

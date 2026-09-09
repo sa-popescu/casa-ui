@@ -20,8 +20,25 @@ describe('SettingsSectionNavigation', () => {
     expect(
       screen.getByRole('button', { name: /Casa e accessi/ }).getAttribute('aria-current'),
     ).toBe('page');
-    fireEvent.click(screen.getByRole('button', { name: /Home Assistant/ }));
+    // More than one section mentions Home Assistant, so match the connection
+    // row by its own hint rather than by the product name alone.
+    fireEvent.click(screen.getByRole('button', { name: /Connessione live/ }));
     expect(onSelect).toHaveBeenCalledWith('ha');
+  });
+
+  it('offers the panel and sidebar section alongside the others', () => {
+    const onSelect = vi.fn();
+    render(
+      <SettingsSectionNavigation
+        sections={SETTINGS_MANAGEMENT_SECTIONS}
+        activeSection="members"
+        isCompactViewport={false}
+        onSelect={onSelect}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /Pannello e barra laterale/ }));
+    expect(onSelect).toHaveBeenCalledWith('panel');
   });
 
   it('keeps compact navigation concise without dropping accessible labels', () => {

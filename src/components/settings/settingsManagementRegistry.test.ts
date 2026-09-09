@@ -10,6 +10,7 @@ describe('settingsManagementRegistry', () => {
     expect(SETTINGS_MANAGEMENT_SECTIONS.map((section) => section.id)).toEqual([
       'members',
       'ha',
+      'panel',
       'config',
     ]);
   });
@@ -18,7 +19,9 @@ describe('settingsManagementRegistry', () => {
     expect(resolveSettingsManagementSection('ha')).toBe('ha');
     expect(resolveSettingsManagementSection('security')).toBe('members');
     expect(resolveSettingsManagementSection(undefined)).toBe('members');
+    expect(resolveSettingsManagementSection('panel')).toBe('panel');
     expect(isSettingsManagementSection('config')).toBe(true);
+    expect(isSettingsManagementSection('panel')).toBe(true);
     expect(isSettingsManagementSection('theme')).toBe(false);
   });
 });

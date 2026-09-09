@@ -85,6 +85,7 @@ import {
   useClimateCoverPendingController,
 } from './mainboard/useClimateCoverPendingController';
 import { useClimateCoverCommandTransport } from './mainboard/useClimateCoverCommandTransport';
+import { useFanCommands } from './mainboard/useFanCommands';
 import {
   VACUUM_COMMAND_TTL_MS,
   normalizeVacuumState,
@@ -329,6 +330,12 @@ import {
   resolveCoverTiltPosition,
   translateCoverState,
 } from '../../utils/coverUtils';
+import {
+  normalizeFanState,
+  resolveFanSupportedFeatures,
+  translateFanState,
+  type FanDirection,
+} from '../../utils/fanUtils';
 import { translateMediaPlayerState } from '../../utils/mediaPlayerState';
 import {
   createOAuthNonce,
@@ -2866,6 +2873,10 @@ export function MainBoard() {
     resolveWidgetMinimumLayout(widget, VACUUM_WIDGET_MIN_WIDTH, VACUUM_WIDGET_MIN_HEIGHT);
   const resolveCoverLayout = (widget: Widget): GridItem =>
     resolveWidgetMinimumLayout(widget, 1, 2);
+  // Two rows is the smallest box in which the fan card still shows its state
+  // line; the speed detents appear from three rows up.
+  const resolveFanLayout = (widget: Widget): GridItem =>
+    resolveWidgetMinimumLayout(widget, 1, 2);
   const resolveMembersLayout = (widget: Widget): GridItem =>
     resolveWidgetMinimumLayout(widget, MEMBERS_WIDGET_MIN_WIDTH, MEMBERS_WIDGET_MIN_HEIGHT);
   const resolveLockLayout = (widget: Widget): GridItem =>
@@ -2901,6 +2912,9 @@ export function MainBoard() {
     }
     if (widget.kind === 'cover') {
       return resolveCoverLayout(draftWidget);
+    }
+    if (widget.kind === 'fan') {
+      return resolveFanLayout(draftWidget);
     }
     if (widget.kind === 'members') {
       return resolveMembersLayout(draftWidget);
@@ -3388,6 +3402,8 @@ export function MainBoard() {
                   ? VACUUM_WIDGET_DEFAULT_WIDTH
                   : kind === 'cover'
                     ? COVER_WIDGET_MIN_WIDTH
+                  : kind === 'fan'
+                    ? 2
                     : 2;
         const widgetBaseHeight =
           kind === 'climate'
@@ -3404,6 +3420,8 @@ export function MainBoard() {
                     ? VACUUM_WIDGET_DEFAULT_HEIGHT
                   : kind === 'cover'
                     ? COVER_WIDGET_MIN_HEIGHT
+                  : kind === 'fan'
+                    ? 3
               : kind === 'media'
                 ? MEDIA_WIDGET_MIN_HEIGHT
                 : 1;
@@ -3447,6 +3465,8 @@ export function MainBoard() {
                     ? 'locked'
                     : kind === 'cover'
                       ? 'open'
+                    : kind === 'fan'
+                      ? 'off'
                       : 'Idle',
           isOn: kind === 'lock' || kind === 'cover',
           value:
@@ -3456,7 +3476,7 @@ export function MainBoard() {
               ? '%'
               : kind === 'climate'
                 ? 'C'
-                : kind === 'alarm' || kind === 'lock' || kind === 'switch'
+                : kind === 'alarm' || kind === 'lock' || kind === 'switch' || kind === 'fan'
                   ? ''
                   : '%',
           parentSectionId: targetSection.id,
@@ -4478,6 +4498,31 @@ export function MainBoard() {
     };
   }, [activeWidget, activeWidgetSecrets.values, haCurrentUser?.name, haEntityRegistry, haStatesForUi, isHaConnected, locale, lockActivityStatusByEntity, lockTimelineByEntity, t]);
 
+  const contextFan = useMemo(() => {
+    if (activeWidget?.kind !== 'fan') {
+      return {
+        name: t('controls.fan.title'),
+        state: 'unknown',
+        entityId: undefined as string | undefined,
+        entity: undefined as MockEntityState | undefined,
+      };
+    }
+    const liveEntity = haStatesForUi[activeWidget.entityId];
+    return {
+      name:
+        activeWidget.title ||
+        toTrimmedString(liveEntity?.rawAttributes?.friendly_name) ||
+        t('controls.fan.title'),
+      state: normalizeFanState(
+        toTrimmedString(liveEntity?.state) ??
+          toTrimmedString(liveEntity?.stateLabel) ??
+          activeWidget.status,
+      ),
+      entityId: activeWidget.entityId,
+      entity: liveEntity,
+    };
+  }, [activeWidget, haStatesForUi, t]);
+
   const contextCover = useMemo(() => {
     if (activeWidget?.kind !== 'cover') {
       return {
@@ -5478,6 +5523,12 @@ export function MainBoard() {
               resolveCoverTiltAttribute(liveEntity.rawAttributes) ?? coverTiltPosition,
               typeof coverTiltPosition === 'number' ? coverTiltPosition : 50,
             );
+          } else if (widget.kind === 'fan') {
+            // The widget carries the measured state and nothing else: speed,
+            // preset and direction are read from the live attributes by the
+            // card model, so there is no value to cache and no chance of the
+            // widget and the entity disagreeing about a number.
+            statusLabel = normalizeFanState(liveEntity.state ?? liveEntity.stateLabel ?? widget.status);
           } else if (widget.kind === 'lock') {
             statusLabel = normalizeLockState(liveEntity.stateLabel ?? liveEntity.state ?? widget.status);
           }
@@ -5500,6 +5551,8 @@ export function MainBoard() {
                       ? resolveVacuumLayout(widget)
                       : widget.kind === 'cover'
                         ? resolveCoverLayout(widget)
+                      : widget.kind === 'fan'
+                        ? resolveFanLayout(widget)
                       : widget.kind === 'lock'
                         ? resolveLockLayout(widget)
                         : widget.layout;
@@ -6730,6 +6783,21 @@ export function MainBoard() {
     resolveSwitchLayout,
     resolveAutoWidgetLayoutChanges,
     sameLayout,
+  });
+
+  const {
+    toggleFan,
+    setFanSpeed,
+    setFanPresetMode,
+    setFanDirection,
+    setFanOscillating,
+  } = useFanCommands({
+    isHaConnected,
+    commandCoordinator,
+    callHaService,
+    haStatesForUi,
+    activeWidget,
+    addNotification,
   });
 
   const clamp = (value: number, min: number, max: number) => Math.max(min, Math.min(max, value));
@@ -8816,6 +8884,28 @@ export function MainBoard() {
       return;
     }
 
+    if (widget.kind === 'fan') {
+      const rawAttributes = liveEntity?.rawAttributes;
+      const stateValue = normalizeFanState(
+        toTrimmedString(liveEntity?.state) ??
+          toTrimmedString(liveEntity?.stateLabel) ??
+          widget.status,
+      );
+      setActiveDevice({
+        id: widget.id,
+        type: 'fan',
+        name:
+          widget.title ||
+          toTrimmedString(rawAttributes?.friendly_name) ||
+          t('controls.fan.title'),
+        microWidgets,
+        status: translateFanState(stateValue, locale),
+        fanState: stateValue,
+        fanSupportedFeatures: resolveFanSupportedFeatures(liveEntity),
+      });
+      return;
+    }
+
     if (widget.kind === 'cover') {
       const rawAttributes = liveEntity?.rawAttributes ?? buildFallbackCoverAttributes(widget);
       const stateValue = normalizeCoverState(
@@ -9129,6 +9219,8 @@ export function MainBoard() {
                 ? COVER_WIDGET_MIN_WIDTH
                 : kind === 'members'
                   ? MEMBERS_WIDGET_MIN_WIDTH
+                : kind === 'fan'
+                  ? 2
                 : 2;
     const widgetBaseHeight =
       kind === 'climate'
@@ -9147,6 +9239,8 @@ export function MainBoard() {
                 ? COVER_WIDGET_MIN_HEIGHT
                 : kind === 'members'
                   ? MEMBERS_WIDGET_MIN_HEIGHT
+                : kind === 'fan'
+                  ? 3
                 : kind === 'media'
                   ? MEDIA_WIDGET_MIN_HEIGHT
                   : 1;
@@ -9220,7 +9314,7 @@ export function MainBoard() {
             ? '%'
             : kind === 'climate'
               ? 'C'
-              : kind === 'alarm' || kind === 'lock' || kind === 'switch' || kind === 'members'
+              : kind === 'alarm' || kind === 'lock' || kind === 'switch' || kind === 'members' || kind === 'fan'
                 ? ''
                 : '%',
         ...(kind === 'alarm' || kind === 'lock'
@@ -9988,9 +10082,11 @@ export function MainBoard() {
       ? 'members'
       : settingsPath === '/settings/connections'
         ? 'ha'
-        : settingsPath === '/settings/data'
-          ? 'config'
-          : null;
+        : settingsPath === '/settings/panel'
+          ? 'panel'
+          : settingsPath === '/settings/data'
+            ? 'config'
+            : null;
 
   const navigateWithinDashboard = (path: string) => {
     prefetchDashboardWorkspace(path);
@@ -10444,6 +10540,7 @@ export function MainBoard() {
                       onDownloadBackup={downloadConfigurationBackup}
                       onRestoreBackup={restoreConfigurationFromFile}
                       onResetAll={resetAllConfiguration}
+                      onCallHaApi={callHaApi}
                       onOpenLayoutVersions={() => navigateWithinDashboard('/settings/data/history')}
                     />
                   </React.Suspense>
@@ -10656,6 +10753,24 @@ export function MainBoard() {
                 }
                 closeCover(widget);
               }}
+              onWidgetFanToggle={(widget) => {
+                if (widget.kind !== 'fan') {
+                  return;
+                }
+                toggleFan(widget);
+              }}
+              onWidgetFanSpeedChange={(widget, speed) => {
+                if (widget.kind !== 'fan') {
+                  return;
+                }
+                setFanSpeed(speed, widget);
+              }}
+              onWidgetFanPresetModeChange={(widget, presetMode) => {
+                if (widget.kind !== 'fan') {
+                  return;
+                }
+                setFanPresetMode(presetMode, widget);
+              }}
               onOpenMembersPanel={() => {
                 navigateWithinDashboard('/settings/access');
               }}
@@ -10698,6 +10813,7 @@ export function MainBoard() {
               vacuum={contextVacuum}
               lock={contextLock}
               cover={contextCover}
+              fan={contextFan}
               vacuumAreas={contextVacuum.areaOptions}
               actions={{
                 toggleLamp: () => toggleLightEntity(),
@@ -10769,6 +10885,11 @@ export function MainBoard() {
                 closeCoverTilt: () => closeCoverTilt(),
                 stopCoverTilt: () => stopCoverTilt(),
                 setCoverTiltPosition: (position) => setCoverTiltPosition(position),
+                toggleFan: () => toggleFan(),
+                setFanSpeed: (speed) => setFanSpeed(speed),
+                setFanPresetMode: (presetMode) => setFanPresetMode(presetMode),
+                setFanDirection: (direction) => setFanDirection(direction),
+                setFanOscillating: (oscillating) => setFanOscillating(oscillating),
                 moveCameraPtz: (direction) => moveCameraPtz(direction),
                 stopCameraPtz: () => stopCameraPtz(),
                 runCameraRelatedEntityAction: (request) => runCameraRelatedEntityAction(request),

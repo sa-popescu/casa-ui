@@ -12,6 +12,7 @@ export type ActiveDeviceType =
   | 'vacuum'
   | 'lock'
   | 'cover'
+  | 'fan'
   | 'members';
 export type SensorConnectionState = 'online' | 'offline' | 'unknown';
 
@@ -47,6 +48,8 @@ export interface ActiveDevice {
   coverPosition?: number;
   coverTiltPosition?: number;
   coverSupportedFeatures?: number;
+  fanState?: string;
+  fanSupportedFeatures?: number;
   membersMapPoints?: Array<{
     id: string;
     name: string;

@@ -107,6 +107,16 @@ export const COMMAND_TIMEOUTS = {
    */
   vacuumReturnToBase: 180000,
   /**
+   * Fans. Speed, preset, direction and oscillation all echo back as soon as the
+   * controller accepts the call: there is no travel to wait out the way a
+   * shutter or a lock bolt has one, and the `direction` attribute flips when
+   * the command is accepted rather than when the blades finish slowing. So the
+   * cover's thirty seconds would be absurd here, and a bulb's two and a half
+   * are too tight for a Wi-Fi or Zigbee fan controller on a busy mesh. This is
+   * the same budget as a plug or relay, which is the same class of device.
+   */
+  fan: 4000,
+  /**
    * Media players answer over the network, and some of them (Bravia, Apple TV)
    * take their time waking up before they report anything.
    */

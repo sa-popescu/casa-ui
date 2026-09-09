@@ -9,6 +9,7 @@ export type WidgetKind =
   | 'vacuum'
   | 'lock'
   | 'cover'
+  | 'fan'
   | 'members';
 export type SectionKind = 'greeting' | 'weather' | 'scenes' | 'stack-vertical' | 'stack-horizontal' | 'stack-grid';
 export type WidgetCatalogDestination =
@@ -183,6 +184,7 @@ export const WIDGET_CATALOG: Array<{ kind: WidgetKind }> = [
   { kind: 'vacuum' },
   { kind: 'lock' },
   { kind: 'cover' },
+  { kind: 'fan' },
   { kind: 'members' },
 ];
 

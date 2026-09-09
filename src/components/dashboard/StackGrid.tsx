@@ -54,6 +54,7 @@ const STACK_WIDGET_MIN_WIDTH_PX: Record<Widget['kind'], number> = {
   vacuum: 208,
   lock: 168,
   cover: 168,
+  fan: 176,
   members: 232,
 };
 const ADAPTIVE_SPAN_ENABLE_COL_WIDTH_PX = 78;
@@ -755,6 +756,9 @@ type StackGridProps = {
   onWidgetCoverOpen: (widget: Widget) => void;
   onWidgetCoverStop: (widget: Widget) => void;
   onWidgetCoverClose: (widget: Widget) => void;
+  onWidgetFanToggle: (widget: Widget) => void;
+  onWidgetFanSpeedChange: (widget: Widget, speed: number) => void;
+  onWidgetFanPresetModeChange: (widget: Widget, presetMode: string) => void;
   onOpenMembersPanel: () => void;
   onWidgetLayoutChange: (sectionId: string, next: GridItem[]) => void;
   onStackBreakpointLayoutChange: (sectionId: string, breakpoint: GridEngineBreakpoint, next: GridItem[]) => void;
@@ -826,6 +830,9 @@ function StackGridComponent({
   onWidgetCoverOpen,
   onWidgetCoverStop,
   onWidgetCoverClose,
+  onWidgetFanToggle,
+  onWidgetFanSpeedChange,
+  onWidgetFanPresetModeChange,
   onOpenMembersPanel,
   onWidgetLayoutChange,
   onStackBreakpointLayoutChange,
@@ -2019,6 +2026,9 @@ function StackGridComponent({
                         onCoverOpen={onWidgetCoverOpen}
                         onCoverStop={onWidgetCoverStop}
                         onCoverClose={onWidgetCoverClose}
+                        onFanToggle={onWidgetFanToggle}
+                        onFanSpeedChange={onWidgetFanSpeedChange}
+                        onFanPresetModeChange={onWidgetFanPresetModeChange}
                         onMembersOpenPanel={() => onOpenMembersPanel()}
                         liveEntity={haStates[widget.entityId]}
                         switchConsumptionEntity={
@@ -2180,6 +2190,9 @@ function StackGridComponent({
                             onCoverOpen={onWidgetCoverOpen}
                             onCoverStop={onWidgetCoverStop}
                             onCoverClose={onWidgetCoverClose}
+                            onFanToggle={onWidgetFanToggle}
+                            onFanSpeedChange={onWidgetFanSpeedChange}
+                            onFanPresetModeChange={onWidgetFanPresetModeChange}
                             onMembersOpenPanel={() => onOpenMembersPanel()}
                             liveEntity={haStates[overlayRuntimeWidget.entityId]}
                             switchConsumptionEntity={
