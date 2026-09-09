@@ -467,23 +467,23 @@ export function IrrigationZonesSnapshotCard({ zones, nextCycleLabel, onOpen }: Z
           {t('irrigation.zones.emptyTitle')}
         </div>
       ) : (
-      <div className="mt-4 grid grid-cols-3 gap-2 xl:grid-cols-5">
-        {visibleZones.map((zone, index) => {
-          const Icon = zone.icon;
-          const tone = zone.status === 'alert' ? '#fb7185' : zone.status === 'active' || zone.isManualActive ? '#65a30d' : '#94a3b8';
-          const statusLabel = zone.status === 'alert' ? t('irrigation.zones.attention') : zone.status === 'active' || zone.isManualActive ? t('irrigation.zones.running') : t('irrigation.zones.waiting');
-          return (
-            <span key={zone.id} className={`${index > 2 ? 'hidden xl:flex' : 'flex'} min-w-0 flex-col rounded-[1.05rem] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2.5 xl:min-h-[5.75rem]`}>
-              <span className="flex items-center justify-between gap-1.5">
-                <Icon className="h-3.5 w-3.5 text-lime-700 dark:text-lime-300" />
-                <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone, boxShadow: `0 0 9px ${tone}` }} />
+        <div className="mt-4 grid grid-cols-3 gap-2 xl:grid-cols-5">
+          {visibleZones.map((zone, index) => {
+            const Icon = zone.icon;
+            const tone = zone.status === 'alert' ? '#fb7185' : zone.status === 'active' || zone.isManualActive ? '#65a30d' : '#94a3b8';
+            const statusLabel = zone.status === 'alert' ? t('irrigation.zones.attention') : zone.status === 'active' || zone.isManualActive ? t('irrigation.zones.running') : t('irrigation.zones.waiting');
+            return (
+              <span key={zone.id} className={`${index > 2 ? 'hidden xl:flex' : 'flex'} min-w-0 flex-col rounded-[1.05rem] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2.5 xl:min-h-[5.75rem]`}>
+                <span className="flex items-center justify-between gap-1.5">
+                  <Icon className="h-3.5 w-3.5 text-lime-700 dark:text-lime-300" />
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone, boxShadow: `0 0 9px ${tone}` }} />
+                </span>
+                <span className="mt-2 block truncate text-[10px] font-semibold xl:text-xs">{zone.name}</span>
+                <span className="mt-auto hidden truncate pt-1 text-[9px] text-[color:var(--ui-text-tertiary)] xl:block">{statusLabel}</span>
               </span>
-              <span className="mt-2 block truncate text-[10px] font-semibold xl:text-xs">{zone.name}</span>
-              <span className="mt-auto hidden truncate pt-1 text-[9px] text-[color:var(--ui-text-tertiary)] xl:block">{statusLabel}</span>
-            </span>
-          );
-        })}
-      </div>
+            );
+          })}
+        </div>
       )}
 
       <div className="mt-auto flex items-end justify-between gap-3 pt-3">
