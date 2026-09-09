@@ -30,6 +30,7 @@ export type DeviceHealthEntity = {
   value: string;
   unavailable: boolean;
   diagnostic: boolean;
+  config: boolean;
 };
 
 export type DeviceHealthSnapshot = {
@@ -286,10 +287,17 @@ export function buildDeviceHealthSnapshots({
             value: resolveEntityValue(state, locale),
             unavailable: isUnavailable(state),
             diagnostic: normalize(entry.entityCategory) === 'diagnostic',
+            config: normalize(entry.entityCategory) === 'config',
           };
         })
         .sort((left, right) => left.name.localeCompare(right.name, 'it'));
-      const primaryEntities = entities.filter((entity) => !entity.diagnostic && entity.domain !== 'update');
+      // A device's health is about the entities it exists to provide. A firmware
+      // placeholder or a diagnostic reading being unavailable is normal on a
+      // Zigbee bulb and there is nothing the user can do about it, so counting
+      // it as "needs attention" only teaches people to ignore the badge.
+      const primaryEntities = entities.filter(
+        (entity) => !entity.diagnostic && !entity.config && entity.domain !== 'update',
+      );
       const battery = resolveBattery(entries, states);
       const connection = resolveConnection(entries, states);
       const signal = resolveSignal(entries, states);
@@ -297,7 +305,7 @@ export function buildDeviceHealthSnapshots({
       const availableUpdates = updateEntries.filter((entry) =>
         isUpdateAvailable(resolveState(states, entry.entityId)),
       );
-      const unavailableEntityCount = entities.filter((entity) => entity.unavailable).length;
+      const unavailableEntityCount = primaryEntities.filter((entity) => entity.unavailable).length;
       const unavailablePrimaryCount = primaryEntities.filter((entity) => entity.unavailable).length;
       const issues: DeviceHealthIssue[] = [];
 

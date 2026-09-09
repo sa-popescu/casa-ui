@@ -168,4 +168,28 @@ describe('deviceHealthModel', () => {
       updates: 1,
     });
   });
+
+  it('does not raise attention for a firmware placeholder a user cannot act on', () => {
+    // An IKEA TRADFRI bulb reports its firmware entity as unavailable as a
+    // matter of course. The bulb itself is fine and there is nothing to do, so
+    // flagging it only teaches people to ignore the badge.
+    const devices = buildDeviceHealthSnapshots({
+      connected: true,
+      states: {
+        'light.ikea_tradfri_bulb_02': { state: 'off' },
+        'update.ikea_tradfri_bulb_02_firmware': { state: 'unavailable' },
+      },
+      entityRegistry: [
+        { entityId: 'light.ikea_tradfri_bulb_02', deviceId: 'bulb' },
+        { entityId: 'update.ikea_tradfri_bulb_02_firmware', deviceId: 'bulb' },
+      ],
+      deviceRegistry: [{ id: 'bulb', nameByUser: 'Ikea tradfri bulb 02' }],
+      areas: [],
+      widgets: [],
+      locale: 'en',
+    });
+
+    expect(devices[0]?.status).toBe('operational');
+    expect(devices[0]?.issues.map((issue) => issue.code)).not.toContain('entity_unavailable');
+  });
 });
