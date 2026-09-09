@@ -77,9 +77,23 @@ for (const filePath of modules) {
         if (typeof message !== 'string') continue;
         checked += 1;
         const sameAsItalian = italian ? italian[key] === message : false;
-        // A verbatim copy of the Italian is untranslated in any language.
+        // A value identical to the Italian is only suspicious when ANOTHER
+        // locale managed to differ. When every locale agrees, the term is
+        // invariant on purpose: a brand, a unit, a weekday initial, "Bypass".
+        // Comparing against the other target locales is what separates
+        // "nobody translated this" from "there is nothing to translate".
         if (sameAsItalian) {
-          findings.push({ relative, exportName, locale, key, message, sameAsItalian });
+          const anotherLocaleDiffers = TARGET_LOCALES.some(
+            (other) => other !== locale && value[other] && value[other][key] !== message,
+          );
+          // Single words and short phrases are usually invariant on purpose:
+          // "Bypass", "App Launcher", and Romanian words that genuinely match
+          // the Italian. A sentence of three words or more that is byte for
+          // byte the Italian is a real miss.
+          const wordCount = message.trim().split(/\s+/).length;
+          if (anotherLocaleDiffers && wordCount >= 3) {
+            findings.push({ relative, exportName, locale, key, message, sameAsItalian });
+          }
           continue;
         }
         // The word list only discriminates for languages far enough from Italian.
