@@ -1,6 +1,7 @@
 import React from 'react';
 import {
   ChevronDown,
+  ExternalLink,
   LogOut,
   PencilLine,
   Plus,
@@ -8,6 +9,7 @@ import {
 } from 'lucide-react';
 import type { SidebarQuickPath } from '../../hooks/useProfileSettings';
 import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
+import { useHaSidebarHidden } from '../../hooks/useHaShellPreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
   getDashboardNavigationIcon,
@@ -73,6 +75,9 @@ export function MobileSidebarDrawer({
   const previousFocusRef = React.useRef<HTMLElement | null>(null);
   const [isAccountChipOpen, setIsAccountChipOpen] = React.useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = React.useState(false);
+  // Only while Home Assistant's own sidebar is hidden: otherwise its drawer is
+  // one tap away already and this would be a second door to the same room.
+  const isHaSidebarHidden = useHaSidebarHidden();
   const routeGroups = [
     {
       id: 'home',
@@ -382,6 +387,23 @@ export function MobileSidebarDrawer({
               <Settings size={17} />
               {t('navigation.settings')}
             </button>
+            {isHaSidebarHidden ? (
+              /* `/profile` rather than a dashboard: every authenticated user
+                 has one, and it renders inside Home Assistant's own shell, so
+                 the navigation drawer is reachable from it. `_top` leaves the
+                 panel iframe, which is same-origin with Home Assistant. */
+              <a
+                href="/profile"
+                target="_top"
+                rel="noreferrer"
+                onClick={onClose}
+                className="mb-2 flex w-full items-center justify-center gap-2 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-4 py-3 text-sm font-bold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)]"
+                title={t('navigation.homeAssistant.description')}
+              >
+                <ExternalLink size={17} />
+                {t('navigation.homeAssistant')}
+              </a>
+            ) : null}
             <button
               type="button"
               onClick={() => setIsLogoutConfirmOpen(true)}

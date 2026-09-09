@@ -1,12 +1,14 @@
 import React from 'react';
 import {
   Bell,
+  ExternalLink,
   PencilLine,
   Settings,
 } from 'lucide-react';
 import type { SidebarQuickPath } from '../../hooks/useProfileSettings';
 import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
 import { useNotifications } from '../../context/NotificationProvider';
+import { useHaSidebarHidden } from '../../hooks/useHaShellPreferences';
 import { useI18n } from '../../i18n/I18nProvider';
 import { DashboardProfileAvatar } from './DashboardProfileAvatar';
 import { DashboardNotificationsPanel } from './DashboardNotificationsPanel';
@@ -75,6 +77,10 @@ export function LeftSidebar({
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
   const [isCompactSidebar, setIsCompactSidebar] = React.useState(false);
   const { unreadCount } = useNotifications();
+  // With Home Assistant's sidebar hidden, Casa UI is the only navigation on
+  // screen, so it has to carry the way back. With the sidebar visible this is
+  // a duplicate of a control the user can already see, so it is not rendered.
+  const isHaSidebarHidden = useHaSidebarHidden();
 
   React.useEffect(() => {
     const updateSidebarDensity = () => {
@@ -192,6 +198,25 @@ export function LeftSidebar({
             <PencilLine size={utilityIconSize} />
           </button>
         </div>
+
+        {isHaSidebarHidden ? (
+          <div className={`relative ${isCompactSidebar ? 'mb-2' : 'mb-4'}`}>
+            {/* `/profile` rather than a dashboard: every authenticated user has
+                one, and it renders inside Home Assistant's own shell, so the
+                navigation drawer is reachable from it. `_top` leaves the panel
+                iframe, which is same-origin with Home Assistant. */}
+            <a
+              href="/profile"
+              target="_top"
+              rel="noreferrer"
+              className={`${navButtonSizeClass} flex items-center justify-center text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)] hover:text-[color:var(--ui-text-primary)]`}
+              aria-label={t('navigation.open', { label: t('navigation.homeAssistant') })}
+              title={t('navigation.homeAssistant.description')}
+            >
+              <ExternalLink size={utilityIconSize} />
+            </a>
+          </div>
+        ) : null}
 
         {utilitySlot ? (
           <div className={`relative ${isCompactSidebar ? 'mb-2' : 'mb-4'}`}>{utilitySlot}</div>

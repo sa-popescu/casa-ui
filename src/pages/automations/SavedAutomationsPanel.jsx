@@ -1,6 +1,7 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Trash2 } from 'lucide-react';
+import GlassModal from '../../components/ui/GlassModal';
 import { useI18n } from '../../i18n/I18nProvider';
 import { buildTitle, formatDate } from './utils';
 
@@ -16,6 +17,24 @@ export function SavedAutomationsPanel({
   onRun,
 }) {
   const { t, locale } = useI18n();
+  // Deleting is not undoable, so the button only arms the confirmation and the
+  // record itself is looked up again from the current list: if it disappeared
+  // while the dialog was open, there is nothing left to confirm.
+  const [pendingDeleteId, setPendingDeleteId] = React.useState(null);
+  const pendingDelete = records.find((record) => record.id === pendingDeleteId) ?? null;
+
+  React.useEffect(() => {
+    if (pendingDeleteId !== null && !pendingDelete) {
+      setPendingDeleteId(null);
+    }
+  }, [pendingDelete, pendingDeleteId]);
+
+  const confirmDelete = () => {
+    if (pendingDelete) {
+      onDelete(pendingDelete.id);
+    }
+    setPendingDeleteId(null);
+  };
 
   return (
     <section className="rounded-[1.7rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-5 backdrop-blur-2xl">
@@ -120,7 +139,7 @@ export function SavedAutomationsPanel({
                 <button
                   type="button"
                   disabled={!canWrite || deletingId === record.id}
-                  onClick={() => onDelete(record.id)}
+                  onClick={() => setPendingDeleteId(record.id)}
                   className="inline-flex items-center gap-1 rounded-xl border border-rose-300/25 bg-rose-400/12 px-3 py-2 text-xs text-[color:var(--ui-danger)] hover:bg-rose-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   <Trash2 size={12} />
@@ -143,6 +162,42 @@ export function SavedAutomationsPanel({
           ))}
         </div>
       )}
+
+      <GlassModal
+        isOpen={Boolean(pendingDelete)}
+        onClose={() => setPendingDeleteId(null)}
+        title={t('automations.saved.confirmDelete.title', {
+          name: pendingDelete?.name?.trim() || t('automations.saved.confirmDelete.fallbackName'),
+        })}
+        // A row linked to Home Assistant and a row that only ever existed in
+        // this device's index are not the same deletion, so they do not get
+        // the same sentence.
+        description={
+          pendingDelete?.haConfigId
+            ? t('automations.saved.confirmDelete.descriptionHa')
+            : t('automations.saved.confirmDelete.descriptionLocal')
+        }
+        size="sm"
+        variant="responsive"
+        footer={(
+          <>
+            <button
+              type="button"
+              onClick={() => setPendingDeleteId(null)}
+              className="liquid-glass-control min-h-11 rounded-full px-4 text-sm font-semibold"
+            >
+              {t('automations.saved.confirmDelete.cancel')}
+            </button>
+            <button
+              type="button"
+              onClick={confirmDelete}
+              className="min-h-11 rounded-full bg-rose-600 px-4 text-sm font-semibold text-white"
+            >
+              {t('automations.saved.confirmDelete.confirm')}
+            </button>
+          </>
+        )}
+      />
     </section>
   );
 }

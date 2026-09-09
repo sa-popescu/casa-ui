@@ -110,7 +110,16 @@ describe('automations workspace', () => {
     expect(stored[0].lastTriggeredAt).toBeUndefined();
 
     const savedPanel = screen.getByText('Automations created here').closest('section');
+    const savedName = within(savedPanel).getByRole('heading', { level: 3 }).textContent;
     fireEvent.click(within(savedPanel).getByRole('button', { name: 'Delete on Home Assistant' }));
+
+    // Deleting is irreversible, so the button only opens the confirmation and
+    // nothing reaches Home Assistant until it names the automation and is
+    // confirmed.
+    const confirmation = await screen.findByRole('dialog');
+    expect(within(confirmation).getByRole('heading').textContent).toBe(`Delete ${savedName}?`);
+    expect(props.onCallRest).toHaveBeenCalledTimes(1);
+    fireEvent.click(within(confirmation).getByRole('button', { name: 'Delete' }));
 
     await waitFor(() => expect(props.onCallRest).toHaveBeenCalledTimes(2));
     expect(props.onCallRest.mock.calls[1][0]).toBe('DELETE');

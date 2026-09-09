@@ -21,7 +21,6 @@ import { commonUiTranslations } from './commonUiTranslations';
 import { appGalleryTranslations } from './appGalleryTranslations';
 import { irrigationConfigTranslations } from './irrigationConfigTranslations';
 import { appGalleryExtraTranslations } from './appGalleryExtraTranslations';
-import { comingSoonAppTranslations } from './comingSoonAppTranslations';
 
 export const homeTranslations = {
   it: {
@@ -49,7 +48,6 @@ export const homeTranslations = {
     ...appGalleryTranslations.it,
     ...irrigationConfigTranslations.it,
     ...appGalleryExtraTranslations.it,
-    ...comingSoonAppTranslations.it,
     'home.draft.eyebrow': 'Recupero modifica',
     'home.draft.title': 'Hai una bozza non salvata',
     'home.draft.conflictDescription': 'Nel frattempo il layout su Home Assistant è cambiato. Puoi riprendere la bozza, ma controllala prima di salvarla.',
@@ -135,7 +133,6 @@ export const homeTranslations = {
     ...appGalleryTranslations.en,
     ...irrigationConfigTranslations.en,
     ...appGalleryExtraTranslations.en,
-    ...comingSoonAppTranslations.en,
     'home.draft.eyebrow': 'Edit recovery', 'home.draft.title': 'You have an unsaved draft', 'home.draft.conflictDescription': 'The Home Assistant layout changed in the meantime. You can resume the draft, but review it before saving.', 'home.draft.description': 'The previous Edit session did not close correctly.', 'home.draft.delete': 'Delete draft', 'home.draft.resume': 'Resume editing', 'home.draft.last': 'Latest draft', 'home.draft.updatedAt': 'Updated {date}',
     'home.sidebar.opening': 'Opening controls…', 'home.sidebar.loadingDescription': 'Loading the requested panel.', 'home.sidebar.empty': 'No card selected', 'home.sidebar.emptyDescription': 'Select a card to view its details',
     'home.preview.toolbar': 'Responsive dashboard preview', 'home.preview.size': 'Preview size', 'home.preview.auto': 'Auto', 'home.preview.autoAria': 'Automatic preview', 'home.preview.autoTitle': 'Use all available space', 'home.preview.desktop': 'Desktop', 'home.preview.desktopAria': 'Desktop preview', 'home.preview.desktopTitle': 'Simulate a desktop canvas', 'home.preview.tablet': 'Tablet', 'home.preview.tabletAria': 'Tablet preview', 'home.preview.tabletTitle': 'Simulate a tablet canvas', 'home.preview.compact': 'Portrait', 'home.preview.compactAria': 'Portrait tablet preview', 'home.preview.compactTitle': 'Simulate the compact SM breakpoint', 'home.preview.mobile': 'Mobile', 'home.preview.mobileAria': 'Mobile preview', 'home.preview.mobileTitle': 'Simulate a mobile canvas', 'home.preview.breakpointAria': 'Displayed breakpoint {breakpoint}', 'home.preview.breakpointTitle': 'The displayed breakpoint is also the one being edited', 'home.preview.view': 'View',
@@ -177,7 +174,6 @@ export const homeTranslations = {
     ...appGalleryTranslations.fr,
     ...irrigationConfigTranslations.fr,
     ...appGalleryExtraTranslations.fr,
-    ...comingSoonAppTranslations.fr,
     'home.draft.eyebrow': 'Récupération des modifications', 'home.draft.title': 'Vous avez un brouillon non enregistré', 'home.draft.conflictDescription': 'La disposition Home Assistant a changé entre-temps. Vous pouvez reprendre le brouillon, mais vérifiez-le avant de l’enregistrer.', 'home.draft.description': 'La session de modification précédente ne s’est pas fermée correctement.', 'home.draft.delete': 'Supprimer le brouillon', 'home.draft.resume': 'Reprendre la modification', 'home.draft.last': 'Dernier brouillon', 'home.draft.updatedAt': 'Mis à jour le {date}',
     'home.sidebar.opening': 'Ouverture des commandes…', 'home.sidebar.loadingDescription': 'Chargement du panneau demandé.', 'home.sidebar.empty': 'Aucune carte sélectionnée', 'home.sidebar.emptyDescription': 'Sélectionnez une carte pour afficher ses informations',
     'home.preview.toolbar': 'Aperçu adaptatif du tableau de bord', 'home.preview.size': 'Taille de l’aperçu', 'home.preview.auto': 'Auto', 'home.preview.autoAria': 'Aperçu automatique', 'home.preview.autoTitle': 'Utiliser tout l’espace disponible', 'home.preview.desktop': 'Ordinateur', 'home.preview.desktopAria': 'Aperçu ordinateur', 'home.preview.desktopTitle': 'Simuler un canevas d’ordinateur', 'home.preview.tablet': 'Tablette', 'home.preview.tabletAria': 'Aperçu tablette', 'home.preview.tabletTitle': 'Simuler un canevas de tablette', 'home.preview.compact': 'Vertical', 'home.preview.compactAria': 'Aperçu tablette verticale', 'home.preview.compactTitle': 'Simuler le point de rupture compact SM', 'home.preview.mobile': 'Mobile', 'home.preview.mobileAria': 'Aperçu mobile', 'home.preview.mobileTitle': 'Simuler un canevas mobile', 'home.preview.breakpointAria': 'Point de rupture affiché {breakpoint}', 'home.preview.breakpointTitle': 'Le point de rupture affiché est également celui qui est modifié', 'home.preview.view': 'Vue',
@@ -220,7 +216,6 @@ export const homeTranslations = {
     ...appGalleryTranslations.ro,
     ...irrigationConfigTranslations.ro,
     ...appGalleryExtraTranslations.ro,
-    ...comingSoonAppTranslations.ro,
     'home.draft.eyebrow': 'Recuperare editare',
     'home.draft.title': 'Aveți o ciornă nesalvată',
     'home.draft.conflictDescription': 'Între timp, aranjamentul din Home Assistant s-a modificat. Puteți relua ciorna, dar verificați-o înainte de salvare.',

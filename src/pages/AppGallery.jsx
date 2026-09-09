@@ -4,7 +4,6 @@ import GlassToggle from '../components/ui/GlassToggle';
 import GlassSlider from '../components/ui/GlassSlider';
 import GlassModal from '../components/ui/GlassModal';
 import AppWorkspaceShell from '../components/apps/AppWorkspaceShell';
-import ComingSoonAppDemo from '../components/apps/ComingSoonAppDemo';
 import {
   IrrigationHero,
   IrrigationConsumptionSnapshotCard,
@@ -41,7 +40,6 @@ import {
   CalendarDays,
   Clock3,
   CloudRain,
-  Cpu,
   Droplets,
   Flower2,
   Gauge,
@@ -71,38 +69,6 @@ const buildPortalBackdropStyle = (svg, tint) => ({
 
 const SYSTEM_PORTALS = [
   {
-    id: 'technical-room',
-    title: 'Locale Tecnico',
-    description: 'Pompe di calore, inverter fotovoltaico, stato rete e UPS.',
-    route: '/appgallery/technical',
-    icon: Cpu,
-    iconWrapClass: 'bg-sky-400/20 text-sky-200',
-    glowClass: 'from-sky-400/30 via-blue-400/10 to-transparent',
-    borderHoverClass: 'group-hover:border-sky-300/35',
-    backdropStyle: buildPortalBackdropStyle(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
-        <defs>
-          <linearGradient id="techPanel" x1="0" x2="1" y1="0" y2="1">
-            <stop offset="0" stop-color="#7dd3fc" stop-opacity=".24"/>
-            <stop offset=".58" stop-color="#38bdf8" stop-opacity=".1"/>
-            <stop offset="1" stop-color="#0f172a" stop-opacity=".04"/>
-          </linearGradient>
-        </defs>
-        <g fill="none" stroke="#bae6fd" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M94 470h270l58-72h165l52 72h438" stroke-opacity=".2" stroke-width="8"/>
-          <path d="M142 146h318v178H142z" fill="url(#techPanel)" stroke-opacity=".24" stroke-width="3"/>
-          <path d="M180 188h242M180 230h242M180 272h242M224 146v178M304 146v178M384 146v178" stroke-opacity=".15" stroke-width="3"/>
-          <path d="M566 126h284v214H566zM616 176h84M616 224h184M616 272h142" stroke-opacity=".22" stroke-width="5"/>
-          <circle cx="952" cy="210" r="78" stroke-opacity=".22" stroke-width="6"/>
-          <path d="M952 210l42-42M912 250l-48 62H764M952 288v78M1010 270l76 52" stroke-opacity=".18" stroke-width="6"/>
-          <path d="M688 438h284M734 392v92M810 392v92M886 392v92M962 392v92" stroke-opacity=".16" stroke-width="5"/>
-          <path d="M104 544c154-48 304-48 450 0s302 48 468-2" stroke-opacity=".12" stroke-width="10"/>
-        </g>
-      </svg>`,
-      'radial-gradient(90% 80% at 70% 20%, rgba(125,211,252,0.18), transparent 60%), linear-gradient(135deg, rgba(14,165,233,0.14), rgba(2,6,23,0.04) 68%)',
-    ),
-  },
-  {
     id: 'smart-irrigation',
     title: 'Irrigazione Smart',
     description: 'Valve control, cycle scheduling and weather forecasts.',
@@ -128,38 +94,6 @@ const SYSTEM_PORTALS = [
       'radial-gradient(85% 90% at 25% 20%, rgba(74,222,128,0.18), transparent 58%), linear-gradient(135deg, rgba(16,185,129,0.14), rgba(8,145,178,0.06) 58%, rgba(2,6,23,0.05))',
     ),
   },
-  {
-    id: 'pool-spa',
-    title: 'Piscina & Spa',
-    description: 'Filtrazione, riscaldamento acqua e illuminazione subacquea.',
-    route: '/appgallery/pool',
-    icon: Waves,
-    iconWrapClass: 'bg-cyan-400/20 text-cyan-200',
-    glowClass: 'from-cyan-400/30 via-sky-400/10 to-transparent',
-    borderHoverClass: 'group-hover:border-cyan-300/35',
-    backdropStyle: buildPortalBackdropStyle(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
-        <defs>
-          <radialGradient id="spaGlow" cx=".7" cy=".35" r=".55">
-            <stop offset="0" stop-color="#67e8f9" stop-opacity=".22"/>
-            <stop offset=".62" stop-color="#38bdf8" stop-opacity=".07"/>
-            <stop offset="1" stop-color="#020617" stop-opacity=".02"/>
-          </radialGradient>
-        </defs>
-        <rect x="608" y="120" width="368" height="368" rx="184" fill="url(#spaGlow)" stroke="#a5f3fc" stroke-opacity=".16" stroke-width="6"/>
-        <g fill="none" stroke="#a5f3fc" stroke-linecap="round">
-          <path d="M92 210c94 46 188 46 282 0s188-46 282 0 188 46 282 0 188-46 282 0" stroke-opacity=".22" stroke-width="8"/>
-          <path d="M60 304c96 42 194 42 292 0s196-42 294 0 196 42 294 0 196-42 294 0" stroke-opacity=".18" stroke-width="7"/>
-          <path d="M92 398c94 46 188 46 282 0s188-46 282 0 188 46 282 0 188-46 282 0" stroke-opacity=".16" stroke-width="8"/>
-          <path d="M128 520h912M168 570h820M218 476v128M316 476v128M414 476v128M512 476v128M610 476v128M708 476v128M806 476v128M904 476v128" stroke-opacity=".1" stroke-width="4"/>
-          <circle cx="792" cy="304" r="92" stroke-opacity=".18" stroke-width="7"/>
-          <circle cx="792" cy="304" r="48" stroke-opacity=".14" stroke-width="5"/>
-          <path d="M1012 154c32 34 32 76 0 126M1060 138c48 54 48 122 0 204" stroke-opacity=".16" stroke-width="6"/>
-        </g>
-      </svg>`,
-      'radial-gradient(88% 88% at 72% 24%, rgba(103,232,249,0.18), transparent 58%), linear-gradient(135deg, rgba(6,182,212,0.15), rgba(59,130,246,0.06) 58%, rgba(2,6,23,0.05))',
-    ),
-  },
 ];
 
 // Every entry gets its label from the `irrigation.nav.*` translation keys when
@@ -181,17 +115,15 @@ const IRRIGATION_SECTION_ROUTES = {
   configuration: '/appgallery/irrigation/settings',
 };
 
-const COMING_SOON_WORKSPACE_NAVIGATION = [
-  { id: 'overview', icon: LayoutDashboard },
-];
-
+// The label is rendered as visible text and as the tooltip, so it carries a
+// key rather than a word.
 const IRRIGATION_ZONE_ICON_OPTIONS = [
-  { key: 'sprout', label: 'Germoglio', icon: Sprout },
-  { key: 'leaf', label: 'Foglia', icon: Leaf },
-  { key: 'leafy-green', label: 'Fogliame', icon: LeafyGreen },
-  { key: 'flower-2', label: 'Fiore', icon: Flower2 },
-  { key: 'tree-pine', label: 'Pino', icon: TreePine },
-  { key: 'trees', label: 'Alberi', icon: Trees },
+  { key: 'sprout', labelKey: 'irrigation.icon.sprout', icon: Sprout },
+  { key: 'leaf', labelKey: 'irrigation.icon.leaf', icon: Leaf },
+  { key: 'leafy-green', labelKey: 'irrigation.icon.leafyGreen', icon: LeafyGreen },
+  { key: 'flower-2', labelKey: 'irrigation.icon.flower', icon: Flower2 },
+  { key: 'tree-pine', labelKey: 'irrigation.icon.pine', icon: TreePine },
+  { key: 'trees', labelKey: 'irrigation.icon.trees', icon: Trees },
 ];
 
 const IRRIGATION_ZONE_ICON_COMPONENTS = {
@@ -933,12 +865,6 @@ function normalizeAppGalleryViewToken(value) {
   if (token.startsWith('irrigation')) {
     return 'irrigation';
   }
-  if (token.startsWith('technical')) {
-    return 'technical';
-  }
-  if (token.startsWith('pool')) {
-    return 'pool';
-  }
   return 'launcher';
 }
 
@@ -1098,28 +1024,6 @@ function PortalCard({ portal, onNavigate = navigateTo }) {
   );
 }
 
-function CreateDashboardPlaceholder() {
-  const { t } = useI18n();
-  return (
-    <motion.div
-      variants={cardVariants}
-      className="relative flex aspect-video w-full items-center justify-center overflow-hidden rounded-3xl border border-dashed border-[color:var(--ui-border-strong)] bg-[color:var(--ui-fill-tertiary)] p-6 text-center backdrop-blur-3xl"
-    >
-      <div className="flex flex-col items-center gap-3">
-        <span className="inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-          <Plus className="h-6 w-6" />
-        </span>
-        <div>
-          <p className="text-lg font-semibold text-[color:var(--ui-text-primary)]">{t('apps.gallery.newDashboard')}</p>
-          <p className="mt-1 text-sm text-[color:var(--ui-text-tertiary)]">{t('apps.gallery.newDashboardSoon')}</p>
-          <span className="mt-3 inline-flex rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] px-3 py-1 text-[10px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">
-            {t('apps.gallery.soon')}
-          </span>
-        </div>
-      </div>
-    </motion.div>
-  );
-}
 
 function ZoneConfigModal({
   isOpen,
@@ -1248,9 +1152,7 @@ function ZoneConfigModal({
 function LauncherView({ onNavigate = navigateTo }) {
   const { t } = useI18n();
   const portalKeys = {
-    'technical-room': ['apps.portal.technical.title', 'apps.portal.technical.description'],
     'smart-irrigation': ['apps.portal.irrigation.title', 'apps.portal.irrigation.description'],
-    'pool-spa': ['apps.portal.pool.title', 'apps.portal.pool.description'],
   };
   return (
     <div className="dashboard-page-content dashboard-page-content-wide gap-10 pb-8">
@@ -1300,7 +1202,6 @@ function LauncherView({ onNavigate = navigateTo }) {
           animate="visible"
           className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
         >
-          <CreateDashboardPlaceholder />
         </motion.div>
       </section>
     </div>
@@ -3116,7 +3017,7 @@ function IrrigationDashboardView({
                                   type="button"
                                   onClick={() => updateZoneIcon(zone.id, option.key)}
                                   aria-pressed={selected}
-                                  title={option.label}
+                                  title={t(option.labelKey)}
                                   className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors ${
                                     selected
                                       ? 'border-cyan-300/45 bg-cyan-400/20 text-cyan-100'
@@ -3124,7 +3025,7 @@ function IrrigationDashboardView({
                                   }`}
                                 >
                                   <OptionIcon className="h-3.5 w-3.5" />
-                                  <span>{option.label}</span>
+                                  <span>{t(option.labelKey)}</span>
                                 </button>
                               );
                             })}
@@ -3418,41 +3319,6 @@ function IrrigationDashboardView({
   );
 }
 
-function ComingSoonPortalView({ view, onNavigate = navigateTo }) {
-  const { t } = useI18n();
-  const titleByView = {
-    technical: t('apps.portal.technical.title'),
-    pool: t('apps.portal.pool.title'),
-  };
-  const title = titleByView[view] ?? t('apps.gallery.board');
-  const description = view === 'pool'
-    ? t('apps.portal.pool.description')
-    : view === 'technical'
-      ? t('apps.portal.technical.description')
-      : t('apps.gallery.domusBoard');
-  const PortalIcon = view === 'pool' ? Waves : Cpu;
-
-  return (
-    <AppWorkspaceShell
-      appName={title}
-      appSubtitle={description}
-      appIcon={PortalIcon}
-      accentColor={view === 'pool' ? '#22d3ee' : '#38bdf8'}
-      navigationItems={COMING_SOON_WORKSPACE_NAVIGATION.map((item) => ({ ...item, label: t('irrigation.nav.overview') }))}
-      activeNavigationId="overview"
-      onNavigationChange={() => undefined}
-      onBack={() => onNavigate('/appgallery')}
-      statusLabel={t('apps.gallery.demoSoon')}
-      mobileHeaderHidden
-      mobileBackInNavigation
-      contentClassName="bg-[color:var(--ui-bg-grouped)]"
-      backLabel={t('irrigation.backLibrary')}
-    >
-      <ComingSoonAppDemo variant={view === 'pool' ? 'pool' : 'technical'} />
-    </AppWorkspaceShell>
-  );
-}
-
 /**
  * @typedef {Object} AppGalleryProps
  * @property {boolean=} canConfigureApps
@@ -3538,9 +3404,7 @@ export function AppGallery({
         className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg-canvas)_22%,transparent),transparent_36%,color-mix(in_srgb,var(--ui-bg-grouped)_28%,transparent)_100%)]"
       />
 
-      {activeView === 'launcher' ? (
-        <LauncherView onNavigate={handleNavigate} />
-      ) : activeView === 'irrigation' ? (
+      {activeView === 'irrigation' ? (
         <IrrigationDashboardView
           canConfigureApps={canConfigureApps}
           currentUserId={currentUserId}
@@ -3556,10 +3420,7 @@ export function AppGallery({
           onNavigate={handleNavigate}
         />
       ) : (
-        <ComingSoonPortalView
-          view={activeView}
-          onNavigate={handleNavigate}
-        />
+        <LauncherView onNavigate={handleNavigate} />
       )}
     </div>
   );

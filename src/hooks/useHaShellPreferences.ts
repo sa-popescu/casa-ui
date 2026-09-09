@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   applyHaSidebarMode,
   buildHaCoreUserDataReadMessage,
+  HA_SIDEBAR_STORAGE_KEY,
   buildHaCoreUserDataWithDefaultPanel,
   buildHaCoreUserDataWriteMessage,
   forgetRememberedSidebarMode,
@@ -302,6 +303,58 @@ export function useHaShellPreferences({
     refreshDefaultPanel,
     refreshSidebar,
   };
+}
+
+/**
+ * Whether Home Assistant's own sidebar is currently hidden.
+ *
+ * Read-only and deliberately cheap: the navigation surfaces need to know only
+ * whether to offer the way back into Home Assistant, and they must not depend
+ * on the panel bridge to find out. False whenever the host is unreachable,
+ * because outside the Home Assistant shell there is no sidebar to have hidden
+ * and no `/profile` worth linking to.
+ *
+ * The value is re-read on the two events that can change it without this app
+ * doing anything: the shell persisting the mode (a `storage` event, which
+ * reaches this frame because the write happens in the parent document) and the
+ * tab becoming visible again after the user changed it elsewhere.
+ */
+export function useHaSidebarHidden(): boolean {
+  const [isHidden, setIsHidden] = useState(false);
+
+  useEffect(() => {
+    let isActive = true;
+
+    const readNow = () => {
+      const read = readHaSidebarMode();
+      if (!isActive) return;
+      setIsHidden(read.available && read.mode === HA_HIDDEN_SIDEBAR_MODE);
+    };
+
+    readNow();
+
+    if (typeof window === 'undefined') {
+      return () => {
+        isActive = false;
+      };
+    }
+
+    const handleStorage = (event: StorageEvent) => {
+      // `key` is null when the whole store was cleared, which also counts.
+      if (event.key !== null && event.key !== HA_SIDEBAR_STORAGE_KEY) return;
+      readNow();
+    };
+
+    window.addEventListener('storage', handleStorage);
+    document.addEventListener('visibilitychange', readNow);
+    return () => {
+      isActive = false;
+      window.removeEventListener('storage', handleStorage);
+      document.removeEventListener('visibilitychange', readNow);
+    };
+  }, []);
+
+  return isHidden;
 }
 
 export default useHaShellPreferences;
