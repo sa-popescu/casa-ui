@@ -1868,7 +1868,8 @@ body {
   padding-block: 0.35rem;
 }
 
-.rooms-page-header-compact .rooms-page-header-surface::before {
+.rooms-page-header-compact .rooms-page-header-surface::before,
+.rooms-page-header[data-scrolled='true'] .rooms-page-header-surface::before {
   border-color: var(--ui-border);
   opacity: 1;
   transform: translateY(0) scale(1);

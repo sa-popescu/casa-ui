@@ -105,7 +105,17 @@ const ROOM_ID_CUSTOM_PREFIX = 'custom:';
 /** Sentinel option in the "move this floor" dropdown; never a property id. */
 const NEW_PROPERTY_OPTION_ID = '__new_property__';
 const ROOM_TITLE_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
-const ROOM_HEADER_COMPACT_SCROLL_PX = 48;
+// Collapsing the header removes the details row, which shortens the page. With
+// one threshold that shortening can pull the scroll position back above the
+// line, expanding the header again, forever. Entering and leaving at different
+// offsets breaks the loop, and the reserve below refuses to collapse at all
+// unless the page has more slack than the details row is tall.
+const ROOM_HEADER_COMPACT_ENTER_PX = 64;
+const ROOM_HEADER_COMPACT_EXIT_PX = 24;
+const ROOM_HEADER_COMPACT_MIN_SLACK_PX = 160;
+// The glass has to be there as soon as anything scrolls under it, not only once
+// the header collapses, or the cards show through a transparent bar.
+const ROOM_HEADER_GLASS_SCROLL_PX = 4;
 const ROOM_MODAL_INPUT_CLASS =
   'ui-input min-h-10 w-full rounded-xl px-4 py-2.5 text-sm transition-all focus:outline-none';
 const ROOM_MODAL_PRIMARY_BUTTON_CLASS =
@@ -1834,6 +1844,7 @@ export function RoomsDashboard({
   const suppressNextSectionTargetClickRef = React.useRef<string | null>(null);
   const [customRooms, setCustomRooms] = React.useState<CustomRoomRecord[]>(readStoredCustomRooms);
   const [isRoomsHeaderCompact, setIsRoomsHeaderCompact] = React.useState(false);
+  const [isRoomsHeaderScrolled, setIsRoomsHeaderScrolled] = React.useState(false);
   const [roomTitleScrollEdges, setRoomTitleScrollEdges] = React.useState({
     start: false,
     end: false,
@@ -2233,8 +2244,27 @@ export function RoomsDashboard({
   }, [roomTitleScrollEdges.end, roomTitleScrollEdges.start]);
 
   const handleRoomsPageScroll = React.useCallback((event: React.UIEvent<HTMLDivElement>) => {
-    const nextCompact = event.currentTarget.scrollTop >= ROOM_HEADER_COMPACT_SCROLL_PX;
-    setIsRoomsHeaderCompact((current) => (current === nextCompact ? current : nextCompact));
+    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
+    const slack = scrollHeight - clientHeight;
+
+    setIsRoomsHeaderScrolled((current) => {
+      const next = scrollTop > ROOM_HEADER_GLASS_SCROLL_PX;
+      return current === next ? current : next;
+    });
+
+    setIsRoomsHeaderCompact((current) => {
+      if (current) {
+        // Leave compact well below the entry point, so the height the collapse
+        // gave back cannot immediately trip the threshold again.
+        return scrollTop <= ROOM_HEADER_COMPACT_EXIT_PX ? false : current;
+      }
+      if (slack < ROOM_HEADER_COMPACT_MIN_SLACK_PX) {
+        // Too little to scroll: collapsing would remove the very scroll that
+        // caused it.
+        return current;
+      }
+      return scrollTop >= ROOM_HEADER_COMPACT_ENTER_PX ? true : current;
+    });
   }, []);
 
   React.useEffect(() => {
@@ -7322,6 +7352,7 @@ export function RoomsDashboard({
           <header
             data-testid="rooms-page-header"
             data-compact={isRoomsHeaderCompact ? 'true' : 'false'}
+            data-scrolled={isRoomsHeaderScrolled ? 'true' : 'false'}
             className={cn('rooms-page-header w-full', isRoomsHeaderCompact && 'rooms-page-header-compact')}
             style={{ gridArea: 'header' }}
           >

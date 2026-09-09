@@ -57,9 +57,16 @@ function commandKey(request: DeviceCommandRequest) {
   return request.key?.trim() || `${request.domain}.${request.service}:${request.entityId}`;
 }
 
+/**
+ * Home Assistant's own words about why it refused the call, or nothing.
+ *
+ * This deliberately invents no copy. A caller that gets undefined knows only
+ * that the call failed, and the interface says that in the user's language
+ * instead of repeating a sentence that was never spoken.
+ */
 function errorMessage(error: unknown) {
   if (error instanceof Error && error.message.trim()) return error.message.trim();
-  return 'Comando non completato';
+  return undefined;
 }
 
 export function useDeviceCommandCoordinator({
@@ -147,7 +154,6 @@ export function useDeviceCommandCoordinator({
         startedAt: now,
         updatedAt: now,
         rollbackReason: 'connection_lost',
-        errorMessage: 'Connessione Home Assistant non affidabile',
       };
       publish(status);
       request.onRollback?.('connection_lost', entitiesRef.current[request.entityId]);
@@ -188,11 +194,11 @@ export function useDeviceCommandCoordinator({
     const active = runtimeRef.current.get(key);
     if (!active || active.id !== id) return false;
     if (!accepted) {
-      settleRollback(key, 'service_rejected', 'error', 'Home Assistant ha rifiutato il comando', id);
+      settleRollback(key, 'service_rejected', 'error', undefined, id);
       return false;
     }
     if (!reliableRef.current) {
-      settleRollback(key, 'connection_lost', 'rollback', 'Connessione persa durante il comando', id);
+      settleRollback(key, 'connection_lost', 'rollback', undefined, id);
       return false;
     }
 
@@ -216,13 +222,7 @@ export function useDeviceCommandCoordinator({
     request.onAwaitingConfirmation?.();
     const timeoutMs = Math.max(500, request.timeoutMs ?? defaultTimeoutMs);
     active.timeoutId = globalThis.setTimeout(() => {
-      settleRollback(
-        key,
-        'confirmation_timeout',
-        'rollback',
-        'Home Assistant non ha confermato il nuovo stato',
-        id,
-      );
+      settleRollback(key, 'confirmation_timeout', 'rollback', undefined, id);
     }, timeoutMs);
     return true;
   }, [defaultTimeoutMs, publish, settleConfirmed, settleRollback]);
