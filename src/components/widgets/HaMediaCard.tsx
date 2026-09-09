@@ -114,8 +114,6 @@ const COMMON_MEDIA_LABEL_KEYS: Record<string, TranslationKey> = {
   speaker: 'controls.media.type.speaker',
   receiver: 'controls.media.type.receiver',
   projector: 'controls.media.type.projector',
-  tv: 'controls.media.type.tv',
-  television: 'controls.media.type.tv',
   playlist: 'controls.media.type.playlist',
   channel: 'controls.media.type.channel',
   episode: 'controls.media.type.episode',
@@ -126,6 +124,8 @@ function formatCommonMediaLabel(value: string | undefined, t: Translate) {
   const raw = normalizeSourceName(value ?? '');
   if (!raw) return undefined;
   const normalized = raw.toLowerCase().replace(/[_-]+/g, ' ');
+  // The same abbreviation in every supported locale, so it needs no catalog entry.
+  if (normalized === 'tv' || normalized === 'television') return 'TV';
   const key = COMMON_MEDIA_LABEL_KEYS[normalized];
   return key ? t(key) : raw;
 }
