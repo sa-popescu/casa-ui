@@ -53,7 +53,7 @@ export function toBoolean(value: unknown) {
         'supported',
         'available',
         '1',
-        'attivo',
+        'attivo', // i18n-audit-ignore: matches Home Assistant's own text
         'presente',
         'rilevato',
       ].includes(normalized)
@@ -71,7 +71,7 @@ export function toBoolean(value: unknown) {
         '0',
         'assente',
         'inattivo',
-        'spento',
+        'spento', // i18n-audit-ignore: matches Home Assistant's own text
         'silenzioso',
       ].includes(normalized)
     ) {

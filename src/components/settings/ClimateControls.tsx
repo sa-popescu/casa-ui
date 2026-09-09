@@ -302,7 +302,7 @@ function fanActionLabel(mode: string) {
     return 'Auto';
   }
   if (normalized === 'low') {
-    return 'Bassa';
+    return 'Bassa'; // i18n-audit-ignore: canonical label translated by localizeClimateLabel.
   }
   if (normalized === 'medium' || normalized === 'mid') {
     return 'Media';
@@ -363,7 +363,7 @@ function presetActionLabel(mode: string) {
     return 'Fuori casa';
   }
   if (normalized === 'sleep') {
-    return 'Notte';
+    return 'Notte'; // i18n-audit-ignore: canonical label translated by localizeClimateLabel.
   }
   if (normalized === 'boost') {
     return 'Boost';

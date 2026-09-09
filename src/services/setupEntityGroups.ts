@@ -20,30 +20,29 @@ export type SetupEntityGroupId =
 
 export type SetupEntityGroup = {
   id: SetupEntityGroupId;
-  label: string;
   count: number;
 };
 
-const GROUP_LABELS: Record<SetupEntityGroupId, string> = {
-  lights: 'Luci',
-  locks: 'Serrature',
-  covers: 'Tapparelle e coperture',
-  climate: 'Clima e aria',
-  security: 'Sicurezza',
-  cameras: 'Telecamere',
-  energy: 'Energia e consumi',
-  sensors: 'Sensori',
-  controls: 'Interruttori e comandi',
-  media: 'Media',
-  cleaning: 'Pulizia',
-  presence: 'Persone e presenza',
-  scenes: 'Scene e automazioni',
-  weather: 'Meteo',
-  updates: 'Aggiornamenti',
-  other: 'Altro',
-};
-
-const GROUP_ORDER = Object.keys(GROUP_LABELS) as SetupEntityGroupId[];
+// Presentation order only. The onboarding summary renders every group through
+// the `group.<id>` onboarding translation keys, so no label is stored here.
+const GROUP_ORDER: SetupEntityGroupId[] = [
+  'lights',
+  'locks',
+  'covers',
+  'climate',
+  'security',
+  'cameras',
+  'energy',
+  'sensors',
+  'controls',
+  'media',
+  'cleaning',
+  'presence',
+  'scenes',
+  'weather',
+  'updates',
+  'other',
+];
 
 const ENERGY_DEVICE_CLASSES = new Set([
   'current',
@@ -137,7 +136,7 @@ export function groupLegacySetupDomains(domains: Record<string, number>) {
 
 export function listSetupEntityGroups(groups: Record<string, number>): SetupEntityGroup[] {
   return GROUP_ORDER
-    .map((id) => ({ id, label: GROUP_LABELS[id], count: groups[id] ?? 0 }))
+    .map((id) => ({ id, count: groups[id] ?? 0 }))
     .filter((group) => group.count > 0)
     .sort((left, right) => {
       if (left.id === 'other') return 1;

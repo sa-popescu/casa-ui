@@ -1,5 +1,5 @@
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useI18n, type TranslationParameters } from '../../i18n/I18nProvider';
+import { useI18n, type AppLocale, type TranslationParameters } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import type { ActiveDevice } from '../settings/types';
 import { useLocation, useNavigate } from 'react-router';
@@ -353,7 +353,7 @@ import {
 // parameter, because hooks can only be called inside components.
 type SurfaceTranslate = (key: TranslationKey, parameters?: TranslationParameters) => string;
 
-const loadConsumptionDashboard = () => import('../../pages/Consumi');
+const loadConsumptionDashboard = () => import('../../pages/Consumi'); // i18n-audit-ignore: module path, not interface copy.
 const loadConsumptionEditor = () => import('../settings/ConsumptionEditorSidebar');
 const loadAutomationsBuilder = () => import('../../pages/AutomationsBuilder');
 const loadAppGallery = () => import('../../pages/AppGallery');
@@ -1201,7 +1201,7 @@ function resolveMediaCapabilities(entity?: MockEntityState) {
 // Without a live Home Assistant entity the sheet may only show what the card
 // itself stores. Anything the card does not know stays undefined so the UI
 // renders an empty value instead of an invented one.
-function buildFallbackVacuumAttributes(widget: Widget) {
+function buildFallbackVacuumAttributes(widget: Widget, locale: AppLocale) {
   const cleanedArea =
     typeof widget.vacuumCleanedArea === 'number' && Number.isFinite(widget.vacuumCleanedArea)
       ? Math.round(Math.max(0, widget.vacuumCleanedArea) * 10) / 10
@@ -1213,7 +1213,7 @@ function buildFallbackVacuumAttributes(widget: Widget) {
 
   return {
     friendly_name: widget.title,
-    status: translateVacuumState(normalizeVacuumState(widget.status)),
+    status: translateVacuumState(normalizeVacuumState(widget.status), locale),
     battery_level: typeof widget.value === 'number' ? Math.round(widget.value) : undefined,
     fan_speed: widget.vacuumFanSpeed?.trim() || undefined,
     cleaned_area: cleanedArea,
@@ -4029,7 +4029,7 @@ export function MainBoard() {
     const rawAttributes = liveEntity?.rawAttributes ?? fallbackSpeaker.rawAttributes;
     const rawMediaStateValue = liveEntity?.state ?? liveEntity?.stateLabel ?? activeWidget.status;
     const mediaState = resolveMediaState(rawMediaStateValue);
-    const mediaStateLabel = translateMediaPlayerState(rawMediaStateValue, activeWidget.status ?? fallbackSpeaker.status);
+    const mediaStateLabel = translateMediaPlayerState(rawMediaStateValue, activeWidget.status ?? fallbackSpeaker.status, locale);
     const capabilities = resolveMediaCapabilities(liveEntity);
     const resolvedDuration =
       typeof liveEntity?.mediaDuration === 'number'
@@ -4117,6 +4117,7 @@ export function MainBoard() {
           subtitle: translateMediaPlayerState(
             toTrimmedString(entity.state) ?? toTrimmedString(entity.stateLabel),
             toTrimmedString(entity.stateLabel) ?? toTrimmedString(entity.state) ?? t('home.available'),
+            locale,
           ),
           kind: inferMediaOutputKind(friendlyName),
         });
@@ -4194,14 +4195,14 @@ export function MainBoard() {
       multiroomDevices,
       rawAttributes,
     };
-  }, [activeWidget, haStatesForUi, isHaConnected, state.speaker]);
+  }, [activeWidget, haStatesForUi, isHaConnected, locale, state.speaker]);
 
   const contextVacuum = useMemo(() => {
     if (activeWidget?.kind !== 'vacuum') {
       return {
         name: 'Robot aspirapolvere',
         state: 'unknown',
-        status: translateVacuumState('unknown'),
+        status: translateVacuumState('unknown', locale),
         batteryLevel: undefined as number | undefined,
         cleanedArea: undefined as number | undefined,
         cleanedAreaUnit: undefined as string | undefined,
@@ -4244,8 +4245,8 @@ export function MainBoard() {
     const statusText = normalizedState === 'error'
       ? toTrimmedString(sourceAttributes?.error_description) ??
         toTrimmedString(sourceAttributes?.error) ??
-        translateVacuumState(normalizedState)
-      : translateVacuumState(normalizedState);
+        translateVacuumState(normalizedState, locale)
+      : translateVacuumState(normalizedState, locale);
     const fanSpeed =
       toTrimmedString(sourceAttributes?.fan_speed) ??
       toTrimmedString(sourceAttributes?.fan_mode);
@@ -4294,12 +4295,12 @@ export function MainBoard() {
       areaOptions,
       rawAttributes: sourceAttributes,
     };
-  }, [activeWidget, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUrl]);
+  }, [activeWidget, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUrl, locale]);
 
   const contextAlarm = useMemo(() => {
     if (activeWidget?.kind !== 'alarm') {
       return {
-        name: 'Allarme',
+        name: t('alarm.fallback'),
         state: 'disarmed',
         status: t('alarm.state.disarmed'),
         codeArmRequired: false,
@@ -4409,7 +4410,7 @@ export function MainBoard() {
       connectionEntityId: activeWidget.lockConnectionEntityId,
     });
     const batteryLevel = resolveDeviceBatteryLevel(liveEntity, telemetryEntities.batteryEntity);
-    const connection = resolveDeviceConnection(liveEntity, telemetryEntities.connectionEntity);
+    const connection = resolveDeviceConnection(liveEntity, telemetryEntities.connectionEntity, locale);
 
     return {
       name:
@@ -4429,14 +4430,14 @@ export function MainBoard() {
       rawAttributes,
       lockCode: activeWidgetSecrets.values.lockCode?.trim() || undefined,
     };
-  }, [activeWidget, activeWidgetSecrets.values, haCurrentUser?.name, haEntityRegistry, haStatesForUi, isHaConnected, lockActivityStatusByEntity, lockTimelineByEntity, t]);
+  }, [activeWidget, activeWidgetSecrets.values, haCurrentUser?.name, haEntityRegistry, haStatesForUi, isHaConnected, locale, lockActivityStatusByEntity, lockTimelineByEntity, t]);
 
   const contextCover = useMemo(() => {
     if (activeWidget?.kind !== 'cover') {
       return {
         name: 'Tapparella',
         state: 'unknown',
-        status: translateCoverState('unknown'),
+        status: translateCoverState('unknown', locale),
         position: 70,
         tiltPosition: 50,
         supportedFeatures: undefined as number | undefined,
@@ -4476,7 +4477,7 @@ export function MainBoard() {
         toTrimmedString(rawAttributes?.friendly_name) ||
         'Tapparella',
       state: stateValue,
-      status: `${translateCoverState(stateValue)} ${position}%`,
+      status: `${translateCoverState(stateValue, locale)} ${position}%`,
       position,
       tiltPosition,
       supportedFeatures: capabilities.supportedFeatures,
@@ -4490,7 +4491,7 @@ export function MainBoard() {
       supportsStopTilt: capabilities.supportsStopTilt,
       rawAttributes,
     };
-  }, [activeWidget, haStatesForUi]);
+  }, [activeWidget, haStatesForUi, locale]);
 
   const activeActivityTarget = useMemo(() => {
     if (!isHaConnected || (activeWidget?.kind !== 'lock' && activeWidget?.kind !== 'alarm')) {
@@ -5400,6 +5401,7 @@ export function MainBoard() {
             statusLabel = translateMediaPlayerState(
               liveEntity.state ?? liveEntity.stateLabel ?? widget.status,
               liveEntity.stateLabel ?? liveEntity.state ?? widget.status,
+              locale,
             );
             value = typeof liveEntity.progress === 'number' ? liveEntity.progress : value;
           } else if (widget.kind === 'climate') {
@@ -8704,7 +8706,7 @@ export function MainBoard() {
         name:
           widget.title ||
           toTrimmedString(rawAttributes?.friendly_name) ||
-          'Allarme',
+          t('alarm.fallback'),
         microWidgets,
         status: stateValue,
         alarmState: stateValue,
@@ -8716,7 +8718,7 @@ export function MainBoard() {
     }
 
     if (widget.kind === 'vacuum') {
-      const sourceAttributes = liveEntity?.rawAttributes ?? buildFallbackVacuumAttributes(widget);
+      const sourceAttributes = liveEntity?.rawAttributes ?? buildFallbackVacuumAttributes(widget, locale);
       const normalizedState = normalizeVacuumState(
         toTrimmedString(liveEntity?.stateLabel) ??
           toTrimmedString(liveEntity?.state) ??
@@ -8730,7 +8732,7 @@ export function MainBoard() {
           toTrimmedString(sourceAttributes?.friendly_name) ||
           'Robot Vacuum',
         microWidgets,
-        status: toTrimmedString(sourceAttributes?.status) ?? translateVacuumState(normalizedState),
+        status: toTrimmedString(sourceAttributes?.status) ?? translateVacuumState(normalizedState, locale),
         vacuumState: normalizedState,
         vacuumBatteryLevel:
           toFiniteNumber(sourceAttributes?.battery_level) ??
@@ -8800,7 +8802,7 @@ export function MainBoard() {
           toTrimmedString(rawAttributes?.friendly_name) ||
           'Tapparella',
         microWidgets,
-        status: `${translateCoverState(stateValue)} ${position}%`,
+        status: `${translateCoverState(stateValue, locale)} ${position}%`,
         coverState: stateValue,
         coverPosition: position,
         coverTiltPosition: tiltPosition,

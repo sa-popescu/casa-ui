@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
+
 export type MediaPlayerStateKey =
   | 'playing'
   | 'paused'
@@ -50,16 +52,16 @@ export function normalizeMediaPlayerStateKey(value: string | undefined): MediaPl
   return 'unknown';
 }
 
-export function translateMediaPlayerState(value: string | undefined, fallback = 'Sconosciuto') {
+// Callers outside a component pass the active locale explicitly; the default
+// keeps the English source string rather than silently falling back to Italian.
+export function translateMediaPlayerState(
+  value: string | undefined,
+  fallback?: string,
+  locale: AppLocale = DEFAULT_LOCALE,
+) {
   const state = normalizeMediaPlayerStateKey(value);
-  if (state === 'playing') return 'In riproduzione';
-  if (state === 'paused') return 'In pausa';
-  if (state === 'idle') return 'Inattivo';
-  if (state === 'buffering') return 'Caricamento';
-  if (state === 'on') return 'Acceso';
-  if (state === 'off') return 'Spento';
-  if (state === 'standby') return 'Standby';
-  if (state === 'unavailable') return 'Non disponibile';
-  if (state === 'unknown') return fallback;
-  return fallback;
+  if (state === 'unknown') {
+    return fallback ?? translateForLocale(locale, 'controls.media.state.unknown');
+  }
+  return translateForLocale(locale, `controls.media.state.${state}` as const);
 }

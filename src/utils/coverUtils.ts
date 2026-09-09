@@ -1,3 +1,5 @@
+import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
+import type { TranslationKey } from '../i18n/translations';
 import type { MockEntityState } from '../types/ha';
 
 export const COVER_FEATURE_OPEN = 1;
@@ -68,26 +70,19 @@ export function normalizeCoverState(value: string | undefined): NormalizedCoverS
   return 'unknown';
 }
 
-export function translateCoverState(state: string) {
-  if (state === 'open') {
-    return 'Aperta';
-  }
-  if (state === 'closed') {
-    return 'Chiusa';
-  }
-  if (state === 'opening') {
-    return 'In apertura';
-  }
-  if (state === 'closing') {
-    return 'In chiusura';
-  }
-  if (state === 'stopped') {
-    return 'Fermata';
-  }
-  if (state === 'unavailable') {
-    return 'Non disponibile';
-  }
-  return 'Sconosciuta';
+const COVER_STATE_KEYS: Record<string, TranslationKey> = {
+  open: 'controls.cover.state.open',
+  closed: 'controls.cover.state.closed',
+  opening: 'controls.cover.state.opening',
+  closing: 'controls.cover.state.closing',
+  stopped: 'controls.cover.state.stopped',
+  unavailable: 'controls.cover.state.unavailable',
+};
+
+// Callers outside a component pass the active locale explicitly; the default
+// keeps the English source string rather than silently falling back to Italian.
+export function translateCoverState(state: string, locale: AppLocale = DEFAULT_LOCALE) {
+  return translateForLocale(locale, COVER_STATE_KEYS[state] ?? 'controls.cover.state.unknown');
 }
 
 export function resolveCoverPosition(

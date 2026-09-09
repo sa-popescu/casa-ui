@@ -26,10 +26,10 @@ const CONSUMPTION_HISTORY_WINDOWS = [3, 6, 12, 24] as const;
 
 function normalizeSwitchState(value: string | undefined): ResolvedSwitchState {
   const normalized = (value ?? '').trim().toLowerCase().replace(/[\s-]+/g, '_');
-  if (['on', 'active', 'enabled', 'true', 'acceso', 'accesa', 'attivo', 'attiva'].includes(normalized)) {
+  if (['on', 'active', 'enabled', 'true', 'acceso', 'accesa', 'attivo', 'attiva'].includes(normalized)) { // i18n-audit-ignore: matches Home Assistant's own text
     return 'on';
   }
-  if (['off', 'inactive', 'disabled', 'false', 'spento', 'spenta', 'disattivo', 'disattiva'].includes(normalized)) {
+  if (['off', 'inactive', 'disabled', 'false', 'spento', 'spenta', 'disattivo', 'disattiva'].includes(normalized)) { // i18n-audit-ignore: matches Home Assistant's own text
     return 'off';
   }
   if (normalized === 'unavailable') {

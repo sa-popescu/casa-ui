@@ -35,15 +35,15 @@ describe('buildMediaCardModel', () => {
   it('keeps official media-player states distinct', () => {
     expect(buildMediaCardModel({ widget, liveEntity: { state: 'on' } })).toMatchObject({
       state: 'on',
-      stateLabel: 'Acceso',
+      stateLabel: 'On',
     });
     expect(buildMediaCardModel({ widget, liveEntity: { state: 'buffering' } })).toMatchObject({
       displayState: 'buffering',
-      stateLabel: 'Caricamento',
+      stateLabel: 'Buffering',
     });
     expect(buildMediaCardModel({ widget, liveEntity: { state: 'off' } })).toMatchObject({
       displayState: 'off',
-      stateLabel: 'Spento',
+      stateLabel: 'Off',
     });
     expect(buildMediaCardModel({ widget, liveEntity: { state: 'standby' } })).toMatchObject({
       displayState: 'off',

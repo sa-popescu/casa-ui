@@ -162,12 +162,14 @@ const SYSTEM_PORTALS = [
   },
 ];
 
+// Every entry gets its label from the `irrigation.nav.*` translation keys when
+// the workspace is rendered, so none is stored here.
 const IRRIGATION_WORKSPACE_NAVIGATION = [
-  { id: 'overview', label: 'Panoramica', icon: LayoutDashboard },
-  { id: 'zones', label: 'Zone', icon: Sprout },
-  { id: 'calendar', label: 'Calendario', icon: CalendarDays },
-  { id: 'usage', label: 'Consumi', icon: Gauge },
-  { id: 'configuration', label: 'Impostazioni', icon: Settings2, placement: 'footer', mobileHidden: true },
+  { id: 'overview', icon: LayoutDashboard },
+  { id: 'zones', icon: Sprout },
+  { id: 'calendar', icon: CalendarDays },
+  { id: 'usage', icon: Gauge },
+  { id: 'configuration', icon: Settings2, placement: 'footer', mobileHidden: true },
 ];
 
 const IRRIGATION_SECTION_ROUTES = {
@@ -180,7 +182,7 @@ const IRRIGATION_SECTION_ROUTES = {
 };
 
 const COMING_SOON_WORKSPACE_NAVIGATION = [
-  { id: 'overview', label: 'Panoramica', icon: LayoutDashboard },
+  { id: 'overview', icon: LayoutDashboard },
 ];
 
 const IRRIGATION_ZONE_ICON_OPTIONS = [

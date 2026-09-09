@@ -132,7 +132,7 @@ function resolveEntityValue(state: MockEntityState | undefined, locale: AppLocal
   if (!state) return translateForLocale(locale, 'settings.common.unavailable');
   const stateLabel = text(state.stateLabel);
   if (stateLabel) return stateLabel;
-  const value = text(state.state) || 'Sconosciuto';
+  const value = text(state.state) || translateForLocale(locale, 'settings.common.unknown');
   return state.unit ? `${value} ${state.unit}` : value;
 }
 

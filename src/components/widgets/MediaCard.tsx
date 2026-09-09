@@ -50,7 +50,7 @@ export function MediaCard({
   displayVariant,
   onDisplayMetricsChange,
 }: MediaCardProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const [nowMs, setNowMs] = useState(() => Date.now());
   const fallbackVariant = displayVariant ?? resolveWidgetDisplayVariant({
     kind: 'media',
@@ -64,8 +64,8 @@ export function MediaCard({
     ? resolveMediaPixelDisplayVariant({ width: measuredSize.width, height: measuredSize.height })
     : fallbackVariant;
   const model = useMemo(
-    () => buildMediaCardModel({ widget, liveEntity, nowMs }),
-    [liveEntity, nowMs, widget],
+    () => buildMediaCardModel({ widget, liveEntity, nowMs, locale }),
+    [liveEntity, locale, nowMs, widget],
   );
   const canToggleMedia =
     model.capabilities.canTogglePlayback ||

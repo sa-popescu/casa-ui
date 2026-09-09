@@ -56,7 +56,6 @@ import type {
   WidgetTypeLayoutOverrides,
 } from '../../types/widgetTypeLayout';
 import {
-  FAVORITES_GRID_TITLE,
   ROOT_CANVAS_COLS,
   ROOT_CANVAS_ROW_UNITS,
   SECTION_CATALOG,
@@ -2229,7 +2228,7 @@ export function GridCanvas({
       const section = sectionById.get(sectionId);
       const sectionTitle =
         section?.kind === 'stack-grid' && (section.stackUseFavoritesGrid ?? false)
-          ? FAVORITES_GRID_TITLE
+          ? t('home.section.favorites')
           : section?.title;
       const headerVisible =
         Boolean(section) &&
@@ -2445,7 +2444,7 @@ export function GridCanvas({
       const isScenesSection = section.kind === 'scenes';
       const sectionTitle =
         section.kind === 'stack-grid' && (section.stackUseFavoritesGrid ?? false)
-          ? FAVORITES_GRID_TITLE
+          ? t('home.section.favorites')
           : section.title;
       const showBackground =
         section.kind === 'scenes'

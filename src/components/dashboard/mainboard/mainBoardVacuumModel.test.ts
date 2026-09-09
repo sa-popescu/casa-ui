@@ -29,18 +29,23 @@ describe('mainBoardVacuumModel', () => {
 
   describe('translateVacuumState', () => {
     it('translates every known state', () => {
-      expect(translateVacuumState('cleaning')).toBe('Pulizia');
-      expect(translateVacuumState('paused')).toBe('In pausa');
-      expect(translateVacuumState('returning')).toBe('Rientro base');
-      expect(translateVacuumState('docked')).toBe('In base');
-      expect(translateVacuumState('idle')).toBe('Inattivo');
-      expect(translateVacuumState('error')).toBe('Errore');
-      expect(translateVacuumState('unavailable')).toBe('Non disponibile');
+      expect(translateVacuumState('cleaning')).toBe('Cleaning');
+      expect(translateVacuumState('paused')).toBe('Paused');
+      expect(translateVacuumState('returning')).toBe('Returning to dock');
+      expect(translateVacuumState('docked')).toBe('At dock');
+      expect(translateVacuumState('idle')).toBe('Ready');
+      expect(translateVacuumState('error')).toBe('Needs attention');
+      expect(translateVacuumState('unavailable')).toBe('Unavailable');
     });
 
-    it('falls back to Sconosciuto for unrecognized states', () => {
-      expect(translateVacuumState('unknown')).toBe('Sconosciuto');
-      expect(translateVacuumState('')).toBe('Sconosciuto');
+    it('follows the locale the caller passes in', () => {
+      expect(translateVacuumState('cleaning', 'it')).toBe('Pulizia in corso');
+      expect(translateVacuumState('docked', 'ro')).toBe('La stație');
+    });
+
+    it('falls back to the unknown state for unrecognized states', () => {
+      expect(translateVacuumState('unknown')).toBe('Unknown status');
+      expect(translateVacuumState('')).toBe('Unknown status');
     });
   });
 });

@@ -1,3 +1,6 @@
+import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../../../i18n/I18nProvider';
+import type { TranslationKey } from '../../../i18n/translations';
+
 export const VACUUM_COMMAND_TTL_MS = 12000;
 
 export function normalizeVacuumState(value: string | undefined) {
@@ -14,27 +17,18 @@ export function normalizeVacuumState(value: string | undefined) {
   return normalized;
 }
 
-export function translateVacuumState(state: string) {
-  if (state === 'cleaning') {
-    return 'Pulizia';
-  }
-  if (state === 'paused') {
-    return 'In pausa';
-  }
-  if (state === 'returning') {
-    return 'Rientro base';
-  }
-  if (state === 'docked') {
-    return 'In base';
-  }
-  if (state === 'idle') {
-    return 'Inattivo';
-  }
-  if (state === 'error') {
-    return 'Errore';
-  }
-  if (state === 'unavailable') {
-    return 'Non disponibile';
-  }
-  return 'Sconosciuto';
+const VACUUM_STATE_KEYS: Record<string, TranslationKey> = {
+  cleaning: 'vacuum.state.cleaning',
+  paused: 'vacuum.state.paused',
+  returning: 'vacuum.state.returning',
+  docked: 'vacuum.state.docked',
+  idle: 'vacuum.state.idle',
+  error: 'vacuum.state.error',
+  unavailable: 'vacuum.state.unavailable',
+};
+
+// Callers outside a component pass the active locale explicitly; the default
+// keeps the English source string rather than silently falling back to Italian.
+export function translateVacuumState(state: string, locale: AppLocale = DEFAULT_LOCALE) {
+  return translateForLocale(locale, VACUUM_STATE_KEYS[state] ?? 'vacuum.state.unknown');
 }

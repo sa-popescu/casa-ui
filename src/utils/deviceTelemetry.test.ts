@@ -20,7 +20,8 @@ describe('device telemetry', () => {
     };
 
     expect(resolveDeviceBatteryLevel(entity)).toBe(77);
-    expect(resolveDeviceConnection(entity)).toEqual({ state: 'online', label: 'Connessa' });
+    expect(resolveDeviceConnection(entity)).toEqual({ state: 'online', label: 'Connected' });
+    expect(resolveDeviceConnection(entity, undefined, 'ro')).toEqual({ state: 'online', label: 'Conectat' });
   });
 
   it('uses explicitly associated entities when the main entity has no telemetry', () => {
@@ -29,7 +30,7 @@ describe('device telemetry', () => {
     const connectionEntity = { state: 'off', stateLabel: 'Disconnessa' };
 
     expect(resolveDeviceBatteryLevel(entity, batteryEntity)).toBe(42);
-    expect(resolveDeviceConnection(entity, connectionEntity)).toEqual({ state: 'offline', label: 'Disconnessa' });
+    expect(resolveDeviceConnection(entity, connectionEntity)).toEqual({ state: 'offline', label: 'Disconnected' });
   });
 
   it('preserves signal information when RSSI is the supported connection source', () => {
@@ -63,7 +64,7 @@ describe('device telemetry', () => {
     expect(resolveDeviceBatteryLevel(haStates['lock.front_door'], selection.batteryEntity)).toBe(81);
     expect(resolveDeviceConnection(haStates['lock.front_door'], selection.connectionEntity)).toEqual({
       state: 'online',
-      label: 'Connessa',
+      label: 'Connected',
     });
   });
 

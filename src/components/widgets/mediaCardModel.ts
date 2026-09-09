@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, type AppLocale } from '../../i18n/I18nProvider';
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 import { normalizeMediaPlayerStateKey, translateMediaPlayerState } from '../../utils/mediaPlayerState';
@@ -121,6 +122,7 @@ type BuildMediaCardModelInput = {
   widget: Widget;
   liveEntity?: MockEntityState;
   nowMs?: number;
+  locale?: AppLocale;
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -284,6 +286,7 @@ export function buildMediaCardModel({
   widget,
   liveEntity,
   nowMs = Date.now(),
+  locale = DEFAULT_LOCALE,
 }: BuildMediaCardModelInput): MediaCardModel {
   const rawAttributes = liveEntity?.rawAttributes;
   const rawStateValue = liveEntity?.state ?? liveEntity?.stateLabel ?? widget.status;
@@ -379,9 +382,9 @@ export function buildMediaCardModel({
     entityId: widget.entityId,
     name: widget.title || toTrimmedString(rawAttributes?.friendly_name) || widget.entityId,
     state,
-    stateLabel: translateMediaPlayerState(rawStateValue),
+    stateLabel: translateMediaPlayerState(rawStateValue, undefined, locale),
     displayState,
-    displayStateLabel: translateMediaPlayerState(state === 'unknown' ? displayState : rawStateValue),
+    displayStateLabel: translateMediaPlayerState(state === 'unknown' ? displayState : rawStateValue, undefined, locale),
     isPlaying: state === 'playing',
     isUnavailable: displayState === 'unavailable',
     isBuffering: displayState === 'buffering',

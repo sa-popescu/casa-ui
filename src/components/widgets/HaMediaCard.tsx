@@ -5,7 +5,12 @@ import './HaMediaCard.css';
 import type { MediaCardCapabilities, MediaPlayerRuntimeState } from './mediaCardModel';
 import type { WidgetDisplayVariant } from './widgetDisplayVariant';
 import { normalizeMediaPlayerStateKey } from '../../utils/mediaPlayerState';
-import { useI18n } from '../../i18n/I18nProvider';
+import { useI18n, type TranslationParameters } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
+
+// Helpers defined outside the component receive the translator as a parameter,
+// because hooks can only be called inside components.
+type Translate = (key: TranslationKey, parameters?: TranslationParameters) => string;
 
 export interface HaMediaCardProps {
   entityId?: string;
@@ -97,24 +102,32 @@ function uniqueSourceNames(values: Array<string | undefined>) {
   return sources;
 }
 
-function formatCommonMediaLabel(value: string | undefined) {
+// Home Assistant reports sound modes and device classes as bare English tokens.
+// Only the tokens we recognise get a translated name; anything else is shown
+// exactly as Home Assistant sent it.
+const COMMON_MEDIA_LABEL_KEYS: Record<string, TranslationKey> = {
+  music: 'controls.media.type.music',
+  movie: 'controls.media.type.movie',
+  night: 'controls.media.type.night',
+  speech: 'controls.media.type.speech',
+  game: 'controls.media.type.game',
+  speaker: 'controls.media.type.speaker',
+  receiver: 'controls.media.type.receiver',
+  projector: 'controls.media.type.projector',
+  tv: 'controls.media.type.tv',
+  television: 'controls.media.type.tv',
+  playlist: 'controls.media.type.playlist',
+  channel: 'controls.media.type.channel',
+  episode: 'controls.media.type.episode',
+  announcement: 'controls.media.type.announcement',
+};
+
+function formatCommonMediaLabel(value: string | undefined, t: Translate) {
   const raw = normalizeSourceName(value ?? '');
   if (!raw) return undefined;
   const normalized = raw.toLowerCase().replace(/[_-]+/g, ' ');
-  if (normalized === 'music') return 'Musica';
-  if (normalized === 'movie') return 'Film';
-  if (normalized === 'night') return 'Notte';
-  if (normalized === 'speech') return 'Voce';
-  if (normalized === 'game') return 'Gioco';
-  if (normalized === 'speaker') return 'Diffusore';
-  if (normalized === 'receiver') return 'Ricevitore';
-  if (normalized === 'projector') return 'Proiettore';
-  if (normalized === 'tv' || normalized === 'television') return 'TV';
-  if (normalized === 'playlist') return 'Playlist';
-  if (normalized === 'channel') return 'Canale';
-  if (normalized === 'episode') return 'Episodio';
-  if (normalized === 'announcement') return 'Annuncio';
-  return raw;
+  const key = COMMON_MEDIA_LABEL_KEYS[normalized];
+  return key ? t(key) : raw;
 }
 
 function formatRepeatLabel(mode: string) {
@@ -125,7 +138,7 @@ function formatRepeatLabel(mode: string) {
   return `Ripeti: ${mode}`;
 }
 
-function buildMetadataChips(attributes: HaMediaCardProps['attributes']) {
+function buildMetadataChips(attributes: HaMediaCardProps['attributes'], t: Translate) {
   const chips: string[] = [];
   const add = (value: string | undefined) => {
     const normalized = normalizeSourceName(value ?? '');
@@ -139,10 +152,10 @@ function buildMetadataChips(attributes: HaMediaCardProps['attributes']) {
   add(attributes.media_album_name);
   add(attributes.media_playlist);
   add(attributes.media_channel);
-  add(formatCommonMediaLabel(attributes.sound_mode));
-  if (attributes.device_class) add(formatCommonMediaLabel(attributes.device_class));
+  add(formatCommonMediaLabel(attributes.sound_mode, t));
+  if (attributes.device_class) add(formatCommonMediaLabel(attributes.device_class, t));
   if ((attributes.group_members?.length ?? 0) > 0) {
-    add(`${attributes.group_members!.length} in gruppo`);
+    add(t('controls.media.inGroup', { count: attributes.group_members!.length }));
   }
   return chips.slice(0, 6);
 }
@@ -285,7 +298,7 @@ export function HaMediaCard({
   const actionLabel = state === 'playing' || state === 'buffering' ? t('controls.media.pause') : t('controls.media.play');
   const supportsLongPress = Boolean(onLongPress && entityId);
   const useCoverBackground = hasCover && state !== 'unavailable';
-  const metadataChips = buildMetadataChips(attributes);
+  const metadataChips = buildMetadataChips(attributes, t);
   const showMetadata = !isMini && metadataChips.length > 0;
   const DeviceIcon = resolveDeviceIcon(attributes.device_class);
   const stateBadges = [

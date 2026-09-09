@@ -3401,7 +3401,7 @@ export function RoomsDashboard({
     if (climateControlModel?.isOn) {
       chips.push({
         id: 'climate',
-        label: 'Clima',
+        label: rt('climate'),
         status: formatAmbientTemperature(climateControlModel.currentTemp),
         icon: <Thermometer size={14} className="text-[#FF9F0A]" />,
         className: '',
@@ -3411,8 +3411,8 @@ export function RoomsDashboard({
     if (isAnyMediaActive) {
       chips.push({
         id: 'media',
-        label: 'Media',
-        status: 'In riproduzione',
+        label: rt('domainMedia'),
+        status: rt('statePlaying'),
         icon: <Music2 size={14} className="text-[#0A84FF]" />,
         className: '',
       });
@@ -3421,15 +3421,15 @@ export function RoomsDashboard({
     if (activeLightCount > 0) {
       chips.push({
         id: 'lights',
-        label: 'Luci',
-        status: activeLightCount === 1 ? '1 accesa' : `${activeLightCount} accese`,
+        label: rt('lights'),
+        status: activeLightCount === 1 ? rt('lightsOnOne') : rt('lightsOnMany', { count: activeLightCount }),
         icon: <Lightbulb size={14} className="text-[#FFD60A]" />,
         className: '',
       });
     }
 
     return chips;
-  }, [activeLightCount, climateControlModel?.currentTemp, climateControlModel?.isOn, isAnyMediaActive]);
+  }, [activeLightCount, climateControlModel?.currentTemp, climateControlModel?.isOn, isAnyMediaActive, rt]);
 
   const buildWidgetsForEntities = React.useCallback(
     (entityIds: string[], layout: Widget['layout']): Widget[] =>
@@ -4896,7 +4896,7 @@ export function RoomsDashboard({
             {
               kind: 'widgets',
               id: 'clima',
-              label: 'Clima',
+              label: rt('climate'),
               entityIds: getRoomSectionEntityIds('clima', activeBuckets),
             },
             { mobileOutsideGrid: true },
@@ -4911,7 +4911,7 @@ export function RoomsDashboard({
             {
               kind: 'widgets',
               id: 'lights',
-              label: 'Luci',
+              label: rt('lights'),
               entityIds: getRoomSectionEntityIds('lights', activeBuckets),
             },
             { mobileOutsideGrid: true },
@@ -4926,7 +4926,7 @@ export function RoomsDashboard({
             {
               kind: 'widgets',
               id: 'switches',
-              label: 'Interruttori',
+              label: rt('switches'),
               entityIds: getRoomSectionEntityIds('switches', activeBuckets),
             },
             { mobileOutsideGrid: true },
@@ -4941,7 +4941,7 @@ export function RoomsDashboard({
             {
               kind: 'widgets',
               id: 'sensors',
-              label: 'Sensori',
+              label: rt('sensors'),
               entityIds: getRoomSectionEntityIds('sensors', activeBuckets),
             },
             { mobileOutsideGrid: true },
@@ -4971,7 +4971,7 @@ export function RoomsDashboard({
             {
               kind: 'widgets',
               id: 'media',
-              label: 'Media',
+              label: rt('domainMedia'),
               entityIds: getRoomSectionEntityIds('media', activeBuckets),
             },
             { mobileOutsideGrid: true },

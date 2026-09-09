@@ -1,3 +1,4 @@
+import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../services/haRegistryPresentation';
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 
@@ -218,10 +219,14 @@ export function resolveDeviceTelemetryEntities({
   };
 }
 
+// The label reaches the device telemetry strip, so callers outside a component
+// hand this the active locale the way the other model helpers do.
 export function resolveDeviceConnection(
   primaryEntity: MockEntityState | undefined,
   connectionEntity?: MockEntityState,
+  locale: AppLocale = DEFAULT_LOCALE,
 ): DeviceConnectionTelemetry | undefined {
+  const unavailableLabel = translateForLocale(locale, 'settings.common.unavailable');
   const relatedValue = connectionEntity
     ? connectionEntity.state ?? connectionEntity.stateLabel ?? connectionEntity.secondary
     : undefined;
@@ -261,7 +266,7 @@ export function resolveDeviceConnection(
     const rssi = toFiniteNumber(attribute.value);
     return {
       state: rssi === undefined ? 'unknown' : 'online',
-      label: rssi === undefined ? 'Non disponibile' : `${Math.round(rssi)} dBm`,
+      label: rssi === undefined ? unavailableLabel : `${Math.round(rssi)} dBm`,
     };
   }
 
@@ -270,7 +275,7 @@ export function resolveDeviceConnection(
     // before it can carry a percent sign. Zero means the link is gone.
     const quality = toFiniteNumber(attribute.value);
     if (quality === undefined) {
-      return { state: 'unknown', label: 'Non disponibile' };
+      return { state: 'unknown', label: unavailableLabel };
     }
     const percentage = Math.max(0, Math.min(100, Math.round((quality / 255) * 100)));
     return {
@@ -282,6 +287,11 @@ export function resolveDeviceConnection(
   const state = normalizeConnectionState(source);
   return {
     state,
-    label: state === 'online' ? 'Connessa' : state === 'offline' ? 'Disconnessa' : 'Non disponibile',
+    label:
+      state === 'online'
+        ? translateForLocale(locale, 'controls.sensor.connected')
+        : state === 'offline'
+          ? translateForLocale(locale, 'controls.sensor.disconnected')
+          : unavailableLabel,
   };
 }

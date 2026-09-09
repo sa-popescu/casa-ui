@@ -1,6 +1,6 @@
 export const commonUiTranslations = {
   it: {
-    'common.search': 'Cerca',
+    'common.select': 'Seleziona', 'common.search': 'Cerca',
     'common.results': '{count} risultati',
     'common.clearSearch': 'Cancella ricerca',
     'common.filtersActive': 'Filtri, {count} attivi',
@@ -21,7 +21,7 @@ export const commonUiTranslations = {
     'common.confirmCountdown': 'Confermi? ({seconds}s)',
   },
   en: {
-    'common.search': 'Search',
+    'common.select': 'Select', 'common.search': 'Search',
     'common.results': '{count} results',
     'common.clearSearch': 'Clear search',
     'common.filtersActive': 'Filters, {count} active',
@@ -42,7 +42,7 @@ export const commonUiTranslations = {
     'common.confirmCountdown': 'Confirm? ({seconds}s)',
   },
   fr: {
-    'common.search': 'Rechercher',
+    'common.select': 'Sélectionner', 'common.search': 'Rechercher',
     'common.results': '{count} résultats',
     'common.clearSearch': 'Effacer la recherche',
     'common.filtersActive': 'Filtres, {count} actifs',
@@ -63,6 +63,7 @@ export const commonUiTranslations = {
     'common.confirmCountdown': 'Confirmer ? ({seconds} s)',
   },
   ro: {
+    'common.select': 'Selectați',
     'common.search': 'Caută',
     'common.results': '{count} rezultate',
     'common.clearSearch': 'Șterge căutarea',

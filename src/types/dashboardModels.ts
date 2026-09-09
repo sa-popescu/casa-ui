@@ -169,26 +169,29 @@ export type DashboardSection = {
   stackUseFavoritesGrid?: boolean;
 };
 
-export const WIDGET_CATALOG: Array<{ kind: WidgetKind; label: string }> = [
-  { kind: 'light', label: 'Luce' },
-  { kind: 'switch', label: 'Switch' },
-  { kind: 'climate', label: 'Clima' },
-  { kind: 'camera', label: 'Camera' },
-  { kind: 'sensor', label: 'Sensore' },
-  { kind: 'media', label: 'Media Player' },
-  { kind: 'alarm', label: 'Allarme' },
-  { kind: 'vacuum', label: 'Vacuum' },
-  { kind: 'lock', label: 'Lock' },
-  { kind: 'cover', label: 'Tapparella' },
-  { kind: 'members', label: 'Membri' },
+// Catalog order only. The visible name of each entry comes from
+// WIDGET_CATALOG_META / SECTION_CATALOG_META translation keys in GridCanvas,
+// so no label is stored here.
+export const WIDGET_CATALOG: Array<{ kind: WidgetKind }> = [
+  { kind: 'light' },
+  { kind: 'switch' },
+  { kind: 'climate' },
+  { kind: 'camera' },
+  { kind: 'sensor' },
+  { kind: 'media' },
+  { kind: 'alarm' },
+  { kind: 'vacuum' },
+  { kind: 'lock' },
+  { kind: 'cover' },
+  { kind: 'members' },
 ];
 
-export const SECTION_CATALOG: Array<{ kind: SectionKind; label: string }> = [
-  { kind: 'greeting', label: 'Titolo' },
-  { kind: 'scenes', label: 'Scenari' },
-  { kind: 'stack-vertical', label: 'Vertical Stack' },
-  { kind: 'stack-horizontal', label: 'Horizontal Stack' },
-  { kind: 'stack-grid', label: 'Grid Stack' },
+export const SECTION_CATALOG: Array<{ kind: SectionKind }> = [
+  { kind: 'greeting' },
+  { kind: 'scenes' },
+  { kind: 'stack-vertical' },
+  { kind: 'stack-horizontal' },
+  { kind: 'stack-grid' },
 ];
 
 export const FAVORITES_GRID_TITLE = 'Preferiti';

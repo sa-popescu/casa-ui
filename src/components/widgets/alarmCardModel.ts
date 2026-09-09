@@ -21,7 +21,6 @@ export type AlarmPrimaryAction = 'select-mode' | 'disarm' | 'none';
 
 export type AlarmModeOption = {
   id: AlarmArmMode;
-  label: string;
   state: string;
   feature: number;
 };
@@ -43,12 +42,14 @@ export type AlarmCardModel = {
   changedBy?: string;
 };
 
+// The visible name of each mode comes from the `alarm.mode.*` translation keys
+// in AlarmCardView / AlarmControls, so no label is stored here.
 export const ALARM_MODE_OPTIONS: AlarmModeOption[] = [
-  { id: 'home', label: 'Casa', state: 'armed_home', feature: ALARM_FEATURE_ARM_HOME },
-  { id: 'away', label: 'Fuori', state: 'armed_away', feature: ALARM_FEATURE_ARM_AWAY },
-  { id: 'night', label: 'Notte', state: 'armed_night', feature: ALARM_FEATURE_ARM_NIGHT },
-  { id: 'vacation', label: 'Vacanza', state: 'armed_vacation', feature: ALARM_FEATURE_ARM_VACATION },
-  { id: 'custom_bypass', label: 'Bypass', state: 'armed_custom_bypass', feature: ALARM_FEATURE_ARM_CUSTOM_BYPASS },
+  { id: 'home', state: 'armed_home', feature: ALARM_FEATURE_ARM_HOME },
+  { id: 'away', state: 'armed_away', feature: ALARM_FEATURE_ARM_AWAY },
+  { id: 'night', state: 'armed_night', feature: ALARM_FEATURE_ARM_NIGHT },
+  { id: 'vacation', state: 'armed_vacation', feature: ALARM_FEATURE_ARM_VACATION },
+  { id: 'custom_bypass', state: 'armed_custom_bypass', feature: ALARM_FEATURE_ARM_CUSTOM_BYPASS },
 ];
 
 const TRANSITIONING_ALARM_STATES = new Set(['pending', 'arming', 'disarming']);

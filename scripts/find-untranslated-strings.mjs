@@ -65,7 +65,9 @@ function scanLine(filePath, line, lineNumber) {
   const literals = stripTranslatedArguments(line).match(/'[^'\n]{4,160}'|"[^"\n]{4,160}"|`[^`\n]{4,160}`/g) ?? [];
   for (const literal of literals) {
     const body = literal.slice(1, -1);
-    if (isCodeIdentifier(body)) continue;
+    // Check Italian before the identifier shortcut: a single word such as
+    // 'Preferiti' looks exactly like an identifier and was slipping through.
+    if (!ITALIAN.test(body) && isCodeIdentifier(body)) continue;
     // A template literal that only wraps an expression in units or markup is
     // not copy: `${minutes}m`, `${share}%`, a Tailwind class list.
     if (/^\$\{[^}]*\}[\s%°a-zA-Z]{0,4}$/.test(body)) continue;

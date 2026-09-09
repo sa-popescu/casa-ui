@@ -24,10 +24,10 @@ describe('setup entity groups', () => {
   });
 
   it('keeps the fallback group last', () => {
-    expect(listSetupEntityGroups({ other: 8, locks: 1, lights: 3 }).map(({ label }) => label)).toEqual([
-      'Luci',
-      'Serrature',
-      'Altro',
+    expect(listSetupEntityGroups({ other: 8, locks: 1, lights: 3 }).map(({ id }) => id)).toEqual([
+      'lights',
+      'locks',
+      'other',
     ]);
   });
 
