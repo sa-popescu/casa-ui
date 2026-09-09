@@ -20,6 +20,7 @@ import {
   Link2,
   LifeBuoy,
   LockKeyhole,
+  MapPin,
   Network,
   Power,
   RefreshCw,
@@ -51,6 +52,11 @@ import SettingsDevicesList, {
   SettingsDeviceDetail,
 } from '../components/settings/SettingsDevicesList';
 import { buildDeviceHealthSnapshots } from '../components/settings/deviceHealthModel';
+import {
+  SettingsDeviceAreaAssistant,
+  countDeviceAreaCandidates,
+  type DeviceAreaAssignmentResult,
+} from '../components/settings/SettingsDeviceAreaAssistant';
 import NestedPageHeader from '../components/ui/NestedPageHeader';
 import { UpdatesCenterModal } from '../components/settings/UpdatesCenterModal';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
@@ -100,6 +106,16 @@ type SettingsDashboardProps = {
   onRefreshLayoutRevisions?: () => Promise<boolean>;
   onRestoreLayoutRevision?: (revision: number) => Promise<DashboardLayoutSaveResult>;
   onCallService: (domain: string, service: string, serviceData: Record<string, unknown>) => Promise<boolean>;
+  /**
+   * Home Assistant WebSocket API caller, used by the area assistant for
+   * `config/device_registry/update`. Absent in tests and when the connection
+   * has not been established, which the assistant reports as offline rather
+   * than pretending a write succeeded.
+   */
+  onCallHaApi?: (
+    message: Record<string, unknown>,
+    options?: { reportError?: boolean },
+  ) => Promise<unknown>;
   navigationRoute?: string;
   onNavigate?: (path: string) => void;
   managedSectionContent?: React.ReactNode;
@@ -874,6 +890,7 @@ export default function SettingsDashboard({
   onRefreshLayoutRevisions,
   onRestoreLayoutRevision,
   onCallService,
+  onCallHaApi,
   navigationRoute,
   onNavigate,
   managedSectionContent,
@@ -903,6 +920,55 @@ export default function SettingsDashboard({
   }, []);
 
   const isConnected = haStatus === 'connected';
+
+  /* --- Area assignment assistant ---------------------------------- */
+  const [deviceAreaAssistantOpen, setDeviceAreaAssistantOpen] = useState(false);
+  // Writing an area onto a device is an administrative registry change, the
+  // same authority the room editor needs, so it rides on `manage_rooms`.
+  const deviceAreaAccess = security.decisions.manage_rooms;
+  const deviceAreaCandidateCount = useMemo(
+    () =>
+      countDeviceAreaCandidates({
+        deviceRegistry: haDeviceRegistry,
+        entityRegistry: haEntityRegistry,
+        areas: haAreas,
+      }),
+    [haAreas, haDeviceRegistry, haEntityRegistry],
+  );
+
+  const assignDeviceArea = async (
+    deviceId: string,
+    areaId: string,
+  ): Promise<DeviceAreaAssignmentResult> => {
+    if (!deviceAreaAccess.allowed) return { status: 'unauthorized' };
+    if (!isConnected || !onCallHaApi) return { status: 'offline' };
+    try {
+      const result = await onCallHaApi({
+        type: 'config/device_registry/update',
+        device_id: deviceId,
+        area_id: areaId,
+      });
+      // The bridge resolves to null when Home Assistant rejects the message.
+      // Nothing was written, so the row must stay exactly as it was.
+      return result === null ? { status: 'failed' } : { status: 'saved' };
+    } catch {
+      return { status: 'failed' };
+    }
+  };
+
+  const deviceAreaAssistant = (
+    <SettingsDeviceAreaAssistant
+      isOpen={deviceAreaAssistantOpen}
+      onClose={() => setDeviceAreaAssistantOpen(false)}
+      deviceRegistry={haDeviceRegistry}
+      entityRegistry={haEntityRegistry}
+      areas={haAreas}
+      access={deviceAreaAccess}
+      connected={isConnected}
+      onAssignArea={assignDeviceArea}
+    />
+  );
+
   const systemSensors = useMemo(() => pickSystemSensors(haStates), [haStates]);
   const updateEntities = useMemo(() => collectUpdateEntities(haStates), [haStates]);
   const availableUpdates = updateEntities.filter((entry) => entry.available);
@@ -1399,6 +1465,14 @@ export default function SettingsDashboard({
             subtitle={t('settings.home.floorsSubtitle')}
             onClick={() => navigateTo('/rooms')}
           />
+          {/* Next to the rooms editor on purpose: a missing device is noticed
+              while looking at a room, not while looking at a device list. */}
+          <SettingsDestination
+            icon={MapPin}
+            title={t('settings.deviceAreas.open')}
+            subtitle={t('settings.deviceAreas.openHint', { count: deviceAreaCandidateCount })}
+            onClick={() => setDeviceAreaAssistantOpen(true)}
+          />
           <SettingsDestination
             icon={Router}
             title={t('settings.devices.title')}
@@ -1414,6 +1488,7 @@ export default function SettingsDashboard({
             onClick={() => navigateTo('/settings/entities')}
           />
         </div>
+        {deviceAreaAssistant}
       </SettingsDetailShell>
     );
   }
@@ -1425,6 +1500,17 @@ export default function SettingsDashboard({
         subtitle={t('settings.devices.subtitle')}
         onBack={() => navigateTo('/settings/home')}
       >
+        {deviceAreaCandidateCount > 0 ? (
+          <div className="mb-3">
+            <SettingsDestination
+              icon={MapPin}
+              title={t('settings.deviceAreas.open')}
+              subtitle={t('settings.deviceAreas.openHint', { count: deviceAreaCandidateCount })}
+              onClick={() => setDeviceAreaAssistantOpen(true)}
+            />
+          </div>
+        ) : null}
+        {deviceAreaAssistant}
         <SettingsDevicesList
           connected={isConnected}
           haStates={haStates}

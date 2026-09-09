@@ -3,6 +3,7 @@ import { Blinds, DoorOpen, SlidersHorizontal, Square } from 'lucide-react';
 import GlassSlider from '../ui/GlassSlider';
 import type { CoverCardModel } from './coverCardModel';
 import type { WidgetDisplayVariant } from './widgetDisplayVariant';
+import { CommandFeedbackBadge } from './CommandFeedbackBadge';
 import './CoverCard.css';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -11,6 +12,8 @@ type CoverCardViewProps = {
   layoutVariant: WidgetDisplayVariant;
   isSelected: boolean;
   isEditMode: boolean;
+  /** True when Home Assistant is unreachable, so no command can be sent. */
+  isConnectionDown?: boolean;
   rootRef?: React.Ref<HTMLDivElement>;
   onOpen: () => void;
   onPositionChange?: (position: number) => void;
@@ -61,6 +64,7 @@ export function CoverCardView({
   layoutVariant,
   isSelected,
   isEditMode,
+  isConnectionDown = false,
   rootRef,
   onOpen,
   onPositionChange,
@@ -75,13 +79,23 @@ export function CoverCardView({
   const pointerActiveRef = useRef(false);
   const skipNextBlurCommitRef = useRef(false);
   const DeviceIcon = resolveDeviceIcon(model);
-  const canUsePosition = model.isAvailable && model.supportsSetPosition && Boolean(onPositionChange);
-  const canUseTilt = model.isAvailable && model.hasTilt && model.supportsSetTiltPosition && Boolean(onTiltPositionChange);
+  // While a cover command is in flight the open and close buttons close, so a
+  // second tap cannot queue the opposite of what is already travelling.
+  //
+  // Two deliberate exceptions. Stop stays live because interrupting a moving
+  // shutter is the one recovery the user has, and it contradicts nothing. The
+  // position and tilt sliders stay live because they supersede their own
+  // previous value, and a cover command can legitimately be pending for the
+  // whole thirty seconds of its travel.
+  const controlsReachable = model.isAvailable && !isConnectionDown;
+  const acceptsNewCommand = controlsReachable && !model.pending;
+  const canUsePosition = controlsReachable && model.supportsSetPosition && Boolean(onPositionChange);
+  const canUseTilt = controlsReachable && model.hasTilt && model.supportsSetTiltPosition && Boolean(onTiltPositionChange);
   const usesStackedControls = canUseTilt && (layoutVariant === 'standard' || layoutVariant === 'full');
   const usesQuickActions = layoutVariant === 'full';
-  const canOpenCover = model.isAvailable && model.supportsOpen && Boolean(onOpenCover);
-  const canStopCover = model.isAvailable && model.supportsStop && Boolean(onStopCover);
-  const canCloseCover = model.isAvailable && model.supportsClose && Boolean(onCloseCover);
+  const canOpenCover = acceptsNewCommand && model.supportsOpen && Boolean(onOpenCover);
+  const canStopCover = controlsReachable && model.supportsStop && Boolean(onStopCover);
+  const canCloseCover = acceptsNewCommand && model.supportsClose && Boolean(onCloseCover);
   const activeTiltPreset = findNearestTiltPreset(model.tiltPosition);
   const sliderValue = draftPosition ?? snapPosition(model.position);
   const sliderCoverage = clamp(100 - sliderValue, 0, 100);
@@ -251,6 +265,8 @@ export function CoverCardView({
       data-cover-tilt={model.hasTilt ? 'true' : 'false'}
       data-cover-control-mode={controlMode}
       data-cover-pending={model.pending ? 'true' : 'false'}
+      data-command-state={model.commandFeedback?.state ?? 'idle'}
+      data-connection-down={isConnectionDown ? 'true' : 'false'}
       style={style}
       onClick={(event) => {
         if (isEditMode) return;
@@ -268,6 +284,13 @@ export function CoverCardView({
         <span className="cover-card__meta">
           <span className="cover-card__title" title={model.title}>{model.title}</span>
           <span className="cover-card__subtitle" title={subtitle}>{subtitle}</span>
+          {isConnectionDown ? (
+            <span className="cover-card__subtitle cover-card__subtitle--offline">
+              {t('command.feedback.offline.short')}
+            </span>
+          ) : (
+            <CommandFeedbackBadge entry={model.commandFeedback} className="cover-card__feedback" />
+          )}
         </span>
 
         {canUseTilt && !usesStackedControls ? (

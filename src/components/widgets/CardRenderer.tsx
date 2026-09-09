@@ -33,6 +33,12 @@ type WidgetCardRendererProps = {
   dashboardState: DashboardStateShape;
   isEditMode: boolean;
   isInteractive?: boolean;
+  /**
+   * True when Home Assistant is unreachable. Separate from `isInteractive`,
+   * which is also used for drag overlays and previews: only a real connection
+   * failure should make a control announce itself as unavailable.
+   */
+  isConnectionDown?: boolean;
   isSelected: boolean;
   value?: number;
   sensorHistory?: number[];
@@ -83,6 +89,7 @@ function WidgetCardRendererComponent({
   dashboardState,
   isEditMode,
   isInteractive = true,
+  isConnectionDown = false,
   isSelected,
   value,
   sensorHistory,
@@ -171,6 +178,7 @@ function WidgetCardRendererComponent({
         onBrightnessChange={controlsEnabled && onLightBrightnessChange ? (nextValue) => onLightBrightnessChange(widget, nextValue) : undefined}
         onColorChange={controlsEnabled && onLightColorChange ? (nextHs) => onLightColorChange(widget, nextHs) : undefined}
         liveLightState={liveEntity}
+        isConnectionDown={isConnectionDown}
         onDisplayMetricsChange={onDisplayMetricsChange}
       />
     );
@@ -185,6 +193,7 @@ function WidgetCardRendererComponent({
         onClick={onClick}
         onToggleSwitch={controlsEnabled && onSwitchToggle ? () => onSwitchToggle(widget) : undefined}
         liveEntity={liveEntity}
+        isConnectionDown={isConnectionDown}
         consumptionEntity={switchConsumptionEntity}
         onDisplayMetricsChange={onDisplayMetricsChange}
       />
@@ -257,6 +266,7 @@ function WidgetCardRendererComponent({
         onStop={controlsEnabled && onVacuumStop ? () => onVacuumStop(widget) : undefined}
         onReturnToBase={controlsEnabled && onVacuumReturnToBase ? () => onVacuumReturnToBase(widget) : undefined}
         liveEntity={liveEntity}
+        isConnectionDown={isConnectionDown}
         gridBreakpoint={gridBreakpoint}
         displayVariant={displayVariant}
         onDisplayMetricsChange={onDisplayMetricsChange}
@@ -274,6 +284,7 @@ function WidgetCardRendererComponent({
         onToggleLock={controlsEnabled && onLockToggle ? () => onLockToggle(widget) : undefined}
         onOpenDoor={controlsEnabled && onLockOpen ? () => onLockOpen(widget) : undefined}
         liveEntity={liveEntity}
+        isConnectionDown={isConnectionDown}
         gridBreakpoint={gridBreakpoint}
         displayVariant={displayVariant}
         onDisplayMetricsChange={onDisplayMetricsChange}
@@ -289,6 +300,7 @@ function WidgetCardRendererComponent({
         isEditMode={isEditMode}
         onClick={onClick}
         liveEntity={liveEntity}
+        isConnectionDown={isConnectionDown}
         gridBreakpoint={gridBreakpoint}
         displayVariant={displayVariant}
         onDisplayMetricsChange={onDisplayMetricsChange}

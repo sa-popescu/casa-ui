@@ -22,6 +22,7 @@ type LockCardProps = {
   onToggleLock?: () => boolean | void;
   onOpenDoor?: () => void;
   liveEntity?: MockEntityState;
+  isConnectionDown?: boolean;
   gridBreakpoint?: GridEngineBreakpoint;
   displayVariant?: WidgetDisplayVariant;
   onDisplayMetricsChange?: (metrics: WidgetDisplayMetrics) => void;
@@ -35,6 +36,7 @@ export function LockCard({
   onToggleLock,
   onOpenDoor,
   liveEntity,
+  isConnectionDown = false,
   gridBreakpoint,
   displayVariant,
   onDisplayMetricsChange,
@@ -55,7 +57,7 @@ export function LockCard({
   const suppressNextClickRef = useRef(false);
 
   const runPrimaryAction = () => {
-    if (isEditMode || model.primaryAction === 'none') return;
+    if (isEditMode || model.primaryAction === 'none' || model.isPending || isConnectionDown) return;
     const didStartAction = onToggleLock?.();
     suppressNextClickRef.current = true;
     if (didStartAction === false) return;
@@ -69,7 +71,7 @@ export function LockCard({
     endHold,
     forceReset,
   } = useHoldToConfirm({
-    enabled: !isEditMode && model.primaryAction === 'unlock',
+    enabled: !isEditMode && model.primaryAction === 'unlock' && !model.isPending && !isConnectionDown,
     durationMs: 1000,
     onComplete: runPrimaryAction,
   });
@@ -90,6 +92,7 @@ export function LockCard({
       layoutVariant={layoutVariant}
       isSelected={isSelected}
       isEditMode={isEditMode}
+      isConnectionDown={isConnectionDown}
       rootRef={cardRef}
       holdProgress={progress}
       isHolding={isHolding}

@@ -1,0 +1,131 @@
+/* Command feedback: what happened to the command the user just sent.
+   Shared by the light, switch, cover, lock and vacuum cards so that pending,
+   confirmed and failed read identically wherever a control is touched. */
+
+.command-feedback {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  max-width: 100%;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  font-size: 0.625rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  pointer-events: none;
+}
+
+.command-feedback svg {
+  flex: 0 0 auto;
+  width: 0.7rem;
+  height: 0.7rem;
+}
+
+.command-feedback__short {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.command-feedback--pending {
+  border-color: rgb(255 255 255 / 0.18);
+  background: rgb(255 255 255 / 0.12);
+  color: var(--ui-text-soft, rgb(255 255 255 / 0.78));
+}
+
+.command-feedback--confirmed {
+  border-color: rgb(52 199 89 / 0.35);
+  background: rgb(52 199 89 / 0.16);
+  color: rgb(52 199 89);
+}
+
+.command-feedback--failed {
+  border-color: rgb(255 69 58 / 0.45);
+  background: rgb(255 69 58 / 0.18);
+  color: rgb(255 138 128);
+}
+
+.command-feedback--failed[data-command-failure='connection'] {
+  border-color: rgb(255 214 10 / 0.4);
+  background: rgb(255 214 10 / 0.16);
+  color: rgb(255 214 10);
+}
+
+.command-feedback__spinner {
+  animation: command-feedback-spin 900ms linear infinite;
+}
+
+@keyframes command-feedback-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* The full sentence stays in the accessibility tree even when only the chip
+   fits on screen, so the reason is never lost on a small card. */
+.command-feedback .sr-only,
+.command-feedback-notice .sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border-width: 0;
+}
+
+.command-feedback-notice {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.35rem;
+  margin: 0;
+  padding: 0.35rem 0.5rem;
+  border: 1px solid rgb(255 69 58 / 0.45);
+  border-radius: 0.6rem;
+  background: rgb(255 69 58 / 0.14);
+  color: rgb(255 158 148);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  line-height: 1.3;
+  text-wrap: pretty;
+}
+
+.command-feedback-notice[data-command-failure='connection'] {
+  border-color: rgb(255 214 10 / 0.4);
+  background: rgb(255 214 10 / 0.14);
+  color: rgb(255 224 130);
+}
+
+.command-feedback-notice svg {
+  flex: 0 0 auto;
+  width: 0.85rem;
+  height: 0.85rem;
+  margin-top: 0.05rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .command-feedback__spinner {
+    animation: none;
+  }
+}
+
+/* A control that is waiting, or that cannot be reached, must look that way
+   before it is touched rather than only after. */
+[data-command-state='pending'] {
+  cursor: progress;
+}
+
+[data-command-state='pending'] button:disabled,
+[data-connection-down='true'] button:disabled,
+[data-connection-down='true'] input:disabled {
+  opacity: 0.45;
+}
+
+[data-connection-down='true'] {
+  cursor: not-allowed;
+}

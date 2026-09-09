@@ -27,6 +27,16 @@ export type HaDeviceRegistryEntry = {
   areaId?: string;
   configurationUrl?: string;
   /**
+   * Home Assistant's own `entry_type`. The only value it ever sets is
+   * `'service'`, which marks a registry row that stands for an integration, an
+   * add-on, a HACS frontend plugin or a cloud account rather than for hardware.
+   * That is the cheapest reliable way to tell the two apart, and the area
+   * assistant leans on it.
+   */
+  entryType?: string;
+  /** `'user'`, `'integration'`, `'config_entry'`… when the device is disabled. */
+  disabledBy?: string;
+  /**
    * Hardware identity tuples as Home Assistant stores them, `[type, value]`,
    * for example `['mac', 'ac:9b:0a:…']`. Two device entries that share one are
    * the same physical box reached through different integrations, which is the
@@ -166,6 +176,8 @@ export function parseHaDeviceRegistry(payload: unknown): HaDeviceRegistryEntry[]
       hwVersion: toTrimmedString(entry.hw_version),
       areaId: toTrimmedString(entry.area_id),
       configurationUrl: toTrimmedString(entry.configuration_url),
+      entryType: toTrimmedString(entry.entry_type),
+      disabledBy: toTrimmedString(entry.disabled_by),
       connections: parseDeviceConnections(entry.connections),
     }];
   });

@@ -2,6 +2,10 @@ import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
 import {
+  readCommandFeedback,
+  type CommandFeedbackEntry,
+} from '../dashboard/mainboard/commandFeedbackModel';
+import {
   COVER_FEATURE_CLOSE,
   COVER_FEATURE_CLOSE_TILT,
   COVER_FEATURE_OPEN,
@@ -74,6 +78,7 @@ export type CoverCardModel = {
   isMoving: boolean;
   isAvailable: boolean;
   pending: boolean;
+  commandFeedback?: CommandFeedbackEntry;
   tone: CoverCardTone;
   detailItems: CoverCardDetailItem[];
 };
@@ -228,9 +233,11 @@ export function buildCoverCardModel({
     (hasTiltAttribute && (supportedFeatures === undefined || supportedFeatures === 0));
   const supportsStopTilt = coverSupportsStopTilt(supportedFeatures);
   const hasTilt = hasTiltAttribute || supportsOpenTilt || supportsCloseTilt || supportsSetTiltPosition || supportsStopTilt;
+  const commandFeedback = readCommandFeedback(rawAttributes);
   const pending =
     rawAttributes?.[COVER_PENDING_ATTRIBUTE_KEY] === true ||
-    rawAttributes?.[COVER_PENDING_TILT_ATTRIBUTE_KEY] === true;
+    rawAttributes?.[COVER_PENDING_TILT_ATTRIBUTE_KEY] === true ||
+    commandFeedback?.state === 'pending';
   const title =
     widget.title ||
     toTrimmedString(rawAttributes?.friendly_name) ||
@@ -285,6 +292,7 @@ export function buildCoverCardModel({
     isMoving: state === 'opening' || state === 'closing',
     isAvailable: state !== 'unavailable' && state !== 'unknown',
     pending,
+    commandFeedback,
     tone,
     detailItems,
   };

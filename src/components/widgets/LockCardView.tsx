@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, ChevronRight, DoorOpen, Lock, Unlock } from 'lucide-react';
 import type { LockCardModel } from './lockCardModel';
 import type { WidgetDisplayVariant } from './widgetDisplayVariant';
+import { CommandFeedbackNotice } from './CommandFeedbackBadge';
 import './LockCard.css';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -10,6 +11,8 @@ type LockCardViewProps = {
   layoutVariant: WidgetDisplayVariant;
   isSelected: boolean;
   isEditMode: boolean;
+  /** True when Home Assistant is unreachable, so no command can be sent. */
+  isConnectionDown?: boolean;
   holdProgress: number;
   isHolding: boolean;
   isSuccessPulse: boolean;
@@ -31,6 +34,7 @@ export function LockCardView({
   layoutVariant,
   isSelected,
   isEditMode,
+  isConnectionDown = false,
   holdProgress,
   isHolding,
   isSuccessPulse,
@@ -45,17 +49,18 @@ export function LockCardView({
   const { t } = useI18n();
   const MiniIcon = model.isJammed || model.isUnavailable ? AlertTriangle : model.isLocked ? Lock : Unlock;
   const SliderIcon = model.primaryAction === 'lock' ? Lock : model.primaryAction === 'unlock' ? Unlock : MiniIcon;
-  const canAct = !isEditMode && model.primaryAction !== 'none';
+  // A lock command that has not answered must not be joined by its opposite.
+  // With Home Assistant unreachable the control is closed before the touch
+  // rather than accepting a gesture that goes nowhere.
+  const canAct = !isEditMode && model.primaryAction !== 'none' && !model.isPending && !isConnectionDown;
   const requiresHold = canAct && model.primaryAction === 'unlock';
   const isSliderControl = model.primaryAction === 'unlock';
   const canSlide = canAct && isSliderControl;
   const canPressControl = canAct && model.primaryAction === 'lock';
-  const canOpenLatch = !isEditMode && Boolean(onOpenLatch && model.supportsOpen && !model.isTransitioning && !model.isJammed && !model.isUnavailable);
-  const headerStateLabel = model.isLocked
-    ? 'Chiusa'
-    : model.isUnlocked || model.isOpen
-      ? 'Aperta'
-      : model.stateLabel;
+  const canOpenLatch = !isEditMode && !model.isPending && !isConnectionDown && Boolean(onOpenLatch && model.supportsOpen && !model.isTransitioning && !model.isJammed && !model.isUnavailable);
+  // The header used to read 'Chiusa' and 'Aperta' in every locale. It now uses
+  // the lock's own translated state, which is also the only thing measured.
+  const headerStateLabel = model.stateLabel;
   const progressStyle = { '--lock-hold-progress': String(Math.max(0, Math.min(1, holdProgress))) } as React.CSSProperties;
   const sliderRef = React.useRef<HTMLButtonElement | null>(null);
   const sliderDragRef = React.useRef<{
@@ -272,6 +277,8 @@ export function LockCardView({
       data-lock-action={model.primaryAction}
       data-lock-holding={isHolding ? 'true' : 'false'}
       data-lock-success={isSuccessPulse ? 'true' : 'false'}
+      data-command-state={model.commandFeedback?.state ?? 'idle'}
+      data-connection-down={isConnectionDown ? 'true' : 'false'}
       style={progressStyle}
       onClick={(event) => {
         if (isEditMode) return;
@@ -279,12 +286,17 @@ export function LockCardView({
         onOpen();
       }}
       aria-label={`${model.title}, ${model.stateLabel}`}
-      aria-busy={model.isTransitioning || undefined}
+      aria-busy={model.isTransitioning || model.isPending || undefined}
     >
       <div className="liquid-glass-card lock-card__surface">
         <span className="lock-card__meta">
           <span className="lock-card__title" title={model.title}>{model.title}</span>
           <span className="lock-card__status">{headerStateLabel}</span>
+          {isConnectionDown ? (
+            <span className="lock-card__status lock-card__status--offline">
+              {t('command.feedback.offline.short')}
+            </span>
+          ) : null}
         </span>
 
         <button
@@ -349,6 +361,12 @@ export function LockCardView({
           )}
         </button>
 
+        <CommandFeedbackNotice
+          entry={model.commandFeedback}
+          surface="lock"
+          className="lock-card__feedback"
+        />
+
         <span className="lock-card__caption">{model.caption}</span>
 
         <span className="lock-card__details">
@@ -400,7 +418,7 @@ export function LockCardView({
               onOpen();
             }
           }}
-          aria-label={`Configura ${model.title}`}
+          aria-label={t('card.configure', { name: model.title })}
         />
       ) : null}
     </div>

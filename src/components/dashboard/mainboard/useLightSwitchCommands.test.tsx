@@ -76,7 +76,7 @@ describe('useLightSwitchCommands', () => {
     vi.useRealTimers();
   });
 
-  it('runs a coordinated optimistic light toggle', async () => {
+  it('sends a light toggle without writing the state it hopes for', async () => {
     const harness = createHarness();
     const { result } = renderHook(() => useLightSwitchCommands(harness.props));
 
@@ -86,11 +86,35 @@ describe('useLightSwitchCommands', () => {
       domain: 'light',
       service: 'toggle',
     });
+    // A command in flight is recorded so the card can say so.
     expect(harness.pending.setLightTogglePending).toHaveBeenCalledWith('light.test', true);
+    // Nothing is written to the widget yet: the light has not answered.
+    expect(harness.updateWidgetWithAutoLayout).not.toHaveBeenCalled();
+
+    // Only once Home Assistant reports the light on does the widget follow.
+    act(() => {
+      harness.requests[0].onConfirmed?.({ state: 'on', toggleOn: true });
+    });
     expect(harness.updateWidgetWithAutoLayout).toHaveBeenCalledWith(
       'light-card',
       expect.any(Function),
     );
+  });
+
+  it('writes back the measured state, not the requested one, when a toggle is not confirmed', async () => {
+    const harness = createHarness();
+    const { result } = renderHook(() => useLightSwitchCommands(harness.props));
+
+    act(() => result.current.toggleLightEntity());
+    act(() => {
+      harness.requests[0].onRollback?.('confirmation_timeout', { state: 'off', toggleOn: false });
+    });
+
+    const updater = harness.updateWidgetWithAutoLayout.mock.calls.at(-1)?.[1] as
+      | ((widget: Widget) => Widget)
+      | undefined;
+    expect(updater).toBeTypeOf('function');
+    expect(updater?.(lightWidget).isOn).toBe(false);
   });
 
   it('debounces brightness and sends the final percentage to HA', async () => {

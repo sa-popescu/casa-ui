@@ -8,10 +8,13 @@ import {
   resolveCoverTiltPosition,
 } from '../../../utils/coverUtils';
 import { normalizeLower, toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
+import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
 
-export const CLIMATE_PENDING_TTL_MS = 15000;
+export const CLIMATE_PENDING_TTL_MS = COMMAND_TIMEOUTS.climate;
 export const CLIMATE_PENDING_CONFIRMATION_HOLD_MS = 650;
-export const COVER_PENDING_TTL_MS = 7000;
+// The safety net for the pending attribute has to outlast the slowest cover
+// command, which is a position change waiting on the shutter to finish moving.
+export const COVER_PENDING_TTL_MS = COMMAND_TIMEOUTS.coverTravel;
 
 export type ClimatePendingState = {
   targetTemp?: number;

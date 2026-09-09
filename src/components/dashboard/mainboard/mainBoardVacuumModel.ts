@@ -1,7 +1,11 @@
 import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
+import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
 
-export const VACUUM_COMMAND_TTL_MS = 12000;
+export const VACUUM_COMMAND_TTL_MS = COMMAND_TIMEOUTS.vacuum;
+// Returning to the dock is the one vacuum command that is a journey rather than
+// a state change, and it is measured in minutes, not seconds.
+export const VACUUM_RETURN_TO_BASE_TTL_MS = COMMAND_TIMEOUTS.vacuumReturnToBase;
 
 export function normalizeVacuumState(value: string | undefined) {
   const normalized = (value ?? '').trim().toLowerCase().replace(/\s+/g, '_');

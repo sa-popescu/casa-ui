@@ -15,6 +15,8 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { SwitchCardModel, SwitchDeviceIcon } from './switchCardModel';
+import { CommandFeedbackBadge } from './CommandFeedbackBadge';
+import { useI18n } from '../../i18n/I18nProvider';
 import './SwitchCard.css';
 
 type SwitchCardViewProps = {
@@ -23,6 +25,8 @@ type SwitchCardViewProps = {
   isEditMode: boolean;
   onToggle: () => void;
   onOpen: () => void;
+  /** True when Home Assistant is unreachable, so no command can be sent. */
+  isConnectionDown?: boolean;
   rootRef?: React.Ref<HTMLDivElement>;
 };
 
@@ -47,10 +51,20 @@ export function SwitchCardView({
   isEditMode,
   onToggle,
   onOpen,
+  isConnectionDown = false,
   rootRef,
 }: SwitchCardViewProps) {
+  const { t } = useI18n();
   const DeviceIcon = SWITCH_ICON_MAP[model.deviceIcon];
-  const canToggle = !isEditMode && model.available && !model.pending;
+  // A pending command blocks a second tap so the user cannot queue the opposite
+  // command behind one that has not answered yet. An unreachable Home Assistant
+  // blocks the tap before it happens rather than swallowing it.
+  const canToggle = !isEditMode && model.available && !model.pending && !isConnectionDown;
+  const unavailableReason = isConnectionDown
+    ? t('command.feedback.offline')
+    : model.pending
+      ? t('command.feedback.busy')
+      : undefined;
 
   const handleSurfaceKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
     if (!canToggle || !['Enter', ' '].includes(event.key)) return;
@@ -65,6 +79,8 @@ export function SwitchCardView({
       className="switch-card"
       data-switch-state={model.available ? (model.isOn ? 'on' : 'off') : 'unavailable'}
       data-switch-pending={model.pending ? 'true' : 'false'}
+      data-command-state={model.commandFeedback?.state ?? 'idle'}
+      data-connection-down={isConnectionDown ? 'true' : 'false'}
       data-switch-has-consumption={model.consumption.available ? 'true' : 'false'}
     >
       <div
@@ -74,6 +90,7 @@ export function SwitchCardView({
         aria-checked={!isEditMode ? model.isOn : undefined}
         aria-disabled={!isEditMode && !canToggle ? true : undefined}
         aria-busy={model.pending || undefined}
+        title={unavailableReason}
         onClick={canToggle ? onToggle : undefined}
         onKeyDown={handleSurfaceKeyDown}
       >
@@ -85,6 +102,13 @@ export function SwitchCardView({
           <span className="switch-card__title" title={model.title}>{model.title}</span>
           <span className="switch-card__status switch-card__status--base">{model.statusLabel}</span>
           <span className="switch-card__status switch-card__status--compact">{model.compactStatusLabel}</span>
+          {isConnectionDown ? (
+            <span className="switch-card__status switch-card__status--offline">
+              {t('command.feedback.offline.short')}
+            </span>
+          ) : (
+            <CommandFeedbackBadge entry={model.commandFeedback} className="switch-card__feedback" />
+          )}
         </span>
 
         <span className="switch-card__state-indicator" aria-hidden="true">
@@ -119,7 +143,7 @@ export function SwitchCardView({
               onOpen();
             }
           }}
-          aria-label={`Configura ${model.title}`}
+          aria-label={t('card.configure', { name: model.title })}
         />
       ) : null}
     </div>

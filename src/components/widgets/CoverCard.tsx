@@ -19,6 +19,7 @@ type CoverCardProps = {
   isEditMode: boolean;
   onClick: () => void;
   liveEntity?: MockEntityState;
+  isConnectionDown?: boolean;
   gridBreakpoint?: GridEngineBreakpoint;
   displayVariant?: WidgetDisplayVariant;
   onDisplayMetricsChange?: (metrics: WidgetDisplayMetrics) => void;
@@ -35,6 +36,7 @@ export function CoverCard({
   isEditMode,
   onClick,
   liveEntity,
+  isConnectionDown = false,
   gridBreakpoint,
   displayVariant,
   onDisplayMetricsChange,
@@ -76,6 +78,7 @@ export function CoverCard({
       layoutVariant={layoutVariant}
       isSelected={isSelected}
       isEditMode={isEditMode}
+      isConnectionDown={isConnectionDown}
       rootRef={cardRef}
       onOpen={onClick}
       onPositionChange={onPositionChange}

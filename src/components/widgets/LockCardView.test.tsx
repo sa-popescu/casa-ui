@@ -12,6 +12,7 @@ const baseModel: LockCardModel = {
   caption: 'Accesso protetto',
   hint: 'Tieni premuto per sbloccare',
   supportsOpen: false,
+  isPending: false,
   isLocked: true,
   isUnlocked: false,
   isOpen: false,

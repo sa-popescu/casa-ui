@@ -1,6 +1,10 @@
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import {
+  readCommandFeedback,
+  type CommandFeedbackEntry,
+} from '../dashboard/mainboard/commandFeedbackModel';
 
 export const VACUUM_FEATURE_PAUSE = 4;
 export const VACUUM_FEATURE_STOP = 8;
@@ -51,6 +55,7 @@ export type VacuumCardModel = VacuumCapabilities & {
   isAvailable: boolean;
   isActive: boolean;
   commandPending: boolean;
+  commandFeedback?: CommandFeedbackEntry;
   batteryLevel?: number;
   cleanedArea?: number;
   cleanedAreaLabel?: string;
@@ -231,7 +236,7 @@ export function buildVacuumCardModel({
   const stateLabel = translateVacuumState(state, locale);
   const primary = resolvePrimaryAction(state, capabilities, locale);
   const subtitle = state === 'error' && errorLabel ? errorLabel : stateLabel;
-  const commandPhase = toVacuumString(attributes.__dashboard_command_phase);
+  const commandFeedback = readCommandFeedback(attributes);
 
   return {
     ...capabilities,
@@ -243,7 +248,8 @@ export function buildVacuumCardModel({
     tone: resolveTone(state),
     isAvailable: state !== 'unavailable' && state !== 'unknown',
     isActive: state === 'cleaning' || state === 'paused' || state === 'returning',
-    commandPending: commandPhase === 'sending' || commandPhase === 'awaiting_confirmation',
+    commandPending: commandFeedback?.state === 'pending',
+    commandFeedback,
     batteryLevel: batteryLevel === undefined ? undefined : Math.max(0, Math.min(100, Math.round(batteryLevel))),
     cleanedArea,
     cleanedAreaLabel: cleanedArea === undefined ? undefined : `${Math.round(cleanedArea * 10) / 10} ${cleanedAreaUnit}`,

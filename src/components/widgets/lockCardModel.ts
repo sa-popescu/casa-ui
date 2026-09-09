@@ -1,6 +1,10 @@
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import {
+  readCommandFeedback,
+  type CommandFeedbackEntry,
+} from '../dashboard/mainboard/commandFeedbackModel';
 
 export type LockCardState =
   | 'locked'
@@ -27,6 +31,10 @@ export type LockCardModel = {
   changedBy?: string;
   supportsOpen: boolean;
   pendingAction?: LockPendingAction;
+  commandFeedback?: CommandFeedbackEntry;
+  /** True only while a lock command is in flight. */
+  isPending: boolean;
+  /** True only when the lock itself reported that it is locked. */
   isLocked: boolean;
   isUnlocked: boolean;
   isOpen: boolean;
@@ -144,18 +152,23 @@ export function buildLockCardModel(
       toTrimmedString(liveEntity?.stateLabel) ??
       widget.status,
   );
+  const commandFeedback = readCommandFeedback(rawAttributes);
+  const isPending = pendingAction !== undefined || commandFeedback?.state === 'pending';
   const state = pendingAction ? resolvePendingState(pendingAction) : entityState;
   const supportedFeatures = resolveSupportedFeatures(liveEntity, rawAttributes);
   const supportsOpen = typeof supportedFeatures === 'number' && (supportedFeatures & LOCK_FEATURE_OPEN) !== 0;
   const stateLabel = translateLockCardState(state, locale);
   const isTransitioning = state === 'locking' || state === 'unlocking' || state === 'opening';
-  const isLocked = state === 'locked' || state === 'locking';
+  // A bolt that has merely been asked to turn is not a locked door. Counting
+  // 'locking' as locked made the card claim security that no lock had reported,
+  // which on this one card is a safety claim rather than a cosmetic one.
+  const isLocked = state === 'locked';
   const isOpen = state === 'open' || state === 'opening';
   const isUnlocked = state === 'unlocked' || isOpen;
   const isJammed = state === 'jammed';
   const isUnavailable = state === 'unavailable' || state === 'unknown';
   const primaryAction: LockCardPrimaryAction =
-    isTransitioning || isJammed || isUnavailable
+    isTransitioning || isJammed || isUnavailable || isPending
       ? 'none'
       : isLocked
         ? 'unlock'
@@ -178,6 +191,8 @@ export function buildLockCardModel(
     changedBy,
     supportsOpen,
     pendingAction,
+    commandFeedback,
+    isPending,
     isLocked,
     isUnlocked,
     isOpen,

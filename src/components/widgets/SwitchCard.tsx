@@ -18,6 +18,7 @@ type SwitchCardProps = {
   onToggleSwitch?: () => void;
   liveEntity?: MockEntityState;
   consumptionEntity?: MockEntityState;
+  isConnectionDown?: boolean;
   onDisplayMetricsChange?: (metrics: WidgetDisplayMetrics) => void;
 };
 
@@ -29,6 +30,7 @@ export function SwitchCard({
   onToggleSwitch,
   liveEntity,
   consumptionEntity,
+  isConnectionDown = false,
   onDisplayMetricsChange,
 }: SwitchCardProps) {
   const { locale } = useI18n();
@@ -59,6 +61,7 @@ export function SwitchCard({
       isEditMode={isEditMode}
       onToggle={onToggleSwitch ?? onClick}
       onOpen={onClick}
+      isConnectionDown={isConnectionDown}
       rootRef={cardRef}
     />
   );

@@ -276,6 +276,11 @@ import {
   useDeviceCommandCoordinator,
   type DeviceCommandRollbackReason,
 } from '../../hooks/useDeviceCommandCoordinator';
+import { useCommandFeedback } from '../../hooks/useCommandFeedback';
+import {
+  COMMAND_FEEDBACK_ATTRIBUTE_KEY,
+  COMMAND_TIMEOUTS,
+} from './mainboard/commandFeedbackModel';
 import {
   forgetWidgetSecrets,
   getWidgetSecrets,
@@ -476,7 +481,7 @@ const VACUUM_FEATURE_CLEAN_AREA = 16384;
 const BACKUP_FILENAME_PREFIX = 'ha-dashboard-backup';
 const HA_OAUTH_CALLBACK_PARAM = 'ha_oauth_callback';
 const HA_OAUTH_SESSION_STATE_KEY = 'ha.dashboard.oauth.state';
-const LOCK_PENDING_TTL_MS = 7000;
+const LOCK_PENDING_TTL_MS = COMMAND_TIMEOUTS.lock;
 const ALARM_PENDING_TTL_MS = 10000;
 const SCENE_SCRIPT_START_GRACE_MS = 5000;
 const HA_ACTIVITY_REFRESH_MS = 30000;
@@ -503,7 +508,6 @@ const LOCK_PENDING_ATTRIBUTE_KEY = '__dashboard_pending_lock';
 const ALARM_PENDING_ATTRIBUTE_KEY = '__dashboard_pending_alarm_action';
 const COVER_PENDING_ATTRIBUTE_KEY = '__dashboard_pending_cover';
 const COVER_PENDING_TILT_ATTRIBUTE_KEY = '__dashboard_pending_cover_tilt';
-const DEVICE_COMMAND_PHASE_ATTRIBUTE_KEY = '__dashboard_command_phase';
 const MAIN_GUIDED_SETUP_STORAGE_KEYS = {
   welcome: 'ha.dashboard.onboarding.welcome.v1',
   context: 'ha.dashboard.onboarding.context.v1',
@@ -1668,6 +1672,9 @@ export function MainBoard() {
     entities: haStates,
     isReliable: isHaConnected,
   });
+  // The one place command outcomes become something a card can render. It only
+  // reports what the coordinator measured; nothing here predicts a state.
+  const commandFeedback = useCommandFeedback({ statuses: commandCoordinator.statuses });
   const {
     climatePendingByEntity,
     coverPendingByEntity,
@@ -2178,21 +2185,21 @@ export function MainBoard() {
   }, [alarmPendingByEntity, climatePendingByEntity, coverPendingByEntity, haStates, isHaConnected, lightBrightnessPendingByEntity, lightColorPendingByEntity, lightTogglePendingByEntity, lockPendingByEntity, switchTogglePendingByEntity]);
   const haStatesForUi = useMemo<MockEntityStateMap>(() => {
     let enrichedStates: MockEntityStateMap | null = null;
-    Object.values(commandCoordinator.statuses)
-      .filter((status) => status.phase === 'sending' || status.phase === 'awaiting_confirmation')
-      .sort((left, right) => left.updatedAt - right.updatedAt)
-      .forEach((status) => {
-        const entity = (enrichedStates ?? baseHaStatesForUi)[status.entityId];
-        if (!entity) return;
-        if (!enrichedStates) enrichedStates = { ...baseHaStatesForUi };
-        enrichedStates[status.entityId] = {
-          ...entity,
-          rawAttributes: {
-            ...(entity.rawAttributes ?? {}),
-            [DEVICE_COMMAND_PHASE_ATTRIBUTE_KEY]: status.phase,
-          },
-        };
-      });
+    // Carry the command outcome to the cards on the entity they already read,
+    // which is how every other pending signal reaches them. This replaces an
+    // earlier phase attribute that was written here and read nowhere.
+    Object.entries(commandFeedback.feedbackByEntity).forEach(([entityId, entry]) => {
+      const entity = (enrichedStates ?? baseHaStatesForUi)[entityId];
+      if (!entity) return;
+      if (!enrichedStates) enrichedStates = { ...baseHaStatesForUi };
+      enrichedStates[entityId] = {
+        ...entity,
+        rawAttributes: {
+          ...(entity.rawAttributes ?? {}),
+          [COMMAND_FEEDBACK_ATTRIBUTE_KEY]: entry,
+        },
+      };
+    });
     Object.entries(baseHaStatesForUi).forEach(([entityId, entity]) => {
       if (!entityId.startsWith('vacuum.')) return;
       const context = buildVacuumDeviceContext({
@@ -2216,7 +2223,7 @@ export function MainBoard() {
       enrichedStates[entityId] = enrichVacuumEntity(currentEntity, snapshot);
     });
     return enrichedStates ?? baseHaStatesForUi;
-  }, [baseHaStatesForUi, commandCoordinator.statuses, haDeviceRegistry, haEntityRegistry, haUrl]);
+  }, [baseHaStatesForUi, commandFeedback.feedbackByEntity, haDeviceRegistry, haEntityRegistry, haUrl]);
   const weatherConfigSection = useMemo(() => {
     const greetingWithWeather = sections.find(
       (section) => section.kind === 'greeting' && (section.showWeather ?? false),
@@ -7454,9 +7461,11 @@ export function MainBoard() {
   const callLockAction = async (service: 'lock' | 'unlock' | 'open', code?: string, widget?: Widget) => {
     const { targetWidget, entityId } = resolveLockTargetContext(widget);
     const actionCode = code?.trim();
-    const nextState = service === 'lock' ? 'locked' : service === 'open' ? 'open' : 'unlocked';
 
-    if (isHaConnected && entityId) {
+    // Deliberately not gated on the connection. The coordinator refuses an
+    // unreliable connection itself and publishes that refusal, which is how the
+    // card learns to say the command was never sent.
+    if (entityId) {
       const payload: Record<string, unknown> = { entity_id: entityId };
       if (actionCode) {
         payload.code = actionCode;
@@ -7466,16 +7475,12 @@ export function MainBoard() {
         entityId,
         domain: 'lock',
         service,
-        timeoutMs: LOCK_PENDING_TTL_MS,
+        timeoutMs: COMMAND_TIMEOUTS.lock,
         onOptimistic: () => {
+          // Record that a command is in flight, and nothing else. Writing the
+          // destination state onto the widget here is what made the card claim
+          // a door was locked before any lock said so.
           setLockPending(entityId, service);
-          if (targetWidget) {
-            updateWidget(targetWidget.id, (current) => ({
-              ...current,
-              status: nextState,
-              isOn: isLockLockedState(nextState),
-            }));
-          }
         },
         send: () => callHaService('lock', service, payload),
         confirm: (entity) => {
@@ -7511,16 +7516,9 @@ export function MainBoard() {
       });
     }
 
-    if (!targetWidget) {
-      return;
-    }
-
-    updateWidget(targetWidget.id, (current) => ({
-      ...current,
-      status: nextState,
-      isOn: isLockLockedState(nextState),
-    }));
-    return true;
+    // A lock widget with no entity behind it cannot be commanded, and there is
+    // no state to write. Saying nothing is the honest outcome.
+    return false;
   };
 
   const lockDoor = (code?: string, widget?: Widget) => {
@@ -10410,6 +10408,7 @@ export function MainBoard() {
               onRefreshLayoutRevisions={haDashboardLayoutPersistence.refreshRevisionHistory}
               onRestoreLayoutRevision={haDashboardLayoutPersistence.restoreRevision}
               onCallService={callHaService}
+              onCallHaApi={callHaApi}
               navigationRoute={activeNavigationRoute}
               onNavigate={navigateWithinDashboard}
               managedSectionContent={

@@ -1,10 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MockEntityStateMap } from '../../../types/ha';
+import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
 
-export const LIGHT_TOGGLE_PENDING_TTL_MS = 5000;
-export const LIGHT_BRIGHTNESS_PENDING_TTL_MS = 6000;
-export const LIGHT_COLOR_PENDING_TTL_MS = 2500;
-export const SWITCH_TOGGLE_PENDING_TTL_MS = 5000;
+// How long the card keeps showing a command as in flight. These are the same
+// budgets the command machine confirms against, so the chip and the confirmation
+// expire together instead of drifting apart.
+export const LIGHT_TOGGLE_PENDING_TTL_MS = COMMAND_TIMEOUTS.light;
+export const LIGHT_BRIGHTNESS_PENDING_TTL_MS = COMMAND_TIMEOUTS.light;
+export const LIGHT_COLOR_PENDING_TTL_MS = COMMAND_TIMEOUTS.light;
+export const SWITCH_TOGGLE_PENDING_TTL_MS = COMMAND_TIMEOUTS.switch;
 
 export type LightColorPendingState = {
   hsColor: [number, number];

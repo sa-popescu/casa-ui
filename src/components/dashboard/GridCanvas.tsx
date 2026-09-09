@@ -3078,6 +3078,7 @@ export function GridCanvas({
                       dashboardState={state}
                       isEditMode={isEditMode}
                       isInteractive={haConnected}
+                      isConnectionDown={!haConnected}
                       isSelected={selectedWidgetId === widget.id}
                       gridBreakpoint={gridEngineActiveBreakpoint}
                       value={value}

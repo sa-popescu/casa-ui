@@ -1,14 +1,21 @@
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
+import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import {
+  readCommandFeedback,
+  type CommandFeedbackEntry,
+} from '../dashboard/mainboard/commandFeedbackModel';
 
 const LIGHT_TOGGLE_PENDING_ATTRIBUTE_KEY = '__dashboard_pending_light_toggle';
 
 export type LightCardModel = {
   title: string;
   available: boolean;
+  /** The measured state, never the requested one. */
   isOn: boolean;
   pending: boolean;
   pendingTargetOn?: boolean;
+  commandFeedback?: CommandFeedbackEntry;
   brightness: number;
   statusLabel: string;
   supportsBrightness: boolean;
@@ -29,6 +36,7 @@ type BuildLightCardModelInput = {
   fallbackHsColor?: [number, number];
   fallbackColorTempKelvin?: number;
   activeTimerEnd?: number;
+  locale?: AppLocale;
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -107,6 +115,7 @@ export function buildLightCardModel({
   fallbackHsColor,
   fallbackColorTempKelvin,
   activeTimerEnd,
+  locale = 'it',
 }: BuildLightCardModelInput): LightCardModel {
   const rawState = normalizeText(liveEntity?.stateLabel ?? liveEntity?.state ?? widget.status);
   const available = !['unavailable', 'unknown', 'non disponibile'].includes(rawState);
@@ -125,7 +134,8 @@ export function buildLightCardModel({
       : pendingValue === 'off'
         ? false
         : undefined;
-  const pending = pendingTargetOn !== undefined;
+  const commandFeedback = readCommandFeedback(liveEntity?.rawAttributes);
+  const pending = pendingTargetOn !== undefined || commandFeedback?.state === 'pending';
   const brightness = normalizeBrightness(
     liveEntity?.brightness ?? liveEntity?.numericValue ?? widget.value ?? fallbackBrightness,
   );
@@ -150,17 +160,19 @@ export function buildLightCardModel({
   const effect = typeof effectValue === 'string' && !['', 'none', 'off'].includes(effectValue.trim().toLowerCase())
     ? effectValue.trim()
     : undefined;
+  // The status line was hardcoded Italian, so it read the same in all four
+  // locales. It now says what the light reported, in the user's language.
   const statusLabel = !available
-    ? 'Non disponibile'
+    ? translateForLocale(locale, 'builder.unavailable')
     : pending
       ? pendingTargetOn === false
-        ? 'Spegnimento…'
-        : 'Accensione…'
+        ? translateForLocale(locale, 'card.switch.turningOff')
+        : translateForLocale(locale, 'card.switch.turningOn')
       : isOn
         ? supportsBrightness
-          ? `Accesa · ${brightness}%`
-          : 'Accesa'
-        : 'Spenta';
+          ? `${translateForLocale(locale, 'controls.common.onFeminine')} · ${brightness}%`
+          : translateForLocale(locale, 'controls.common.onFeminine')
+        : translateForLocale(locale, 'controls.common.offFeminine');
 
   return {
     title: widget.title,
@@ -168,6 +180,7 @@ export function buildLightCardModel({
     isOn,
     pending,
     pendingTargetOn,
+    commandFeedback,
     brightness,
     statusLabel,
     supportsBrightness,

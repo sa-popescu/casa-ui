@@ -9,6 +9,7 @@ import {
   resolveLightPixelDisplayVariant,
   type WidgetDisplayMetrics,
 } from './widgetDisplayVariant';
+import { useI18n } from '../../i18n/I18nProvider';
 
 type LightCardProps = {
   widget: Widget;
@@ -19,6 +20,7 @@ type LightCardProps = {
   onBrightnessChange?: (value: number) => void;
   onColorChange?: (hs: [number, number]) => void;
   liveLightState?: MockEntityState;
+  isConnectionDown?: boolean;
   onDisplayMetricsChange?: (metrics: WidgetDisplayMetrics) => void;
 };
 
@@ -31,8 +33,10 @@ export function LightCard({
   onBrightnessChange,
   onColorChange,
   liveLightState,
+  isConnectionDown = false,
   onDisplayMetricsChange,
 }: LightCardProps) {
+  const { locale } = useI18n();
   const { ref: cardRef, size: observedSize } = useObservedElementSize<HTMLDivElement>(widget.id);
   const measuredSize = observedSize?.identity === widget.id ? observedSize : null;
   const measuredVariant = measuredSize
@@ -46,8 +50,9 @@ export function LightCard({
       fallbackHsColor: undefined,
       fallbackColorTempKelvin: undefined,
       activeTimerEnd: undefined,
+      locale,
     }),
-    [liveLightState, widget],
+    [liveLightState, locale, widget],
   );
 
   useEffect(() => {
@@ -68,6 +73,7 @@ export function LightCard({
       onToggle={onClick}
       onBrightnessChange={!isEditMode ? onBrightnessChange : undefined}
       onColorChange={!isEditMode ? onColorChange : undefined}
+      isConnectionDown={isConnectionDown}
       rootRef={cardRef}
     />
   );

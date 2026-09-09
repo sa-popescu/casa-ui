@@ -2,6 +2,10 @@ import { DEFAULT_LOCALE, type AppLocale } from '../../i18n/I18nProvider';
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 import { normalizeMediaPlayerStateKey, translateMediaPlayerState } from '../../utils/mediaPlayerState';
+import {
+  readCommandFeedback,
+  type CommandFeedbackEntry,
+} from '../dashboard/mainboard/commandFeedbackModel';
 
 export const MEDIA_FEATURE_PAUSE = 1;
 export const MEDIA_FEATURE_SEEK = 2;
@@ -111,6 +115,7 @@ export type MediaCardModel = {
   isUnavailable: boolean;
   isBuffering: boolean;
   commandPending: boolean;
+  commandFeedback?: CommandFeedbackEntry;
   progressPercent: number;
   repeatMode: MediaRepeatMode;
   shuffleEnabled: boolean;
@@ -383,7 +388,7 @@ export function buildMediaCardModel({
   };
 
   const displayState = state === 'unknown' ? 'idle' : state;
-  const commandPhase = toTrimmedString(rawAttributes?.__dashboard_command_phase);
+  const commandFeedback = readCommandFeedback(rawAttributes);
 
   return {
     entityId: widget.entityId,
@@ -395,7 +400,8 @@ export function buildMediaCardModel({
     isPlaying: state === 'playing',
     isUnavailable: displayState === 'unavailable',
     isBuffering: displayState === 'buffering',
-    commandPending: commandPhase === 'sending' || commandPhase === 'awaiting_confirmation',
+    commandPending: commandFeedback?.state === 'pending',
+    commandFeedback,
     progressPercent,
     repeatMode,
     shuffleEnabled,

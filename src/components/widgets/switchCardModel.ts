@@ -1,6 +1,10 @@
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import {
+  readCommandFeedback,
+  type CommandFeedbackEntry,
+} from '../dashboard/mainboard/commandFeedbackModel';
 
 const SWITCH_TOGGLE_PENDING_ATTRIBUTE_KEY = '__dashboard_pending_switch_toggle';
 
@@ -21,9 +25,11 @@ export type SwitchDeviceIcon =
 export type SwitchCardModel = {
   title: string;
   available: boolean;
+  /** The measured state, never the requested one. */
   isOn: boolean;
   pending: boolean;
   pendingTargetOn?: boolean;
+  commandFeedback?: CommandFeedbackEntry;
   statusLabel: string;
   compactStatusLabel: string;
   deviceIcon: SwitchDeviceIcon;
@@ -163,8 +169,11 @@ export function buildSwitchCardModel({
   const pendingTargetOn = resolvePendingTarget(
     liveEntity?.rawAttributes?.[SWITCH_TOGGLE_PENDING_ATTRIBUTE_KEY],
   );
-  const pending = pendingTargetOn !== undefined;
-  const isOn = available && (pending ? pendingTargetOn : resolvedState === 'on');
+  const commandFeedback = readCommandFeedback(liveEntity?.rawAttributes);
+  const pending = pendingTargetOn !== undefined || commandFeedback?.state === 'pending';
+  // The card shows what the switch reported, never what it was asked for. While
+  // a command is in flight the status line says so, and the state stays put.
+  const isOn = available && resolvedState === 'on';
   const relatedConsumptionValue =
     toFiniteNumber(consumptionEntity?.numericValue) ?? toFiniteNumber(consumptionEntity?.state);
   const relatedConsumptionUnit =
@@ -208,6 +217,7 @@ export function buildSwitchCardModel({
     isOn,
     pending,
     pendingTargetOn,
+    commandFeedback,
     statusLabel,
     compactStatusLabel: isOn && !pending && consumption.available
       ? `${statusLabel} \u2022 ${consumption.combinedText}`

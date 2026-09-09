@@ -7,6 +7,7 @@ import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceComman
 import type { VacuumRelatedEntityActionRequest } from '../../settings/VacuumControls';
 import {
   VACUUM_COMMAND_TTL_MS,
+  VACUUM_RETURN_TO_BASE_TTL_MS,
   normalizeVacuumState,
   translateVacuumState,
 } from './mainBoardVacuumModel';
@@ -117,7 +118,12 @@ export function useVacuumCommands({
         entityId,
         domain: 'vacuum',
         service,
-        timeoutMs: VACUUM_COMMAND_TTL_MS,
+        // Every other vacuum service changes the reported state in seconds.
+        // Returning to base only finishes when the robot is physically on the
+        // dock, which from the far end of the flat takes minutes.
+        timeoutMs: service === 'return_to_base'
+          ? VACUUM_RETURN_TO_BASE_TTL_MS
+          : VACUUM_COMMAND_TTL_MS,
         confirm: (entity) => expectedStates[service].includes(normalizeVacuumState(
           toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel),
         )),

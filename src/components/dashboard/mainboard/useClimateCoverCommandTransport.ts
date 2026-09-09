@@ -4,10 +4,11 @@ import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceComman
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import {
   CLIMATE_PENDING_TTL_MS,
-  COVER_PENDING_TTL_MS,
   type ClimateQueuedCommand,
   type CoverPendingState,
 } from './useClimateCoverPendingController';
+import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
+import { useI18n } from '../../../i18n/I18nProvider';
 import { normalizeLower, toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
 
 export const CLIMATE_SEND_DELAY_MS = 320;
@@ -63,6 +64,20 @@ function isSilentRollback(reason: DeviceCommandRollbackReason) {
   return reason === 'superseded' || reason === 'cancelled' || reason === 'connection_lost';
 }
 
+/**
+ * How long to wait for a cover command to confirm.
+ *
+ * Open, close and set position all confirm on the shutter's final position, so
+ * they have to wait out the physical travel. Stop and tilt are effectively
+ * instant, and giving them the travel budget would leave a control spinning for
+ * half a minute after the motor had already obeyed.
+ */
+function resolveCoverTimeoutMs(service: string) {
+  return service === 'stop_cover' || service.includes('tilt')
+    ? COMMAND_TIMEOUTS.coverMotion
+    : COMMAND_TIMEOUTS.coverTravel;
+}
+
 export function useClimateCoverCommandTransport({
   isHaConnected,
   commandCoordinator,
@@ -76,6 +91,7 @@ export function useClimateCoverCommandTransport({
   pending: ClimatePendingController & CoverPendingController;
   addNotification: (type: 'alert', message: string) => unknown;
 }) {
+  const { t } = useI18n();
   const climateSendTimersRef = useRef<Record<string, number>>({});
   const climateQueuedCommandsRef = useRef<Record<string, ClimateQueuedCommand>>({});
 
@@ -271,7 +287,7 @@ export function useClimateCoverCommandTransport({
       entityId,
       domain: 'cover',
       service,
-      timeoutMs: COVER_PENDING_TTL_MS,
+      timeoutMs: resolveCoverTimeoutMs(service),
       onOptimistic: () => pending.upsertCoverPending(entityId, optimisticPending),
       send: () => callHaService('cover', service, { entity_id: entityId, ...payload }),
       confirm,
@@ -279,11 +295,11 @@ export function useClimateCoverCommandTransport({
       onRollback: (reason) => {
         if (reason !== 'superseded') pending.clearCoverPendingFields(entityId, fields);
         if (!isSilentRollback(reason)) {
-          addNotification('alert', 'La cover non ha confermato il comando.');
+          addNotification('alert', t('command.cover.state'));
         }
       },
     });
-  }, [addNotification, callHaService, commandCoordinator, pending]);
+  }, [addNotification, callHaService, commandCoordinator, pending, t]);
 
   useEffect(() => {
     if (!isHaConnected) clearClimateQueue();

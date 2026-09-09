@@ -22,6 +22,7 @@ type VacuumCardProps = {
   onStop?: () => void;
   onReturnToBase?: () => void;
   liveEntity?: MockEntityState;
+  isConnectionDown?: boolean;
   gridBreakpoint?: GridEngineBreakpoint;
   displayVariant?: WidgetDisplayVariant;
   onDisplayMetricsChange?: (metrics: WidgetDisplayMetrics) => void;
@@ -36,6 +37,7 @@ export function VacuumCard({
   onStop,
   onReturnToBase,
   liveEntity,
+  isConnectionDown = false,
   gridBreakpoint,
   displayVariant,
   onDisplayMetricsChange,
@@ -70,6 +72,7 @@ export function VacuumCard({
       layoutVariant={layoutVariant}
       isSelected={isSelected}
       isEditMode={isEditMode}
+      isConnectionDown={isConnectionDown}
       rootRef={cardRef}
       onOpen={onClick}
       onStartPause={onStartPause}

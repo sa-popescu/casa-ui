@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Clock3, Lightbulb, Palette, Sparkles, Sun, Thermometer } from 'lucide-react';
 import GlassSlider from '../ui/GlassSlider';
 import type { LightCardModel } from './lightCardModel';
+import { CommandFeedbackBadge } from './CommandFeedbackBadge';
 import './LightCard.css';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -12,6 +13,8 @@ type LightCardViewProps = {
   onToggle: () => void;
   onBrightnessChange?: (value: number) => void;
   onColorChange?: (hs: [number, number]) => void;
+  /** True when Home Assistant is unreachable, so no command can be sent. */
+  isConnectionDown?: boolean;
   rootRef?: React.Ref<HTMLDivElement>;
 };
 
@@ -28,6 +31,7 @@ export function LightCardView({
   onToggle,
   onBrightnessChange,
   onColorChange,
+  isConnectionDown = false,
   rootRef,
 }: LightCardViewProps) {
   const { t } = useI18n();
@@ -35,8 +39,18 @@ export function LightCardView({
   const [draftValue, setDraftValue] = useState<number | null>(null);
   const pointerActiveRef = useRef(false);
   const skipNextBlurCommitRef = useRef(false);
-  const canUseColor = model.isOn && model.supportsColor && Boolean(onColorChange);
-  const canUseBrightness = model.isOn && model.supportsBrightness && Boolean(onBrightnessChange);
+  // Two different rules, because a tap and a drag are different gestures.
+  //
+  // The toggle is discrete: while its command is in flight a second tap would
+  // queue the opposite instruction behind one that has not answered, so it
+  // closes. The sliders are continuous and supersede their own previous value
+  // by design, so locking them for the length of a command would make the light
+  // feel broken. Both close when Home Assistant is unreachable, before the
+  // touch rather than after it.
+  const controlsReachable = model.available && !isConnectionDown;
+  const canToggle = controlsReachable && !model.pending;
+  const canUseColor = controlsReachable && model.isOn && model.supportsColor && Boolean(onColorChange);
+  const canUseBrightness = controlsReachable && model.isOn && model.supportsBrightness && Boolean(onBrightnessChange);
   const sourceValue = sliderMode === 'color' ? model.hue : model.brightness;
   const sliderValue = draftValue ?? sourceValue;
   const sliderMaximum = sliderMode === 'color' ? 360 : 100;
@@ -96,6 +110,8 @@ export function LightCardView({
       data-light-state={model.available ? (model.isOn ? 'on' : 'off') : 'unavailable'}
       data-light-mode={sliderMode}
       data-light-has-details={detailItems.length > 0 ? 'true' : 'false'}
+      data-command-state={model.commandFeedback?.state ?? 'idle'}
+      data-connection-down={isConnectionDown ? 'true' : 'false'}
       style={rootStyle}
     >
       <div className={`liquid-glass-card light-card__surface ${isSelected ? 'selection-corners' : ''}`}>
@@ -106,6 +122,13 @@ export function LightCardView({
         <div className="light-card__meta">
           <p className="light-card__title" title={model.title}>{model.title}</p>
           <p className="light-card__status" aria-live="polite">{statusLabel}</p>
+          {isConnectionDown ? (
+            <p className="light-card__status light-card__status--offline">
+              {t('command.feedback.offline.short')}
+            </p>
+          ) : (
+            <CommandFeedbackBadge entry={model.commandFeedback} className="light-card__feedback" />
+          )}
         </div>
 
         {hasTopActions ? (
@@ -114,7 +137,7 @@ export function LightCardView({
               <button
                 type="button"
                 className="light-card__mode-button"
-                disabled={!model.isOn || !model.available || !onColorChange}
+                disabled={!model.isOn || !controlsReachable || !onColorChange}
                 onPointerDown={(event) => event.stopPropagation()}
                 onClick={(event) => {
                   event.stopPropagation();
@@ -220,9 +243,17 @@ export function LightCardView({
             type="button"
             className="light-card__toggle"
             onClick={onToggle}
-            disabled={!model.available}
+            disabled={!canToggle}
             aria-pressed={model.isOn}
+            aria-busy={model.pending || undefined}
             aria-label={t(model.isOn ? 'card.turnOff' : 'card.turnOn', { name: model.title })}
+            title={
+              isConnectionDown
+                ? t('command.feedback.offline')
+                : model.pending
+                  ? t('command.feedback.busy')
+                  : undefined
+            }
           />
         )}
       </div>

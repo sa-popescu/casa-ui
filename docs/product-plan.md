@@ -9,7 +9,7 @@ Measured from the Home Assistant registries on 2026-09-09.
 
 | | |
 | --- | --- |
-| Devices | 164, of which **27 have an area** |
+| Devices | 175, of which **36 have an area** |
 | Entities | 1433, of which **3 have an area** |
 | Areas | 12, across **two properties** |
 | Floors | 5 |
@@ -64,14 +64,21 @@ Ordered so that each step unblocks the next.
 
 ### 1. Area assignment assistant
 
-Nothing else can generate a good layout while 137 of 164 devices have no area.
-The entity ids already carry the answer: `hol`, `dormitor`, `dressing`,
-`sufragerie`, `bucatarie`. Propose assignments from those, group them by
-confidence, and let the user confirm or correct in one pass. Write back through
-`config/device_registry/update`, which the panel bridge already allows.
+**Built.** The premise was wrong in scale and the correction matters: of the
+139 devices without an area, only 19 are placeable hardware. The rest are
+Home Assistant's own `entry_type: "service"` rows — HACS frontend plugins,
+add-ons, Sun, AdGuard, Spotify — plus devices whose only entities carry an
+`entity_category`, which is what actually separates a plugin exposing a config
+switch from a plug exposing a real one.
 
-This is the highest-leverage change in the whole plan, and it is worth doing
-even if nothing else here is built.
+So this is a one-minute review of 19 rows, not a hundred-device migration.
+Seven get a confident suggestion from their names; the other twelve are left
+blank, because guessing is worse than an empty field. Every write is explicit
+and one device at a time, through `config/device_registry/update`.
+
+Known blind spot: a battery-powered Zigbee controller whose only entities are
+a battery level and an identify button classifies as unplaceable. Nothing is
+lost today, but the next paired button will not appear in the list.
 
 ### 2. Property above floor
 

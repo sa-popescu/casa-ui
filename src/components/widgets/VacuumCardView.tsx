@@ -2,6 +2,7 @@ import React from 'react';
 import { AlertTriangle, Battery, Bot, Home, Pause, Play, RotateCw, Square } from 'lucide-react';
 import type { VacuumCardModel } from './vacuumCardModel';
 import type { WidgetDisplayVariant } from './widgetDisplayVariant';
+import { CommandFeedbackBadge } from './CommandFeedbackBadge';
 import './VacuumCard.css';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
@@ -21,6 +22,8 @@ type VacuumCardViewProps = {
   layoutVariant: WidgetDisplayVariant;
   isSelected: boolean;
   isEditMode: boolean;
+  /** True when Home Assistant is unreachable, so no command can be sent. */
+  isConnectionDown?: boolean;
   rootRef?: React.Ref<HTMLDivElement>;
   onOpen: () => void;
   onStartPause?: () => void;
@@ -41,6 +44,7 @@ export function VacuumCardView({
   layoutVariant,
   isSelected,
   isEditMode,
+  isConnectionDown = false,
   rootRef,
   onOpen,
   onStartPause,
@@ -55,9 +59,25 @@ export function VacuumCardView({
         : model.state === 'returning' ? t('vacuum.action.returning')
           : model.primaryActionEnabled ? t('vacuum.action.controls') : t('vacuum.action.unavailable')
     : t(VACUUM_ACTION_KEYS[model.primaryAction]);
+  // A control closes only against its own pending command, not against every
+  // pending command.
+  //
+  // That distinction matters here more than anywhere else, because returning to
+  // the dock is budgeted at three minutes. Locking the whole card for three
+  // minutes would leave the user watching a robot they can no longer command,
+  // so only the button that issued the command waits for it. Stop is never
+  // blocked: stopping a vacuum that will not answer is the one recovery there
+  // is.
+  const controlsReachable = model.isAvailable && !isConnectionDown;
+  const pendingService = model.commandPending ? model.commandFeedback?.service : undefined;
+  const primaryEnabled =
+    model.primaryActionEnabled &&
+    controlsReachable &&
+    !['start', 'pause', 'clean_spot', 'clean_area'].includes(pendingService ?? '');
+  const returnHomeEnabled = controlsReachable && pendingService !== 'return_to_base';
   const handlePrimaryAction = (event: React.MouseEvent<HTMLButtonElement>) => {
     event.stopPropagation();
-    if (isEditMode || !model.primaryActionEnabled) return;
+    if (isEditMode || !primaryEnabled) return;
     if (model.primaryAction === 'details' || model.primaryAction === 'none') {
       onOpen();
       return;
@@ -79,6 +99,8 @@ export function VacuumCardView({
       data-vacuum-tone={model.tone}
       data-vacuum-state={model.state}
       data-command-pending={model.commandPending ? 'true' : 'false'}
+      data-command-state={model.commandFeedback?.state ?? 'idle'}
+      data-connection-down={isConnectionDown ? 'true' : 'false'}
       aria-busy={model.commandPending || undefined}
       data-vacuum-map={model.mapUrl ? 'true' : 'false'}
       onClick={(event) => {
@@ -93,6 +115,13 @@ export function VacuumCardView({
         <div className="vacuum-card__meta">
           <p className="vacuum-card__title">{model.title}</p>
           <p className="vacuum-card__subtitle">{model.state === 'error' && model.errorLabel ? model.errorLabel : stateLabel}</p>
+          {isConnectionDown ? (
+            <p className="vacuum-card__subtitle vacuum-card__subtitle--offline">
+              {t('command.feedback.offline.short')}
+            </p>
+          ) : (
+            <CommandFeedbackBadge entry={model.commandFeedback} className="vacuum-card__feedback" />
+          )}
         </div>
 
         {model.batteryLevel !== undefined ? (
@@ -128,9 +157,16 @@ export function VacuumCardView({
           <button
             type="button"
             className="vacuum-card__primary"
-            disabled={!model.primaryActionEnabled}
+            disabled={!primaryEnabled}
             onClick={handlePrimaryAction}
             aria-label={`${primaryActionLabel}: ${model.title}`}
+            title={
+              isConnectionDown
+                ? t('command.feedback.offline')
+                : model.commandPending
+                  ? t('command.feedback.busy')
+                  : undefined
+            }
           >
             <PrimaryIcon model={model} />
             <span>{primaryActionLabel}</span>
@@ -140,7 +176,7 @@ export function VacuumCardView({
             <button
               type="button"
               className="vacuum-card__secondary"
-              disabled={!model.isAvailable || model.state === 'docked'}
+              disabled={!returnHomeEnabled || model.state === 'docked'}
               onClick={(event) => {
                 event.stopPropagation();
                 if (!isEditMode) onReturnToBase?.();
@@ -156,7 +192,7 @@ export function VacuumCardView({
             <button
               type="button"
               className="vacuum-card__secondary"
-              disabled={!model.isAvailable || !model.isActive}
+              disabled={!controlsReachable || !model.isActive}
               onClick={(event) => {
                 event.stopPropagation();
                 if (!isEditMode) onStop?.();

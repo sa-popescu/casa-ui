@@ -56,7 +56,17 @@ describe('buildMediaCardModel', () => {
       widget,
       liveEntity: {
         state: 'playing',
-        rawAttributes: { __dashboard_command_phase: 'awaiting_confirmation' },
+        rawAttributes: {
+          __dashboard_command_feedback: {
+            entityId: 'media_player.test',
+            key: 'media-playback:media_player.test',
+            state: 'pending',
+            domain: 'media_player',
+            service: 'media_play_pause',
+            startedAt: 0,
+            updatedAt: 0,
+          },
+        },
       },
     }).commandPending).toBe(true);
   });

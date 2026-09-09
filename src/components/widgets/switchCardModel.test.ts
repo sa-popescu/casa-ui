@@ -32,7 +32,11 @@ describe('buildSwitchCardModel', () => {
     });
 
     expect(model.pending).toBe(true);
-    expect(model.isOn).toBe(true);
+    // The switch still reports off, so the card still shows off. Only the
+    // status line says a command is in flight; the state itself is never
+    // predicted.
+    expect(model.isOn).toBe(false);
+    expect(model.pendingTargetOn).toBe(true);
     expect(model.statusLabel).toBe('Accensione…');
     expect(model.consumption).toMatchObject({ valueText: '12,4', unit: 'W', label: 'Potenza' });
     expect(model.deviceIcon).toBe('plug');

@@ -1,7 +1,8 @@
 import { normalizeMediaPlayerStateKey } from '../../../utils/mediaPlayerState';
 import { normalizeLower, toTrimmedString } from './mainBoardValueUtils';
+import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
 
-export const MEDIA_COMMAND_TTL_MS = 8000;
+export const MEDIA_COMMAND_TTL_MS = COMMAND_TIMEOUTS.media;
 
 export type MediaRepeatMode = 'off' | 'all' | 'one';
 
