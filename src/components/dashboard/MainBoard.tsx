@@ -12,6 +12,7 @@ import {
   resolveHomeNavigationCapabilities,
   type NavigationEntitySignal,
 } from './dashboardNavigation';
+import { ActivityCenterButton } from '../activity/ActivityCenterButton';
 import { XsNotificationBell } from './XsNotificationBell';
 import { XsProfileChip } from './XsProfileChip';
 import { MobileSidebarDrawer } from './MobileSidebarDrawer';
@@ -9048,6 +9049,24 @@ export function MainBoard() {
     }
   };
 
+  /**
+   * Everything the activity feed needs, in one object so the header button and
+   * the sidebar button cannot drift apart. Memoised because ActivityCenter
+   * rebuilds its entity index whenever these identities change.
+   */
+  const activityCenterProps = useMemo(
+    () => ({
+      onCallApi: callHaApi,
+      isConnected: isHaConnected,
+      haStates: haStatesForUi,
+      haAreas,
+      haEntityRegistry,
+      haDeviceRegistry,
+      userNamesById: haUserNamesById,
+    }),
+    [callHaApi, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUserNamesById, isHaConnected],
+  );
+
   const handleWidgetClick = (widget: Widget) => {
     if (isEditMode) {
       setSelectedWidgetId(widget.id);
@@ -10188,6 +10207,7 @@ export function MainBoard() {
                   <Menu size={18} />
                 </button>
                 <div className="flex min-w-0 items-center gap-2">
+                  <ActivityCenterButton {...activityCenterProps} />
                   <XsNotificationBell />
                   <XsProfileChip
                     userAvatarUrl={currentUserAvatarUrl}
@@ -10244,6 +10264,7 @@ export function MainBoard() {
           onPrefetchEditMode={() => void loadRightSidebarManager()}
           isSettingsActive={isSettingsView}
           navigationCapabilities={homeNavigationCapabilities}
+          utilitySlot={<ActivityCenterButton variant="rail" {...activityCenterProps} />}
         />
       ) : null}
 

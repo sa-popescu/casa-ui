@@ -41,6 +41,12 @@ type LeftSidebarProps = {
    * could not fit, so it lists every available destination without a cap.
    */
   navigationCapabilities?: HomeNavigationCapabilities;
+  /**
+   * Extra control rendered in the utility rail beside the notification bell.
+   * A slot rather than a prop bundle, so the sidebar does not have to learn
+   * about the Home Assistant transport the activity feed needs.
+   */
+  utilitySlot?: React.ReactNode;
 };
 
 const COMPACT_SIDEBAR_MAX_WIDTH_PX = 1535;
@@ -63,6 +69,7 @@ export function LeftSidebar({
   onPrefetchRoute,
   onPrefetchEditMode,
   navigationCapabilities,
+  utilitySlot,
 }: LeftSidebarProps) {
   const { t } = useI18n();
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
@@ -185,6 +192,10 @@ export function LeftSidebar({
             <PencilLine size={utilityIconSize} />
           </button>
         </div>
+
+        {utilitySlot ? (
+          <div className={`relative ${isCompactSidebar ? 'mb-2' : 'mb-4'}`}>{utilitySlot}</div>
+        ) : null}
 
         <div className={`relative ${isCompactSidebar ? 'mb-2' : 'mb-4'}`}>
           <button

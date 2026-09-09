@@ -309,7 +309,7 @@ describe('SettingsDashboard', () => {
     expect(createObjectURL).toHaveBeenCalledOnce();
     expect(screen.getByText(/non viene inviato automaticamente/i)).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Indietro' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Profilo' }));
     expect(onNavigate).toHaveBeenCalledWith('/profile');
   });
 });

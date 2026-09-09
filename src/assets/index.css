@@ -1926,6 +1926,28 @@ body {
     0 18px 48px var(--ui-shadow-soft);
 }
 
+/* The now-playing bar is `position: fixed` above the tab bar, so on a phone it
+   eats into the space `.dashboard-page-scroll` reserves for the tab bar alone
+   and the last section of a room is clipped behind it.
+
+   Measured on the real page by .i18n-work/measure-room-density.mjs, at 390x844
+   with a 34px home indicator: the bar sits `calc(var(--app-safe-bottom) +
+   4.9rem)` from the bottom and is 66px tall (2px progress bar + 10px + a 44px
+   row + 10px), so its top edge is 180px above the viewport bottom, while the
+   scroll container reserved 134px. That is the 46px the harness reported as
+   clipped, and it reports 0px with this rule in place.
+
+   The extra padding is scoped to the viewports where the bar is rendered at
+   all — it carries `md:hidden` — and it keeps reading `--app-safe-bottom`, so
+   the home indicator is still cleared. The top inset is untouched: the sticky
+   room header keeps `top: 0` and lets the container's padding-top do the work.
+*/
+@media (max-width: 767px) {
+  .rooms-dashboard-with-media-bar {
+    padding-bottom: calc(var(--app-safe-bottom) + 10.75rem);
+  }
+}
+
 .rooms-chip {
   background: var(--ui-fill-tertiary);
   color: var(--ui-text-secondary);

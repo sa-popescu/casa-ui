@@ -53,6 +53,28 @@ import {
   STACK_GRID_COLS_BY_BREAKPOINT,
   type GridEngineBreakpoint,
 } from '../components/dashboard/dashboardBreakpointConfig';
+import { RoomSensorStrip, type RoomSensorStripItem } from '../components/rooms/RoomSensorStrip';
+import {
+  disambiguateEntityLabels,
+  hasRecordedHistory,
+  resolveEntityReading,
+} from '../services/roomReadings';
+import {
+  DENSE_TILE_ROW_SPAN,
+  resolveDenseGridCols,
+  resolveRoomSectionDensity,
+} from '../services/roomSectionDensity';
+import {
+  formatLockoutRemaining,
+  LOCKOUT_HOLD_DOMAINS,
+  LOCKOUT_TIMER_DOMAINS,
+  resolveLightLockoutBinding,
+  resolveLockoutRemainingMs,
+  isLockoutHoldActive,
+  suggestLockoutCandidates,
+  type LockoutBinding,
+} from '../services/lightLockouts';
+import { useLightLockouts } from '../hooks/useLightLockouts';
 import { RoomClimateCard } from '../components/settings/ClimateControls';
 import GlassDropdown, { type GlassDropdownOption } from '../components/ui/GlassDropdown';
 import GlassLoader from '../components/ui/GlassLoader';
@@ -110,15 +132,25 @@ const ROOM_SWIPER_WHEEL_LOCK_MS = 360;
 const ROOM_SWIPER_SCROLLER_CLASS =
   'flex cursor-grab snap-x snap-mandatory select-none overflow-x-auto overscroll-x-contain [scrollbar-width:none] [touch-action:pan-y] active:cursor-grabbing [&::-webkit-scrollbar]:hidden';
 const ROOM_SECTION_PREVIEW_LIMIT = 4;
-const ROOM_SENSOR_PREVIEW_LIMIT_BY_BREAKPOINT: Record<GridEngineBreakpoint, number> = {
-  '2xl': 6,
-  xl: 6,
-  lg: 4,
-  md: 4,
-  sm: 4,
-  xs: 3,
+/**
+ * How many sensor rows the strip shows before it says so.
+ *
+ * The tile grid stopped at three on a phone with nothing on screen to admit it.
+ * A strip row is a fraction of a tile's height, so the cap can be four times
+ * higher and still cost less; past it the header says "n of m shown" and the
+ * section opens in full.
+ */
+const ROOM_SENSOR_STRIP_LIMIT_BY_BREAKPOINT: Record<GridEngineBreakpoint, number> = {
+  '2xl': 24,
+  xl: 24,
+  lg: 18,
+  md: 18,
+  sm: 12,
+  xs: 12,
 };
 const ROOM_ACCESSORY_PREVIEW_LIMIT = 8;
+/** How many candidates a lockout picker lists, best name overlap first. */
+const LOCKOUT_PICKER_LIMIT = 40;
 const ROOM_LIGHT_OPTIMISTIC_TTL_MS = 5000;
 const ROOM_QUICK_SLIDER_DRAFT_TTL_MS = 2500;
 const ROOM_SECTION_TARGET_LONG_PRESS_MS = 460;
@@ -1086,8 +1118,8 @@ function resolveRoomSectionGridOptions(sectionId: string | undefined, breakpoint
   return undefined;
 }
 
-function resolveRoomSensorPreviewLimit(breakpoint: GridEngineBreakpoint) {
-  return ROOM_SENSOR_PREVIEW_LIMIT_BY_BREAKPOINT[breakpoint] ?? ROOM_SECTION_PREVIEW_LIMIT;
+function resolveRoomSensorStripLimit(breakpoint: GridEngineBreakpoint) {
+  return ROOM_SENSOR_STRIP_LIMIT_BY_BREAKPOINT[breakpoint] ?? ROOM_SECTION_PREVIEW_LIMIT;
 }
 
 function resolveRoomWidgetGridSpan(
@@ -2001,6 +2033,28 @@ export function RoomsDashboard({
     callApi: onCallApi,
   });
 
+  // Which entity means "an automation is holding this light off". Home
+  // Assistant records that nowhere, so it is named by the user and kept in
+  // Casa UI's own shared configuration document, next to the property
+  // grouping — never in the entity, device or area registries.
+  const lockoutKnownAreaIds = React.useMemo(
+    () => effectiveHaAreas.map((area) => area.area_id),
+    [effectiveHaAreas],
+  );
+  const lockoutKnownEntityIds = React.useMemo(() => Object.keys(haStates), [haStates]);
+  const {
+    config: lightLockoutConfig,
+    saveState: lightLockoutSaveState,
+    setLightBinding: setLightLockoutBinding,
+    setRoomBinding: setRoomLockoutBinding,
+  } = useLightLockouts({
+    haConnected,
+    canManage: canManageRooms,
+    callApi: onCallApi,
+    knownAreaIds: lockoutKnownAreaIds,
+    knownEntityIds: lockoutKnownEntityIds,
+  });
+
   const propertyLabel = React.useCallback(
     (property: RoomProperty | null | undefined) => property?.name?.trim() || rt('propertyUnnamed'),
     [rt],
@@ -2855,6 +2909,89 @@ export function RoomsDashboard({
   const activeRoomArea = React.useMemo(
     () => (activeRoomTab?.source === 'ha' ? areaById.get(activeRoomTab.id) ?? null : null),
     [activeRoomTab, areaById],
+  );
+  const activeRoomAreaId = activeRoomTab?.source === 'ha' ? activeRoomTab.id : null;
+
+  // The binding in effect for each light in this room, without the clock in the
+  // dependency list: the remaining time is read at render, so a running timer
+  // does not re-run this memo once a second.
+  const lockoutByLightEntityId = React.useMemo(() => {
+    const result: Record<string, { binding: LockoutBinding; scope: 'light' | 'room'; isHeld: boolean }> = {};
+    visibleActiveBuckets.lights.forEach((entityId) => {
+      const resolved = resolveLightLockoutBinding(lightLockoutConfig, entityId, activeRoomAreaId);
+      if (!resolved) return;
+      result[entityId] = {
+        binding: resolved.binding,
+        scope: resolved.scope,
+        isHeld: isLockoutHoldActive(haStates[resolved.binding.holdEntityId]),
+      };
+    });
+    return result;
+  }, [activeRoomAreaId, haStates, lightLockoutConfig, visibleActiveBuckets.lights]);
+
+  // A second hand is only worth running while a hold actually has a timer
+  // reporting a remaining time; otherwise the badge is static text.
+  const hasRunningLockoutTimer = React.useMemo(
+    () =>
+      Object.values(lockoutByLightEntityId).some(
+        (entry) =>
+          entry.isHeld &&
+          Boolean(entry.binding.timerEntityId) &&
+          resolveLockoutRemainingMs(haStates[entry.binding.timerEntityId ?? '']) !== null,
+      ),
+    [haStates, lockoutByLightEntityId],
+  );
+  const [lockoutClockMs, setLockoutClockMs] = React.useState(() => Date.now());
+  React.useEffect(() => {
+    if (!hasRunningLockoutTimer) {
+      return undefined;
+    }
+    const intervalId = window.setInterval(() => setLockoutClockMs(Date.now()), 1000);
+    return () => window.clearInterval(intervalId);
+  }, [hasRunningLockoutTimer]);
+
+  // Only domains whose state can express "held" are offered, so the picker
+  // stays a list a person can read rather than every entity in the house.
+  const lockoutHoldCandidateIds = React.useMemo(
+    () =>
+      Object.keys(haStates).filter((entityId) =>
+        (LOCKOUT_HOLD_DOMAINS as readonly string[]).includes(entityId.split('.')[0]),
+      ),
+    [haStates],
+  );
+  const lockoutTimerCandidateIds = React.useMemo(
+    () =>
+      Object.keys(haStates).filter((entityId) =>
+        (LOCKOUT_TIMER_DOMAINS as readonly string[]).includes(entityId.split('.')[0]),
+      ),
+    [haStates],
+  );
+
+  /**
+   * The badge for a light an automation is deliberately holding off, or null.
+   *
+   * Without it the card shows an ordinary "off" and tapping it appears to do
+   * nothing, because the automation turns the light straight back off. The
+   * remaining time is shown only when a timer entity actually reported one.
+   */
+  const resolveLightLockoutBadge = React.useCallback(
+    (entityId: string) => {
+      const entry = lockoutByLightEntityId[entityId];
+      if (!entry || !entry.isHeld) {
+        return null;
+      }
+      const remainingMs = entry.binding.timerEntityId
+        ? resolveLockoutRemainingMs(haStates[entry.binding.timerEntityId], lockoutClockMs)
+        : null;
+      return {
+        label:
+          remainingMs === null
+            ? rt('lockoutHeld')
+            : rt('lockoutRemaining', { time: formatLockoutRemaining(remainingMs) }),
+        hint: rt('lockoutHeldHint'),
+      };
+    },
+    [haStates, lockoutByLightEntityId, lockoutClockMs, rt],
   );
   const registryEntityByEntityId = React.useMemo(
     () => new Map(registryEntityEntries.map((entry) => [entry.entityId, entry])),
@@ -4332,6 +4469,51 @@ export function RoomsDashboard({
 
   const roomWidgetGridCols = Math.max(1, Math.round(STACK_GRID_COLS_BY_BREAKPOINT[roomsGridBreakpoint] ?? 1));
 
+  const ROOM_TILE_BADGE_CLASS =
+    'pointer-events-none absolute right-1.5 top-1.5 z-20 inline-flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-full border border-white/12 bg-black/48 px-1.5 py-[0.09rem] text-[9px] font-semibold leading-[1.35] text-white/88 shadow-sm backdrop-blur-md';
+
+  /**
+   * The one thing a tile cannot say for itself.
+   *
+   * Two states are invisible on an ordinary card: a light an automation is
+   * deliberately holding off, which looks exactly like a light someone switched
+   * off, and an entity that is unavailable or has not arrived yet, which the
+   * cards render as an em dash or as a plain off. Both get a badge naming which
+   * one it is, with the full explanation on the accessible name.
+   */
+  const renderRoomTileStatusBadge = (widget: Widget) => {
+    const lockout = widget.kind === 'light' ? resolveLightLockoutBadge(widget.entityId) : null;
+    if (lockout) {
+      return (
+        <span className={ROOM_TILE_BADGE_CLASS} title={lockout.hint} aria-label={`${lockout.label}. ${lockout.hint}`}>
+          <Lock size={9} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">{lockout.label}</span>
+        </span>
+      );
+    }
+    const reading = resolveEntityReading(widget.entityId, haStates[widget.entityId]);
+    if (reading.status === 'measured') {
+      return null;
+    }
+    const label =
+      reading.status === 'unavailable'
+        ? rt('readingUnavailable')
+        : reading.status === 'loading'
+          ? rt('readingLoading')
+          : rt('readingNoValue');
+    const hint =
+      reading.status === 'unavailable'
+        ? rt('readingUnavailableHint')
+        : reading.status === 'loading'
+          ? rt('readingLoadingHint')
+          : rt('readingNoValueHint');
+    return (
+      <span className={ROOM_TILE_BADGE_CLASS} title={hint} aria-label={hint}>
+        <span className="truncate">{label}</span>
+      </span>
+    );
+  };
+
   const renderWidgetGrid = (
     widgets: Widget[],
     gridCols = roomWidgetGridCols,
@@ -4374,6 +4556,7 @@ export function RoomsDashboard({
               }}
             >
               {renderRoomWidget(sizedWidget)}
+              {renderRoomTileStatusBadge(sizedWidget)}
             </div>
           );
         })}
@@ -4430,6 +4613,13 @@ export function RoomsDashboard({
       onOpen?: () => void;
       onEdit?: () => void;
       editDisabled?: boolean;
+      /**
+       * Replaces the device count. Used when the section renders fewer tiles
+       * than it holds, where "2 devices" above four tiles reads as a bug.
+       */
+      subtitle?: string;
+      /** Rendered at the end of the header row, for a one-device group. */
+      trailing?: React.ReactNode;
     },
   ) => (
     <div className="flex items-start justify-between gap-3">
@@ -4445,17 +4635,18 @@ export function RoomsDashboard({
             <ChevronRight size={14} className="shrink-0 text-[color:var(--ui-text-tertiary)] transition-transform group-hover:translate-x-0.5 group-hover:text-[color:var(--ui-text-primary)]" />
           </span>
           <span className="mt-0.5 block text-[0.72rem] font-medium leading-tight text-[color:var(--ui-text-tertiary)]">
-            {rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
+            {options?.subtitle ?? rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
           </span>
         </button>
       ) : (
         <div className="min-w-0">
           <h2 className="truncate text-sm font-semibold leading-tight tracking-normal text-[color:var(--ui-text-primary)]">{label}</h2>
           <p className="mt-0.5 text-[0.72rem] font-medium leading-tight text-[color:var(--ui-text-tertiary)]">
-            {rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
+            {options?.subtitle ?? rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
           </p>
         </div>
       )}
+      {options?.trailing ?? null}
       {options?.onEdit && !options.editDisabled ? (
         <button
           type="button"
@@ -4659,6 +4850,94 @@ export function RoomsDashboard({
     }),
     [cameraPtzEntityIds, haStates, visibleActiveBuckets.cameras],
   );
+  const [expandedSensorEntityId, setExpandedSensorEntityId] = React.useState<string | null>(null);
+
+  /**
+   * The sensor strip's model.
+   *
+   * Names are disambiguated across the whole group first: the three readings of
+   * one plug arrive as "Socket - OzonePurifier Power/Current/Voltage", whose
+   * shared half is the half a narrow column keeps, so all three tiles read the
+   * same truncated string and none of them is usable. The shared run is dropped
+   * and the differing tail becomes the label, with the full name kept for the
+   * tooltip and the accessible name.
+   */
+  const sensorStripItems = React.useMemo<RoomSensorStripItem[]>(() => {
+    const entityIds = (sensorsCluster?.widgets ?? []).map((widget) => widget.entityId);
+    return disambiguateEntityLabels(
+      entityIds.map((entityId) => ({
+        entityId,
+        name: getEntityFriendlyName(entityId, haStates[entityId]),
+      })),
+    ).map((entry) => ({
+      entityId: entry.entityId,
+      label: entry.label,
+      fullName: entry.fullName,
+      reading: resolveEntityReading(entry.entityId, haStates[entry.entityId]),
+      canExpand: hasRecordedHistory(haStates[entry.entityId]),
+    }));
+  }, [haStates, sensorsCluster]);
+
+  /**
+   * Sensors are read-only numbers, so they get rows rather than tiles: eight of
+   * them now cost about what two tiles used to, and all eight are shown where
+   * the tile grid quietly stopped at three.
+   */
+  const renderSensorSection = () => {
+    const sectionEntityIds = getRoomSectionEntityIds('sensors', activeBuckets);
+    if (sensorStripItems.length === 0) {
+      // No sensors is still the existing empty state, mobile handling included.
+      return renderWidgetCluster(undefined, {
+        sectionId: 'sensors',
+        label: rt('sensors'),
+        allEntityIds: sectionEntityIds,
+        gridArea: 'sensors',
+        emptyTitle: rt('noSensors'),
+        emptyDescription: rt('sensorsEmptyDescription'),
+      });
+    }
+    const stripLimit = resolveRoomSensorStripLimit(roomsGridBreakpoint);
+    const visibleItems = sensorStripItems.slice(0, stripLimit);
+    const editTarget: RoomSectionEditTarget = {
+      kind: 'widgets',
+      id: 'sensors',
+      label: rt('sensors'),
+      entityIds: uniqueStrings(sectionEntityIds),
+    };
+    const deviceCount = buildSectionDeviceTargets(
+      sensorStripItems.map((item) => item.entityId),
+    ).length;
+    return (
+      <section
+        data-room-section="sensors"
+        data-room-section-density="strip"
+        className="rooms-surface min-w-0 space-y-2 p-3 transition-[min-height] duration-300 ease-out sm:p-4"
+        style={{ gridArea: 'sensors' }}
+      >
+        {renderRoomSectionHeader(rt('sensors'), deviceCount, {
+          onOpen: canOpenActiveHaRoomSection ? () => startEditRoomSection(editTarget) : undefined,
+          subtitle:
+            visibleItems.length < sensorStripItems.length
+              ? rt('shownOfTotal', { shown: visibleItems.length, total: sensorStripItems.length })
+              : undefined,
+        })}
+        <RoomSensorStrip
+          items={visibleItems}
+          rt={rt}
+          expandedEntityId={expandedSensorEntityId}
+          onToggleExpanded={(entityId) =>
+            setExpandedSensorEntityId((current) => (current === entityId ? null : entityId))
+          }
+          renderExpanded={(entityId) => {
+            const widget = sensorsCluster?.widgets.find((entry) => entry.entityId === entityId);
+            if (!widget) return null;
+            return renderRoomWidget({ ...widget, layout: { ...widget.layout, w: 4, h: 3 } });
+          }}
+        />
+      </section>
+    );
+  };
+
   const renderWidgetCluster = (
     cluster: RoomWidgetCluster | undefined,
     options?: {
@@ -4729,12 +5008,87 @@ export function RoomsDashboard({
     const editableEntityIds = uniqueStrings(options?.allEntityIds ?? clusterEntityIds);
     const clusterDeviceCount = buildSectionDeviceTargets(clusterEntityIds).length;
     const previewLimit = options?.previewLimit ?? ROOM_SECTION_PREVIEW_LIMIT;
-    const visibleWidgets = cluster.widgets.slice(0, previewLimit);
+    // The same rule the sensor strip uses: when several entities of one device
+    // share a long name, the tiles keep the half that differs rather than three
+    // identical truncations of the half that does not. Computed across the whole
+    // cluster so the labels do not change when the preview limit does.
+    const labelByEntityId = new Map(
+      disambiguateEntityLabels(
+        cluster.widgets.map((widget) => ({ entityId: widget.entityId, name: widget.title })),
+      ).map((entry) => [entry.entityId, entry.label]),
+    );
+    const visibleWidgets = cluster.widgets
+      .slice(0, previewLimit)
+      .map((widget) => ({ ...widget, title: labelByEntityId.get(widget.entityId) ?? widget.title }));
+    // The header counted devices while the grid rendered entities, so a plug
+    // with four channels read as "1 device" above four tiles, and a preview
+    // limit silently dropped the rest with nothing on screen to say so.
+    const sectionSubtitle =
+      visibleWidgets.length < cluster.widgets.length
+        ? rt('shownOfTotal', { shown: visibleWidgets.length, total: cluster.widgets.length })
+        : undefined;
+    const openSection = canOpenActiveHaRoomSection
+      ? () =>
+          startEditRoomSection({
+            kind: 'widgets',
+            id: cluster.id,
+            label: cluster.label,
+            entityIds: editableEntityIds,
+          })
+      : undefined;
+
+    const density = resolveRoomSectionDensity(visibleWidgets.length);
+
+    // One device does not earn a card inside a card. The section keeps its
+    // glass surface and its header and drops the grid entirely; the control
+    // rides in the header row at full touch size.
+    if (density === 'inline' && !options?.controls) {
+      const soleWidget = visibleWidgets[0];
+      const inlineWidget: Widget = {
+        ...soleWidget,
+        layout: { ...soleWidget.layout, w: 1, h: 1 },
+      };
+      return (
+        <section
+          data-room-section={options?.sectionId ?? cluster.id}
+          data-room-section-density="inline"
+          className={cn('rooms-surface min-w-0 p-3 transition-[min-height] duration-300 ease-out sm:p-4', options?.className)}
+          style={options?.gridArea ? { gridArea: options.gridArea } : undefined}
+        >
+          {renderRoomSectionHeader(cluster.label, options?.count ?? clusterDeviceCount, {
+            onOpen: openSection,
+            subtitle: sectionSubtitle,
+            trailing: (
+              <div className="relative h-11 w-[8.75rem] shrink-0 self-center overflow-hidden sm:w-[11rem]">
+                {renderRoomWidget(inlineWidget)}
+                {renderRoomTileStatusBadge(inlineWidget)}
+              </div>
+            ),
+          })}
+        </section>
+      );
+    }
+
     const sectionGridCols = resolveRoomSectionGridCols(options?.sectionId ?? cluster.id, roomsGridBreakpoint, roomWidgetGridCols);
-    const clusterGridCols = Math.max(1, Math.round(options?.gridCols ?? sectionGridCols));
+    const denseGridCols = resolveDenseGridCols(density, roomsGridBreakpoint);
+    const clusterGridCols = Math.max(1, Math.round(options?.gridCols ?? denseGridCols ?? sectionGridCols));
     const responsiveGridOptions = resolveRoomSectionGridOptions(options?.sectionId ?? cluster.id, roomsGridBreakpoint);
-    const widgetGridOptions =
+    const baseGridOptions =
       options?.gridOptions ?? (options?.widgetWidth ? { ...responsiveGridOptions, widgetWidth: options.widgetWidth } : responsiveGridOptions);
+    // Two or three devices pay the section's fixed chrome between them, so
+    // their tiles are capped at one grid row and one column: the group then
+    // fits on a single row instead of two, and a light that is on no longer
+    // spends a second row on a slider inside what is only a launcher.
+    const widgetGridOptions =
+      density === 'dense'
+        ? {
+            ...baseGridOptions,
+            resolveSpan: (widget: Widget, span: RoomWidgetGridSpan, breakpoint: GridEngineBreakpoint) => {
+              const resolved = baseGridOptions?.resolveSpan?.(widget, span, breakpoint) ?? span;
+              return { ...resolved, w: 1, h: DENSE_TILE_ROW_SPAN };
+            },
+          }
+        : baseGridOptions;
     const gridRowCount = resolveRoomWidgetGridRowCount(visibleWidgets, roomsGridBreakpoint, clusterGridCols, widgetGridOptions);
     const clusterMinHeight = resolveRoomWidgetClusterMinHeightPx(
       gridRowCount,
@@ -4743,27 +5097,18 @@ export function RoomsDashboard({
     );
     return (
       <section
+        data-room-section={options?.sectionId ?? cluster.id}
+        data-room-section-density={density}
         className={cn('rooms-surface min-w-0 space-y-3 p-3 transition-[min-height] duration-300 ease-out sm:p-4', options?.className)}
         style={{
           ...(options?.gridArea ? { gridArea: options.gridArea } : null),
           minHeight: clusterMinHeight > 0 ? clusterMinHeight : undefined,
         }}
       >
-        {renderRoomSectionHeader(
-          cluster.label,
-          options?.count ?? clusterDeviceCount,
-          {
-            onOpen: canOpenActiveHaRoomSection
-              ? () =>
-                  startEditRoomSection({
-                    kind: 'widgets',
-                    id: cluster.id,
-                    label: cluster.label,
-                    entityIds: editableEntityIds,
-                  })
-              : undefined,
-          },
-        )}
+        {renderRoomSectionHeader(cluster.label, options?.count ?? clusterDeviceCount, {
+          onOpen: openSection,
+          subtitle: sectionSubtitle,
+        })}
         {options?.controls ? <div>{options.controls}</div> : null}
         {renderWidgetGrid(visibleWidgets, clusterGridCols, gridRowCount, widgetGridOptions)}
       </section>
@@ -5772,6 +6117,129 @@ export function RoomsDashboard({
     );
   };
 
+  /**
+   * Where a lockout is named.
+   *
+   * It lives inside the Lights section editor, which is the surface the user
+   * already opens to say what belongs in that section, rather than in a new
+   * settings page nobody would find. The room-level row covers the common case
+   * — one automation holding every light in a hallway — and a per-light row
+   * overrides it.
+   */
+  const renderLightLockoutEditor = () => {
+    if (!editingRoomSection || editingRoomSection.id !== 'lights') return null;
+    if (isSectionTargetSelectionMode || !activeRoomAreaId) return null;
+
+    const lightEntityIds = getRoomSectionEntityIds('lights', activeBuckets);
+    if (lightEntityIds.length === 0) return null;
+
+    const buildOptions = (
+      referenceEntityId: string,
+      candidateIds: string[],
+      selectedId: string | undefined,
+    ): GlassDropdownOption[] => {
+      const ordered = suggestLockoutCandidates(referenceEntityId, candidateIds);
+      const shortlist = ordered.slice(0, LOCKOUT_PICKER_LIMIT);
+      if (selectedId && !shortlist.includes(selectedId)) shortlist.unshift(selectedId);
+      return [
+        { id: '', name: rt('lockoutNone') },
+        ...shortlist.map((entityId) => ({
+          id: entityId,
+          name: `${getEntityFriendlyName(entityId, haStates[entityId])} · ${entityId}`,
+        })),
+      ];
+    };
+
+    const renderBindingRow = (
+      key: string,
+      title: string,
+      referenceEntityId: string,
+      binding: LockoutBinding | undefined,
+      inheritedFromRoom: boolean,
+      commit: (next: LockoutBinding | null) => void,
+    ) => {
+      const holdOptions = buildOptions(referenceEntityId, lockoutHoldCandidateIds, binding?.holdEntityId);
+      const timerOptions = buildOptions(referenceEntityId, lockoutTimerCandidateIds, binding?.timerEntityId);
+      const holdSelected = holdOptions.find((option) => option.id === (binding?.holdEntityId ?? '')) ?? holdOptions[0];
+      const timerSelected = timerOptions.find((option) => option.id === (binding?.timerEntityId ?? '')) ?? timerOptions[0];
+      return (
+        <div key={key} className="min-w-0 rounded-[1.1rem] border border-white/[0.08] bg-white/[0.04] p-3">
+          <p className="truncate text-xs font-semibold text-white/82">{title}</p>
+          {inheritedFromRoom ? (
+            <p className="mt-0.5 truncate text-[10px] font-medium text-white/38">{rt('lockoutInherited')}</p>
+          ) : null}
+          <div className="mt-2.5 grid min-w-0 gap-2 sm:grid-cols-2">
+            <GlassDropdown
+              size="compact"
+              portalZIndex={280}
+              label={rt('lockoutHoldEntity')}
+              options={holdOptions}
+              selected={holdSelected}
+              onChange={(option) =>
+                commit(option.id ? { holdEntityId: option.id, timerEntityId: binding?.timerEntityId } : null)
+              }
+            />
+            <GlassDropdown
+              size="compact"
+              portalZIndex={280}
+              label={rt('lockoutTimerEntity')}
+              options={timerOptions}
+              selected={timerSelected}
+              disabled={!binding?.holdEntityId}
+              onChange={(option) => {
+                if (!binding?.holdEntityId) return;
+                commit(
+                  option.id
+                    ? { holdEntityId: binding.holdEntityId, timerEntityId: option.id }
+                    : { holdEntityId: binding.holdEntityId },
+                );
+              }}
+            />
+          </div>
+        </div>
+      );
+    };
+
+    const roomBinding = lightLockoutConfig.byRoom[activeRoomAreaId];
+
+    return (
+      <section className="mb-5 min-w-0 rounded-[1.3rem] border border-white/[0.08] bg-white/[0.03] p-3.5">
+        <h3 className="text-sm font-semibold text-white/88">{rt('lockoutTitle')}</h3>
+        <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-white/42">{rt('lockoutDescription')}</p>
+        {lightLockoutSaveState === 'error' ? (
+          <p className="mt-2 text-[11px] font-semibold text-rose-200/82">{rt('lockoutSaveFailed')}</p>
+        ) : null}
+        {lightLockoutSaveState === 'readonly' ? (
+          <p className="mt-2 text-[11px] font-semibold text-amber-200/78">{rt('lockoutReadOnly')}</p>
+        ) : null}
+        <div className="mt-3 grid min-w-0 gap-2.5">
+          {renderBindingRow(
+            'room',
+            rt('lockoutRoomScope'),
+            lightEntityIds[0] ?? activeRoomAreaId,
+            roomBinding,
+            false,
+            (next) => void setRoomLockoutBinding(activeRoomAreaId, next),
+          )}
+          {lightEntityIds.map((entityId) => {
+            const perLight = lightLockoutConfig.byLight[entityId];
+            return renderBindingRow(
+              entityId,
+              getEntityFriendlyName(entityId, haStates[entityId]),
+              entityId,
+              perLight ?? roomBinding,
+              !perLight && Boolean(roomBinding?.holdEntityId),
+              (next) => void setLightLockoutBinding(entityId, next),
+            );
+          })}
+        </div>
+        {/* The ordering is a sorting aid, never a decision: nothing here is
+            pre-selected on the strength of a name. */}
+        <p className="mt-2.5 text-[10px] font-medium text-white/32">{rt('lockoutSuggested')}</p>
+      </section>
+    );
+  };
+
   const renderSectionEditOverlay = () => {
     if (!canManageRooms || !editingRoomSection) {
       return null;
@@ -6035,6 +6503,7 @@ export function RoomsDashboard({
                 {isSectionTargetSelectionMode ? `${activeRoomTitle} - ${editingRoomSection.label}` : activeRoomTitle}
               </p>
             </div>
+            {renderLightLockoutEditor()}
             {sectionEditTargets.length > 0 ? (
               <div className="space-y-4">
                 {groupedSectionTargets.length > 0 ? (
@@ -6835,7 +7304,14 @@ export function RoomsDashboard({
   }
 
   return (
-    <div className="rooms-dashboard dashboard-page-scroll" onScroll={handleRoomsPageScroll}>
+    <div
+      className={cn(
+        'rooms-dashboard dashboard-page-scroll',
+        // Without this the now-playing bar clips the last section of the room.
+        showMediaBottomBar && 'rooms-dashboard-with-media-bar',
+      )}
+      onScroll={handleRoomsPageScroll}
+    >
       <div
         className={cn(
           'dashboard-page-content dashboard-page-content-wide min-w-0 max-w-full transform-gpu',
@@ -7183,15 +7659,7 @@ export function RoomsDashboard({
             )
           )}
 
-        {renderWidgetCluster(sensorsCluster, {
-          sectionId: 'sensors',
-          label: rt('sensors'),
-          allEntityIds: getRoomSectionEntityIds('sensors', activeBuckets),
-          gridArea: 'sensors',
-          emptyTitle: rt('noSensors'),
-          emptyDescription: rt('sensorsEmptyDescription'),
-          previewLimit: resolveRoomSensorPreviewLimit(roomsGridBreakpoint),
-        })}
+        {renderSensorSection()}
 
         {renderWidgetCluster(securityCluster, {
           sectionId: 'security',

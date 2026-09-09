@@ -324,7 +324,7 @@ describe('/security alarm authorization', () => {
 
     fireEvent.click(await view.findByRole('button', { name: 'Perimeter' }));
 
-    await view.findByRole('button', { name: 'Indietro' });
+    await view.findByRole('button', { name: 'Back' });
     await view.findByText('Perimeter sensors');
     expect(window.location.pathname).toBe('/security/sensors');
     expect(view.getAllByText('Porta 6').length).toBeGreaterThan(0);

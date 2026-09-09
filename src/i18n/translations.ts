@@ -6,6 +6,7 @@ import { consumptionTranslations } from './consumptionTranslations';
 import { mediaTranslations } from './mediaTranslations';
 import { settingsTranslations } from './settingsTranslations';
 import { homeTranslations } from './homeTranslations';
+import { activityTranslations } from './activityTranslations';
 
 export const italianTranslations = {
   'language.name.it': 'Italiano',
@@ -310,6 +311,7 @@ export const italianTranslations = {
   ...mediaTranslations.it,
   ...dashboardSurfaceTranslations.it,
   ...platformTranslations.it,
+  ...activityTranslations.it,
 } as const;
 
 export type TranslationKey = keyof typeof italianTranslations;
@@ -545,6 +547,7 @@ export const englishTranslations: Record<TranslationKey, string> = {
   ...mediaTranslations.en,
   ...dashboardSurfaceTranslations.en,
   ...platformTranslations.en,
+  ...activityTranslations.en,
 };
 
 export const frenchTranslations: Record<TranslationKey, string> = {
@@ -778,6 +781,7 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   ...mediaTranslations.fr,
   ...dashboardSurfaceTranslations.fr,
   ...platformTranslations.fr,
+  ...activityTranslations.fr,
 };
 
 export const romanianTranslations: Record<TranslationKey, string> = {
@@ -1083,6 +1087,7 @@ export const romanianTranslations: Record<TranslationKey, string> = {
   ...mediaTranslations.ro,
   ...dashboardSurfaceTranslations.ro,
   ...platformTranslations.ro,
+  ...activityTranslations.ro,
 };
 
 export const TRANSLATIONS = {
