@@ -7,6 +7,7 @@ import { buildTitle, formatDate } from './utils';
 export function SavedAutomationsPanel({
   records,
   connected,
+  canWrite,
   runningId,
   deletingId,
   onToggle,
@@ -41,10 +42,14 @@ export function SavedAutomationsPanel({
               className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 transition-colors hover:bg-[color:var(--ui-fill-secondary)]"
             >
               <div className="flex flex-wrap items-center gap-2">
+                {/* The status is whatever Home Assistant reports for the linked
+                    automation. Before it is linked there is nothing to report. */}
                 <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                  {record.enabled
+                  {record.linkedHaState === 'on'
                     ? t('automations.saved.statusActive')
-                    : t('automations.saved.statusInactive')}
+                    : record.linkedHaState === 'off'
+                      ? t('automations.saved.statusInactive')
+                      : t('automations.saved.statusUnconfirmed')}
                 </p>
                 {record.haConfigId ? (
                   <span className="rounded-full border border-emerald-300/25 bg-emerald-400/12 px-2 py-0.5 text-[10px] uppercase tracking-[0.15em] text-[color:var(--ui-success)]">
@@ -57,11 +62,12 @@ export function SavedAutomationsPanel({
                 )}
               </div>
               <h3 className="mt-1 text-lg font-semibold text-[color:var(--ui-text-primary)]">{record.name}</h3>
+              {/* The sentence describes the rule this device wrote, not the
+                  automation as it stands in Home Assistant now. */}
               <p className="mt-1 text-sm text-[color:var(--ui-text-secondary)]">{buildTitle(record, t)}</p>
               <p className="mt-2 text-xs text-[color:var(--ui-text-tertiary)]">
                 {t('automations.saved.meta', {
                   updatedAt: formatDate(record.updatedAt, t, locale),
-                  lastRun: formatDate(record.lastTriggeredAt, t, locale),
                 })}
               </p>
               {record.event?.triggerType === 'manual_event' ? (
@@ -95,24 +101,25 @@ export function SavedAutomationsPanel({
               <div className="mt-4 flex flex-wrap gap-2">
                 <button
                   type="button"
-                  disabled={!connected || !record.linkedHaEntityId}
+                  disabled={!connected || !record.linkedHaEntityId || runningId === record.id}
                   onClick={() => onToggle(record)}
                   className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-2 text-xs text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] disabled:cursor-not-allowed disabled:opacity-50"
                 >
-                  {record.enabled
+                  {record.linkedHaState === 'on'
                     ? t('automations.common.disable')
                     : t('automations.common.enable')}
                 </button>
                 <button
                   type="button"
+                  disabled={!canWrite}
                   onClick={() => onEdit(record)}
-                  className="rounded-xl border border-sky-300/25 bg-sky-400/12 px-3 py-2 text-xs text-[color:var(--ui-info)] hover:bg-sky-400/20"
+                  className="rounded-xl border border-sky-300/25 bg-sky-400/12 px-3 py-2 text-xs text-[color:var(--ui-info)] hover:bg-sky-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {t('automations.saved.edit')}
                 </button>
                 <button
                   type="button"
-                  disabled={deletingId === record.id}
+                  disabled={!canWrite || deletingId === record.id}
                   onClick={() => onDelete(record.id)}
                   className="inline-flex items-center gap-1 rounded-xl border border-rose-300/25 bg-rose-400/12 px-3 py-2 text-xs text-[color:var(--ui-danger)] hover:bg-rose-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                 >
@@ -123,20 +130,13 @@ export function SavedAutomationsPanel({
                 </button>
                 <button
                   type="button"
-                  disabled={
-                    !connected ||
-                    !record.enabled ||
-                    (record.event?.triggerType !== 'manual_event' && !record.linkedHaEntityId) ||
-                    runningId === record.id
-                  }
+                  disabled={!connected || !record.linkedHaEntityId || runningId === record.id}
                   onClick={() => onRun(record)}
                   className="rounded-xl border border-emerald-300/25 bg-emerald-400/12 px-3 py-2 text-xs text-[color:var(--ui-success)] hover:bg-emerald-400/20 disabled:cursor-not-allowed disabled:opacity-50"
                 >
                   {runningId === record.id
                     ? t('automations.saved.running')
-                    : record.event?.triggerType === 'manual_event'
-                      ? t('automations.saved.sendTrigger')
-                      : t('automations.saved.run')}
+                    : t('automations.saved.run')}
                 </button>
               </div>
             </motion.div>

@@ -6,7 +6,7 @@ Last updated: 8 September 2026.
 
 The multilingual release is no longer gated on a subset of routes. Every application route is expected to be complete end-to-end in all four languages, and "complete" includes nested pages, the Builder and any reachable panel, popups, confirmations, errors, empty states, accessible labels and responsive copy.
 
-There is no longer a localized `Coming soon` gate on any route. The security, automations and consumption routes used to be Italian-only behind that gate; they are translated and the gate is gone. Strings such as `automations.comingSoon.headline` are ordinary in-page content, translated in every locale, not a language gate.
+There is no longer a localized `Coming soon` gate on any route. The security, automations and consumption routes used to be Italian-only behind that gate; they are translated and the gate is gone. The automations workspace no longer has an availability placeholder either: the `automations.comingSoon.*` keys were removed along with it.
 
 ## Completed state
 

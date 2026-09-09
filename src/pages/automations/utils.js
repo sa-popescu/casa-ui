@@ -15,7 +15,6 @@ export function createTemplateEvents(t) {
       keywords: t('automations.template.manualStart.keywords'),
       group: t('automations.group.manual'),
       triggerType: 'manual_event',
-      isExecutable: true,
     },
     {
       id: 'e4',
@@ -26,27 +25,6 @@ export function createTemplateEvents(t) {
       group: t('automations.group.schedule'),
       triggerType: 'time',
       defaultTime: '19:00',
-      isExecutable: true,
-    },
-    {
-      id: 'e1',
-      label: t('automations.template.frontDoor.label'),
-      icon: 'DoorOpen',
-      description: t('automations.template.customEvent.description'),
-      keywords: t('automations.template.frontDoor.keywords'),
-      group: t('automations.group.entrances'),
-      triggerConfig: { trigger: 'event', event_type: 'ha_dashboard_porta_ingresso_aperta' },
-      isExecutable: true,
-    },
-    {
-      id: 'e2',
-      label: t('automations.template.livingRoomMotion.label'),
-      icon: 'PersonStanding',
-      description: t('automations.template.customEvent.description'),
-      keywords: t('automations.template.livingRoomMotion.keywords'),
-      group: t('automations.group.presence'),
-      triggerConfig: { trigger: 'event', event_type: 'ha_dashboard_movimento_salotto' },
-      isExecutable: true,
     },
     {
       id: 'e3',
@@ -56,62 +34,6 @@ export function createTemplateEvents(t) {
       keywords: t('automations.template.sunset.keywords'),
       group: t('automations.group.schedule'),
       triggerConfig: { trigger: 'sun', event: 'sunset' },
-      isExecutable: true,
-    },
-  ];
-}
-
-export function createTemplateConditions(t) {
-  return [
-    {
-      id: 'c1',
-      label: t('automations.template.night.label'),
-      icon: 'Moon',
-      description: t('automations.template.night.description'),
-      keywords: t('automations.template.night.keywords'),
-      group: t('automations.group.schedule'),
-      isExecutable: false,
-    },
-    {
-      id: 'c2',
-      label: t('automations.template.nobodyHome.label'),
-      icon: 'Home',
-      description: t('automations.template.nobodyHome.description'),
-      keywords: t('automations.template.nobodyHome.keywords'),
-      group: t('automations.group.presence'),
-      isExecutable: false,
-    },
-  ];
-}
-
-export function createTemplateActions(t) {
-  return [
-    {
-      id: 'a1',
-      label: t('automations.template.livingRoomLights.label'),
-      icon: 'Lightbulb',
-      description: t('automations.template.livingRoomLights.description'),
-      keywords: t('automations.template.livingRoomLights.keywords'),
-      group: t('automations.group.lighting'),
-      isExecutable: false,
-    },
-    {
-      id: 'a2',
-      label: t('automations.template.alarm.label'),
-      icon: 'Siren',
-      description: t('automations.template.alarm.description'),
-      keywords: t('automations.template.alarm.keywords'),
-      group: t('automations.group.security'),
-      isExecutable: false,
-    },
-    {
-      id: 'a3',
-      label: t('automations.template.climate22.label'),
-      icon: 'Thermometer',
-      description: t('automations.template.climate22.description'),
-      keywords: t('automations.template.climate22.keywords'),
-      group: t('automations.group.climate'),
-      isExecutable: false,
     },
   ];
 }
@@ -209,11 +131,16 @@ export function normalizeName(value) {
     .replace(/[_\s]+/g, ' ');
 }
 
+// The id has to survive the panel bridge allow-list, which accepts at most 128
+// characters of [A-Za-z0-9_-]. The suffix keeps two automations with the same
+// name apart.
 export function createHaSafeId(name) {
   const normalized = normalizeName(name)
     .replace(/[^a-z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '');
-  const base = normalized || 'automazione_builder';
+    .replace(/^_+|_+$/g, '')
+    .slice(0, 96)
+    .replace(/_+$/g, '');
+  const base = normalized || 'casaui_automation';
   return `${base}_${Date.now().toString(36)}`;
 }
 
@@ -329,7 +256,7 @@ export function buildTitle(record, t) {
 }
 
 export function formatDate(value, t, locale) {
-  if (typeof value !== 'number') {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
     return t('automations.never');
   }
   return new Intl.DateTimeFormat(locale, {
@@ -384,11 +311,8 @@ function normalizeSavedRecord(entry) {
       typeof record.showCondition === 'boolean'
         ? record.showCondition
         : normalizedConditions.length > 0,
-    enabled: record.enabled !== false,
     updatedAt: typeof record.updatedAt === 'number' ? record.updatedAt : now,
     createdAt: typeof record.createdAt === 'number' ? record.createdAt : now,
-    lastTriggeredAt:
-      typeof record.lastTriggeredAt === 'number' ? record.lastTriggeredAt : null,
     haConfigId:
       typeof record.haConfigId === 'string' && record.haConfigId.trim()
         ? record.haConfigId.trim()
@@ -397,7 +321,6 @@ function normalizeSavedRecord(entry) {
       typeof record.linkedHaEntityId === 'string' && record.linkedHaEntityId.trim()
         ? record.linkedHaEntityId.trim()
         : null,
-    autoLinkByName: record.autoLinkByName !== false,
     linkedHaState:
       typeof record.linkedHaState === 'string' ? record.linkedHaState : null,
     linkedHaLastTriggered:
@@ -447,6 +370,14 @@ export function readSavedAutomations() {
   }
 }
 
+function parseTimestamp(value) {
+  if (typeof value !== 'string') {
+    return null;
+  }
+  const parsed = Date.parse(value);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
 export function createHaAutomations(haStates, locale) {
   return Object.entries(haStates)
     .filter(([entityId]) => entityId.startsWith('automation.'))
@@ -458,10 +389,9 @@ export function createHaAutomations(haStates, locale) {
           ? state.rawAttributes.id.trim()
           : null,
       state: state.state,
-      lastTriggered:
-        typeof state?.rawAttributes?.last_triggered === 'string'
-          ? Date.parse(state.rawAttributes.last_triggered)
-          : null,
+      // An unparsable timestamp becomes null rather than NaN: NaN is a number,
+      // and Intl.DateTimeFormat throws on it instead of rendering "never".
+      lastTriggered: parseTimestamp(state?.rawAttributes?.last_triggered),
     }))
     .sort((first, second) => first.name.localeCompare(second.name, locale));
 }
@@ -489,7 +419,6 @@ export function createEventOptions(haStates, t, locale) {
         entityId,
         domain,
         triggerType: domain === 'sun' ? 'sun' : 'state',
-        isExecutable: true,
         group: eventGroupByDomain(domain, t),
         description:
           domain === 'sun'
@@ -528,7 +457,6 @@ export function createConditionOptions(haStates, t, locale) {
         icon: DOMAIN_ICON[domain] ?? 'Sparkles',
         source: 'ha',
         entityId,
-        isExecutable: true,
         group: eventGroupByDomain(domain, t),
         description: t('automations.option.conditionState', {
           label,
@@ -560,7 +488,6 @@ export function createActionOptions(haStates, t, locale) {
         source: 'ha',
         entityId,
         domain,
-        isExecutable: true,
         group: actionGroupByDomain(domain, t),
         description: actionDescriptionByDomain(domain, label, t),
         keywords: `${label} ${domain}`,
@@ -692,15 +619,6 @@ export function toHaAction(actionOption) {
     action.data = restData;
   }
   return action;
-}
-
-export function autoLinkEntityIdByName(recordName, haAutomations) {
-  if (!recordName || haAutomations.length === 0) {
-    return null;
-  }
-  const target = normalizeName(recordName);
-  const match = haAutomations.find((entry) => normalizeName(entry.name) === target);
-  return match?.entityId ?? null;
 }
 
 export function applySearchStatusAndSort({

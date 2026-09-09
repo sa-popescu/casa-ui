@@ -5,6 +5,7 @@ import {
   parsePanelLocale,
   resolvePanelBridgeHeartbeatStatus,
   validatePanelApiMessage,
+  validatePanelRestRequest,
   validatePanelServiceRequest,
 } from './useHaPanelBridgeConnection';
 
@@ -105,8 +106,44 @@ describe('Home Assistant panel bridge schema', () => {
     expect(validatePanelApiMessage({ type: 'call_service', domain: 'light!', service: 'turn_on' })).toBe(false);
   });
 
+  it('mirrors the parent REST allow-list, so either end can refuse', () => {
+    const permitted = 'config/automation/config/hall_light_off_m1a2b3';
+
+    expect(validatePanelRestRequest('GET', permitted, undefined)).toBe(true);
+    expect(validatePanelRestRequest('DELETE', permitted, undefined)).toBe(true);
+    expect(validatePanelRestRequest('POST', permitted, { alias: 'Hall light off' })).toBe(true);
+
+    // Any other method.
+    expect(validatePanelRestRequest('PUT', permitted, { alias: 'x' })).toBe(false);
+    expect(validatePanelRestRequest('post', permitted, {})).toBe(false);
+
+    // A neighbouring config/* endpoint.
+    expect(validatePanelRestRequest('GET', 'config/script/config/one', undefined)).toBe(false);
+    expect(validatePanelRestRequest('GET', 'config/auth/list', undefined)).toBe(false);
+    expect(validatePanelRestRequest('POST', 'config/core/update', {})).toBe(false);
+    expect(validatePanelRestRequest('GET', 'config/automation/config', undefined)).toBe(false);
+
+    // A traversal inside the id.
+    expect(validatePanelRestRequest('DELETE', 'config/automation/config/..', undefined)).toBe(false);
+    expect(
+      validatePanelRestRequest('DELETE', 'config/automation/config/one/../../core/update', undefined),
+    ).toBe(false);
+    expect(validatePanelRestRequest('GET', 'config/automation/config/one%2ftwo', undefined)).toBe(false);
+    expect(validatePanelRestRequest('GET', 'config/automation/config/', undefined)).toBe(false);
+
+    // A body that is too large, unserializable, or on a method that takes none.
+    expect(validatePanelRestRequest('POST', permitted, { alias: 'x'.repeat(70_000) })).toBe(false);
+    const circular: Record<string, unknown> = {};
+    circular.self = circular;
+    expect(validatePanelRestRequest('POST', permitted, circular)).toBe(false);
+    expect(validatePanelRestRequest('POST', permitted, { big: BigInt(2) })).toBe(false);
+    expect(validatePanelRestRequest('POST', permitted, undefined)).toBe(false);
+    expect(validatePanelRestRequest('GET', permitted, { alias: 'x' })).toBe(false);
+  });
+
   it('rejects malformed response correlation ids', () => {
     expect(isValidPanelRequestId('ha-panel-call-api-1720000000000-abc123')).toBe(true);
+    expect(isValidPanelRequestId('ha-panel-call-rest-1720000000000-abc123')).toBe(true);
     expect(isValidPanelRequestId('other-1720000000000-abc123')).toBe(false);
     expect(isValidPanelRequestId('../request')).toBe(false);
   });

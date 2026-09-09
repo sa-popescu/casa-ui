@@ -93,6 +93,7 @@ export function BuilderPanel({
   connected,
   isSaving,
   saveError,
+  writeBlockedReason,
 }) {
   const { t } = useI18n();
   const safeConditions = Array.isArray(conditions) ? conditions : [];
@@ -148,6 +149,11 @@ export function BuilderPanel({
               {narrativePreview}
             </p>
           </div>
+          {writeBlockedReason ? (
+            <p className="rounded-xl border border-amber-300/30 bg-amber-400/12 px-4 py-3 text-sm text-[color:var(--ui-warning)]">
+              {writeBlockedReason}
+            </p>
+          ) : null}
           {saveError ? (
             <p className="rounded-xl border border-rose-300/30 bg-rose-500/12 px-4 py-3 text-sm text-[color:var(--ui-danger)]">
               {saveError}
@@ -202,11 +208,6 @@ export function BuilderPanel({
           {event?.triggerType === 'manual_event' ? (
             <motion.p layout className="ml-2 text-sm text-[color:var(--ui-text-secondary)]">
               {t('automations.builder.manualTriggerNote')}
-            </motion.p>
-          ) : null}
-          {event?.triggerConfig?.trigger === 'event' && event?.triggerType !== 'manual_event' ? (
-            <motion.p layout className="ml-2 text-sm text-[color:var(--ui-text-secondary)]">
-              {t('automations.builder.customEventNote')}
             </motion.p>
           ) : null}
 

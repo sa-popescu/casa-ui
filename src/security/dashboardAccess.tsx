@@ -7,6 +7,7 @@ export type DashboardCapability =
   | 'edit_dashboard'
   | 'manage_rooms'
   | 'manage_security_config'
+  | 'manage_automations'
   | 'download_backup'
   | 'restore_backup'
   | 'reset_dashboard'
@@ -35,6 +36,7 @@ const ALL_CAPABILITIES: DashboardCapability[] = [
   'edit_dashboard',
   'manage_rooms',
   'manage_security_config',
+  'manage_automations',
   'download_backup',
   'restore_backup',
   'reset_dashboard',
@@ -57,6 +59,20 @@ const ADMINISTRATIVE_API_TYPES = new Set([
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {
   return typeof message.type === 'string' && ADMINISTRATIVE_API_TYPES.has(message.type);
+}
+
+// Every method of the automation config view is @require_admin on the Home
+// Assistant side, reads included, so the whole route family is administrative
+// here too. Home Assistant stays the authority; this only stops the request
+// earlier and with a message the workspace can explain.
+const ADMINISTRATIVE_REST_PREFIX = 'config/automation/config/';
+
+export function isDashboardAdministrativeRestRequest(method: string, path: string) {
+  const normalizedMethod = method.trim().toUpperCase();
+  if (normalizedMethod !== 'GET' && normalizedMethod !== 'POST' && normalizedMethod !== 'DELETE') {
+    return false;
+  }
+  return path.startsWith(ADMINISTRATIVE_REST_PREFIX);
 }
 
 export function isDashboardRestartService(domain: string, service: string) {

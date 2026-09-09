@@ -24,17 +24,34 @@ export function SelectionModal({
   const [query, setQuery] = React.useState('');
   const [sourceFilter, setSourceFilter] = React.useState('all');
 
+  // Only conditions and actions that this home actually exposes exist, so the
+  // suggested list is empty for those kinds. Offering a filter that can only
+  // ever return nothing is what made the action menu look broken offline.
+  const hasTemplateOptions = React.useMemo(
+    () => options.some((item) => item.source !== 'ha'),
+    [options],
+  );
+  const hasHaOptions = React.useMemo(
+    () => options.some((item) => item.source === 'ha'),
+    [options],
+  );
+
   React.useEffect(() => {
     if (!isOpen) {
       return;
     }
     setQuery('');
-    if (kind === 'event' || kind === 'action') {
-      setSourceFilter(connected ? 'ha' : 'template');
-    } else {
+    setSourceFilter('all');
+  }, [isOpen, kind]);
+
+  React.useEffect(() => {
+    if (sourceFilter === 'template' && !hasTemplateOptions) {
       setSourceFilter('all');
     }
-  }, [connected, isOpen, kind]);
+    if (sourceFilter === 'ha' && !hasHaOptions) {
+      setSourceFilter('all');
+    }
+  }, [hasHaOptions, hasTemplateOptions, sourceFilter]);
 
   const normalizedQuery = normalizeName(query);
 
@@ -139,7 +156,12 @@ export function SelectionModal({
                   className="w-full bg-transparent text-sm text-[color:var(--ui-text-primary)] placeholder:text-[color:var(--ui-text-disabled)] focus:outline-none"
                 />
               </div>
-              <div className="mt-3 grid grid-cols-3 gap-2">
+              <div
+                className={cn(
+                  'mt-3 gap-2',
+                  hasTemplateOptions && hasHaOptions ? 'grid grid-cols-3' : 'hidden',
+                )}
+              >
                 <button
                   type="button"
                   onClick={() => setSourceFilter('all')}
@@ -167,9 +189,8 @@ export function SelectionModal({
                 <button
                   type="button"
                   onClick={() => setSourceFilter('ha')}
-                  disabled={!connected}
                   className={cn(
-                    'rounded-xl border px-3 py-2 text-xs transition-colors disabled:cursor-not-allowed disabled:opacity-45',
+                    'rounded-xl border px-3 py-2 text-xs transition-colors',
                     sourceFilter === 'ha'
                       ? 'border-emerald-300/30 bg-emerald-400/16 text-[color:var(--ui-success)]'
                       : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',

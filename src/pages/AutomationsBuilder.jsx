@@ -1,7 +1,5 @@
 import React from 'react';
-import { Activity, Clock3, Sparkles, Workflow } from 'lucide-react';
-import FeatureAvailabilityPage from '../components/ui/FeatureAvailabilityPage';
-import AiComposerPanel from './automations/AiComposerPanel';
+import { Activity, Clock3, Sparkles } from 'lucide-react';
 import BuilderPanel from './automations/BuilderPanel';
 import HaAutomationsPanel from './automations/HaAutomationsPanel';
 import SavedAutomationsPanel from './automations/SavedAutomationsPanel';
@@ -16,8 +14,6 @@ import {
   createEventOptions,
   createHaAutomations,
   createHaSafeId,
-  createTemplateActions,
-  createTemplateConditions,
   createTemplateEvents,
   readSavedAutomations,
   toHaDurationFromSeconds,
@@ -27,7 +23,11 @@ import {
   withTemplates,
 } from './automations/utils';
 import { useI18n } from '../i18n/I18nProvider';
-import { loadHassAuthTokensFromStorage, normalizeHassUrl } from '../services/haLive';
+
+// The automation config route on the panel bridge. Home Assistant exposes
+// automation CRUD only over REST (EditIdBasedConfigView), so this is the one
+// path the workspace writes through, on either transport.
+const AUTOMATION_CONFIG_PATH = 'config/automation/config';
 
 function toErrorMessage(error, fallback) {
   if (error instanceof Error && error.message.trim()) {
@@ -41,55 +41,14 @@ function isValidTimeValue(value) {
 }
 
 const HA_MISSING_GRACE_MS = 60_000;
-export const AUTOMATIONS_WORKSPACE_AVAILABLE = false;
 
-function AutomationsComingSoon() {
-  const { t } = useI18n();
-
-  return (
-    <FeatureAvailabilityPage
-      title={t('automations.title')}
-      headline={t('automations.comingSoon.headline')}
-      description={t('automations.comingSoon.description')}
-      icon={Workflow}
-    />
-  );
-}
-
-export function AutomationsBuilder(props) {
-  if (!AUTOMATIONS_WORKSPACE_AVAILABLE) {
-    return <AutomationsComingSoon />;
-  }
-  return <AutomationsWorkspace {...props} />;
-}
-
-async function readHaErrorResponse(response) {
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-
-  if (payload && typeof payload === 'object') {
-    const source = payload;
-    if (typeof source.message === 'string' && source.message.trim()) {
-      return source.message.trim();
-    }
-    if (typeof source.error === 'string' && source.error.trim()) {
-      return source.error.trim();
-    }
-  }
-
-  return `HTTP ${response.status}`;
-}
-
-function AutomationsWorkspace({
+export function AutomationsBuilder({
   haStates = {},
   haStatus = 'disconnected',
-  haUrl = '',
-  haToken = '',
+  canManageAutomations = false,
+  automationConfigChannelAvailable = false,
   onCallService,
+  onCallRest,
 }) {
   const { t, locale } = useI18n();
   const [event, setEvent] = React.useState(null);
@@ -120,12 +79,27 @@ function AutomationsWorkspace({
 
   const connected = haStatus === 'connected';
   const hasHaSnapshot = connected && Object.keys(haStates).length > 0;
+  // Writing an automation needs three things at once: a live connection, a
+  // transport that carries the automation config route, and an administrator
+  // session. Each missing one gets its own message rather than a dead button.
+  const canWriteAutomations = Boolean(
+    connected && automationConfigChannelAvailable && canManageAutomations && onCallRest,
+  );
+  const writeBlockedReason = React.useMemo(() => {
+    if (!connected || canWriteAutomations) {
+      return null;
+    }
+    if (!canManageAutomations) {
+      return t('automations.write.adminRequired');
+    }
+    return t('automations.write.channelUnavailable');
+  }, [canManageAutomations, canWriteAutomations, connected, t]);
   const canSave = Boolean(
     event &&
       action &&
       action.serviceDomain &&
       action.serviceName &&
-      connected &&
+      canWriteAutomations &&
       !isSaving &&
       (!showCondition || conditions.length > 0) &&
       (event.triggerType !== 'time' || isValidTimeValue(eventTime)),
@@ -145,36 +119,22 @@ function AutomationsWorkspace({
       ),
     [haStates, locale, t],
   );
+  // Conditions and actions have no templates: they can only ever name an entity
+  // this home actually has, so the live registry is the whole list.
   const conditionOptions = React.useMemo(
-    () =>
-      withTemplates(
-        createConditionOptions(haStates, t, locale),
-        createTemplateConditions(t),
-        'tpl-condition',
-      ),
+    () => createConditionOptions(haStates, t, locale),
     [haStates, locale, t],
   );
   const actionOptions = React.useMemo(
-    () =>
-      withTemplates(
-        createActionOptions(haStates, t, locale),
-        createTemplateActions(t),
-        'tpl-action',
-      ),
+    () => createActionOptions(haStates, t, locale),
     [haStates, locale, t],
   );
 
   const menuMap = React.useMemo(
     () => ({
       event: { title: t('automations.menu.selectEvent'), options: eventOptions },
-      condition: {
-        title: t('automations.menu.selectCondition'),
-        options: conditionOptions.filter((entry) => entry.isExecutable !== false),
-      },
-      action: {
-        title: t('automations.menu.selectAction'),
-        options: actionOptions.filter((entry) => entry.isExecutable !== false),
-      },
+      condition: { title: t('automations.menu.selectCondition'), options: conditionOptions },
+      action: { title: t('automations.menu.selectAction'), options: actionOptions },
     }),
     [actionOptions, conditionOptions, eventOptions, t],
   );
@@ -207,9 +167,11 @@ function AutomationsWorkspace({
         sortBy,
         getSearchText: (entry) =>
           `${entry.name} ${entry.event?.label ?? ''} ${(Array.isArray(entry.conditions) ? entry.conditions : []).map((item) => item?.label ?? '').join(' ')} ${entry.condition?.label ?? ''} ${entry.action?.label ?? ''} ${entry.linkedHaEntityId ?? ''} ${entry.haConfigId ?? ''} ${entry.eventTime ?? ''} ${entry.manualEventType ?? ''}`,
-        getIsActive: (entry) => Boolean(entry.enabled),
+        // Active means Home Assistant reports the linked automation on. A
+        // record that is not linked yet has no status to filter by.
+        getIsActive: (entry) => entry.linkedHaState === 'on',
         getRecentTs: (entry) => entry.updatedAt ?? 0,
-        getLastTriggerTs: (entry) => entry.lastTriggeredAt ?? entry.linkedHaLastTriggered ?? 0,
+        getLastTriggerTs: (entry) => entry.linkedHaLastTriggered ?? 0,
         getName: (entry) => entry.name ?? buildTitle(entry, t),
         locale,
       }),
@@ -262,14 +224,12 @@ function AutomationsWorkspace({
         let nextLinkedId = record.linkedHaEntityId;
         let nextLinkedState = record.linkedHaState;
         let nextLinkedLastTriggered = record.linkedHaLastTriggered;
-        let nextEnabled = record.enabled;
         let nextMissingInHaSince = record.missingInHaSince ?? null;
 
         if (linked) {
           nextLinkedId = linked.entityId;
           nextLinkedState = linked.state;
           nextLinkedLastTriggered = linked.lastTriggered;
-          nextEnabled = linked.state === 'on';
           nextMissingInHaSince = null;
         } else if (hasHaSnapshot && record.haConfigId) {
           const missingSince = record.missingInHaSince ?? now;
@@ -287,7 +247,6 @@ function AutomationsWorkspace({
           record.linkedHaEntityId !== nextLinkedId ||
           record.linkedHaState !== nextLinkedState ||
           record.linkedHaLastTriggered !== nextLinkedLastTriggered ||
-          record.enabled !== nextEnabled ||
           (record.missingInHaSince ?? null) !== nextMissingInHaSince;
 
         if (!hasChanges) {
@@ -300,7 +259,6 @@ function AutomationsWorkspace({
           linkedHaEntityId: nextLinkedId,
           linkedHaState: nextLinkedState,
           linkedHaLastTriggered: nextLinkedLastTriggered,
-          enabled: nextEnabled,
           missingInHaSince: nextMissingInHaSince,
         };
       })
@@ -401,96 +359,55 @@ function AutomationsWorkspace({
     setConditionMenuIndex(null);
   }, []);
 
-  const resolveHaApiContext = React.useCallback(async () => {
-    const directUrl = normalizeHassUrl(haUrl);
-    const directToken = haToken.trim();
-    const storedTokens = directToken ? undefined : await loadHassAuthTokensFromStorage();
-    const oauthUrl = normalizeHassUrl(storedTokens?.hassUrl ?? '');
-    const oauthToken =
-      typeof storedTokens?.access_token === 'string' ? storedTokens.access_token.trim() : '';
-    const baseUrl = directUrl || oauthUrl;
-    const token = directToken || oauthToken;
-
-    if (!baseUrl) {
-      throw new Error(t('automations.error.missingUrl'));
-    }
-    if (!token) {
-      throw new Error(t('automations.error.missingToken'));
-    }
-    return { baseUrl, token };
-  }, [haToken, haUrl, t]);
+  // One entry point for both transports. The caller passes a method and a
+  // config id; whether the request travels through the panel bridge or the
+  // direct connection was decided upstream.
+  const callAutomationConfig = React.useCallback(
+    async (method, configId, payload) => {
+      if (typeof onCallRest !== 'function') {
+        throw new Error(t('automations.error.writeChannelUnavailable'));
+      }
+      return onCallRest(method, `${AUTOMATION_CONFIG_PATH}/${configId}`, payload);
+    },
+    [onCallRest, t],
+  );
 
   const saveAutomationConfigOnHa = React.useCallback(
     async (configId, payload) => {
-      const { baseUrl, token } = await resolveHaApiContext();
-      const response = await fetch(
-        `${baseUrl}/api/config/automation/config/${encodeURIComponent(configId)}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(payload),
-        },
-      );
-
-      if (!response.ok) {
-        const errorMessage = await readHaErrorResponse(response);
-        throw new Error(t('automations.error.saveRequestFailed', { message: errorMessage }));
+      try {
+        await callAutomationConfig('POST', configId, payload);
+      } catch (error) {
+        throw new Error(
+          t('automations.error.saveRequestFailed', {
+            message: toErrorMessage(error, t('automations.error.saveFallback')),
+          }),
+        );
       }
     },
-    [resolveHaApiContext, t],
+    [callAutomationConfig, t],
   );
 
   const deleteAutomationConfigOnHa = React.useCallback(
     async (configId) => {
-      const { baseUrl, token } = await resolveHaApiContext();
-      const response = await fetch(
-        `${baseUrl}/api/config/automation/config/${encodeURIComponent(configId)}`,
-        {
-          method: 'DELETE',
-          headers: {
-            Authorization: `Bearer ${token}`,
-          },
-        },
-      );
-
-      if (!response.ok) {
-        const errorMessage = await readHaErrorResponse(response);
-        throw new Error(t('automations.error.deleteRequestFailed', { message: errorMessage }));
-      }
-    },
-    [resolveHaApiContext, t],
-  );
-
-  const fireManualEventOnHa = React.useCallback(
-    async (eventType, eventData = {}) => {
-      const { baseUrl, token } = await resolveHaApiContext();
-      const response = await fetch(
-        `${baseUrl}/api/events/${encodeURIComponent(eventType)}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(eventData),
-        },
-      );
-
-      if (!response.ok) {
-        const errorMessage = await readHaErrorResponse(response);
+      try {
+        await callAutomationConfig('DELETE', configId);
+      } catch (error) {
         throw new Error(
-          t('automations.error.manualTriggerRequestFailed', { message: errorMessage }),
+          t('automations.error.deleteRequestFailed', {
+            message: toErrorMessage(error, t('automations.error.deleteFallback')),
+          }),
         );
       }
     },
-    [resolveHaApiContext, t],
+    [callAutomationConfig, t],
   );
 
   const saveAutomation = React.useCallback(async () => {
     if (!event || !action || isSaving) {
+      return;
+    }
+    if (!canWriteAutomations) {
+      setBuilderError(writeBlockedReason ?? t('automations.error.writeChannelUnavailable'));
       return;
     }
 
@@ -601,10 +518,9 @@ function AutomationsWorkspace({
     setBuilderError(null);
 
     try {
+      // Home Assistant reloads the automation itself in the post-write hook of
+      // the config view, so no automation.reload service call is needed here.
       await saveAutomationConfigOnHa(haConfigId, payload);
-      if (connected && onCallService) {
-        void onCallService('automation', 'reload', {});
-      }
 
       const linked =
         haAutomations.find((entry) => entry.configId === haConfigId) ??
@@ -621,10 +537,8 @@ function AutomationsWorkspace({
         conditionLogic,
         action,
         showCondition,
-        enabled: linked ? linked.state === 'on' : currentRecord?.enabled ?? true,
         updatedAt: now,
         createdAt: currentRecord?.createdAt ?? now,
-        lastTriggeredAt: currentRecord?.lastTriggeredAt ?? null,
         eventTime: effectiveEventTime,
         eventPersistenceSeconds: normalizedEventPersistence,
         conditionPersistenceSeconds: effectiveConditionPersistence,
@@ -632,10 +546,12 @@ function AutomationsWorkspace({
         manualEventType,
         missingInHaSince: null,
         haConfigId,
-        linkedHaEntityId: linked?.entityId ?? currentRecord?.linkedHaEntityId ?? null,
-        autoLinkByName: false,
-        linkedHaState: linked?.state ?? currentRecord?.linkedHaState ?? null,
-        linkedHaLastTriggered: linked?.lastTriggered ?? currentRecord?.linkedHaLastTriggered ?? null,
+        // Only what Home Assistant has actually reported. Until the reloaded
+        // automation shows up in the state snapshot these stay empty and the
+        // card says it is waiting.
+        linkedHaEntityId: linked?.entityId ?? null,
+        linkedHaState: linked?.state ?? null,
+        linkedHaLastTriggered: linked?.lastTriggered ?? null,
       };
 
       if (editingId) {
@@ -656,22 +572,22 @@ function AutomationsWorkspace({
     action,
     actionDelaySeconds,
     automationName,
+    canWriteAutomations,
     conditionLogic,
     conditionPersistenceSeconds,
     conditions,
-    connected,
     editingId,
     event,
     eventPersistenceSeconds,
     eventTime,
     haAutomations,
     isSaving,
-    onCallService,
     resetBuilder,
     saveAutomationConfigOnHa,
     savedAutomations,
     showCondition,
     t,
+    writeBlockedReason,
   ]);
 
   const editAutomation = React.useCallback((record) => {
@@ -710,16 +626,19 @@ function AutomationsWorkspace({
       if (!target) {
         return;
       }
+      if (target.haConfigId && !canWriteAutomations) {
+        setBuilderError(writeBlockedReason ?? t('automations.error.writeChannelUnavailable'));
+        return;
+      }
 
       setBuilderError(null);
       setDeletingId(automationId);
 
       try {
         if (target.haConfigId) {
+          // The config view removes the entity from the registry in its own
+          // post-write hook, so the local row goes only after HA confirmed.
           await deleteAutomationConfigOnHa(target.haConfigId);
-          if (connected && onCallService) {
-            void onCallService('automation', 'reload', {});
-          }
         }
 
         setSavedAutomations((current) =>
@@ -735,104 +654,70 @@ function AutomationsWorkspace({
       }
     },
     [
-      connected,
+      canWriteAutomations,
       deleteAutomationConfigOnHa,
       editingId,
-      onCallService,
       resetBuilder,
       savedAutomations,
       t,
+      writeBlockedReason,
     ],
   );
 
+  // Nothing is written locally here on purpose. The service call either lands
+  // and the next state snapshot moves the card, or it does not and the card
+  // never claimed otherwise.
   const toggleSavedAutomation = React.useCallback(
     async (record) => {
       if (!connected || !onCallService || !record.linkedHaEntityId) {
         return;
       }
-
-      const nextEnabled = !record.enabled;
-      setSavedAutomations((current) =>
-        current.map((entry) =>
-          entry.id === record.id
-            ? { ...entry, enabled: nextEnabled, updatedAt: Date.now() }
-            : entry,
-        ),
-      );
-
-      const ok = await onCallService(
-        'automation',
-        nextEnabled ? 'turn_on' : 'turn_off',
-        { entity_id: record.linkedHaEntityId },
-      );
-
-      if (!ok) {
-        setSavedAutomations((current) =>
-          current.map((entry) =>
-            entry.id === record.id ? { ...entry, enabled: record.enabled } : entry,
-          ),
+      setRunningId(record.id);
+      try {
+        const ok = await onCallService(
+          'automation',
+          record.linkedHaState === 'on' ? 'turn_off' : 'turn_on',
+          { entity_id: record.linkedHaEntityId },
         );
+        if (!ok) {
+          setBuilderError(t('automations.error.toggleFailed'));
+        }
+      } finally {
+        setRunningId(null);
       }
     },
-    [connected, onCallService],
+    [connected, onCallService, t],
   );
 
+  // Every saved automation is run the same way, manual event trigger included:
+  // automation.trigger executes the automation itself and honours its
+  // conditions. The last run time then comes from the entity, measured, rather
+  // than from the moment this button was pressed.
   const runSavedAutomation = React.useCallback(
     async (record) => {
-      if (!connected) {
+      if (!connected || !onCallService) {
+        return;
+      }
+
+      const resolvedEntityId =
+        record.linkedHaEntityId ??
+        (record.haConfigId
+          ? haAutomations.find((entry) => entry.configId === record.haConfigId)?.entityId ?? null
+          : null);
+
+      if (!resolvedEntityId) {
+        setBuilderError(t('automations.error.entityNotReady'));
         return;
       }
 
       setRunningId(record.id);
       try {
-        let ok = false;
-        let resolvedEntityId = record.linkedHaEntityId ?? null;
-
-        if (record.event?.triggerType === 'manual_event') {
-          if (!record.manualEventType) {
-            setBuilderError(t('automations.error.manualTriggerMissing'));
-            return;
-          }
-          await fireManualEventOnHa(record.manualEventType, {
-            source: 'ha_dashboard_builder',
-            automation_id: record.haConfigId ?? undefined,
-          });
-          ok = true;
-        } else {
-          if (!onCallService) {
-            return;
-          }
-          resolvedEntityId =
-            resolvedEntityId ??
-            (record.haConfigId
-              ? haAutomations.find((entry) => entry.configId === record.haConfigId)?.entityId ??
-                null
-              : null);
-
-          if (!resolvedEntityId) {
-            setBuilderError(t('automations.error.entityNotReady'));
-            return;
-          }
-
-          ok = await onCallService('automation', 'trigger', {
-            entity_id: resolvedEntityId,
-            skip_condition: false,
-          });
-        }
-
-        if (ok) {
-          setSavedAutomations((current) =>
-            current.map((entry) =>
-              entry.id === record.id
-                ? {
-                    ...entry,
-                    linkedHaEntityId: resolvedEntityId,
-                    lastTriggeredAt: Date.now(),
-                    missingInHaSince: null,
-                  }
-                : entry,
-            ),
-          );
+        const ok = await onCallService('automation', 'trigger', {
+          entity_id: resolvedEntityId,
+          skip_condition: false,
+        });
+        if (!ok) {
+          setBuilderError(t('automations.error.runFallback'));
         }
       } catch (error) {
         setBuilderError(toErrorMessage(error, t('automations.error.runFallback')));
@@ -840,7 +725,7 @@ function AutomationsWorkspace({
         setRunningId(null);
       }
     },
-    [connected, fireManualEventOnHa, haAutomations, onCallService, t],
+    [connected, haAutomations, onCallService, t],
   );
 
   const triggerHaAutomation = React.useCallback(
@@ -874,7 +759,9 @@ function AutomationsWorkspace({
   const showHaPanel = sourceFilter === 'all' || sourceFilter === 'ha';
   const showLocalPanel = sourceFilter === 'all' || sourceFilter === 'local';
   const savedCount = savedAutomations.length;
-  const savedActiveCount = savedAutomations.filter((entry) => entry.enabled).length;
+  const savedActiveCount = savedAutomations.filter(
+    (entry) => entry.linkedHaState === 'on',
+  ).length;
   const scheduledCount = savedAutomations.filter(
     (entry) => entry.event?.triggerType === 'time',
   ).length;
@@ -1016,11 +903,10 @@ function AutomationsWorkspace({
                 connected={connected}
                 isSaving={isSaving}
                 saveError={builderError}
+                writeBlockedReason={writeBlockedReason}
                 narrativePreview={narrativePreview}
               />
             </section>
-
-            <AiComposerPanel />
           </div>
 
           <aside className="space-y-4 xl:sticky xl:top-4">
@@ -1083,6 +969,7 @@ function AutomationsWorkspace({
                   <SavedAutomationsPanel
                     records={filteredSavedAutomations}
                     connected={connected}
+                    canWrite={canWriteAutomations}
                     runningId={runningId}
                     deletingId={deletingId}
                     onToggle={toggleSavedAutomation}

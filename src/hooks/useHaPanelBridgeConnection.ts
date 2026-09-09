@@ -70,6 +70,16 @@ type HaPanelCallApiResultPayload = HaPanelPayloadBase & {
   result?: unknown;
 };
 
+type HaPanelCallRestResultPayload = HaPanelPayloadBase & {
+  type: 'ha-panel-call-rest-result';
+  requestId?: unknown;
+  ok?: unknown;
+  error?: unknown;
+  result?: unknown;
+};
+
+export type HaRestMethod = 'GET' | 'POST' | 'DELETE';
+
 type PendingRequestRecord = {
   resolve: (payload: unknown) => void;
   reject: (error: Error) => void;
@@ -82,13 +92,14 @@ const BRIDGE_RECONNECTING_AFTER_MS = 20_000;
 const BRIDGE_OFFLINE_AFTER_MS = 40_000;
 const HA_NAME_PATTERN = /^[a-z0-9_]+$/;
 const HA_ENTITY_ID_PATTERN = /^[a-z0-9_]+\.[a-z0-9_]+$/;
-const REQUEST_ID_PATTERN = /^ha-panel-call-(?:service|api)-\d{10,}-[a-z0-9]+$/;
+const REQUEST_ID_PATTERN = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
 const MAX_BRIDGE_STATES = 20_000;
 const PANEL_BRIDGE_CAPABILITIES = new Set([
   'shared_configuration',
   'app_configurations',
   'revision_history',
   'dashboard_reset_marker',
+  'automation_config',
 ]);
 
 export function parsePanelBridgeCapabilities(value: unknown) {
@@ -146,6 +157,53 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'frontend/get_user_data',
   'frontend/set_user_data',
 ]);
+
+// The REST channel mirrors the allow-list in docs/home-assistant-panel-bridge.md.
+// Automation CRUD has no websocket command in Home Assistant: the only writer is
+// the EditIdBasedConfigView registered by components/config/automation.py. This
+// is the one route family that reaches it, and nothing else may pass.
+export const HA_PANEL_AUTOMATION_CONFIG_PREFIX = 'config/automation/config/';
+export const HA_PANEL_REST_MAX_PAYLOAD_CHARS = 65_536;
+const HA_PANEL_REST_METHODS = new Set<HaRestMethod>(['GET', 'POST', 'DELETE']);
+// No "/", "." or "%" in the id, so no sibling config/* endpoint and no traversal
+// can be expressed through it.
+const HA_PANEL_REST_CONFIG_ID_PATTERN = /^[A-Za-z0-9_-]{1,128}$/;
+const HA_PANEL_REST_MAX_PATH_LENGTH = 200;
+
+export function isHaPanelAutomationConfigPath(path: unknown): path is string {
+  if (typeof path !== 'string' || path.length > HA_PANEL_REST_MAX_PATH_LENGTH) {
+    return false;
+  }
+  if (!path.startsWith(HA_PANEL_AUTOMATION_CONFIG_PREFIX)) {
+    return false;
+  }
+  return HA_PANEL_REST_CONFIG_ID_PATTERN.test(
+    path.slice(HA_PANEL_AUTOMATION_CONFIG_PREFIX.length),
+  );
+}
+
+export function validatePanelRestRequest(method: unknown, path: unknown, data: unknown) {
+  if (typeof method !== 'string' || !HA_PANEL_REST_METHODS.has(method as HaRestMethod)) {
+    return false;
+  }
+  if (!isHaPanelAutomationConfigPath(path)) {
+    return false;
+  }
+  if (method !== 'POST') {
+    return data === undefined || data === null;
+  }
+  if (!isRecord(data)) {
+    return false;
+  }
+  try {
+    const encoded = JSON.stringify(data);
+    return typeof encoded === 'string' && encoded.length <= HA_PANEL_REST_MAX_PAYLOAD_CHARS;
+  } catch {
+    // A circular structure or a BigInt cannot cross the postMessage boundary as
+    // an automation config, so it is refused rather than half-sent.
+    return false;
+  }
+}
 
 export function resolvePanelBridgeHeartbeatStatus(elapsedMs: number): 'connected' | 'reconnecting' | 'offline' {
   if (elapsedMs >= BRIDGE_OFFLINE_AFTER_MS) {
@@ -347,7 +405,7 @@ export function useHaPanelBridgeConnection() {
 
   const sendRequest = useCallback(
     <TResponse = unknown,>(
-      type: 'ha-panel-call-service' | 'ha-panel-call-api',
+      type: 'ha-panel-call-service' | 'ha-panel-call-api' | 'ha-panel-call-rest',
       payload: Record<string, unknown>,
     ) => {
       if (!isInIframe || !isManagedByParent || isPaused || status !== 'connected') {
@@ -355,7 +413,9 @@ export function useHaPanelBridgeConnection() {
       }
       const validPayload = type === 'ha-panel-call-service'
         ? validatePanelServiceRequest(payload.domain, payload.service, payload.serviceData)
-        : validatePanelApiMessage(payload.message);
+        : type === 'ha-panel-call-rest'
+          ? validatePanelRestRequest(payload.method, payload.path, payload.data)
+          : validatePanelApiMessage(payload.message);
       if (!validPayload) {
         return Promise.reject(new Error(t('platform.bridge.requestRejected')));
       }
@@ -557,6 +617,24 @@ export function useHaPanelBridgeConnection() {
               : t('platform.connection.requestFailed');
           rejectPendingRequest(requestId, new Error(message));
         }
+        return;
+      }
+
+      if (payload.type === 'ha-panel-call-rest-result') {
+        const resultPayload = payload as HaPanelCallRestResultPayload;
+        const requestId = resultPayload.requestId;
+        if (!isValidPanelRequestId(requestId) || !pendingRequestsRef.current.has(requestId)) {
+          return;
+        }
+        if (resultPayload.ok === true) {
+          resolvePendingRequest(requestId, resultPayload.result ?? null);
+        } else {
+          const message =
+            typeof resultPayload.error === 'string' && resultPayload.error.trim().length > 0
+              ? resultPayload.error
+              : t('platform.connection.requestFailed');
+          rejectPendingRequest(requestId, new Error(message));
+        }
       }
     };
 
@@ -687,6 +765,26 @@ export function useHaPanelBridgeConnection() {
     [sendRequest, t],
   );
 
+  const callRest = useCallback(
+    async <TResponse = unknown,>(method: HaRestMethod, path: string, data?: Record<string, unknown>) => {
+      // The parent advertises this channel only from bridge protocol 3 onward.
+      // Without it the request would simply never be answered, so it is refused
+      // here with a reason the workspace can show.
+      if (!bridgeCapabilities.includes('automation_config')) {
+        throw new Error(t('platform.bridge.restChannelMissing'));
+      }
+      if (!validatePanelRestRequest(method, path, data)) {
+        throw new Error(t('platform.bridge.restRequestNotAllowed'));
+      }
+      const payload: Record<string, unknown> = { method, path };
+      if (method === 'POST') {
+        payload.data = data;
+      }
+      return sendRequest<TResponse>('ha-panel-call-rest', payload);
+    },
+    [bridgeCapabilities, sendRequest, t],
+  );
+
   return {
     isManagedByParent,
     bridgeProtocolVersion,
@@ -694,6 +792,7 @@ export function useHaPanelBridgeConnection() {
     locale,
     supportsSharedConfiguration: bridgeCapabilities.includes('shared_configuration'),
     supportsAppConfigurations: bridgeCapabilities.includes('app_configurations'),
+    supportsAutomationConfig: bridgeCapabilities.includes('automation_config'),
     hassUrl: hassUrlRef.current,
     status,
     error,
@@ -704,6 +803,7 @@ export function useHaPanelBridgeConnection() {
     disconnect,
     callService,
     callApi,
+    callRest,
   };
 }
 

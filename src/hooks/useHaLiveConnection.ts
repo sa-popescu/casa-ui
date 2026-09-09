@@ -25,6 +25,10 @@ import {
   type HaConnectionStatus,
 } from '../services/haConnectionState';
 import { useI18n } from '../i18n/I18nProvider';
+import {
+  validatePanelRestRequest,
+  type HaRestMethod,
+} from './useHaPanelBridgeConnection';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
@@ -488,6 +492,64 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     [t],
   );
 
+  // Same allow-list as the panel bridge, applied before the request leaves the
+  // app, so the direct connection cannot reach a path the iframe could not.
+  const callRest = useCallback(
+    async <TResponse = unknown,>(method: HaRestMethod, path: string, data?: Record<string, unknown>) => {
+      if (!validatePanelRestRequest(method, path, data)) {
+        throw new Error(t('platform.bridge.restRequestNotAllowed'));
+      }
+      const connection = connectionRef.current;
+      if (statusRef.current !== 'connected' || !connection || !connection.connected) {
+        throw new Error(t('platform.connection.unavailable'));
+      }
+      const auth = connection.options.auth;
+      const baseUrl = auth?.data?.hassUrl ? auth.data.hassUrl.replace(/\/+$/, '') : '';
+      const accessToken = auth?.accessToken ?? '';
+      if (!baseUrl || !accessToken) {
+        throw new Error(t('platform.connection.unavailable'));
+      }
+
+      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+      if (method === 'POST') {
+        headers['Content-Type'] = 'application/json';
+      }
+
+      let response: Response;
+      try {
+        response = await fetch(`${baseUrl}/api/${path}`, {
+          method,
+          headers,
+          body: method === 'POST' ? JSON.stringify(data) : undefined,
+        });
+      } catch (networkError) {
+        throw new Error(
+          networkError instanceof Error && networkError.message.trim()
+            ? networkError.message.trim()
+            : t('platform.connection.requestFailed'),
+        );
+      }
+
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const message =
+          payload && typeof payload === 'object' && typeof (payload as { message?: unknown }).message === 'string'
+            ? (payload as { message: string }).message.trim()
+            : '';
+        throw new Error(message || `HTTP ${response.status}`);
+      }
+
+      return payload as TResponse;
+    },
+    [t],
+  );
+
   useEffect(() => () => {
     manualDisconnectRef.current = true;
     teardownConnection(false);
@@ -503,5 +565,6 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     disconnect,
     callService,
     callApi,
+    callRest,
   };
 }

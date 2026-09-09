@@ -541,7 +541,7 @@ Brand architecture:
 
 State: the support diagnostics can now be downloaded explicitly from `Settings > Advanced`. The report contains exclusively the application version, runtime mode, connection state, viewport and aggregate counts of registries, domains, widgets and Device Health. It does not read localStorage and does not include Home Assistant URLs, tokens, PINs, WebAuthn credentials, identifiers, names, rooms, coordinates or entity values. On 25 August 2026 the integration with a Config Flow, the `casaui.zip` package, dedicated validation and the GitHub Release publication workflow were added. The manual panel bridge remains only an internal legacy path.
 
-For the first beta the Automation Builder explicitly remains in preview: the route shows a `Coming soon` state consistent with Light/Dark, while the incomplete workspace is not mounted and performs no reads or saves. The existing implementation stays behind a single release flag and will be reactivated after its restructuring.
+The Automation Builder is live. What kept it behind a release flag was its transport: it wrote automations with a raw `fetch` against a token from browser storage, which does not exist in panel mode. Automation CRUD has no websocket command in Home Assistant, so the panel bridge gained a second, deliberately narrow channel, `ha-panel-call-rest`, allowed to reach `config/automation/config/<id>` with `GET`, `POST` and `DELETE` and nothing else. Both ends validate the same allow-list, the route is treated as administrative on both sides, and the parent advertises `automation_config` so an older panel file is reported rather than left to time out. The release flag, the availability placeholder and the disabled AI composer are gone.
 
 Actions:
 

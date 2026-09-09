@@ -182,7 +182,7 @@ import {
 import { useProfileSettings, type SidebarQuickPath } from '../../hooks/useProfileSettings';
 import { resolveApplicationRoutePath } from '../../navigation/applicationRoutes';
 import { useHaLiveConnection } from '../../hooks/useHaLiveConnection';
-import { useHaPanelBridgeConnection } from '../../hooks/useHaPanelBridgeConnection';
+import { useHaPanelBridgeConnection, type HaRestMethod } from '../../hooks/useHaPanelBridgeConnection';
 import { useHaIdentityRevalidation } from '../../hooks/useHaIdentityRevalidation';
 import { useHaDashboardLayoutPersistence } from '../../hooks/useHaDashboardLayoutPersistence';
 import { useDashboardEditorHistory } from '../../hooks/useDashboardEditorHistory';
@@ -236,6 +236,7 @@ import {
   DashboardSecurityProvider,
   createDashboardSecurityValue,
   isDashboardAdministrativeApiMessage,
+  isDashboardAdministrativeRestRequest,
   isDashboardRestartService,
 } from '../../security/dashboardAccess';
 import {
@@ -1619,6 +1620,7 @@ export function MainBoard() {
     disconnect: disconnectHa,
     callService: rawCallHaService,
     callApi: rawCallHaApi,
+    callRest: rawCallHaRest,
   } = activeHaConnection;
   const { addNotification, removeNotification } = useNotifications();
   useEffect(() => {
@@ -1650,7 +1652,11 @@ export function MainBoard() {
     () => initialLayout.responsiveLayouts,
   );
   setActiveWidgetTypeLayoutOverrides(widgetTypeLayoutOverrides);
-  const administrativeAccessRef = useRef({ manageRooms: false, restartHomeAssistant: false });
+  const administrativeAccessRef = useRef({
+    manageRooms: false,
+    manageAutomations: false,
+    restartHomeAssistant: false,
+  });
   const callHaService = useCallback(
     async (domain: string, service: string, serviceData: Record<string, unknown>) => {
       if (isDashboardRestartService(domain, service) && !administrativeAccessRef.current.restartHomeAssistant) {
@@ -1674,6 +1680,22 @@ export function MainBoard() {
       return rawCallHaApi<TResponse>(message, options);
     },
     [rawCallHaApi],
+  );
+  // The one entry point for the REST channel. Which transport answers - the
+  // panel bridge or the direct connection - is decided by activeHaConnection,
+  // so callers never have to know which one they got.
+  const callHaRest = useCallback(
+    <TResponse = unknown,>(
+      method: HaRestMethod,
+      path: string,
+      data?: Record<string, unknown>,
+    ): Promise<TResponse> => {
+      if (isDashboardAdministrativeRestRequest(method, path) && !administrativeAccessRef.current.manageAutomations) {
+        return Promise.reject(new Error(t('surface.ha.adminPermissionRequired')));
+      }
+      return rawCallHaRest<TResponse>(method, path, data);
+    },
+    [rawCallHaRest, t],
   );
   const commandCoordinator = useDeviceCommandCoordinator({
     entities: haStates,
@@ -1738,6 +1760,7 @@ export function MainBoard() {
   );
   administrativeAccessRef.current = {
     manageRooms: dashboardSecurity.can('manage_rooms'),
+    manageAutomations: dashboardSecurity.can('manage_automations'),
     restartHomeAssistant: dashboardSecurity.can('restart_home_assistant'),
   };
   const [lockTimelineByEntity, setLockTimelineByEntity] = useState<Record<string, ActivityTimelineEntry[]>>({});
@@ -10409,9 +10432,12 @@ export function MainBoard() {
             <AutomationsBuilder
               haStates={haStates}
               haStatus={haStatus}
-              haUrl={haUrl}
-              haToken={haToken}
+              canManageAutomations={dashboardSecurity.can('manage_automations')}
+              automationConfigChannelAvailable={
+                isHaManagedByParent ? panelHaBridgeConnection.supportsAutomationConfig : true
+              }
               onCallService={callHaService}
+              onCallRest={callHaRest}
             />
           </div>
         ) : isAppGalleryView ? (

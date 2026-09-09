@@ -2,13 +2,15 @@ import { describe, expect, it } from 'vitest';
 import {
   createDashboardSecurityValue,
   isDashboardAdministrativeApiMessage,
+  isDashboardAdministrativeRestRequest,
   isDashboardRestartService,
   type DashboardCapability,
 } from './dashboardAccess';
 
 const STRUCTURAL_CAPABILITIES: DashboardCapability[] = [
-  'edit_dashboard', 'manage_rooms', 'manage_security_config', 'download_backup',
-  'restore_backup', 'reset_dashboard', 'developer_mode', 'restart_home_assistant',
+  'edit_dashboard', 'manage_rooms', 'manage_security_config', 'manage_automations',
+  'download_backup', 'restore_backup', 'reset_dashboard', 'developer_mode',
+  'restart_home_assistant',
 ];
 
 describe('dashboard capability policy', () => {
@@ -48,5 +50,27 @@ describe('dashboard capability policy', () => {
     expect(isDashboardAdministrativeApiMessage({ type: 'config/area_registry/list' })).toBe(false);
     expect(isDashboardRestartService('homeassistant', 'restart')).toBe(true);
     expect(isDashboardRestartService('homeassistant', 'update_entity')).toBe(false);
+  });
+
+  it('treats the whole automation config route as administrative', () => {
+    // Home Assistant makes every method of that view @require_admin, reads
+    // included, so nothing about it is available to a household member.
+    for (const method of ['GET', 'POST', 'DELETE']) {
+      expect(isDashboardAdministrativeRestRequest(method, 'config/automation/config/hall_m1')).toBe(true);
+    }
+    expect(isDashboardAdministrativeRestRequest('PUT', 'config/automation/config/hall_m1')).toBe(false);
+    expect(isDashboardAdministrativeRestRequest('GET', 'config/script/config/hall_m1')).toBe(false);
+  });
+
+  it('refuses an automation write to a household member who is not an administrator', () => {
+    const member = createDashboardSecurityValue({
+      haStatus: 'connected',
+      user: { id: 'household-member' },
+    });
+    expect(member.can('manage_automations')).toBe(false);
+    expect(member.decisions.manage_automations.reason).toBe('admin_required');
+
+    const admin = createDashboardSecurityValue({ haStatus: 'connected', user: { id: 'a', isAdmin: true } });
+    expect(admin.can('manage_automations')).toBe(true);
   });
 });

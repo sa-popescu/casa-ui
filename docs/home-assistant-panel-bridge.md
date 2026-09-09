@@ -7,12 +7,13 @@ The `name` value in `configuration.yaml` must be exactly `ha-dashboard-builder-p
 ## Updated panel JS
 
 ```js
-const PANEL_BRIDGE_PROTOCOL_VERSION = 2;
+const PANEL_BRIDGE_PROTOCOL_VERSION = 3;
 const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "shared_configuration",
   "app_configurations",
   "revision_history",
   "dashboard_reset_marker",
+  "automation_config",
 ]);
 const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "config/auth/list", "get_services",
@@ -31,7 +32,14 @@ const ALLOWED_WS_TYPES = new Set([
   "config/floor_registry/delete",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
-const REQUEST_ID = /^ha-panel-call-(?:service|api)-\d{10,}-[a-z0-9]+$/;
+const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
+// The REST channel exists because automation CRUD has no websocket equivalent:
+// homeassistant/components/config/automation.py registers an
+// EditIdBasedConfigView and nothing else. One route family, three methods.
+const REST_AUTOMATION_CONFIG_PREFIX = "config/automation/config/";
+const REST_CONFIG_ID = /^[A-Za-z0-9_-]{1,128}$/;
+const REST_METHODS = new Set(["GET", "POST", "DELETE"]);
+const REST_MAX_PAYLOAD_CHARS = 65536;
 const SHARED_HOUSE_KEY = "premium-home.shared-house.v1";
 const DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1";
 const DASHBOARD_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1";
@@ -127,6 +135,37 @@ const isValidWsMessage = (message) => {
   }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});
+};
+// The id carries no "/", "." or "%", so the path cannot leave the automation
+// config route: no sibling config/* endpoint and no traversal are reachable.
+const isValidRestPath = (path) => {
+  if (typeof path !== "string" || path.length > 200) return false;
+  if (!path.startsWith(REST_AUTOMATION_CONFIG_PREFIX)) return false;
+  return REST_CONFIG_ID.test(path.slice(REST_AUTOMATION_CONFIG_PREFIX.length));
+};
+// hass.callApi rejects with { error, status_code, body }, not with an Error, so
+// the reason a write was refused would otherwise be lost on the way back.
+const restErrorMessage = (error) => {
+  if (error instanceof Error && error.message.trim()) return error.message.trim();
+  if (isRecord(error)) {
+    const body = isRecord(error.body) ? error.body : null;
+    if (body && typeof body.message === "string" && body.message.trim()) return body.message.trim();
+    if (Number.isFinite(error.status_code)) return `HTTP ${error.status_code}`;
+    if (typeof error.error === "string" && error.error.trim()) return error.error.trim();
+  }
+  return "The Home Assistant REST request failed.";
+};
+const isValidRestRequest = (method, path, data) => {
+  if (typeof method !== "string" || !REST_METHODS.has(method)) return false;
+  if (!isValidRestPath(path)) return false;
+  if (method !== "POST") return data === undefined || data === null;
+  if (!isRecord(data)) return false;
+  try {
+    const encoded = JSON.stringify(data);
+    return typeof encoded === "string" && encoded.length <= REST_MAX_PAYLOAD_CHARS;
+  } catch {
+    return false;
+  }
 };
 
 class HaDashboardBuilderPanel extends HTMLElement {
@@ -334,6 +373,37 @@ class HaDashboardBuilderPanel extends HTMLElement {
           error: error instanceof Error ? error.message : "The Home Assistant API request failed.",
         });
       }
+      return;
+    }
+
+    if (payload.type === "ha-panel-call-rest") {
+      const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
+      try {
+        if (!REQUEST_ID.test(requestId) || !isValidRestRequest(payload.method, payload.path, payload.data)) {
+          throw new Error("call-rest request not allowed.");
+        }
+        if (typeof this._hass?.callApi !== "function") {
+          throw new Error("The Home Assistant REST API channel is not available.");
+        }
+        // Home Assistant answers with 401/403 on its own when the session is not
+        // an administrator: this view is @require_admin on every method.
+        const result = payload.method === "POST"
+          ? await this._hass.callApi(payload.method, payload.path, payload.data)
+          : await this._hass.callApi(payload.method, payload.path);
+        this._postToIframe({
+          type: "ha-panel-call-rest-result",
+          requestId,
+          ok: true,
+          result: result ?? null,
+        });
+      } catch (error) {
+        this._postToIframe({
+          type: "ha-panel-call-rest-result",
+          requestId,
+          ok: false,
+          error: restErrorMessage(error),
+        });
+      }
     }
   }
 }
@@ -349,13 +419,27 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
   - `ha-panel-state-changed`
   - `ha-panel-call-service-result`
   - `ha-panel-call-api-result`
+  - `ha-panel-call-rest-result`
 - Iframe -> parent:
   - `ha-panel-ready`
   - `ha-panel-request-sync`
   - `ha-panel-call-service`
   - `ha-panel-call-api`
+  - `ha-panel-call-rest`
 
-The bridge accepts messages only from the `contentWindow` of the iframe and from the same origin, and validates request ID, domain, service, payload and an allowlist of the WebSocket types actually used. Identity and roles are not accepted from the parent payload: the dashboard requests them with `auth/current_user`, leaving Home Assistant the final authority. Timeouts and request/response correlation remain mandatory even if the browser and the parent are controlled by the same user.
+The bridge accepts messages only from the `contentWindow` of the iframe and from the same origin, and validates request ID, domain, service, payload and an allowlist of the WebSocket types actually used.
+
+## The REST channel
+
+`ha-panel-call-api` carries WebSocket commands. Automation CRUD is not one of them: `homeassistant/components/config/automation.py` registers only an `EditIdBasedConfigView`, a REST view, and there is no WebSocket equivalent. `ha-panel-call-rest` is the narrow channel for that one case, and it permits nothing else:
+
+- `GET`, `POST` and `DELETE` on `config/automation/config/<id>`, where `<id>` matches `^[A-Za-z0-9_-]{1,128}$`. No other path is reachable: the prefix is compared literally and the id accepts no `/`, `.` or `%`, so neither a sibling `config/*` endpoint nor a traversal can be expressed.
+- A body only on `POST`, only a plain object, only if `JSON.stringify` succeeds on it and produces at most 64 KiB. `GET` and `DELETE` must carry no body at all.
+- The same origin check, source check and `REQUEST_ID` discipline as the other two channels.
+
+Home Assistant remains the authority on who may write: every method of that view is `@require_admin`. The dashboard refuses the same requests on its own side before sending them, so a non-administrator is stopped twice.
+
+Because this channel is new, the parent advertises `automation_config` in `capabilities` and raises `bridgeProtocolVersion` to 3. A dashboard talking to an older panel file sees the capability missing and says so, instead of timing out on every save. Identity and roles are not accepted from the parent payload: the dashboard requests them with `auth/current_user`, leaving Home Assistant the final authority. Timeouts and request/response correlation remain mandatory even if the browser and the parent are controlled by the same user.
 
 ## Heartbeat and bridge loss
 
