@@ -3,6 +3,7 @@ import { platformTranslations } from './platformTranslations';
 import { securityTranslations } from './securityTranslations';
 import { automationsTranslations } from './automationsTranslations';
 import { consumptionTranslations } from './consumptionTranslations';
+import { mediaTranslations } from './mediaTranslations';
 import { settingsTranslations } from './settingsTranslations';
 import { homeTranslations } from './homeTranslations';
 
@@ -306,6 +307,7 @@ export const italianTranslations = {
   ...securityTranslations.it,
   ...automationsTranslations.it,
   ...consumptionTranslations.it,
+  ...mediaTranslations.it,
   ...dashboardSurfaceTranslations.it,
   ...platformTranslations.it,
 } as const;
@@ -540,6 +542,7 @@ export const englishTranslations: Record<TranslationKey, string> = {
   ...securityTranslations.en,
   ...automationsTranslations.en,
   ...consumptionTranslations.en,
+  ...mediaTranslations.en,
   ...dashboardSurfaceTranslations.en,
   ...platformTranslations.en,
 };
@@ -772,6 +775,7 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   ...securityTranslations.fr,
   ...automationsTranslations.fr,
   ...consumptionTranslations.fr,
+  ...mediaTranslations.fr,
   ...dashboardSurfaceTranslations.fr,
   ...platformTranslations.fr,
 };
@@ -1076,6 +1080,7 @@ export const romanianTranslations: Record<TranslationKey, string> = {
   ...securityTranslations.ro,
   ...automationsTranslations.ro,
   ...consumptionTranslations.ro,
+  ...mediaTranslations.ro,
   ...dashboardSurfaceTranslations.ro,
   ...platformTranslations.ro,
 };

@@ -12,9 +12,10 @@ import { useI18n } from '../../i18n/I18nProvider';
 import {
   getDashboardNavigationIcon,
   isDashboardNavigationEntryActive,
-  PRIMARY_DASHBOARD_ROUTE_IDS,
+  resolveAvailableNavigationRouteIds,
   resolveDashboardNavigationEntries,
   TOOL_DASHBOARD_ROUTE_IDS,
+  type HomeNavigationCapabilities,
 } from './dashboardNavigation';
 import { DashboardProfileAvatar } from './DashboardProfileAvatar';
 
@@ -39,6 +40,8 @@ type MobileSidebarDrawerProps = {
   onClose: () => void;
   onPrefetchRoute?: (path: string) => void;
   onPrefetchEditMode?: () => void;
+  /** What this home actually has; every available destination is listed. */
+  navigationCapabilities?: HomeNavigationCapabilities;
 };
 
 export function MobileSidebarDrawer({
@@ -62,6 +65,7 @@ export function MobileSidebarDrawer({
   onClose,
   onPrefetchRoute,
   onPrefetchEditMode,
+  navigationCapabilities,
 }: MobileSidebarDrawerProps) {
   const { t } = useI18n();
   const drawerRef = React.useRef<HTMLElement | null>(null);
@@ -70,7 +74,15 @@ export function MobileSidebarDrawer({
   const [isAccountChipOpen, setIsAccountChipOpen] = React.useState(false);
   const [isLogoutConfirmOpen, setIsLogoutConfirmOpen] = React.useState(false);
   const routeGroups = [
-    { id: 'home', label: t('navigation.section.home'), entries: resolveDashboardNavigationEntries(quickPaths, PRIMARY_DASHBOARD_ROUTE_IDS, t) },
+    {
+      id: 'home',
+      label: t('navigation.section.home'),
+      entries: resolveDashboardNavigationEntries(
+        quickPaths,
+        resolveAvailableNavigationRouteIds(navigationCapabilities),
+        t,
+      ),
+    },
     { id: 'tools', label: t('navigation.section.tools'), entries: resolveDashboardNavigationEntries(quickPaths, TOOL_DASHBOARD_ROUTE_IDS, t) },
   ];
   const displayUserName = userAvatarAlt?.trim() || 'Utente';

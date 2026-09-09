@@ -15,6 +15,7 @@ describe('MainBoard lazy boundaries', () => {
       ['loadConsumptionDashboard', '../../pages/Consumi'],
       ['loadAutomationsBuilder', '../../pages/AutomationsBuilder'],
       ['loadAppGallery', '../../pages/AppGallery'],
+      ['loadMediaDashboard', '../../pages/MediaDashboard'],
       ['loadRoomsDashboard', '../../pages/RoomsDashboard'],
       ['loadSecurityDashboard', '../../pages/SecurityDashboard'],
       ['loadSettingsDashboard', '../../pages/SettingsDashboard'],

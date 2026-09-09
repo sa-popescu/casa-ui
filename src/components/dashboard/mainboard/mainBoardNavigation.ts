@@ -108,6 +108,7 @@ const DASHBOARD_NAVIGATION_ROOTS = new Set([
   'consumi',
   'home',
   'impostazioni',
+  'media',
   'profile',
   'profilo',
   'rooms',
@@ -235,6 +236,15 @@ export function isRoomsNavigationTarget(path: string) {
 
 export function resolveRoomsFromLocation() {
   return resolveFromLocation(isRoomsNavigationTarget);
+}
+
+export function isMediaNavigationTarget(path: string) {
+  const target = parseNavigationTarget(path);
+  return target ? hasSimpleRoute(target, ['media']) : false;
+}
+
+export function resolveMediaFromLocation() {
+  return resolveFromLocation(isMediaNavigationTarget);
 }
 
 export function isSecurityNavigationTarget(path: string) {

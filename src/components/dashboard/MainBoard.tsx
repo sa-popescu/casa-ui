@@ -8,6 +8,10 @@ import DeferredGlassLoader from '../ui/DeferredGlassLoader';
 import GlassModal from '../ui/GlassModal';
 import { LeftSidebar } from './LeftSidebar';
 import { BottomBarNav } from './BottomBarNav';
+import {
+  resolveHomeNavigationCapabilities,
+  type NavigationEntitySignal,
+} from './dashboardNavigation';
 import { XsNotificationBell } from './XsNotificationBell';
 import { XsProfileChip } from './XsProfileChip';
 import { MobileSidebarDrawer } from './MobileSidebarDrawer';
@@ -331,6 +335,7 @@ import {
   isNestedDashboardNavigationTarget,
   isNavigationPathnameAllowed,
   isProfileNavigationTarget,
+  isMediaNavigationTarget,
   isRoomsNavigationTarget,
   isSecurityCamerasNavigationTarget,
   isSecurityNavigationTarget,
@@ -342,6 +347,7 @@ import {
   resolveConsumptionFromLocation,
   resolveEditAvailabilityFromLocation,
   resolveProfileFromLocation,
+  resolveMediaFromLocation,
   resolveRoomsFromLocation,
   resolveSecurityCamerasFromLocation,
   resolveSecurityFromLocation,
@@ -357,6 +363,7 @@ const loadConsumptionDashboard = () => import('../../pages/Consumi'); // i18n-au
 const loadConsumptionEditor = () => import('../settings/ConsumptionEditorSidebar');
 const loadAutomationsBuilder = () => import('../../pages/AutomationsBuilder');
 const loadAppGallery = () => import('../../pages/AppGallery');
+const loadMediaDashboard = () => import('../../pages/MediaDashboard');
 const loadRoomsDashboard = () => import('../../pages/RoomsDashboard');
 const loadSecurityDashboard = () => import('../../pages/SecurityDashboard');
 const loadSettingsDashboard = () => import('../../pages/SettingsDashboard');
@@ -376,6 +383,7 @@ const ConsumptionDashboardPage = React.lazy(loadConsumptionDashboard);
 const ConsumptionEditorSidebar = React.lazy(loadConsumptionEditor);
 const AutomationsBuilder = React.lazy(loadAutomationsBuilder);
 const AppGallery = React.lazy(loadAppGallery);
+const MediaDashboard = React.lazy(loadMediaDashboard);
 const RoomsDashboard = React.lazy(loadRoomsDashboard);
 const SecurityDashboard = React.lazy(loadSecurityDashboard);
 const SettingsDashboard = React.lazy(loadSettingsDashboard);
@@ -390,6 +398,7 @@ function prefetchDashboardWorkspace(path: string) {
   const normalizedPath = path.trim().toLowerCase().split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
 
   if (normalizedPath === '/rooms') return void loadRoomsDashboard();
+  if (normalizedPath.startsWith('/media')) return void loadMediaDashboard();
   if (normalizedPath.startsWith('/security')) return void loadSecurityDashboard();
   if (normalizedPath.startsWith('/consumi')) return void loadConsumptionDashboard();
   if (normalizedPath.startsWith('/automations')) return void loadAutomationsBuilder();
@@ -1573,6 +1582,9 @@ export function MainBoard() {
   const {
     config: consumptionConfig,
     updateConfigField: updateConsumptionConfigField,
+    updateApplianceField: updateConsumptionApplianceField,
+    addAppliance: addConsumptionAppliance,
+    removeAppliance: removeConsumptionAppliance,
     resetConfig: resetConsumptionConfig,
   } = useConsumptionConfig();
   const webSocketHaConnection =
@@ -2296,6 +2308,7 @@ export function MainBoard() {
   const [isAutomationView, setIsAutomationView] = useState(resolveAutomationFromLocation);
   const [isAppGalleryView, setIsAppGalleryView] = useState(resolveAppGalleryFromLocation);
   const [isRoomsView, setIsRoomsView] = useState(resolveRoomsFromLocation);
+  const [isMediaView, setIsMediaView] = useState(resolveMediaFromLocation);
   const [isSecurityView, setIsSecurityView] = useState(resolveSecurityFromLocation);
   const [isSecurityCamerasView, setIsSecurityCamerasView] = useState(resolveSecurityCamerasFromLocation);
   const [isSettingsView, setIsSettingsView] = useState(resolveSettingsFromLocation);
@@ -2303,7 +2316,7 @@ export function MainBoard() {
   const [internalNavigationRoute, setInternalNavigationRoute] = useState(() =>
     typeof window === 'undefined' || !canUseBrowserRouteNavigation ? '/home' : window.location.href,
   );
-  const [selectedConsumptionCardId, setSelectedConsumptionCardId] = useState<ConsumptionCardId | null>('electricity');
+  const [selectedConsumptionCardId, setSelectedConsumptionCardId] = useState<ConsumptionCardId | null>('building');
   const [oauthFlowError, setOAuthFlowError] = useState<string | null>(null);
   const [isOAuthFlowBusy, setIsOAuthFlowBusy] = useState(false);
   const oauthExchangePromiseRef = useRef<ReturnType<typeof exchangeHaOAuthCode> | null>(null);
@@ -2483,6 +2496,31 @@ export function MainBoard() {
   }, []);
 
   const visibleSidebarPaths = sidebarPaths;
+  /**
+   * Which optional destinations this home can reach. The navigation surfaces
+   * are derived from it rather than from a fixed tab list, so a home with no
+   * alarm and no cameras does not spend a slot on Security and one with
+   * fourteen players does spend one on Media.
+   *
+   * Both registries are read: the entity registry carries the integration and
+   * the device class, and the live states cover entities that never reached
+   * the registry.
+   */
+  const homeNavigationCapabilities = useMemo(() => {
+    const signals: NavigationEntitySignal[] = haEntityRegistry.map((entry) => ({
+      entityId: entry.entityId,
+      deviceClass: entry.deviceClass,
+      platform: entry.platform,
+    }));
+    Object.entries(haStates).forEach(([entityId, entity]) => {
+      const deviceClass = entity?.rawAttributes?.device_class;
+      signals.push({
+        entityId,
+        deviceClass: typeof deviceClass === 'string' ? deviceClass : undefined,
+      });
+    });
+    return resolveHomeNavigationCapabilities(signals);
+  }, [haEntityRegistry, haStates]);
   const canToggleEditMode = isEditAvailableForRoute && dashboardSecurity.can('edit_dashboard');
 
   useEffect(() => {
@@ -5782,6 +5820,7 @@ export function MainBoard() {
     const nextIsAutomation = isAutomationNavigationTarget(currentRoute);
     const nextIsAppGallery = isAppGalleryNavigationTarget(currentRoute);
     const nextIsRooms = isRoomsNavigationTarget(currentRoute);
+    const nextIsMedia = isMediaNavigationTarget(currentRoute);
     const nextIsSecurity = isSecurityNavigationTarget(currentRoute);
     const nextIsSecurityCameras = isSecurityCamerasNavigationTarget(currentRoute);
     const nextIsProfile = isProfileNavigationTarget(currentRoute);
@@ -5792,6 +5831,7 @@ export function MainBoard() {
       nextIsAutomation ||
       nextIsAppGallery ||
       nextIsRooms ||
+      nextIsMedia ||
       nextIsSecurity ||
       nextIsProfile ||
       nextIsSettings;
@@ -5806,6 +5846,7 @@ export function MainBoard() {
     setIsAutomationView(nextIsAutomation);
     setIsAppGalleryView(nextIsAppGallery);
     setIsRoomsView(nextIsRooms);
+    setIsMediaView(nextIsMedia);
     setIsSecurityView(nextIsSecurity);
     setIsSecurityCamerasView(nextIsSecurityCameras);
     setIsSettingsView(nextIsSettings);
@@ -5869,7 +5910,7 @@ export function MainBoard() {
       return;
     }
     if (!selectedConsumptionCardId) {
-      setSelectedConsumptionCardId('electricity');
+      setSelectedConsumptionCardId('building');
     }
   }, [isCompactViewport, isConsumptionView, isEditMode, selectedConsumptionCardId]);
 
@@ -9789,6 +9830,7 @@ export function MainBoard() {
       const nextIsAutomation = isAutomationNavigationTarget(normalizedRouteForNavigate);
       const nextIsAppGallery = isAppGalleryNavigationTarget(normalizedRouteForNavigate);
       const nextIsRooms = isRoomsNavigationTarget(normalizedRouteForNavigate);
+      const nextIsMedia = isMediaNavigationTarget(normalizedRouteForNavigate);
       const nextIsSecurity = isSecurityNavigationTarget(normalizedRouteForNavigate);
       const nextIsSecurityCameras = isSecurityCamerasNavigationTarget(normalizedRouteForNavigate);
       const nextIsProfile = isProfileNavigationTarget(normalizedRouteForNavigate);
@@ -9799,6 +9841,7 @@ export function MainBoard() {
         nextIsAutomation ||
         nextIsAppGallery ||
         nextIsRooms ||
+        nextIsMedia ||
         nextIsSecurity ||
         nextIsProfile ||
         nextIsSettings;
@@ -9813,6 +9856,7 @@ export function MainBoard() {
       setIsAutomationView(nextIsAutomation);
       setIsAppGalleryView(nextIsAppGallery);
       setIsRoomsView(nextIsRooms);
+      setIsMediaView(nextIsMedia);
       setIsSecurityView(nextIsSecurity);
       setIsSecurityCamerasView(nextIsSecurityCameras);
       setIsSettingsView(nextIsSettings);
@@ -9897,7 +9941,7 @@ export function MainBoard() {
   const isImmersiveView =
     isSecurityImmersiveView || isConsumptionImmersiveView || isAppGalleryImmersiveView;
   const isDashboardCanvasView =
-    !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isSecurityView && !isSettingsView;
+    !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isMediaView && !isSecurityView && !isSettingsView;
   const viewportPreviewGridWidth = resolveDashboardViewportPreviewWidth(viewportPreviewMode);
   const availableViewportPreviewModes: readonly DashboardViewportPreviewMode[] = isDesktopViewport
     ? ['auto', 'desktop', 'tablet', 'compact', 'mobile']
@@ -10176,6 +10220,7 @@ export function MainBoard() {
             onClose={() => setIsMobileSidebarOpen(false)}
             onPrefetchRoute={prefetchDashboardWorkspace}
             onPrefetchEditMode={() => void loadRightSidebarManager()}
+            navigationCapabilities={homeNavigationCapabilities}
           />
         </>
       ) : null}
@@ -10198,6 +10243,7 @@ export function MainBoard() {
           onPrefetchRoute={prefetchDashboardWorkspace}
           onPrefetchEditMode={() => void loadRightSidebarManager()}
           isSettingsActive={isSettingsView}
+          navigationCapabilities={homeNavigationCapabilities}
         />
       ) : null}
 
@@ -10236,6 +10282,9 @@ export function MainBoard() {
                 haEntityIds={haEntityIds}
                 haConnected={isHaConnected}
                 onUpdateConfigField={updateConsumptionConfigField}
+                onUpdateApplianceField={updateConsumptionApplianceField}
+                onAddAppliance={addConsumptionAppliance}
+                onRemoveAppliance={removeConsumptionAppliance}
                 onResetConfig={resetConsumptionConfig}
               />
             ) : null}
@@ -10266,6 +10315,17 @@ export function MainBoard() {
               onCallApi={callHaApi}
               onNavigate={navigateWithinDashboard}
               onNotify={addNotification}
+            />
+          </div>
+        ) : isMediaView ? (
+          <div className="h-full min-h-0 flex-1 overflow-hidden">
+            <MediaDashboard
+              haConnected={isHaConnected}
+              haStates={haStatesForUi}
+              haAreas={haAreas}
+              haEntityRegistry={haEntityRegistry}
+              haDeviceRegistry={haDeviceRegistry}
+              runHaCoordinatedCommand={runHaCoordinatedCommand}
             />
           </div>
         ) : isRoomsView ? (
@@ -10756,6 +10816,9 @@ export function MainBoard() {
                 haEntityIds={haEntityIds}
                 haConnected={isHaConnected}
                 onUpdateConfigField={updateConsumptionConfigField}
+                onUpdateApplianceField={updateConsumptionApplianceField}
+                onAddAppliance={addConsumptionAppliance}
+                onRemoveAppliance={removeConsumptionAppliance}
                 onResetConfig={resetConsumptionConfig}
                 variant="sheet"
                 onClose={() => setSelectedConsumptionCardId(null)}
@@ -10775,6 +10838,7 @@ export function MainBoard() {
           onPathClick={handleSidebarPathClick}
           onOpenSettings={openSettingsRoute}
           onPrefetchRoute={prefetchDashboardWorkspace}
+          navigationCapabilities={homeNavigationCapabilities}
         />
       ) : null}
 

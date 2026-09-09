@@ -1,0 +1,542 @@
+/**
+ * Turns the raw `media_player` entities into the model the Media page renders.
+ *
+ * The hard part is deduplication. One physical television reaches Home
+ * Assistant through several integrations at once — a Sony Bravia answers on
+ * `braviatv` and on `androidtv_remote`, and often on `cast` as well — so the
+ * naive list shows three cards for one screen.
+ *
+ * Two players are merged only when Home Assistant itself proves they are the
+ * same hardware:
+ *
+ *   1. they carry the same `device_id` in the entity registry, or
+ *   2. their devices share a connection tuple (the MAC address and friends)
+ *      in the device registry.
+ *
+ * Nothing else merges. A matching name, a matching area, a matching model
+ * string are all guesses, and a wrong merge hides a player the user owns
+ * behind a card that does not control it. Players that cannot be proven equal
+ * stay on their own cards.
+ */
+import { buildMediaCardModel, MEDIA_FEATURE_GROUPING, type MediaCardCapabilities, type MediaCardModel } from '../../components/widgets/mediaCardModel';
+import type { AppLocale } from '../../i18n/I18nProvider';
+import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
+import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+
+export const MEDIA_PLAYER_ENTITY_PREFIX = 'media_player.';
+
+/** How a card came to hold more than one entity. */
+export type MediaMergeEvidence = 'single' | 'device' | 'connection';
+
+/** How a single entity reached its physical-player identity. */
+export type MediaEntityEvidence = 'unlinked' | 'device' | 'connection';
+
+export type MediaDeduplicationDecision = {
+  entityId: string;
+  /** Stable identity of the physical player this entity belongs to. */
+  key: string;
+  deviceId?: string;
+  /** Why this entity landed on that key. */
+  evidence: MediaEntityEvidence;
+};
+
+/** Every control the page can offer, and the entity that has to receive it. */
+export type MediaCommandTargets = {
+  playback?: string;
+  previous?: string;
+  next?: string;
+  seek?: string;
+  volume?: string;
+  mute?: string;
+  power?: string;
+  source?: string;
+  shuffle?: string;
+  repeat?: string;
+  stop?: string;
+  /** Only ever set from a declared GROUPING feature bit, never inferred. */
+  grouping?: string;
+};
+
+export type MediaSurfaceGroup = {
+  id: string;
+  name: string;
+  areaId?: string;
+  areaName?: string;
+  entityIds: string[];
+  members: MediaCardModel[];
+  primary: MediaCardModel;
+  /** Union of what the members can do. */
+  capabilities: MediaCardCapabilities;
+  targets: MediaCommandTargets;
+  /** Integration platforms behind this card, from the entity registry. */
+  integrations: string[];
+  mergeEvidence: MediaMergeEvidence;
+  activityRank: number;
+  isActive: boolean;
+  groupMembers: string[];
+};
+
+export type MediaAreaSection = {
+  areaId: string | null;
+  areaName: string | null;
+  groups: MediaSurfaceGroup[];
+};
+
+export type MediaSurfaceModel = {
+  groups: MediaSurfaceGroup[];
+  activeGroups: MediaSurfaceGroup[];
+  areaSections: MediaAreaSection[];
+  playerCount: number;
+  cardCount: number;
+  activeCount: number;
+  hasAnyPlayer: boolean;
+};
+
+export type MediaSurfaceInput = {
+  states: MockEntityStateMap;
+  entityRegistry?: readonly HaEntityRegistryEntry[];
+  deviceRegistry?: readonly HaDeviceRegistryEntry[];
+  areas?: readonly HaArea[];
+  nowMs?: number;
+  locale?: AppLocale;
+};
+
+/**
+ * Playback states, best first. The page leads with what is audible right now,
+ * so anything idle, off or unreachable sorts to the bottom and never becomes
+ * the headline.
+ */
+const ACTIVITY_RANK_BY_STATE: Record<string, number> = {
+  playing: 0,
+  buffering: 1,
+  paused: 2,
+  on: 3,
+  idle: 4,
+  off: 5,
+  unknown: 6,
+  unavailable: 7,
+};
+
+const ACTIVE_RANK_LIMIT = ACTIVITY_RANK_BY_STATE.paused;
+
+function toTrimmedString(value: unknown) {
+  if (typeof value !== 'string') return undefined;
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function resolveActivityRank(state: string) {
+  const rank = ACTIVITY_RANK_BY_STATE[state];
+  return rank === undefined ? ACTIVITY_RANK_BY_STATE.unknown : rank;
+}
+
+export function collectMediaPlayerEntityIds(states: MockEntityStateMap) {
+  return Object.keys(states)
+    .filter((entityId) => entityId.startsWith(MEDIA_PLAYER_ENTITY_PREFIX))
+    .sort();
+}
+
+/**
+ * A connection tuple is `[type, value]`, for example `['mac', 'ac:9b:0a:…']`.
+ * Two devices carrying the same tuple are the same box: that is what the tuple
+ * means in the Home Assistant device registry.
+ */
+function normalizeConnectionTuple(value: unknown) {
+  if (!Array.isArray(value) || value.length < 2) return undefined;
+  const type = toTrimmedString(value[0])?.toLowerCase();
+  const address = toTrimmedString(value[1])?.toLowerCase();
+  if (!type || !address) return undefined;
+  // Guard against placeholder values short enough to collide by accident.
+  if (address.length < 4) return undefined;
+  return `${type}:${address}`;
+}
+
+class DisjointSet {
+  private readonly parents = new Map<string, string>();
+
+  find(value: string): string {
+    const parent = this.parents.get(value);
+    if (parent === undefined) {
+      this.parents.set(value, value);
+      return value;
+    }
+    if (parent === value) return value;
+    const root = this.find(parent);
+    this.parents.set(value, root);
+    return root;
+  }
+
+  union(left: string, right: string) {
+    const leftRoot = this.find(left);
+    const rightRoot = this.find(right);
+    if (leftRoot === rightRoot) return;
+    // Keep the lexicographically smaller root so the identity is stable
+    // whatever order the registry arrives in.
+    const [winner, loser] = leftRoot < rightRoot ? [leftRoot, rightRoot] : [rightRoot, leftRoot];
+    this.parents.set(loser, winner);
+  }
+}
+
+/**
+ * Resolves the physical-player identity of every media entity.
+ *
+ * Exported on its own because this is the decision that is invisible by eye:
+ * a wrong key either splits one television into three cards or, worse, folds
+ * two different speakers into one.
+ */
+export function resolveMediaDeduplicationKeys(
+  entityIds: readonly string[],
+  entityRegistry: readonly HaEntityRegistryEntry[] = [],
+  deviceRegistry: readonly HaDeviceRegistryEntry[] = [],
+): MediaDeduplicationDecision[] {
+  const deviceIdByEntityId = new Map<string, string>();
+  entityRegistry.forEach((entry) => {
+    const deviceId = toTrimmedString(entry.deviceId);
+    if (entry.entityId && deviceId) {
+      deviceIdByEntityId.set(entry.entityId, deviceId);
+    }
+  });
+
+  const devices = new DisjointSet();
+  const deviceIdsByConnection = new Map<string, string[]>();
+  deviceRegistry.forEach((device) => {
+    const deviceId = toTrimmedString(device.id);
+    if (!deviceId) return;
+    devices.find(deviceId);
+    (device.connections ?? []).forEach((connection) => {
+      const normalized = normalizeConnectionTuple(connection);
+      if (!normalized) return;
+      const peers = deviceIdsByConnection.get(normalized);
+      if (peers) {
+        peers.push(deviceId);
+        return;
+      }
+      deviceIdsByConnection.set(normalized, [deviceId]);
+    });
+  });
+
+  deviceIdsByConnection.forEach((deviceIds) => {
+    for (let index = 1; index < deviceIds.length; index += 1) {
+      devices.union(deviceIds[0], deviceIds[index]);
+    }
+  });
+
+  return [...entityIds].sort().map((entityId) => {
+    const deviceId = deviceIdByEntityId.get(entityId);
+    if (!deviceId) {
+      // No device behind this entity, so nothing proves it is anyone else's
+      // twin. It keeps its own card.
+      return { entityId, key: `entity:${entityId}`, evidence: 'unlinked' } as MediaDeduplicationDecision;
+    }
+    const root = devices.find(deviceId);
+    return {
+      entityId,
+      key: `device:${root}`,
+      deviceId,
+      evidence: root === deviceId ? 'device' : 'connection',
+    };
+  });
+}
+
+function resolveMergeEvidence(decisions: MediaDeduplicationDecision[]): MediaMergeEvidence {
+  if (decisions.length <= 1) return 'single';
+  const deviceIds = new Set(decisions.map((decision) => decision.deviceId));
+  return deviceIds.size <= 1 ? 'device' : 'connection';
+}
+
+function readSupportedFeatures(entity: MockEntityState | undefined) {
+  const raw = entity?.supportedFeatures ?? entity?.rawAttributes?.supported_features;
+  if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
+  return Math.max(0, Math.round(raw));
+}
+
+/**
+ * Grouping is the one capability read strictly from the declared feature mask.
+ * The rest of the app optimistically assumes a control exists when an
+ * integration publishes no mask at all, which is fine for a play button that
+ * simply fails, but "send this to the kitchen" must not be offered to a player
+ * that never claimed it.
+ */
+function declaresGrouping(entity: MockEntityState | undefined) {
+  const features = readSupportedFeatures(entity);
+  return features !== undefined && (features & MEDIA_FEATURE_GROUPING) !== 0;
+}
+
+const CAPABILITY_FLAGS = [
+  'canPlay',
+  'canPause',
+  'canTogglePlayback',
+  'canSeek',
+  'canPreviousTrack',
+  'canNextTrack',
+  'canSetVolume',
+  'canMute',
+  'canStepVolume',
+  'canTurnOn',
+  'canTurnOff',
+  'canPlayMedia',
+  'canSelectSource',
+  'canStop',
+  'canClearPlaylist',
+  'canShuffle',
+  'canSelectSoundMode',
+  'canBrowseMedia',
+  'canRepeat',
+  'canGroup',
+  'canAnnounce',
+  'canEnqueue',
+  'canSearchMedia',
+] as const satisfies readonly (keyof MediaCardCapabilities)[];
+
+/**
+ * A merged card offers the union of what its members can do, because the user
+ * sees one screen and expects one set of controls. Which entity receives each
+ * command is resolved separately, in `resolveCommandTargets`.
+ */
+export function mergeMediaCapabilities(members: readonly MediaCardModel[]): MediaCardCapabilities {
+  const merged = { ...members[0].capabilities };
+  members.slice(1).forEach((member) => {
+    CAPABILITY_FLAGS.forEach((flag) => {
+      merged[flag] = merged[flag] || member.capabilities[flag];
+    });
+  });
+  merged.hasKnownFeatureMask = members.some((member) => member.capabilities.hasKnownFeatureMask);
+  const masks = members
+    .map((member) => member.capabilities.supportedFeatures)
+    .filter((mask): mask is number => typeof mask === 'number');
+  merged.supportedFeatures = masks.length
+    ? masks.reduce((accumulator, mask) => accumulator | mask, 0)
+    : undefined;
+  return merged;
+}
+
+/**
+ * Picks the member each command is sent to. Preference order:
+ * the member that is actually playing, then the one that declared the
+ * capability rather than having it inferred, then the richer feature mask,
+ * then the entity id so the choice never flickers between renders.
+ */
+function pickTarget(
+  members: readonly MediaCardModel[],
+  supports: (member: MediaCardModel) => boolean,
+) {
+  const candidates = members.filter(supports);
+  if (candidates.length === 0) return undefined;
+  const best = [...candidates].sort((left, right) => {
+    const activity = resolveActivityRank(left.state) - resolveActivityRank(right.state);
+    if (activity !== 0) return activity;
+    const declared =
+      Number(right.capabilities.hasKnownFeatureMask) - Number(left.capabilities.hasKnownFeatureMask);
+    if (declared !== 0) return declared;
+    const mask = (right.capabilities.supportedFeatures ?? 0) - (left.capabilities.supportedFeatures ?? 0);
+    if (mask !== 0) return mask;
+    return left.entityId.localeCompare(right.entityId);
+  })[0];
+  return best.entityId;
+}
+
+function resolveCommandTargets(
+  members: readonly MediaCardModel[],
+  states: MockEntityStateMap,
+): MediaCommandTargets {
+  return {
+    playback: pickTarget(members, (member) => member.capabilities.canTogglePlayback),
+    previous: pickTarget(members, (member) => member.capabilities.canPreviousTrack),
+    next: pickTarget(members, (member) => member.capabilities.canNextTrack),
+    seek: pickTarget(members, (member) => member.capabilities.canSeek && member.metadata.duration > 0),
+    volume: pickTarget(members, (member) => member.capabilities.canSetVolume),
+    mute: pickTarget(members, (member) => member.capabilities.canMute),
+    power: pickTarget(members, (member) => member.capabilities.canTurnOn || member.capabilities.canTurnOff),
+    source: pickTarget(members, (member) => member.metadata.sourceList.length > 0),
+    shuffle: pickTarget(members, (member) => member.capabilities.canShuffle),
+    repeat: pickTarget(members, (member) => member.capabilities.canRepeat),
+    stop: pickTarget(members, (member) => member.capabilities.canStop),
+    grouping: pickTarget(members, (member) => declaresGrouping(states[member.entityId])),
+  };
+}
+
+function comparePrimaryCandidates(left: MediaCardModel, right: MediaCardModel) {
+  const activity = resolveActivityRank(left.state) - resolveActivityRank(right.state);
+  if (activity !== 0) return activity;
+  // Between two equally idle entities for the same screen, the one that
+  // actually reports what is on it is the more useful face for the card.
+  const metadata = Number(Boolean(right.metadata.title)) - Number(Boolean(left.metadata.title));
+  if (metadata !== 0) return metadata;
+  const mask = (right.capabilities.supportedFeatures ?? 0) - (left.capabilities.supportedFeatures ?? 0);
+  if (mask !== 0) return mask;
+  return left.entityId.localeCompare(right.entityId);
+}
+
+function buildGroup({
+  key,
+  decisions,
+  states,
+  entityRegistryById,
+  deviceRegistryById,
+  areaNameById,
+  nowMs,
+  locale,
+}: {
+  key: string;
+  decisions: MediaDeduplicationDecision[];
+  states: MockEntityStateMap;
+  entityRegistryById: Map<string, HaEntityRegistryEntry>;
+  deviceRegistryById: Map<string, HaDeviceRegistryEntry>;
+  areaNameById: Map<string, string>;
+  nowMs: number;
+  locale?: AppLocale;
+}): MediaSurfaceGroup {
+  const members = decisions
+    .map((decision) => {
+      const registryEntry = entityRegistryById.get(decision.entityId);
+      const liveEntity = states[decision.entityId];
+      return buildMediaCardModel({
+        widget: {
+          entityId: decision.entityId,
+          title: registryEntry?.name ?? registryEntry?.originalName ?? '',
+          status: liveEntity?.state ?? '',
+        },
+        liveEntity,
+        nowMs,
+        locale,
+      });
+    })
+    .sort(comparePrimaryCandidates);
+
+  const primary = members[0];
+  const deviceIds = [...new Set(decisions.map((decision) => decision.deviceId).filter(Boolean))] as string[];
+  const singleDevice = deviceIds.length === 1 ? deviceRegistryById.get(deviceIds[0]) : undefined;
+
+  const areaId =
+    members
+      .map((member) => toTrimmedString(entityRegistryById.get(member.entityId)?.areaId))
+      .find(Boolean) ??
+    deviceIds.map((deviceId) => toTrimmedString(deviceRegistryById.get(deviceId)?.areaId)).find(Boolean);
+
+  const integrations = [
+    ...new Set(
+      members
+        .map((member) => toTrimmedString(entityRegistryById.get(member.entityId)?.platform))
+        .filter((platform): platform is string => Boolean(platform)),
+    ),
+  ].sort();
+
+  const activityRank = resolveActivityRank(primary.state);
+
+  return {
+    id: key,
+    name:
+      toTrimmedString(singleDevice?.nameByUser) ??
+      toTrimmedString(singleDevice?.name) ??
+      primary.name,
+    areaId,
+    areaName: areaId ? areaNameById.get(areaId) : undefined,
+    entityIds: members.map((member) => member.entityId),
+    members,
+    primary,
+    capabilities: mergeMediaCapabilities(members),
+    targets: resolveCommandTargets(members, states),
+    integrations,
+    mergeEvidence: resolveMergeEvidence(decisions),
+    activityRank,
+    isActive: activityRank <= ACTIVE_RANK_LIMIT,
+    groupMembers: [...new Set(members.flatMap((member) => member.metadata.groupMembers))],
+  };
+}
+
+function compareGroups(left: MediaSurfaceGroup, right: MediaSurfaceGroup) {
+  if (left.activityRank !== right.activityRank) return left.activityRank - right.activityRank;
+  return left.name.localeCompare(right.name);
+}
+
+export function buildMediaSurfaceModel({
+  states,
+  entityRegistry = [],
+  deviceRegistry = [],
+  areas = [],
+  nowMs = Date.now(),
+  locale,
+}: MediaSurfaceInput): MediaSurfaceModel {
+  const entityIds = collectMediaPlayerEntityIds(states);
+  const entityRegistryById = new Map(entityRegistry.map((entry) => [entry.entityId, entry] as const));
+  const deviceRegistryById = new Map(deviceRegistry.map((entry) => [entry.id, entry] as const));
+  const areaNameById = new Map(areas.map((area) => [area.area_id, area.name] as const));
+
+  const decisions = resolveMediaDeduplicationKeys(entityIds, entityRegistry, deviceRegistry);
+  const decisionsByKey = new Map<string, MediaDeduplicationDecision[]>();
+  decisions.forEach((decision) => {
+    const bucket = decisionsByKey.get(decision.key);
+    if (bucket) {
+      bucket.push(decision);
+      return;
+    }
+    decisionsByKey.set(decision.key, [decision]);
+  });
+
+  const groups = [...decisionsByKey.entries()]
+    .map(([key, keyDecisions]) =>
+      buildGroup({
+        key,
+        decisions: keyDecisions,
+        states,
+        entityRegistryById,
+        deviceRegistryById,
+        areaNameById,
+        nowMs,
+        locale,
+      }),
+    )
+    .sort(compareGroups);
+
+  const areaSections: MediaAreaSection[] = [];
+  const sectionIndexByKey = new Map<string, number>();
+  groups.forEach((group) => {
+    const sectionKey = group.areaId ?? '';
+    const existingIndex = sectionIndexByKey.get(sectionKey);
+    if (existingIndex !== undefined) {
+      areaSections[existingIndex].groups.push(group);
+      return;
+    }
+    sectionIndexByKey.set(sectionKey, areaSections.length);
+    areaSections.push({
+      areaId: group.areaId ?? null,
+      areaName: group.areaId ? group.areaName ?? group.areaId : null,
+      groups: [group],
+    });
+  });
+
+  // Named areas first, alphabetically; the players with no area close the page.
+  areaSections.sort((left, right) => {
+    if (left.areaId === null) return right.areaId === null ? 0 : 1;
+    if (right.areaId === null) return -1;
+    return (left.areaName ?? '').localeCompare(right.areaName ?? '');
+  });
+
+  const activeGroups = groups.filter((group) => group.isActive);
+
+  return {
+    groups,
+    activeGroups,
+    areaSections,
+    playerCount: entityIds.length,
+    cardCount: groups.length,
+    activeCount: activeGroups.length,
+    hasAnyPlayer: entityIds.length > 0,
+  };
+}
+
+/**
+ * The players a currently playing card can hand over to: every other card that
+ * declared GROUPING, flattened to the entity that has to receive `join`.
+ */
+export function resolveTransferTargets(model: MediaSurfaceModel, sourceGroupId: string) {
+  return model.groups
+    .filter((group) => group.id !== sourceGroupId && Boolean(group.targets.grouping))
+    .map((group) => ({
+      groupId: group.id,
+      entityId: group.targets.grouping as string,
+      name: group.name,
+      areaName: group.areaName,
+    }));
+}

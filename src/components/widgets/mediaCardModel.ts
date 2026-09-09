@@ -118,8 +118,15 @@ export type MediaCardModel = {
   capabilities: MediaCardCapabilities;
 };
 
+/**
+ * The card model only ever reads these four fields off a widget, so callers
+ * that have no dashboard widget — the Media page builds its cards straight
+ * from the entity registry — can pass the entity alone.
+ */
+export type MediaCardSource = Pick<Widget, 'entityId' | 'title' | 'status'> & { value?: number };
+
 type BuildMediaCardModelInput = {
-  widget: Widget;
+  widget: MediaCardSource;
   liveEntity?: MockEntityState;
   nowMs?: number;
   locale?: AppLocale;

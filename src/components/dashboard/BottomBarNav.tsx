@@ -4,8 +4,9 @@ import { useI18n } from '../../i18n/I18nProvider';
 import {
   getDashboardNavigationIcon,
   isDashboardNavigationEntryActive,
-  PRIMARY_DASHBOARD_ROUTE_IDS,
+  resolveBottomBarNavigationRouteIds,
   resolveDashboardNavigationEntries,
+  type HomeNavigationCapabilities,
 } from './dashboardNavigation';
 
 type BottomBarNavProps = {
@@ -17,6 +18,11 @@ type BottomBarNavProps = {
   onPathClick: (entry: SidebarQuickPath) => void;
   onOpenSettings: () => void;
   onPrefetchRoute?: (path: string) => void;
+  /**
+   * What this home actually has. Left out, every destination is offered:
+   * a caller that has not measured yet must not silently hide a surface.
+   */
+  navigationCapabilities?: HomeNavigationCapabilities;
 };
 
 type BottomBarPrimaryAction = {
@@ -32,13 +38,17 @@ export function BottomBarNav({
   onPathClick,
   onOpenSettings,
   onPrefetchRoute,
+  navigationCapabilities,
 }: BottomBarNavProps) {
   const { t } = useI18n();
   const primaryActions = resolveDashboardNavigationEntries(
     quickPaths,
-    PRIMARY_DASHBOARD_ROUTE_IDS,
+    resolveBottomBarNavigationRouteIds(navigationCapabilities),
     t,
   ).map((entry) => ({ entry }) satisfies BottomBarPrimaryAction);
+  // Settings always closes the row, so the column count follows the entries
+  // that survived rather than a fixed five.
+  const columnCount = primaryActions.length + 1;
 
   return (
     <div className="pointer-events-none fixed inset-x-0 bottom-0 z-[170] px-2 pb-[calc(var(--app-safe-bottom)+0.5rem)]">
@@ -46,7 +56,10 @@ export function BottomBarNav({
         className="liquid-glass-navigation pointer-events-auto relative mx-auto max-w-xl"
         aria-label={t('navigation.main')}
       >
-          <div className="relative grid grid-cols-5 gap-1 p-1.5">
+          <div
+            className="relative grid gap-1 p-1.5"
+            style={{ gridTemplateColumns: `repeat(${columnCount}, minmax(0, 1fr))` }}
+          >
             {primaryActions.map((action) => {
               const entry = action.entry;
               const Icon = getDashboardNavigationIcon(entry.icon);

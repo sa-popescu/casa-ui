@@ -65,6 +65,8 @@ import { buildCameraCardModel } from '../components/widgets/cameraCardModel';
 import CameraViewer from '../components/camera/CameraViewer';
 import type { CameraPtzDirection } from '../components/camera/CameraPtzJoystick';
 import { useDashboardState } from '../hooks/useDashboardState';
+import { useRoomProperties } from '../hooks/useRoomProperties';
+import type { RoomProperty } from '../services/roomProperties';
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
 import type { HaArea } from '../hooks/useHaLiveConnection';
 import type { DashboardSection, SceneKey, Widget, WidgetKind } from '../types/dashboardModels';
@@ -78,6 +80,8 @@ const ACTIVE_ROOM_STORAGE_KEY = 'ha.dashboard.rooms.activeRoomId.v1';
 const ROOM_ENTITY_VISIBILITY_STORAGE_KEY = 'ha.dashboard.rooms.hiddenEntitiesByRoom.v1';
 
 const ROOM_ID_CUSTOM_PREFIX = 'custom:';
+/** Sentinel option in the "move this floor" dropdown; never a property id. */
+const NEW_PROPERTY_OPTION_ID = '__new_property__';
 const ROOM_TITLE_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
 const ROOM_HEADER_COMPACT_SCROLL_PX = 48;
 const ROOM_MODAL_INPUT_CLASS =
@@ -383,7 +387,9 @@ type RoomsDashboardProps = {
   ) => Promise<boolean>;
   onCallApi?: (
     message: Record<string, unknown>,
-    options?: { reportError?: boolean },
+    // `throwOnError` is what the shared app configuration document needs to
+    // tell a rejected write apart from an empty one.
+    options?: { reportError?: boolean; throwOnError?: boolean },
   ) => Promise<unknown | null>;
   cameraPtzEntityIds?: string[];
   onCameraPtzMove?: (entityId: string, direction: CameraPtzDirection) => void;
@@ -1810,6 +1816,8 @@ export function RoomsDashboard({
   const [selectedClimateEntityId, setSelectedClimateEntityId] = React.useState('');
   const [selectedMediaEntityId, setSelectedMediaEntityId] = React.useState('');
   const [isFloorLayerOpen, setIsFloorLayerOpen] = React.useState(false);
+  const [isPropertyLayerOpen, setIsPropertyLayerOpen] = React.useState(false);
+  const [propertyNameDrafts, setPropertyNameDrafts] = React.useState<Record<string, string>>({});
   const [isManageOpen, setIsManageOpen] = React.useState(false);
   const [isCreatingRoom, setIsCreatingRoom] = React.useState(false);
   const [isAreaCreateDetailsOpen, setIsAreaCreateDetailsOpen] = React.useState(false);
@@ -1970,6 +1978,49 @@ export function RoomsDashboard({
     ];
   }, [createdHaFloors, deletedHaFloorIds, haConnected, haFloors]);
 
+  // One Home Assistant instance can manage two homes at once, and the floor
+  // registry is the only place that shows it. Everything below scopes the room
+  // browser to one property at a time; with a single property nothing changes.
+  const {
+    properties: roomProperties,
+    selectedProperty,
+    selectProperty,
+    hasMultipleProperties,
+    isGroupingCustomised,
+    overrides: propertyOverrides,
+    saveState: propertySaveState,
+    assignFloorToProperty,
+    moveFloorToNewProperty,
+    renameProperty,
+    resetGrouping: resetPropertyGrouping,
+  } = useRoomProperties({
+    floors: effectiveHaFloors,
+    areas: effectiveHaAreas,
+    haConnected,
+    canManage: canManageRooms,
+    callApi: onCallApi,
+  });
+
+  const propertyLabel = React.useCallback(
+    (property: RoomProperty | null | undefined) => property?.name?.trim() || rt('propertyUnnamed'),
+    [rt],
+  );
+
+  const propertyFloorIds = React.useMemo(
+    () =>
+      new Set(
+        hasMultipleProperties && selectedProperty
+          ? selectedProperty.floorIds
+          : effectiveHaFloors.map((floor) => floor.floor_id),
+      ),
+    [effectiveHaFloors, hasMultipleProperties, selectedProperty],
+  );
+
+  const propertyFloors = React.useMemo(
+    () => effectiveHaFloors.filter((floor) => propertyFloorIds.has(floor.floor_id)),
+    [effectiveHaFloors, propertyFloorIds],
+  );
+
   const floorById = React.useMemo(
     () => new Map(effectiveHaFloors.map((floor) => [floor.floor_id, floor])),
     [effectiveHaFloors],
@@ -2018,7 +2069,23 @@ export function RoomsDashboard({
   }, [customRoomTabs, haRoomTabs]);
   const roomTabs = React.useMemo<RoomTab[]>(() => {
     if (selectedFloorId === 'all') {
-      return allRoomTabs;
+      if (!hasMultipleProperties) {
+        return allRoomTabs;
+      }
+      // "All floors" means every floor of THIS property, never both addresses.
+      // Two kinds of room are deliberately kept: an area with no floor at all
+      // belongs to no property and would otherwise become unreachable, and a
+      // browser-local custom room was never floor-bound to begin with.
+      return allRoomTabs.filter((tab) => {
+        if (tab.source !== 'ha') {
+          return true;
+        }
+        const area = effectiveHaAreas.find((haArea) => haArea.area_id === tab.id);
+        if (!area?.floor_id) {
+          return true;
+        }
+        return propertyFloorIds.has(area.floor_id);
+      });
     }
     return allRoomTabs.filter((tab) => {
       if (tab.source !== 'ha') {
@@ -2027,7 +2094,7 @@ export function RoomsDashboard({
       const area = effectiveHaAreas.find((haArea) => haArea.area_id === tab.id);
       return area?.floor_id === selectedFloorId;
     });
-  }, [allRoomTabs, effectiveHaAreas, selectedFloorId]);
+  }, [allRoomTabs, effectiveHaAreas, hasMultipleProperties, propertyFloorIds, selectedFloorId]);
   const persistedCustomRoomIds = React.useMemo(
     () => new Set(customRooms.map((room) => room.id)),
     [customRooms],
@@ -2129,11 +2196,16 @@ export function RoomsDashboard({
   }, [activeRoomId, roomIds, roomTabs]);
 
   React.useEffect(() => {
-    if (selectedFloorId === 'all' || floorById.has(selectedFloorId)) {
+    if (selectedFloorId === 'all') {
+      return;
+    }
+    // A floor that was deleted, or that belongs to the property the user just
+    // switched away from, cannot stay selected.
+    if (floorById.has(selectedFloorId) && propertyFloorIds.has(selectedFloorId)) {
       return;
     }
     setSelectedFloorId('all');
-  }, [floorById, selectedFloorId]);
+  }, [floorById, propertyFloorIds, selectedFloorId]);
 
   React.useEffect(() => {
     if (isManageOpen) {
@@ -2660,14 +2732,25 @@ export function RoomsDashboard({
     if (!canManageRooms || !onCallApi) {
       return;
     }
+    // The carousel shows one property, so "left" and "right" mean the previous
+    // and next floor of that property. Home Assistant stores one flat order,
+    // so the move is applied there as a swap of the two floors' positions,
+    // which leaves the other property's floors exactly where they were.
+    const propertyIndex = propertyFloors.findIndex((floor) => floor.floor_id === floorId);
+    const neighbourFloor = propertyIndex < 0 ? undefined : propertyFloors[propertyIndex + direction];
+    if (!neighbourFloor) {
+      return;
+    }
     const currentIndex = effectiveHaFloors.findIndex((floor) => floor.floor_id === floorId);
-    const nextIndex = currentIndex + direction;
-    if (currentIndex < 0 || nextIndex < 0 || nextIndex >= effectiveHaFloors.length) {
+    const neighbourIndex = effectiveHaFloors.findIndex(
+      (floor) => floor.floor_id === neighbourFloor.floor_id,
+    );
+    if (currentIndex < 0 || neighbourIndex < 0) {
       return;
     }
     const nextFloors = [...effectiveHaFloors];
-    const [movedFloor] = nextFloors.splice(currentIndex, 1);
-    nextFloors.splice(nextIndex, 0, movedFloor);
+    nextFloors[currentIndex] = effectiveHaFloors[neighbourIndex];
+    nextFloors[neighbourIndex] = effectiveHaFloors[currentIndex];
 
     setFloorActionById((current) => ({ ...current, [floorId]: 'reordering' }));
     setFloorErrorById((current) => {
@@ -6344,6 +6427,178 @@ export function RoomsDashboard({
     [isAnyMediaActive, isMobileRoomsGrid, isSecurityAlert, mobileVisibleGridAreas, showMediaBottomBar],
   );
 
+  /**
+   * The property sheet: pick a home, name it, and move a floor that was grouped
+   * wrongly. Everything here writes to Casa UI's own configuration — the floor
+   * and area registries are read and never touched.
+   */
+  const renderPropertySheet = () => {
+    const destinationOptions: GlassDropdownOption[] = [
+      ...roomProperties.map((property) => ({ id: property.id, name: propertyLabel(property) })),
+      { id: NEW_PROPERTY_OPTION_ID, name: rt('newProperty') },
+    ];
+    const canEditGrouping = canManageRooms && propertySaveState !== 'saving';
+
+    return (
+      <GlassBottomSheet
+        isOpen={isPropertyLayerOpen}
+        onClose={() => setIsPropertyLayerOpen(false)}
+        title={rt('chooseProperty')}
+        description={rt('propertiesDescription')}
+        showCloseButton
+        zIndex={300}
+        footer={
+          <div className="flex w-full flex-col gap-2">
+            {propertySaveState === 'error' ? (
+              <p className="text-xs leading-relaxed text-rose-300">{rt('propertySaveFailed')}</p>
+            ) : null}
+            {propertySaveState === 'readonly' ? (
+              <p className="text-xs leading-relaxed text-[color:var(--ui-text-tertiary)]">
+                {rt('propertyReadOnly')}
+              </p>
+            ) : null}
+            {isGroupingCustomised && canEditGrouping ? (
+              <button
+                type="button"
+                className={ROOM_MODAL_SECONDARY_BUTTON_CLASS}
+                onClick={() => {
+                  setPropertyNameDrafts({});
+                  void resetPropertyGrouping();
+                }}
+              >
+                {rt('resetPropertyGrouping')}
+              </button>
+            ) : null}
+          </div>
+        }
+      >
+        <div className="flex flex-col gap-3">
+          {roomProperties.map((property) => {
+            const isActiveProperty = property.id === selectedProperty?.id;
+            const label = propertyLabel(property);
+            const floorCount = property.floorIds.length;
+            const roomCount = property.areaIds.length;
+            const storedName = propertyOverrides.names[property.id] ?? '';
+            const nameDraft = propertyNameDrafts[property.id] ?? storedName;
+            return (
+              <section
+                key={property.id}
+                className={cn(
+                  'rounded-2xl border border-[color:var(--ui-border)] p-3.5 transition-all',
+                  isActiveProperty && 'bg-[color:var(--ui-fill-tertiary)]',
+                )}
+              >
+                <div className="flex min-w-0 items-center gap-2">
+                  <span className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+                    <Building2 className="h-4 w-4" />
+                  </span>
+                  <input
+                    className={cn(ROOM_MODAL_INPUT_CLASS, 'min-w-0 flex-1')}
+                    value={nameDraft}
+                    placeholder={property.derivedName ?? rt('propertyUnnamed')}
+                    aria-label={rt('propertyName')}
+                    disabled={!canEditGrouping}
+                    onChange={(event) =>
+                      setPropertyNameDrafts((current) => ({
+                        ...current,
+                        [property.id]: event.target.value,
+                      }))
+                    }
+                    onBlur={() => {
+                      if (nameDraft.trim() === storedName.trim()) {
+                        return;
+                      }
+                      void renameProperty(property.id, nameDraft);
+                    }}
+                    onKeyDown={(event) => {
+                      if (event.key === 'Enter') {
+                        event.preventDefault();
+                        event.currentTarget.blur();
+                      }
+                    }}
+                  />
+                  <button
+                    type="button"
+                    className={cn(
+                      ROOM_MODAL_SECONDARY_BUTTON_CLASS,
+                      'shrink-0 px-4',
+                      isActiveProperty && 'opacity-60',
+                    )}
+                    disabled={isActiveProperty}
+                    onClick={() => {
+                      selectProperty(property.id);
+                      setIsPropertyLayerOpen(false);
+                    }}
+                    aria-label={rt('switchToProperty', { property: label })}
+                  >
+                    {isActiveProperty ? <Check size={14} /> : rt('view')}
+                  </button>
+                </div>
+
+                <p className="mt-2 text-xs font-medium text-[color:var(--ui-text-tertiary)]">
+                  {rt(floorCount === 1 ? 'propertyFloorCountOne' : 'propertyFloorCountMany', {
+                    count: floorCount,
+                  })}
+                  {' · '}
+                  {roomCount === 0
+                    ? rt('propertyNoRooms')
+                    : rt(roomCount === 1 ? 'propertyRoomCountOne' : 'propertyRoomCountMany', {
+                        count: roomCount,
+                      })}
+                </p>
+
+                {property.needsName ? (
+                  <p className="mt-1.5 text-xs leading-relaxed text-[color:var(--ui-text-tertiary)]">
+                    {rt('propertyNameGuessed')}
+                  </p>
+                ) : null}
+
+                <p className="mt-3 text-[11px] uppercase tracking-[0.2em] text-[color:var(--ui-text-tertiary)]">
+                  {rt('propertyFloors')}
+                </p>
+                <ul className="mt-2 flex flex-col gap-2">
+                  {property.floorIds.map((floorId) => {
+                    const floor = floorById.get(floorId);
+                    if (!floor) {
+                      return null;
+                    }
+                    return (
+                      <li key={floorId} className="flex min-w-0 items-center gap-2">
+                        <span className="min-w-0 flex-1 truncate text-sm text-[color:var(--ui-text-primary)]">
+                          {floor.name}
+                        </span>
+                        <div className="w-40 shrink-0">
+                          <GlassDropdown
+                            size="compact"
+                            portalZIndex={420}
+                            ariaLabel={rt('moveFloorToProperty', { floor: floor.name })}
+                            options={destinationOptions}
+                            selected={{ id: property.id, name: label }}
+                            disabled={!canEditGrouping}
+                            onChange={(option) => {
+                              if (option.id === NEW_PROPERTY_OPTION_ID) {
+                                void moveFloorToNewProperty(floorId);
+                                return;
+                              }
+                              if (option.id === property.id) {
+                                return;
+                              }
+                              void assignFloorToProperty(floorId, option.id);
+                            }}
+                          />
+                        </div>
+                      </li>
+                    );
+                  })}
+                </ul>
+              </section>
+            );
+          })}
+        </div>
+      </GlassBottomSheet>
+    );
+  };
+
   const renderFloorCard = (floor: HaFloorEntry) => {
     const isSelected = selectedFloorId === floor.floor_id;
     const isEditingFloor = editingFloorId === floor.floor_id;
@@ -6351,9 +6606,9 @@ export function RoomsDashboard({
     const floorError = floorErrorById[floor.floor_id];
     const floorRoomCount = roomCountByFloorId[floor.floor_id] ?? 0;
     const floorDraft = floorDraftById[floor.floor_id] ?? buildFloorDraft(floor);
-    const floorIndex = effectiveHaFloors.findIndex((entry) => entry.floor_id === floor.floor_id);
+    const floorIndex = propertyFloors.findIndex((entry) => entry.floor_id === floor.floor_id);
     const canMoveFloorLeft = floorIndex > 0;
-    const canMoveFloorRight = floorIndex >= 0 && floorIndex < effectiveHaFloors.length - 1;
+    const canMoveFloorRight = floorIndex >= 0 && floorIndex < propertyFloors.length - 1;
     const FloorIcon = getFloorIcon(floor);
 
     return (
@@ -6595,6 +6850,66 @@ export function RoomsDashboard({
             style={{ gridArea: 'header' }}
           >
             <div className="rooms-page-header-surface">
+            {/*
+              The property switch sits above the floor selector because a
+              property contains floors, not the other way round. It renders only
+              when more than one property was detected, so a single-home
+              installation sees no extra control and no extra header height.
+              It is an ordinary block inside the sticky header, which keeps its
+              `top: 0` and the scroll container's safe-area padding untouched.
+            */}
+            {hasMultipleProperties ? (
+              <div
+                className={cn(
+                  'flex min-w-0 items-center gap-2 transition-all',
+                  isRoomsHeaderCompact ? 'mb-1' : 'mb-2',
+                )}
+              >
+                <nav
+                  aria-label={rt('selectProperty')}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain hide-scrollbar"
+                >
+                  {roomProperties.map((property) => {
+                    const isActiveProperty = property.id === selectedProperty?.id;
+                    const label = propertyLabel(property);
+                    return (
+                      <button
+                        key={property.id}
+                        type="button"
+                        onClick={() => selectProperty(property.id)}
+                        aria-pressed={isActiveProperty}
+                        aria-label={rt('switchToProperty', { property: label })}
+                        title={label}
+                        className={cn(
+                          'liquid-glass-control touch-target-44 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-all active:scale-95',
+                          isRoomsHeaderCompact ? 'h-8' : 'h-9',
+                          isActiveProperty
+                            ? 'text-[color:var(--ui-text-primary)]'
+                            : 'text-[color:var(--ui-text-tertiary)] opacity-60',
+                        )}
+                      >
+                        <Building2 className="h-3.5 w-3.5 shrink-0" />
+                        <span className="max-w-[11rem] truncate">{label}</span>
+                      </button>
+                    );
+                  })}
+                </nav>
+                {canManageRooms ? (
+                  <button
+                    type="button"
+                    onClick={() => setIsPropertyLayerOpen(true)}
+                    className={cn(
+                      'liquid-glass-control touch-target-44 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all active:scale-95',
+                      isRoomsHeaderCompact ? 'h-8 w-8' : 'h-9 w-9',
+                    )}
+                    aria-label={rt('manageProperties')}
+                    title={rt('manageProperties')}
+                  >
+                    <Pencil className="h-3.5 w-3.5" />
+                  </button>
+                ) : null}
+              </div>
+            ) : null}
             <div className="flex min-w-0 items-baseline gap-3">
               <div className="flex min-w-0 flex-1 items-baseline">
                 <h1
@@ -6926,6 +7241,7 @@ export function RoomsDashboard({
       </div>
       {renderSectionEditOverlay()}
       {renderMediaBottomBar()}
+      {renderPropertySheet()}
       {isFloorLayerOpen ? (
         <div className="fixed inset-0 z-[240] flex flex-col items-center justify-center bg-black/20 p-6 backdrop-blur-md">
           <button
@@ -6976,9 +7292,17 @@ export function RoomsDashboard({
                     </span>
                     <p className="text-[11px] uppercase tracking-[0.22em]">{rt('view')}</p>
                   </div>
-                  <h3 className="mt-3 text-2xl font-semibold tracking-normal text-white">{rt('allFloors')}</h3>
+                  <h3 className="mt-3 text-2xl font-semibold tracking-normal text-white">
+                    {hasMultipleProperties
+                      ? rt('allFloorsInProperty', { property: propertyLabel(selectedProperty) })
+                      : rt('allFloors')}
+                  </h3>
                   <p className="mt-3 text-sm leading-relaxed text-white/42">
-                    {rt('allFloorsDescription')}
+                    {hasMultipleProperties
+                      ? rt('allFloorsPropertyDescription', {
+                          property: propertyLabel(selectedProperty),
+                        })
+                      : rt('allFloorsDescription')}
                   </p>
                 </div>
                 <div>
@@ -6987,7 +7311,7 @@ export function RoomsDashboard({
                 </div>
               </div>
 
-              {effectiveHaFloors.map((floor) => renderFloorCard(floor))}
+              {propertyFloors.map((floor) => renderFloorCard(floor))}
 
               {canManageRooms ? <div className={FLOOR_ADD_CARD_CLASS}>
                 {isAddingFloor ? (
@@ -7139,9 +7463,26 @@ export function RoomsDashboard({
               <X size={16} />
             </button>
 
-            <div className="shrink-0">
-              <p className="text-[11px] uppercase tracking-[0.2em] text-white/58">{rt('manageRooms')}</p>
-              <h2 className="mt-2 text-2xl font-semibold text-white">{rt('roomCards')}</h2>
+            <div className="flex shrink-0 items-start justify-between gap-3 pr-10">
+              <div className="min-w-0">
+                <p className="text-[11px] uppercase tracking-[0.2em] text-white/58">{rt('manageRooms')}</p>
+                <h2 className="mt-2 text-2xl font-semibold text-white">{rt('roomCards')}</h2>
+              </div>
+              {/*
+                The header switch only appears for a home that already has more
+                than one property. This is the way in for a home whose floor
+                names give the derivation nothing to work with, so a wrong
+                grouping stays correctable without a new control on the page.
+              */}
+              {effectiveHaFloors.length > 0 ? (
+                <button
+                  type="button"
+                  onClick={() => setIsPropertyLayerOpen(true)}
+                  className={cn(ROOM_MODAL_SECONDARY_BUTTON_CLASS, 'shrink-0')}
+                >
+                  {rt('manageProperties')}
+                </button>
+              ) : null}
             </div>
 
             <div className="mt-4 max-h-[45dvh] shrink-0 overflow-y-auto overscroll-contain rounded-[1.5rem] border border-white/[0.06] bg-white/[0.025] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_48px_rgba(0,0,0,0.16)] backdrop-blur-2xl glass-scrollbar md:max-h-[min(42dvh,28rem)]">

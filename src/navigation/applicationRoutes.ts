@@ -22,6 +22,7 @@ export const APPLICATION_ROUTE_IDS = [
   'automation',
   'security',
   'consumi',
+  'media',
 ] as const;
 
 export type ApplicationRouteId = (typeof APPLICATION_ROUTE_IDS)[number];
@@ -49,6 +50,7 @@ export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] =
   { id: 'automation', label: 'Automations', path: '/automations', icon: 'automation' },
   { id: 'security', label: 'Security', path: '/security', icon: 'security' },
   { id: 'consumi', label: 'Consumption', path: '/consumi', icon: 'chart' },
+  { id: 'media', label: 'Media', path: '/media', icon: 'media' },
 ] as const;
 
 const ROUTE_BY_ID = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.id, route] as const));

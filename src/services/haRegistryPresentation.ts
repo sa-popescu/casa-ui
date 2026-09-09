@@ -26,6 +26,14 @@ export type HaDeviceRegistryEntry = {
   hwVersion?: string;
   areaId?: string;
   configurationUrl?: string;
+  /**
+   * Hardware identity tuples as Home Assistant stores them, `[type, value]`,
+   * for example `['mac', 'ac:9b:0a:…']`. Two device entries that share one are
+   * the same physical box reached through different integrations, which is the
+   * only proof the Media page accepts for folding several players into one
+   * card.
+   */
+  connections?: Array<[string, string]>;
 };
 
 function toTrimmedString(value: unknown) {
@@ -131,6 +139,17 @@ export function parseHaEntityRegistry(payload: unknown): HaEntityRegistryEntry[]
   });
 }
 
+function parseDeviceConnections(value: unknown): Array<[string, string]> | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const connections = value.flatMap((entry) => {
+    if (!Array.isArray(entry) || entry.length < 2) return [];
+    const type = toTrimmedString(entry[0]);
+    const address = toTrimmedString(entry[1]);
+    return type && address ? [[type, address] as [string, string]] : [];
+  });
+  return connections.length > 0 ? connections : undefined;
+}
+
 export function parseHaDeviceRegistry(payload: unknown): HaDeviceRegistryEntry[] {
   if (!Array.isArray(payload)) return [];
   return payload.flatMap((entry) => {
@@ -147,6 +166,7 @@ export function parseHaDeviceRegistry(payload: unknown): HaDeviceRegistryEntry[]
       hwVersion: toTrimmedString(entry.hw_version),
       areaId: toTrimmedString(entry.area_id),
       configurationUrl: toTrimmedString(entry.configuration_url),
+      connections: parseDeviceConnections(entry.connections),
     }];
   });
 }

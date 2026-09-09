@@ -1,0 +1,250 @@
+import { describe, expect, it } from 'vitest';
+import {
+  MEDIA_FEATURE_GROUPING,
+  MEDIA_FEATURE_NEXT_TRACK,
+  MEDIA_FEATURE_PAUSE,
+  MEDIA_FEATURE_PLAY,
+  MEDIA_FEATURE_SELECT_SOURCE,
+  MEDIA_FEATURE_VOLUME_SET,
+} from '../../components/widgets/mediaCardModel';
+import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
+import type { MockEntityStateMap } from '../../types/ha';
+import {
+  buildMediaSurfaceModel,
+  resolveMediaDeduplicationKeys,
+  resolveTransferTargets,
+} from './mediaSurfaceModel';
+
+/**
+ * This home reaches one Sony Bravia through `braviatv` and through
+ * `androidtv_remote`, which Home Assistant files as two devices sharing one
+ * MAC address, and a second Bravia through `cast` alone. Getting the fold
+ * wrong is invisible on screen: either one television appears three times, or
+ * two different televisions collapse into a card that controls only one.
+ */
+
+const entity = (
+  entityId: string,
+  deviceId: string | undefined,
+  platform: string,
+  areaId?: string,
+): HaEntityRegistryEntry => ({ entityId, deviceId, platform, areaId });
+
+const device = (
+  id: string,
+  name: string,
+  connections?: Array<[string, string]>,
+  areaId?: string,
+): HaDeviceRegistryEntry => ({ id, name, connections, areaId });
+
+describe('media deduplication', () => {
+  it('folds entities that carry the same device id', () => {
+    const decisions = resolveMediaDeduplicationKeys(
+      ['media_player.bravia', 'media_player.bravia_remote'],
+      [
+        entity('media_player.bravia', 'device-bravia', 'braviatv'),
+        entity('media_player.bravia_remote', 'device-bravia', 'androidtv_remote'),
+      ],
+      [device('device-bravia', 'Bravia')],
+    );
+
+    expect(new Set(decisions.map((decision) => decision.key)).size).toBe(1);
+    expect(decisions.every((decision) => decision.evidence === 'device')).toBe(true);
+  });
+
+  it('folds separate devices that share a hardware connection tuple', () => {
+    const decisions = resolveMediaDeduplicationKeys(
+      ['media_player.bravia', 'media_player.bravia_android'],
+      [
+        entity('media_player.bravia', 'device-a', 'braviatv'),
+        entity('media_player.bravia_android', 'device-b', 'androidtv_remote'),
+      ],
+      [
+        device('device-a', 'Bravia', [['mac', 'AC:9B:0A:11:22:33']]),
+        device('device-b', 'Bravia Android', [['mac', 'ac:9b:0a:11:22:33']]),
+      ],
+    );
+
+    expect(new Set(decisions.map((decision) => decision.key)).size).toBe(1);
+    expect(decisions.some((decision) => decision.evidence === 'connection')).toBe(true);
+  });
+
+  it('keeps separate cards when only the name and the area match', () => {
+    const decisions = resolveMediaDeduplicationKeys(
+      ['media_player.living_tv', 'media_player.living_tv_2'],
+      [
+        entity('media_player.living_tv', 'device-a', 'cast', 'sufragerie'),
+        entity('media_player.living_tv_2', 'device-b', 'dlna_dmr', 'sufragerie'),
+      ],
+      [
+        device('device-a', 'Living Room TV', undefined, 'sufragerie'),
+        device('device-b', 'Living Room TV', undefined, 'sufragerie'),
+      ],
+    );
+
+    expect(new Set(decisions.map((decision) => decision.key)).size).toBe(2);
+  });
+
+  it('gives an entity with no device its own card', () => {
+    const [decision] = resolveMediaDeduplicationKeys(
+      ['media_player.spotify'],
+      [entity('media_player.spotify', undefined, 'spotify')],
+      [],
+    );
+
+    expect(decision.key).toBe('entity:media_player.spotify');
+    expect(decision.evidence).toBe('unlinked');
+  });
+
+  it('ignores connection values too short to be a real hardware address', () => {
+    const decisions = resolveMediaDeduplicationKeys(
+      ['media_player.a', 'media_player.b'],
+      [entity('media_player.a', 'device-a', 'cast'), entity('media_player.b', 'device-b', 'cast')],
+      [device('device-a', 'A', [['ip', '0']]), device('device-b', 'B', [['ip', '0']])],
+    );
+
+    expect(new Set(decisions.map((decision) => decision.key)).size).toBe(2);
+  });
+
+  it('resolves the same identity whatever order the registry arrives in', () => {
+    const devices = [
+      device('device-c', 'C', [['mac', 'aa:bb:cc:dd:ee:ff']]),
+      device('device-a', 'A', [['mac', 'aa:bb:cc:dd:ee:ff']]),
+      device('device-b', 'B', [['mac', 'aa:bb:cc:dd:ee:ff']]),
+    ];
+    const entities = [
+      entity('media_player.a', 'device-a', 'cast'),
+      entity('media_player.b', 'device-b', 'braviatv'),
+      entity('media_player.c', 'device-c', 'androidtv_remote'),
+    ];
+    const ids = ['media_player.a', 'media_player.b', 'media_player.c'];
+
+    const forward = resolveMediaDeduplicationKeys(ids, entities, devices);
+    const reversed = resolveMediaDeduplicationKeys(ids, [...entities].reverse(), [...devices].reverse());
+
+    expect(forward).toEqual(reversed);
+    expect(new Set(forward.map((decision) => decision.key)).size).toBe(1);
+  });
+});
+
+describe('media surface model', () => {
+  const states: MockEntityStateMap = {
+    'media_player.bravia': {
+      state: 'playing',
+      supportedFeatures: MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE | MEDIA_FEATURE_SELECT_SOURCE,
+      rawAttributes: { source_list: ['HDMI 1', 'Netflix'], source: 'HDMI 1' },
+      mediaTitle: 'Dune',
+    },
+    'media_player.bravia_remote': {
+      state: 'on',
+      supportedFeatures: MEDIA_FEATURE_NEXT_TRACK | MEDIA_FEATURE_VOLUME_SET,
+      volumeLevel: 24,
+    },
+    'media_player.kitchen_speaker': {
+      state: 'idle',
+      supportedFeatures: MEDIA_FEATURE_PLAY | MEDIA_FEATURE_GROUPING,
+      rawAttributes: {},
+    },
+    'media_player.spotify': {
+      state: 'off',
+      rawAttributes: {},
+    },
+  };
+
+  const entityRegistry = [
+    entity('media_player.bravia', 'device-bravia', 'braviatv', 'sufragerie'),
+    entity('media_player.bravia_remote', 'device-bravia', 'androidtv_remote'),
+    entity('media_player.kitchen_speaker', 'device-speaker', 'cast', 'bucatarie'),
+    entity('media_player.spotify', undefined, 'spotify'),
+  ];
+
+  const deviceRegistry = [
+    device('device-bravia', 'Bravia KD-55', undefined, 'sufragerie'),
+    device('device-speaker', 'Kitchen speaker', undefined, 'bucatarie'),
+  ];
+
+  const areas = [
+    { area_id: 'sufragerie', name: 'Sufragerie' },
+    { area_id: 'bucatarie', name: 'Bucătărie' },
+  ];
+
+  const model = buildMediaSurfaceModel({ states, entityRegistry, deviceRegistry, areas });
+
+  it('counts every player but draws one card per physical device', () => {
+    expect(model.playerCount).toBe(4);
+    expect(model.cardCount).toBe(3);
+  });
+
+  it('leads with what is playing and leaves idle players out of the headline', () => {
+    expect(model.groups[0].primary.entityId).toBe('media_player.bravia');
+    expect(model.activeGroups.map((group) => group.id)).toEqual([model.groups[0].id]);
+  });
+
+  it('merges the capabilities of a folded card and routes each command to the entity that has it', () => {
+    const television = model.groups[0];
+
+    expect(television.entityIds).toEqual(['media_player.bravia', 'media_player.bravia_remote']);
+    expect(television.capabilities.canSelectSource).toBe(true);
+    expect(television.capabilities.canNextTrack).toBe(true);
+    expect(television.capabilities.canSetVolume).toBe(true);
+
+    expect(television.targets.playback).toBe('media_player.bravia');
+    expect(television.targets.source).toBe('media_player.bravia');
+    expect(television.targets.next).toBe('media_player.bravia_remote');
+    expect(television.targets.volume).toBe('media_player.bravia_remote');
+  });
+
+  it('names a folded card after the device rather than after one of its entities', () => {
+    expect(model.groups[0].name).toBe('Bravia KD-55');
+    expect(model.groups[0].mergeEvidence).toBe('device');
+    expect(model.groups[0].integrations).toEqual(['androidtv_remote', 'braviatv']);
+  });
+
+  it('offers grouping only where the feature bit was declared', () => {
+    const television = model.groups.find((group) => group.name === 'Bravia KD-55');
+    const speaker = model.groups.find((group) => group.name === 'Kitchen speaker');
+    const spotify = model.groups.find((group) => group.id === 'entity:media_player.spotify');
+
+    expect(speaker?.targets.grouping).toBe('media_player.kitchen_speaker');
+    expect(television?.targets.grouping).toBeUndefined();
+    // Spotify publishes no feature mask at all. The card model infers most
+    // controls in that case, but grouping must never be inferred.
+    expect(spotify?.capabilities.canGroup).toBe(true);
+    expect(spotify?.targets.grouping).toBeUndefined();
+  });
+
+  it('only offers a transfer to players that can actually receive one', () => {
+    const television = model.groups.find((group) => group.name === 'Bravia KD-55');
+    expect(resolveTransferTargets(model, television?.id ?? '')).toEqual([
+      {
+        groupId: 'device:device-speaker',
+        entityId: 'media_player.kitchen_speaker',
+        name: 'Kitchen speaker',
+        areaName: 'Bucătărie',
+      },
+    ]);
+  });
+
+  it('groups by area, with the players that have none last', () => {
+    expect(model.areaSections.map((section) => section.areaName)).toEqual([
+      'Bucătărie',
+      'Sufragerie',
+      null,
+    ]);
+    expect(model.areaSections.at(-1)?.groups.map((group) => group.id)).toEqual([
+      'entity:media_player.spotify',
+    ]);
+  });
+
+  it('inherits the area from the entity that has one when its twin does not', () => {
+    expect(model.groups[0].areaId).toBe('sufragerie');
+    expect(model.groups[0].areaName).toBe('Sufragerie');
+  });
+
+  it('reports an empty home rather than inventing a player', () => {
+    const empty = buildMediaSurfaceModel({ states: { 'light.hall': { state: 'on' } } });
+    expect(empty.hasAnyPlayer).toBe(false);
+    expect(empty.groups).toEqual([]);
+    expect(empty.areaSections).toEqual([]);
+  });
+});

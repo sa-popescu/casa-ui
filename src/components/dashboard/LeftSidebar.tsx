@@ -13,9 +13,10 @@ import { DashboardNotificationsPanel } from './DashboardNotificationsPanel';
 import {
   getDashboardNavigationIcon,
   isDashboardNavigationEntryActive,
-  PRIMARY_DASHBOARD_ROUTE_IDS,
+  resolveAvailableNavigationRouteIds,
   resolveDashboardNavigationEntries,
   TOOL_DASHBOARD_ROUTE_IDS,
+  type HomeNavigationCapabilities,
 } from './dashboardNavigation';
 
 type LeftSidebarProps = {
@@ -35,11 +36,15 @@ type LeftSidebarProps = {
   onOpenSettings: () => void;
   onPrefetchRoute?: (path: string) => void;
   onPrefetchEditMode?: () => void;
+  /**
+   * What this home actually has. The sidebar carries everything the bottom bar
+   * could not fit, so it lists every available destination without a cap.
+   */
+  navigationCapabilities?: HomeNavigationCapabilities;
 };
 
 const COMPACT_SIDEBAR_MAX_WIDTH_PX = 1535;
 const COMPACT_SIDEBAR_MAX_HEIGHT_PX = 760;
-const SIDEBAR_ROUTE_IDS = [...PRIMARY_DASHBOARD_ROUTE_IDS, ...TOOL_DASHBOARD_ROUTE_IDS] as const;
 
 export function LeftSidebar({
   isEditMode,
@@ -57,6 +62,7 @@ export function LeftSidebar({
   onOpenSettings,
   onPrefetchRoute,
   onPrefetchEditMode,
+  navigationCapabilities,
 }: LeftSidebarProps) {
   const { t } = useI18n();
   const [isNotificationsOpen, setIsNotificationsOpen] = React.useState(false);
@@ -77,7 +83,11 @@ export function LeftSidebar({
   }, []);
 
   const badgeValue = unreadCount > 99 ? '99+' : `${unreadCount}`;
-  const navigationQuickPaths = resolveDashboardNavigationEntries(quickPaths, SIDEBAR_ROUTE_IDS, t);
+  const sidebarRouteIds = [
+    ...resolveAvailableNavigationRouteIds(navigationCapabilities),
+    ...TOOL_DASHBOARD_ROUTE_IDS,
+  ];
+  const navigationQuickPaths = resolveDashboardNavigationEntries(quickPaths, sidebarRouteIds, t);
   const isPathEntryActive = (entry: SidebarQuickPath) =>
     isDashboardNavigationEntryActive({ entry, isEditMode, selectedPathId, activeRoute });
   const sidebarWidthClass = isCompactSidebar ? 'w-14 sm:w-[3.75rem] lg:w-[4.25rem]' : 'w-14 sm:w-16 lg:w-20';
