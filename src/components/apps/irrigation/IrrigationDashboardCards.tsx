@@ -11,6 +11,7 @@ import {
   Play,
   Plus,
   Settings2,
+  Sprout,
   Square,
   Thermometer,
 } from 'lucide-react';
@@ -35,12 +36,17 @@ const IRRIGATION_HERO_IMAGE = new URL(
   import.meta.url,
 ).href;
 
+/** Placeholder for a metric no configured entity has reported. */
+const NO_READING = '—';
+
 type IrrigationHeroProps = {
   masterTitle: string;
   masterIsRunning: boolean;
   masterIsStopped: boolean;
-  temperature: number;
-  humidity: number;
+  /** Null until an outdoor temperature sensor is configured and reporting. */
+  temperature: number | null;
+  /** Null until an outdoor humidity sensor is configured and reporting. */
+  humidity: number | null;
   rainProbability?: number;
   rainStatusLabel: string;
   rainSummaryTitle: string;
@@ -109,16 +115,16 @@ export function IrrigationHero({
             <p className="mt-2 line-clamp-1 text-xs text-white/72 sm:text-sm">{rainSummaryTitle}</p>
           </div>
           <div className="shrink-0 text-right">
-            <p className="text-[2.55rem] font-light leading-none tracking-[-0.06em] sm:text-5xl">{`${temperature.toFixed(0)}°`}</p>
+            <p className="text-[2.55rem] font-light leading-none tracking-[-0.06em] sm:text-5xl">{temperature === null ? NO_READING : `${temperature.toFixed(0)}°`}</p>
             <p className="mt-1 text-[11px] font-medium text-white/75">{rainStatusLabel}</p>
           </div>
         </div>
 
         <div className="mt-auto hidden pt-5 md:block">
           <div className="grid grid-cols-3 gap-2">
-            <HeroMetric icon={Thermometer} label={t('irrigation.metric.temperature')} value={`${temperature.toFixed(1)}°C`} />
-            <HeroMetric icon={Droplets} label={t('irrigation.metric.humidity')} value={`${humidity}%`} />
-            <HeroMetric icon={CloudRain} label={t('irrigation.metric.rain')} value={rainProbability === undefined ? 'N/D' : `${rainProbability}%`} />
+            <HeroMetric icon={Thermometer} label={t('irrigation.metric.temperature')} value={temperature === null ? NO_READING : `${temperature.toFixed(1)}°C`} />
+            <HeroMetric icon={Droplets} label={t('irrigation.metric.humidity')} value={humidity === null ? NO_READING : `${humidity}%`} />
+            <HeroMetric icon={CloudRain} label={t('irrigation.metric.rain')} value={rainProbability === undefined ? NO_READING : `${rainProbability}%`} />
           </div>
 
           <div className="mt-4 flex flex-wrap items-center gap-2 rounded-[1.5rem] border border-white/18 bg-black/28 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:p-4">
@@ -245,9 +251,9 @@ export function IrrigationMobileOverview({
       </section>
 
       <div className="grid grid-cols-3 gap-2">
-        <SheetMetric icon={Thermometer} label={t('irrigation.metric.temperature')} value={`${temperature.toFixed(1)}°C`} />
-        <SheetMetric icon={Droplets} label={t('irrigation.metric.humidity')} value={`${humidity}%`} />
-        <SheetMetric icon={CloudRain} label={t('irrigation.metric.rain')} value={rainProbability === undefined ? 'N/D' : `${rainProbability}%`} />
+        <SheetMetric icon={Thermometer} label={t('irrigation.metric.temperature')} value={temperature === null ? NO_READING : `${temperature.toFixed(1)}°C`} />
+        <SheetMetric icon={Droplets} label={t('irrigation.metric.humidity')} value={humidity === null ? NO_READING : `${humidity}%`} />
+        <SheetMetric icon={CloudRain} label={t('irrigation.metric.rain')} value={rainProbability === undefined ? NO_READING : `${rainProbability}%`} />
       </div>
     </div>
   );
@@ -274,27 +280,65 @@ function HeroMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: str
 }
 
 type MoistureCardProps = {
-  value: number;
+  /** Null until a soil moisture sensor is configured and reporting. */
+  value: number | null;
   description: string;
 };
 
 export function IrrigationMoistureCard({ value, description }: MoistureCardProps) {
   const { t } = useI18n();
-  const tone = value < 35 ? '#f59e0b' : value > 70 ? '#22c55e' : '#84cc16';
+  const tone = value === null ? 'var(--ui-fill-secondary)' : value < 35 ? '#f59e0b' : value > 70 ? '#22c55e' : '#84cc16';
   return (
     <div className="flex h-full items-center gap-4 rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
       <div
         className="relative flex h-[5.25rem] w-[5.25rem] shrink-0 items-center justify-center rounded-full"
-        style={{ background: `conic-gradient(${tone} ${value * 3.6}deg, var(--ui-fill-secondary) 0deg)` }}
+        style={{ background: `conic-gradient(${tone} ${(value ?? 0) * 3.6}deg, var(--ui-fill-secondary) 0deg)` }}
       >
         <span className="absolute inset-[7px] rounded-full bg-[color:var(--ui-surface-primary)]" />
-        <span className="relative text-lg font-semibold tracking-[-0.04em]">{value}%</span>
+        <span className="relative text-lg font-semibold tracking-[-0.04em]">{value === null ? NO_READING : `${value}%`}</span>
       </div>
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.soil.health')}</p>
-        <h2 className="mt-1 text-xl font-semibold tracking-[-0.03em]">{t('irrigation.soil.optimal')}</h2>
+        <h2 className="mt-1 text-xl font-semibold tracking-[-0.03em]">{value === null ? t('irrigation.soil.noSensor') : t('irrigation.soil.optimal')}</h2>
         <p className="mt-1 line-clamp-2 text-xs leading-4 text-[color:var(--ui-text-secondary)]">{description}</p>
       </div>
+    </div>
+  );
+}
+
+type ZonesEmptyStateProps = {
+  /** Omitted when the viewer cannot change the shared configuration. */
+  onAddZone?: () => void;
+};
+
+/**
+ * First run, and the state a home lands in after removing its last zone. It
+ * says what a zone is made of — one valve or switch entity — and opens the
+ * zone editor, instead of describing a garden nobody has connected yet.
+ */
+export function IrrigationZonesEmptyState({ onAddZone }: ZonesEmptyStateProps) {
+  const { t } = useI18n();
+  return (
+    <div
+      data-testid="irrigation-zones-empty"
+      className="flex min-h-[12.25rem] flex-col items-center justify-center rounded-[1.45rem] border border-dashed border-[color:var(--ui-border)] px-6 py-8 text-center"
+    >
+      <span className="liquid-glass-control flex h-12 w-12 items-center justify-center rounded-full">
+        <Sprout className="h-5 w-5 text-[color:var(--ui-text-secondary)]" />
+      </span>
+      <h3 className="mt-4 text-base font-semibold text-[color:var(--ui-text-primary)]">{t('irrigation.zones.emptyTitle')}</h3>
+      <p className="mt-1 max-w-sm text-xs leading-5 text-[color:var(--ui-text-secondary)]">{t('irrigation.zones.emptyDescription')}</p>
+      {onAddZone ? (
+        <button
+          type="button"
+          onClick={onAddZone}
+          className="liquid-glass-control mt-4 inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold"
+        >
+          <Plus className="h-4 w-4" /> {t('irrigation.zones.emptyAction')}
+        </button>
+      ) : (
+        <p className="mt-3 text-[10px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.zones.emptyPermission')}</p>
+      )}
     </div>
   );
 }
@@ -418,6 +462,11 @@ export function IrrigationZonesSnapshotCard({ zones, nextCycleLabel, onOpen }: Z
         <span className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-[10px] font-semibold text-[color:var(--ui-text-secondary)]">{zones.length}</span>
       </div>
 
+      {zones.length === 0 ? (
+        <div className="mt-4 flex min-h-[4rem] flex-1 items-center rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
+          {t('irrigation.zones.emptyTitle')}
+        </div>
+      ) : (
       <div className="mt-4 grid grid-cols-3 gap-2 xl:grid-cols-5">
         {visibleZones.map((zone, index) => {
           const Icon = zone.icon;
@@ -435,6 +484,7 @@ export function IrrigationZonesSnapshotCard({ zones, nextCycleLabel, onOpen }: Z
           );
         })}
       </div>
+      )}
 
       <div className="mt-auto flex items-end justify-between gap-3 pt-3">
         <div className="min-w-0">

@@ -15,6 +15,7 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
+import { IrrigationZonesEmptyState } from './IrrigationDashboardCards';
 import GlassCombobox from '../../ui/GlassCombobox';
 import GlassModal from '../../ui/GlassModal';
 import GlassToggle from '../../ui/GlassToggle';
@@ -124,6 +125,12 @@ export function IrrigationZonesManagementPage({
         </button>
       </section>
 
+      {config.zones.length === 0 ? (
+        <div className="mt-4">
+          <IrrigationZonesEmptyState onAddZone={canConfigure ? onAddZone : undefined} />
+        </div>
+      ) : null}
+
       <section className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         {config.zones.map((zone, index) => (
           <article key={zone.id} className="rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5">
@@ -132,7 +139,7 @@ export function IrrigationZonesManagementPage({
               <div className="flex items-center gap-1">
                 <button type="button" onClick={() => onMoveZone(zone.id, -1)} disabled={!canConfigure || index === 0} className="flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-tertiary)] disabled:opacity-25" aria-label={t('irrigation.zones.moveUp', { name: zone.name })}><ArrowUp className="h-3.5 w-3.5" /></button>
                 <button type="button" onClick={() => onMoveZone(zone.id, 1)} disabled={!canConfigure || index === config.zones.length - 1} className="flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-tertiary)] disabled:opacity-25" aria-label={t('irrigation.zones.moveDown', { name: zone.name })}><ArrowDown className="h-3.5 w-3.5" /></button>
-                <button type="button" onClick={() => setPendingRemovalId(zone.id)} disabled={!canConfigure || config.zones.length <= 1} className="flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ui-text-tertiary)] hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-25" aria-label={t('irrigation.zones.remove', { name: zone.name })}><Trash2 className="h-3.5 w-3.5" /></button>
+                <button type="button" onClick={() => setPendingRemovalId(zone.id)} disabled={!canConfigure} className="flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ui-text-tertiary)] hover:bg-rose-500/10 hover:text-rose-500 disabled:opacity-25" aria-label={t('irrigation.zones.remove', { name: zone.name })}><Trash2 className="h-3.5 w-3.5" /></button>
               </div>
             </div>
 

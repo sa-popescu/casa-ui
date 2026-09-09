@@ -11,6 +11,7 @@ import {
   IrrigationMoistureCard,
   IrrigationScheduleSnapshotCard,
   IrrigationZoneCard,
+  IrrigationZonesEmptyState,
   IrrigationZonesSnapshotCard,
 } from '../components/apps/irrigation/IrrigationDashboardCards';
 import IrrigationConfigurationPage from '../components/apps/irrigation/IrrigationConfigurationPage';
@@ -67,11 +68,11 @@ const buildPortalBackdropStyle = (svg, tint) => ({
   backgroundSize: 'cover',
 });
 
+// Title and description are not stored here: LauncherView resolves both from
+// the `apps.portal.*` translation keys before the card is rendered.
 const SYSTEM_PORTALS = [
   {
     id: 'smart-irrigation',
-    title: 'Irrigazione Smart',
-    description: 'Valve control, cycle scheduling and weather forecasts.',
     route: '/appgallery/irrigation',
     icon: Sprout,
     iconWrapClass: 'bg-emerald-400/20 text-emerald-200',
@@ -136,93 +137,36 @@ const IRRIGATION_ZONE_ICON_COMPONENTS = {
 const IRRIGATION_ZONE_STATUS_VALUES = new Set(['active', 'idle', 'scheduled', 'alert']);
 const DEFAULT_NEW_ZONE_ICON_KEY = 'sprout';
 
-const DEFAULT_IRRIGATION_ZONES = [
-  {
-    id: 'north-lawn',
-    name: 'Prato Nord',
-    detail: 'In corso (5m / 15m)',
-    progress: 33,
-    status: 'active',
-    enabled: true,
-    iconKey: 'tree-pine',
-    entityId: 'switch.irrigation_north_lawn',
-    manualDurationMin: 15,
-    days: ['mon', 'wed', 'fri'],
-    startTimes: ['05:30'],
-    baseDuration: 15,
-  },
-  {
-    id: 'entry-flowerbeds',
-    name: 'Aiuole Ingresso',
-    detail: 'Ultima attivazione: 2 ore fa',
-    status: 'idle',
-    enabled: false,
-    iconKey: 'flower-2',
-    entityId: 'switch.irrigation_entry_beds',
-    manualDurationMin: 10,
-    days: ['tue', 'thu', 'sat'],
-    startTimes: ['06:00'],
-    baseDuration: 10,
-  },
-  {
-    id: 'smart-garden',
-    name: 'Orto Smart',
-    detail: '',
-    status: 'scheduled',
-    enabled: false,
-    iconKey: 'sprout',
-    entityId: 'switch.irrigation_smart_garden',
-    manualDurationMin: 12,
-    days: ['mon', 'thu', 'sun'],
-    startTimes: ['05:45'],
-    baseDuration: 12,
-  },
-  {
-    id: 'perimeter-hedge',
-    name: 'Siepe Perimetrale',
-    detail: 'Anomalia pressione rilevata',
-    status: 'alert',
-    enabled: false,
-    iconKey: 'trees',
-    entityId: 'switch.irrigation_perimeter_hedge',
-    manualDurationMin: 8,
-    days: ['tue', 'fri'],
-    startTimes: ['06:15'],
-    baseDuration: 8,
-  },
-];
+// A zone exists only once someone has created it and pointed it at a valve or
+// a switch. The app ships none: the installation decides how many there are.
+const DEFAULT_IRRIGATION_ZONES = [];
 
 // No water-usage history is wired to the snapshot sparkline yet; the card
 // renders its empty state until real Home Assistant history is passed in.
 const NO_WATER_USAGE_BARS = [];
 const IRRIGATION_CONSUMPTION_CACHE_TTL_MS = 5 * 60 * 1000;
 const IRRIGATION_WEEKDAY_TOKENS = ['mon', 'tue', 'wed', 'thu', 'fri', 'sat', 'sun'];
-const IRRIGATION_WEEKDAY_LABELS = {
-  mon: 'L',
-  tue: 'M',
-  wed: 'M',
-  thu: 'G',
-  fri: 'V',
-  sat: 'S',
-  sun: 'D',
-};
 const IRRIGATION_JS_DAY_TO_TOKEN = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 'sat'];
-const DEFAULT_ZONE_DAYS = ['mon', 'wed', 'fri'];
-const DEFAULT_ZONE_START_TIMES = ['05:30'];
+// Only the manual-run length has a starting value, because it is a control the
+// user nudges rather than a claim about the garden. Days and start times stay
+// empty until someone picks them.
 const DEFAULT_ZONE_BASE_DURATION = 10;
 
+// Every entity id starts empty. The previous defaults named entities that only
+// existed in the upstream demo home, which made the interface talk about a rain
+// sensor and a water meter nobody had connected.
 const DEFAULT_IRRIGATION_CONFIG = {
-  rainSensorEnabled: true,
+  rainSensorEnabled: false,
   blockOnRainSensorUnavailable: true,
   maximumManualDurationMin: 30,
-  rainSensorEntityId: 'binary_sensor.rain_sensor',
+  rainSensorEntityId: '',
   weatherEntityId: '',
-  humidityEntityId: 'sensor.outdoor_humidity',
-  outdoorTempEntityId: 'sensor.outdoor_temperature',
-  soilMoistureEntityId: 'sensor.soil_moisture',
-  waterUsageEntityId: 'sensor.irrigation_water_usage_l',
-  waterAverageEntityId: 'sensor.irrigation_water_average_l',
-  zones: DEFAULT_IRRIGATION_ZONES.map((zone) => ({ ...zone })),
+  humidityEntityId: '',
+  outdoorTempEntityId: '',
+  soilMoistureEntityId: '',
+  waterUsageEntityId: '',
+  waterAverageEntityId: '',
+  zones: [...DEFAULT_IRRIGATION_ZONES],
 };
 
 async function readHaErrorResponse(response) {
@@ -316,19 +260,14 @@ function buildUniqueZoneId(existingZones, candidateId) {
   return `${baseId}-${suffix}`;
 }
 
-function cloneZoneList(zones) {
-  return zones.map((zone) => ({ ...zone }));
-}
-
-function cloneDefaultIrrigationZones() {
-  return cloneZoneList(DEFAULT_IRRIGATION_ZONES);
-}
-
-function normalizeIrrigationZone(rawZone, index, fallbackZone = DEFAULT_IRRIGATION_ZONES[index]) {
+// A zone with nothing stored for a field reports nothing for it: no progress,
+// no running status, no schedule and no sentence about a past run. Those fill
+// in from Home Assistant, or from what the user configures.
+function normalizeIrrigationZone(rawZone, index) {
   const source = rawZone && typeof rawZone === 'object' ? rawZone : {};
-  const fallback = fallbackZone ?? {
+  const fallback = {
     id: `zona-${index + 1}`,
-    name: `Zone ${index + 1}`,
+    name: '',
     detail: '',
     progress: 0,
     status: 'idle',
@@ -337,8 +276,8 @@ function normalizeIrrigationZone(rawZone, index, fallbackZone = DEFAULT_IRRIGATI
     entityId: '',
     soilMoistureEntityId: '',
     manualDurationMin: 10,
-    days: [...DEFAULT_ZONE_DAYS],
-    startTimes: [...DEFAULT_ZONE_START_TIMES],
+    days: [],
+    startTimes: [],
     baseDuration: DEFAULT_ZONE_BASE_DURATION,
   };
 
@@ -374,10 +313,10 @@ function normalizeIrrigationZone(rawZone, index, fallbackZone = DEFAULT_IRRIGATI
       1,
       IRRIGATION_ABSOLUTE_MAX_DURATION_MIN,
     ),
-    days: normalizeWeekdays(source.days ?? source.selectedDays, fallback.days ?? DEFAULT_ZONE_DAYS),
+    days: normalizeWeekdays(source.days ?? source.selectedDays, fallback.days),
     startTimes: normalizeStartTimes(
       source.startTimes ?? source.start_times ?? source.scheduleTimes,
-      fallback.startTimes ?? DEFAULT_ZONE_START_TIMES,
+      fallback.startTimes,
     ),
     baseDuration: clamp(
       Math.round(baseDurationSource ?? fallback.baseDuration ?? fallback.manualDurationMin ?? DEFAULT_ZONE_BASE_DURATION),
@@ -390,7 +329,7 @@ function normalizeIrrigationZone(rawZone, index, fallbackZone = DEFAULT_IRRIGATI
 function cloneDefaultIrrigationConfig() {
   return {
     ...DEFAULT_IRRIGATION_CONFIG,
-    zones: cloneDefaultIrrigationZones(),
+    zones: [...DEFAULT_IRRIGATION_ZONES],
   };
 }
 
@@ -398,16 +337,13 @@ function normalizeIrrigationConfig(raw) {
   const source = raw && typeof raw === 'object' ? raw : {};
   const legacyZoneSource = Array.isArray(source.zoneEntityIds) ? source.zoneEntityIds : [];
   const zonesSource = Array.isArray(source.zones) ? source.zones : [];
-  const migratedLegacyZones = legacyZoneSource.length
-    ? DEFAULT_IRRIGATION_ZONES.map((zone, index) => ({
-        ...zone,
-        entityId: normalizeEntityId(legacyZoneSource[index] ?? zone.entityId),
-      }))
-    : [];
+  // A configuration saved before zones became objects carries a flat list of
+  // entity ids. Each one becomes a zone that holds the entity and nothing else.
+  const migratedLegacyZones = legacyZoneSource
+    .map((entityId, index) => ({ id: `zona-${index + 1}`, entityId: normalizeEntityId(entityId) }))
+    .filter((zone) => zone.entityId);
   const normalizedZonesSource = zonesSource.length ? zonesSource : migratedLegacyZones;
-  const normalizedZones = (normalizedZonesSource.length ? normalizedZonesSource : DEFAULT_IRRIGATION_ZONES).map(
-    (zone, index) => normalizeIrrigationZone(zone, index),
-  );
+  const normalizedZones = normalizedZonesSource.map((zone, index) => normalizeIrrigationZone(zone, index));
 
   const usedIds = new Set();
   const zones = normalizedZones.map((zone, index) => {
@@ -584,7 +520,7 @@ function isValidTimeToken(value) {
   return typeof value === 'string' && /^([01]\d|2[0-3]):([0-5]\d)$/.test(value.trim());
 }
 
-function normalizeWeekdays(days, fallback = DEFAULT_ZONE_DAYS) {
+function normalizeWeekdays(days, fallback = []) {
   const source = Array.isArray(days) ? days : [];
   const normalized = source
     .map((day) => `${day ?? ''}`.trim().toLowerCase())
@@ -596,7 +532,7 @@ function normalizeWeekdays(days, fallback = DEFAULT_ZONE_DAYS) {
   return [...fallback];
 }
 
-function normalizeStartTimes(startTimes, fallback = DEFAULT_ZONE_START_TIMES) {
+function normalizeStartTimes(startTimes, fallback = []) {
   const source = Array.isArray(startTimes) ? startTimes : [];
   const normalized = source
     .map((time) => `${time ?? ''}`.trim())
@@ -740,8 +676,8 @@ function buildZoneConfigFromZone(zone, index) {
     name: normalizeZoneName(zone?.name, `Zona ${index + 1}`),
     entityId: normalizeEntityId(zone?.entityId),
     enabled: typeof zone?.enabled === 'boolean' ? zone.enabled : true,
-    days: normalizeWeekdays(zone?.days, DEFAULT_ZONE_DAYS),
-    startTimes: normalizeStartTimes(zone?.startTimes, DEFAULT_ZONE_START_TIMES),
+    days: normalizeWeekdays(zone?.days),
+    startTimes: normalizeStartTimes(zone?.startTimes),
     baseDuration: clamp(
       Math.round(toNumberOrUndefined(zone?.baseDuration) ?? toNumberOrUndefined(zone?.manualDurationMin) ?? DEFAULT_ZONE_BASE_DURATION),
       1,
@@ -882,6 +818,14 @@ function readViewFromPath(pathLike) {
 
 function resolveOptionalNumericEntityValue(states, entityId) {
   return resolveNumericEntityValue(states, entityId, null);
+}
+
+/** Rounds a percentage into 0-100, keeping null when nothing was measured. */
+function clampOptionalPercent(value) {
+  if (typeof value !== 'number' || !Number.isFinite(value)) {
+    return null;
+  }
+  return clamp(Math.round(value), 0, 100);
 }
 
 function getEntityAttributes(entity) {
@@ -1634,17 +1578,23 @@ function IrrigationDashboardView({
 
   const rainSensorEntityId = normalizeEntityId(irrigationConfig.rainSensorEntityId);
   const rainSensorEnabled = irrigationConfig.rainSensorEnabled !== false;
-  const configuredWeatherEntityId = normalizeEntityId(irrigationConfig.weatherEntityId);
-  const weatherEntityId = configuredWeatherEntityId || weatherOptions[0] || '';
+  // Only the weather entity someone selected. Falling back to the first one in
+  // the list attributed a rain forecast to a source nobody chose, and this
+  // instance exposes five of them across two homes.
+  const weatherEntityId = normalizeEntityId(irrigationConfig.weatherEntityId);
   const weatherEntity = weatherEntityId ? haStates[weatherEntityId] : null;
   const rainForecastInfo = resolveRainForecastInfo(weatherEntity, locale);
   const rainForecastProbability = rainForecastInfo?.probability;
   const rainForecastDayLabel = rainForecastInfo?.dayLabel ?? new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }).format(0, 'day');
   const rainSensorEntity = rainSensorEntityId ? haStates[rainSensorEntityId] : null;
-  const rainSensorActive = resolveBooleanEntityValue(haStates, rainSensorEntityId, true);
   const rainSensorUnavailable = Boolean(
     rainSensorEntityId && (!rainSensorEntity || isEntityUnavailableState(rainSensorEntity.state)),
   );
+  // With no sensor selected there is no reading, so rain is neither detected nor
+  // ruled out. Reporting it as detected was a claim about weather nobody measured.
+  const rainSensorActive = Boolean(rainSensorEntityId)
+    && !rainSensorUnavailable
+    && resolveBooleanEntityValue(haStates, rainSensorEntityId, false);
   const rainStatusLabel = !rainSensorEnabled
     ? t('irrigation.summary.bypassStatus')
     : !rainSensorEntityId
@@ -1665,9 +1615,10 @@ function IrrigationDashboardView({
         : t('irrigation.rain.disabled');
   } else if (rainSensorUnavailable) {
     rainSummaryTitle = t('irrigation.summary.unavailable');
-    rainSummaryDescription = rainSensorEntityId
-      ? `${t('irrigation.summary.sensorUnavailable')}: ${rainSensorEntityId}`
-      : t('irrigation.summary.configureRain');
+    rainSummaryDescription = `${t('irrigation.summary.sensorUnavailable')}: ${rainSensorEntityId}`;
+  } else if (!rainSensorEntityId) {
+    rainSummaryTitle = t('irrigation.summary.sensorMissing');
+    rainSummaryDescription = t('irrigation.summary.configureRain');
   } else if (rainSensorActive) {
     rainSummaryTitle = t('irrigation.summary.pausedRain');
     rainSummaryDescription =
@@ -1693,23 +1644,23 @@ function IrrigationDashboardView({
       t('irrigation.configure');
   }
 
-  const humidityValue = clamp(
-    Math.round(resolveNumericEntityValue(haStates, irrigationConfig.humidityEntityId, 88)),
-    0,
-    100,
+  // Null until the configured sensor reports. The previous fallbacks printed
+  // 88% humidity, 18°C and 45% soil moisture on a home with none of the three.
+  const humidityValue = clampOptionalPercent(
+    resolveOptionalNumericEntityValue(haStates, irrigationConfig.humidityEntityId),
   );
-  const outdoorTempValue = resolveNumericEntityValue(haStates, irrigationConfig.outdoorTempEntityId, 18);
-  const moisturePct = clamp(
-    Math.round(resolveNumericEntityValue(haStates, irrigationConfig.soilMoistureEntityId, 45)),
-    0,
-    100,
+  const outdoorTempValue = resolveOptionalNumericEntityValue(haStates, irrigationConfig.outdoorTempEntityId);
+  const moisturePct = clampOptionalPercent(
+    resolveOptionalNumericEntityValue(haStates, irrigationConfig.soilMoistureEntityId),
   );
   const moistureText =
-    moisturePct < 35
-      ? t('irrigation.moisture.dry')
-      : moisturePct > 70
-        ? t('irrigation.moisture.wet')
-        : t('irrigation.moisture.ideal');
+    moisturePct === null
+      ? t('irrigation.soil.noSensorDescription')
+      : moisturePct < 35
+        ? t('irrigation.moisture.dry')
+        : moisturePct > 70
+          ? t('irrigation.moisture.wet')
+          : t('irrigation.moisture.ideal');
   // No configured meter means the reading is unknown. Inventing one produced a
   // confident saving percentage measured against nothing.
   const rawWaterUsage = resolveNumericEntityValue(haStates, irrigationConfig.waterUsageEntityId, null);
@@ -2055,8 +2006,8 @@ function IrrigationDashboardView({
           iconKey: DEFAULT_NEW_ZONE_ICON_KEY,
           entityId: '',
           manualDurationMin: 10,
-          days: [...DEFAULT_ZONE_DAYS],
-          startTimes: [...DEFAULT_ZONE_START_TIMES],
+          days: [],
+          startTimes: [],
           baseDuration: DEFAULT_ZONE_BASE_DURATION,
         },
         current.zones.length,
@@ -2310,13 +2261,24 @@ function IrrigationDashboardView({
       return;
     }
 
+    const scheduledDays = normalizeWeekdays(editingZoneConfig.days);
+    const scheduledStartTimes = normalizeStartTimes(editingZoneConfig.startTimes);
+    // An automation with no day or no start time would never run, so the user
+    // picks both rather than inheriting a schedule the app made up.
+    if (!scheduledDays.length || !scheduledStartTimes.length) {
+      if (typeof onNotify === 'function') {
+        onNotify('warning', t('irrigation.notify.scheduleIncomplete'));
+      }
+      return;
+    }
+
     const normalizedZoneConfig = {
       ...editingZoneConfig,
-      name: normalizeZoneName(editingZoneConfig.name, 'Zona'),
+      name: normalizeZoneName(editingZoneConfig.name, t('irrigation.summary.zoneFallback')),
       entityId: resolvedZoneEntityId,
       enabled: Boolean(editingZoneConfig.enabled),
-      days: normalizeWeekdays(editingZoneConfig.days, DEFAULT_ZONE_DAYS),
-      startTimes: normalizeStartTimes(editingZoneConfig.startTimes, DEFAULT_ZONE_START_TIMES),
+      days: scheduledDays,
+      startTimes: scheduledStartTimes,
       baseDuration: clamp(
         Math.round(toNumberOrUndefined(editingZoneConfig.baseDuration) ?? DEFAULT_ZONE_BASE_DURATION),
         1,
@@ -2542,10 +2504,13 @@ function IrrigationDashboardView({
     setMasterControlState('stopped');
   };
 
+  // Removing the last zone is allowed: a home with no irrigation is a real
+  // state, and the zones page explains how to create the first one again.
   const removeZone = (zoneId) => {
-    setIrrigationConfigurationDraft((current) => current.zones.length <= 1
-      ? current
-      : { ...current, zones: current.zones.filter((zone) => zone.id !== zoneId) });
+    setIrrigationConfigurationDraft((current) => ({
+      ...current,
+      zones: current.zones.filter((zone) => zone.id !== zoneId),
+    }));
   };
 
   const saveSharedIrrigationConfiguration = async () => {
@@ -3050,23 +3015,29 @@ function IrrigationDashboardView({
                     {configuredZonesCount}
                   </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
-                  {zones.map((zone) => (
-                    <IrrigationZoneCard
-                      key={`mobile-${zone.id}`}
-                      zone={zone}
-                      onProgram={() => openZoneConfigModal(zone.id)}
-                      onDurationChange={(value) => updateZoneManualDuration(zone.id, value)}
-                      onManualToggle={() => {
-                        if (zone.isManualActive) {
-                          void stopZoneManualMode(zone);
-                          return;
-                        }
-                        void startZoneManualMode(zone);
-                      }}
-                    />
-                  ))}
-                </div>
+                {zones.length ? (
+                  <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
+                    {zones.map((zone) => (
+                      <IrrigationZoneCard
+                        key={`mobile-${zone.id}`}
+                        zone={zone}
+                        onProgram={() => openZoneConfigModal(zone.id)}
+                        onDurationChange={(value) => updateZoneManualDuration(zone.id, value)}
+                        onManualToggle={() => {
+                          if (zone.isManualActive) {
+                            void stopZoneManualMode(zone);
+                            return;
+                          }
+                          void startZoneManualMode(zone);
+                        }}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <IrrigationZonesEmptyState
+                    onAddZone={canConfigureApps ? () => handleWorkspaceNavigation('zonesManagement') : undefined}
+                  />
+                )}
               </div>
 
               {false ? (

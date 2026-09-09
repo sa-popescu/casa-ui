@@ -2,7 +2,18 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppGallery } from './AppGallery';
-import { HA_APP_CONFIGURATIONS_KEY } from '../services/haAppConfigurationsRepository';
+import {
+  HA_APP_CONFIGURATIONS_KEY,
+  IRRIGATION_CONFIGURATION_CACHE_KEY,
+} from '../services/haAppConfigurationsRepository';
+
+/**
+ * The app ships no zones and no entity ids, so a test that needs a configured
+ * installation states one instead of leaning on a seed.
+ */
+function storeIrrigationConfiguration(config) {
+  window.localStorage.setItem(IRRIGATION_CONFIGURATION_CACHE_KEY, JSON.stringify(config));
+}
 
 beforeEach(() => {
   window.localStorage.clear();
@@ -23,6 +34,10 @@ describe('Irrigation App Library configuration', () => {
       return null;
     });
     const onNotify = vi.fn();
+
+    storeIrrigationConfiguration({
+      zones: [{ id: 'north-lawn', name: 'North lawn', entityId: 'switch.irrigation_north_lawn' }],
+    });
 
     render(
       <AppGallery
@@ -51,10 +66,9 @@ describe('Irrigation App Library configuration', () => {
     expect(screen.getByRole('heading', { name: 'Manage zones' })).toBeTruthy();
     expect(screen.getAllByRole('navigation', { name: 'Smart Irrigation navigation' })).toHaveLength(1);
 
-    fireEvent.change(screen.getAllByLabelText('Name')[0], { target: { value: 'Prato condiviso' } });
+    fireEvent.change(screen.getAllByLabelText('Name')[0], { target: { value: 'Shared lawn' } });
     fireEvent.click(screen.getAllByRole('button', { name: 'Overview' })[0]);
-    expect(screen.queryByText('Prato condiviso')).toBeNull();
-    expect(screen.getAllByText('Prato Nord').length).toBeGreaterThan(0);
+    expect(screen.queryByText('Shared lawn')).toBeNull();
     fireEvent.click(screen.getAllByRole('button', { name: 'Zones', exact: true })[0]);
     fireEvent.click(screen.getByRole('button', { name: 'Manage irrigation zones' }));
 
@@ -70,7 +84,7 @@ describe('Irrigation App Library configuration', () => {
       apps: { irrigation: expect.any(Object) },
     });
     fireEvent.click(screen.getAllByRole('button', { name: 'Overview' })[0]);
-    expect(screen.getAllByText('Prato condiviso').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Shared lawn').length).toBeGreaterThan(0);
   });
 
   it('does not expose configuration navigation to a limited user', () => {
@@ -140,6 +154,11 @@ describe('Irrigation App Library configuration', () => {
       return null;
     });
 
+    storeIrrigationConfiguration({
+      waterUsageEntityId: 'sensor.irrigation_water_usage_l',
+      zones: [],
+    });
+
     render(
       <AppGallery
         suppressBrowserNavigation
@@ -185,6 +204,11 @@ describe('Irrigation App Library configuration', () => {
       return null;
     });
 
+    storeIrrigationConfiguration({
+      waterUsageEntityId: 'sensor.irrigation_water_usage_l',
+      zones: [],
+    });
+
     render(
       <AppGallery
         suppressBrowserNavigation
@@ -212,5 +236,76 @@ describe('Irrigation App Library configuration', () => {
     fireEvent.click(screen.getByRole('radio', { name: '7 days' }));
     await waitFor(() => expect(screen.getByRole('radio', { name: '7 days' }).getAttribute('aria-checked')).toBe('true'));
     expect(onCallApi.mock.calls.filter(([message]) => message.type === 'history/history_during_period')).toHaveLength(2);
+  });
+});
+
+describe('Irrigation first run on a home with no irrigation', () => {
+  const SEEDED_ZONE_NAMES = ['Prato Nord', 'Aiuole Ingresso', 'Orto Smart', 'Siepe Perimetrale'];
+
+  it('shows the first-run state instead of the zones the app used to invent', () => {
+    const onNavigate = vi.fn();
+
+    render(
+      <AppGallery
+        suppressBrowserNavigation
+        navigationRoute="/appgallery/irrigation/zones"
+        canConfigureApps
+        currentUserId="owner-1"
+        haConnected
+        haStates={{}}
+        haEntityIds={[]}
+        onNavigate={onNavigate}
+      />,
+    );
+
+    SEEDED_ZONE_NAMES.forEach((name) => {
+      expect(document.body.textContent).not.toContain(name);
+    });
+    expect(document.body.textContent).not.toContain('In corso');
+    expect(document.body.textContent).not.toMatch(/33/);
+
+    expect(screen.getAllByTestId('irrigation-zones-empty').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('No irrigation zones yet').length).toBeGreaterThan(0);
+    expect(
+      screen.getAllByText('Each zone needs one valve or switch entity from Home Assistant. Add the first zone and pick the entity that opens it.').length,
+    ).toBeGreaterThan(0);
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add the first zone' })[0]);
+    expect(onNavigate).toHaveBeenCalledWith('/appgallery/irrigation/zones/manage');
+  });
+
+  it('reports no reading for temperature, humidity and soil moisture', () => {
+    render(
+      <AppGallery
+        suppressBrowserNavigation
+        navigationRoute="/appgallery/irrigation"
+        canConfigureApps
+        currentUserId="owner-1"
+        haConnected
+        haStates={{}}
+        haEntityIds={[]}
+      />,
+    );
+
+    expect(document.body.textContent).not.toContain('88%');
+    expect(document.body.textContent).not.toContain('45%');
+    expect(document.body.textContent).not.toContain('18.0');
+    expect(screen.getAllByText('No soil sensor').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('No cycles scheduled').length).toBeGreaterThan(0);
+  });
+
+  it('hides the zone editor action from a user who cannot configure the app', () => {
+    render(
+      <AppGallery
+        suppressBrowserNavigation
+        navigationRoute="/appgallery/irrigation/zones"
+        canConfigureApps={false}
+        currentUserId="limited-1"
+        haConnected={false}
+      />,
+    );
+
+    expect(screen.queryByRole('button', { name: 'Add the first zone' })).toBeNull();
+    expect(screen.getAllByText('Only Owners and Admins can add zones.').length).toBeGreaterThan(0);
   });
 });

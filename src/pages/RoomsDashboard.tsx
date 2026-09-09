@@ -4030,16 +4030,26 @@ export function RoomsDashboard({
           return false;
         }
         const effectiveAreaId = entityAreaByEntityId[entry.entityId] ?? null;
-        return effectiveAreaId !== activeRoomTab.id;
+        if (effectiveAreaId !== activeRoomTab.id) {
+          return true;
+        }
+        // Already in this room, so it is only worth offering when it is hidden
+        // — otherwise it is on screen already.
+        return hiddenActiveRoomEntityIds.has(entry.entityId);
       })
       .map((entry) => entry.entityId);
-    return buildSectionDeviceTargets(candidateEntityIds).filter((target) => target.areaId !== activeRoomTab.id);
+    return buildSectionDeviceTargets(candidateEntityIds).filter(
+      (target) =>
+        target.areaId !== activeRoomTab.id ||
+        target.entityIds.some((entityId) => hiddenActiveRoomEntityIds.has(entityId)),
+    );
   }, [
     activeRoomTab,
     buildSectionDeviceTargets,
     editingRoomSection,
     entityAreaByEntityId,
     haStates,
+    hiddenActiveRoomEntityIds,
     registryEntityEntries,
   ]);
   const visibleSectionAddCandidates = React.useMemo(() => {
@@ -6118,7 +6128,23 @@ export function RoomsDashboard({
                   if (!canAddSelectedTargets || !activeRoomTab) {
                     return;
                   }
-                  const success = await assignSectionTargetsToArea(selectedSectionAddTargets, activeRoomTab.id);
+                  const hiddenTargets = selectedSectionAddTargets.filter(
+                    (target) => target.areaId === activeRoomTab.id,
+                  );
+                  hiddenTargets.forEach((target) => {
+                    target.entityIds.forEach((entityId) => {
+                      if (hiddenActiveRoomEntityIds.has(entityId)) {
+                        toggleRoomEntityVisibility(entityId);
+                      }
+                    });
+                  });
+                  const targetsToAssign = selectedSectionAddTargets.filter(
+                    (target) => target.areaId !== activeRoomTab.id,
+                  );
+                  const success =
+                    targetsToAssign.length === 0
+                      ? true
+                      : await assignSectionTargetsToArea(targetsToAssign, activeRoomTab.id);
                   if (success) {
                     setSelectedSectionAddTargetIds({});
                     setSectionDeviceSheetMode(null);
