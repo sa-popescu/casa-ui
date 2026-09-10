@@ -119,8 +119,9 @@ describe('ActivityCenter', () => {
     // header for assistive technology, and DashboardSidePanel draws the visible
     // one. Asserting on all matches keeps the test honest about that.
     expect((await screen.findAllByText('Activitate')).length).toBeGreaterThan(0);
+    // The message arrives with the logbook answer, after the title: wait for it.
     expect(
-      screen.getByText('Pentru aceste entități nu se păstrează istoric.'),
+      await screen.findByText('Pentru aceste entități nu se păstrează istoric.'),
     ).toBeTruthy();
   });
 });
