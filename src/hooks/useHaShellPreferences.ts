@@ -1,7 +1,11 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   applyHaSidebarMode,
+  buildCasaUiShellReadMessage,
+  buildCasaUiShellWriteMessage,
   buildHaCoreUserDataReadMessage,
+  readHideSidebarFromShellResponse,
+  resolveAccountSidebarMode,
   HA_SIDEBAR_STORAGE_KEY,
   buildHaCoreUserDataWithDefaultPanel,
   buildHaCoreUserDataWriteMessage,
@@ -46,6 +50,8 @@ export type SidebarState = {
   isHidden: boolean;
   isBusy: boolean;
   requiresReload: boolean;
+  /** Set when this device applied the change but the account did not store it. */
+  accountError: boolean;
   reason: HaShellUnavailableReason | null;
 };
 
@@ -84,6 +90,7 @@ export function useHaShellPreferences({
     isHidden: false,
     isBusy: false,
     requiresReload: false,
+    accountError: false,
     reason: null,
   });
 
@@ -105,6 +112,7 @@ export function useHaShellPreferences({
         isHidden: false,
         isBusy: false,
         requiresReload: false,
+        accountError: false,
         reason: read.reason,
       });
       return;
@@ -120,6 +128,19 @@ export function useHaShellPreferences({
 
   useEffect(() => {
     refreshSidebar();
+  }, [refreshSidebar]);
+
+  // The account sync in MainBoard can switch the sidebar while this screen is
+  // open. The shell's write reaches this frame as a storage event, so the
+  // switch follows it instead of showing a stale position.
+  useEffect(() => {
+    if (typeof window === 'undefined') return undefined;
+    const handleStorage = (event: StorageEvent) => {
+      if (event.key !== null && event.key !== HA_SIDEBAR_STORAGE_KEY) return;
+      refreshSidebar();
+    };
+    window.addEventListener('storage', handleStorage);
+    return () => window.removeEventListener('storage', handleStorage);
   }, [refreshSidebar]);
 
   /** Read the stored default panel so the switch knows its own state. */
@@ -240,7 +261,7 @@ export function useHaShellPreferences({
   );
 
   const setSidebarHidden = useCallback(
-    (hidden: boolean): boolean => {
+    async (hidden: boolean): Promise<boolean> => {
       const current = readHaSidebarMode();
       if (!current.available || current.mode === null) {
         setSidebar({
@@ -248,6 +269,7 @@ export function useHaShellPreferences({
           isHidden: false,
           isBusy: false,
           requiresReload: false,
+          accountError: false,
           reason: current.reason,
         });
         return false;
@@ -273,6 +295,7 @@ export function useHaShellPreferences({
           isHidden: currentMode === HA_HIDDEN_SIDEBAR_MODE,
           isBusy: false,
           requiresReload: false,
+          accountError: false,
           reason: result.reason,
         });
         return false;
@@ -285,13 +308,32 @@ export function useHaShellPreferences({
       setSidebar({
         status: 'ready',
         isHidden: hidden,
-        isBusy: false,
+        isBusy: isBridgeAvailable,
         requiresReload: result.requiresReload,
+        accountError: !isBridgeAvailable,
         reason: null,
       });
+
+      // The account copy is what carries the choice to the other devices.
+      // This device is already switched, so a failed write is reported, not
+      // rolled back.
+      if (!isBridgeAvailable) return true;
+      let accountError = false;
+      try {
+        await callHaApi<unknown>(buildCasaUiShellWriteMessage(hidden), {
+          reportError: false,
+          throwOnError: true,
+        });
+      } catch (error) {
+        accountError = true;
+        console.warn('[ha-shell] Home Assistant did not store the sidebar preference.', error);
+      }
+      if (isMountedRef.current) {
+        setSidebar((state) => ({ ...state, isBusy: false, accountError }));
+      }
       return true;
     },
-    [],
+    [callHaApi, isBridgeAvailable],
   );
 
   return {
@@ -355,6 +397,61 @@ export function useHaSidebarHidden(): boolean {
   }, []);
 
   return isHidden;
+}
+
+export type UseAccountSidebarPreferenceOptions = {
+  isBridgeAvailable: boolean;
+  isConnected: boolean;
+  callHaApi: UseHaShellPreferencesOptions['callHaApi'];
+};
+
+/**
+ * Brings this device in line with the account's sidebar preference, once per
+ * connection. Home Assistant only keeps the sidebar mode per browser, so
+ * without this a choice made on the laptop would never reach the tablet.
+ */
+export function useAccountSidebarPreference({
+  isBridgeAvailable,
+  isConnected,
+  callHaApi,
+}: UseAccountSidebarPreferenceOptions): void {
+  useEffect(() => {
+    if (!isBridgeAvailable || !isConnected) return undefined;
+    let cancelled = false;
+
+    const syncFromAccount = async () => {
+      try {
+        const response = await callHaApi<unknown>(buildCasaUiShellReadMessage(), {
+          reportError: false,
+          throwOnError: true,
+        });
+        if (cancelled) return;
+        const current = readHaSidebarMode();
+        if (!current.available || current.mode === null) return;
+        const nextMode = resolveAccountSidebarMode({
+          accountHidden: readHideSidebarFromShellResponse(response),
+          currentMode: current.mode,
+          rememberedMode: readRememberedSidebarMode(),
+        });
+        if (nextMode === null) return;
+        if (nextMode === HA_HIDDEN_SIDEBAR_MODE) {
+          rememberSidebarMode(current.mode);
+        }
+        const result = applyHaSidebarMode(nextMode);
+        if (result.applied && nextMode !== HA_HIDDEN_SIDEBAR_MODE) {
+          forgetRememberedSidebarMode();
+        }
+      } catch (error) {
+        // Nothing changes on this device; the next connection tries again.
+        console.warn('[ha-shell] Could not read the account sidebar preference.', error);
+      }
+    };
+
+    void syncFromAccount();
+    return () => {
+      cancelled = true;
+    };
+  }, [callHaApi, isBridgeAvailable, isConnected]);
 }
 
 export default useHaShellPreferences;

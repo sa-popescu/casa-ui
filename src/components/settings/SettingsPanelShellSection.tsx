@@ -108,7 +108,7 @@ export function SettingsPanelShellSection({
             busy={sidebar.isBusy || sidebar.status === 'loading'}
             disabled={sidebar.status === 'unavailable'}
             onChange={(nextValue) => {
-              setSidebarHidden(nextValue);
+              void setSidebarHidden(nextValue);
             }}
             label={t('settings.panel.sidebar.title')}
           />
@@ -125,6 +125,9 @@ export function SettingsPanelShellSection({
       ) : null}
       {sidebar.requiresReload ? (
         <p className={noticeClass}>{t('settings.panel.sidebar.reloadNeeded')}</p>
+      ) : null}
+      {sidebar.accountError ? (
+        <p className={noticeClass}>{t('settings.panel.sidebar.accountFailed')}</p>
       ) : null}
 
       {homeAssistantHref ? (

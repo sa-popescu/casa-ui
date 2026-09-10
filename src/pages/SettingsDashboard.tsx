@@ -1795,10 +1795,14 @@ export default function SettingsDashboard({
   if (
     settingsPath === '/settings/access' ||
     settingsPath === '/settings/connections' ||
+    settingsPath === '/settings/panel' ||
     settingsPath === '/settings/data'
   ) {
+    // The panel preferences belong to the signed-in user alone (their own
+    // landing page and sidebar), so every user may open them.
     const canOpenManagedPage =
       settingsPath === '/settings/connections' ||
+      settingsPath === '/settings/panel' ||
       (settingsPath === '/settings/access' && security.can('manage_rooms')) ||
       (settingsPath === '/settings/data' &&
         (security.can('download_backup') ||
@@ -1815,7 +1819,12 @@ export default function SettingsDashboard({
               title: t('settings.connections.title'),
               subtitle: t('settings.connections.pageSubtitle'),
             }
-          : {
+          : settingsPath === '/settings/panel'
+            ? {
+                title: t('settings.panel.title'),
+                subtitle: t('settings.panel.subtitle'),
+              }
+            : {
               title: t('settings.data.title'),
               subtitle: t('settings.data.pageSubtitle'),
             };

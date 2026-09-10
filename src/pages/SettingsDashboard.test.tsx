@@ -178,6 +178,21 @@ describe('SettingsDashboard', () => {
     expect(screen.queryByRole('dialog')).toBeNull();
   });
 
+  it('opens the panel and sidebar preferences instead of falling through to system status', () => {
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard
+          {...baseProps}
+          navigationRoute="/settings/panel"
+          managedSectionContent={<div>Preferenze del pannello</div>}
+        />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Pannello e barra laterale' })).toBeTruthy();
+    expect(screen.getByText('Preferenze del pannello')).toBeTruthy();
+  });
+
   it('renders the five-version layout history as a nested settings page', () => {
     const dashboard = {
       storageVersion: 14,

@@ -188,6 +188,7 @@ import { useHaIdentityRevalidation } from '../../hooks/useHaIdentityRevalidation
 import { useHaDashboardLayoutPersistence } from '../../hooks/useHaDashboardLayoutPersistence';
 import { useDashboardEditorHistory } from '../../hooks/useDashboardEditorHistory';
 import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
+import { useAccountSidebarPreference } from '../../hooks/useHaShellPreferences';
 import { createDashboardStructuralFingerprint } from '../../services/dashboardPersistenceProjection';
 import type { DashboardLayoutConfiguration } from '../../services/dashboardConfigurationRepository';
 import {
@@ -6328,6 +6329,13 @@ export function MainBoard() {
     onPublish: haDashboardLayoutPersistence.publishLayout,
     onBeginEdit: beginDashboardEditorMutation,
     onNotify: addNotification,
+  });
+  // The sidebar choice from Settings lives on the account; this applies it on
+  // whichever device Casa UI is opened on.
+  useAccountSidebarPreference({
+    isBridgeAvailable: Boolean(isHaManagedByParent),
+    isConnected: isHaConnected,
+    callHaApi,
   });
 
   // Saves the edit session without leaving it. Until now the only way to save

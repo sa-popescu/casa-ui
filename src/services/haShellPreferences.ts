@@ -307,11 +307,12 @@ export function resolveCasaUiPanelPath(): string {
  * `dashboard_favorite_card_types` and `showEntityIdPicker` there. Writing it
  * means reading it back and merging, so the sibling fields have to survive the
  * round trip. What is constrained instead is everything that bounds the blast
- * radius: only the `core` key is writable at all, `default_panel` must look
+ * radius: of Home Assistant's own keys only `core` is writable, `default_panel` must look
  * like a panel `url_path`, field names must look like field names, and the
  * whole object is bounded in count and size. This app can therefore change the
- * default panel and cannot reach any other user-data key — `theme`, `sidebar`
- * and `language` all live under keys of their own and stay unreachable.
+ * default panel and cannot reach any other Home Assistant user-data key:
+ * `theme`, `sidebar` and `language` all live under keys of their own and stay
+ * unreachable. The only other key it writes is its own, `casaui_shell`, below.
  */
 export function isHaFrontendCoreUserData(value: unknown): value is Record<string, unknown> {
   if (!isRecord(value)) {
@@ -419,4 +420,65 @@ export function rememberSidebarMode(mode: HaSidebarMode): boolean {
 
 export function forgetRememberedSidebarMode(): boolean {
   return safeRemoveItem(getSafeStorage('local'), CASA_UI_SIDEBAR_RESTORE_STORAGE_KEY);
+}
+
+/**
+ * Casa UI's own frontend user-data key. Home Assistant keeps the sidebar mode
+ * per browser; this key keeps the owner's choice on the account instead, so it
+ * follows them to every device and each device applies it the next time Casa
+ * UI opens there. It holds one boolean and nothing else.
+ */
+export const CASA_UI_SHELL_USER_DATA_KEY = 'casaui_shell';
+
+/** Message that reads Casa UI's account preferences. */
+export function buildCasaUiShellReadMessage(): Record<string, unknown> {
+  return { type: 'frontend/get_user_data', key: CASA_UI_SHELL_USER_DATA_KEY };
+}
+
+/** Message that stores on the account whether the sidebar is hidden. */
+export function buildCasaUiShellWriteMessage(hideSidebar: boolean): Record<string, unknown> {
+  return {
+    type: 'frontend/set_user_data',
+    key: CASA_UI_SHELL_USER_DATA_KEY,
+    value: { hide_sidebar: hideSidebar === true },
+  };
+}
+
+/**
+ * The account preference out of a `frontend/get_user_data` response, or null
+ * when the user never set it, which leaves every device as it is.
+ */
+export function readHideSidebarFromShellResponse(response: unknown): boolean | null {
+  const container = isRecord(response) ? response : {};
+  const value = isRecord(container.value) ? container.value : {};
+  return typeof value.hide_sidebar === 'boolean' ? value.hide_sidebar : null;
+}
+
+export type AccountSidebarModeInput = {
+  accountHidden: boolean | null;
+  currentMode: HaSidebarMode;
+  rememberedMode: HaSidebarMode | null;
+};
+
+/**
+ * The sidebar mode this device should switch to after reading the account
+ * preference, or null to leave it alone.
+ *
+ * - no preference on the account: leave the device as it is
+ * - hidden on the account: hide it here too, unless it already is
+ * - shown on the account: restore the mode Casa UI noted before it hid the
+ *   sidebar on this device. Without that note the sidebar was hidden through
+ *   Home Assistant's own profile page, which is not Casa UI's to undo.
+ */
+export function resolveAccountSidebarMode({
+  accountHidden,
+  currentMode,
+  rememberedMode,
+}: AccountSidebarModeInput): HaSidebarMode | null {
+  if (accountHidden === null) return null;
+  if (accountHidden) {
+    return currentMode === HA_HIDDEN_SIDEBAR_MODE ? null : HA_HIDDEN_SIDEBAR_MODE;
+  }
+  if (currentMode !== HA_HIDDEN_SIDEBAR_MODE || rememberedMode === null) return null;
+  return rememberedMode;
 }
