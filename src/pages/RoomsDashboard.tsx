@@ -96,6 +96,7 @@ import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
 import { useRoomsTranslations, type RoomsTranslator } from '../i18n/roomsTranslations';
 import { fanSpeedToPercentage, resolveFanSpeedCount } from '../utils/fanUtils';
+import { isEntityUnavailable } from '../services/entityAvailability';
 import { useI18n } from '../i18n/I18nProvider';
 
 const CUSTOM_ROOMS_STORAGE_KEY = 'ha.dashboard.rooms.customRooms.v1';
@@ -2948,9 +2949,29 @@ export function RoomsDashboard({
     () => new Set(activeRoomTab ? hiddenRoomEntitiesByRoom[activeRoomTab.id] ?? [] : []),
     [activeRoomTab, hiddenRoomEntitiesByRoom],
   );
+  /**
+   * Entities Home Assistant reports as unavailable, or as unknown in a domain
+   * where unknown means broken rather than "never used". They leave the room
+   * view entirely and come back by themselves when the device does. Each
+   * section says how many it is holding back, and the section editor, which
+   * reads the unfiltered buckets, still lists them.
+   */
+  const unavailableActiveRoomEntityIds = React.useMemo(() => {
+    const ids = new Set<string>();
+    Object.values(activeBuckets).forEach((bucket: string[]) => {
+      bucket.forEach((entityId) => {
+        if (isEntityUnavailable(entityId, haStates[entityId]?.state)) ids.add(entityId);
+      });
+    });
+    return ids;
+  }, [activeBuckets, haStates]);
   const visibleActiveBuckets = React.useMemo(
-    () => filterRoomEntityBuckets(activeBuckets, (entityId) => !hiddenActiveRoomEntityIds.has(entityId)),
-    [activeBuckets, hiddenActiveRoomEntityIds],
+    () =>
+      filterRoomEntityBuckets(
+        activeBuckets,
+        (entityId) => !hiddenActiveRoomEntityIds.has(entityId) && !unavailableActiveRoomEntityIds.has(entityId),
+      ),
+    [activeBuckets, hiddenActiveRoomEntityIds, unavailableActiveRoomEntityIds],
   );
   const activeRoomArea = React.useMemo(
     () => (activeRoomTab?.source === 'ha' ? areaById.get(activeRoomTab.id) ?? null : null),
@@ -4709,6 +4730,17 @@ export function RoomsDashboard({
     );
   };
 
+  /** Devices a section holds back because Home Assistant reports them unavailable. */
+  const countUnavailableSectionDevices = (entityIds: readonly string[]) =>
+    buildSectionDeviceTargets(
+      entityIds.filter(
+        (entityId) => unavailableActiveRoomEntityIds.has(entityId) && !hiddenActiveRoomEntityIds.has(entityId),
+      ),
+    ).length;
+
+  const formatUnavailableHidden = (count?: number) =>
+    count ? ` · ${rt(count === 1 ? 'unavailableHiddenOne' : 'unavailableHiddenMany', { count })}` : '';
+
   const renderRoomSectionHeader = (
     label: string,
     count: number,
@@ -4723,6 +4755,8 @@ export function RoomsDashboard({
       subtitle?: string;
       /** Rendered at the end of the header row, for a one-device group. */
       trailing?: React.ReactNode;
+      /** Devices held back because they are unavailable, appended to the subtitle. */
+      unavailableHidden?: number;
     },
   ) => (
     <div className="flex items-start justify-between gap-3">
@@ -4739,6 +4773,7 @@ export function RoomsDashboard({
           </span>
           <span className="mt-0.5 block text-[0.72rem] font-medium leading-tight text-[color:var(--ui-text-tertiary)]">
             {options?.subtitle ?? rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
+            {formatUnavailableHidden(options?.unavailableHidden)}
           </span>
         </button>
       ) : (
@@ -4746,6 +4781,7 @@ export function RoomsDashboard({
           <h2 className="truncate text-sm font-semibold leading-tight tracking-normal text-[color:var(--ui-text-primary)]">{label}</h2>
           <p className="mt-0.5 text-[0.72rem] font-medium leading-tight text-[color:var(--ui-text-tertiary)]">
             {options?.subtitle ?? rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
+            {formatUnavailableHidden(options?.unavailableHidden)}
           </p>
         </div>
       )}
@@ -5020,6 +5056,7 @@ export function RoomsDashboard({
       >
         {renderRoomSectionHeader(rt('sensors'), deviceCount, {
           onOpen: canOpenActiveHaRoomSection ? () => startEditRoomSection(editTarget) : undefined,
+          unavailableHidden: countUnavailableSectionDevices(sectionEntityIds),
           subtitle:
             visibleItems.length < sensorStripItems.length
               ? rt('shownOfTotal', { shown: visibleItems.length, total: sensorStripItems.length })
@@ -5060,33 +5097,52 @@ export function RoomsDashboard({
       widgetWidth?: number;
       gridOptions?: RoomWidgetGridOptions;
       suppressMobileEmpty?: boolean;
+      /** Keep a group of one as a card, never folded into the header row. */
+      neverInline?: boolean;
     },
   ) => {
     if (!cluster) {
+      const sectionEntityIds = options?.allEntityIds ?? [];
+      // Everything the section holds is unavailable. Saying the room has
+      // nothing of this kind configured would be false, so the empty state
+      // says what is actually true.
+      const allUnavailable =
+        sectionEntityIds.some((entityId) => unavailableActiveRoomEntityIds.has(entityId)) &&
+        sectionEntityIds.every(
+          (entityId) => unavailableActiveRoomEntityIds.has(entityId) || hiddenActiveRoomEntityIds.has(entityId),
+        );
+      const emptyTitle =
+        allUnavailable && options?.label ? rt('sectionUnavailableTitle', { section: options.label }) : options?.emptyTitle;
+      const emptyDescription = allUnavailable ? rt('sectionUnavailableDescription') : options?.emptyDescription;
       if (isMobileRoomsGrid && !options?.suppressMobileEmpty && options?.label && options.sectionId) {
         return renderEmptyRoomArea(
           options.gridArea ?? options.sectionId,
-          options.emptyTitle ?? rt('noDevicesInSection', { section: options.label }),
-          options.emptyDescription,
+          emptyTitle ?? rt('noDevicesInSection', { section: options.label }),
+          emptyDescription,
           options.emptyClassName,
           { kind: 'widgets', id: options.sectionId, label: options.label, entityIds: uniqueStrings(options.allEntityIds ?? []) },
         );
       }
-      if (options?.gridArea && options.emptyTitle) {
+      if (options?.gridArea && emptyTitle) {
         const emptyEditTarget =
           options.sectionId && options.label
             ? { kind: 'widgets' as const, id: options.sectionId, label: options.label, entityIds: uniqueStrings(options.allEntityIds ?? []) }
             : undefined;
         return renderEmptyRoomArea(
           options.gridArea,
-          options.emptyTitle,
-          options.emptyDescription,
+          emptyTitle,
+          emptyDescription,
           options.emptyClassName,
           emptyEditTarget,
         );
       }
-      if (options?.label && options.sectionId && options.allEntityIds && options.allEntityIds.length > 0) {
-        const hiddenDeviceCount = buildSectionDeviceTargets(options.allEntityIds).length;
+      // Devices the owner hid by hand are announced here. Unavailable ones are
+      // not: they simply come back when the device does.
+      const manuallyHiddenEntityIds = sectionEntityIds.filter(
+        (entityId) => !unavailableActiveRoomEntityIds.has(entityId),
+      );
+      if (options?.label && options.sectionId && manuallyHiddenEntityIds.length > 0) {
+        const hiddenDeviceCount = buildSectionDeviceTargets(manuallyHiddenEntityIds).length;
         return (
           <section className="rooms-surface min-w-0 space-y-3 p-3 transition-[min-height] duration-300 ease-out sm:p-4">
             {renderRoomSectionHeader(options.label, 0, {
@@ -5111,6 +5167,7 @@ export function RoomsDashboard({
     const clusterEntityIds = cluster.widgets.map((widget) => widget.entityId);
     const editableEntityIds = uniqueStrings(options?.allEntityIds ?? clusterEntityIds);
     const clusterDeviceCount = buildSectionDeviceTargets(clusterEntityIds).length;
+    const unavailableHidden = countUnavailableSectionDevices(options?.allEntityIds ?? []);
     const previewLimit = options?.previewLimit ?? ROOM_SECTION_PREVIEW_LIMIT;
     // The same rule the sensor strip uses: when several entities of one device
     // share a long name, the tiles keep the half that differs rather than three
@@ -5141,7 +5198,10 @@ export function RoomsDashboard({
           })
       : undefined;
 
-    const density = resolveRoomSectionDensity(visibleWidgets.length);
+    // A fan is never folded into its header: its speeds, presets and direction
+    // are the reason to open the room, and the header row only fits a toggle.
+    const naturalDensity = resolveRoomSectionDensity(visibleWidgets.length);
+    const density = options?.neverInline && naturalDensity === 'inline' ? 'standard' : naturalDensity;
 
     // One device does not earn a card inside a card. The section keeps its
     // glass surface and its header and drops the grid entirely; the control
@@ -5162,6 +5222,7 @@ export function RoomsDashboard({
           {renderRoomSectionHeader(cluster.label, options?.count ?? clusterDeviceCount, {
             onOpen: openSection,
             subtitle: sectionSubtitle,
+            unavailableHidden,
             trailing: (
               <div className="relative h-11 w-[8.75rem] shrink-0 self-center overflow-hidden sm:w-[11rem]">
                 {renderRoomWidget(inlineWidget)}
@@ -5212,6 +5273,7 @@ export function RoomsDashboard({
         {renderRoomSectionHeader(cluster.label, options?.count ?? clusterDeviceCount, {
           onOpen: openSection,
           subtitle: sectionSubtitle,
+          unavailableHidden,
         })}
         {options?.controls ? <div>{options.controls}</div> : null}
         {renderWidgetGrid(visibleWidgets, clusterGridCols, gridRowCount, widgetGridOptions)}
@@ -7778,8 +7840,9 @@ export function RoomsDashboard({
             {renderWidgetCluster(fansCluster, {
               sectionId: 'fans',
               label: rt('fans'),
-              allEntityIds: visibleActiveBuckets.fans,
+              allEntityIds: activeBuckets.fans,
               suppressMobileEmpty: true,
+              neverInline: true,
             })}
             </div>
           ) : (

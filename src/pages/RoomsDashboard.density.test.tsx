@@ -72,9 +72,9 @@ const REGISTRY_ENTITIES = Object.keys(HA_STATES).map((entityId) => ({
 
 type LockoutDocument = Record<string, unknown> | null;
 
-function buildCallApi(lockouts: LockoutDocument) {
+function buildCallApi(lockouts: LockoutDocument, registryEntities = REGISTRY_ENTITIES) {
   return async (message: Record<string, unknown>) => {
-    if (message.type === 'config/entity_registry/list') return { entities: REGISTRY_ENTITIES };
+    if (message.type === 'config/entity_registry/list') return { entities: registryEntities };
     if (message.type === 'config/device_registry/list') {
       return { devices: [{ id: 'device_plug', name: 'Socket - OzonePurifier', area_id: AREA_ID }] };
     }
@@ -161,8 +161,11 @@ describe('Rooms density', () => {
     });
     const sensors = container.querySelector('[data-room-section="sensors"]');
     expect(sensors?.getAttribute('data-room-section-density')).toBe('strip');
-    // Every sensor is on screen; the tile grid stopped at three.
-    expect(sensors?.querySelectorAll('[role="listitem"]').length).toBe(8);
+    // Every sensor that answers is on screen, where the tile grid stopped at
+    // three. The two Home Assistant reports as unavailable and unknown are held
+    // back, and the header says how many.
+    expect(sensors?.querySelectorAll('[role="listitem"]').length).toBe(6);
+    expect(sensors?.textContent).toContain('2 unavailable hidden');
   });
 });
 
@@ -173,21 +176,22 @@ describe('Rooms honest empty states', () => {
       expect(container.querySelector('[data-room-section="sensors"]')).not.toBeNull();
     });
     const sensors = container.querySelector('[data-room-section="sensors"]') as HTMLElement;
-    // `unavailable` and `unknown` are the same situation and say so.
-    expect(sensors.textContent).toContain('Unavailable');
-    // An entity that answers with nothing is a different situation.
+    // An entity that answers with nothing is its own situation and says so.
     expect(sensors.textContent).toContain('No reading');
     expect(sensors.textContent).not.toContain('—');
+    // Unavailable and unknown readings are not drawn at all.
+    expect(sensors.textContent).not.toContain('Unavailable');
+    expect(sensors.querySelector('[title="Debara Temperature"]')).toBeNull();
   });
 
-  it('renders the unit the entity published, and keeps it through an outage', async () => {
+  it('renders the unit the entity published', async () => {
     const { container } = renderRoom();
     await waitFor(() => {
       expect(container.querySelector('[data-room-section="sensors"]')).not.toBeNull();
     });
     const sensors = container.querySelector('[data-room-section="sensors"]') as HTMLElement;
     expect(sensors.textContent).toContain('W');
-    expect(sensors.textContent).toContain('°C');
+    expect(sensors.textContent).toContain('%');
   });
 
   it('keeps three readings of one plug distinguishable', async () => {
@@ -251,5 +255,61 @@ describe('Rooms lockouts', () => {
     await waitFor(() => {
       expect(screen.getByText(/\d+:\d{2} left/)).not.toBeNull();
     });
+  });
+});
+
+describe('Rooms unavailable entities', () => {
+  it('drops a section whose every device is unavailable', async () => {
+    const states: MockEntityStateMap = {
+      ...HA_STATES,
+      'light.debara_bec': { state: 'unavailable', rawAttributes: { friendly_name: 'Bec Debara' } },
+    };
+    const { container } = render(
+      <RoomsDashboard
+        haConnected
+        canManageRooms
+        haAreas={HA_AREAS}
+        haStates={states}
+        onCallApi={buildCallApi(null)}
+      />,
+    );
+    await waitFor(() => {
+      expect(container.querySelector('[data-room-section="switches"]')).not.toBeNull();
+    });
+    expect(container.querySelector('[data-room-section="lights"]')).toBeNull();
+  });
+
+  it('gives a lone fan its whole card instead of folding it into the header', async () => {
+    const states: MockEntityStateMap = {
+      ...HA_STATES,
+      'fan.ceiling_fan': {
+        state: 'off',
+        rawAttributes: {
+          friendly_name: 'Ceiling fan',
+          supported_features: 61,
+          percentage: 16,
+          percentage_step: 100 / 6,
+          preset_modes: ['normal', 'sleep', 'nature'],
+          preset_mode: 'normal',
+          direction: 'forward',
+        },
+      },
+    };
+    const registry = [...REGISTRY_ENTITIES, { entity_id: 'fan.ceiling_fan', area_id: AREA_ID, device_id: null }];
+    const { container } = render(
+      <RoomsDashboard
+        haConnected
+        canManageRooms
+        haAreas={HA_AREAS}
+        haStates={states}
+        onCallApi={buildCallApi(null, registry)}
+      />,
+    );
+    await waitFor(() => {
+      expect(container.querySelector('[data-room-section="fans"]')).not.toBeNull();
+    });
+    expect(container.querySelector('[data-room-section="fans"]')?.getAttribute('data-room-section-density')).toBe(
+      'standard',
+    );
   });
 });
