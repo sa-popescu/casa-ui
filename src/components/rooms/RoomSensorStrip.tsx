@@ -2,7 +2,8 @@ import React from 'react';
 import { ChevronDown } from 'lucide-react';
 import type { RoomsTranslator } from '../../i18n/roomsTranslations';
 import type { EntityReading, EntityReadingStatus } from '../../services/roomReadings';
-import { formatReadingNumber } from '../../services/roomReadings';
+import { formatReadingNumber, parseReadingTimestamp } from '../../services/roomReadings';
+import { useI18n } from '../../i18n/I18nProvider';
 
 /**
  * The sensor strip.
@@ -76,6 +77,7 @@ function ReadingValue({
   rt: RoomsTranslator;
   formatNumber?: (value: number) => string;
 }) {
+  const { formatDate } = useI18n();
   if (reading.status !== 'measured') {
     const label = rt(STATUS_LABEL_KEYS[reading.status]);
     const hint = rt(STATUS_HINT_KEYS[reading.status]);
@@ -111,12 +113,20 @@ function ReadingValue({
     );
   }
 
+  // A timestamp sensor reports ISO 8601, which reads as noise on a strip. It is
+  // shown in the reader's locale; the raw value stays in the tooltip.
+  const timestamp = parseReadingTimestamp(reading.text);
+  const displayText =
+    timestamp !== null
+      ? formatDate(timestamp, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })
+      : reading.text;
+
   return (
     <span
       className="max-w-[9rem] shrink-0 truncate text-[11.5px] font-semibold leading-tight text-[color:var(--ui-text-primary)]"
       title={reading.text ?? undefined}
     >
-      {reading.text}
+      {displayText}
     </span>
   );
 }

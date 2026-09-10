@@ -129,6 +129,19 @@ export function resolveEntityReading(
 }
 
 /**
+ * ISO 8601 with a time and a zone: the form Home Assistant uses for every
+ * `timestamp` sensor, "2026-09-10T01:13:54+00:00". Anything else stays text.
+ */
+const ISO_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?(?:Z|[+-]\d{2}:?\d{2})$/;
+
+/** Epoch milliseconds of a text reading that is a timestamp, or null. */
+export function parseReadingTimestamp(text: string | null): number | null {
+  if (!text || !ISO_TIMESTAMP.test(text)) return null;
+  const parsed = Date.parse(text);
+  return Number.isFinite(parsed) ? parsed : null;
+}
+
+/**
  * Formats a measured number for a one-line readout.
  *
  * The precision is the one the entity published: an integer stays an integer,

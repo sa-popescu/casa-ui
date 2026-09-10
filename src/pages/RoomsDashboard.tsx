@@ -61,6 +61,7 @@ import {
 } from '../services/roomReadings';
 import {
   DENSE_TILE_ROW_SPAN,
+  ROOM_SECTION_DENSE_MAX_TILES,
   resolveDenseGridCols,
   resolveRoomSectionDensity,
 } from '../services/roomSectionDensity';
@@ -1138,6 +1139,15 @@ function resolveRoomSectionGridOptions(sectionId: string | undefined, breakpoint
 
   return undefined;
 }
+
+/**
+ * A fan gets the full width of its section and four rows. That is the size at
+ * which its card shows speeds, presets and direction; at its catalog span of
+ * two columns out of six it fell back to the compact variant, a toggle.
+ */
+const FAN_SECTION_GRID_OPTIONS: RoomWidgetGridOptions = {
+  resolveSpan: (widget, span) => (widget.kind === 'fan' ? { ...span, w: 1, h: 4 } : span),
+};
 
 function resolveRoomSensorStripLimit(breakpoint: GridEngineBreakpoint) {
   return ROOM_SENSOR_STRIP_LIMIT_BY_BREAKPOINT[breakpoint] ?? ROOM_SECTION_PREVIEW_LIMIT;
@@ -5097,8 +5107,12 @@ export function RoomsDashboard({
       widgetWidth?: number;
       gridOptions?: RoomWidgetGridOptions;
       suppressMobileEmpty?: boolean;
-      /** Keep a group of one as a card, never folded into the header row. */
-      neverInline?: boolean;
+      /**
+       * Cards whose controls are the point, a fan's speeds or a camera's
+       * picture, stay on the standard tier: never folded into the header row,
+       * never shrunk to dense tiles.
+       */
+      keepFullCards?: boolean;
     },
   ) => {
     if (!cluster) {
@@ -5198,10 +5212,11 @@ export function RoomsDashboard({
           })
       : undefined;
 
-    // A fan is never folded into its header: its speeds, presets and direction
-    // are the reason to open the room, and the header row only fits a toggle.
+    // Fans and cameras keep their full cards whatever their count: a header row
+    // only fits a toggle and a dense tile only fits a name, and neither is why
+    // anyone opens a fan or a camera.
     const naturalDensity = resolveRoomSectionDensity(visibleWidgets.length);
-    const density = options?.neverInline && naturalDensity === 'inline' ? 'standard' : naturalDensity;
+    const density = options?.keepFullCards ? 'standard' : naturalDensity;
 
     // One device does not earn a card inside a card. The section keeps its
     // glass surface and its header and drops the grid entirely; the control
@@ -5241,16 +5256,19 @@ export function RoomsDashboard({
     const baseGridOptions =
       options?.gridOptions ?? (options?.widgetWidth ? { ...responsiveGridOptions, widgetWidth: options.widgetWidth } : responsiveGridOptions);
     // Two or three devices pay the section's fixed chrome between them, so
-    // their tiles are capped at one grid row and one column: the group then
-    // fits on a single row instead of two, and a light that is on no longer
-    // spends a second row on a slider inside what is only a launcher.
+    // their tiles are capped at one grid row and at a third of the row: the
+    // group then fits on a single row instead of two, and a light that is on no
+    // longer spends a second row on a slider inside what is only a launcher.
+    // A third, not one column: a wide screen gives the dense grid six columns,
+    // and one of them left a device name two letters long.
+    const denseTileWidth = Math.max(1, Math.floor(clusterGridCols / ROOM_SECTION_DENSE_MAX_TILES));
     const widgetGridOptions =
       density === 'dense'
         ? {
             ...baseGridOptions,
             resolveSpan: (widget: Widget, span: RoomWidgetGridSpan, breakpoint: GridEngineBreakpoint) => {
               const resolved = baseGridOptions?.resolveSpan?.(widget, span, breakpoint) ?? span;
-              return { ...resolved, w: 1, h: DENSE_TILE_ROW_SPAN };
+              return { ...resolved, w: denseTileWidth, h: DENSE_TILE_ROW_SPAN };
             },
           }
         : baseGridOptions;
@@ -7842,7 +7860,9 @@ export function RoomsDashboard({
               label: rt('fans'),
               allEntityIds: activeBuckets.fans,
               suppressMobileEmpty: true,
-              neverInline: true,
+              keepFullCards: true,
+              gridCols: 1,
+              gridOptions: FAN_SECTION_GRID_OPTIONS,
             })}
             </div>
           ) : (
@@ -7866,6 +7886,7 @@ export function RoomsDashboard({
           sectionId: 'security',
           label: rt('security'),
           allEntityIds: getRoomSectionEntityIds('security', activeBuckets),
+          keepFullCards: true,
           gridArea: 'security_cams',
           emptyTitle: rt('noSecurity'),
           emptyDescription: rt('securityEmptyDescription'),
