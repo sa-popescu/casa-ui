@@ -14,36 +14,48 @@ import {
 afterEach(() => cleanup());
 
 describe('Irrigation dashboard cards', () => {
-  it('renders the photographic hero and exposes the operational controls', () => {
-    const onPrimaryAction = vi.fn();
-    const onRainSensorToggle = vi.fn();
+  const heroProps = {
+    masterTitle: 'System stopped',
+    temperature: 18,
+    humidity: 54,
+    rainProbability: 12,
+    rainStatusLabel: 'Clear',
+    rainSummaryTitle: 'No rain detected',
+    rainSummaryDescription: 'Rain sensor available',
+    rainSensorEnabled: true,
+    rainSensorSyncing: false,
+    onRainSensorToggle: vi.fn(),
+  };
 
-    const { container } = render(
-      <IrrigationHero
-        masterTitle="Sistema fermo"
-        masterIsRunning={false}
-        masterIsStopped
-        temperature={18}
-        humidity={54}
-        rainProbability={12}
-        rainStatusLabel="Sereno"
-        rainSummaryTitle="Nessuna pioggia rilevata"
-        rainSummaryDescription="Sensore pioggia disponibile"
-        rainSensorEnabled
-        rainSensorSyncing={false}
-        onRainSensorToggle={onRainSensorToggle}
-        onPrimaryAction={onPrimaryAction}
-        onStop={vi.fn()}
-      />,
+  it('renders the photographic hero and offers a stop only while a zone runs', () => {
+    const onPrimaryAction = vi.fn();
+
+    const { container, rerender } = render(
+      <IrrigationHero {...heroProps} masterIsRunning={false} masterControlAvailable onPrimaryAction={onPrimaryAction} />,
     );
 
     expect(container.querySelector('img')?.getAttribute('src')).toContain('irrigation-smart-hero');
     expect(screen.getByRole('heading', { name: 'Your garden is ready' })).toBeTruthy();
     expect(screen.getByText('Rain protection')).toBeTruthy();
     expect(screen.getByText('Sensor active for cycles')).toBeTruthy();
+    // Idle, there is no master button: starting stays on the zones, because
+    // opening every valve at once can ask for more water than the supply gives.
+    expect(screen.queryByRole('button', { name: /start/i })).toBeNull();
+    expect(screen.queryByRole('button', { name: /stop/i })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Start irrigation' }));
+    rerender(
+      <IrrigationHero {...heroProps} masterIsRunning masterControlAvailable onPrimaryAction={onPrimaryAction} />,
+    );
+    fireEvent.click(screen.getByRole('button', { name: /stop/i }));
     expect(onPrimaryAction).toHaveBeenCalledTimes(1);
+  });
+
+  it('says so when no zone points at an entity, instead of claiming the garden is ready', () => {
+    render(
+      <IrrigationHero {...heroProps} masterIsRunning={false} masterControlAvailable={false} onPrimaryAction={vi.fn()} />,
+    );
+    expect(screen.getByRole('heading', { name: 'No zone connected yet' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /stop/i })).toBeNull();
   });
 
   it('keeps zone, moisture and usage data explicit without inventing measurements', () => {

@@ -37,7 +37,6 @@ import {
 import { loadHassAuthTokensFromStorage, normalizeHassUrl } from '../services/haLive';
 import { useI18n } from '../i18n/I18nProvider';
 import {
-  ChevronRight,
   CalendarDays,
   Clock3,
   CloudRain,
@@ -47,11 +46,7 @@ import {
   Leaf,
   LeafyGreen,
   LayoutDashboard,
-  MapPinned,
-  Minus,
-  Play,
   Plus,
-  Square,
   Sprout,
   Settings2,
   TreePine,
@@ -59,43 +54,6 @@ import {
   Waves,
   X,
 } from 'lucide-react';
-
-const svgDataUri = (svg) => `data:image/svg+xml;utf8,${encodeURIComponent(svg.replace(/\s+/g, ' ').trim())}`;
-
-const buildPortalBackdropStyle = (svg, tint) => ({
-  backgroundImage: `${tint}, url("${svgDataUri(svg)}")`,
-  backgroundPosition: 'center',
-  backgroundSize: 'cover',
-});
-
-// Title and description are not stored here: LauncherView resolves both from
-// the `apps.portal.*` translation keys before the card is rendered.
-const SYSTEM_PORTALS = [
-  {
-    id: 'smart-irrigation',
-    route: '/appgallery/irrigation',
-    icon: Sprout,
-    iconWrapClass: 'bg-emerald-400/20 text-emerald-200',
-    glowClass: 'from-emerald-400/30 via-cyan-400/10 to-transparent',
-    borderHoverClass: 'group-hover:border-emerald-300/35',
-    backdropStyle: buildPortalBackdropStyle(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
-        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M58 514c168-92 342-116 522-70s366 20 562-78" stroke="#bbf7d0" stroke-opacity=".2" stroke-width="9"/>
-          <path d="M74 586c162-88 326-108 494-58s346 30 568-86" stroke="#67e8f9" stroke-opacity=".13" stroke-width="8"/>
-          <path d="M194 454c54-136 148-204 282-204 98 0 174 34 228 102" stroke="#86efac" stroke-opacity=".18" stroke-width="6"/>
-          <path d="M370 380c-46-70-116-114-210-132 10 96 70 158 180 186" fill="#22c55e" fill-opacity=".1" stroke="#bbf7d0" stroke-opacity=".22" stroke-width="5"/>
-          <path d="M474 372c26-98 96-174 210-228 20 118-28 202-144 254" fill="#34d399" fill-opacity=".1" stroke="#a7f3d0" stroke-opacity=".23" stroke-width="5"/>
-          <path d="M724 476V326h232v150" stroke="#a7f3d0" stroke-opacity=".18" stroke-width="6"/>
-          <path d="M770 360h140M770 402h140M770 444h140M816 326v150M864 326v150" stroke="#bbf7d0" stroke-opacity=".13" stroke-width="4"/>
-          <path d="M972 252c0 48-34 78-76 78s-76-30-76-78c0-38 48-92 76-130 28 38 76 92 76 130Z" fill="#22d3ee" fill-opacity=".08" stroke="#67e8f9" stroke-opacity=".2" stroke-width="5"/>
-          <path d="M1040 392c58 20 92 58 104 112M1078 390c-4 54-36 94-94 120" stroke="#bbf7d0" stroke-opacity=".16" stroke-width="6"/>
-        </g>
-      </svg>`,
-      'radial-gradient(85% 90% at 25% 20%, rgba(74,222,128,0.18), transparent 58%), linear-gradient(135deg, rgba(16,185,129,0.14), rgba(8,145,178,0.06) 58%, rgba(2,6,23,0.05))',
-    ),
-  },
-];
 
 // Every entry gets its label from the `irrigation.nav.*` translation keys when
 // the workspace is rendered, so none is stored here.
@@ -495,27 +453,6 @@ function resolveBooleanEntityValue(states, entityId, fallback = false) {
   return isEntityOnState(entity.state);
 }
 
-function formatSelectOptionLabel(entityId, states) {
-  const entity = states?.[entityId];
-  if (!entity) {
-    return entityId;
-  }
-  const friendlyName =
-    typeof entity.rawAttributes?.friendly_name === 'string' ? entity.rawAttributes.friendly_name.trim() : '';
-  return friendlyName ? `${friendlyName} (${entityId})` : entityId;
-}
-
-function buildEntityOptions(options, currentValue) {
-  const normalizedCurrent = normalizeEntityId(currentValue);
-  if (!normalizedCurrent) {
-    return [...options];
-  }
-  if (options.includes(normalizedCurrent)) {
-    return [...options];
-  }
-  return [normalizedCurrent, ...options];
-}
-
 function isValidTimeToken(value) {
   return typeof value === 'string' && /^([01]\d|2[0-3]):([0-5]\d)$/.test(value.trim());
 }
@@ -739,21 +676,27 @@ function resolveZoneTurnService(entityId, shouldTurnOn) {
   return `homeassistant.${shouldTurnOn ? 'turn_on' : 'turn_off'}`;
 }
 
-const generateZoneAutomation = (zoneConfig, irrigationState) => {
+/**
+ * `labels` carries the names the automation is written with, in the owner's
+ * language. They land in Home Assistant's own automation list, which is where
+ * the Italian and the old product name used to show. The id stays the same, so
+ * an existing automation is renamed on the next save rather than duplicated.
+ */
+const generateZoneAutomation = (zoneConfig, irrigationState, labels) => {
   const zoneEntityId = normalizeEntityId(zoneConfig.entityId) || irrigationState.zoneEntityById[zoneConfig.id] || '';
   const startService = resolveZoneTurnService(zoneEntityId, true);
   const stopService = resolveZoneTurnService(zoneEntityId, false);
 
   return {
     id: `irrigation_${zoneConfig.id}`,
-    alias: `Irrigazione Smart: ${zoneConfig.name}`,
-    description: 'Generata da Dashboard Lumina',
+    alias: labels.alias,
+    description: labels.description,
     mode: 'single',
     trigger: zoneConfig.startTimes.map((time) => ({ platform: 'time', at: time })),
     condition: [
       { condition: 'time', weekday: zoneConfig.days },
       {
-        alias: 'Verifica Pioggia e Umidita',
+        alias: labels.conditionAlias,
         condition: 'template',
         value_template: buildIrrigationConditionTemplate(irrigationState),
       },
@@ -765,13 +708,6 @@ const generateZoneAutomation = (zoneConfig, irrigationState) => {
     ],
   };
 };
-
-function formatCountdownLabel(totalSeconds) {
-  const clampedSeconds = Math.max(0, Math.floor(totalSeconds));
-  const minutes = Math.floor(clampedSeconds / 60);
-  const seconds = clampedSeconds % 60;
-  return `${minutes}:${seconds.toString().padStart(2, '0')}`;
-}
 
 const containerVariants = {
   hidden: {},
@@ -792,29 +728,6 @@ const cardVariants = {
     transition: { duration: 0.55, ease: [0.22, 1, 0.36, 1] },
   },
 };
-
-function normalizeAppGalleryViewToken(value) {
-  const token = `${value ?? ''}`.trim().toLowerCase();
-  if (!token || token === 'appgallery' || token === 'appgalley') {
-    return 'launcher';
-  }
-  if (token.startsWith('irrigation')) {
-    return 'irrigation';
-  }
-  return 'launcher';
-}
-
-function readViewFromPath(pathLike) {
-  const segments = `${pathLike ?? ''}`
-    .split('/')
-    .map((entry) => entry.trim().toLowerCase())
-    .filter(Boolean);
-  const index = segments.findIndex((entry) => entry === 'appgallery' || entry === 'appgalley');
-  if (index === -1) {
-    return null;
-  }
-  return normalizeAppGalleryViewToken(segments[index + 1] ?? 'launcher');
-}
 
 function resolveOptionalNumericEntityValue(states, entityId) {
   return resolveNumericEntityValue(states, entityId, null);
@@ -865,44 +778,6 @@ function resolveIrrigationSectionFromLocation() {
   return resolveIrrigationSectionFromTarget(window.location.href);
 }
 
-function resolveAppGalleryViewFromLocation() {
-  if (typeof window === 'undefined') {
-    return 'launcher';
-  }
-
-  try {
-    const parsed = new URL(window.location.href);
-    const fromPath = readViewFromPath(parsed.pathname);
-    if (fromPath) {
-      return fromPath;
-    }
-
-    const hashPath = parsed.hash.replace(/^#/, '').replace(/^\//, '');
-    const fromHash = readViewFromPath(hashPath);
-    if (fromHash) {
-      return fromHash;
-    }
-
-    return normalizeAppGalleryViewToken(parsed.searchParams.get('view') ?? '');
-  } catch {
-    return 'launcher';
-  }
-}
-
-function resolveAppGalleryViewFromTarget(path) {
-  try {
-    const parsed = new URL(path, 'http://dashboard.local');
-    const fromPath = readViewFromPath(parsed.pathname);
-    if (fromPath) {
-      return fromPath;
-    }
-    const hashPath = parsed.hash.replace(/^#/, '').replace(/^\//, '');
-    return readViewFromPath(hashPath) ?? normalizeAppGalleryViewToken(parsed.searchParams.get('view') ?? '');
-  } catch {
-    return 'launcher';
-  }
-}
-
 function navigateTo(path) {
   if (typeof window === 'undefined') {
     return;
@@ -917,57 +792,6 @@ function navigateTo(path) {
   window.dispatchEvent(new PopStateEvent('popstate'));
   console.log(`Navigating to ${normalized}`);
 }
-
-function PortalCard({ portal, onNavigate = navigateTo }) {
-  const { t } = useI18n();
-  const Icon = portal.icon;
-
-  return (
-    <motion.button
-      type="button"
-      variants={cardVariants}
-      whileHover={{ scale: 1.02 }}
-      whileTap={{ scale: 0.98 }}
-      onClick={() => onNavigate(portal.route)}
-      className={`group relative flex aspect-video w-full flex-col justify-between overflow-hidden rounded-3xl border border-white/10 bg-[#08131f] p-6 text-left shadow-[0_22px_54px_var(--ui-shadow-soft)] backdrop-blur-3xl transition-colors duration-300 ${portal.borderHoverClass}`}
-    >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-cover bg-center opacity-35 saturate-125 transition-all duration-500 group-hover:scale-[1.035] group-hover:opacity-50"
-        style={portal.backdropStyle}
-      />
-      <div
-        aria-hidden
-        className={`pointer-events-none absolute inset-0 bg-gradient-to-br opacity-80 transition-opacity duration-300 group-hover:opacity-100 ${portal.glowClass}`}
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(2,6,23,0.06),rgba(2,6,23,0.34)_78%)]"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute -right-10 -top-10 h-36 w-36 rounded-full bg-white/10 blur-3xl opacity-45 transition-opacity duration-300 group-hover:opacity-70"
-      />
-
-      <div className="relative z-10 flex items-start justify-between gap-4">
-        <span className={`inline-flex h-14 w-14 items-center justify-center rounded-2xl border border-white/15 ${portal.iconWrapClass}`}>
-          <Icon className="h-6 w-6" />
-        </span>
-      </div>
-
-      <div className="relative z-10 max-w-[38ch]">
-        <h3 className="text-2xl font-semibold tracking-tight text-white">{portal.title}</h3>
-        <p className="mt-2 text-sm leading-relaxed text-white/60">{portal.description}</p>
-      </div>
-
-      <div className="relative z-10 ml-auto inline-flex items-center gap-2 rounded-full border border-white/15 bg-black/30 px-3 py-1.5 text-xs text-white/70 transition-colors duration-300 group-hover:border-white/25 group-hover:text-white">
-        <span>{t('apps.gallery.open')}</span>
-        <ChevronRight className="h-3.5 w-3.5" />
-      </div>
-    </motion.button>
-  );
-}
-
 
 function ZoneConfigModal({
   isOpen,
@@ -1093,65 +917,6 @@ function ZoneConfigModal({
   );
 }
 
-function LauncherView({ onNavigate = navigateTo }) {
-  const { t } = useI18n();
-  const portalKeys = {
-    'smart-irrigation': ['apps.portal.irrigation.title', 'apps.portal.irrigation.description'],
-  };
-  return (
-    <div className="dashboard-page-content dashboard-page-content-wide gap-10 pb-8">
-      <motion.header
-        initial={{ opacity: 0, y: 12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
-        className="space-y-2"
-      >
-        <p className="dashboard-page-eyebrow">{t('apps.gallery.eyebrow')}</p>
-        <h1 className="dashboard-page-title">{t('apps.gallery.title')}</h1>
-        <p className="dashboard-page-subtitle">
-          {t('apps.gallery.subtitle')}
-        </p>
-      </motion.header>
-
-      <section className="space-y-5">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-[color:var(--ui-text-secondary)]">
-            {t('apps.gallery.systemTitle')}
-          </h2>
-          <p className="text-sm text-[color:var(--ui-text-tertiary)]">{t('apps.gallery.systemSubtitle')}</p>
-        </div>
-
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
-        >
-          {SYSTEM_PORTALS.map((portal) => {
-            const [titleKey, descriptionKey] = portalKeys[portal.id];
-            return <PortalCard key={portal.id} portal={{ ...portal, title: t(titleKey), description: t(descriptionKey) }} onNavigate={onNavigate} />;
-          })}
-        </motion.div>
-      </section>
-
-      <section className="space-y-5">
-        <div className="space-y-1">
-          <h2 className="text-sm font-semibold uppercase tracking-[0.2em] text-[color:var(--ui-text-secondary)]">{t('apps.gallery.personalTitle')}</h2>
-          <p className="text-sm text-[color:var(--ui-text-tertiary)]">{t('apps.gallery.personalSubtitle')}</p>
-        </div>
-
-        <motion.div
-          variants={containerVariants}
-          initial="hidden"
-          animate="visible"
-          className="grid grid-cols-1 gap-6 md:grid-cols-2 xl:grid-cols-3"
-        >
-        </motion.div>
-      </section>
-    </div>
-  );
-}
-
 function IrrigationRouteHeader({ eyebrow, title, description, action }) {
   return (
     <header className="xl:col-span-12">
@@ -1182,16 +947,12 @@ function IrrigationDashboardView({
   onNavigate = navigateTo,
 }) {
   const { locale, t } = useI18n();
-  // App settings live in the dedicated house-wide configuration page.
-  // Keep the legacy inline editor unreachable until its markup is removed.
-  const isEditMode = false;
   const [activeWorkspaceSection, setActiveWorkspaceSection] = React.useState(() => {
     const initialSection = navigationRoute
       ? resolveIrrigationSectionFromTarget(navigationRoute)
       : resolveIrrigationSectionFromLocation();
     return ['configuration', 'zonesManagement'].includes(initialSection) && !canConfigureApps ? 'overview' : initialSection;
   });
-  const [masterControlState, setMasterControlState] = React.useState('stopped');
   const [irrigationConfig, setIrrigationConfig] = React.useState(() => readStoredIrrigationConfig());
   const [irrigationConfigurationDraft, setIrrigationConfigurationDraft] = React.useState(
     () => readStoredIrrigationConfig(),
@@ -1865,13 +1626,6 @@ function IrrigationDashboardView({
       ),
     })), [irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, locale, resolveConfiguredZoneName]);
 
-  const updateConfigField = (field, value) => {
-    setIrrigationConfig((current) => ({
-      ...current,
-      [field]: field === 'rainSensorEnabled' ? Boolean(value) : normalizeEntityId(value),
-    }));
-  };
-
   const updateConfigurationDraftField = (field, value) => {
     setIrrigationConfigurationDraft((current) => ({
       ...current,
@@ -1922,55 +1676,6 @@ function IrrigationDashboardView({
     });
   };
 
-  const updateZoneEntity = (zoneId, value) => {
-    setIrrigationConfig((current) => {
-      return {
-        ...current,
-        zones: current.zones.map((zone) =>
-          zone.id === zoneId
-            ? {
-                ...zone,
-                entityId: normalizeEntityId(value),
-              }
-            : zone,
-        ),
-      };
-    });
-  };
-
-  const updateZoneName = (zoneId, value) => {
-    setIrrigationConfig((current) => ({
-      ...current,
-      zones: current.zones.map((zone, index) =>
-        zone.id === zoneId
-          ? {
-              ...zone,
-              name: normalizeZoneName(value, `Zona ${index + 1}`),
-            }
-          : zone,
-      ),
-    }));
-  };
-
-  const updateZoneIcon = (zoneId, iconKey) => {
-    const normalizedIconKey = typeof iconKey === 'string' ? iconKey.trim().toLowerCase() : '';
-    if (!IRRIGATION_ZONE_ICON_COMPONENTS[normalizedIconKey]) {
-      return;
-    }
-
-    setIrrigationConfig((current) => ({
-      ...current,
-      zones: current.zones.map((zone) =>
-        zone.id === zoneId
-          ? {
-              ...zone,
-              iconKey: normalizedIconKey,
-            }
-          : zone,
-      ),
-    }));
-  };
-
   const updateZoneManualDuration = (zoneId, value) => {
     const parsedValue = toNumberOrUndefined(value);
     const nextDurationMin = clamp(
@@ -2019,25 +1724,8 @@ function IrrigationDashboardView({
       };
   };
 
-  const addZone = () => {
-    setIrrigationConfig(appendNewZone);
-  };
-
   const addConfigurationZone = () => {
     setIrrigationConfigurationDraft(appendNewZone);
-  };
-
-  const resetIrrigationConfig = () => {
-    Object.values(manualZoneTimeoutsRef.current).forEach((timeoutId) => {
-      clearTimeout(timeoutId);
-    });
-    manualZoneTimeoutsRef.current = {};
-    setManualZoneSessions({});
-
-    const resetConfig = cloneDefaultIrrigationConfig();
-    setIrrigationConfig(resetConfig);
-    setZoneEnabled(Object.fromEntries(resetConfig.zones.map((zone) => [zone.id, Boolean(zone.enabled)])));
-    setManualNowTs(Date.now());
   };
 
   const openZoneConfigModal = (zoneId) => {
@@ -2204,7 +1892,11 @@ function IrrigationDashboardView({
     irrigationStateOverride = irrigationState,
     saveOptions = {},
   ) => {
-    const automationJson = generateZoneAutomation(zoneConfig, irrigationStateOverride);
+    const automationJson = generateZoneAutomation(zoneConfig, irrigationStateOverride, {
+      alias: t('irrigation.automation.alias', { zone: zoneConfig.name }),
+      description: t('irrigation.automation.description'),
+      conditionAlias: t('irrigation.automation.conditionAlias'),
+    });
     return saveAutomationToHA(automationJson, saveOptions);
   };
 
@@ -2489,19 +2181,31 @@ function IrrigationDashboardView({
     setManualNowTs(Date.now());
   };
 
-  const masterIsStopped = masterControlState === 'stopped';
-  const masterIsRunning = masterControlState === 'running';
+  // The master state is read from the zones, never from a local flag: it is
+  // running when a zone entity reports on, idle when the configured zones all
+  // report off, and unknown while no zone points at an entity yet. Nothing here
+  // claims a state the home has not reported.
+  const commandableZones = zones.filter((zone) => Boolean(zone.entityId));
+  const runningZones = commandableZones.filter((zone) => zone.status === 'active');
+  const masterState = commandableZones.length === 0
+    ? 'unknown'
+    : runningZones.length > 0
+      ? 'running'
+      : 'idle';
+  const masterIsRunning = masterState === 'running';
+  const masterIsKnown = masterState !== 'unknown';
   const masterTitle = masterIsRunning
     ? t('irrigation.summary.systemActive')
-    : masterIsStopped
+    : masterIsKnown
       ? t('irrigation.summary.systemStopped')
-      : t('irrigation.summary.systemPaused');
-  const handleMasterPrimaryAction = () => {
-    setMasterControlState((current) => (current === 'running' ? 'paused' : 'running'));
-  };
+      : t('irrigation.summary.systemUnconfigured');
 
-  const handleMasterStop = () => {
-    setMasterControlState('stopped');
+  // One button, and it does what it says: stop every zone that is running. It
+  // is only there while something runs. Starting stays on the zones: opening
+  // every valve at once can ask for more water than the supply delivers.
+  const handleMasterPrimaryAction = async () => {
+    if (!masterIsRunning) return;
+    await Promise.all(runningZones.map((zone) => stopZoneManualMode(zone)));
   };
 
   // Removing the last zone is allowed: a home with no irrigation is a real
@@ -2585,14 +2289,13 @@ function IrrigationDashboardView({
       navigationItems={workspaceNavigationItems}
       activeNavigationId={activeWorkspaceSection === 'zonesManagement' ? 'zones' : activeWorkspaceSection}
       onNavigationChange={handleWorkspaceNavigation}
-      onBack={() => onNavigate('/appgallery')}
+      onBack={() => onNavigate('/home')}
       statusLabel={haConnected ? t('irrigation.status.connected') : t('irrigation.status.local')}
-      mobileHeaderOverlay={!isEditMode && !['configuration', 'zonesManagement'].includes(activeWorkspaceSection)}
+      mobileHeaderOverlay={!['configuration', 'zonesManagement'].includes(activeWorkspaceSection)}
       mobileHeaderHidden
       mobileBackInNavigation
       mobileNavigationHidden={activeWorkspaceSection === 'configuration' || activeWorkspaceSection === 'zonesManagement'}
       contentClassName="bg-[color:var(--ui-bg-grouped)] md:bg-transparent"
-      backLabel={t('irrigation.backLibrary')}
     >
       {activeWorkspaceSection === 'configuration' ? (
         <IrrigationConfigurationPage
@@ -2645,103 +2348,27 @@ function IrrigationDashboardView({
         <motion.section
           id="irrigation-overview"
           variants={cardVariants}
-          className={`relative scroll-mt-5 overflow-hidden xl:col-span-8 ${activeWorkspaceSection !== 'overview' ? 'hidden' : isEditMode ? 'mx-3 mt-3 rounded-[2rem] border border-white/10 bg-[#071723] p-6 text-white backdrop-blur-3xl md:mx-0 md:mt-0 lg:p-8' : 'sticky top-0 z-0 md:static'}`}
+          className={`relative scroll-mt-5 overflow-hidden xl:col-span-8 ${activeWorkspaceSection !== 'overview' ? 'hidden' : 'sticky top-0 z-0 md:static'}`}
         >
-          {isEditMode ? <div className="pointer-events-none absolute -right-16 -top-16 h-56 w-56 rounded-full bg-sky-500/15 blur-[90px]" /> : null}
-
-          {isEditMode ? (
-            <div className="space-y-5">
-              <div className="flex flex-wrap items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-white/55">Config Panel 1</p>
-                  <h2 className="mt-2 text-2xl font-semibold text-white">Master Control</h2>
-                  <p className="mt-1 text-sm text-white/55">
-                    Configura sensore pioggia, sorgente meteo, umidita aria e temperatura esterna.
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={resetIrrigationConfig}
-                  className="rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs uppercase tracking-[0.14em] text-white/75 transition-colors hover:bg-white/10"
-                >
-                  Reset Config
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2 xl:grid-cols-4">
-                {[
-                  {
-                    key: 'rainSensorEntityId',
-                    label: t('irrigation.sensor.rain'),
-                    options: buildEntityOptions(binarySensorOptions, irrigationConfig.rainSensorEntityId),
-                  },
-                  {
-                    key: 'weatherEntityId',
-                    label: t('irrigation.sensor.weatherSource'),
-                    options: buildEntityOptions(weatherOptions, irrigationConfig.weatherEntityId),
-                  },
-                  {
-                    key: 'humidityEntityId',
-                    label: t('irrigation.sensor.humidity'),
-                    options: buildEntityOptions(sensorOptions, irrigationConfig.humidityEntityId),
-                  },
-                  {
-                    key: 'outdoorTempEntityId',
-                    label: t('irrigation.sensor.outdoorTemp'),
-                    options: buildEntityOptions(sensorOptions, irrigationConfig.outdoorTempEntityId),
-                  },
-                ].map((field) => (
-                  <label key={field.key} className="block">
-                    <span className="text-xs uppercase tracking-[0.16em] text-white/55">{field.label}</span>
-                    <input
-                      type="text"
-                      value={irrigationConfig[field.key]}
-                      onChange={(event) => updateConfigField(field.key, event.target.value)}
-                      list={`edit-master-${field.key}-options`}
-                      placeholder="Scrivi entity_id o scegli dai suggerimenti"
-                      autoComplete="off"
-                      spellCheck={false}
-                      className="mt-2 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/35 focus:border-cyan-300/40"
-                    />
-                    <datalist id={`edit-master-${field.key}-options`}>
-                      {field.options.map((entityId) => (
-                        <option
-                          key={`edit-master-${field.key}-${entityId}`}
-                          value={entityId}
-                          label={formatSelectOptionLabel(entityId, haStates)}
-                        />
-                      ))}
-                    </datalist>
-                  </label>
-                ))}
-              </div>
-
-              {!haConnected ? (
-                <p className="rounded-xl border border-amber-300/30 bg-amber-400/12 px-3 py-2 text-xs text-amber-100">
-                  {t('irrigation.notify.offline')}
-                </p>
-              ) : null}
-            </div>
-          ) : (
-            <IrrigationHero
-              masterTitle={masterTitle}
-              masterIsRunning={masterIsRunning}
-              masterIsStopped={masterIsStopped}
-              temperature={outdoorTempValue}
-              humidity={humidityValue}
-              rainProbability={rainForecastProbability}
-              rainStatusLabel={rainStatusLabel}
-              rainSummaryTitle={rainSummaryTitle}
-              rainSummaryDescription={rainSummaryDescription}
-              rainSensorEnabled={rainSensorEnabled}
-              rainSensorSyncing={isRainSensorSyncing}
-              onRainSensorToggle={() => {
-                void handleRainSensorToggle();
-              }}
-              onPrimaryAction={handleMasterPrimaryAction}
-              onStop={handleMasterStop}
-            />
-          )}
+          <IrrigationHero
+            masterTitle={masterTitle}
+            masterIsRunning={masterIsRunning}
+            masterControlAvailable={masterIsKnown}
+            temperature={outdoorTempValue}
+            humidity={humidityValue}
+            rainProbability={rainForecastProbability}
+            rainStatusLabel={rainStatusLabel}
+            rainSummaryTitle={rainSummaryTitle}
+            rainSummaryDescription={rainSummaryDescription}
+            rainSensorEnabled={rainSensorEnabled}
+            rainSensorSyncing={isRainSensorSyncing}
+            onRainSensorToggle={() => {
+              void handleRainSensorToggle();
+            }}
+            onPrimaryAction={() => {
+              void handleMasterPrimaryAction();
+            }}
+          />
         </motion.section>
 
         <div
@@ -2768,7 +2395,7 @@ function IrrigationDashboardView({
             <IrrigationMobileOverview
               masterTitle={masterTitle}
               masterIsRunning={masterIsRunning}
-              masterIsStopped={masterIsStopped}
+              masterControlAvailable={masterIsKnown}
               temperature={outdoorTempValue}
               humidity={humidityValue}
               rainProbability={rainForecastProbability}
@@ -2780,8 +2407,9 @@ function IrrigationDashboardView({
               onRainSensorToggle={() => {
                 void handleRainSensorToggle();
               }}
-              onPrimaryAction={handleMasterPrimaryAction}
-              onStop={handleMasterStop}
+              onPrimaryAction={() => {
+                void handleMasterPrimaryAction();
+              }}
               onConfigure={canConfigureApps ? () => handleWorkspaceNavigation('configuration') : undefined}
             />
           </div> : null}
@@ -2834,48 +2462,17 @@ function IrrigationDashboardView({
 
         <motion.section
           variants={cardVariants}
-          className={`${activeWorkspaceSection !== 'overview' ? 'hidden' : ''} xl:col-span-4 ${isEditMode ? 'mx-3 mb-3 rounded-[2rem] border border-white/10 bg-[#071723] p-6 text-center text-white backdrop-blur-3xl md:mx-0 md:mb-0 lg:p-8' : 'mx-3 mb-3 md:mx-0 md:mb-0'}`}
+          className={`${activeWorkspaceSection !== 'overview' ? 'hidden' : ''} mx-3 mb-3 md:mx-0 md:mb-0 xl:col-span-4`}
         >
-          {isEditMode ? (
-            <div className="flex h-full flex-col justify-between text-left">
-              <div>
-                <p className="text-xs uppercase tracking-[0.2em] text-white/55">Config Panel 2</p>
-                <h3 className="mt-2 text-xl font-semibold text-white">Umidita Terreno</h3>
-                <p className="mt-1 text-sm text-white/55">
-                  Seleziona il sensore per alimentare il gauge di umidita del terreno.
-                </p>
-              </div>
-
-              <label className="mt-5 block">
-                <span className="text-xs uppercase tracking-[0.16em] text-white/55">Sensore Umidita Terreno</span>
-                <input
-                  type="text"
-                  value={irrigationConfig.soilMoistureEntityId}
-                  onChange={(event) => updateConfigField('soilMoistureEntityId', event.target.value)}
-                  list="edit-soil-moisture-options"
-                  placeholder="sensor.soil_moisture"
-                  autoComplete="off"
-                  spellCheck={false}
-                  className="mt-2 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/35 focus:border-cyan-300/40"
-                />
-                <datalist id="edit-soil-moisture-options">
-                  {buildEntityOptions(sensorOptions, irrigationConfig.soilMoistureEntityId).map((entityId) => (
-                    <option key={`edit-soil-${entityId}`} value={entityId} label={formatSelectOptionLabel(entityId, haStates)} />
-                  ))}
-                </datalist>
-              </label>
+          <div className="h-full xl:grid xl:grid-rows-2 xl:gap-5">
+            <IrrigationMoistureCard value={moisturePct} description={moistureText} />
+            <div className="hidden min-h-0 xl:block">
+              <IrrigationScheduleSnapshotCard
+                items={overviewScheduleItems}
+                onOpen={() => handleWorkspaceNavigation('calendar')}
+              />
             </div>
-          ) : (
-            <div className="h-full xl:grid xl:grid-rows-2 xl:gap-5">
-              <IrrigationMoistureCard value={moisturePct} description={moistureText} />
-              <div className="hidden min-h-0 xl:block">
-                <IrrigationScheduleSnapshotCard
-                  items={overviewScheduleItems}
-                  onOpen={() => handleWorkspaceNavigation('calendar')}
-                />
-              </div>
-            </div>
-          )}
+          </div>
         </motion.section>
 
         <motion.section
@@ -2906,341 +2503,42 @@ function IrrigationDashboardView({
         <motion.section
           id="irrigation-zones"
           variants={cardVariants}
-          className={`scroll-mt-5 ${activeWorkspaceSection !== 'zones' ? 'hidden' : ''} xl:col-span-12 ${isEditMode ? 'rounded-[2rem] border border-white/10 bg-[#071723] p-6 text-white backdrop-blur-3xl lg:p-8' : ''}`}
+          className={`scroll-mt-5 ${activeWorkspaceSection !== 'zones' ? 'hidden' : ''} xl:col-span-12`}
         >
-          {isEditMode ? (
-            <>
-              <div className="mb-6 flex items-start justify-between gap-4">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.2em] text-white/55">Config Panel 3</p>
-                  <h3 className="mt-2 text-2xl font-semibold text-white">Controllo Zone</h3>
-                  <p className="mt-1 text-sm text-white/50">{`${configuredZonesCount} settori configurati`}</p>
-                </div>
-                <button
-                  type="button"
-                  onClick={addZone}
-                  className="inline-flex items-center gap-2 rounded-xl border border-cyan-300/30 bg-cyan-400/12 px-3 py-2 text-xs font-semibold uppercase tracking-[0.14em] text-cyan-100 transition-colors hover:bg-cyan-400/20"
-                >
-                  <Plus className="h-3.5 w-3.5" />
-                  <span>Nuova Zona</span>
-                </button>
-              </div>
-
-              <div className="space-y-3">
-                {irrigationConfig.zones.map((zone, index) => {
-                  const fieldKey = `zone-editor-${zone.id}-${index}`;
-                  const options = buildEntityOptions(zoneEntityOptions, zone.entityId);
-
-                  return (
-                    <div key={fieldKey} className="rounded-2xl border border-white/10 bg-white/[0.03] p-4">
-                      <div className="grid grid-cols-1 gap-3 xl:grid-cols-2">
-                        <label className="block">
-                          <span className="text-xs uppercase tracking-[0.14em] text-white/55">{`Nome Zona ${index + 1}`}</span>
-                          <input
-                            type="text"
-                            value={zone.name ?? ''}
-                            onChange={(event) => updateZoneName(zone.id, event.target.value)}
-                            placeholder="Es. Prato Sud"
-                            autoComplete="off"
-                            spellCheck={false}
-                            className="mt-2 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/35 focus:border-cyan-300/40"
-                          />
-                        </label>
-
-                        <label className="block">
-                          <span className="text-xs uppercase tracking-[0.14em] text-white/55">Entity Zona</span>
-                          <input
-                            type="text"
-                            value={zone.entityId ?? ''}
-                            onChange={(event) => updateZoneEntity(zone.id, event.target.value)}
-                            list={`${fieldKey}-entity-options`}
-                            placeholder="switch.irrigation_zona_x"
-                            autoComplete="off"
-                            spellCheck={false}
-                            className="mt-2 w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none placeholder:text-white/35 focus:border-cyan-300/40"
-                          />
-                          <datalist id={`${fieldKey}-entity-options`}>
-                            {options.map((entityId) => (
-                              <option
-                                key={`${fieldKey}-${entityId}`}
-                                value={entityId}
-                                label={formatSelectOptionLabel(entityId, haStates)}
-                              />
-                            ))}
-                          </datalist>
-                        </label>
-
-                        <div className="xl:col-span-2">
-                          <span className="text-xs uppercase tracking-[0.14em] text-white/55">Icona Zona</span>
-                          <div className="mt-2 flex flex-wrap gap-2">
-                            {IRRIGATION_ZONE_ICON_OPTIONS.map((option) => {
-                              const OptionIcon = option.icon;
-                              const selected = (zone.iconKey ?? DEFAULT_NEW_ZONE_ICON_KEY) === option.key;
-                              return (
-                                <button
-                                  key={`${fieldKey}-icon-${option.key}`}
-                                  type="button"
-                                  onClick={() => updateZoneIcon(zone.id, option.key)}
-                                  aria-pressed={selected}
-                                  title={t(option.labelKey)}
-                                  className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.1em] transition-colors ${
-                                    selected
-                                      ? 'border-cyan-300/45 bg-cyan-400/20 text-cyan-100'
-                                      : 'border-white/12 bg-white/[0.04] text-white/70 hover:text-white'
-                                  }`}
-                                >
-                                  <OptionIcon className="h-3.5 w-3.5" />
-                                  <span>{t(option.labelKey)}</span>
-                                </button>
-                              );
-                            })}
-                          </div>
-                        </div>
-
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </>
-          ) : (
-            <>
+          <div>
+            <div className="mb-3 flex items-center justify-between gap-3">
               <div>
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <div>
-                    <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.route.sectors')}</p>
-                    <h2 className="mt-0.5 text-xl font-semibold tracking-[-0.035em] text-[color:var(--ui-text-primary)]">{t('irrigation.route.yourZones')}</h2>
-                  </div>
-                  <span className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-[10px] font-semibold text-[color:var(--ui-text-secondary)]">
-                    {configuredZonesCount}
-                  </span>
-                </div>
-                {zones.length ? (
-                  <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
-                    {zones.map((zone) => (
-                      <IrrigationZoneCard
-                        key={`mobile-${zone.id}`}
-                        zone={zone}
-                        onProgram={() => openZoneConfigModal(zone.id)}
-                        onDurationChange={(value) => updateZoneManualDuration(zone.id, value)}
-                        onManualToggle={() => {
-                          if (zone.isManualActive) {
-                            void stopZoneManualMode(zone);
-                            return;
-                          }
-                          void startZoneManualMode(zone);
-                        }}
-                      />
-                    ))}
-                  </div>
-                ) : (
-                  <IrrigationZonesEmptyState
-                    onAddZone={canConfigureApps ? () => handleWorkspaceNavigation('zonesManagement') : undefined}
+                <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.route.sectors')}</p>
+                <h2 className="mt-0.5 text-xl font-semibold tracking-[-0.035em] text-[color:var(--ui-text-primary)]">{t('irrigation.route.yourZones')}</h2>
+              </div>
+              <span className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-[10px] font-semibold text-[color:var(--ui-text-secondary)]">
+                {configuredZonesCount}
+              </span>
+            </div>
+            {zones.length ? (
+              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
+                {zones.map((zone) => (
+                  <IrrigationZoneCard
+                    key={`mobile-${zone.id}`}
+                    zone={zone}
+                    onProgram={() => openZoneConfigModal(zone.id)}
+                    onDurationChange={(value) => updateZoneManualDuration(zone.id, value)}
+                    onManualToggle={() => {
+                      if (zone.isManualActive) {
+                        void stopZoneManualMode(zone);
+                        return;
+                      }
+                      void startZoneManualMode(zone);
+                    }}
                   />
-                )}
+                ))}
               </div>
-
-              {false ? (
-              <div className="hidden">
-              <div className="mb-6 flex items-end justify-between gap-4">
-                <div>
-                  <h3 className="text-2xl font-semibold text-white">Controllo Zone</h3>
-                  <p className="text-sm text-white/50">{`${configuredZonesCount} settori configurati`}</p>
-                </div>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => console.log('Open irrigation map')}
-                    className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/5 px-3 py-1.5 text-xs text-cyan-200 transition-colors hover:bg-white/10"
-                  >
-                    <span>Vedi Mappa</span>
-                    <MapPinned className="h-3.5 w-3.5" />
-                  </button>
-                </div>
-              </div>
-
-              <div className="space-y-3">
-                {zones.map((zone) => {
-                  const Icon = zone.icon;
-                  const isAlert = zone.status === 'alert';
-                  const isActive = zone.status === 'active';
-                  const isScheduled = zone.status === 'scheduled';
-
-                  const rowClassName = isActive
-                    ? 'border-cyan-300/30 bg-cyan-400/10 shadow-[0_0_32px_-14px_rgba(34,211,238,0.55)]'
-                    : isAlert
-                      ? 'border-rose-300/25 bg-rose-500/10'
-                      : isScheduled
-                        ? 'border-amber-300/25 bg-amber-500/10'
-                        : 'border-white/10 bg-white/[0.03] hover:bg-white/[0.06]';
-
-                  const detailClassName = isAlert
-                    ? 'text-rose-200/90'
-                    : isActive
-                      ? 'text-cyan-200/95'
-                      : isScheduled
-                        ? 'text-amber-200/90'
-                        : 'text-white/50';
-                  const manualButtonActive = zone.isManualActive;
-                  const manualButtonLabel = manualButtonActive ? 'Arresta' : 'Avvia';
-                  const ManualButtonIcon = manualButtonActive ? Square : Play;
-                  const manualProgressPct = manualButtonActive ? zone.progress : 0;
-                  const manualCountdownLabel = manualButtonActive
-                    ? zone.manualRemainingSeconds > 5999
-                      ? `${Math.ceil(zone.manualRemainingSeconds / 60)}m`
-                      : formatCountdownLabel(zone.manualRemainingSeconds)
-                    : '';
-                  const ringRadius = 20;
-                  const ringCircumference = 2 * Math.PI * ringRadius;
-                  const ringDashOffset = ringCircumference * (1 - clamp(manualProgressPct, 0, 100) / 100);
-                  const hasZoneEntityConfigured = Boolean(normalizeEntityId(zone.entityId));
-                  const hasIncompleteConfig = !hasZoneEntityConfigured;
-                  const manualActionDisabled = isAlert || hasIncompleteConfig;
-                  const programButtonDisabled = hasIncompleteConfig;
-                  const iconRingTrackColor = isAlert
-                    ? 'rgba(251,113,133,0.28)'
-                    : isScheduled
-                      ? 'rgba(251,191,36,0.26)'
-                      : 'rgba(255,255,255,0.16)';
-                  const iconRingProgressColor = isAlert
-                    ? 'rgba(251,113,133,0.95)'
-                    : isScheduled
-                      ? 'rgba(251,191,36,0.95)'
-                      : 'rgba(34,211,238,0.98)';
-                  const iconCoreClassName = isActive
-                    ? 'border-cyan-300/30 bg-cyan-400/20 text-cyan-200'
-                    : isAlert
-                      ? 'border-rose-300/25 bg-rose-400/20 text-rose-200'
-                      : isScheduled
-                        ? 'border-amber-300/25 bg-amber-400/20 text-amber-200'
-                        : 'border-white/10 bg-white/5 text-white/60';
-
-                  return (
-                    <div
-                      key={zone.id}
-                      className={`rounded-2xl border p-4 transition-colors ${rowClassName}`}
-                    >
-                      <div className="flex items-center gap-3 overflow-x-auto pb-1">
-                        <div className="relative h-11 w-11 shrink-0">
-                          <svg className="absolute inset-0 -rotate-90" viewBox="0 0 44 44" aria-hidden>
-                            <circle
-                              cx="22"
-                              cy="22"
-                              r={ringRadius}
-                              fill="none"
-                              stroke={iconRingTrackColor}
-                              strokeWidth="2.5"
-                            />
-                            {manualButtonActive ? (
-                              <circle
-                                cx="22"
-                                cy="22"
-                                r={ringRadius}
-                                fill="none"
-                                stroke={iconRingProgressColor}
-                                strokeWidth="2.8"
-                                strokeLinecap="round"
-                                strokeDasharray={ringCircumference}
-                                strokeDashoffset={ringDashOffset}
-                                style={{ transition: 'stroke-dashoffset 0.9s linear' }}
-                              />
-                            ) : null}
-                          </svg>
-                          <span
-                            className={`absolute inset-[3px] inline-flex items-center justify-center rounded-full border ${iconCoreClassName}`}
-                          >
-                            {manualButtonActive ? (
-                              <span className="text-[9px] font-semibold leading-none tabular-nums text-cyan-100">
-                                {manualCountdownLabel}
-                              </span>
-                            ) : (
-                              <Icon className="h-5 w-5" />
-                            )}
-                          </span>
-                        </div>
-
-                        <div className="flex min-w-max flex-1 items-center gap-2">
-                          <div className="min-w-[170px]">
-                            <p className="font-semibold text-white whitespace-nowrap">{zone.name}</p>
-                            <p className={`text-[11px] whitespace-nowrap ${detailClassName}`}>{zone.detail}</p>
-                            {hasIncompleteConfig ? (
-                              <p className="mt-1 text-[10px] text-amber-200/95">
-                                Configurazione incompleta nell&apos;Edit Mode
-                              </p>
-                            ) : null}
-                          </div>
-
-                          <div className="ml-auto flex items-center gap-2">
-                            <button
-                              type="button"
-                              onClick={() => openZoneConfigModal(zone.id)}
-                              disabled={programButtonDisabled}
-                              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors ${
-                                programButtonDisabled
-                                  ? 'cursor-not-allowed border-white/10 bg-white/5 text-white/40'
-                                  : 'border-cyan-300/35 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
-                              }`}
-                              aria-label={t('irrigation.zone.scheduleAria', { name: zone.name })}
-                            >
-                              <Clock3 className="h-3.5 w-3.5" />
-                              <span>Programma</span>
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => updateZoneManualDuration(zone.id, zone.manualDurationMin - 1)}
-                              disabled={isAlert || zone.manualDurationMin <= 1}
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 text-white/75 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                              aria-label={t('irrigation.zone.timerDecreaseAria', { name: zone.name })}
-                            >
-                              <Minus className="h-3.5 w-3.5" />
-                            </button>
-                            <span className="min-w-[2.2rem] text-center text-xs font-semibold text-white">
-                              {zone.manualDurationMin}
-                            </span>
-                            <button
-                              type="button"
-                              onClick={() => updateZoneManualDuration(zone.id, zone.manualDurationMin + 1)}
-                              disabled={isAlert || zone.manualDurationMin >= irrigationConfig.maximumManualDurationMin}
-                              className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 text-white/75 transition-colors hover:text-white disabled:cursor-not-allowed disabled:opacity-40"
-                              aria-label={t('irrigation.zone.timerIncreaseAria', { name: zone.name })}
-                            >
-                              <Plus className="h-3.5 w-3.5" />
-                            </button>
-
-                            <button
-                              type="button"
-                              onClick={() => {
-                                if (manualButtonActive) {
-                                  void stopZoneManualMode(zone);
-                                  return;
-                                }
-                                void startZoneManualMode(zone);
-                              }}
-                              disabled={manualActionDisabled}
-                              className={`inline-flex items-center gap-1 rounded-full border px-3 py-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] transition-colors ${
-                                manualActionDisabled
-                                  ? 'cursor-not-allowed border-white/10 bg-white/5 text-white/40'
-                                  : manualButtonActive
-                                    ? 'border-rose-300/35 bg-rose-500/15 text-rose-100 hover:bg-rose-500/25'
-                                    : 'border-cyan-300/35 bg-cyan-400/15 text-cyan-100 hover:bg-cyan-400/25'
-                              }`}
-                            >
-                              <ManualButtonIcon className="h-3.5 w-3.5" />
-                              <span>{manualButtonLabel}</span>
-                            </button>
-                          </div>
-                        </div>
-
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-              </div>
-              ) : null}
-            </>
-          )}
+            ) : (
+              <IrrigationZonesEmptyState
+                onAddZone={canConfigureApps ? () => handleWorkspaceNavigation('zonesManagement') : undefined}
+              />
+            )}
+          </div>
         </motion.section>
 
         <motion.section
@@ -3325,16 +2623,13 @@ export function AppGallery({
   onNotify,
   onNavigate: externalOnNavigate,
 } = {}) {
-  const [activeView, setActiveView] = React.useState(resolveAppGalleryViewFromLocation);
   const handleNavigate = React.useCallback(
     (path) => {
       if (typeof externalOnNavigate === 'function') {
-        setActiveView(resolveAppGalleryViewFromTarget(path));
         externalOnNavigate(path);
         return;
       }
       if (suppressBrowserNavigation) {
-        setActiveView(resolveAppGalleryViewFromTarget(path));
         return;
       }
       navigateTo(path);
@@ -3342,57 +2637,27 @@ export function AppGallery({
     [externalOnNavigate, suppressBrowserNavigation],
   );
 
-  React.useEffect(() => {
-    if (suppressBrowserNavigation) {
-      return undefined;
-    }
-    const syncView = () => {
-      setActiveView(resolveAppGalleryViewFromLocation());
-    };
-    window.addEventListener('popstate', syncView);
-    window.addEventListener('hashchange', syncView);
-    return () => {
-      window.removeEventListener('popstate', syncView);
-      window.removeEventListener('hashchange', syncView);
-    };
-  }, [suppressBrowserNavigation]);
-
-  React.useEffect(() => {
-    if (!suppressBrowserNavigation || !navigationRoute) {
-      return;
-    }
-    setActiveView(resolveAppGalleryViewFromTarget(navigationRoute));
-  }, [navigationRoute, suppressBrowserNavigation]);
-
   return (
-    <div
-      className={activeView === 'launcher'
-        ? 'dashboard-page-scroll relative bg-transparent custom-scrollbar'
-        : 'relative h-full min-h-0 w-full overflow-hidden bg-transparent'}
-    >
+    <div className="relative h-full min-h-0 w-full overflow-hidden bg-transparent">
       <div
         aria-hidden
         className="pointer-events-none absolute inset-0 -z-10 bg-[linear-gradient(180deg,color-mix(in_srgb,var(--ui-bg-canvas)_22%,transparent),transparent_36%,color-mix(in_srgb,var(--ui-bg-grouped)_28%,transparent)_100%)]"
       />
 
-      {activeView === 'irrigation' ? (
-        <IrrigationDashboardView
-          canConfigureApps={canConfigureApps}
-          currentUserId={currentUserId}
-          haConnected={haConnected}
-          haStates={haStates}
-          haEntityIds={haEntityIds}
-          haUrl={haUrl}
-          haToken={haToken}
-          onCallService={onCallService}
-          onCallApi={onCallApi}
-          onNotify={onNotify}
-          navigationRoute={navigationRoute}
-          onNavigate={handleNavigate}
-        />
-      ) : (
-        <LauncherView onNavigate={handleNavigate} />
-      )}
+      <IrrigationDashboardView
+        canConfigureApps={canConfigureApps}
+        currentUserId={currentUserId}
+        haConnected={haConnected}
+        haStates={haStates}
+        haEntityIds={haEntityIds}
+        haUrl={haUrl}
+        haToken={haToken}
+        onCallService={onCallService}
+        onCallApi={onCallApi}
+        onNotify={onNotify}
+        navigationRoute={navigationRoute}
+        onNavigate={handleNavigate}
+      />
     </div>
   );
 }

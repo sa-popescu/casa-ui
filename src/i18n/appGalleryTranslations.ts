@@ -1,10 +1,10 @@
 export const appGalleryTranslations = {
   it: {
-    'apps.shell.back': 'Torna a Casa UI', 'apps.shell.sidebar': '{app}, barra laterale', 'apps.shell.navigation': 'Navigazione {app}', 'apps.shell.library': 'Libreria',
-    'apps.gallery.eyebrow': 'App Launcher', 'apps.gallery.title': 'App Library', 'apps.gallery.subtitle': 'Accedi alle plance immersive dedicate alla tua Smart Home premium.', 'apps.gallery.systemTitle': 'Sistema e plance dedicate', 'apps.gallery.systemSubtitle': 'Portali diretti verso dashboard tecniche specializzate.', 'apps.gallery.personalTitle': 'Le tue dashboard', 'apps.gallery.personalSubtitle': 'Spazio riservato alle plance create da te.', 'apps.gallery.open': 'Apri',
-    'apps.portal.irrigation.title': 'Irrigazione Smart', 'apps.portal.irrigation.description': 'Gestione valvole, programmazione cicli e previsioni meteo.',
+    'apps.shell.back': 'Torna a Casa UI', 'apps.shell.exit': 'Esci', 'apps.shell.sidebar': '{app}, barra laterale', 'apps.shell.navigation': 'Navigazione {app}', 
+    
+    
     'irrigation.appName': 'Irrigazione Smart', 'irrigation.appSubtitle': 'Giardino e zone', 'irrigation.nav.overview': 'Panoramica', 'irrigation.nav.zones': 'Zone', 'irrigation.nav.calendar': 'Calendario', 'irrigation.nav.usage': 'Consumi', 'irrigation.nav.settings': 'Impostazioni',
-    'irrigation.hero.eyebrow': 'Giardino intelligente', 'irrigation.hero.running': 'Irrigazione attiva', 'irrigation.hero.ready': 'Il giardino è pronto', 'irrigation.metric.temperature': 'Temperatura', 'irrigation.metric.humidity': 'Umidità', 'irrigation.metric.rain': 'Pioggia', 'irrigation.manual.running': 'Ciclo manuale in corso', 'irrigation.manual.ready': 'Automazioni e avvio manuale', 'irrigation.rain.protection': 'Protezione pioggia', 'irrigation.rain.active': 'Sensore attivo sui cicli', 'irrigation.rain.disabled': 'Protezione disattivata', 'irrigation.rain.toggle': 'Attiva o disattiva il sensore pioggia per la logica delle automazioni', 'irrigation.action.stop': 'Arresta irrigazione', 'irrigation.action.pause': 'Metti in pausa irrigazione', 'irrigation.action.start': 'Avvia irrigazione', 'irrigation.configure': 'Configura irrigazione',
+    'irrigation.hero.eyebrow': 'Giardino intelligente', 'irrigation.hero.unconfigured': 'Nessuna zona collegata', 'irrigation.manual.unconfigured': 'Collega una zona a una valvola per comandarla da qui', 'irrigation.hero.running': 'Irrigazione attiva', 'irrigation.hero.ready': 'Il giardino è pronto', 'irrigation.metric.temperature': 'Temperatura', 'irrigation.metric.humidity': 'Umidità', 'irrigation.metric.rain': 'Pioggia', 'irrigation.manual.running': 'Ciclo manuale in corso', 'irrigation.manual.ready': 'Automazioni e avvio manuale', 'irrigation.rain.protection': 'Protezione pioggia', 'irrigation.rain.active': 'Sensore attivo sui cicli', 'irrigation.rain.disabled': 'Protezione disattivata', 'irrigation.rain.toggle': 'Attiva o disattiva il sensore pioggia per la logica delle automazioni', 'irrigation.action.stop': 'Arresta irrigazione', 'irrigation.action.start': 'Avvia irrigazione', 'irrigation.configure': 'Configura irrigazione',
     'irrigation.soil.health': 'Salute terreno', 'irrigation.soil.optimal': 'Umidità ottimale', 'irrigation.soil.noSensor': 'Nessun sensore terreno', 'irrigation.soil.noSensorDescription': 'Seleziona un sensore di umidità del terreno nelle impostazioni per vedere una lettura qui.', 'irrigation.zone.configure': 'Seleziona una valvola o uno switch per questa zona', 'irrigation.zone.program': 'Programma {name}', 'irrigation.zone.timerDecrease': 'Riduci timer {name}', 'irrigation.zone.timerIncrease': 'Aumenta timer {name}', 'irrigation.zone.pending': 'Comando {name} in attesa', 'irrigation.zone.stop': 'Arresta {name}', 'irrigation.zone.start': 'Avvia {name}',
     'irrigation.zones.open': 'Apri riepilogo settori irrigui', 'irrigation.zones.eyebrow': 'Zone irrigazione', 'irrigation.zones.title': 'Stato zone', 'irrigation.zones.attention': 'Attenzione', 'irrigation.zones.running': 'In corso', 'irrigation.zones.waiting': 'In attesa', 'irrigation.zones.next': 'Prossimo ciclo', 'irrigation.zones.activeOne': '{count} attiva', 'irrigation.zones.activeMany': '{count} attive', 'irrigation.zones.allStopped': 'Tutte ferme', 'irrigation.zones.alerts': '{count} avvisi',
     'irrigation.schedule.open': 'Apri riepilogo programmazione', 'irrigation.schedule.eyebrow': 'Calendario', 'irrigation.schedule.next': 'Prossimi cicli', 'irrigation.schedule.empty': 'Nessun ciclo programmato', 'irrigation.schedule.full': 'Calendario completo',
@@ -14,11 +14,11 @@ export const appGalleryTranslations = {
     'irrigation.usage.noMeter': 'Contatore acqua non configurato',
   },
   en: {
-    'apps.shell.back': 'Back to Casa UI', 'apps.shell.sidebar': '{app} sidebar', 'apps.shell.navigation': '{app} navigation', 'apps.shell.library': 'Library',
-    'apps.gallery.eyebrow': 'App Launcher', 'apps.gallery.title': 'App Library', 'apps.gallery.subtitle': 'Open immersive workspaces designed for your premium smart home.', 'apps.gallery.systemTitle': 'Dedicated apps and workspaces', 'apps.gallery.systemSubtitle': 'Direct access to specialized technical dashboards.', 'apps.gallery.personalTitle': 'Your dashboards', 'apps.gallery.personalSubtitle': 'A space for dashboards created by you.', 'apps.gallery.open': 'Open',
-    'apps.portal.irrigation.title': 'Smart Irrigation', 'apps.portal.irrigation.description': 'Valve control, cycle scheduling and weather forecasts.',
+    'apps.shell.back': 'Back to Casa UI', 'apps.shell.exit': 'Exit', 'apps.shell.sidebar': '{app} sidebar', 'apps.shell.navigation': '{app} navigation', 
+    
+    
     'irrigation.appName': 'Smart Irrigation', 'irrigation.appSubtitle': 'Garden and zones', 'irrigation.nav.overview': 'Overview', 'irrigation.nav.zones': 'Zones', 'irrigation.nav.calendar': 'Calendar', 'irrigation.nav.usage': 'Usage', 'irrigation.nav.settings': 'Settings',
-    'irrigation.hero.eyebrow': 'Smart garden', 'irrigation.hero.running': 'Irrigation active', 'irrigation.hero.ready': 'Your garden is ready', 'irrigation.metric.temperature': 'Temperature', 'irrigation.metric.humidity': 'Humidity', 'irrigation.metric.rain': 'Rain', 'irrigation.manual.running': 'Manual cycle in progress', 'irrigation.manual.ready': 'Automations and manual start', 'irrigation.rain.protection': 'Rain protection', 'irrigation.rain.active': 'Sensor active for cycles', 'irrigation.rain.disabled': 'Protection disabled', 'irrigation.rain.toggle': 'Enable or disable the rain sensor for automation logic', 'irrigation.action.stop': 'Stop irrigation', 'irrigation.action.pause': 'Pause irrigation', 'irrigation.action.start': 'Start irrigation', 'irrigation.configure': 'Configure irrigation',
+    'irrigation.hero.eyebrow': 'Smart garden', 'irrigation.hero.unconfigured': 'No zone connected yet', 'irrigation.manual.unconfigured': 'Link a zone to a valve to control it from here', 'irrigation.hero.running': 'Irrigation active', 'irrigation.hero.ready': 'Your garden is ready', 'irrigation.metric.temperature': 'Temperature', 'irrigation.metric.humidity': 'Humidity', 'irrigation.metric.rain': 'Rain', 'irrigation.manual.running': 'Manual cycle in progress', 'irrigation.manual.ready': 'Automations and manual start', 'irrigation.rain.protection': 'Rain protection', 'irrigation.rain.active': 'Sensor active for cycles', 'irrigation.rain.disabled': 'Protection disabled', 'irrigation.rain.toggle': 'Enable or disable the rain sensor for automation logic', 'irrigation.action.stop': 'Stop irrigation', 'irrigation.action.start': 'Start irrigation', 'irrigation.configure': 'Configure irrigation',
     'irrigation.soil.health': 'Soil health', 'irrigation.soil.optimal': 'Optimal moisture', 'irrigation.soil.noSensor': 'No soil sensor', 'irrigation.soil.noSensorDescription': 'Select a soil moisture sensor in the settings to see a reading here.', 'irrigation.zone.configure': 'Select a valve or a switch for this zone', 'irrigation.zone.program': 'Schedule {name}', 'irrigation.zone.timerDecrease': 'Decrease {name} timer', 'irrigation.zone.timerIncrease': 'Increase {name} timer', 'irrigation.zone.pending': '{name} command pending', 'irrigation.zone.stop': 'Stop {name}', 'irrigation.zone.start': 'Start {name}',
     'irrigation.zones.open': 'Open irrigation zones summary', 'irrigation.zones.eyebrow': 'Irrigation zones', 'irrigation.zones.title': 'Zone status', 'irrigation.zones.attention': 'Attention', 'irrigation.zones.running': 'Running', 'irrigation.zones.waiting': 'Waiting', 'irrigation.zones.next': 'Next cycle', 'irrigation.zones.activeOne': '{count} active', 'irrigation.zones.activeMany': '{count} active', 'irrigation.zones.allStopped': 'All stopped', 'irrigation.zones.alerts': '{count} alerts',
     'irrigation.schedule.open': 'Open schedule summary', 'irrigation.schedule.eyebrow': 'Calendar', 'irrigation.schedule.next': 'Upcoming cycles', 'irrigation.schedule.empty': 'No cycles scheduled', 'irrigation.schedule.full': 'Full calendar',
@@ -28,11 +28,11 @@ export const appGalleryTranslations = {
     'irrigation.usage.noMeter': 'No water meter configured',
   },
   fr: {
-    'apps.shell.back': 'Retour à Casa UI', 'apps.shell.sidebar': 'Barre latérale de {app}', 'apps.shell.navigation': 'Navigation de {app}', 'apps.shell.library': 'Bibliothèque',
-    'apps.gallery.eyebrow': 'Lanceur d’apps', 'apps.gallery.title': 'Bibliothèque d’apps', 'apps.gallery.subtitle': 'Accédez aux espaces immersifs conçus pour votre maison connectée premium.', 'apps.gallery.systemTitle': 'Apps et espaces dédiés', 'apps.gallery.systemSubtitle': 'Accès direct aux tableaux de bord techniques spécialisés.', 'apps.gallery.personalTitle': 'Vos tableaux de bord', 'apps.gallery.personalSubtitle': 'Un espace réservé aux tableaux de bord que vous créez.', 'apps.gallery.open': 'Ouvrir',
-    'apps.portal.irrigation.title': 'Irrigation intelligente', 'apps.portal.irrigation.description': 'Gestion des vannes, programmation des cycles et prévisions météo.',
+    'apps.shell.back': 'Retour à Casa UI', 'apps.shell.exit': 'Quitter', 'apps.shell.sidebar': 'Barre latérale de {app}', 'apps.shell.navigation': 'Navigation de {app}', 
+    
+    
     'irrigation.appName': 'Irrigation intelligente', 'irrigation.appSubtitle': 'Jardin et zones', 'irrigation.nav.overview': 'Vue d’ensemble', 'irrigation.nav.zones': 'Zones', 'irrigation.nav.calendar': 'Calendrier', 'irrigation.nav.usage': 'Consommation', 'irrigation.nav.settings': 'Réglages',
-    'irrigation.hero.eyebrow': 'Jardin intelligent', 'irrigation.hero.running': 'Irrigation active', 'irrigation.hero.ready': 'Votre jardin est prêt', 'irrigation.metric.temperature': 'Température', 'irrigation.metric.humidity': 'Humidité', 'irrigation.metric.rain': 'Pluie', 'irrigation.manual.running': 'Cycle manuel en cours', 'irrigation.manual.ready': 'Automatisations et démarrage manuel', 'irrigation.rain.protection': 'Protection pluie', 'irrigation.rain.active': 'Capteur actif pour les cycles', 'irrigation.rain.disabled': 'Protection désactivée', 'irrigation.rain.toggle': 'Activer ou désactiver le capteur de pluie pour les automatisations', 'irrigation.action.stop': 'Arrêter l’irrigation', 'irrigation.action.pause': 'Suspendre l’irrigation', 'irrigation.action.start': 'Démarrer l’irrigation', 'irrigation.configure': 'Configurer l’irrigation',
+    'irrigation.hero.eyebrow': 'Jardin intelligent', 'irrigation.hero.unconfigured': 'Aucune zone connectée', 'irrigation.manual.unconfigured': 'Associez une zone à une vanne pour la commander d’ici', 'irrigation.hero.running': 'Irrigation active', 'irrigation.hero.ready': 'Votre jardin est prêt', 'irrigation.metric.temperature': 'Température', 'irrigation.metric.humidity': 'Humidité', 'irrigation.metric.rain': 'Pluie', 'irrigation.manual.running': 'Cycle manuel en cours', 'irrigation.manual.ready': 'Automatisations et démarrage manuel', 'irrigation.rain.protection': 'Protection pluie', 'irrigation.rain.active': 'Capteur actif pour les cycles', 'irrigation.rain.disabled': 'Protection désactivée', 'irrigation.rain.toggle': 'Activer ou désactiver le capteur de pluie pour les automatisations', 'irrigation.action.stop': 'Arrêter l’irrigation', 'irrigation.action.start': 'Démarrer l’irrigation', 'irrigation.configure': 'Configurer l’irrigation',
     'irrigation.soil.health': 'Santé du sol', 'irrigation.soil.optimal': 'Humidité optimale', 'irrigation.soil.noSensor': 'Aucun capteur de sol', 'irrigation.soil.noSensorDescription': 'Sélectionnez un capteur d’humidité du sol dans les réglages pour afficher une mesure ici.', 'irrigation.zone.configure': 'Choisissez une vanne ou un interrupteur pour cette zone', 'irrigation.zone.program': 'Programmer {name}', 'irrigation.zone.timerDecrease': 'Réduire la durée de {name}', 'irrigation.zone.timerIncrease': 'Augmenter la durée de {name}', 'irrigation.zone.pending': 'Commande de {name} en attente', 'irrigation.zone.stop': 'Arrêter {name}', 'irrigation.zone.start': 'Démarrer {name}',
     'irrigation.zones.open': 'Ouvrir le résumé des zones', 'irrigation.zones.eyebrow': 'Zones d’irrigation', 'irrigation.zones.title': 'État des zones', 'irrigation.zones.attention': 'Attention', 'irrigation.zones.running': 'En cours', 'irrigation.zones.waiting': 'En attente', 'irrigation.zones.next': 'Prochain cycle', 'irrigation.zones.activeOne': '{count} active', 'irrigation.zones.activeMany': '{count} actives', 'irrigation.zones.allStopped': 'Toutes arrêtées', 'irrigation.zones.alerts': '{count} alertes',
     'irrigation.schedule.open': 'Ouvrir le résumé de la programmation', 'irrigation.schedule.eyebrow': 'Calendrier', 'irrigation.schedule.next': 'Prochains cycles', 'irrigation.schedule.empty': 'Aucun cycle programmé', 'irrigation.schedule.full': 'Calendrier complet',
@@ -43,19 +43,20 @@ export const appGalleryTranslations = {
   },
   ro: {
     'apps.shell.back': 'Înapoi la Casa UI',
+    'apps.shell.exit': 'Ieșire',
     'apps.shell.sidebar': 'Bară laterală {app}',
     'apps.shell.navigation': 'Navigare {app}',
-    'apps.shell.library': 'Bibliotecă',
-    'apps.gallery.eyebrow': 'Lansator de aplicații',
-    'apps.gallery.title': 'Bibliotecă de aplicații',
-    'apps.gallery.subtitle': 'Deschideți spații de lucru imersive, create pentru locuința inteligentă premium.',
-    'apps.gallery.systemTitle': 'Aplicații și spații de lucru dedicate',
-    'apps.gallery.systemSubtitle': 'Acces direct la panouri tehnice specializate.',
-    'apps.gallery.personalTitle': 'Panourile dumneavoastră',
-    'apps.gallery.personalSubtitle': 'Un spațiu pentru panourile create de dumneavoastră.',
-    'apps.gallery.open': 'Deschide',
-    'apps.portal.irrigation.title': 'Irigație inteligentă',
-    'apps.portal.irrigation.description': 'Control vane, programarea ciclurilor și prognoze meteo.',
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
+    
     'irrigation.appName': 'Irigație inteligentă',
     'irrigation.appSubtitle': 'Grădină și zone',
     'irrigation.nav.overview': 'Prezentare generală',
@@ -66,17 +67,19 @@ export const appGalleryTranslations = {
     'irrigation.hero.eyebrow': 'Grădină inteligentă',
     'irrigation.hero.running': 'Irigație activă',
     'irrigation.hero.ready': 'Grădina este pregătită',
+    'irrigation.hero.unconfigured': 'Nicio zonă conectată',
     'irrigation.metric.temperature': 'Temperatură',
     'irrigation.metric.humidity': 'Umiditate',
     'irrigation.metric.rain': 'Ploaie',
     'irrigation.manual.running': 'Ciclu manual în desfășurare',
     'irrigation.manual.ready': 'Automatizări și pornire manuală',
+    'irrigation.manual.unconfigured': 'Asociați o zonă cu o vană ca să o comandați de aici',
     'irrigation.rain.protection': 'Protecție la ploaie',
     'irrigation.rain.active': 'Senzor activ pentru cicluri',
     'irrigation.rain.disabled': 'Protecție dezactivată',
     'irrigation.rain.toggle': 'Activați sau dezactivați senzorul de ploaie pentru logica automatizărilor',
     'irrigation.action.stop': 'Oprește irigația',
-    'irrigation.action.pause': 'Suspendă irigația',
+    
     'irrigation.action.start': 'Pornește irigația',
     'irrigation.configure': 'Configurează irigația',
     'irrigation.soil.health': 'Starea solului',

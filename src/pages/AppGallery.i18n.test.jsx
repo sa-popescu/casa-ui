@@ -18,17 +18,17 @@ describe('App Gallery localization', () => {
   beforeEach(() => window.localStorage.clear());
   afterEach(() => cleanup());
 
-  it('renders the launcher in English', () => {
+  it('opens the irrigation workspace directly, with no library in front of it', () => {
     renderGallery('en', '/appgallery');
-    expect(screen.getByRole('heading', { name: 'App Library' })).toBeTruthy();
-    expect(screen.getByText('Dedicated apps and workspaces')).toBeTruthy();
-    expect(screen.getByText('Smart Irrigation')).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'App Library' })).toBeNull();
+    expect(screen.getByRole('heading', { name: 'No zone connected yet' })).toBeTruthy();
   });
 
   it('renders the irrigation workspace in French', () => {
     renderGallery('fr', '/appgallery/irrigation');
     expect(screen.getAllByRole('button', { name: 'Vue d’ensemble' }).length).toBeGreaterThan(0);
-    expect(screen.getAllByText('Système arrêté').length).toBeGreaterThan(0);
+    // A home with no zone connected says exactly that, not "stopped".
+    expect(screen.getAllByText('Système non configuré').length).toBeGreaterThan(0);
     expect(screen.getByText('Système d’irrigation')).toBeTruthy();
   });
 });

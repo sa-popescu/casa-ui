@@ -64,7 +64,7 @@ describe('AppWorkspaceShell', () => {
 
     expect(screen.getByTestId('app-workspace-shell').querySelector('header')).toBeNull();
     const mobileNavigation = screen.getAllByRole('navigation', { name: 'Irrigazione Smart navigation' }).at(-1);
-    expect(mobileNavigation?.textContent).toContain('Library');
+    expect(mobileNavigation?.textContent).toContain('Exit');
     expect(mobileNavigation?.textContent).not.toContain('Configura');
     fireEvent.click(screen.getAllByRole('button', { name: 'Torna alla libreria' }).at(-1)!);
     expect(onBack).toHaveBeenCalledTimes(1);

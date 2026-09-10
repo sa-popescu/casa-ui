@@ -221,7 +221,7 @@ export function AppWorkspaceShell({
               className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[1rem] px-1 py-1.5 text-[10px] font-semibold text-[color:var(--ui-text-secondary)] transition-all active:scale-95"
             >
               <LogOut className="h-[1.05rem] w-[1.05rem]" strokeWidth={2} />
-              <span className="max-w-full truncate">{t('apps.shell.library')}</span>
+              <span className="max-w-full truncate">{t('apps.shell.exit')}</span>
             </button>
           ) : null}
         </nav> : null}

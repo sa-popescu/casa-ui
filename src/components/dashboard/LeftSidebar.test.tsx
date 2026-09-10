@@ -40,13 +40,13 @@ describe('LeftSidebar tablet density', () => {
       </I18nProvider>,
     );
 
-    for (const label of ['Dashboard', 'Stanze', 'Sicurezza', 'Consumi', 'Automazioni', 'App Gallery']) {
+    for (const label of ['Dashboard', 'Stanze', 'Sicurezza', 'Consumi', 'Automazioni', 'Irrigazione']) {
       expect(screen.getByRole('button', { name: `Apri ${label}` })).toBeTruthy();
     }
     expect(screen.getByRole('button', { name: 'Attiva o disattiva modalità modifica' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Apri altre sezioni' })).toBeNull();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apri App Gallery' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Apri Irrigazione' }));
     expect(onPathClick).toHaveBeenCalledWith(expect.objectContaining({ id: 'appgallery' }));
   });
 });

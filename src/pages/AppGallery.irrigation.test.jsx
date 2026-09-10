@@ -138,7 +138,7 @@ describe('Irrigation App Library configuration', () => {
       />,
     );
 
-    expect(screen.getByRole('heading', { name: 'Your garden is ready' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'No zone connected yet' })).toBeTruthy();
     expect(screen.queryByRole('heading', { name: 'Irrigation settings' })).toBeNull();
   });
 

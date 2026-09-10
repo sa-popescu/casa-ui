@@ -7,7 +7,6 @@ import {
   Droplets,
   LoaderCircle,
   Minus,
-  Pause,
   Play,
   Plus,
   Settings2,
@@ -41,8 +40,10 @@ const NO_READING = '—';
 
 type IrrigationHeroProps = {
   masterTitle: string;
+  /** True only while a zone entity reports on. */
   masterIsRunning: boolean;
-  masterIsStopped: boolean;
+  /** False while no zone points at an entity: then there is nothing to command. */
+  masterControlAvailable: boolean;
   /** Null until an outdoor temperature sensor is configured and reporting. */
   temperature: number | null;
   /** Null until an outdoor humidity sensor is configured and reporting. */
@@ -54,14 +55,18 @@ type IrrigationHeroProps = {
   rainSensorEnabled: boolean;
   rainSensorSyncing: boolean;
   onRainSensorToggle: () => void;
+  /**
+   * Stops every zone that is running. There is deliberately no "start all":
+   * opening every valve at once can ask for more water than the supply gives,
+   * so starting stays on the zones themselves.
+   */
   onPrimaryAction: () => void;
-  onStop: () => void;
 };
 
 export function IrrigationHero({
   masterTitle,
   masterIsRunning,
-  masterIsStopped,
+  masterControlAvailable,
   temperature,
   humidity,
   rainProbability,
@@ -72,7 +77,6 @@ export function IrrigationHero({
   rainSensorSyncing,
   onRainSensorToggle,
   onPrimaryAction,
-  onStop,
 }: IrrigationHeroProps) {
   const { t } = useI18n();
   return (
@@ -110,7 +114,11 @@ export function IrrigationHero({
           <div className="min-w-0">
             <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-white/70">{t('irrigation.hero.eyebrow')}</p>
             <h1 className="mt-1 text-[2rem] font-semibold leading-none tracking-[-0.045em] sm:text-[2.7rem]">
-              {masterIsRunning ? t('irrigation.hero.running') : t('irrigation.hero.ready')}
+              {masterIsRunning
+                ? t('irrigation.hero.running')
+                : masterControlAvailable
+                  ? t('irrigation.hero.ready')
+                  : t('irrigation.hero.unconfigured')}
             </h1>
             <p className="mt-2 line-clamp-1 text-xs text-white/72 sm:text-sm">{rainSummaryTitle}</p>
           </div>
@@ -131,7 +139,11 @@ export function IrrigationHero({
           <div className="order-1 min-w-0 flex-1 px-1">
             <p className="truncate text-sm font-semibold">{masterTitle}</p>
             <p className="mt-0.5 truncate text-[10px] text-white/60">
-              {masterIsRunning ? t('irrigation.manual.running') : t('irrigation.manual.ready')}
+              {masterIsRunning
+                ? t('irrigation.manual.running')
+                : masterControlAvailable
+                  ? t('irrigation.manual.ready')
+                  : t('irrigation.manual.unconfigured')}
             </p>
           </div>
           <div className="order-4 mt-1 flex w-full items-center justify-between gap-3 border-t border-white/12 pt-3">
@@ -149,25 +161,16 @@ export function IrrigationHero({
               size="compact"
             />
           </div>
-          {!masterIsStopped ? (
+          {masterIsRunning ? (
             <button
               type="button"
-              onClick={onStop}
-              className="order-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-200/30 bg-rose-500/75 text-white shadow-[0_8px_22px_rgba(190,24,93,0.3)] transition-transform active:scale-95"
+              onClick={onPrimaryAction}
+              className="order-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-200/30 bg-rose-500/75 text-white shadow-[0_8px_22px_rgba(190,24,93,0.3)] transition-transform active:scale-95"
               aria-label={t('irrigation.action.stop')}
             >
               <Square className="h-4 w-4" fill="currentColor" />
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={onPrimaryAction}
-            aria-pressed={masterIsRunning}
-            className="order-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-lime-100/40 bg-lime-300 text-[#16320d] shadow-[0_8px_24px_rgba(163,230,53,0.3)] transition-transform active:scale-95"
-            aria-label={masterIsRunning ? t('irrigation.action.pause') : t('irrigation.action.start')}
-          >
-            {masterIsRunning ? <Pause className="h-4 w-4" fill="currentColor" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" />}
-          </button>
           </div>
 
           <p className="mt-3 line-clamp-2 px-1 text-[11px] leading-4 text-white/55 sm:text-xs">
@@ -182,7 +185,7 @@ export function IrrigationHero({
 export function IrrigationMobileOverview({
   masterTitle,
   masterIsRunning,
-  masterIsStopped,
+  masterControlAvailable,
   temperature,
   humidity,
   rainProbability,
@@ -190,7 +193,6 @@ export function IrrigationMobileOverview({
   rainSensorSyncing,
   onRainSensorToggle,
   onPrimaryAction,
-  onStop,
   onConfigure,
 }: IrrigationHeroProps & { onConfigure?: () => void }) {
   const { t } = useI18n();
@@ -209,28 +211,23 @@ export function IrrigationMobileOverview({
             </div>
             <h2 className="mt-1 truncate text-lg font-semibold tracking-[-0.03em]">{masterTitle}</h2>
             <p className="mt-0.5 truncate text-[10px] text-[color:var(--ui-text-secondary)]">
-              {masterIsRunning ? t('irrigation.manual.running') : t('irrigation.manual.ready')}
+              {masterIsRunning
+                ? t('irrigation.manual.running')
+                : masterControlAvailable
+                  ? t('irrigation.manual.ready')
+                  : t('irrigation.manual.unconfigured')}
             </p>
           </div>
-          {!masterIsStopped ? (
+          {masterIsRunning ? (
             <button
               type="button"
-              onClick={onStop}
+              onClick={onPrimaryAction}
               className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-400/25 bg-rose-500/85 text-white shadow-[0_8px_22px_rgba(190,24,93,0.2)] transition-transform active:scale-95"
               aria-label={t('irrigation.action.stop')}
             >
               <Square className="h-4 w-4" fill="currentColor" />
             </button>
           ) : null}
-          <button
-            type="button"
-            onClick={onPrimaryAction}
-            aria-pressed={masterIsRunning}
-            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-lime-500/30 bg-lime-400 text-[#16320d] shadow-[0_8px_24px_rgba(132,204,22,0.24)] transition-transform active:scale-95"
-            aria-label={masterIsRunning ? t('irrigation.action.pause') : t('irrigation.action.start')}
-          >
-            {masterIsRunning ? <Pause className="h-4 w-4" fill="currentColor" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" />}
-          </button>
         </div>
 
         <div className="mt-3 flex items-center justify-between gap-3 border-t border-[color:var(--ui-separator)] pt-3">
