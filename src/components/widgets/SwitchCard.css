@@ -128,11 +128,22 @@
 
 .switch-card__title,
 .switch-card__status {
-  display: block;
   min-width: 0;
   overflow: hidden;
+}
+
+.switch-card__status {
+  display: block;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A long name wraps onto a second line instead of losing its end. */
+.switch-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .switch-card__title {

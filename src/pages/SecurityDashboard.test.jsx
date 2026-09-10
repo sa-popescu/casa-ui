@@ -223,7 +223,7 @@ describe('/security alarm authorization', () => {
     await view.findByText('Contatto ausiliario');
     await view.findByText('Ingresso');
     expect(view.queryByText('No sensor available.')).toBeNull();
-    expect(view.queryByText('No `camera.*` camera found.')).toBeNull();
+    expect(view.queryByText('No camera found in Home Assistant.')).toBeNull();
   });
 
   it('keeps an explicit v2 empty selection empty', async () => {
@@ -234,7 +234,7 @@ describe('/security alarm authorization', () => {
 
     const view = renderSecurity({ cameraEntityOptions: ['camera.ingresso'] });
 
-    await view.findByText('No `camera.*` camera found.');
+    await view.findByText('No camera found in Home Assistant.');
     expect(view.queryByText('Ingresso')).toBeNull();
   });
 

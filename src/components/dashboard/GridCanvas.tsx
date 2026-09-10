@@ -87,6 +87,7 @@ import {
   scaleLayoutColumns,
 } from './gridEngineGeometry';
 import { resolveGridStackContainerSpan } from './gridStackLayoutSolver';
+import { resolveGeneratedSectionColumns, usesGeneratedSectionSpan } from '../../services/dashboardGenerator';
 import 'react-grid-layout/css/styles.css';
 import 'react-resizable/css/styles.css';
 
@@ -1915,17 +1916,21 @@ export function GridCanvas({
           }
           const stackSection = stackSectionsById.get(derivedItem.i);
           const preserveRuntimeStackSpan = stackSection?.kind === 'stack-grid' && stackSection.stackColumnsMode !== 'manual';
-          const configuredStackWidth = stackSection && !preserveRuntimeStackSpan
-            ? Math.max(
-                1,
-                Math.min(
-                  cols,
-                  stackSection.kind === 'stack-vertical'
-                    ? 1
-                    : Math.round(stackSection.stackColumns ?? stackSection.layout.w),
-                ),
-              )
-            : null;
+          // Generated room sections share one width per breakpoint: half of a
+          // wide canvas, all of a narrow one. A hand-set width is kept as is.
+          const configuredStackWidth = !stackSection || preserveRuntimeStackSpan
+            ? null
+            : usesGeneratedSectionSpan(stackSection)
+              ? resolveGeneratedSectionColumns(cols)
+              : Math.max(
+                  1,
+                  Math.min(
+                    cols,
+                    stackSection.kind === 'stack-vertical'
+                      ? 1
+                      : Math.round(stackSection.stackColumns ?? stackSection.layout.w),
+                  ),
+                );
           const mergedItem: GridItem = {
             ...currentItem,
             // Keep user positioning for this breakpoint, but always consume the
@@ -2600,9 +2605,14 @@ export function GridCanvas({
             />
           ) : (
             <div className="flex h-full w-full min-h-0 min-w-0 flex-col">
+              {/*
+                The header owns one root row: 48px plus the 16px gap after it.
+                It takes 44px, and the other 20px become the 8px above the
+                cards and the 12px below them, so no card sits on the edge.
+              */}
               {stackHeaderVisible ? (
-                <div className="flex h-16 shrink-0 items-center justify-between px-3 sm:px-4">
-                  <p className="min-w-0 truncate text-base font-semibold tracking-tight text-white/70">
+                <div className="flex h-11 shrink-0 items-center justify-between px-4">
+                  <p className="min-w-0 truncate text-base font-semibold tracking-tight text-[color:var(--ui-text-secondary)]">
                     {sectionTitle}
                   </p>
                   <div className="flex shrink-0 items-center gap-2">
@@ -2634,6 +2644,7 @@ export function GridCanvas({
               ) : null}
               <StackGrid
                 key={`${section.id}:${layoutRevision}`}
+                contentPaddingClassName={stackHeaderVisible ? 'px-3 pb-3 pt-2' : 'px-3'}
                 isEditMode={isEditMode}
                 isXsViewport={isXsViewport}
                 sectionsMounted={stackMounted}

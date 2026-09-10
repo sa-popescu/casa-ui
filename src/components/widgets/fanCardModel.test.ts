@@ -138,6 +138,20 @@ describe('buildFanCardModel: the bedroom ceiling fan (features 61)', () => {
   });
 });
 
+describe('buildFanCardModel: the ceiling fan switched off', () => {
+  const model = buildFanCardModel({
+    widget,
+    liveEntity: { ...ceilingFan, state: 'off', toggleOn: false },
+    locale: 'en',
+  });
+
+  it('sits on the off detent while still reporting the percentage it will resume at', () => {
+    expect(model.speed).toBe(0);
+    expect(model.percentage).toBe(16);
+    expect(model.hasMeasuredSpeed).toBe(true);
+  });
+});
+
 describe('buildFanCardModel: a plain on/off fan (features 48)', () => {
   const model = buildFanCardModel({ widget, liveEntity: plainFan, locale: 'en' });
 

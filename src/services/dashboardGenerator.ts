@@ -264,6 +264,34 @@ export function isGeneratedSectionId(sectionId: string): boolean {
  * same home yields the same ids. The kind stays in front, as the catalog's own
  * ids do.
  */
+/**
+ * Generated rooms sit two to a row on a wide canvas and one to a row on a
+ * narrow one, so every room section on Home has the same width.
+ */
+export const GENERATED_SECTION_COLUMNS = ROOT_CANVAS_COLS / 2;
+const GENERATED_SECTION_TWO_UP_MIN_COLS = 8;
+
+/** The width a generated room section takes on a canvas of `cols` columns. */
+export function resolveGeneratedSectionColumns(cols: number): number {
+  const safeCols = Math.max(1, Math.round(cols));
+  return safeCols >= GENERATED_SECTION_TWO_UP_MIN_COLS ? Math.floor(safeCols / 2) : safeCols;
+}
+
+/**
+ * True while a section still has the width the generator gave it. Once someone
+ * sets its columns by hand, their choice is kept.
+ */
+export function usesGeneratedSectionSpan(
+  section: Pick<DashboardSection, 'id' | 'kind' | 'stackColumns' | 'stackColumnsMode'>,
+): boolean {
+  return (
+    section.kind === 'stack-grid' &&
+    isGeneratedSectionId(section.id) &&
+    section.stackColumnsMode === 'manual' &&
+    section.stackColumns === GENERATED_SECTION_COLUMNS
+  );
+}
+
 function generatedWidgetId(kind: WidgetKind, areaId: string, entityId: string): string {
   const slug = (value: string) =>
     value
@@ -354,7 +382,7 @@ function rankOf(list: readonly string[], value: string): number {
 type PackedLayout = { layouts: Map<string, GridItem>; rows: number };
 
 /**
- * First-fit packing across the canvas width, in the order the cards were
+ * First-fit packing across the section width, in the order the cards were
  * chosen. The stack container re-measures itself on mount, so this only has to
  * be sane, not final.
  */
@@ -633,7 +661,8 @@ export function generateDashboardPlan(
   const widgets: Widget[] = [];
   const rooms: GeneratedRoom[] = [];
   const emptyAreaNames: string[] = [];
-  let nextY = 0;
+  // Two columns of rooms. Each new room goes under the shorter column.
+  const columnBottoms = [0, 0];
   let skippedUnavailableCount = 0;
 
   for (const area of selectAreas(input.areas, input.allowedAreaIds)) {
@@ -674,21 +703,29 @@ export function generateDashboardPlan(
         h: size.h,
       };
     });
-    const packed = packCards(cards, ROOT_CANVAS_COLS);
+    const packed = packCards(cards, GENERATED_SECTION_COLUMNS);
 
+    const sectionRows = packed.rows + 1;
+    const column = columnBottoms[0] <= columnBottoms[1] ? 0 : 1;
     sections.push({
       id: sectionId,
       kind: 'stack-grid',
-      layout: { i: sectionId, x: 0, y: nextY, w: ROOT_CANVAS_COLS, h: packed.rows + 1 },
+      layout: {
+        i: sectionId,
+        x: column * GENERATED_SECTION_COLUMNS,
+        y: columnBottoms[column],
+        w: GENERATED_SECTION_COLUMNS,
+        h: sectionRows,
+      },
       title: area.name,
-      stackColumns: 3,
-      stackColumnsMode: 'auto',
+      stackColumns: GENERATED_SECTION_COLUMNS,
+      stackColumnsMode: 'manual',
       stackShowBackground: true,
       stackShowBorder: true,
       stackShowHeader: true,
       stackUseFavoritesGrid: false,
     });
-    nextY += packed.rows + 1;
+    columnBottoms[column] += sectionRows;
 
     for (const card of cards) {
       widgets.push({

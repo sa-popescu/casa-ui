@@ -10573,6 +10573,7 @@ export function MainBoard() {
               sensorEntityOptions={knownHaEntityIds.filter((entityId) => entityId.startsWith('binary_sensor.'))}
               cameraEntityOptions={knownHaEntityIds.filter((entityId) => entityId.startsWith('camera.'))}
               cameraPtzEntityIds={cameraPtzEntityIds}
+              haEntityRegistry={haEntityRegistry}
               deviceAuthUser={deviceAuthUser}
               onCallService={callHaService}
               onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}

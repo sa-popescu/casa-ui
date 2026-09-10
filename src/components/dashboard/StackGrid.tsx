@@ -762,6 +762,8 @@ type StackGridProps = {
   onOpenMembersPanel: () => void;
   onWidgetLayoutChange: (sectionId: string, next: GridItem[]) => void;
   onStackBreakpointLayoutChange: (sectionId: string, breakpoint: GridEngineBreakpoint, next: GridItem[]) => void;
+  /** Padding of the card area. The section header is drawn outside it. */
+  contentPaddingClassName?: string;
   haConnected: boolean;
   haStates: MockEntityStateMap;
   sensorHistoryByEntity?: Record<string, number[]>;
@@ -836,6 +838,7 @@ function StackGridComponent({
   onOpenMembersPanel,
   onWidgetLayoutChange,
   onStackBreakpointLayoutChange,
+  contentPaddingClassName,
   haConnected,
   haStates,
   sensorHistoryByEntity = {},
@@ -1809,7 +1812,7 @@ function StackGridComponent({
 
   return (
     <div
-      className={`relative h-full w-full flex-1 min-h-0 min-w-0 rounded-[1.5rem] bg-transparent p-0 ${
+      className={`relative h-full w-full flex-1 min-h-0 min-w-0 rounded-[1.5rem] bg-transparent ${contentPaddingClassName || 'p-0'} ${
         isHorizontalStack ? 'overflow-x-auto overflow-y-hidden hide-scrollbar [scroll-behavior:smooth] [touch-action:pan-x]' : ''
       } ${
         isSelected ? 'selection-corners' : ''

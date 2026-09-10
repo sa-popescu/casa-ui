@@ -87,6 +87,8 @@ export type MediaSurfaceModel = {
   groups: MediaSurfaceGroup[];
   activeGroups: MediaSurfaceGroup[];
   areaSections: MediaAreaSection[];
+  /** Players Home Assistant cannot reach, kept out of the rooms. */
+  offlineGroups: MediaSurfaceGroup[];
   playerCount: number;
   cardCount: number;
   activeCount: number;
@@ -119,6 +121,9 @@ const ACTIVITY_RANK_BY_STATE: Record<string, number> = {
 };
 
 const ACTIVE_RANK_LIMIT = ACTIVITY_RANK_BY_STATE.paused;
+
+/** From this rank on a player does not answer: its state is unknown or unavailable. */
+const OFFLINE_RANK_FROM = ACTIVITY_RANK_BY_STATE.unknown;
 
 function toTrimmedString(value: unknown) {
   if (typeof value !== 'string') return undefined;
@@ -489,9 +494,13 @@ export function buildMediaSurfaceModel({
     )
     .sort(compareGroups);
 
+  const offlineGroups = groups.filter((group) => group.activityRank >= OFFLINE_RANK_FROM);
   const areaSections: MediaAreaSection[] = [];
   const sectionIndexByKey = new Map<string, number>();
   groups.forEach((group) => {
+    // A player that does not answer is listed once at the end of the page
+    // instead of taking a full card with controls in its room.
+    if (group.activityRank >= OFFLINE_RANK_FROM) return;
     const sectionKey = group.areaId ?? '';
     const existingIndex = sectionIndexByKey.get(sectionKey);
     if (existingIndex !== undefined) {
@@ -519,6 +528,7 @@ export function buildMediaSurfaceModel({
     groups,
     activeGroups,
     areaSections,
+    offlineGroups,
     playerCount: entityIds.length,
     cardCount: groups.length,
     activeCount: activeGroups.length,
@@ -532,7 +542,10 @@ export function buildMediaSurfaceModel({
  */
 export function resolveTransferTargets(model: MediaSurfaceModel, sourceGroupId: string) {
   return model.groups
-    .filter((group) => group.id !== sourceGroupId && Boolean(group.targets.grouping))
+    .filter(
+      (group) =>
+        group.id !== sourceGroupId && Boolean(group.targets.grouping) && group.activityRank < OFFLINE_RANK_FROM,
+    )
     .map((group) => ({
       groupId: group.id,
       entityId: group.targets.grouping as string,

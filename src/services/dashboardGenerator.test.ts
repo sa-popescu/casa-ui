@@ -4,6 +4,8 @@ import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from './haRegistryP
 import {
   generateDashboardPlan,
   isGeneratedSectionId,
+  resolveGeneratedSectionColumns,
+  usesGeneratedSectionSpan,
   type DashboardGeneratorInput,
   type DashboardGeneratorPlan,
 } from './dashboardGenerator';
@@ -185,5 +187,24 @@ describe('generateDashboardPlan', () => {
     const lamp = plan().widgets.find((entry) => entry.entityId === 'light.ceiling_fan');
     expect(lamp?.isOn).toBe(true);
     expect(lamp?.status).toBe('on');
+  });
+
+  it('lays the rooms out in two columns of equal width, each room under the shorter column', () => {
+    const result = plan();
+    expect(result.sections.map((entry) => entry.layout)).toEqual([
+      { i: 'section-generated-dormitor', x: 0, y: 0, w: 6, h: 4 },
+      { i: 'section-generated-hol_intrare', x: 6, y: 0, w: 6, h: 4 },
+      { i: 'section-generated-beci', x: 0, y: 4, w: 6, h: 2 },
+    ]);
+    expect(result.sections.every((entry) => usesGeneratedSectionSpan(entry))).toBe(true);
+  });
+
+  it('gives a generated section half of a wide canvas and all of a narrow one', () => {
+    expect([12, 8, 6, 4, 2].map((cols) => resolveGeneratedSectionColumns(cols))).toEqual([6, 4, 6, 4, 2]);
+  });
+
+  it('keeps a width someone set by hand', () => {
+    const [section] = plan().sections;
+    expect(usesGeneratedSectionSpan({ ...section, stackColumns: 4 })).toBe(false);
   });
 });

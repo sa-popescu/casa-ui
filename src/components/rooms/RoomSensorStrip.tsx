@@ -123,7 +123,7 @@ function ReadingValue({
 
   return (
     <span
-      className="max-w-[9rem] shrink-0 truncate text-[11.5px] font-semibold leading-tight text-[color:var(--ui-text-primary)]"
+      className="min-w-0 max-w-[60%] truncate text-[11.5px] font-semibold leading-tight text-[color:var(--ui-text-primary)]"
       title={reading.text ?? undefined}
     >
       {displayText}
@@ -152,7 +152,7 @@ export function RoomSensorStrip({
         const rowContent = (
           <>
             <span
-              className="min-w-0 flex-1 truncate text-left text-[11px] font-medium leading-tight text-[color:var(--ui-text-secondary)]"
+              className="line-clamp-2 min-w-0 flex-1 break-words text-left text-[11px] font-medium leading-tight text-[color:var(--ui-text-secondary)]"
               title={item.fullName}
             >
               {item.label}

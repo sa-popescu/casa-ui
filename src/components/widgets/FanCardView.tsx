@@ -107,18 +107,23 @@ export function FanCardView({
 
     // One button per detent, off included. `value` is undefined when the fan
     // reported no percentage, so nothing is drawn as selected rather than zero
-    // being shown as if it had been measured.
+    // being shown as if it had been measured. Up to eight speeds every detent
+    // stays on screen: a row that has to be scrolled hid the fastest setting on
+    // a card this narrow. The off detent is an icon so no language widens it.
     if (model.usesSpeedDetents) {
       return (
         <GlassSegmentSelect<number>
           className="fan-card__speed-detents"
           ariaLabel={t('controls.fan.speedAria', { name: model.title })}
-          scrollable={model.speedCount > 5}
+          scrollable={model.speedCount > 8}
           minOptionWidth="2.1rem"
           disabled={!canUseSpeed}
           options={Array.from({ length: model.speedCount + 1 }, (_, index) => ({
             value: index,
-            label: index === 0 ? t('controls.fan.speedOff') : String(index),
+            // shrink-0: a detent this narrow leaves almost no content box, and a
+            // shrinking icon collapses to a line while text simply overflows.
+            label: index === 0 ? <Power size={14} className="shrink-0" aria-hidden="true" /> : String(index),
+            title: index === 0 ? t('controls.fan.speedOff') : undefined,
             ariaLabel:
               index === 0
                 ? t('controls.fan.setSpeedOff')
@@ -126,7 +131,7 @@ export function FanCardView({
           }))}
           value={model.hasMeasuredSpeed ? model.speed : undefined}
           onChange={(speed) => onSpeedChange?.(speed)}
-          optionClassName="h-8 px-2"
+          optionClassName="h-8 px-1"
         />
       );
     }

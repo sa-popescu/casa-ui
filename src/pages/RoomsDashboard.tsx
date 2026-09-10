@@ -98,6 +98,7 @@ import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
 import { useRoomsTranslations, type RoomsTranslator } from '../i18n/roomsTranslations';
 import { fanSpeedToPercentage, resolveFanSpeedCount } from '../utils/fanUtils';
 import { isEntityUnavailable } from '../services/entityAvailability';
+import { isPhoneAppSensor, pickOneEntityPerDevice } from '../services/roomEntityPolicy';
 import { useI18n } from '../i18n/I18nProvider';
 
 const CUSTOM_ROOMS_STORAGE_KEY = 'ha.dashboard.rooms.customRooms.v1';
@@ -2935,11 +2936,25 @@ export function RoomsDashboard({
     }
   };
 
+  // The companion app's sensors describe the phone, not the room it was put in.
+  const phoneAppSensorIds = React.useMemo(
+    () =>
+      new Set(
+        registryEntityEntries
+          .filter((entry) => isPhoneAppSensor(entry.entityId, entry.platform))
+          .map((entry) => entry.entityId),
+      ),
+    [registryEntityEntries],
+  );
+  const registryDeviceIdByEntityId = React.useMemo(
+    () => new Map(registryEntityEntries.map((entry) => [entry.entityId, entry.deviceId])),
+    [registryEntityEntries],
+  );
   const bucketsByAreaId = React.useMemo<Record<string, RoomEntityBuckets>>(() => {
     const byArea: Record<string, RoomEntityBuckets> = {};
     Object.keys(haStates).forEach((entityId) => {
       const areaId = entityAreaByEntityId[entityId];
-      if (!areaId) {
+      if (!areaId || phoneAppSensorIds.has(entityId)) {
         return;
       }
       const buckets = byArea[areaId] ?? createEmptyBuckets();
@@ -2947,7 +2962,7 @@ export function RoomsDashboard({
       byArea[areaId] = buckets;
     });
     return byArea;
-  }, [entityAreaByEntityId, haStates]);
+  }, [entityAreaByEntityId, haStates, phoneAppSensorIds]);
 
   const activeBuckets = React.useMemo(() => {
     if (!activeRoomTab || activeRoomTab.source !== 'ha') {
@@ -2975,14 +2990,17 @@ export function RoomsDashboard({
     });
     return ids;
   }, [activeBuckets, haStates]);
-  const visibleActiveBuckets = React.useMemo(
-    () =>
-      filterRoomEntityBuckets(
-        activeBuckets,
-        (entityId) => !hiddenActiveRoomEntityIds.has(entityId) && !unavailableActiveRoomEntityIds.has(entityId),
-      ),
-    [activeBuckets, hiddenActiveRoomEntityIds, unavailableActiveRoomEntityIds],
-  );
+  const visibleActiveBuckets = React.useMemo(() => {
+    const visible = filterRoomEntityBuckets(
+      activeBuckets,
+      (entityId) => !hiddenActiveRoomEntityIds.has(entityId) && !unavailableActiveRoomEntityIds.has(entityId),
+    );
+    // A camera registers one entity per stream. The room shows each camera once.
+    return {
+      ...visible,
+      cameras: pickOneEntityPerDevice(visible.cameras, (entityId) => registryDeviceIdByEntityId.get(entityId)),
+    };
+  }, [activeBuckets, hiddenActiveRoomEntityIds, registryDeviceIdByEntityId, unavailableActiveRoomEntityIds]);
   const activeRoomArea = React.useMemo(
     () => (activeRoomTab?.source === 'ha' ? areaById.get(activeRoomTab.id) ?? null : null),
     [activeRoomTab, areaById],
@@ -7498,7 +7516,7 @@ export function RoomsDashboard({
                 {rt('noRoomsDescription')}
             </p>
             <p className="mt-5 text-xs font-medium text-[color:var(--ui-text-tertiary)]">
-              Crea o assegna le aree da Home Assistant, quindi torna qui per visualizzarle.
+              {rt('noRoomsHint')}
             </p>
           </section>
         </div>

@@ -36,6 +36,8 @@ import CameraViewer from '../components/camera/CameraViewer';
 import SecurityAuthModal from '../components/security/SecurityAuthModal';
 import { useI18n } from '../i18n/I18nProvider';
 import { useDeviceAuth } from '../hooks/useDeviceAuth';
+import { isEntityUnavailable } from '../services/entityAvailability';
+import { pickOneEntityPerDevice, sortReachableFirst } from '../services/roomEntityPolicy';
 import {
   INITIAL_AUTH_ATTEMPT_STATE,
   appendSecurityAuditEvent,
@@ -81,25 +83,24 @@ const SECURITY_CAMERA_PREVIEW_REFRESH_MS = 10_000;
 const SHIELD_SIZE = 304;
 const SHIELD_PROGRESS_RADIUS = 146;
 const SHIELD_PROGRESS_CIRCUMFERENCE = 2 * Math.PI * SHIELD_PROGRESS_RADIUS;
+// The perimeter is doors, windows, movement and presence, plus the detectors
+// that raise an alarm on their own. A `problem` sensor reports a device fault,
+// such as a camera that went down or a stale backup, which is not a perimeter
+// event, and neither is a `safety` or `tamper` flag an integration raises.
 const SECURITY_SENSOR_DEVICE_CLASSES = new Set([
   'door',
-  'window',
+  'garage_door',
   'opening',
+  'lock',
+  'window',
   'motion',
   'presence',
   'occupancy',
-  'vibration',
-  'tamper',
   'smoke',
   'gas',
   'co',
-  'co2',
   'heat',
   'moisture',
-  'safety',
-  'problem',
-  'lock',
-  'garage_door',
 ]);
 const SECURITY_SENSOR_KEYWORDS = [
   'door',
@@ -111,7 +112,6 @@ const SECURITY_SENSOR_KEYWORDS = [
   'tamper',
   'smoke',
   'gas',
-  'co',
   'alarm',
   'allarme',
   'intrusion',
@@ -367,10 +367,12 @@ function resolveSensorType(entityId, liveEntity) {
 
 function isSecuritySensorEntity(entityId, liveEntity) {
   const deviceClass = `${liveEntity?.rawAttributes?.device_class ?? ''}`.trim().toLowerCase();
-  if (SECURITY_SENSOR_DEVICE_CLASSES.has(deviceClass)) return true;
+  // A declared device class is the integration saying what the sensor is, so it
+  // decides. The name is only a fallback for integrations that declare none.
+  if (deviceClass) return SECURITY_SENSOR_DEVICE_CLASSES.has(deviceClass);
   const friendlyName =
     typeof liveEntity?.rawAttributes?.friendly_name === 'string' ? liveEntity.rawAttributes.friendly_name.trim() : '';
-  const token = `${entityId} ${friendlyName} ${deviceClass}`.toLowerCase();
+  const token = `${entityId} ${friendlyName}`.toLowerCase();
   return SECURITY_SENSOR_KEYWORDS.some((keyword) => token.includes(keyword));
 }
 
@@ -605,6 +607,41 @@ function SecurityMainShield({
   );
 }
 
+/**
+ * Home Assistant has no alarm panel at all. That is a fact about the setup, not
+ * a lost connection, so the hub says so in a small card instead of an
+ * unavailable shield with controls that could never work.
+ */
+function SecurityNoAlarmPanel() {
+  const { t } = useI18n();
+  return (
+    <section
+      className="dashboard-content-surface rounded-[26px] p-4 sm:rounded-[32px] sm:p-6"
+      aria-labelledby="security-no-alarm-panel-title"
+    >
+      <div className="flex items-center gap-3">
+        <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] sm:h-11 sm:w-11">
+          <ShieldOff className="h-4 w-4 text-[color:var(--ui-text-secondary)]" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <h2
+            id="security-no-alarm-panel-title"
+            className="truncate text-xl font-semibold text-[color:var(--ui-text-primary)] sm:text-[1.45rem]"
+          >
+            {t('security.shield.title')}
+          </h2>
+          <p className="mt-0.5 text-sm font-medium text-[color:var(--ui-text-secondary)]">
+            {t('security.shield.noPanel.title')}
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">
+        {t('security.shield.noPanel.description')}
+      </p>
+    </section>
+  );
+}
+
 function SecurityEntityPickerModal({
   isOpen,
   title,
@@ -724,8 +761,7 @@ function SecuritySensorRows({ sensors, limitOnMobile = false }) {
         <div className="flex items-center gap-3">
           <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]"><Icon className="h-4.5 w-4.5 text-[color:var(--ui-text-secondary)]" /></span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">{sensor.name}</p>
-            <p className="truncate text-[11px] font-light text-[color:var(--ui-text-tertiary)]">{sensor.entityId}</p>
+            <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]" title={sensor.name}>{sensor.name}</p>
           </div>
           <span className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold', sensor.isOpen ? 'border-[#FF3B30]/45 bg-[#FF3B30]/20 text-[#FFD2CF]' : 'border-[#34C759]/45 bg-[#34C759]/18 text-[#CDF9D8]')}>
             {sensor.isOpen ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
@@ -948,6 +984,7 @@ export function SecurityDashboard({
   sensorEntityOptions = [],
   cameraEntityOptions = [],
   cameraPtzEntityIds = [],
+  haEntityRegistry = [],
   deviceAuthUser = null,
   onCallService,
   onCameraPtzMove,
@@ -1038,13 +1075,33 @@ export function SecurityDashboard({
     [availableSecuritySensorEntities, visibleSensorEntityIds],
   );
 
+  const cameraDeviceIdByEntityId = useMemo(
+    () => new Map(haEntityRegistry.map((entry) => [entry.entityId, entry.deviceId])),
+    [haEntityRegistry],
+  );
   const selectedCameraEntityIds = useMemo(
     () => {
-      if (visibleCameraEntityIds === null) return availableCameraEntities;
+      const isReachable = (entityId) => !isEntityUnavailable(entityId, haStates[entityId]?.state);
+      // Without a hand-picked list the page shows each camera once, on the
+      // stream that answers. A hand-picked list is kept whole. Either way the
+      // cameras that work come first.
+      if (visibleCameraEntityIds === null) {
+        return sortReachableFirst(
+          pickOneEntityPerDevice(
+            availableCameraEntities,
+            (entityId) => cameraDeviceIdByEntityId.get(entityId),
+            isReachable,
+          ),
+          isReachable,
+        );
+      }
       const availableIds = new Set(availableCameraEntities);
-      return visibleCameraEntityIds.filter((entityId) => availableIds.has(entityId));
+      return sortReachableFirst(
+        visibleCameraEntityIds.filter((entityId) => availableIds.has(entityId)),
+        isReachable,
+      );
     },
-    [availableCameraEntities, visibleCameraEntityIds],
+    [availableCameraEntities, cameraDeviceIdByEntityId, haStates, visibleCameraEntityIds],
   );
 
   const sensors = useMemo(
@@ -1774,7 +1831,9 @@ export function SecurityDashboard({
       ) : (
         <div className="dashboard-page-content-wide mt-4 space-y-4 sm:mt-6 sm:space-y-6">
           <div className="grid grid-cols-[repeat(auto-fit,minmax(min(100%,24rem),1fr))] items-start gap-4 sm:gap-6">
-            {!effectiveSecurityEditMode ? (
+            {!effectiveSecurityEditMode && haConnected && availableAlarmEntities.length === 0 ? (
+              <SecurityNoAlarmPanel />
+            ) : !effectiveSecurityEditMode ? (
               <SecurityMainShield
                 visual={currentVisual}
                 statusLabel={alarmStatusLabel}

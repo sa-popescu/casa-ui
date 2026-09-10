@@ -103,8 +103,20 @@
 .light-card__status {
   margin: 0;
   overflow: hidden;
+}
+
+.light-card__status {
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A long name wraps onto a second line instead of losing its end, so three
+   switches named "Trigger alarm on ..." can still be told apart. */
+.light-card__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow-wrap: anywhere;
 }
 
 .light-card__title {

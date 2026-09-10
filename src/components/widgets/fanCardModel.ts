@@ -136,9 +136,14 @@ export function buildFanCardModel({
   const percentageStep = supportsSetSpeed ? resolveFanPercentageStep(rawAttributes) : undefined;
   const speedCount = supportsSetSpeed ? resolveFanSpeedCount(rawAttributes) : undefined;
   const hasMeasuredSpeed = percentage !== undefined;
+  // Home Assistant keeps the last percentage on a fan that was switched off.
+  // That is the speed it will resume at, not what it is doing, so an off fan
+  // sits on the off detent.
   const speed =
     hasMeasuredSpeed && speedCount !== undefined
-      ? fanPercentageToSpeed(percentage, speedCount)
+      ? state === 'off'
+        ? 0
+        : fanPercentageToSpeed(percentage, speedCount)
       : undefined;
 
   const presetModes = supportsPresetMode ? resolveFanPresetModes(rawAttributes) : [];

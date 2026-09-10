@@ -827,6 +827,32 @@ export function MediaDashboard({
             );
           })}
         </section>
+
+        {model.offlineGroups.length > 0 ? (
+          <section className="flex flex-col gap-3 pb-6" aria-label={t('media.section.unreachable')}>
+            <h2 className="pl-1 text-sm font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)] sm:pl-0">
+              {t('media.section.unreachable')}
+            </h2>
+            <div className="media-surface flex flex-col gap-3 p-4">
+              <p className="text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">
+                {t('media.unreachable.description')}
+              </p>
+              <ul className="flex flex-wrap gap-2">
+                {model.offlineGroups.map((group) => (
+                  <li
+                    key={group.id}
+                    className="inline-flex min-w-0 max-w-full items-baseline gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-1 text-xs"
+                  >
+                    <span className="truncate font-medium text-[color:var(--ui-text-primary)]">{group.name}</span>
+                    {group.areaName ? (
+                      <span className="shrink-0 text-[color:var(--ui-text-tertiary)]">{group.areaName}</span>
+                    ) : null}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </section>
+        ) : null}
       </div>
     </div>
   );
