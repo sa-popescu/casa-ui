@@ -20,6 +20,7 @@ import { DashboardSidebarPlaceholder } from './DashboardSidebarPlaceholder';
 import { GridCanvas } from './GridCanvas';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
 import { DashboardEditToolbar } from './DashboardEditToolbar';
+import { DashboardGeneratorBanner } from './DashboardGeneratorBanner';
 import { DashboardViewportPreviewBar } from './DashboardViewportPreviewBar';
 import DashboardEditDraftRecoveryModal from './DashboardEditDraftRecoveryModal';
 import HomeAttentionCenter from '../homeAttention/HomeAttentionCenter';
@@ -186,6 +187,7 @@ import { useHaPanelBridgeConnection, type HaRestMethod } from '../../hooks/useHa
 import { useHaIdentityRevalidation } from '../../hooks/useHaIdentityRevalidation';
 import { useHaDashboardLayoutPersistence } from '../../hooks/useHaDashboardLayoutPersistence';
 import { useDashboardEditorHistory } from '../../hooks/useDashboardEditorHistory';
+import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
 import { createDashboardStructuralFingerprint } from '../../services/dashboardPersistenceProjection';
 import type { DashboardLayoutConfiguration } from '../../services/dashboardConfigurationRepository';
 import {
@@ -6231,7 +6233,10 @@ export function MainBoard() {
     addNotification('info', `Dashboard aggiornata alla versione ${appliedRevision}.`);
   }, [addNotification, haDashboardLayoutPersistence.lastAppliedRemoteRevision]);
   const persistedDashboardLayoutSaveStatus = haDashboardLayoutPersistence.status;
-  const dashboardLayoutSaveStatus = persistedDashboardLayoutSaveStatus.phase === 'saving'
+  // A failed save outranks "unsaved changes": edits are still unsaved after a
+  // failure, so the dirty state used to cover the error and hide it.
+  const dashboardLayoutSaveStatus =
+    persistedDashboardLayoutSaveStatus.phase === 'saving' || persistedDashboardLayoutSaveStatus.phase === 'error'
     ? persistedDashboardLayoutSaveStatus
     : isEditMode && hasUnsavedDashboardEdits
       ? { phase: 'dirty' as const }
@@ -6297,6 +6302,58 @@ export function MainBoard() {
   const beginDashboardEditorMutation = useCallback(() => {
     beginDashboardEditorHistoryMutation();
   }, [beginDashboardEditorHistoryMutation]);
+
+  const applyGeneratedDashboardLayout = useCallback((layout: DashboardLayoutConfiguration) => {
+    setSections(layout.sections);
+    setWidgets(layout.widgets);
+    setResponsiveLayouts(layout.responsiveLayouts);
+    setWidgetLayoutOverrides(layout.widgetLayoutOverrides);
+    setDashboardEditorLayoutRevision((current) => current + 1);
+    setSelectedWidgetId(null);
+    setSelectedSectionId(null);
+  }, []);
+  const dashboardGeneration = useDashboardGeneration({
+    canEditDashboard: dashboardSecurity.can('edit_dashboard'),
+    canManageRooms: dashboardSecurity.can('manage_rooms'),
+    isConnected: isHaConnected,
+    callApi: callHaApi,
+    areas: haAreas,
+    entityRegistry: haEntityRegistry,
+    deviceRegistry: haDeviceRegistry,
+    states: haStatesForUi,
+    layout: authoritativeDashboardLayout,
+    persistenceReady: haDashboardLayoutPersistence.loadStatus === 'ready',
+    isEditMode,
+    onApply: applyGeneratedDashboardLayout,
+    onPublish: haDashboardLayoutPersistence.publishLayout,
+    onBeginEdit: beginDashboardEditorMutation,
+    onNotify: addNotification,
+  });
+
+  // Saves the edit session without leaving it. Until now the only way to save
+  // was to leave edit mode, and nothing on screen said so.
+  const saveDashboardEditsNow = useCallback(async () => {
+    setIsDashboardSaveBusy(true);
+    const saveResult = await saveDashboardLayoutNow();
+    setIsDashboardSaveBusy(false);
+    if (saveResult.ok === false) {
+      if (saveResult.code === 'server_conflict') setIsDashboardConflictOpen(true);
+      addNotification(
+        'alert',
+        saveResult.code === 'server_conflict'
+          ? t('home.persistence.changedElsewhere')
+          : t('surface.save.unconfirmed'),
+      );
+      return;
+    }
+    // What was just saved is the new baseline of the session, so the dirty
+    // state and the recovery draft start again from here.
+    editSessionBaselineRef.current = cloneDashboardEditorSnapshot(dashboardEditorSnapshot);
+    if (typeof window !== 'undefined') {
+      discardDashboardEditDraft(window.sessionStorage);
+    }
+    setHasUnsavedDashboardEdits(false);
+  }, [addNotification, dashboardEditorSnapshot, saveDashboardLayoutNow, t]);
 
   useEffect(() => {
     const baseline = editSessionBaselineRef.current;
@@ -10216,6 +10273,11 @@ export function MainBoard() {
             onRedo={redoDashboardEdit}
             remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
             onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
+            onRegenerate={dashboardGeneration.canRegenerate ? dashboardGeneration.regenerate : undefined}
+            onSave={() => {
+              void saveDashboardEditsNow();
+            }}
+            saveBusy={isDashboardSaveBusy}
           />
         </div>
       ) : null}
@@ -10250,6 +10312,11 @@ export function MainBoard() {
                   onRedo={redoDashboardEdit}
                   remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
                   onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
+                  onRegenerate={dashboardGeneration.canRegenerate ? dashboardGeneration.regenerate : undefined}
+                  onSave={() => {
+                    void saveDashboardEditsNow();
+                  }}
+                  saveBusy={isDashboardSaveBusy}
                 />
               }
             />
@@ -10301,6 +10368,11 @@ export function MainBoard() {
                     onRedo={redoDashboardEdit}
                     remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
                     onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
+                    onRegenerate={dashboardGeneration.canRegenerate ? dashboardGeneration.regenerate : undefined}
+                    onSave={() => {
+                      void saveDashboardEditsNow();
+                    }}
+                    saveBusy={isDashboardSaveBusy}
                   />
                 </div>
                 <button
@@ -10586,6 +10658,15 @@ export function MainBoard() {
                 areas={haAreas}
                 widgets={widgets}
                 onOpenItem={handleOpenHomeAttentionItem}
+              />
+            ) : null}
+            {dashboardGeneration.banner ? (
+              <DashboardGeneratorBanner
+                rooms={dashboardGeneration.banner.rooms}
+                cards={dashboardGeneration.banner.cards}
+                busy={dashboardGeneration.isBusy}
+                onBuild={dashboardGeneration.build}
+                onDismiss={dashboardGeneration.dismissBanner}
               />
             ) : null}
             <GridCanvas

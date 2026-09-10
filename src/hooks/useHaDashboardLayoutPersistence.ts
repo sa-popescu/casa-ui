@@ -502,6 +502,7 @@ export function useHaDashboardLayoutPersistence({
   const persist = useCallback((
     nextDashboard: DashboardLayoutConfiguration,
     publication: { source: DashboardRevisionSource; restoredFromRevision?: number } = { source: 'edit' },
+    options: { deliberate?: boolean } = {},
   ): Promise<DashboardLayoutSaveResult> => {
     const run = async (): Promise<DashboardLayoutSaveResult> => {
       if (!active || !connectionRef.current) {
@@ -518,6 +519,11 @@ export function useHaDashboardLayoutPersistence({
       }
       const signature = dashboardSignature(nextDashboard);
       const current = documentRef.current;
+      if (awaitingHydrationRef.current && options.deliberate) {
+        // A layout the app composed on purpose is a change, not MainBoard
+        // normalising what it just loaded, so it does not get absorbed below.
+        awaitingHydrationRef.current = false;
+      }
       if (awaitingHydrationRef.current) {
         if (signature && signature === persistedSignatureRef.current) {
           awaitingHydrationRef.current = false;
@@ -671,6 +677,17 @@ export function useHaDashboardLayoutPersistence({
     }
     return persist(dashboard);
   }, [dashboard, persist]);
+
+  /**
+   * Publish a layout the app composed itself, outside edit mode: the Home
+   * generator. Without `deliberate`, the first write after a hydration is taken
+   * for MainBoard normalising what it loaded and is absorbed without a save,
+   * which would report success for a dashboard that never reached the server.
+   */
+  const publishLayout = useCallback(
+    (nextDashboard: DashboardLayoutConfiguration) => persist(nextDashboard, { source: 'edit' }, { deliberate: true }),
+    [persist],
+  );
 
   const initializeFromCurrentDashboard = useCallback(async (): Promise<DashboardLayoutSaveResult> => {
     console.info('[DomusUI:persistence] initialize:start', {
@@ -872,6 +889,7 @@ export function useHaDashboardLayoutPersistence({
     pendingRemoteUpdate,
     lastAppliedRemoteRevision,
     saveNow,
+    publishLayout,
     initializeFromCurrentDashboard,
     refreshRevisionHistory,
     restoreRevision,

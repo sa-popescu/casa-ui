@@ -58,11 +58,16 @@ export function DashboardSaveIndicator({ status, embedded = false }: DashboardSa
   const isSaving = status.phase === 'saving';
   const isError = status.phase === 'error';
   const isDirty = status.phase === 'dirty';
+  // A failed save names its reason on screen. It used to read exactly like
+  // "unsaved changes", with the reason only in a hover title that a touch
+  // screen can never show.
   const label = isSaving
     ? t('dashboard.save.saving')
-    : isError || isDirty
-      ? t('dashboard.save.dirty')
-      : t('dashboard.save.saved');
+    : status.phase === 'error'
+      ? t(ERROR_KEYS[status.code])
+      : isDirty
+        ? t('dashboard.save.dirty')
+        : t('dashboard.save.saved');
   const showLabel = isSaving || isError || isDirty || showSavedLabel;
 
   return (

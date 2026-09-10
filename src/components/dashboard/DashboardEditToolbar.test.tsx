@@ -48,4 +48,41 @@ describe('DashboardEditToolbar', () => {
     fireEvent.click(getByRole('button', { name: 'Versione 36 disponibile da Home Assistant' }));
     expect(onRemoteUpdateClick).toHaveBeenCalledOnce();
   });
+
+  it('offers an explicit save while there is something to save, and as the retry after a failure', () => {
+    const onSave = vi.fn();
+    const toolbar = (saveStatus: React.ComponentProps<typeof DashboardEditToolbar>['saveStatus']) => (
+      <I18nProvider>
+        <DashboardEditToolbar
+          saveStatus={saveStatus}
+          canUndo={false}
+          canRedo={false}
+          onUndo={vi.fn()}
+          onRedo={vi.fn()}
+          onSave={onSave}
+        />
+      </I18nProvider>
+    );
+    const { getByRole, queryByRole, rerender } = renderToolbar(
+      <DashboardEditToolbar
+        saveStatus={{ phase: 'dirty' }}
+        canUndo={false}
+        canRedo={false}
+        onUndo={vi.fn()}
+        onRedo={vi.fn()}
+        onSave={onSave}
+      />,
+    );
+
+    fireEvent.click(getByRole('button', { name: 'Salva ora' }));
+    expect(onSave).toHaveBeenCalledOnce();
+
+    rerender(toolbar({ phase: 'error', attemptedAt: Date.now(), code: 'server_unavailable' }));
+    expect(getByRole('button', { name: 'Salva ora' })).toBeTruthy();
+    // The failure names its reason on screen.
+    expect(getByRole('alert').textContent).toContain('Home Assistant non raggiungibile');
+
+    rerender(toolbar({ phase: 'saved', savedAt: Date.now() }));
+    expect(queryByRole('button', { name: 'Salva ora' })).toBeNull();
+  });
 });

@@ -43,7 +43,8 @@ describe('DashboardSaveIndicator', () => {
       />,
     );
 
-    expect(getByRole('alert').textContent).toContain('Modifiche non salvate');
+    // The reason is on screen, not only in a hover title a touch screen cannot show.
+    expect(getByRole('alert').textContent).toContain('Spazio di salvataggio esaurito');
     expect(getByRole('alert').getAttribute('title')).toBe('Spazio di salvataggio esaurito');
   });
 });

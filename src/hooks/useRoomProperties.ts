@@ -67,6 +67,9 @@ export function useRoomProperties({
   const [selectedPropertyId, setSelectedPropertyId] = React.useState<string | null>(
     readStoredSelectedPropertyId,
   );
+  // True once the stored grouping has been asked for, whatever the answer.
+  // Until then `properties` is the derived default and may still change.
+  const [hasLoaded, setHasLoaded] = React.useState(false);
 
   const haConnectedRef = React.useRef(haConnected);
   haConnectedRef.current = haConnected;
@@ -110,6 +113,7 @@ export function useRoomProperties({
     void (async () => {
       const result = await repository.load();
       if (cancelled) return;
+      setHasLoaded(true);
       if (result.status === 'found') {
         applyDocument(result.document);
       } else if (result.status === 'empty') {
@@ -250,6 +254,7 @@ export function useRoomProperties({
     properties,
     selectedProperty,
     selectProperty,
+    hasLoaded,
     /** The stored corrections, so a name field can tell a guess from a choice. */
     overrides,
     hasMultipleProperties: properties.length > 1,
