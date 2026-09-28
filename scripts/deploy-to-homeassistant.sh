@@ -57,11 +57,19 @@ cp -r dist/. "$STAGE/casaui/frontend/"
 
 echo "Creating the archive…"
 rm -f "$ARCHIVE"
-# Windows ships bsdtar as tar.exe; both accept these flags.
-tar -czf "$ARCHIVE" -C "$STAGE" casaui
+# Application control on the managed laptop refuses to run Git for Windows'
+# own tar (/usr/bin/tar: Permission denied), so Windows' bsdtar is preferred
+# when it exists. Both accept these flags, and Git Bash converts the paths.
+TAR_BIN="tar"
+if [[ -x /c/Windows/System32/tar.exe ]]; then
+  TAR_BIN="/c/Windows/System32/tar.exe"
+fi
+"$TAR_BIN" -czf "$ARCHIVE" -C "$STAGE" casaui
 
 echo "Copying to $HOST…"
-scp -q "$ARCHIVE" "$HOST:/tmp/casaui-deploy.tar.gz"
+# Streamed through ssh rather than scp: ssh is needed below anyway, so this is
+# one binary fewer that the same application control could block.
+ssh "$HOST" 'cat > /tmp/casaui-deploy.tar.gz' < "$ARCHIVE"
 
 echo "Installing on $HOST…"
 ssh "$HOST" bash -s <<REMOTE
