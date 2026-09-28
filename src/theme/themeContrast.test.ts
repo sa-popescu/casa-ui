@@ -29,25 +29,61 @@ function composite(foreground: Rgb, alpha: number, background: Rgb): Rgb {
 describe('semantic theme contrast', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/assets/index.css'), 'utf8');
 
+  const LIGHT_CANVAS: Rgb = [243, 243, 241];
+  const LIGHT_SURFACE: Rgb = [255, 255, 255];
+  const DARK_CANVAS: Rgb = [14, 15, 17];
+  const DARK_SURFACE: Rgb = [23, 25, 28];
+
   it.each([
-    ['Light primary', [28, 28, 30], [242, 242, 247]],
-    ['Light secondary', [76, 76, 80], [242, 242, 247]],
-    ['Light tertiary', [110, 110, 115], [242, 242, 247]],
-    ['Dark primary', [245, 245, 247], [0, 0, 0]],
-    ['Dark secondary', composite([235, 235, 245], 0.72, [0, 0, 0]), [0, 0, 0]],
-    ['Dark tertiary', composite([235, 235, 245], 0.56, [0, 0, 0]), [0, 0, 0]],
+    ['Light primary', [22, 23, 26], LIGHT_CANVAS],
+    ['Light secondary', [91, 96, 104], LIGHT_CANVAS],
+    ['Light tertiary', [102, 107, 115], LIGHT_CANVAS],
+    ['Dark primary', [236, 237, 238], DARK_CANVAS],
+    ['Dark secondary', [160, 166, 173], DARK_CANVAS],
+    ['Dark tertiary', [134, 140, 148], DARK_CANVAS],
   ] as Array<[string, Rgb, Rgb]>)('%s text meets WCAG AA on the canvas', (_label, text, canvas) => {
     expect(contrast(text, canvas)).toBeGreaterThanOrEqual(4.5);
   });
 
+  // Tiles and rows sit on the surface, one step lighter than the dark canvas.
+  it.each([
+    ['Light secondary', [91, 96, 104], LIGHT_SURFACE],
+    ['Light tertiary', [102, 107, 115], LIGHT_SURFACE],
+    ['Dark secondary', [160, 166, 173], DARK_SURFACE],
+    ['Dark tertiary', [134, 140, 148], DARK_SURFACE],
+    ['Dark accent text', [143, 184, 255], DARK_SURFACE],
+    ['Light accent text', [31, 95, 209], LIGHT_SURFACE],
+  ] as Array<[string, Rgb, Rgb]>)('%s text meets WCAG AA on a surface', (_label, text, surface) => {
+    expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('keeps white labels readable on the strong accent used by buttons', () => {
+    expect(contrast([255, 255, 255], [37, 99, 235])).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it.each([
+    ['dark light', [226, 192, 122], [43, 36, 22]],
+    ['dark power', [143, 217, 163], [17, 38, 29]],
+    ['dark cool', [156, 199, 255], [19, 35, 58]],
+    ['dark warning', [246, 199, 122], [42, 31, 16]],
+    ['light light', [122, 79, 0], [255, 246, 224]],
+    ['light power', [30, 107, 50], [234, 247, 238]],
+    ['light cool', [31, 95, 209], [232, 241, 255]],
+    ['light warning', [143, 74, 0], [255, 244, 229]],
+  ] as Array<[string, Rgb, Rgb]>)('the %s tile status text meets WCAG AA', (_label, text, background) => {
+    expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
+  });
+
   it('keeps the audited semantic colors in the global theme contract', () => {
-    expect(css).toContain('--ui-bg-canvas: #f2f2f7');
-    expect(css).toContain('--ui-text-primary: #1c1c1e');
-    expect(css).toContain('--ui-text-secondary: #4c4c50');
-    expect(css).toContain('--ui-text-tertiary: #6e6e73');
-    expect(css).toContain('--ui-bg-canvas: #000000');
-    expect(css).toContain('--ui-text-primary: #f5f5f7');
-    expect(css).toContain('--ui-text-secondary: rgb(235 235 245 / 0.72)');
-    expect(css).toContain('--ui-text-tertiary: rgb(235 235 245 / 0.56)');
+    expect(css).toContain('--ui-bg-canvas: #f3f3f1');
+    expect(css).toContain('--ui-text-primary: #16171a');
+    expect(css).toContain('--ui-text-secondary: #5b6068');
+    expect(css).toContain('--ui-text-tertiary: #666b73');
+    expect(css).toContain('--ui-bg-canvas: #0e0f11');
+    expect(css).toContain('--ui-text-primary: #ecedee');
+    expect(css).toContain('--ui-text-secondary: #a0a6ad');
+    expect(css).toContain('--ui-text-tertiary: #868c94');
+    expect(css).toContain('--ui-tone-light-text: #7a4f00');
+    expect(css).toContain('--ui-tone-power-text: #1e6b32');
   });
 });

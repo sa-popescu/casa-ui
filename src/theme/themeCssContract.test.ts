@@ -21,11 +21,16 @@ function readComponentSources(directory: string): string[] {
 }
 
 describe('semantic theme CSS contract', () => {
-  it('uses the native operating-system font stack, including iOS WebKit', () => {
-    expect(css).toMatch(/--ui-font-system:\s*-apple-system,\s*BlinkMacSystemFont,\s*system-ui/);
+  it('uses the bundled Geist face with the native stack behind it', () => {
+    // Compact redesign: one typeface on every platform, served with the app.
+    expect(css).toMatch(/--ui-font-system:\s*"Geist",\s*-apple-system,\s*BlinkMacSystemFont,\s*system-ui/);
     expect(css).toContain('font-family: var(--ui-font-system)');
     expect(css).toContain('-webkit-text-size-adjust: 100%');
-    expect(css).not.toContain('@font-face');
+    expect(css).toContain('url("./fonts/geist/geist-latin.woff2")');
+    // latin-ext carries the Romanian ă, ș and ț.
+    expect(css).toContain('url("./fonts/geist/geist-latin-ext.woff2")');
+    // Nothing is fetched from a font CDN: the panel's CSP only allows 'self'.
+    expect(css).not.toMatch(/fonts\.(googleapis|gstatic)\.com/);
   });
 
   it.each([
@@ -48,7 +53,7 @@ describe('semantic theme CSS contract', () => {
     expect(occurrences.length).toBeGreaterThanOrEqual(2);
   });
 
-  it('uses one responsive title scale across the primary dashboard pages', () => {
+  it('uses one compact page-title size across the primary dashboard pages', () => {
     const titleConsumers = [
       'src/components/widgets/GreetingCard.tsx',
       'src/pages/RoomsDashboard.tsx',
@@ -60,9 +65,10 @@ describe('semantic theme CSS contract', () => {
     for (const consumer of titleConsumers) {
       expect(consumer).toContain('dashboard-page-title');
     }
-    expect(css).toMatch(/\.dashboard-page-title\s*\{[\s\S]*?font-size:\s*2rem;[\s\S]*?line-height:\s*1\.08;/);
-    expect(css).toMatch(/@media \(min-width: 640px\)[\s\S]*?\.dashboard-page-title\s*\{[\s\S]*?font-size:\s*2\.65rem;/);
-    expect(css).toMatch(/@media \(min-width: 1024px\)[\s\S]*?\.dashboard-page-title\s*\{[\s\S]*?font-size:\s*3rem;/);
+    // Compact redesign: 22 px at every width, from the page type role.
+    expect(css).toContain('--ui-type-page: 1.375rem;');
+    expect(css).toMatch(/\.dashboard-page-title\s*\{[\s\S]*?font-size:\s*var\(--ui-type-page\);/);
+    expect(css).not.toMatch(/\.dashboard-page-title\s*\{[^}]*font-size:\s*(?:2|2\.65|3)rem/);
   });
 
   it('does not keep render selectors for removed Total White/Black backgrounds', () => {
