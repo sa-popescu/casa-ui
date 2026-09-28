@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import inspect
+import logging
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,10 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .const import (
+    BABY_PANEL_ICON,
+    BABY_PANEL_ROUTE,
+    BABY_PANEL_TITLE,
+    BABY_PANEL_URL_PATH,
     DOMAIN,
     PANEL_ICON,
     PANEL_TITLE,
@@ -23,6 +28,8 @@ from .const import (
     STATIC_URL_PATH,
     VERSION,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 
@@ -69,6 +76,66 @@ def _remove_panel(hass: HomeAssistant, frontend_url_path: str) -> None:
         pass
 
 
+def _panel_options(
+    frontend_url_path: str,
+    sidebar_title: str,
+    sidebar_icon: str,
+    config: dict[str, Any],
+    embed_iframe: bool = False,
+) -> dict[str, Any]:
+    """Build the panel_custom arguments shared by both Casa UI panels."""
+    options: dict[str, Any] = {
+        "frontend_url_path": frontend_url_path,
+        "webcomponent_name": PANEL_WEB_COMPONENT,
+        "module_url": f"{STATIC_URL_PATH}/ha-dashboard-builder-panel.js?v={VERSION}",
+        "sidebar_title": sidebar_title,
+        "sidebar_icon": sidebar_icon,
+        "require_admin": False,
+        "embed_iframe": embed_iframe,
+        "config": config,
+    }
+    if "handle_safe_area" in inspect.signature(
+        panel_custom.async_register_panel
+    ).parameters:
+        options["handle_safe_area"] = True
+    return options
+
+
+async def _register_baby_panel(hass: HomeAssistant) -> None:
+    """Register the baby monitor's own sidebar entry at /bebe.
+
+    embed_iframe keeps the panel alive while the page is hidden: Home
+    Assistant removes an ordinary custom panel from the page after five
+    minutes in the background, which would stop the camera's sound, whereas
+    the Lovelace page it replaces keeps playing. A clash with another panel
+    only costs this shortcut, so it is logged rather than failing Casa UI.
+    """
+    if _panel_exists(hass, BABY_PANEL_URL_PATH):
+        _LOGGER.warning(
+            "The '%s' panel path is already in use; the baby monitor has no "
+            "sidebar entry of its own", BABY_PANEL_URL_PATH
+        )
+        return
+    options = _panel_options(
+        BABY_PANEL_URL_PATH,
+        BABY_PANEL_TITLE,
+        BABY_PANEL_ICON,
+        {
+            "app_url": f"{STATIC_URL_PATH}/index.html?v={VERSION}&route={BABY_PANEL_ROUTE}",
+            "integration_domain": DOMAIN,
+            "version": VERSION,
+        },
+        embed_iframe=True,
+    )
+    try:
+        await panel_custom.async_register_panel(hass=hass, **options)
+    except ValueError as error:
+        _LOGGER.warning("The baby monitor panel could not be registered: %s", error)
+        return
+    # Remembered so unloading never removes a panel that belongs to someone else.
+    hass.data.setdefault(DOMAIN, {})["baby_panel_registered"] = True
+
+
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up Casa UI."""
     return True
@@ -109,23 +176,16 @@ async def async_setup_entry(
             "panel_custom entry before setting up the HACS integration."
         )
 
-    panel_options: dict[str, Any] = {
-        "frontend_url_path": PANEL_URL_PATH,
-        "webcomponent_name": PANEL_WEB_COMPONENT,
-        "module_url": f"{STATIC_URL_PATH}/ha-dashboard-builder-panel.js?v={VERSION}",
-        "sidebar_title": PANEL_TITLE,
-        "sidebar_icon": PANEL_ICON,
-        "require_admin": False,
-        "config": {
+    panel_options = _panel_options(
+        PANEL_URL_PATH,
+        PANEL_TITLE,
+        PANEL_ICON,
+        {
             "app_url": f"{STATIC_URL_PATH}/index.html?v={VERSION}",
             "integration_domain": DOMAIN,
             "version": VERSION,
         },
-    }
-    if "handle_safe_area" in inspect.signature(
-        panel_custom.async_register_panel
-    ).parameters:
-        panel_options["handle_safe_area"] = True
+    )
 
     try:
         await panel_custom.async_register_panel(hass=hass, **panel_options)
@@ -134,12 +194,15 @@ async def async_setup_entry(
         # reason on the integrations page instead of a traceback in the log.
         raise ConfigEntryError(str(error)) from error
 
+    await _register_baby_panel(hass)
     return True
 
 
 async def async_unload_entry(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
-    """Unload Casa UI and remove its sidebar panel."""
+    """Unload Casa UI and remove its sidebar panels."""
+    if hass.data.get(DOMAIN, {}).pop("baby_panel_registered", False):
+        _remove_panel(hass, BABY_PANEL_URL_PATH)
     _remove_panel(hass, PANEL_URL_PATH)
     return True

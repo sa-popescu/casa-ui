@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.0-beta.15 - 2026-09-28
+
+### Added
+
+- The baby monitor plays in Casa UI through the same player as its Lovelace
+  page (webrtc-camera wrapped by `bebe-live-card`), from the named go2rtc stream
+  `bebe`, with sound, the frame watchdog and seamless reconnects.
+- A `Bebe` entry in the Home Assistant sidebar, at `/bebe`, opens Casa UI
+  straight on the camera. It is registered as an embedded panel so Home
+  Assistant does not unload it after five minutes in the background.
+
+### Changed
+
+- The panel bridge is at protocol 4: it may have `/api/webrtc/ws` signed and
+  nothing else, and forwards the panel route for deep links.
+- MapLibre 6.11.2 and js-yaml 4.3.2 clear the release audit; MapLibre ships as
+  its own three modules under `assets/vendor/maplibre`.
+
+### Fixed
+
+- `npm run deploy` works on a laptop where application control blocks Git for
+  Windows' own `tar`.
+
 ## 0.1.0-beta.14 - 2026-09-07
 
 ### Added

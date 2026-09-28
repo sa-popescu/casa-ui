@@ -490,6 +490,8 @@ The parent advertises `webrtc_signing` and raises `bridgeProtocolVersion` to 4. 
 
 Home Assistant hands a custom panel its `route`, so `/casaui/bebe` reaches the parent as the path `/bebe`. The parent forwards it in `ha-panel-route`, on load and whenever the route changes, and answers `ha-panel-request-route` with the current one. It only forwards a single lower-case segment (`^/[a-z0-9-]{1,32}$`); anything else is sent as an empty path. The dashboard then opens the route only if it is one it knows, and only once per new path, so returning from the camera view is not undone by a repeated message. The capability is advertised as `panel_route`.
 
+The baby monitor does not depend on this path alone. The integration also registers a second panel, `Bebe` at `/bebe`, whose `app_url` carries `?route=/bebe`, so the iframe opens on the camera from its first load, whatever bridge version a browser still has cached. That panel is registered with `embed_iframe: true`: Home Assistant removes an ordinary custom panel from the page after five minutes in the background, which would destroy the iframe and stop the sound, and it leaves embedded panels alone. The bridge then runs inside the iframe Home Assistant creates, and everything above applies unchanged.
+
 ## Heartbeat and bridge loss
 
 The dashboard also uses `ha-panel-request-sync` as a same-origin heartbeat. If the parent does not respond:
