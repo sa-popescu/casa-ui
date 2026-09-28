@@ -33,14 +33,4 @@ describe('global accessibility contract', () => {
     expect(board).toContain('id="dashboard-main-content"');
     expect(css).toContain('.dashboard-skip-link');
   });
-
-  it('keeps keyboard layout editing discoverable on canvas and stack', () => {
-    const canvas = read('src/components/dashboard/GridCanvas.tsx');
-    const stack = read('src/components/dashboard/StackGrid.tsx');
-
-    expect(canvas).toContain('handleCanvasItemKeyDown');
-    expect(canvas).toContain("t('home.catalog.keyboardHelp')");
-    expect(stack).toContain('handleStackItemKeyDown');
-    expect(stack).toContain('role="status"');
-  });
 });

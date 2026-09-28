@@ -247,7 +247,6 @@ describe('semantic theme CSS contract', () => {
   });
 
   it('keeps media and environment cards semantic outside visual content', () => {
-    const cameraCss = readSource('src/components/widgets/HaCameraCard.css');
     const mediaCss = readSource('src/components/widgets/HaMediaCard.css');
     const vacuumCss = readSource('src/components/widgets/VacuumCard.css');
     const coverCss = readSource('src/components/widgets/CoverCard.css');
@@ -259,8 +258,6 @@ describe('semantic theme CSS contract', () => {
     ].map(readSource);
     const cameraSkeleton = readSource('src/components/settings/CameraDisplayVariantSkeleton.tsx');
 
-    expect(cameraCss).toContain('background: var(--ui-surface-glass)');
-    expect(cameraCss).toContain('color: var(--ui-text-secondary)');
     expect(mediaCss).toContain('--ha-media-text-primary: var(--ui-text-primary)');
     expect(mediaCss).toContain('var(--ui-surface-glass)');
     expect(vacuumCss).toContain('color: var(--ui-text-primary)');

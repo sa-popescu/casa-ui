@@ -16,13 +16,6 @@ function installCompletedDemo(page) {
   });
 }
 
-async function enterEditMode(page) {
-  const directEditButton = page.locator('button[aria-label="Attiva o disattiva modalità modifica"]:visible').first();
-  await directEditButton.waitFor({ state: 'visible' });
-  await directEditButton.click();
-  await page.getByRole('button', { name: 'Attiva', exact: true }).click();
-}
-
 test('document, skip link and visible controls expose an accessible baseline', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await installCompletedDemo(page);
@@ -112,30 +105,6 @@ test('mobile primary controls keep Apple-sized touch targets', async ({ page }) 
   await expect(activity).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(controls[1]).toBeFocused();
-});
-
-// Retired with the freeform builder (compact redesign); editing is now a list
-// of plain buttons, covered by the unit tests of CompactHome.
-test.skip('builder supports keyboard move and resize with screen reader feedback', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 960 });
-  await installCompletedDemo(page);
-  await page.goto('/home');
-  await enterEditMode(page);
-
-  const editableCard = page.getByRole('group', { name: /^Card / }).first();
-  await expect(editableCard).toBeVisible();
-
-  await editableCard.focus();
-  await page.keyboard.press('ArrowDown');
-  await expect(
-    page.locator('[role="status"]').filter({ hasText: /posizione colonna \d+, riga \d+/ }),
-  ).toBeAttached();
-
-  await editableCard.focus();
-  await page.keyboard.press('Shift+ArrowDown');
-  await expect(
-    page.locator('[role="status"]').filter({ hasText: /dimensione \d+ colonne per \d+ righe/ }),
-  ).toBeAttached();
 });
 
 test('reduced motion disables long-running decorative animation', async ({ page }) => {

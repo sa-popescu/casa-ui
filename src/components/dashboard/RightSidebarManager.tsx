@@ -126,7 +126,6 @@ import {
 } from '../../services/widgetSecrets';
 import { useDashboardSecurity } from '../../security/dashboardAccess';
 import { useSensitiveActionGate } from '../../security/SensitiveActionGate';
-import { DASHBOARD_SIDEBAR_WIDTH_CLASS } from './DashboardSidebarPlaceholder';
 import { useI18n } from '../../i18n/I18nProvider';
 import { translateBuilderDetail } from '../../i18n/builderDetailCopy';
 import { DetailSheet } from '../compact';
@@ -947,7 +946,9 @@ export function RightSidebarManager({
 }: RightSidebarManagerProps) {
   const { locale, t } = useI18n();
   const bt = (value: string) => translateBuilderDetail(locale, value);
-  const sidebarWidthClass = DASHBOARD_SIDEBAR_WIDTH_CLASS;
+  // The card settings panel beside the Home edit list (an overlay on phones).
+  const sidebarWidthClass =
+    'w-[clamp(17.5rem,46vw,22.5rem)] md:w-[clamp(18rem,34vw,24rem)] lg:w-[clamp(18rem,28vw,23rem)] xl:w-[clamp(18.5rem,25vw,24rem)] h-full min-h-0 shrink-0';
   const [isContextSheetDragging, setIsContextSheetDragging] = React.useState(false);
   const [contextSheetDragOffset, setContextSheetDragOffset] = React.useState(0);
   const [isContextSecondaryPage, setIsContextSecondaryPage] = React.useState(false);

@@ -9,40 +9,11 @@ function readSource(path: string) {
 }
 
 describe('edit-mode card interaction contract', () => {
-  it('forwards edit mode to cards rendered on the canvas and inside stacks', () => {
-    const canvas = readSource('src/components/dashboard/GridCanvas.tsx');
-    const stack = readSource('src/components/dashboard/StackGrid.tsx');
-
-    expect(canvas).toMatch(/<WidgetCardRenderer[\s\S]*?isEditMode=\{isEditMode\}/);
-    expect(stack).toMatch(/<WidgetCardRenderer[\s\S]*?isEditMode=\{isEditMode\}/);
-  });
-
   it('removes device command adapters while edit mode is active', () => {
     const renderer = readSource('src/components/widgets/CardRenderer.tsx');
     const guardedCommands = renderer.match(/controlsEnabled && on[A-Z][A-Za-z]+/g) ?? [];
 
     expect(guardedCommands.length).toBeGreaterThanOrEqual(20);
     expect(renderer).toContain('const controlsEnabled = !isEditMode && isInteractive');
-  });
-
-  it('removes command adapters from cards while Home Assistant is unavailable', () => {
-    const canvas = readSource('src/components/dashboard/GridCanvas.tsx');
-    const stack = readSource('src/components/dashboard/StackGrid.tsx');
-
-    expect(canvas).toContain('isInteractive={haConnected}');
-    expect(stack).toContain('isInteractive={haConnected}');
-  });
-
-  it('keeps direct resize disabled because dimensions are configured in the Builder', () => {
-    const canvas = readSource('src/components/dashboard/GridCanvas.tsx');
-    const stack = readSource('src/components/dashboard/StackGrid.tsx');
-
-    expect(canvas).toContain('isResizable={false}');
-    expect(stack).toContain('isResizable={false}');
-    expect(canvas).toContain('resizeHandles={[]}');
-    expect(stack).toContain('resizeHandles={[]}');
-    expect(canvas).not.toContain('isResizable={isEditMode}');
-    expect(canvas).not.toContain('onResizeStart=');
-    expect(canvas).not.toContain('onResizeStop=');
   });
 });
