@@ -45,6 +45,33 @@ function panelBridgeDistributionPlugin(): Plugin {
   };
 }
 
+// MapLibre 6 ships as three ES modules that find each other by relative URL:
+// maplibre-gl.mjs imports ./maplibre-gl-shared.mjs and starts its worker from
+// ./maplibre-gl-worker.mjs, a name it computes at run time. Bundling would
+// break that worker lookup, and bundling the worker separately would ship the
+// 0.5 MB shared half twice. So the three files are copied as they are, and the
+// one `import('maplibre-gl')` (inside @vis.gl/react-maplibre) is pointed at the
+// copy. Chunks live in assets/, hence the path relative to them.
+const MAPLIBRE_FILES = ['maplibre-gl.mjs', 'maplibre-gl-shared.mjs', 'maplibre-gl-worker.mjs'];
+const MAPLIBRE_VENDOR_DIR = 'assets/vendor/maplibre';
+const MAPLIBRE_IMPORT_FROM_CHUNK = './vendor/maplibre/maplibre-gl.mjs';
+
+function maplibreVendorPlugin(): Plugin {
+  return {
+    name: 'maplibre-vendor',
+    apply: 'build',
+    generateBundle() {
+      for (const fileName of MAPLIBRE_FILES) {
+        this.emitFile({
+          type: 'asset',
+          fileName: `${MAPLIBRE_VENDOR_DIR}/${fileName}`,
+          source: readFileSync(path.resolve(__dirname, 'node_modules/maplibre-gl/dist', fileName)),
+        });
+      }
+    },
+  };
+}
+
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const configuredOrigins = (env.VITE_CSP_ALLOWED_ORIGINS ?? '')
@@ -55,10 +82,25 @@ export default defineConfig(({ mode }) => {
   plugins: [
     productionCspPlugin(buildProductionCsp(configuredOrigins)),
     panelBridgeDistributionPlugin(),
+    maplibreVendorPlugin(),
     react(),
     tailwindcss(),
   ],
   base: './',
+  build: {
+    rollupOptions: {
+      // Only the bare module; the stylesheet import keeps being bundled.
+      external: (id) => id === 'maplibre-gl',
+      output: {
+        paths: { 'maplibre-gl': MAPLIBRE_IMPORT_FROM_CHUNK },
+      },
+    },
+  },
+  // In development the same relative lookup must work, so MapLibre is served
+  // from node_modules as is instead of being pre-bundled into .vite/deps.
+  optimizeDeps: {
+    exclude: ['maplibre-gl'],
+  },
   define: {
     __APP_VERSION__: JSON.stringify(packageMetadata.version),
   },

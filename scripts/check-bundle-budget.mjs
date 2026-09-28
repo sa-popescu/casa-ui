@@ -3,8 +3,11 @@ import path from 'node:path';
 
 const DIST_DIR = path.resolve('dist/assets');
 
+const scriptBudget = { warning: 2_500_000, blocking: 2_900_000 };
 const budgets = {
-  '.js': { warning: 2_500_000, blocking: 2_900_000 },
+  '.js': scriptBudget,
+  // MapLibre ships as ES modules kept under their own names (assets/vendor/maplibre).
+  '.mjs': scriptBudget,
   '.css': { warning: 550_000, blocking: 700_000 },
 };
 
