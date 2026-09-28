@@ -152,3 +152,9 @@
   color: var(--ui-accent-text);
   font-weight: 600;
 }
+
+/* One action for the whole list, above it. */
+.cx-inbox-actions {
+  display: flex;
+  justify-content: flex-end;
+}

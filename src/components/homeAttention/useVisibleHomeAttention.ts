@@ -36,7 +36,11 @@ export function useVisibleHomeAttention({
   const { locale } = useI18n();
   const [now, setNow] = useState(() => Date.now());
   const { preferences } = useHomeAttentionPreferences();
-  const { suppressions, suppressItem, pruneSuppressions } = useHomeAttentionSuppressions();
+  const { suppressions, suppressItem, suppressItems, pruneSuppressions } = useHomeAttentionSuppressions();
+  // Pruning drops the dismissals of items that are gone. Before Home Assistant
+  // has sent its states every item is "gone", so pruning then wiped every
+  // dismissal on each reload; it waits for a connected, populated snapshot.
+  const hasStates = connected && Object.keys(states).length > 0;
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -63,8 +67,9 @@ export function useVisibleHomeAttention({
   );
 
   useEffect(() => {
+    if (!hasStates) return;
     pruneSuppressions(candidateItems, now);
-  }, [candidateItems, now, pruneSuppressions]);
+  }, [candidateItems, hasStates, now, pruneSuppressions]);
 
   const items = useMemo(
     () => candidateItems.filter((item) => !isHomeAttentionItemSuppressed(item, suppressions, now)),
@@ -85,5 +90,9 @@ export function useVisibleHomeAttention({
     [suppressItem],
   );
 
-  return { items, now, snooze, ignore };
+  const ignoreAll = useCallback(() => {
+    suppressItems(items, 'until_change');
+  }, [items, suppressItems]);
+
+  return { items, now, snooze, ignore, ignoreAll };
 }

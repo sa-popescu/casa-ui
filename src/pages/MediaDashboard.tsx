@@ -636,7 +636,8 @@ export function MediaDashboard({
   runHaCoordinatedCommand,
 }: MediaDashboardProps) {
   const { t, locale } = useI18n();
-  const [isHeaderCompact, setIsHeaderCompact] = React.useState(false);
+  // The header scrolls away with the page instead of pinning and shrinking.
+  const isHeaderCompact = false;
   const [nowMs, setNowMs] = React.useState(() => Date.now());
 
   const noopCommand = React.useCallback(async () => false, []);
@@ -677,11 +678,6 @@ export function MediaDashboard({
     [haAreas, haDeviceRegistry, haEntityRegistry, haStates, locale, nowMs],
   );
 
-  const handleScroll = (event: React.UIEvent<HTMLDivElement>) => {
-    const next = event.currentTarget.scrollTop > HEADER_COMPACT_SCROLL_PX;
-    setIsHeaderCompact((current) => (current === next ? current : next));
-  };
-
   const controlsDisabled = !haConnected || !runHaCoordinatedCommand;
 
   if (!model.hasAnyPlayer) {
@@ -718,7 +714,7 @@ export function MediaDashboard({
   const [headline, ...otherActive] = model.activeGroups;
 
   return (
-    <div className="media-dashboard dashboard-page-scroll" onScroll={handleScroll}>
+    <div className="media-dashboard dashboard-page-scroll">
       <div className="dashboard-page-content dashboard-page-content-wide min-w-0 max-w-full">
         <header
           data-testid="media-page-header"

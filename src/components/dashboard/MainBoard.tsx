@@ -1804,7 +1804,12 @@ export function MainBoard() {
       const friendlyNameKey = normalizeMovementLocationKey(toTrimmedString(rawAttributes.friendly_name));
       const linkedUserId = normalizeLower(toTrimmedString(rawAttributes.user_id));
       const entityKey = normalizeMovementLocationKey(entityId.slice('person.'.length));
-      const linkedTrackers = toStringArray(rawAttributes.entity_id).map((entry) => entry.trim()).filter(Boolean);
+      // Home Assistant lists a person's trackers in `device_trackers`; the
+      // `entity_id` fallback is for group-like entities that name members.
+      const linkedTrackers = [
+        ...toStringArray(rawAttributes.device_trackers),
+        ...toStringArray(rawAttributes.entity_id),
+      ].map((entry) => entry.trim()).filter(Boolean);
 
       let score = 0;
       if (userIdKey && linkedUserId === userIdKey) {
@@ -1921,6 +1926,7 @@ export function MainBoard() {
       zoneLookup,
       trackedEntityIds: Array.from(trackedEntityIds),
       trackerDeviceCount: trackerEntityIds.size,
+      trackerEntityIds: Array.from(trackerEntityIds),
       basePoints: dedupedPoints,
       baseTimeline,
     };
@@ -10224,6 +10230,20 @@ export function MainBoard() {
     setDeveloperMode(nextValue);
   };
   const profileUserOwnedDeviceCount = profileMovementSource.trackerDeviceCount;
+  const profilePersonalDevices = profileMovementSource.trackerEntityIds.map((entityId) => {
+    const entity = haStatesForUi[entityId];
+    const friendlyName = entity?.rawAttributes?.friendly_name;
+    return {
+      entityId,
+      name: typeof friendlyName === 'string' && friendlyName.trim() ? friendlyName : entityId,
+      place: formatMovementLocationLabel(toTrimmedString(entity?.stateLabel ?? entity?.state), {
+        unknown: t('home.location.unknown'),
+        home: t('home.location.home'),
+        away: t('home.location.away'),
+        generic: t('home.location.generic'),
+      }),
+    };
+  });
   const currentNavigationRoute = canUseBrowserRouteNavigation
     ? `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`
     : internalNavigationRoute;
@@ -10596,6 +10616,7 @@ export function MainBoard() {
               userRoleLabel={profileUserRoleLabel}
               houseMembers={profileHouseMembers}
               userOwnedDeviceCount={profileUserOwnedDeviceCount}
+              personalDevices={profilePersonalDevices}
               movementTimeline={profileMovementTimeline}
               movementPoints={profileMovementPoints}
               movementUpdatedLabel={profileMovementUpdatedLabel}
@@ -11063,6 +11084,7 @@ export function MainBoard() {
           },
           onSnooze: visibleHomeAttention.snooze,
           onIgnore: visibleHomeAttention.ignore,
+          onIgnoreAll: visibleHomeAttention.ignoreAll,
         }}
         feed={activityCenterProps}
       />

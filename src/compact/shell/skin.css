@@ -181,6 +181,12 @@
   }
 }
 
+/* Page headers scroll with the page; nothing pins itself over the content. */
+.cx-root :is(.rooms-page-header, .media-page-header) {
+  position: relative;
+  top: auto;
+}
+
 .cx-root .rooms-dashboard::before {
   content: none;
 }

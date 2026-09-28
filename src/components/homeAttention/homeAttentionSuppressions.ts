@@ -14,13 +14,12 @@ export type HomeAttentionSuppression = {
 export const HOME_ATTENTION_SUPPRESSIONS_STORAGE_KEY =
   'ha.dashboard.homeAttention.suppressions.v1';
 
+// What a dismissal is about: this problem on this entity. The time it started
+// and its current value stay out, because a Home Assistant restart resets the
+// first and a battery keeps changing the second, and either brought an ignored
+// item straight back. "Until it changes" therefore means until it is resolved.
 export function getHomeAttentionItemFingerprint(item: HomeAttentionItem) {
-  return [
-    item.id,
-    item.title,
-    item.activeSince ?? '',
-    item.value ?? '',
-  ].join('|');
+  return [item.id, item.category].join('|');
 }
 
 export function resolveHomeAttentionSnoozeUntil(
@@ -173,6 +172,25 @@ export function useHomeAttentionSuppressions() {
     [updateSuppressions],
   );
 
+  // Several at once, in one write: "Ignore all" in the Activity inbox.
+  const suppressItems = useCallback(
+    (items: HomeAttentionItem[], mode: HomeAttentionSuppressionMode, until?: number) => {
+      const eligible = items.filter((item) => item.severity !== 'critical');
+      if (eligible.length === 0) return;
+      const ids = new Set(eligible.map((item) => item.id));
+      updateSuppressions((current) => [
+        ...current.filter((entry) => !ids.has(entry.itemId)),
+        ...eligible.map((item) => ({
+          itemId: item.id,
+          fingerprint: getHomeAttentionItemFingerprint(item),
+          mode,
+          ...(mode === 'snooze' && until ? { until } : {}),
+        })),
+      ]);
+    },
+    [updateSuppressions],
+  );
+
   const pruneSuppressions = useCallback(
     (activeItems: HomeAttentionItem[], now = Date.now()) => {
       const activeFingerprints = new Map(
@@ -200,6 +218,7 @@ export function useHomeAttentionSuppressions() {
   return {
     suppressions,
     suppressItem,
+    suppressItems,
     pruneSuppressions,
     clearSuppressions,
   };

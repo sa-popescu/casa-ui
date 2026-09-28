@@ -223,3 +223,30 @@
     clip: rect(0 0 0 0);
   }
 }
+
+/* Who is home. */
+.cx-people-row .cx-detail-list__label {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.cx-people-row__name {
+  font-weight: 600;
+}
+
+.cx-people-row__since {
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-people-row__place {
+  flex-shrink: 0;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+.cx-people-row__place[data-home] {
+  color: var(--ui-tone-power-text);
+  font-weight: 600;
+}

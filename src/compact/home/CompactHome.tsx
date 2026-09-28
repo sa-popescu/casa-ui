@@ -28,6 +28,7 @@ import type { MockEntityStateMap } from '../../types/ha';
 import { CompactAvatar } from '../shell/CompactNavigation';
 import { buildHomeView, type HomeGroup, type HomeTile } from './homeViewModel';
 import { HomeSearch } from './HomeSearch';
+import { PeopleSheet } from './PeopleSheet';
 import { weatherConditionKey } from './weatherCondition';
 import './search.css';
 import '../shell/shell.css';
@@ -288,6 +289,7 @@ export function CompactHome(props: CompactHomeProps) {
   );
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [isPeopleOpen, setIsPeopleOpen] = useState(false);
 
   // Ctrl+K (Cmd+K on a Mac) opens the search from anywhere on Home.
   useEffect(() => {
@@ -391,6 +393,7 @@ export function CompactHome(props: CompactHomeProps) {
               icon={Users}
               value={t('compact.home.peopleValue', { home: view.people.home, total: view.people.total })}
               label={t('compact.home.peopleLabel')}
+              onClick={() => setIsPeopleOpen(true)}
             />
           ) : null}
           {attention.length > 0 ? (
@@ -429,6 +432,8 @@ export function CompactHome(props: CompactHomeProps) {
           {view.groups.map((group) => <RoomGroup key={group.id} group={group} props={props} />)}
         </div>
       )}
+
+      <PeopleSheet open={isPeopleOpen} onClose={() => setIsPeopleOpen(false)} states={states} />
 
       <HomeSearch
         open={isSearchOpen}

@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import {
   BatteryLow,
+  CheckCheck,
   Bell,
   CircleAlert,
   DoorOpen,
@@ -44,6 +45,8 @@ export type ActivityInboxProps = {
     onOpenItem: (item: HomeAttentionItem) => void;
     onSnooze: (item: HomeAttentionItem, preset: HomeAttentionSnoozePreset) => void;
     onIgnore: (item: HomeAttentionItem) => void;
+    // Ignores every item that can be ignored (critical ones stay).
+    onIgnoreAll: () => void;
   };
   feed: Omit<UseActivityFeedInput, 'isOpen'> & { userNamesById?: Record<string, string> };
 };
@@ -304,6 +307,15 @@ export function ActivityInbox({ open, onClose, initialTab = 'attention', attenti
           {attention.items.length === 0 ? (
             <p className="cx-inbox-empty">{t('compact.activity.attention.empty')}</p>
           ) : (
+            <>
+            {attention.items.some((item) => item.severity !== 'critical') && attention.items.length > 1 ? (
+              <div className="cx-inbox-actions">
+                <button type="button" className="cx-header-button" onClick={attention.onIgnoreAll}>
+                  <CheckCheck size={16} aria-hidden="true" />
+                  {t('compact.activity.ignoreAll')}
+                </button>
+              </div>
+            ) : null}
             <ul className="cx-inbox-list">
               {attention.items.map((item) => (
                 <AttentionRow
@@ -319,6 +331,7 @@ export function ActivityInbox({ open, onClose, initialTab = 'attention', attenti
                 />
               ))}
             </ul>
+            </>
           )}
           <NotificationsSection />
         </div>

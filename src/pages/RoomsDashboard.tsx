@@ -1870,8 +1870,10 @@ export function RoomsDashboard({
   const sectionTargetLongPressRef = React.useRef<RoomSectionTargetLongPressState | null>(null);
   const suppressNextSectionTargetClickRef = React.useRef<string | null>(null);
   const [customRooms, setCustomRooms] = React.useState<CustomRoomRecord[]>(readStoredCustomRooms);
-  const [isRoomsHeaderCompact, setIsRoomsHeaderCompact] = React.useState(false);
-  const [isRoomsHeaderScrolled, setIsRoomsHeaderScrolled] = React.useState(false);
+  // The header scrolls away with the page, as the compact redesign's pages
+  // do; it no longer pins itself and shrinks into a box over the content.
+  const isRoomsHeaderCompact = false;
+  const isRoomsHeaderScrolled = false;
   const [roomTitleScrollEdges, setRoomTitleScrollEdges] = React.useState({
     start: false,
     end: false,
@@ -2269,30 +2271,6 @@ export function RoomsDashboard({
       WebkitMaskImage: maskImage,
     };
   }, [roomTitleScrollEdges.end, roomTitleScrollEdges.start]);
-
-  const handleRoomsPageScroll = React.useCallback((event: React.UIEvent<HTMLDivElement>) => {
-    const { scrollTop, scrollHeight, clientHeight } = event.currentTarget;
-    const slack = scrollHeight - clientHeight;
-
-    setIsRoomsHeaderScrolled((current) => {
-      const next = scrollTop > ROOM_HEADER_GLASS_SCROLL_PX;
-      return current === next ? current : next;
-    });
-
-    setIsRoomsHeaderCompact((current) => {
-      if (current) {
-        // Leave compact well below the entry point, so the height the collapse
-        // gave back cannot immediately trip the threshold again.
-        return scrollTop <= ROOM_HEADER_COMPACT_EXIT_PX ? false : current;
-      }
-      if (slack < ROOM_HEADER_COMPACT_MIN_SLACK_PX) {
-        // Too little to scroll: collapsing would remove the very scroll that
-        // caused it.
-        return current;
-      }
-      return scrollTop >= ROOM_HEADER_COMPACT_ENTER_PX ? true : current;
-    });
-  }, []);
 
   React.useEffect(() => {
     if (roomTabs.length === 0) {
@@ -7527,7 +7505,6 @@ export function RoomsDashboard({
         // Without this the now-playing bar clips the last section of the room.
         showMediaBottomBar && 'rooms-dashboard-with-media-bar',
       )}
-      onScroll={handleRoomsPageScroll}
     >
       <div
         className={cn(

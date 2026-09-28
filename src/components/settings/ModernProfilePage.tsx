@@ -60,6 +60,8 @@ type ModernProfilePageProps = {
   userRoleLabel?: string;
   houseMembers?: ProfileHouseMember[];
   userOwnedDeviceCount?: number;
+  // The trackers Home Assistant links to this person, by name and place.
+  personalDevices?: Array<{ entityId: string; name: string; place?: string }>;
   movementTimeline?: ProfileMovementTimelineEntry[];
   movementPoints?: ProfileMovementMapPoint[];
   movementUpdatedLabel?: string;
@@ -308,6 +310,7 @@ export function ModernProfilePage({
   userRoleLabel,
   houseMembers = [],
   userOwnedDeviceCount = 0,
+  personalDevices = [],
   movementTimeline = [],
   movementPoints = [],
   movementUpdatedLabel,
@@ -870,7 +873,17 @@ export function ModernProfilePage({
             </section>
 
             <ProfileGroup title={t('profile.devices.group')}>
-              {userOwnedDeviceCount > 0 ? (
+              {personalDevices.length > 0 ? (
+                personalDevices.map((device) => (
+                  <ProfileRow
+                    key={device.entityId}
+                    icon={Smartphone}
+                    title={device.name}
+                    subtitle={device.entityId}
+                    value={device.place}
+                  />
+                ))
+              ) : userOwnedDeviceCount > 0 ? (
                 <ProfileRow
                   icon={Smartphone}
                   title={t('profile.devices.trackers')}
@@ -884,6 +897,14 @@ export function ModernProfilePage({
                   subtitle={t('profile.devices.emptySubtitle')}
                 />
               )}
+              {/* Home Assistant owns which trackers belong to a person; its
+                  person page opens in the top window, which is same-origin. */}
+              <ProfileRow
+                icon={MonitorSmartphone}
+                title={t('compact.profile.devicesEdit')}
+                subtitle={t('compact.profile.devicesHint')}
+                onClick={() => window.open('/config/person', '_top')}
+              />
             </ProfileGroup>
           </div>
         ) : null}
