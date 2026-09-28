@@ -46,6 +46,11 @@ export function DetailSheet({ open, onClose, title, subtitle, icon: Icon, tone =
     sheet?.focus();
 
     const handleKeyDown = (event: KeyboardEvent) => {
+      // A dialog opened from inside the sheet (a PIN pad, a confirmation) sits
+      // above it and handles its own keys; the sheet only reacts while focus is
+      // on it or nowhere in particular.
+      const active = document.activeElement;
+      if (sheet && active && active !== document.body && !sheet.contains(active)) return;
       if (event.key === 'Escape') {
         event.stopPropagation();
         onCloseRef.current();

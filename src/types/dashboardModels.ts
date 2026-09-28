@@ -110,6 +110,9 @@ export type Widget = {
   entityId: string;
   widgets?: MicroWidget[];
   isFavorite?: boolean;
+  // Compact Home: shown two tiles wide. Unset follows the default for the
+  // kind (climate is wide, everything else single).
+  compactWide?: boolean;
   placementPolicy?: 'manual' | 'favorites-auto';
   alarmRequireAuthToDisarm?: boolean;
   lockRequireAuthToUnlock?: boolean;

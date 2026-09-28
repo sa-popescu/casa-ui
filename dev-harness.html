@@ -1,0 +1,138 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casa UI dev harness</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0f11; }
+</style>
+</head>
+<body>
+<!--
+  Development only: Vite serves this page from the project root but never
+  builds it (only index.html is an entry). It plays Home Assistant's part for
+  the dashboard: it runs the real panel bridge from docs/home-assistant-panel-bridge.md
+  with a fake `hass` answering from dev-fixtures/ha-snapshot.json, a read-only
+  snapshot of a real installation (gitignored, personal data).
+
+  Query parameters:
+    ?route=/bebe        the Home Assistant route below the panel
+    ?appearance=light   forces the app appearance
+    ?app=/some/path     the app URL loaded in the iframe (default "/")
+-->
+<script type="module">
+  const params = new URLSearchParams(location.search);
+  const log = (...args) => console.info('[harness]', ...args);
+
+  const [doc, snapshot] = await Promise.all([
+    fetch('/docs/home-assistant-panel-bridge.md').then((response) => response.text()),
+    fetch('/dev-fixtures/ha-snapshot.json').then((response) => {
+      if (!response.ok) throw new Error('dev-fixtures/ha-snapshot.json is missing');
+      return response.json();
+    }),
+  ]);
+
+  const bridgeSource = doc.match(/```js\r?\n([\s\S]*?)\r?\n```/)[1];
+  await import(URL.createObjectURL(new Blob([bridgeSource], { type: 'text/javascript' })));
+
+  // The dashboard in the iframe shares this origin's storage: mark setup done.
+  localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({ version: 2, phase: 'done', mode: 'real', updatedAt: Date.now() }));
+  localStorage.setItem('ha.dashboard.runtimeMode.v1', 'real');
+  localStorage.setItem('ha.dashboard.onboarding.welcome.v1', 'done');
+  localStorage.setItem('ha.dashboard.onboarding.context.v1', 'done');
+  if (params.get('appearance')) {
+    localStorage.setItem('ha.dashboard.theme', params.get('appearance'));
+  }
+
+  let states = Object.fromEntries(snapshot.get_states.map((state) => [state.entity_id, state]));
+  const systemData = {
+    'premium-home.shared-house.v1': snapshot['frontend/get_system_data:premium-home.shared-house.v1']?.value ?? null,
+    'casaui.app-configurations.v1': snapshot['frontend/get_system_data:casaui.app-configurations.v1']?.value ?? null,
+  };
+  let coreUserData = {};
+  const user = { id: 'dev-user', name: 'Andrei', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
+
+  const now = () => new Date().toISOString();
+  function setState(entityId, state, attributes = {}) {
+    const previous = states[entityId];
+    if (!previous) return;
+    states = { ...states, [entityId]: { ...previous, state, attributes: { ...previous.attributes, ...attributes }, last_changed: now(), last_updated: now() } };
+  }
+
+  // Enough of Home Assistant's behaviour for the controls to react.
+  function applyService(domain, service, data = {}) {
+    const ids = [].concat(data.entity_id ?? data.target?.entity_id ?? []);
+    for (const entityId of ids) {
+      const current = states[entityId];
+      if (!current) continue;
+      if (service === 'turn_on') setState(entityId, domain === 'climate' ? (current.attributes.hvac_modes?.find((mode) => mode !== 'off') ?? 'auto') : 'on', data.brightness_pct ? { brightness: Math.round(data.brightness_pct * 2.55) } : {});
+      else if (service === 'turn_off') setState(entityId, 'off');
+      else if (service === 'toggle') setState(entityId, current.state === 'on' ? 'off' : 'on');
+      else if (service === 'set_temperature') setState(entityId, current.state, { temperature: data.temperature });
+      else if (service === 'set_hvac_mode') setState(entityId, data.hvac_mode);
+      else if (service === 'set_percentage') setState(entityId, data.percentage > 0 ? 'on' : 'off', { percentage: data.percentage });
+      else if (service === 'media_play') setState(entityId, 'playing');
+      else if (service === 'media_pause') setState(entityId, 'paused');
+    }
+  }
+
+  async function callWS(message) {
+    const key = message.type === 'frontend/get_system_data' || message.type === 'frontend/set_system_data'
+      ? `${message.type}:${message.key}` : message.type;
+    switch (message.type) {
+      case 'auth/current_user': return user;
+      case 'auth/list':
+      case 'config/auth/list': return [user];
+      case 'auth/sign_path': return { path: `${message.path}?authSig=dev-harness` };
+      case 'frontend/get_system_data': return { value: systemData[message.key] ?? null };
+      case 'frontend/set_system_data': systemData[message.key] = message.value; log('saved', message.key); return null;
+      case 'frontend/get_user_data': return { value: coreUserData };
+      case 'frontend/set_user_data': coreUserData = message.value; return null;
+      case 'history/history_during_period': return {};
+      case 'logbook/get_events': return [];
+      case 'weather/get_forecasts': return snapshot['weather/get_forecasts:daily']?.response ?? {};
+      case 'call_service': {
+        if (message.domain === 'weather' && message.service === 'get_forecasts') {
+          return snapshot['weather/get_forecasts:daily'];
+        }
+        applyService(message.domain, message.service, { ...(message.service_data ?? {}), target: message.target });
+        panel.hass = buildHass();
+        return { context: { id: 'dev' } };
+      }
+      default:
+        if (key in snapshot) return snapshot[key];
+        log('unanswered websocket call', message);
+        throw new Error(`dev harness: no answer for ${message.type}`);
+    }
+  }
+
+  function buildHass() {
+    return {
+      states,
+      locale: { language: params.get('language') ?? 'ro' },
+      user,
+      callWS,
+      connection: { connected: true, sendMessagePromise: callWS },
+      async callService(domain, service, data) {
+        log('service', domain, service, data);
+        applyService(domain, service, data);
+        panel.hass = buildHass();
+      },
+      async callApi(method, path) {
+        log('rest', method, path);
+        throw { error: 'dev harness has no REST', status_code: 501 };
+      },
+    };
+  }
+
+  const panel = document.createElement('ha-dashboard-builder-panel');
+  panel.hass = buildHass();
+  panel.route = { prefix: '/casaui', path: params.get('route') ?? '' };
+  panel.panel = { config: { app_url: params.get('app') ?? '/' } };
+  document.body.appendChild(panel);
+  window.__harness = { panel, applyService, get states() { return states; } };
+  log('ready', Object.keys(states).length, 'states');
+</script>
+</body>
+</html>

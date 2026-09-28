@@ -441,6 +441,8 @@ type RoomsDashboardProps = {
   cameraPtzEntityIds?: string[];
   onCameraPtzMove?: (entityId: string, direction: CameraPtzDirection) => void;
   onCameraPtzStop?: (entityId: string) => void;
+  // A room opened from Home. It wins over the room remembered from last time.
+  requestedRoomId?: string | null;
 };
 
 const ENERGY_WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thr', 'Fri', 'Sat', 'Sun'];
@@ -1852,6 +1854,7 @@ export function RoomsDashboard({
   cameraPtzEntityIds = [],
   onCameraPtzMove,
   onCameraPtzStop,
+  requestedRoomId = null,
 }: RoomsDashboardProps) {
   const rt = useRoomsTranslations();
   const { formatDate, t } = useI18n();
@@ -2306,6 +2309,12 @@ export function RoomsDashboard({
       setActiveRoomId(roomTabs[0].id);
     }
   }, [activeRoomId, roomIds, roomTabs]);
+
+  React.useEffect(() => {
+    if (!requestedRoomId) return;
+    setSelectedFloorId('all');
+    setActiveRoomId(requestedRoomId);
+  }, [requestedRoomId]);
 
   React.useEffect(() => {
     if (selectedFloorId === 'all') {

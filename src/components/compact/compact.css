@@ -392,14 +392,15 @@ button.cx-chip {
 .cx-sheet-scrim {
   position: fixed;
   inset: 0;
-  z-index: 300;
+  /* Below the app's modals (230 and up), which can open from inside a sheet. */
+  z-index: 200;
   background: var(--ui-scrim);
   animation: cx-fade-in 160ms ease-out;
 }
 
 .cx-sheet {
   position: fixed;
-  z-index: 301;
+  z-index: 201;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;

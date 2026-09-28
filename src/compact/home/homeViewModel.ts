@@ -1,0 +1,185 @@
+import type { DashboardSection, Widget } from '../../types/dashboardModels';
+import type { MockEntityStateMap } from '../../types/ha';
+import type { HaArea } from '../../hooks/useHaLiveConnection';
+import { isEntityUnavailable } from '../../services/entityAvailability';
+import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { describeTile, roomReadingKind, type TilePresentation, type Translate } from './tileModel';
+
+export type HomeTile = {
+  widget: Widget;
+  presentation: TilePresentation;
+  // Two columns: set by the user, or by default for climate.
+  wide: boolean;
+};
+
+export type HomeGroup = {
+  id: string;
+  title: string;
+  areaId: string | null;
+  // "23,6° · 41%": the room's own climate readings.
+  readings: string[];
+  tiles: HomeTile[];
+  unavailableCount: number;
+};
+
+export type HomeView = {
+  pinned: HomeTile[];
+  onNow: HomeTile[];
+  groups: HomeGroup[];
+  weatherEntityId: string | null;
+  people: { home: number; total: number } | null;
+  indoor: { temperature?: string; humidity?: string } | null;
+};
+
+type FormatNumber = (value: number, options?: Intl.NumberFormatOptions) => string;
+
+export type HomeViewInput = {
+  sections: DashboardSection[];
+  widgets: Widget[];
+  states: MockEntityStateMap;
+  areas: HaArea[];
+  t: Translate;
+  format: FormatNumber;
+};
+
+// The widget types that stand for something a person switches on. Readings and
+// cameras never appear under "on now".
+const SWITCHABLE_KINDS = new Set(['light', 'switch', 'fan', 'climate', 'media', 'cover', 'vacuum']);
+
+const STACK_KINDS = new Set(['stack-vertical', 'stack-horizontal', 'stack-grid']);
+
+function byLayout(left: { layout: { x: number; y: number } }, right: { layout: { x: number; y: number } }) {
+  return left.layout.y - right.layout.y || left.layout.x - right.layout.x;
+}
+
+function areaIdOfSection(section: DashboardSection): string | null {
+  return section.id.startsWith(GENERATED_SECTION_ID_PREFIX)
+    ? section.id.slice(GENERATED_SECTION_ID_PREFIX.length)
+    : null;
+}
+
+function numericState(states: MockEntityStateMap, entityId: string | null | undefined): number | undefined {
+  if (!entityId) return undefined;
+  const entity = states[entityId];
+  if (!entity || isEntityUnavailable(entityId, entity.state)) return undefined;
+  const value = typeof entity.numericValue === 'number' ? entity.numericValue : Number(entity.state);
+  return Number.isFinite(value) ? value : undefined;
+}
+
+function isWide(widget: Widget, presentation: TilePresentation): boolean {
+  if (typeof widget.compactWide === 'boolean') return widget.compactWide;
+  return widget.kind === 'climate' && !presentation.unavailable;
+}
+
+// Builds what the compact Home shows from the saved layout: the rooms the
+// generator wrote (one stack per area) and any stack the user made, in their
+// saved order, with each device described for a tile. Temperature and humidity
+// readings go to the room's header rather than taking a tile each.
+export function buildHomeView({ sections, widgets, states, areas, t, format }: HomeViewInput): HomeView {
+  const areaById = new Map(areas.map((area) => [area.area_id, area]));
+  const tileOf = (widget: Widget): HomeTile => {
+    const presentation = describeTile(widget, states[widget.entityId], t, format);
+    return { widget, presentation, wide: isWide(widget, presentation) };
+  };
+  const formatTemperature = (value: number) => `${format(value, { maximumFractionDigits: 1 })}°`;
+  const formatPercent = (value: number) => `${format(value, { maximumFractionDigits: 0 })}%`;
+
+  const groups: HomeGroup[] = [];
+  const indoorTemperatures: number[] = [];
+  const indoorHumidities: number[] = [];
+
+  const stackSections = sections.filter((section) => STACK_KINDS.has(section.kind)).sort(byLayout);
+  for (const section of stackSections) {
+    const members = widgets.filter((widget) => widget.parentSectionId === section.id && widget.kind !== 'members').sort(byLayout);
+    const areaId = areaIdOfSection(section);
+    const area = areaId ? areaById.get(areaId) : undefined;
+
+    let temperatureValue = numericState(states, area?.temperature_entity_id);
+    let humidityValue = numericState(states, area?.humidity_entity_id);
+    const tiles: HomeTile[] = [];
+    let unavailableCount = 0;
+
+    for (const widget of members) {
+      const reading = roomReadingKind(widget, states[widget.entityId]);
+      if (reading) {
+        const value = numericState(states, widget.entityId);
+        if (reading === 'temperature' && temperatureValue === undefined) temperatureValue = value;
+        if (reading === 'humidity' && humidityValue === undefined) humidityValue = value;
+        if (value !== undefined) continue;
+      }
+      const tile = tileOf(widget);
+      if (tile.presentation.unavailable) unavailableCount += 1;
+      tiles.push(tile);
+    }
+
+    const readings = [
+      temperatureValue !== undefined ? formatTemperature(temperatureValue) : null,
+      humidityValue !== undefined ? formatPercent(humidityValue) : null,
+    ].filter((value): value is string => Boolean(value));
+    if (temperatureValue !== undefined) indoorTemperatures.push(temperatureValue);
+    if (humidityValue !== undefined) indoorHumidities.push(humidityValue);
+
+    if (tiles.length === 0 && readings.length === 0) continue;
+    groups.push({
+      id: section.id,
+      title: section.title?.trim() || area?.name || t('compact.home.untitledGroup'),
+      areaId: areaId ?? null,
+      readings,
+      tiles,
+      unavailableCount,
+    });
+  }
+
+  // Devices placed straight on the old canvas, outside any stack.
+  const looseTiles = widgets
+    .filter((widget) => !widget.parentSectionId && widget.kind !== 'members')
+    .sort(byLayout)
+    .map(tileOf);
+  if (looseTiles.length > 0) {
+    groups.push({
+      id: 'loose',
+      title: t('compact.home.otherDevices'),
+      areaId: null,
+      readings: [],
+      tiles: looseTiles,
+      unavailableCount: looseTiles.filter((tile) => tile.presentation.unavailable).length,
+    });
+  }
+
+  const allTiles = groups.flatMap((group) => group.tiles);
+  const seenOn = new Set<string>();
+  const onNow = allTiles.filter((tile) => {
+    if (!SWITCHABLE_KINDS.has(tile.widget.kind) || !tile.presentation.isOn || tile.presentation.unavailable) return false;
+    if (tile.widget.kind === 'cover') return false;
+    if (seenOn.has(tile.widget.entityId)) return false;
+    seenOn.add(tile.widget.entityId);
+    return true;
+  });
+  const seenPinned = new Set<string>();
+  const pinned = allTiles.filter((tile) => {
+    if (!tile.widget.isFavorite || seenPinned.has(tile.widget.entityId)) return false;
+    seenPinned.add(tile.widget.entityId);
+    return true;
+  });
+
+  const persons = Object.entries(states).filter(([entityId]) => entityId.startsWith('person.'));
+  const people = persons.length > 0
+    ? { home: persons.filter(([, entity]) => entity.state === 'home').length, total: persons.length }
+    : null;
+
+  const weatherSection = sections.find((section) => section.kind === 'weather' && section.weatherEntityId);
+  const weatherEntityId =
+    weatherSection?.weatherEntityId ??
+    Object.keys(states).find((entityId) => entityId.startsWith('weather.') && !isEntityUnavailable(entityId, states[entityId]?.state)) ??
+    null;
+
+  const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
+  const indoor = indoorTemperatures.length > 0 || indoorHumidities.length > 0
+    ? {
+        temperature: indoorTemperatures.length > 0 ? formatTemperature(average(indoorTemperatures)) : undefined,
+        humidity: indoorHumidities.length > 0 ? formatPercent(average(indoorHumidities)) : undefined,
+      }
+    : null;
+
+  return { pinned, onNow, groups, weatherEntityId, people, indoor };
+}

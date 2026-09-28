@@ -54,10 +54,8 @@ describe('MainBoard lazy boundaries', () => {
     expect(mainBoardSource).toContain("import('./RightSidebarManager').then");
     expect(mainBoardSource).toContain('const RightSidebarManager = React.lazy(loadRightSidebarManager)');
     expect(mainBoardSource).not.toContain("import { RightSidebarManager } from './RightSidebarManager'");
-    expect(mainBoardSource).toContain('{isEditMode || activeDevice ? (');
-    expect(mainBoardSource).toContain(
-      '<DashboardSidebarPlaceholder isCompactViewport={isCompactViewport} />',
-    );
+    // Mounted for an open device detail, or for one card's settings while editing.
+    expect(mainBoardSource).toContain('{(!isEditMode && activeDevice) || (isEditMode && selectedWidget) ? (');
   });
 
   it('loads rare dashboard overlays only when their flows are requested', () => {
@@ -87,8 +85,8 @@ describe('MainBoard lazy boundaries', () => {
 
   it('prefetches lazy workspaces from navigation intent while delaying visible fallbacks', () => {
     expect(mainBoardSource).toContain('function prefetchDashboardWorkspace(path: string)');
-    expect(mainBoardSource).toContain('onPrefetchRoute={prefetchDashboardWorkspace}');
-    expect(mainBoardSource).toContain('onPrefetchEditMode={() => void loadRightSidebarManager()}');
+    expect(mainBoardSource).toContain('onPrefetch: () => prefetchDashboardWorkspace(entry.path)');
+    expect(mainBoardSource).toContain('onPrefetch: isHomeView ? undefined : () => void loadRightSidebarManager()');
     expect(mainBoardSource).toContain("import DeferredGlassLoader from '../ui/DeferredGlassLoader'");
   });
 

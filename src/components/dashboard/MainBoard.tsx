@@ -6,25 +6,26 @@ import { useLocation, useNavigate } from 'react-router';
 import { useDashboardState } from '../../hooks/useDashboardState';
 import DeferredGlassLoader from '../ui/DeferredGlassLoader';
 import GlassModal from '../ui/GlassModal';
-import { LeftSidebar } from './LeftSidebar';
-import { BottomBarNav } from './BottomBarNav';
 import {
   resolveHomeNavigationCapabilities,
   type NavigationEntitySignal,
 } from './dashboardNavigation';
-import { ActivityCenterButton } from '../activity/ActivityCenterButton';
-import { XsNotificationBell } from './XsNotificationBell';
-import { XsProfileChip } from './XsProfileChip';
-import { MobileSidebarDrawer } from './MobileSidebarDrawer';
-import { DashboardSidebarPlaceholder } from './DashboardSidebarPlaceholder';
-import { GridCanvas } from './GridCanvas';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
 import { DashboardEditToolbar } from './DashboardEditToolbar';
-import { DashboardGeneratorBanner } from './DashboardGeneratorBanner';
-import { DashboardViewportPreviewBar } from './DashboardViewportPreviewBar';
 import DashboardEditDraftRecoveryModal from './DashboardEditDraftRecoveryModal';
-import HomeAttentionCenter from '../homeAttention/HomeAttentionCenter';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
+import { useVisibleHomeAttention } from '../homeAttention/useVisibleHomeAttention';
+import { CompactSidebar, CompactTabBar, type CompactNavItem } from '../../compact/shell/CompactNavigation';
+import { CompactHome } from '../../compact/home/CompactHome';
+import { ActivityInbox } from '../../compact/activity/ActivityInbox';
+import { BABY_MONITOR_ROUTE, buildStandaloneLocation } from '../../navigation/standaloneRoutes';
+import {
+  getDashboardNavigationIcon,
+  isDashboardNavigationEntryActive,
+  resolveAvailableNavigationRouteIds,
+  resolveDashboardNavigationEntries,
+  TOOL_DASHBOARD_ROUTE_IDS,
+} from './dashboardNavigation';
 import {
   CLIMATE_FEATURE_FAN_MODE,
   CLIMATE_FEATURE_PRESET_MODE,
@@ -120,7 +121,7 @@ import {
   type DashboardViewportPreviewMode,
 } from './dashboardViewport';
 import { hasFavoriteGridProjection, resolveFavoriteGridTargetSectionId } from './favoriteGridPlacement';
-import { LayoutDashboard, Lightbulb, Menu, MousePointerClick, PanelRightOpen, PencilRuler, Plus, Settings2, X } from 'lucide-react';
+import { Activity, LayoutDashboard, Lightbulb, MousePointerClick, PanelRightOpen, PencilLine, PencilRuler, Plus, Settings2, UserRound, Video } from 'lucide-react';
 import {
   normalizeWidgetTypeLayoutOverrides,
   setActiveWidgetTypeLayoutOverrides,
@@ -1625,7 +1626,7 @@ export function MainBoard() {
     callApi: rawCallHaApi,
     callRest: rawCallHaRest,
   } = activeHaConnection;
-  const { addNotification, removeNotification } = useNotifications();
+  const { addNotification, removeNotification, unreadCount: unreadNotificationCount } = useNotifications();
   useEffect(() => {
     setHomeAssistantLocale(isHaManagedByParent ? panelHaBridgeConnection.locale : null);
   }, [isHaManagedByParent, panelHaBridgeConnection.locale, setHomeAssistantLocale]);
@@ -2340,7 +2341,9 @@ export function MainBoard() {
   const [runningSceneBySectionId, setRunningSceneBySectionId] = useState<Partial<Record<string, SceneRunState>>>({});
   const [isCatalogOpen, setIsCatalogOpen] = useState(false);
   const [isProfileOpen, setIsProfileOpen] = useState(resolveProfileFromLocation);
-  const [isMobileSidebarOpen, setIsMobileSidebarOpen] = useState(false);
+  const [isActivityInboxOpen, setIsActivityInboxOpen] = useState(false);
+  // The room a Home room header asked Rooms to show.
+  const [requestedRoomId, setRequestedRoomId] = useState<string | null>(null);
   const [profileInitialSection, setProfileInitialSection] = useState<ProfileSectionId>('members');
   const [editConfirm, setEditConfirm] = useState<'enter' | 'exit' | 'refresh' | null>(null);
   const [pendingStackRemovalId, setPendingStackRemovalId] = useState<string | null>(null);
@@ -3554,7 +3557,9 @@ export function MainBoard() {
       ? 'context'
       : null;
   const activeMainGuide = activeMainGuideKind ? mainGuidedSetupContent[activeMainGuideKind] : null;
-  const activeMainGuideSteps = activeMainGuideKind === 'welcome' && !canToggleEditMode
+  // The welcome tour pointed at the freeform canvas builder, which the compact
+  // Home replaced; only its steps that point at nothing still make sense.
+  const activeMainGuideSteps = activeMainGuideKind === 'welcome'
     ? activeMainGuide?.steps.filter((step) => !step.target) ?? []
     : activeMainGuide?.steps ?? [];
   const isGuidedEditTargetActive =
@@ -3562,12 +3567,6 @@ export function MainBoard() {
     activeMainGuideStepId === 'edit-mode' &&
     !isEditMode &&
     editConfirm === null;
-
-  useEffect(() => {
-    if (isGuidedEditTargetActive && isCompactViewport) {
-      setIsMobileSidebarOpen(true);
-    }
-  }, [isCompactViewport, isGuidedEditTargetActive]);
 
   const dismissActiveMainGuide = () => {
     if (!activeMainGuideKind) {
@@ -3579,7 +3578,6 @@ export function MainBoard() {
       [activeMainGuideKind]: true,
     }));
     setActiveMainGuideStepId(null);
-    setIsMobileSidebarOpen(false);
   };
 
   useEffect(() => {
@@ -8763,7 +8761,9 @@ export function MainBoard() {
     widgets,
   ]);
 
-  const openLiveControls = (widget: Widget) => {
+  // `toggleLight: false` opens a light's detail without switching it, which is
+  // what the compact Home's tile body does; the old card toggled on tap.
+  const openLiveControls = (widget: Widget, options: { toggleLight?: boolean } = {}) => {
     void loadRightSidebarManager();
     const liveEntity = isHaConnected ? haStatesForUi[widget.entityId] : undefined;
     const microWidgets = widget.widgets ?? [];
@@ -8854,7 +8854,7 @@ export function MainBoard() {
       return;
     }
 
-    if (widget.kind === 'light') {
+    if (widget.kind === 'light' && options.toggleLight !== false) {
       toggleLightEntity(widget);
     }
 
@@ -9243,6 +9243,15 @@ export function MainBoard() {
     [callHaApi, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUserNamesById, isHaConnected],
   );
 
+  const visibleHomeAttention = useVisibleHomeAttention({
+    connected: isHaConnected,
+    states: haStatesForUi,
+    entityRegistry: haEntityRegistry,
+    deviceRegistry: haDeviceRegistry,
+    areas: haAreas,
+    widgets,
+  });
+
   const handleWidgetClick = (widget: Widget) => {
     if (isEditMode) {
       setSelectedWidgetId(widget.id);
@@ -9254,6 +9263,53 @@ export function MainBoard() {
     setSelectedSectionId(null);
     setSelectedSidebarPathId(null);
     openLiveControls(widget);
+  };
+
+  // Compact Home: the tile body opens the device's detail and never switches it.
+  const openWidgetDetail = (widget: Widget) => {
+    setSelectedWidgetId(widget.id);
+    setSelectedSectionId(null);
+    setSelectedSidebarPathId(null);
+    openLiveControls(widget, { toggleLight: false });
+  };
+
+  // Compact Home: the tile's icon well switches the device, whatever its kind.
+  const toggleWidgetFromTile = (widget: Widget) => {
+    switch (widget.kind) {
+      case 'light':
+        toggleLightEntity(widget);
+        return;
+      case 'switch':
+        toggleSwitchEntity(widget);
+        return;
+      case 'fan':
+        toggleFan(widget);
+        return;
+      case 'climate':
+        toggleClimatePower(widget);
+        return;
+      case 'media':
+        // Turns a player on when it is off, otherwise plays or pauses it.
+        toggleMediaPlayback(widget);
+        return;
+      case 'cover': {
+        const coverState = haStatesForUi[widget.entityId]?.state;
+        if (coverState === 'open' || coverState === 'opening') {
+          closeCover(widget);
+        } else {
+          openCover(widget);
+        }
+        return;
+      }
+      case 'lock':
+        void toggleLockDoor(widget);
+        return;
+      case 'vacuum':
+        toggleVacuumStartPause(widget);
+        return;
+      default:
+        openWidgetDetail(widget);
+    }
   };
 
   const handleOpenHomeAttentionItem = (item: HomeAttentionItem) => {
@@ -9272,7 +9328,7 @@ export function MainBoard() {
         )
       : undefined;
     if (matchingWidget) {
-      handleWidgetClick(matchingWidget);
+      openWidgetDetail(matchingWidget);
       return;
     }
     if (item.deviceId) {
@@ -9596,25 +9652,34 @@ export function MainBoard() {
     executeSectionRemoval(id);
   };
 
-  const removeSelectedWidget = () => {
-    if (!selectedWidget) {
+  const removeWidgetById = (id: string) => {
+    const target = widgets.find((widget) => widget.id === id);
+    if (!target) {
       return;
     }
     beginDashboardEditorMutation();
     forgetWidgetSecrets(
-      selectedWidget.id,
+      target.id,
       typeof window === 'undefined' ? undefined : window.localStorage,
     );
-    const nextWidgets = widgets.filter((widget) => widget.id !== selectedWidget.id);
-    if (selectedWidget.parentSectionId) {
-      const parentSection = sections.find((section) => section.id === selectedWidget.parentSectionId);
+    const nextWidgets = widgets.filter((widget) => widget.id !== target.id);
+    if (target.parentSectionId) {
+      const parentSection = sections.find((section) => section.id === target.parentSectionId);
       setWidgets(parentSection && isStackSection(parentSection) ? compactStackSectionLayout(parentSection, nextWidgets) : nextWidgets);
     } else {
       const compacted = compactRootCanvasLayout(sections, nextWidgets);
       setSections(compacted.sections);
       setWidgets(compacted.widgets);
     }
-    setSelectedWidgetId(null);
+    if (selectedWidgetId === target.id) {
+      setSelectedWidgetId(null);
+    }
+  };
+
+  const removeSelectedWidget = () => {
+    if (selectedWidget) {
+      removeWidgetById(selectedWidget.id);
+    }
   };
 
   const requestToggleEditMode = () => {
@@ -9889,18 +9954,20 @@ export function MainBoard() {
     if (isEditMode && !canToggleEditMode) suspendDashboardEditSession();
   }, [canToggleEditMode, isEditMode, suspendDashboardEditSession]);
 
-  const confirmEditAction = async () => {
+  // `action` lets the compact Home enter or leave edit mode directly, without
+  // going through the confirmation dialog that sets `editConfirm` first.
+  const confirmEditAction = async (action: typeof editConfirm = editConfirm) => {
     if (isDashboardSaveBusy) return;
-    if (editConfirm === 'refresh') {
+    if (action === 'refresh') {
       allowDashboardUnloadRef.current = true;
       window.location.reload();
       return;
     }
-    if (editConfirm === 'enter' && !canToggleEditMode) {
+    if (action === 'enter' && !canToggleEditMode) {
       setEditConfirm(null);
       return;
     }
-    if (editConfirm === 'enter') {
+    if (action === 'enter') {
       if (typeof window === 'undefined') {
         setEditConfirm(null);
         return;
@@ -9954,7 +10021,7 @@ export function MainBoard() {
       setPendingDashboardEditDraft(null);
       setHasUnsavedDashboardEdits(false);
     }
-    if (editConfirm === 'exit') {
+    if (action === 'exit') {
       if (!dashboardSecurity.can('edit_dashboard')) {
         discardDashboardEditSession();
         return;
@@ -9992,14 +10059,19 @@ export function MainBoard() {
     setEditConfirm(null);
   };
 
-  const handleSidebarPathClick = (entry: { id: string; path: string }) => {
+  // `forceNavigate` is for the compact navigation, which stays usable while
+  // editing; the old sidebar selected the entry for editing instead.
+  const handleSidebarPathClick = (
+    entry: { id: string; path: string },
+    options: { forceNavigate?: boolean } = {},
+  ) => {
     const target = resolveApplicationRoutePath(entry.id, entry.path);
     if (!target || typeof window === 'undefined') {
       return;
     }
     const normalized = target;
 
-    if (isEditMode) {
+    if (isEditMode && !options.forceNavigate) {
       setSelectedSidebarPathId(entry.id);
       setSelectedWidgetId(null);
       setSelectedSectionId(null);
@@ -10145,22 +10217,7 @@ export function MainBoard() {
   const availableViewportPreviewModes: readonly DashboardViewportPreviewMode[] = isDesktopViewport
     ? ['auto', 'desktop', 'tablet', 'compact', 'mobile']
     : ['auto', 'tablet', 'compact', 'mobile'];
-  const shouldShowMobileSidebarShell =
-    !isImmersiveView && isCompactViewport && !isCatalogOpen && isDashboardCanvasView && !isProfileOpen;
   const isNestedDashboardPage = isNestedDashboardNavigationTarget(currentNavigationRoute);
-  const shouldShowBottomBar =
-    !isImmersiveView &&
-    isXsViewport &&
-    !isEditMode &&
-    !isCatalogOpen &&
-    !isProfileOpen &&
-    !isNestedDashboardPage;
-
-  useEffect(() => {
-    if (!shouldShowMobileSidebarShell) {
-      setIsMobileSidebarOpen(false);
-    }
-  }, [shouldShowMobileSidebarShell]);
 
   const getCurrentNavigationRoute = () => currentNavigationRoute;
   const activeNavigationRoute = getCurrentNavigationRoute();
@@ -10248,31 +10305,128 @@ export function MainBoard() {
   const quickLockRateLimitMessage = formatAuthRateLimitMessage(getAuthRateLimitStatus(quickLockAuthAttemptState));
   const quickSecurityAuthError = quickLockRateLimitMessage || quickAlarmAuthError;
 
+  // ── Compact shell ──────────────────────────────────────────────────────
+  // One navigation per screen size: a labelled sidebar from 1024 px, an icon
+  // rail from 768 px and a tab bar with "More" below that. The entries come
+  // from the same route list and capabilities the old sidebar used.
+  const isHomeView = isDashboardCanvasView;
+  const shouldShowCompactSidebar = !isImmersiveView && !isCompactViewport;
+  const shouldShowCompactTabBar =
+    !isImmersiveView && isCompactViewport && !isProfileOpen && !isCatalogOpen && !isNestedDashboardPage;
+  const activityBadgeCount = visibleHomeAttention.items.length + unreadNotificationCount;
+
+  const openBabyMonitor = () => {
+    setIsActivityInboxOpen(false);
+    navigate(buildStandaloneLocation(BABY_MONITOR_ROUTE));
+  };
+
+  // Home keeps its own edit bar, so it enters and leaves edit mode directly;
+  // the other pages keep the confirmation dialog they had.
+  const toggleEditFromShell = () => {
+    if (isHomeView) {
+      void confirmEditAction(isEditMode ? 'exit' : 'enter');
+      return;
+    }
+    requestToggleEditMode();
+  };
+
+  const toCompactNavItem = (entry: SidebarQuickPath, routeId?: string): CompactNavItem => ({
+    id: routeId ?? entry.id,
+    label: routeId === 'home' ? t('compact.home.title') : entry.label,
+    icon: getDashboardNavigationIcon(entry.icon),
+    current:
+      !isProfileOpen &&
+      !isSettingsView &&
+      isDashboardNavigationEntryActive({ entry, isEditMode: false, activeRoute: activeNavigationRoute }),
+    onSelect: () => {
+      setIsActivityInboxOpen(false);
+      setRequestedRoomId(null);
+      handleSidebarPathClick(entry, { forceNavigate: true });
+    },
+    onPrefetch: () => prefetchDashboardWorkspace(entry.path),
+  });
+
+  const primaryRouteIds = resolveAvailableNavigationRouteIds(homeNavigationCapabilities);
+  const compactPrimaryNavItems = resolveDashboardNavigationEntries(visibleSidebarPaths, primaryRouteIds, t).map(
+    (entry, index) => toCompactNavItem(entry, primaryRouteIds[index]),
+  );
+  const compactToolNavItems = resolveDashboardNavigationEntries(visibleSidebarPaths, TOOL_DASHBOARD_ROUTE_IDS, t).map(
+    (entry, index) => toCompactNavItem(entry, TOOL_DASHBOARD_ROUTE_IDS[index]),
+  );
+  const babyNavItem: CompactNavItem = {
+    id: 'baby',
+    label: t('babyMonitor.title'),
+    icon: Video,
+    onSelect: openBabyMonitor,
+  };
+  const activityNavItem: CompactNavItem = {
+    id: 'activity',
+    label: t('compact.nav.activity'),
+    icon: Activity,
+    pressed: isActivityInboxOpen,
+    badge: activityBadgeCount,
+    onSelect: () => setIsActivityInboxOpen(true),
+  };
+  const settingsNavItem: CompactNavItem = {
+    id: 'settings',
+    label: t('navigation.settings'),
+    icon: Settings2,
+    current: isSettingsView && !isProfileOpen,
+    onSelect: () => {
+      setIsActivityInboxOpen(false);
+      openSettingsRoute();
+    },
+    onPrefetch: () => prefetchDashboardWorkspace('/settings'),
+  };
+  const editNavItem: CompactNavItem | null = canToggleEditMode
+    ? {
+        id: 'edit',
+        label: isHomeView ? t('compact.nav.edit') : t('navigation.edit.toggle'),
+        icon: PencilLine,
+        pressed: isEditMode,
+        disabled: isDashboardSaveBusy,
+        onSelect: toggleEditFromShell,
+        onPrefetch: isHomeView ? undefined : () => void loadRightSidebarManager(),
+      }
+    : null;
+  const profileNavItem: CompactNavItem = {
+    id: 'profile',
+    label: t('navigation.profile.open'),
+    icon: UserRound,
+    current: isProfileOpen,
+    onSelect: () => openProfileRoute('members'),
+    onPrefetch: () => prefetchDashboardWorkspace('/profile'),
+  };
+  // Home has its own Edit button on tablets and desktops.
+  const compactUtilityNavItems = [
+    activityNavItem,
+    ...(editNavItem && !isHomeView ? [editNavItem] : []),
+    settingsNavItem,
+  ];
+  const compactTabItems = compactPrimaryNavItems.slice(0, 4);
+  const compactMoreItems = [
+    ...compactPrimaryNavItems.slice(4),
+    ...compactToolNavItems,
+    babyNavItem,
+    activityNavItem,
+    ...(editNavItem ? [editNavItem] : []),
+    settingsNavItem,
+    profileNavItem,
+  ];
+
   return (
     <DashboardSecurityProvider value={dashboardSecurity}>
     <SensitiveActionGateProvider user={deviceAuthUser}>
     <div
-      className={`apple-bg-main relative h-[100dvh] min-h-screen font-sans overflow-hidden flex ${
-        isImmersiveView
-          ? 'p-0 gap-0'
-          : 'py-1.5 px-0.5 sm:p-2 md:p-2.5 lg:p-4 xl:p-5 gap-1.5 sm:gap-2 md:gap-2.5 lg:gap-4 xl:gap-6'
-      } ${
-        shouldShowMobileSidebarShell
-          ? '!pt-[calc(var(--app-safe-top)+4rem)]'
-          : ''
-      } ${
-        appearance === 'light'
-          ? 'dashboard-theme-light text-[var(--dashboard-text)]'
-          : 'dashboard-theme-dark text-[var(--dashboard-text)]'
-      } dashboard-shell ${dashboardBackgroundClass}`}
+      className={`cx-app ${appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'}`}
+      data-tabbar={shouldShowCompactTabBar ? '' : undefined}
     >
-      <div aria-hidden className="dashboard-background-layer" />
-      <a href="#dashboard-main-content" className="dashboard-skip-link">
-        Vai al contenuto principale
+      <a href="#dashboard-main-content" className="cx-skip-link">
+        {t('compact.nav.skip')}
       </a>
 
-      {canPersistDashboardLayout && !isCompactViewport ? (
-        <div className="fixed left-1/2 top-[calc(var(--app-safe-top)+0.75rem)] z-[215] -translate-x-1/2 md:top-6 lg:hidden">
+      {canPersistDashboardLayout && !isHomeView && !isCompactViewport ? (
+        <div className="fixed right-5 top-[calc(var(--app-safe-top)+0.75rem)] z-[215]">
           <DashboardEditToolbar
             saveStatus={dashboardLayoutSaveStatus}
             canUndo={canUndoDashboardEdit}
@@ -10281,54 +10435,11 @@ export function MainBoard() {
             onRedo={redoDashboardEdit}
             remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
             onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
-            onRegenerate={dashboardGeneration.canRegenerate ? dashboardGeneration.regenerate : undefined}
             onSave={() => {
               void saveDashboardEditsNow();
             }}
             saveBusy={isDashboardSaveBusy}
           />
-        </div>
-      ) : null}
-
-      {canPersistDashboardLayout && isDashboardCanvasView && !isCatalogOpen && !isXsViewport ? (
-        <div className="pointer-events-none fixed inset-x-2 bottom-[calc(var(--app-safe-bottom)+0.75rem)] z-[215] flex justify-center md:bottom-5">
-          <div className="pointer-events-auto max-w-full">
-            <DashboardViewportPreviewBar
-              previewMode={viewportPreviewMode}
-              canvasBreakpoint={canvasGridBreakpoint}
-              onPreviewModeChange={setViewportPreviewMode}
-              availableModes={availableViewportPreviewModes}
-              primaryAction={
-                <button
-                  type="button"
-                  data-tour-target="widget-catalog"
-                  onClick={() => setIsCatalogOpen(true)}
-                  className="flex min-h-9 items-center gap-1.5 rounded-full px-2.5 text-[color:var(--ui-accent)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)]"
-                  aria-label={t('dashboard.catalog.open')}
-                >
-                  <Plus size={15} aria-hidden />
-                  <span className="hidden text-xs font-semibold sm:inline">{t('dashboard.catalog')}</span>
-                </button>
-              }
-              desktopActions={
-                <DashboardEditToolbar
-                  embedded
-                  saveStatus={dashboardLayoutSaveStatus}
-                  canUndo={canUndoDashboardEdit}
-                  canRedo={canRedoDashboardEdit}
-                  onUndo={undoDashboardEdit}
-                  onRedo={redoDashboardEdit}
-                  remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
-                  onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
-                  onRegenerate={dashboardGeneration.canRegenerate ? dashboardGeneration.regenerate : undefined}
-                  onSave={() => {
-                    void saveDashboardEditsNow();
-                  }}
-                  saveBusy={isDashboardSaveBusy}
-                />
-              }
-            />
-          </div>
         </div>
       ) : null}
 
@@ -10343,132 +10454,28 @@ export function MainBoard() {
         />
       ) : null}
 
-      {shouldShowMobileSidebarShell ? (
-        <>
-          <div
-            role={isEditMode ? 'toolbar' : undefined}
-            aria-label={isEditMode ? t('dashboard.history') : undefined}
-            className={`fixed top-0 z-[174] md:hidden ${
-            isEditMode
-              ? 'liquid-glass-navigation left-3 right-3 mt-[calc(var(--app-safe-top)+0.5rem)] flex items-center gap-1 p-1'
-              : 'inset-x-0 flex items-center justify-between px-4 pt-[calc(var(--app-safe-top)+0.65rem)]'
-          }`}
-          >
-            {isEditMode ? (
-              <>
-                <button
-                  type="button"
-                  data-tour-target="widget-catalog"
-                  onClick={() => setIsCatalogOpen(true)}
-                  className="inline-flex h-10 shrink-0 items-center justify-center gap-1.5 rounded-full px-3 text-[color:var(--ui-accent)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)] active:scale-95"
-                  aria-label={t('dashboard.catalog.open')}
-                >
-                  <Plus size={17} aria-hidden />
-                  <span className="text-xs font-semibold">{t('dashboard.catalog')}</span>
-                </button>
-                <div className="flex min-w-0 flex-1 justify-center overflow-hidden">
-                  <DashboardEditToolbar
-                    embedded
-                    saveStatus={dashboardLayoutSaveStatus}
-                    canUndo={canUndoDashboardEdit}
-                    canRedo={canRedoDashboardEdit}
-                    onUndo={undoDashboardEdit}
-                    onRedo={redoDashboardEdit}
-                    remoteRevision={haDashboardLayoutPersistence.pendingRemoteUpdate?.revision}
-                    onRemoteUpdateClick={() => setIsDashboardConflictOpen(true)}
-                    onRegenerate={dashboardGeneration.canRegenerate ? dashboardGeneration.regenerate : undefined}
-                    onSave={() => {
-                      void saveDashboardEditsNow();
-                    }}
-                    saveBusy={isDashboardSaveBusy}
-                  />
-                </div>
-                <button
-                  type="button"
-                  onClick={requestToggleEditMode}
-                  className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)] active:scale-95"
-                  aria-label={t('dashboard.edit.exit')}
-                >
-                  <X size={18} />
-                </button>
-              </>
-            ) : (
-              <>
-                <button
-                  type="button"
-                  onClick={() => setIsMobileSidebarOpen(true)}
-                  className="liquid-glass-control inline-flex h-11 w-11 items-center justify-center text-[color:var(--ui-text-primary)] transition-all hover:brightness-110 active:scale-95"
-                  aria-label={t('dashboard.menu.open')}
-                  aria-expanded={isMobileSidebarOpen}
-                >
-                  <Menu size={18} />
-                </button>
-                <div className="flex min-w-0 items-center gap-2">
-                  <ActivityCenterButton {...activityCenterProps} />
-                  <XsNotificationBell />
-                  <XsProfileChip
-                    userAvatarUrl={currentUserAvatarUrl}
-                    userName={stateWithConnectedUser.userName}
-                    haStatus={haStatus}
-                    onOpenProfile={() => openProfileRoute('members')}
-                  />
-                </div>
-              </>
-            )}
-          </div>
-          <MobileSidebarDrawer
-            isOpen={isMobileSidebarOpen}
-            isEditMode={isEditMode}
-            isEditTourActive={isGuidedEditTargetActive}
-            canToggleEditMode={canToggleEditMode}
-            quickPaths={visibleSidebarPaths}
-            selectedPathId={selectedSidebarPathId}
-            activeRoute={activeNavigationRoute}
-            isSettingsActive={isSettingsView}
-            userAvatarUrl={currentUserAvatarUrl}
-            userAvatarAlt={stateWithConnectedUser.userName}
-            userEmail={profileUserEmail}
-            haStatus={haStatus}
-            onPathClick={handleSidebarPathClick}
-            onToggleEditMode={requestToggleEditMode}
-            onOpenProfile={() => openProfileRoute('members')}
-            onOpenSettings={openSettingsRoute}
-            onDisconnectHomeAssistant={disconnectHa}
-            onClose={() => setIsMobileSidebarOpen(false)}
-            onPrefetchRoute={prefetchDashboardWorkspace}
-            onPrefetchEditMode={() => void loadRightSidebarManager()}
-            navigationCapabilities={homeNavigationCapabilities}
-          />
-        </>
-      ) : null}
-
-      {!isImmersiveView && !isCompactViewport ? (
-        <LeftSidebar
-          isEditMode={isEditMode}
-          userAvatarUrl={currentUserAvatarUrl}
-          userAvatarAlt={stateWithConnectedUser.userName}
-          haStatus={haStatus}
-          quickPaths={visibleSidebarPaths}
-          selectedPathId={selectedSidebarPathId}
-          activeRoute={activeNavigationRoute}
-          isEditTourActive={isGuidedEditTargetActive}
-          canToggleEditMode={canToggleEditMode}
-          onPathClick={handleSidebarPathClick}
-          onToggleEditMode={requestToggleEditMode}
-          onOpenProfile={() => openProfileRoute('members')}
-          onOpenSettings={openSettingsRoute}
-          onPrefetchRoute={prefetchDashboardWorkspace}
-          onPrefetchEditMode={() => void loadRightSidebarManager()}
-          isSettingsActive={isSettingsView}
-          navigationCapabilities={homeNavigationCapabilities}
-          utilitySlot={<ActivityCenterButton variant="rail" {...activityCenterProps} />}
+      {shouldShowCompactSidebar ? (
+        <CompactSidebar
+          variant={isDesktopViewport ? 'sidebar' : 'rail'}
+          navLabel={t('compact.nav.main')}
+          brand={{ title: t('compact.nav.brandTitle'), subtitle: 'Home Assistant' }}
+          primary={compactPrimaryNavItems}
+          secondary={[...compactToolNavItems, babyNavItem]}
+          utility={compactUtilityNavItems}
+          user={{
+            name: stateWithConnectedUser.userName,
+            detail: profileUserRoleLabel,
+            avatarUrl: currentUserAvatarUrl,
+            openLabel: t('navigation.profile.open'),
+            onOpen: () => openProfileRoute('members'),
+          }}
         />
       ) : null}
 
       <main
         id="dashboard-main-content"
         tabIndex={-1}
-        className={isImmersiveView ? 'h-full min-h-0 flex-1 min-w-0 flex overflow-hidden outline-none' : 'h-full min-h-0 flex-1 min-w-0 flex gap-1.5 overflow-hidden outline-none sm:gap-2 md:gap-2.5 lg:gap-4 xl:gap-6'}
+        className="cx-main"
       >
         <React.Suspense fallback={<SecondaryWorkspaceLoading />}>
         {isConsumptionView ? (
@@ -10565,6 +10572,7 @@ export function MainBoard() {
               cameraPtzEntityIds={cameraPtzEntityIds}
               onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}
               onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
+              requestedRoomId={requestedRoomId}
             />
           </div>
         ) : isSecurityView ? (
@@ -10657,265 +10665,61 @@ export function MainBoard() {
           </div>
         ) : (
           <>
-            <div className="flex h-full min-h-0 min-w-0 flex-1 flex-col gap-2">
-            {!isEditMode ? (
-              <HomeAttentionCenter
-                connected={isHaConnected}
-                states={haStates}
-                entityRegistry={haEntityRegistry}
-                deviceRegistry={haDeviceRegistry}
-                areas={haAreas}
+            <div className="h-full min-h-0 min-w-0 flex-1">
+              <CompactHome
+                sections={sections}
                 widgets={widgets}
-                onOpenItem={handleOpenHomeAttentionItem}
+                states={haStatesForUi}
+                areas={haAreas}
+                isPhone={isCompactViewport}
+                attentionItems={visibleHomeAttention.items}
+                activityBadge={activityBadgeCount}
+                user={{
+                  name: stateWithConnectedUser.userName,
+                  avatarUrl: currentUserAvatarUrl,
+                  onOpen: () => openProfileRoute('members'),
+                }}
+                editing={{
+                  canEdit: canToggleEditMode,
+                  isEditing: isEditMode,
+                  isBusy: isDashboardSaveBusy,
+                  hasUnsavedChanges: hasUnsavedDashboardEdits,
+                  statusLabel:
+                    dashboardLayoutSaveStatus.phase === 'error'
+                      ? t('compact.edit.saveFailed')
+                      : dashboardLayoutSaveStatus.phase === 'dirty'
+                        ? t('compact.edit.unsaved')
+                        : undefined,
+                  onEnter: () => void confirmEditAction('enter'),
+                  onDone: () => void confirmEditAction('exit'),
+                  onDiscard: discardDashboardEditSession,
+                  onRegenerate: dashboardGeneration.canRegenerate ? dashboardGeneration.regenerate : undefined,
+                  onUpdateWidget: updateWidget,
+                  onRemoveWidget: removeWidgetById,
+                  onConfigureWidget: (id) => {
+                    void loadRightSidebarManager();
+                    setSelectedSectionId(null);
+                    setSelectedSidebarPathId(null);
+                    setSelectedWidgetId(id);
+                  },
+                }}
+                onToggleTile={toggleWidgetFromTile}
+                onOpenTile={openWidgetDetail}
+                onClimateStep={(widget, nextSetpoint) => setClimateTargetTemp(nextSetpoint, widget)}
+                onOpenRoom={(areaId) => {
+                  setRequestedRoomId(areaId);
+                  navigateWithinDashboard('/rooms');
+                }}
+                onOpenActivity={() => setIsActivityInboxOpen(true)}
+                onOpenBaby={openBabyMonitor}
+                onOpenWeather={openWeatherControls}
               />
-            ) : null}
-            {dashboardGeneration.banner ? (
-              <DashboardGeneratorBanner
-                rooms={dashboardGeneration.banner.rooms}
-                cards={dashboardGeneration.banner.cards}
-                busy={dashboardGeneration.isBusy}
-                onBuild={dashboardGeneration.build}
-                onDismiss={dashboardGeneration.dismissBanner}
-              />
-            ) : null}
-            <GridCanvas
-              isEditMode={isEditMode}
-              layoutRevision={dashboardEditorLayoutRevision}
-              previewGridWidth={viewportPreviewGridWidth}
-              developerMode={developerMode}
-              isXsViewport={isXsViewport}
-              onActiveBreakpointChange={setCanvasGridBreakpoint}
-              state={stateWithConnectedUser}
-              houseMembers={profileHouseMembers}
-              sections={sections}
-              widgets={widgets}
-              runningSceneBySectionId={runningSceneBySectionId}
-              selectedWidgetId={selectedWidgetId}
-              selectedSectionId={selectedSectionId}
-              isCatalogOpen={isCatalogOpen}
-              widgetTypeLayoutOverrides={widgetTypeLayoutOverrides}
-              widgetLayoutOverrides={widgetLayoutOverrides}
-              responsiveLayouts={responsiveLayouts}
-              onCloseCatalog={() => setIsCatalogOpen(false)}
-              onSelectWidget={(id) => {
-                setSelectedWidgetId(id);
-                if (id) {
-                  setSelectedSectionId(null);
-                  setSelectedSidebarPathId(null);
-                }
-              }}
-              onSelectSection={(id) => {
-                setSelectedSectionId(id);
-                if (id) {
-                  setSelectedWidgetId(null);
-                  setSelectedSidebarPathId(null);
-                }
-              }}
-              onWidgetClick={handleWidgetClick}
-              onWidgetLightToggle={(widget) => {
-                if (widget.kind !== 'light') {
-                  return;
-                }
-                toggleLightEntity(widget);
-              }}
-              onWidgetSwitchToggle={(widget) => {
-                if (widget.kind !== 'switch') {
-                  return;
-                }
-                if (!isXsViewport) {
-                  handleWidgetClick(widget);
-                }
-                toggleSwitchEntity(widget);
-              }}
-              onWidgetBrightnessChange={handleWidgetBrightnessChange}
-              onWidgetLightColorChange={(widget, hs) => setLightHsColor(hs, undefined, widget)}
-              onWidgetClimateTargetTempChange={(widget, nextValue) => {
-                setClimateTargetTemp(nextValue, widget);
-              }}
-              onWidgetClimateTargetRangeChange={(widget, low, high) => {
-                setClimateTargetRange(low, high, widget);
-              }}
-              onWidgetClimateTargetHumidityChange={(widget, nextValue) => {
-                setClimateTargetHumidity(nextValue, widget);
-              }}
-              onWidgetClimatePowerToggle={(widget) => {
-                toggleClimatePower(widget);
-              }}
-              onWidgetClimateModeChange={(widget, mode) => {
-                setClimateMode(mode, widget);
-              }}
-              onWidgetClimateFanModeChange={(widget, mode) => {
-                setClimateFanMode(mode, widget);
-              }}
-              onWidgetClimatePresetModeChange={(widget, mode) => {
-                setClimatePresetMode(mode, widget);
-              }}
-              onWidgetClimateSwingModeChange={(widget, mode) => {
-                setClimateSwingMode(mode, widget);
-              }}
-              onWidgetClimateSwingHorizontalModeChange={(widget, mode) => {
-                setClimateSwingHorizontalMode(mode, widget);
-              }}
-              onWidgetMediaToggle={toggleMediaPlayback}
-              onWidgetMediaPrevious={previousMediaTrack}
-              onWidgetMediaNext={nextMediaTrack}
-              onWidgetMediaSeek={(widget, position) => {
-                if (widget.kind !== 'media') {
-                  return;
-                }
-                if (activeWidget?.id !== widget.id) {
-                  setSelectedWidgetId(widget.id);
-                }
-                seekMediaPosition(position, widget);
-              }}
-              onWidgetMediaShuffle={(widget) => {
-                if (widget.kind !== 'media') {
-                  return;
-                }
-                if (activeWidget?.id !== widget.id) {
-                  setSelectedWidgetId(widget.id);
-                }
-                toggleMediaShuffle(widget);
-              }}
-              onWidgetMediaRepeat={(widget) => {
-                if (widget.kind !== 'media') {
-                  return;
-                }
-                if (activeWidget?.id !== widget.id) {
-                  setSelectedWidgetId(widget.id);
-                }
-                cycleMediaRepeatMode(widget);
-              }}
-              onWidgetMediaSelectSource={(widget, source) => {
-                if (widget.kind !== 'media') {
-                  return;
-                }
-                selectMediaOutputDevice(source, widget);
-              }}
-              onWidgetAlarmDisarm={(widget) => {
-                if (widget.kind !== 'alarm') {
-                  return;
-                }
-                void requestAlarmQuickAction('alarm_disarm', widget);
-              }}
-              onWidgetAlarmArm={(widget, mode) => {
-                if (widget.kind !== 'alarm') {
-                  return;
-                }
-                void requestAlarmQuickAction(resolveAlarmArmServiceByMode(mode), widget);
-              }}
-              onWidgetVacuumStartPause={(widget) => {
-                if (widget.kind !== 'vacuum') {
-                  return;
-                }
-                toggleVacuumStartPause(widget);
-              }}
-              onWidgetVacuumStop={(widget) => {
-                if (widget.kind !== 'vacuum') {
-                  return;
-                }
-                stopVacuum(widget);
-              }}
-              onWidgetVacuumReturnToBase={(widget) => {
-                if (widget.kind !== 'vacuum') {
-                  return;
-                }
-                returnVacuumToBase(widget);
-              }}
-              onWidgetLockToggle={(widget) => {
-                if (widget.kind !== 'lock') {
-                  return;
-                }
-                return toggleLockDoor(widget);
-              }}
-              onWidgetLockOpen={(widget) => {
-                if (widget.kind !== 'lock') {
-                  return;
-                }
-                const configuredCode = getWidgetSecrets(widget.id).lockCode?.trim();
-                if (widget.lockRequireAuthToUnlock || configuredCode) {
-                  void requestAuthenticatedLockAction(widget, 'open');
-                  return;
-                }
-                openDoor(undefined, widget);
-              }}
-              onWidgetCoverPositionChange={(widget, position) => {
-                if (widget.kind !== 'cover') {
-                  return;
-                }
-                setCoverPosition(position, widget);
-              }}
-              onWidgetCoverTiltPositionChange={(widget, position) => {
-                if (widget.kind !== 'cover') {
-                  return;
-                }
-                setCoverTiltPosition(position, widget);
-              }}
-              onWidgetCoverOpen={(widget) => {
-                if (widget.kind !== 'cover') {
-                  return;
-                }
-                openCover(widget);
-              }}
-              onWidgetCoverStop={(widget) => {
-                if (widget.kind !== 'cover') {
-                  return;
-                }
-                stopCover(widget);
-              }}
-              onWidgetCoverClose={(widget) => {
-                if (widget.kind !== 'cover') {
-                  return;
-                }
-                closeCover(widget);
-              }}
-              onWidgetFanToggle={(widget) => {
-                if (widget.kind !== 'fan') {
-                  return;
-                }
-                toggleFan(widget);
-              }}
-              onWidgetFanSpeedChange={(widget, speed) => {
-                if (widget.kind !== 'fan') {
-                  return;
-                }
-                setFanSpeed(speed, widget);
-              }}
-              onWidgetFanPresetModeChange={(widget, presetMode) => {
-                if (widget.kind !== 'fan') {
-                  return;
-                }
-                setFanPresetMode(presetMode, widget);
-              }}
-              onOpenMembersPanel={() => {
-                navigateWithinDashboard('/settings/access');
-              }}
-              onWeatherClick={openWeatherControls}
-              onSceneTrigger={triggerSceneAction}
-              onWidgetLayoutChange={handleWidgetLayoutChange}
-              onSectionsLayoutChange={handleSectionsLayoutChange}
-              onRootBreakpointLayoutChange={updateRootResponsiveLayout}
-              onStackBreakpointLayoutChange={updateStackResponsiveLayout}
-              onAddWidget={addWidget}
-              onAddSection={addSection}
-              onRemoveSection={removeSection}
-              onUpdateSection={updateSection}
-              haConnected={isHaConnected}
-              haStates={haStatesForUi}
-              sensorHistoryByEntity={sensorHistoryByEntity}
-              onWidgetDisplayMetricsChange={handleWidgetDisplayMetricsChange}
-            />
             </div>
 
-            {isEditMode || activeDevice ? (
-              <React.Suspense
-                fallback={
-                  <DashboardSidebarPlaceholder
-                    isCompactViewport={isCompactViewport}
-                    loading
-                  />
-                }
-              >
+            {/* The device detail opens on demand; while editing, the advanced
+                settings of one card open the same way. */}
+            {(!isEditMode && activeDevice) || (isEditMode && selectedWidget) ? (
+              <React.Suspense fallback={null}>
               <RightSidebarManager
               isEditMode={isEditMode}
               commandsEnabled={isHaConnected}
@@ -11044,9 +10848,7 @@ export function MainBoard() {
               }}
               />
               </React.Suspense>
-            ) : (
-              <DashboardSidebarPlaceholder isCompactViewport={isCompactViewport} />
-            )}
+            ) : null}
           </>
         )}
         </React.Suspense>
@@ -11085,19 +10887,34 @@ export function MainBoard() {
         </>
       ) : null}
 
-      {shouldShowBottomBar ? (
-        <BottomBarNav
-          isEditMode={isEditMode}
-          quickPaths={visibleSidebarPaths}
-          selectedPathId={selectedSidebarPathId}
-          activeRoute={activeNavigationRoute}
-          isSettingsActive={isSettingsView}
-          onPathClick={handleSidebarPathClick}
-          onOpenSettings={openSettingsRoute}
-          onPrefetchRoute={prefetchDashboardWorkspace}
-          navigationCapabilities={homeNavigationCapabilities}
+      {shouldShowCompactTabBar ? (
+        <CompactTabBar
+          navLabel={t('compact.nav.main')}
+          tabs={compactTabItems}
+          more={{
+            label: t('compact.nav.more'),
+            sheetTitle: t('compact.nav.moreTitle'),
+            closeLabel: t('compact.nav.close'),
+            items: compactMoreItems,
+          }}
         />
       ) : null}
+
+      <ActivityInbox
+        open={isActivityInboxOpen}
+        onClose={() => setIsActivityInboxOpen(false)}
+        attention={{
+          items: visibleHomeAttention.items,
+          now: visibleHomeAttention.now,
+          onOpenItem: (item) => {
+            setIsActivityInboxOpen(false);
+            handleOpenHomeAttentionItem(item);
+          },
+          onSnooze: visibleHomeAttention.snooze,
+          onIgnore: visibleHomeAttention.ignore,
+        }}
+        feed={activityCenterProps}
+      />
 
       {isProfileOpen ? (
         <React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura profilo…" overlay />}>
@@ -11298,7 +11115,7 @@ export function MainBoard() {
             <button
               type="button"
               disabled={isDashboardSaveBusy}
-              onClick={confirmEditAction}
+              onClick={() => void confirmEditAction()}
               className={`glass-button rounded-xl px-4 py-2 text-sm font-semibold ${
                 editConfirm === 'enter'
                   ? 'border-blue-300/45 bg-blue-500/16 text-blue-100 hover:bg-blue-500/26'

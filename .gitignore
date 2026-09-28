@@ -14,3 +14,6 @@ __pycache__/
 
 # Scratch space for locale extraction and translation work
 .i18n-work/
+
+# Local snapshots of a real Home Assistant for the dev harness; personal data.
+dev-fixtures/

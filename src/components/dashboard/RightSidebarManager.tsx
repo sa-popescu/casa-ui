@@ -129,6 +129,7 @@ import { useSensitiveActionGate } from '../../security/SensitiveActionGate';
 import { DASHBOARD_SIDEBAR_WIDTH_CLASS } from './DashboardSidebarPlaceholder';
 import { useI18n } from '../../i18n/I18nProvider';
 import { translateBuilderDetail } from '../../i18n/builderDetailCopy';
+import { DetailSheet } from '../compact';
 
 const BUILDER_INPUT_CLASS = 'ui-input w-full rounded-xl px-3 py-2.5 text-sm';
 const BUILDER_TEXTAREA_CLASS = `${BUILDER_INPUT_CLASS} resize-none`;
@@ -1213,122 +1214,19 @@ export function RightSidebarManager({
   );
 
   if (!isEditMode) {
-    if (isCompactViewport) {
-      return (
-        <AnimatePresence>
-          {activeDevice ? (
-            <React.Fragment>
-              <motion.button
-                key="device-context-overlay"
-                type="button"
-                initial={{ opacity: 0 }}
-                animate={{ opacity: 1 }}
-                exit={{ opacity: 0 }}
-                transition={{ duration: 0.2 }}
-                onClick={onCloseContextSidebar}
-                className="fixed inset-0 z-[188] bg-[color:var(--ui-scrim)] backdrop-blur-sm transition-opacity"
-                aria-label={t('builder.closeContext')}
-              />
-
-              <div className="fixed inset-0 z-[189] pointer-events-none flex items-end">
-                <motion.section
-                  key="device-context-mobile"
-                  initial={{ y: '100%' }}
-                  animate={{ y: 0 }}
-                  exit={{ y: '100%' }}
-                  transition={{ duration: 0.28, ease: [0.22, 1, 0.36, 1] }}
-                  className="w-full"
-                >
-                  <div
-                    className="device-context-surface liquid-glass-sheet pointer-events-auto flex w-full max-h-[92dvh] flex-col overflow-hidden"
-                    style={
-                      contextSheetDragOffset > 0
-                        ? { transform: `translateY(${contextSheetDragOffset}px)`, transitionDuration: '0ms' }
-                        : undefined
-                    }
-                  >
-                    <div
-                      className={`touch-none ${isContextSheetDragging ? 'cursor-grabbing' : 'cursor-grab'}`}
-                      onPointerDown={handleContextSheetDragStart}
-                      onPointerMove={handleContextSheetDragMove}
-                      onPointerUp={finishContextSheetDrag}
-                      onPointerCancel={finishContextSheetDrag}
-                    >
-                      <span className="liquid-glass-drag-handle mx-auto mt-4 mb-2" />
-                    </div>
-
-                    <div className="flex items-start justify-between gap-3 px-4 pt-3 pb-3 md:px-5 md:pt-5 md:pb-4">
-                      <div className="min-w-0">
-                        <h2 className="truncate text-xl font-semibold tracking-tight text-[color:var(--ui-text-primary)]">{contextDeviceTitle}</h2>
-                        <p className="mt-1 text-sm text-[color:var(--ui-text-secondary)]">{contextDeviceSubtitle}</p>
-                      </div>
-                      {!isContextSecondaryPage ? (
-                        <button
-                          type="button"
-                          onClick={onCloseContextSidebar}
-                          className="glass-icon-button h-8 w-8"
-                          aria-label={t('builder.closeDevice')}
-                        >
-                          <X size={16} />
-                        </button>
-                      ) : null}
-                    </div>
-
-                    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain glass-scrollbar [touch-action:pan-y] [-webkit-overflow-scrolling:touch] px-3 pb-[calc(var(--app-safe-bottom)+0.9rem)] [&_.context-panel-header]:hidden">
-                      {contextSidebarPanel}
-                    </div>
-                  </div>
-                </motion.section>
-              </div>
-            </React.Fragment>
-          ) : null}
-        </AnimatePresence>
-      );
-    }
-
+    // The device detail opens on demand: a bottom sheet on phones and a drawer
+    // on the right from 768 px. The sheet carries the title, so the panels' own
+    // header is hidden.
     return (
-      <div className={`liquid-glass-panel ${sidebarWidthClass} overflow-hidden`}>
-        <ContextSidebar
-          activeDevice={activeDevice}
-          isEditMode={isEditMode}
-          theme={theme}
-          onClose={onCloseContextSidebar}
-          showCloseButton={!isContextSecondaryPage}
-          onSecondaryPageChange={setIsContextSecondaryPage}
-          haStates={haStates}
-          microChartHistoryByEntity={microChartHistoryByEntity}
-          lamp={state.lamp}
-          climate={state.climate}
-          camera={camera}
-          speaker={state.speaker}
-          vacuum={vacuum}
-          vacuumAreas={vacuumAreas}
-          weather={state.weather}
-          alarm={alarm}
-          lock={lock}
-          cover={cover}
-          fan={fan}
-          weatherConfig={
-            weatherConfig
-              ? {
-                  unit: weatherConfig.weatherUnit,
-                  forecastType: weatherConfig.weatherForecastType,
-                  forecastDays: weatherConfig.weatherForecastDays,
-                  forecastDensity: weatherConfig.weatherForecastDensity,
-                  conditionOverride: weatherConfig.weatherCondition,
-                  showPrecipitation: weatherConfig.weatherShowPrecipitation,
-                  showWind: weatherConfig.weatherShowWind,
-                }
-              : undefined
-          }
-          actions={actions}
-          commandsEnabled={commandsEnabled}
-          onAuthorizeAlarmDeviceAuth={onAuthorizeAlarmDeviceAuth}
-          onToggleMicroWidget={onToggleMicroWidget}
-          onSetMicroSliderValue={onSetMicroSliderValue}
-          onNavigateMicroWidgetPage={onNavigateMicroWidgetPage}
-        />
-      </div>
+      <DetailSheet
+        open={Boolean(activeDevice)}
+        onClose={onCloseContextSidebar}
+        title={contextDeviceTitle}
+        subtitle={contextDeviceSubtitle}
+        closeLabel={t('builder.closeDevice')}
+      >
+        <div className="cx-device-detail [&_.context-panel-header]:hidden">{contextSidebarPanel}</div>
+      </DetailSheet>
     );
   }
 

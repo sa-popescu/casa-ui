@@ -45,15 +45,4 @@ describe('edit-mode card interaction contract', () => {
     expect(canvas).not.toContain('onResizeStart=');
     expect(canvas).not.toContain('onResizeStop=');
   });
-
-  it('forces the runtime grid to consume an undo or redo snapshot immediately', () => {
-    const mainBoard = readSource('src/components/dashboard/MainBoard.tsx');
-    const canvas = readSource('src/components/dashboard/GridCanvas.tsx');
-
-    expect(mainBoard).toContain('setDashboardEditorLayoutRevision((current) => current + 1)');
-    expect(mainBoard).toContain('layoutRevision={dashboardEditorLayoutRevision}');
-    expect(canvas).toContain('hasPendingAuthoritativeLayout ? undefined : gridEngineLayouts[breakpoint]');
-    expect(canvas).toContain('key={`dashboard-grid:${layoutRevision}`}');
-    expect(canvas).toContain('key={`${section.id}:${layoutRevision}`}');
-  });
 });

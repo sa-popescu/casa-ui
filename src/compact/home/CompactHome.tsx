@@ -1,0 +1,404 @@
+import { useMemo } from 'react';
+import {
+  AlertTriangle,
+  ArrowDown,
+  ArrowUp,
+  Bell,
+  ChevronRight,
+  Cloud,
+  EyeOff,
+  Minus,
+  PencilLine,
+  Plus,
+  RefreshCw,
+  Settings2,
+  Star,
+  Sun,
+  Thermometer,
+  Users,
+  Video,
+} from 'lucide-react';
+import { LinkButton, SectionHeader, StatusChip, Switch, Tile, TileGrid } from '../../components/compact';
+import { useI18n } from '../../i18n/I18nProvider';
+import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
+import type { DashboardSection, Widget } from '../../types/dashboardModels';
+import type { MockEntityStateMap } from '../../types/ha';
+import { CompactAvatar } from '../shell/CompactNavigation';
+import { buildHomeView, type HomeGroup, type HomeTile } from './homeViewModel';
+import '../shell/shell.css';
+import './home.css';
+
+export type CompactHomeEditing = {
+  canEdit: boolean;
+  isEditing: boolean;
+  isBusy: boolean;
+  hasUnsavedChanges: boolean;
+  statusLabel?: string;
+  onEnter: () => void;
+  onDone: () => void;
+  onDiscard: () => void;
+  onRegenerate?: () => void;
+  onUpdateWidget: (id: string, updater: (widget: Widget) => Widget) => void;
+  onRemoveWidget: (id: string) => void;
+  // Opens the full card settings (entity, codes, labels) for one tile.
+  onConfigureWidget?: (id: string) => void;
+};
+
+export type CompactHomeProps = {
+  sections: DashboardSection[];
+  widgets: Widget[];
+  states: MockEntityStateMap;
+  areas: HaArea[];
+  isPhone: boolean;
+  attentionItems: HomeAttentionItem[];
+  activityBadge: number;
+  user: { name: string; avatarUrl?: string; onOpen: () => void };
+  editing: CompactHomeEditing;
+  onToggleTile: (widget: Widget) => void;
+  onOpenTile: (widget: Widget) => void;
+  onClimateStep: (widget: Widget, nextSetpoint: number) => void;
+  onOpenRoom: (areaId: string | null) => void;
+  onOpenActivity: () => void;
+  onOpenBaby: () => void;
+  onOpenWeather: () => void;
+};
+
+function weatherIcon(condition: string | undefined) {
+  if (!condition) return Cloud;
+  return condition === 'sunny' || condition === 'clear-night' ? Sun : Cloud;
+}
+
+function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Widget, next: number) => void }) {
+  const { t, formatNumber } = useI18n();
+  const setpoint = tile.presentation.setpoint;
+  if (setpoint === undefined) return null;
+  const step = tile.presentation.setpointStep && tile.presentation.setpointStep > 0 ? tile.presentation.setpointStep : 0.5;
+  return (
+    <>
+      <button
+        type="button"
+        className="cx-stepper-button"
+        aria-label={t('compact.home.setpointDown', { name: tile.presentation.name })}
+        onClick={() => onStep(tile.widget, setpoint - step)}
+      >
+        <Minus size={16} aria-hidden="true" />
+      </button>
+      <span className="cx-stepper-value" aria-live="polite">
+        {formatNumber(setpoint, { maximumFractionDigits: 1 })}°
+      </span>
+      <button
+        type="button"
+        className="cx-stepper-button"
+        aria-label={t('compact.home.setpointUp', { name: tile.presentation.name })}
+        onClick={() => onStep(tile.widget, setpoint + step)}
+      >
+        <Plus size={16} aria-hidden="true" />
+      </button>
+    </>
+  );
+}
+
+function TileFor({
+  tile,
+  props,
+  context,
+}: {
+  tile: HomeTile;
+  props: CompactHomeProps;
+  // Shown before the status in the summary rows ("Kitchen · On").
+  context?: string;
+}) {
+  const { t } = useI18n();
+  const { presentation, widget } = tile;
+  const status = context ? `${context} · ${presentation.status}` : presentation.status;
+  return (
+    <Tile
+      name={presentation.name}
+      status={status}
+      icon={presentation.icon}
+      tone={presentation.tone}
+      wide={tile.wide}
+      isOn={presentation.toggle ? presentation.isOn : undefined}
+      onToggle={presentation.toggle ? () => props.onToggleTile(widget) : undefined}
+      toggleLabel={t(presentation.isOn ? 'compact.home.turnOff' : 'compact.home.turnOn', { name: presentation.name })}
+      onOpen={() => props.onOpenTile(widget)}
+      openLabel={t('compact.home.openDetail', { name: presentation.name, status })}
+      trailing={
+        tile.wide && widget.kind === 'climate'
+          ? <ClimateStepper tile={tile} onStep={props.onClimateStep} />
+          : tile.wide && presentation.value
+            ? <span>{presentation.value}</span>
+            : undefined
+      }
+    />
+  );
+}
+
+function EditRow({
+  tile,
+  index,
+  count,
+  siblings,
+  editing,
+}: {
+  tile: HomeTile;
+  index: number;
+  count: number;
+  siblings: HomeTile[];
+  editing: CompactHomeEditing;
+}) {
+  const { t } = useI18n();
+  const { widget, presentation } = tile;
+  const Icon = presentation.icon;
+
+  const swapWith = (other: HomeTile | undefined) => {
+    if (!other) return;
+    const own = widget.layout;
+    const theirs = other.widget.layout;
+    editing.onUpdateWidget(widget.id, (current) => ({ ...current, layout: { ...current.layout, x: theirs.x, y: theirs.y } }));
+    editing.onUpdateWidget(other.widget.id, (current) => ({ ...current, layout: { ...current.layout, x: own.x, y: own.y } }));
+  };
+
+  return (
+    <li className="cx-edit-row">
+      <span className="cx-edit-row__icon" aria-hidden="true">
+        <Icon size={16} strokeWidth={2} />
+      </span>
+      <span className="cx-edit-row__name">{presentation.name}</span>
+      <span className="cx-edit-row__controls">
+        <button
+          type="button"
+          className="cx-edit-button"
+          disabled={index === 0}
+          onClick={() => swapWith(siblings[index - 1])}
+          aria-label={t('compact.edit.moveUp', { name: presentation.name })}
+        >
+          <ArrowUp size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="cx-edit-button"
+          disabled={index === count - 1}
+          onClick={() => swapWith(siblings[index + 1])}
+          aria-label={t('compact.edit.moveDown', { name: presentation.name })}
+        >
+          <ArrowDown size={16} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="cx-edit-button"
+          aria-pressed={Boolean(widget.isFavorite)}
+          onClick={() => editing.onUpdateWidget(widget.id, (current) => ({ ...current, isFavorite: !current.isFavorite }))}
+          aria-label={t(widget.isFavorite ? 'compact.edit.unpin' : 'compact.edit.pin', { name: presentation.name })}
+        >
+          <Star size={16} aria-hidden="true" fill={widget.isFavorite ? 'currentColor' : 'none'} />
+        </button>
+        <label className="cx-edit-wide">
+          <span className="cx-edit-wide__text">{t('compact.edit.wide')}</span>
+          <Switch
+            checked={tile.wide}
+            onChange={(checked) => editing.onUpdateWidget(widget.id, (current) => ({ ...current, compactWide: checked }))}
+            label={t('compact.edit.wideFor', { name: presentation.name })}
+          />
+        </label>
+        {editing.onConfigureWidget ? (
+          <button
+            type="button"
+            className="cx-edit-button"
+            onClick={() => editing.onConfigureWidget?.(widget.id)}
+            aria-label={t('compact.edit.configure', { name: presentation.name })}
+          >
+            <Settings2 size={16} aria-hidden="true" />
+          </button>
+        ) : null}
+        <button
+          type="button"
+          className="cx-edit-button"
+          onClick={() => editing.onRemoveWidget(widget.id)}
+          aria-label={t('compact.edit.hide', { name: presentation.name })}
+        >
+          <EyeOff size={16} aria-hidden="true" />
+        </button>
+      </span>
+    </li>
+  );
+}
+
+function RoomGroup({ group, props }: { group: HomeGroup; props: CompactHomeProps }) {
+  const { t } = useI18n();
+  const meta = [
+    ...group.readings,
+    group.unavailableCount === 1
+      ? t('compact.home.unavailableOne')
+      : group.unavailableCount > 1
+        ? t('compact.home.unavailableMany', { count: group.unavailableCount })
+        : null,
+  ].filter(Boolean).join(' · ');
+  const headingId = `cx-group-${group.id}`;
+
+  return (
+    <section className="cx-home-group" aria-labelledby={headingId}>
+      <SectionHeader
+        id={headingId}
+        title={group.title}
+        meta={meta || undefined}
+        action={
+          !props.editing.isEditing && group.areaId ? (
+            <LinkButton onClick={() => props.onOpenRoom(group.areaId)} ariaLabel={t('compact.home.openRoom', { name: group.title })}>
+              {props.isPhone ? null : t('compact.home.open')}
+              <ChevronRight size={14} aria-hidden="true" />
+            </LinkButton>
+          ) : undefined
+        }
+      />
+      {props.editing.isEditing ? (
+        <ul className="cx-edit-list">
+          {group.tiles.map((tile, index) => (
+            <EditRow key={tile.widget.id} tile={tile} index={index} count={group.tiles.length} siblings={group.tiles} editing={props.editing} />
+          ))}
+        </ul>
+      ) : group.tiles.length > 0 ? (
+        <TileGrid label={group.title}>
+          {group.tiles.map((tile) => (
+            <TileFor key={tile.widget.id} tile={tile} props={props} />
+          ))}
+        </TileGrid>
+      ) : null}
+    </section>
+  );
+}
+
+// The compact Home: a status line, what is pinned, what is on, then every room
+// as a header and a grid of tiles. Drawn from the saved layout the generator
+// writes, so it keeps the same persistence, commands and detail views.
+export function CompactHome(props: CompactHomeProps) {
+  const { t, formatNumber, formatDate } = useI18n();
+  const { sections, widgets, states, areas, editing } = props;
+
+  const view = useMemo(
+    () => buildHomeView({ sections, widgets, states, areas, t, format: (value, options) => formatNumber(value, options) }),
+    [areas, formatNumber, sections, states, t, widgets],
+  );
+
+  const weather = view.weatherEntityId ? states[view.weatherEntityId] : undefined;
+  const weatherTemperature = typeof weather?.rawAttributes?.temperature === 'number' ? weather.rawAttributes.temperature : undefined;
+  const WeatherIcon = weatherIcon(weather?.state);
+  const attention = props.attentionItems;
+  const today = formatDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
+
+  const labelFor = (tile: HomeTile) =>
+    view.groups.find((group) => group.tiles.some((candidate) => candidate.widget.id === tile.widget.id))?.title;
+
+  return (
+    <div className="cx-page" data-testid="compact-home">
+      <header className="cx-page__header">
+        <div className="cx-page__titles">
+          <h1 className="cx-page__title">{t('compact.home.title')}</h1>
+          <span className="cx-page__subtitle">{today.charAt(0).toUpperCase() + today.slice(1)}</span>
+        </div>
+        {props.isPhone ? (
+          <>
+            <button type="button" className="cx-header-button" onClick={props.onOpenBaby} aria-label={t('compact.nav.babyLive')}>
+              <Video size={18} aria-hidden="true" />
+              {t('babyMonitor.title')}
+            </button>
+            <button type="button" className="cx-header-button" data-icon-only onClick={props.onOpenActivity} aria-label={t('compact.activity.openWithCount', { count: props.activityBadge })}>
+              <Bell size={18} aria-hidden="true" />
+              {props.activityBadge > 0 ? <span className="cx-header-button__dot" aria-hidden="true" /> : null}
+            </button>
+            <button type="button" className="cx-header-button" data-icon-only onClick={props.user.onOpen} aria-label={t('navigation.profile.open')} style={{ borderRadius: 999 }}>
+              <CompactAvatar name={props.user.name} avatarUrl={props.user.avatarUrl} />
+            </button>
+          </>
+        ) : editing.canEdit && !editing.isEditing ? (
+          <button type="button" className="cx-header-button" onClick={editing.onEnter}>
+            <PencilLine size={15} aria-hidden="true" />
+            {t('compact.edit.enter')}
+          </button>
+        ) : null}
+      </header>
+
+      {editing.isEditing ? (
+        <div className="cx-edit-bar" role="toolbar" aria-label={t('compact.edit.toolbar')}>
+          <span className="cx-edit-bar__status">{editing.statusLabel ?? t('compact.edit.hint')}</span>
+          {editing.onRegenerate ? (
+            <button type="button" className="cx-header-button" onClick={editing.onRegenerate} disabled={editing.isBusy}>
+              <RefreshCw size={15} aria-hidden="true" />
+              {t('compact.edit.regenerate')}
+            </button>
+          ) : null}
+          {editing.hasUnsavedChanges ? (
+            <button type="button" className="cx-header-button" onClick={editing.onDiscard} disabled={editing.isBusy}>
+              {t('compact.edit.discard')}
+            </button>
+          ) : null}
+          <button type="button" className="cx-primary-button" onClick={editing.onDone} disabled={editing.isBusy}>
+            {editing.isBusy ? t('compact.edit.saving') : t('compact.edit.done')}
+          </button>
+        </div>
+      ) : (
+        <div className="cx-chip-row">
+          {weather ? (
+            <StatusChip
+              icon={WeatherIcon}
+              value={weatherTemperature !== undefined ? `${formatNumber(weatherTemperature, { maximumFractionDigits: 0 })}°` : '–'}
+              label={t('compact.home.outside')}
+              onClick={props.onOpenWeather}
+            />
+          ) : null}
+          {view.indoor ? (
+            <StatusChip
+              icon={Thermometer}
+              value={[view.indoor.temperature, view.indoor.humidity].filter(Boolean).join(' · ')}
+              label={t('compact.home.inside')}
+            />
+          ) : null}
+          {view.people ? (
+            <StatusChip
+              icon={Users}
+              value={t('compact.home.peopleValue', { home: view.people.home, total: view.people.total })}
+              label={t('compact.home.peopleLabel')}
+            />
+          ) : null}
+          {attention.length > 0 ? (
+            <StatusChip
+              icon={AlertTriangle}
+              tone="warning"
+              value={attention.length > 1 ? `${attention[0].title} · +${attention.length - 1}` : attention[0].title}
+              onClick={props.onOpenActivity}
+            />
+          ) : null}
+        </div>
+      )}
+
+      {!editing.isEditing && view.pinned.length > 0 ? (
+        <section className="cx-home-group" aria-labelledby="cx-home-pinned">
+          <SectionHeader id="cx-home-pinned" title={t('compact.home.pinned')} />
+          <TileGrid label={t('compact.home.pinned')}>
+            {view.pinned.map((tile) => <TileFor key={`pinned-${tile.widget.id}`} tile={tile} props={props} context={labelFor(tile)} />)}
+          </TileGrid>
+        </section>
+      ) : null}
+
+      {!editing.isEditing && view.onNow.length > 0 ? (
+        <section className="cx-home-group" aria-labelledby="cx-home-on-now">
+          <SectionHeader id="cx-home-on-now" title={t('compact.home.onNow')} meta={String(view.onNow.length)} />
+          <TileGrid label={t('compact.home.onNow')}>
+            {view.onNow.map((tile) => <TileFor key={`on-${tile.widget.id}`} tile={{ ...tile, wide: false }} props={props} context={labelFor(tile)} />)}
+          </TileGrid>
+        </section>
+      ) : null}
+
+      {view.groups.length === 0 ? (
+        <p className="cx-home-empty">{t('compact.home.empty')}</p>
+      ) : (
+        <div className="cx-home-rooms">
+          {view.groups.map((group) => <RoomGroup key={group.id} group={group} props={props} />)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+export default CompactHome;
