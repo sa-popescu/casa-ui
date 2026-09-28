@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.0-beta.16 - 2026-09-28
+
+### Added
+
+- Device details in the compact style: a big set point with mode, fan and
+  swing choices for air conditioners, brightness, colour temperature and a few
+  colours for lights, speeds, modes and direction for fans, open, stop, close
+  and position for covers, playback, volume and source for players. The
+  device's own extra switches and readings are listed below, and All controls
+  opens the full panel.
+- Search on Home (Ctrl K) finds a device or a room and opens it.
+- The sidebar names the home it shows and its rooms; phones show it under
+  the title. The weather chip says what the weather is.
+
+### Changed
+
+- The labelled sidebar starts at 1280 px; tablets get the icon rail.
+- Rooms picks the room from a row of chips, and empty sections take one line.
+- The version change makes browsers load the new interface instead of a
+  cached copy of the previous one.
+
 ## 0.1.0-beta.15 - 2026-09-28
 
 ### Added

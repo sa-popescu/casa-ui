@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
@@ -11,6 +11,7 @@ import {
   PencilLine,
   Plus,
   RefreshCw,
+  Search,
   Settings2,
   Star,
   Sun,
@@ -26,6 +27,9 @@ import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { MockEntityStateMap } from '../../types/ha';
 import { CompactAvatar } from '../shell/CompactNavigation';
 import { buildHomeView, type HomeGroup, type HomeTile } from './homeViewModel';
+import { HomeSearch } from './HomeSearch';
+import { weatherConditionKey } from './weatherCondition';
+import './search.css';
 import '../shell/shell.css';
 import './home.css';
 
@@ -51,6 +55,8 @@ export type CompactHomeProps = {
   states: MockEntityStateMap;
   areas: HaArea[];
   isPhone: boolean;
+  // "Sălaj 261 · Etaj 9": where this Home is. Phones show it under the title.
+  placeLabel?: string;
   attentionItems: HomeAttentionItem[];
   activityBadge: number;
   user: { name: string; avatarUrl?: string; onOpen: () => void };
@@ -281,7 +287,22 @@ export function CompactHome(props: CompactHomeProps) {
     [areas, formatNumber, sections, states, t, widgets],
   );
 
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
+
+  // Ctrl+K (Cmd+K on a Mac) opens the search from anywhere on Home.
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
+        event.preventDefault();
+        setIsSearchOpen(true);
+      }
+    };
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, []);
+
   const weather = view.weatherEntityId ? states[view.weatherEntityId] : undefined;
+  const weatherKey = weatherConditionKey(weather?.state);
   const weatherTemperature = typeof weather?.rawAttributes?.temperature === 'number' ? weather.rawAttributes.temperature : undefined;
   const WeatherIcon = weatherIcon(weather?.state);
   const attention = props.attentionItems;
@@ -295,7 +316,9 @@ export function CompactHome(props: CompactHomeProps) {
       <header className="cx-page__header">
         <div className="cx-page__titles">
           <h1 className="cx-page__title">{t('compact.home.title')}</h1>
-          <span className="cx-page__subtitle">{today.charAt(0).toUpperCase() + today.slice(1)}</span>
+          <span className="cx-page__subtitle">
+            {props.isPhone && props.placeLabel ? props.placeLabel : today.charAt(0).toUpperCase() + today.slice(1)}
+          </span>
         </div>
         {props.isPhone ? (
           <>
@@ -311,12 +334,21 @@ export function CompactHome(props: CompactHomeProps) {
               <CompactAvatar name={props.user.name} avatarUrl={props.user.avatarUrl} />
             </button>
           </>
-        ) : editing.canEdit && !editing.isEditing ? (
-          <button type="button" className="cx-header-button" onClick={editing.onEnter}>
-            <PencilLine size={15} aria-hidden="true" />
-            {t('compact.edit.enter')}
-          </button>
-        ) : null}
+        ) : (
+          <>
+            <button type="button" className="cx-search-button" onClick={() => setIsSearchOpen(true)} aria-keyshortcuts="Control+K">
+              <Search size={16} aria-hidden="true" />
+              <span className="cx-search-button__text">{t('compact.search.open')}</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            {editing.canEdit && !editing.isEditing ? (
+              <button type="button" className="cx-header-button" onClick={editing.onEnter}>
+                <PencilLine size={15} aria-hidden="true" />
+                {t('compact.edit.enter')}
+              </button>
+            ) : null}
+          </>
+        )}
       </header>
 
       {editing.isEditing ? (
@@ -343,7 +375,7 @@ export function CompactHome(props: CompactHomeProps) {
             <StatusChip
               icon={WeatherIcon}
               value={weatherTemperature !== undefined ? `${formatNumber(weatherTemperature, { maximumFractionDigits: 0 })}°` : '–'}
-              label={t('compact.home.outside')}
+              label={weatherKey ? t('compact.home.outsideCondition', { condition: t(weatherKey) }) : t('compact.home.outside')}
               onClick={props.onOpenWeather}
             />
           ) : null}
@@ -397,6 +429,14 @@ export function CompactHome(props: CompactHomeProps) {
           {view.groups.map((group) => <RoomGroup key={group.id} group={group} props={props} />)}
         </div>
       )}
+
+      <HomeSearch
+        open={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        groups={view.groups}
+        onOpenDevice={props.onOpenTile}
+        onOpenRoom={props.onOpenRoom}
+      />
     </div>
   );
 }

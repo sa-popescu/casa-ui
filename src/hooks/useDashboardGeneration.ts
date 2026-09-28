@@ -253,6 +253,10 @@ export function useDashboardGeneration({
   return {
     banner,
     isBusy,
+    // The home the generated dashboard is for, and its floors, for the
+    // compact shell's header.
+    selectedProperty,
+    floors,
     canRegenerate: ready && isEditMode,
     build,
     regenerate,

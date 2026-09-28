@@ -30,6 +30,14 @@ export function isCompactViewportNow() {
   return typeof window !== 'undefined' && window.innerWidth < GRID_ENGINE_BREAKPOINTS.md;
 }
 
+// The labelled sidebar needs this much room; below it the shell uses the rail,
+// as the compact mockup does on a 1024 px tablet.
+export const LABELLED_SIDEBAR_MIN_WIDTH = 1280;
+
+export function isWideViewportNow() {
+  return typeof window !== 'undefined' && window.innerWidth >= LABELLED_SIDEBAR_MIN_WIDTH;
+}
+
 export function isDesktopViewportNow() {
   return typeof window !== 'undefined' && window.innerWidth >= GRID_ENGINE_BREAKPOINTS.lg;
 }

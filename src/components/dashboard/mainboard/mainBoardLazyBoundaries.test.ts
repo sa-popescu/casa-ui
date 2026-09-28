@@ -56,7 +56,7 @@ describe('MainBoard lazy boundaries', () => {
     expect(mainBoardSource).toContain('const RightSidebarManager = React.lazy(loadRightSidebarManager)');
     expect(mainBoardSource).not.toContain("import { RightSidebarManager } from './RightSidebarManager'");
     // Mounted for an open device detail, or for one card's settings while editing.
-    expect(mainBoardSource).toContain('{(!isEditMode && activeDevice) || (isEditMode && selectedWidget) ? (');
+    expect(mainBoardSource).toContain('{(!isEditMode && activeDevice && !showCompactDetail) || (isEditMode && selectedWidget) ? (');
   });
 
   it('loads rare dashboard overlays only when their flows are requested', () => {

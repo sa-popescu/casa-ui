@@ -18,6 +18,8 @@ import { useVisibleHomeAttention } from '../homeAttention/useVisibleHomeAttentio
 import { CompactSidebar, CompactTabBar, type CompactNavItem } from '../../compact/shell/CompactNavigation';
 import { CompactHome } from '../../compact/home/CompactHome';
 import { describeTile } from '../../compact/home/tileModel';
+import { CompactDeviceSheet, hasCompactDetail, type CompactDeviceCommands } from '../../compact/detail/CompactDeviceSheet';
+import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { ActivityInbox } from '../../compact/activity/ActivityInbox';
 import { BABY_MONITOR_ROUTE, buildStandaloneLocation } from '../../navigation/standaloneRoutes';
 import {
@@ -115,6 +117,7 @@ import {
 import {
   isCompactViewportNow,
   isDesktopViewportNow,
+  isWideViewportNow,
   isXsViewportNow,
   resolveDashboardViewportPreviewWidth,
   resolveGridBreakpointFromWidth,
@@ -2333,6 +2336,7 @@ export function MainBoard() {
   const [isXsViewport, setIsXsViewport] = useState(isXsViewportNow);
   const [isCompactViewport, setIsCompactViewport] = useState(isCompactViewportNow);
   const [isDesktopViewport, setIsDesktopViewport] = useState(isDesktopViewportNow);
+  const [isWideViewport, setIsWideViewport] = useState(isWideViewportNow);
   const [canvasGridBreakpoint, setCanvasGridBreakpoint] = useState<DashboardGridBreakpoint>(resolveGridBreakpointNow);
   const [viewportPreviewMode, setViewportPreviewMode] = useState<DashboardViewportPreviewMode>('auto');
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
@@ -2345,6 +2349,9 @@ export function MainBoard() {
   const [isActivityInboxOpen, setIsActivityInboxOpen] = useState(false);
   // The room a Home room header asked Rooms to show.
   const [requestedRoomId, setRequestedRoomId] = useState<string | null>(null);
+  // The device sheet shows the compact controls first; "All controls" swaps in
+  // the full panel until the sheet closes.
+  const [showAllDetailControls, setShowAllDetailControls] = useState(false);
   const [profileInitialSection, setProfileInitialSection] = useState<ProfileSectionId>('members');
   const [editConfirm, setEditConfirm] = useState<'enter' | 'exit' | 'refresh' | null>(null);
   const [pendingStackRemovalId, setPendingStackRemovalId] = useState<string | null>(null);
@@ -2531,6 +2538,8 @@ export function MainBoard() {
       setIsXsViewport((current) => (current === nextXs ? current : nextXs));
       setIsCompactViewport((current) => (current === nextCompact ? current : nextCompact));
       setIsDesktopViewport((current) => (current === nextDesktop ? current : nextDesktop));
+      const nextWide = isWideViewportNow();
+      setIsWideViewport((current) => (current === nextWide ? current : nextWide));
     };
 
     updateViewport();
@@ -9244,6 +9253,10 @@ export function MainBoard() {
     [callHaApi, haAreas, haDeviceRegistry, haEntityRegistry, haStatesForUi, haUserNamesById, isHaConnected],
   );
 
+  useEffect(() => {
+    setShowAllDetailControls(false);
+  }, [activeDevice?.id, selectedWidgetId]);
+
   const visibleHomeAttention = useVisibleHomeAttention({
     connected: isHaConnected,
     states: haStatesForUi,
@@ -10329,6 +10342,82 @@ export function MainBoard() {
   const detailSubtitle = activeDevice && selectedWidget
     ? describeTile(selectedWidget, haStatesForUi[selectedWidget.entityId], t, formatNumber).status
     : undefined;
+  // "Sălaj 261" with "Etaj 9 · 6 camere": the home this dashboard was generated
+  // for, as the Rooms page groups floors into homes, and its rooms on Home.
+  const homeProperty = dashboardGeneration.selectedProperty;
+  const homeRoomCount = sections.filter((section) => section.id.startsWith(GENERATED_SECTION_ID_PREFIX)).length;
+  const homeFloorNames = homeProperty
+    ? dashboardGeneration.floors
+        .filter((floor) => homeProperty.floorIds.includes(floor.floor_id))
+        .map((floor) => floor.name)
+    : [];
+  const homeTitle = homeProperty?.name ?? homeFloorNames[0] ?? t('compact.nav.brandTitle');
+  const homeFloorsLabel = homeFloorNames
+    .map((name) => (name.startsWith(homeTitle) ? name.slice(homeTitle.length).replace(/^[\s\-–—|/:]+/, '') : name))
+    .filter((name) => name && name !== homeTitle)
+    .join(', ');
+  const homeRoomsLabel = homeRoomCount === 1
+    ? t('compact.nav.roomsOne')
+    : t('compact.nav.roomsMany', { count: homeRoomCount });
+  const homeSubtitle = [homeFloorsLabel, homeRoomCount > 0 ? homeRoomsLabel : null].filter(Boolean).join(' · ');
+  const homePlaceLabel = [homeProperty?.name ?? null, homeFloorsLabel || null].filter(Boolean).join(' · ');
+  const showCompactDetail =
+    !isEditMode && Boolean(activeDevice) && !showAllDetailControls && hasCompactDetail(selectedWidget);
+  const detailRoomName = (() => {
+    const section = selectedWidget?.parentSectionId
+      ? sections.find((candidate) => candidate.id === selectedWidget.parentSectionId)
+      : undefined;
+    if (!section) return undefined;
+    if (section.title?.trim()) return section.title.trim();
+    const areaId = section.id.startsWith(GENERATED_SECTION_ID_PREFIX)
+      ? section.id.slice(GENERATED_SECTION_ID_PREFIX.length)
+      : null;
+    return haAreas.find((area) => area.area_id === areaId)?.name;
+  })();
+  const compactDeviceCommands: CompactDeviceCommands | null = selectedWidget
+    ? {
+        climate: {
+          onSetpoint: (value) => setClimateTargetTemp(value, selectedWidget),
+          onPower: () => toggleClimatePower(selectedWidget),
+          onMode: (mode) => setClimateMode(mode, selectedWidget),
+          onFanMode: (mode) => setClimateFanMode(mode, selectedWidget),
+          onPreset: (preset) => setClimatePresetMode(preset, selectedWidget),
+          onSwing: (swing) => setClimateSwingMode(swing, selectedWidget),
+        },
+        light: {
+          onPower: () => toggleLightEntity(selectedWidget),
+          onBrightness: (percent) => handleWidgetBrightnessChange(selectedWidget, percent),
+          // Acts on the open light: the selected widget is the active one.
+          onColorTemp: (kelvin) => setLightColorTemp(kelvin),
+          onColor: (hs) => setLightHsColor(hs, undefined, selectedWidget),
+        },
+        fan: {
+          onPower: () => toggleFan(selectedWidget),
+          onSpeed: (percent) => setFanSpeed(percent, selectedWidget),
+          onPreset: (preset) => setFanPresetMode(preset, selectedWidget),
+          onDirection: (direction) => setFanDirection(direction, selectedWidget),
+          onOscillate: (oscillating) => setFanOscillating(oscillating, selectedWidget),
+        },
+        cover: {
+          onOpen: () => openCover(selectedWidget),
+          onStop: () => stopCover(selectedWidget),
+          onClose: () => closeCover(selectedWidget),
+          onPosition: (position) => setCoverPosition(position, selectedWidget),
+        },
+        media: {
+          onPlayPause: () => toggleMediaPlayback(selectedWidget),
+          onPrevious: () => previousMediaTrack(selectedWidget),
+          onNext: () => nextMediaTrack(selectedWidget),
+          onVolume: (percent) => setMediaVolume(percent),
+          onPower: () => toggleMediaPower(),
+          onSource: (source) => {
+            void callHaService('media_player', 'select_source', { entity_id: selectedWidget.entityId, source });
+          },
+        },
+        toggleSwitch: () => toggleSwitchEntity(selectedWidget),
+        toggleRelated: (entityId, next) => toggleMicroWidgetEntity(entityId, next),
+      }
+    : null;
 
   const openBabyMonitor = () => {
     setIsActivityInboxOpen(false);
@@ -10471,9 +10560,9 @@ export function MainBoard() {
 
       {shouldShowCompactSidebar ? (
         <CompactSidebar
-          variant={isDesktopViewport ? 'sidebar' : 'rail'}
+          variant={isWideViewport ? 'sidebar' : 'rail'}
           navLabel={t('compact.nav.main')}
-          brand={{ title: t('compact.nav.brandTitle'), subtitle: 'Home Assistant' }}
+          brand={{ title: homeTitle, subtitle: homeSubtitle || undefined }}
           primary={compactPrimaryNavItems}
           secondary={[...compactToolNavItems, babyNavItem]}
           utility={compactUtilityNavItems}
@@ -10719,6 +10808,7 @@ export function MainBoard() {
                 states={haStatesForUi}
                 areas={haAreas}
                 isPhone={isCompactViewport}
+                placeLabel={homePlaceLabel || undefined}
                 attentionItems={visibleHomeAttention.items}
                 activityBadge={activityBadgeCount}
                 user={{
@@ -10763,9 +10853,22 @@ export function MainBoard() {
               />
             </div>
 
-            {/* The device detail opens on demand; while editing, the advanced
-                settings of one card open the same way. */}
-            {(!isEditMode && activeDevice) || (isEditMode && selectedWidget) ? (
+            {showCompactDetail && selectedWidget && compactDeviceCommands ? (
+              <CompactDeviceSheet
+                widget={selectedWidget}
+                roomName={detailRoomName}
+                states={haStatesForUi}
+                entityRegistry={haEntityRegistry}
+                deviceRegistry={haDeviceRegistry}
+                commands={compactDeviceCommands}
+                onClose={clearContextSelection}
+                onShowAllControls={() => setShowAllDetailControls(true)}
+              />
+            ) : null}
+
+            {/* The full device panel, for the kinds without a compact detail or
+                after "All controls"; while editing, one card's settings. */}
+            {(!isEditMode && activeDevice && !showCompactDetail) || (isEditMode && selectedWidget) ? (
               <React.Suspense fallback={null}>
               <RightSidebarManager
               isEditMode={isEditMode}

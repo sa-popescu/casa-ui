@@ -142,10 +142,13 @@ export function RoomSensorStrip({
   if (items.length === 0) return null;
 
   return (
+    // Columns follow the section's own width, not the window's: the section is
+    // one of three columns on a tablet and a full row on a phone.
+    <div className="@container min-w-0">
     <div
       role="list"
       aria-label={rt('sensorReadings')}
-      className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-0.5 sm:grid-cols-3 lg:grid-cols-4"
+      className="grid min-w-0 grid-cols-2 gap-x-2 gap-y-0.5 @lg:grid-cols-3 @3xl:grid-cols-4"
     >
       {items.map((item) => {
         const isExpanded = expandedEntityId === item.entityId;
@@ -195,6 +198,7 @@ export function RoomSensorStrip({
           </React.Fragment>
         );
       })}
+    </div>
     </div>
   );
 }

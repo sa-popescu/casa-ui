@@ -220,3 +220,35 @@
 .cx-root .cx-accent-wash {
   display: none;
 }
+
+/* Rooms: one chip per room, the current one filled, as in the mockup. */
+.rooms-room-chip {
+  flex-shrink: 0;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.rooms-room-chip:hover {
+  color: var(--ui-text-primary);
+}
+
+.rooms-room-chip-active {
+  border-color: var(--ui-text-primary);
+  background: var(--ui-text-primary);
+  color: var(--ui-bg-canvas);
+  font-weight: 600;
+}
+
+.rooms-room-chip:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
