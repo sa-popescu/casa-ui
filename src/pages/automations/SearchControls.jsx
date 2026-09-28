@@ -29,7 +29,7 @@ export function SearchControls({
   );
 
   return (
-    <section className="rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4 backdrop-blur-2xl">
+    <section className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4 backdrop-blur-2xl">
       <p className="mb-2 text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
         {t('automations.search.title')}
       </p>

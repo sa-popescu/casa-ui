@@ -350,7 +350,7 @@ export function SensorControlsPanel({
           optionClassName="h-9"
         />
 
-        <div className="dashboard-content-surface-soft mt-3 h-36 overflow-hidden rounded-[1.55rem] px-2 py-3">
+        <div className="dashboard-content-surface-soft mt-3 h-36 overflow-hidden rounded-xl px-2 py-3">
           {chartData.length >= 2 ? (
             <ResponsiveContainer width="100%" height="100%">
               <AreaChart data={chartData} margin={{ top: 8, right: 4, left: 4, bottom: 4 }}>

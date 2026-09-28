@@ -37,7 +37,7 @@ export function SavedAutomationsPanel({
   };
 
   return (
-    <section className="rounded-[1.7rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-5 backdrop-blur-2xl">
+    <section className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-5 backdrop-blur-2xl">
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
           <p className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">{t('automations.saved.eyebrow')}</p>

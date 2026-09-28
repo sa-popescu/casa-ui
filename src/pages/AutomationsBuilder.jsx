@@ -855,7 +855,7 @@ export function AutomationsBuilder({
 
         <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.24fr)_minmax(420px,0.76fr)]">
           <div className="space-y-6">
-            <section className="rounded-[2rem] border border-emerald-300/20 bg-emerald-400/[0.04] p-2 backdrop-blur-sm">
+            <section className="rounded-xl border border-emerald-300/20 bg-emerald-400/[0.04] p-2 backdrop-blur-sm">
               <BuilderPanel
                 automationName={automationName}
                 onAutomationNameChange={(value) => {
@@ -911,7 +911,7 @@ export function AutomationsBuilder({
 
           <aside className="space-y-4 xl:sticky xl:top-4">
             <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
-              <div className="rounded-[1.6rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
+              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
                 <div className="flex items-center justify-between">
                   <Activity size={16} className="text-[color:var(--ui-success)]" />
                   <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
@@ -921,7 +921,7 @@ export function AutomationsBuilder({
                 <p className="mt-2 text-2xl font-semibold text-[color:var(--ui-text-primary)]">{savedActiveCount}/{savedCount}</p>
                 <p className="mt-1 text-xs text-[color:var(--ui-text-tertiary)]">{t('automations.stats.activeNow')}</p>
               </div>
-              <div className="rounded-[1.6rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
+              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
                 <div className="flex items-center justify-between">
                   <Sparkles size={16} className="text-[color:var(--ui-info)]" />
                   <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
@@ -931,7 +931,7 @@ export function AutomationsBuilder({
                 <p className="mt-2 text-2xl font-semibold text-[color:var(--ui-text-primary)]">{haActiveCount}/{haCount}</p>
                 <p className="mt-1 text-xs text-[color:var(--ui-text-tertiary)]">{t('automations.stats.haActive')}</p>
               </div>
-              <div className="rounded-[1.6rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
+              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
                 <div className="flex items-center justify-between">
                   <Clock3 size={16} className="text-[color:var(--ui-warning)]" />
                   <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
@@ -943,7 +943,7 @@ export function AutomationsBuilder({
               </div>
             </section>
 
-            <section className="space-y-4 rounded-[2rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
+            <section className="space-y-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
               <div className="px-2">
                 <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
                   {t('automations.archive.title')}

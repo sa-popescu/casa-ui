@@ -304,7 +304,7 @@ export function CoverControls({
           </div>
 
           {supportsTilt ? (
-            <div className="dashboard-content-surface-soft rounded-[1.65rem] p-4">
+            <div className="dashboard-content-surface-soft rounded-xl p-4">
               <div className="mb-3 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <p className="truncate text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">{t('controls.cover.tilt')}</p>

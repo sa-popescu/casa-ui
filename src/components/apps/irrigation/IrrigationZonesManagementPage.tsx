@@ -110,12 +110,12 @@ export function IrrigationZonesManagementPage({
       </header>
 
       {!canConfigure ? (
-        <div className="mt-5 flex items-start gap-3 rounded-[1.4rem] border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-[color:var(--ui-text-secondary)]">
+        <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-[color:var(--ui-text-secondary)]">
           <TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />{t('irrigation.zones.readOnly')}
         </div>
       ) : null}
 
-      <section className="mt-5 flex items-center justify-between gap-4 rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-control)]">
+      <section className="mt-5 flex items-center justify-between gap-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-control)]">
         <div>
           <p className="text-sm font-semibold">{t('irrigation.zones.summary', { zones: config.zones.length, connected: connectedZones })}</p>
           <p className="mt-0.5 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.zones.orderHint')}</p>
@@ -133,7 +133,7 @@ export function IrrigationZonesManagementPage({
 
       <section className="mt-4 grid grid-cols-1 gap-3 lg:grid-cols-2">
         {config.zones.map((zone, index) => (
-          <article key={zone.id} className="rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5">
+          <article key={zone.id} className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5">
             <div className="flex items-center justify-between gap-3">
               <span className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.zones.item', { count: index + 1 })}</span>
               <div className="flex items-center gap-1">
@@ -164,7 +164,7 @@ export function IrrigationZonesManagementPage({
               <div><GlassCombobox label={t('irrigation.zones.soilSensor')} value={zone.soilMoistureEntityId ?? ''} options={rankedMoistureOptions} onChange={(value) => onZoneChange(zone.id, 'soilMoistureEntityId', value)} disabled={!canConfigure} placeholder={t('irrigation.zones.searchSensor')} getOptionLabel={optionLabel} getOptionDescription={optionDescription} /><ZoneEntityStatus entityId={zone.soilMoistureEntityId ?? ''} states={entityStates} optional /></div>
             </div>
 
-            <div className="mt-4 flex items-center gap-3 rounded-[1.15rem] bg-[color:var(--ui-fill-tertiary)] p-3.5">
+            <div className="mt-4 flex items-center gap-3 rounded-xl bg-[color:var(--ui-fill-tertiary)] p-3.5">
               <div className="min-w-0 flex-1"><p className="text-sm font-semibold">{t('irrigation.zones.automatic')}</p><p className="mt-0.5 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.zones.automaticDescription')}</p></div>
               <GlassToggle checked={zone.enabled !== false} onChange={(checked) => onZoneChange(zone.id, 'enabled', checked)} disabled={!canConfigure} label={t('irrigation.zones.automaticA11y', { name: zone.name })} size="compact" />
             </div>

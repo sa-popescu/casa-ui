@@ -289,7 +289,7 @@ export function LockControls({
           </p>
         </div>
 
-        <div className="dashboard-content-surface-soft mt-6 flex flex-wrap gap-1.5 rounded-3xl p-1.5">
+        <div className="dashboard-content-surface-soft mt-6 flex flex-wrap gap-1.5 rounded-xl p-1.5">
           <button
             type="button"
             onClick={() => {

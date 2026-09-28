@@ -86,7 +86,7 @@ export function SettingsHouseAccessSection({
   }, [shareFeedback]);
 
   const settingsGroupClass =
-    'overflow-hidden rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_14px_34px_var(--ui-shadow-soft),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl';
+    'overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_14px_34px_var(--ui-shadow-soft),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl';
   const settingsRowClass =
     'flex min-h-[3.45rem] w-full items-center gap-3 px-3.5 py-3 text-left sm:px-4';
   const settingsDividerClass = 'border-t border-[color:var(--ui-separator)]';

@@ -20,7 +20,7 @@ export function DeviceTelemetryStrip({ items }: { items: DeviceTelemetryStripIte
 
   return (
     <div
-      className="dashboard-content-surface-soft grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-px overflow-hidden rounded-[1.15rem] p-1"
+      className="dashboard-content-surface-soft grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-px overflow-hidden rounded-xl p-1"
       aria-label="Informazioni dispositivo"
     >
       {items.map((item) => (

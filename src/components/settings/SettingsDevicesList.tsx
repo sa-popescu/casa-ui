@@ -192,7 +192,7 @@ function DeviceSummary({
   ];
   return (
     <section
-      className="dashboard-content-surface-soft grid grid-cols-2 gap-px overflow-hidden rounded-[1.35rem] p-1 sm:grid-cols-4"
+      className="dashboard-content-surface-soft grid grid-cols-2 gap-px overflow-hidden rounded-xl p-1 sm:grid-cols-4"
       aria-label={t('settings.devices.summaryAria')}
     >
       {items.map((item) => (
@@ -431,7 +431,7 @@ export function SettingsDevicesList({
         />
       </div>
 
-      <section className="dashboard-content-surface mt-4 overflow-hidden rounded-[1.5rem]">
+      <section className="dashboard-content-surface mt-4 overflow-hidden rounded-xl">
         {visibleDevices.length > 0 ? (
           <ul aria-label={t('settings.devices.listAria')}>
             {visibleDevices.map((device) => (
@@ -529,7 +529,7 @@ export function SettingsDeviceDetail({
 
   return (
     <div className="space-y-4">
-      <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+      <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
         <div className="flex min-w-0 items-start gap-4">
           <span className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
             <Icon size={23} aria-hidden />
@@ -562,7 +562,7 @@ export function SettingsDeviceDetail({
       </section>
 
       {device.issues.length > 0 ? (
-        <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+        <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
           <h2 className="text-base font-semibold tracking-[-0.02em]">{t('settings.devices.needsAttention')}</h2>
           <div className="mt-3 divide-y divide-[color:var(--ui-separator)]">
             {device.issues.map((issue) => {
@@ -596,7 +596,7 @@ export function SettingsDeviceDetail({
         </section>
       ) : null}
 
-      <section className="dashboard-content-surface overflow-hidden rounded-[1.5rem]">
+      <section className="dashboard-content-surface overflow-hidden rounded-xl">
         <div className="px-5 pb-3 pt-5 sm:px-6">
           <h2 className="text-base font-semibold tracking-[-0.02em]">{t('settings.devices.deviceEntities')}</h2>
           <p className="mt-1 text-xs text-[color:var(--ui-text-secondary)]">

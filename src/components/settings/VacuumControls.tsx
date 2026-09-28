@@ -113,7 +113,7 @@ function VacuumHero({
 }) {
   const { t } = useI18n();
   return (
-    <div className="relative aspect-[4/3] min-h-[13rem] overflow-hidden rounded-[1.55rem] border border-white/10 bg-slate-950/30 shadow-[inset_0_18px_44px_rgba(0,0,0,0.25)]">
+    <div className="relative aspect-[4/3] min-h-[13rem] overflow-hidden rounded-xl border border-white/10 bg-slate-950/30 shadow-[inset_0_18px_44px_rgba(0,0,0,0.25)]">
       {mapUrl ? <img src={mapUrl} alt={t('vacuum.map.alt', { name })} className="absolute inset-0 h-full w-full object-cover opacity-90" /> : null}
       {!mapUrl ? (
         <div className="absolute inset-0 opacity-45 [background-image:linear-gradient(rgba(255,255,255,.07)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.07)_1px,transparent_1px)] [background-size:26px_26px]" />

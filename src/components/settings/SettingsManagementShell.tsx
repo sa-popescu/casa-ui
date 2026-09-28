@@ -46,7 +46,7 @@ function ProfileIdentity({
     <div
       className={`flex min-w-0 items-center gap-3 ${
         compact
-          ? 'rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-3 shadow-[0_14px_30px_var(--ui-shadow-soft)]'
+          ? 'rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-3 shadow-[0_14px_30px_var(--ui-shadow-soft)]'
           : 'px-1 py-2'
       }`}
     >
@@ -162,7 +162,7 @@ export function SettingsManagementShell({
         aria-label={t('settings.management.closeSettings')}
       />
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-5 lg:p-8">
-        <section className="liquid-glass-panel pointer-events-auto grid h-[min(90dvh,840px)] w-full max-w-[1160px] grid-cols-[18.5rem_minmax(0,1fr)] overflow-hidden rounded-[2.35rem] border border-[color:var(--ui-border-strong)] text-[color:var(--ui-text-primary)] shadow-[0_36px_100px_var(--ui-shadow)]">
+        <section className="liquid-glass-panel pointer-events-auto grid h-[min(90dvh,840px)] w-full max-w-[1160px] grid-cols-[18.5rem_minmax(0,1fr)] overflow-hidden rounded-xl border border-[color:var(--ui-border-strong)] text-[color:var(--ui-text-primary)] shadow-[0_36px_100px_var(--ui-shadow)]">
           <aside className="flex min-h-0 flex-col border-r border-[color:var(--ui-separator)] bg-[color:var(--ui-surface-glass-soft)] p-4 backdrop-blur-3xl lg:p-5">
             <ProfileIdentity
               displayName={displayName}

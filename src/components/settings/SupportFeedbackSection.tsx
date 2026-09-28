@@ -59,7 +59,7 @@ function ChannelCard({
   children: ReactNode;
 }) {
   return (
-    <section className="dashboard-content-surface flex min-h-[15rem] flex-col rounded-[1.5rem] p-5 sm:p-6">
+    <section className="dashboard-content-surface flex min-h-[15rem] flex-col rounded-xl p-5 sm:p-6">
       <div className="flex items-start gap-3.5">
         <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
           <Icon size={19} aria-hidden="true" />
@@ -95,7 +95,7 @@ export default function SupportFeedbackSection({
         : t('settings.support.disconnected');
   return (
     <div className="space-y-4 sm:space-y-5">
-      <section className="dashboard-content-surface relative overflow-hidden rounded-[1.65rem] p-5 sm:p-7">
+      <section className="dashboard-content-surface relative overflow-hidden rounded-xl p-5 sm:p-7">
         <span
           aria-hidden="true"
           className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-[color:rgb(var(--ui-accent-rgb)/0.12)] blur-3xl"
@@ -151,7 +151,7 @@ export default function SupportFeedbackSection({
         </ChannelCard>
       </div>
 
-      <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+      <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(17rem,0.75fr)] lg:items-center">
           <div className="flex items-start gap-3.5">
             <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
@@ -167,7 +167,7 @@ export default function SupportFeedbackSection({
               </p>
             </div>
           </div>
-          <div className="rounded-[1.2rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4">
+          <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4">
             <button
               type="button"
               onClick={onDownloadDiagnostics}
@@ -189,7 +189,7 @@ export default function SupportFeedbackSection({
         </div>
       </section>
 
-      <section className="rounded-[1.5rem] border border-rose-400/20 bg-rose-500/[0.055] p-5 sm:p-6">
+      <section className="rounded-xl border border-rose-400/20 bg-rose-500/[0.055] p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex max-w-2xl items-start gap-3.5">
             <ShieldAlert size={21} className="mt-0.5 shrink-0 text-rose-500" aria-hidden="true" />

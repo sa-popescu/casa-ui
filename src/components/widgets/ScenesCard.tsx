@@ -389,7 +389,7 @@ export function ScenesCard({
     ? 'flex min-w-0 gap-2 overflow-x-auto overscroll-x-contain pl-3 pr-3 pb-2 snap-x snap-mandatory scroll-pl-3 [scrollbar-width:none] [-ms-overflow-style:none] [touch-action:pan-x] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden'
     : 'flex min-w-0 gap-3 overflow-x-auto overscroll-x-contain pl-3 pr-4 pb-3 snap-x snap-mandatory scroll-pl-3 [scrollbar-width:none] [-ms-overflow-style:none] [touch-action:pan-x] [-webkit-overflow-scrolling:touch] [&::-webkit-scrollbar]:hidden sm:px-4 sm:pb-4 sm:scroll-pl-4';
   const tileClass = isShortCard
-    ? 'w-[4.15rem] gap-1.5 rounded-[1.15rem] p-2'
+    ? 'w-[4.15rem] gap-1.5 rounded-xl p-2'
     : 'w-[4.75rem] gap-2 rounded-2xl p-2.5';
   const iconShellClass = isShortCard ? 'w-7 h-7' : 'w-8 h-8';
   const labelClass = isShortCard

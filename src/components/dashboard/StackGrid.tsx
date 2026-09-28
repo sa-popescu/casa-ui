@@ -1812,7 +1812,7 @@ function StackGridComponent({
 
   return (
     <div
-      className={`relative h-full w-full flex-1 min-h-0 min-w-0 rounded-[1.5rem] bg-transparent ${contentPaddingClassName || 'p-0'} ${
+      className={`relative h-full w-full flex-1 min-h-0 min-w-0 rounded-xl bg-transparent ${contentPaddingClassName || 'p-0'} ${
         isHorizontalStack ? 'overflow-x-auto overflow-y-hidden hide-scrollbar [scroll-behavior:smooth] [touch-action:pan-x]' : ''
       } ${
         isSelected ? 'selection-corners' : ''
@@ -1836,7 +1836,7 @@ function StackGridComponent({
     >
       {isEditMode ? (
         <>
-          <div className="pointer-events-none absolute inset-0 rounded-[1.5rem] bg-[radial-gradient(#93c5fd3f_1px,transparent_1px)] bg-[size:16px_16px]" />
+          <div className="pointer-events-none absolute inset-0 rounded-xl bg-[radial-gradient(#93c5fd3f_1px,transparent_1px)] bg-[size:16px_16px]" />
           <p id={`stack-grid-keyboard-help-${section.id}`} className="sr-only">
             {t('stack.keyboardHelp')}
           </p>
@@ -2221,7 +2221,7 @@ function StackGridComponent({
                       ) : null}
                       <button
                         type="button"
-                        className={`absolute inset-0 m-0 h-full w-full rounded-[2rem] border-0 bg-transparent p-0 outline-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:outline-none focus-visible:ring-0 ${
+                        className={`absolute inset-0 m-0 h-full w-full rounded-xl border-0 bg-transparent p-0 outline-none cursor-grab active:cursor-grabbing focus:outline-none focus-visible:outline-none focus-visible:ring-0 ${
                           compactDragArmedItemId === item.i ? 'compact-stack-drag-handle' : ''
                         }`}
                         style={

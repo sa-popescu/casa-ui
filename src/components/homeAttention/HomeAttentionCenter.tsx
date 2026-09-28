@@ -173,7 +173,7 @@ function AttentionItemRow({
   const canSuppress = item.severity !== 'critical';
 
   return (
-    <article className="dashboard-content-surface relative overflow-hidden rounded-[1.15rem] px-3 py-2.5 sm:px-3.5 sm:py-3">
+    <article className="dashboard-content-surface relative overflow-hidden rounded-xl px-3 py-2.5 sm:px-3.5 sm:py-3">
       <span aria-hidden className={`absolute inset-y-2.5 left-0 w-0.5 rounded-r-full ${meta.accentClassName}`} />
       <div className="flex min-w-0 items-center gap-2.5">
         <span
@@ -308,7 +308,7 @@ export function HomeAttentionCenter({
       <button
         type="button"
         onClick={() => setIsOpen(true)}
-        className="liquid-glass-control group flex min-h-[4.25rem] w-full items-center gap-3 rounded-[1.45rem] px-3.5 py-2.5 text-left shadow-[0_14px_34px_var(--ui-shadow-soft)] transition-transform hover:brightness-105 active:scale-[0.99] sm:px-4"
+        className="liquid-glass-control group flex min-h-[4.25rem] w-full items-center gap-3 rounded-xl px-3.5 py-2.5 text-left shadow-[0_14px_34px_var(--ui-shadow-soft)] transition-transform hover:brightness-105 active:scale-[0.99] sm:px-4"
         aria-label={t('attention.open.aria', { count: attentionLabel })}
         aria-expanded={isOpen}
       >

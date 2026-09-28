@@ -133,9 +133,9 @@ const FLOOR_LAYER_BACKGROUND_OPEN_CLASS =
 const FLOOR_LAYER_BACKGROUND_CLOSED_CLASS =
   'scale-100 blur-none opacity-100 transition-all duration-500 ease-out';
 const FLOOR_CARD_CLASS =
-  'dashboard-content-surface snap-center flex h-80 w-64 flex-shrink-0 cursor-pointer flex-col justify-between rounded-[2rem] p-6 shadow-[0_25px_50px_-12px_var(--ui-shadow)] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]';
+  'dashboard-content-surface snap-center flex h-80 w-64 flex-shrink-0 cursor-pointer flex-col justify-between rounded-xl p-6 shadow-[0_25px_50px_-12px_var(--ui-shadow)] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]';
 const FLOOR_ADD_CARD_CLASS =
-  'snap-center flex h-80 w-64 flex-shrink-0 flex-col items-center justify-center gap-3 rounded-[2rem] border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-6 transition-all duration-200 hover:bg-[color:var(--ui-fill-secondary)] active:scale-[0.98]';
+  'snap-center flex h-80 w-64 flex-shrink-0 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-6 transition-all duration-200 hover:bg-[color:var(--ui-fill-secondary)] active:scale-[0.98]';
 const FLOOR_CAROUSEL_DRAG_THRESHOLD_PX = 6;
 const ROOM_TITLE_DRAG_THRESHOLD_PX = 8;
 const ROOM_SWIPER_ANIMATION_MS = 280;
@@ -4901,7 +4901,7 @@ export function RoomsDashboard({
         ) : (
           <p className="mb-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[color:var(--ui-text-tertiary)]">{rt('sectionNotConfigured')}</p>
         )}
-        <div className="relative flex min-h-[8.5rem] flex-1 items-center justify-center overflow-hidden rounded-[1.25rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-5 text-center">
+        <div className="relative flex min-h-[8.5rem] flex-1 items-center justify-center overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-5 text-center">
           <div aria-hidden="true" className="absolute inset-0 opacity-45">
             <div className="absolute left-4 right-4 top-4 h-8 rounded-2xl border border-white/[0.035] bg-white/[0.025]" />
             <div className="absolute left-4 top-16 h-12 w-[34%] rounded-2xl border border-white/[0.03] bg-white/[0.018]" />
@@ -5412,7 +5412,7 @@ export function RoomsDashboard({
                 const playerLabel = getEntityFriendlyName(widget.entityId, entity);
                 return (
                   <div key={widget.id} className="min-w-0 basis-full snap-center shrink-0 px-1.5">
-                    <div className="flex min-w-0 items-center gap-3 rounded-[1.25rem] border border-white/[0.08] bg-white/[0.045] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
+                    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.045] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
                       <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10">
                         {coverUrl ? (
                           <img src={coverUrl} alt="" className="h-full w-full object-cover" />
@@ -5646,7 +5646,7 @@ export function RoomsDashboard({
     }
     return (
       <div className="fixed inset-x-0 bottom-[calc(var(--app-safe-bottom)+4.9rem)] z-[160] px-2 md:hidden">
-        <div className="relative mx-auto max-w-xl overflow-hidden rounded-[1.35rem] border border-white/12 bg-[#16171d]/88 shadow-[0_18px_48px_rgba(0,0,0,0.38)] backdrop-blur-2xl">
+        <div className="relative mx-auto max-w-xl overflow-hidden rounded-xl border border-white/12 bg-[#16171d]/88 shadow-[0_18px_48px_rgba(0,0,0,0.38)] backdrop-blur-2xl">
           {mediaCoverUrl ? (
             <div
               aria-hidden="true"
@@ -5973,7 +5973,7 @@ export function RoomsDashboard({
       <div
         key={entity.entityId}
         className={cn(
-          'relative isolate aspect-square min-w-0 overflow-hidden rounded-[1.25rem] border text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_14px_34px_rgba(0,0,0,0.16)] transition-all',
+          'relative isolate aspect-square min-w-0 overflow-hidden rounded-xl border text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_14px_34px_rgba(0,0,0,0.16)] transition-all',
           options?.compact ? 'p-2.5' : 'p-3.5',
           isHidden
             ? 'border-white/[0.055] bg-black/12 text-white/42'
@@ -6392,7 +6392,7 @@ export function RoomsDashboard({
       const holdSelected = holdOptions.find((option) => option.id === (binding?.holdEntityId ?? '')) ?? holdOptions[0];
       const timerSelected = timerOptions.find((option) => option.id === (binding?.timerEntityId ?? '')) ?? timerOptions[0];
       return (
-        <div key={key} className="min-w-0 rounded-[1.1rem] border border-white/[0.08] bg-white/[0.04] p-3">
+        <div key={key} className="min-w-0 rounded-xl border border-white/[0.08] bg-white/[0.04] p-3">
           <p className="truncate text-xs font-semibold text-white/82">{title}</p>
           {inheritedFromRoom ? (
             <p className="mt-0.5 truncate text-[10px] font-medium text-white/38">{rt('lockoutInherited')}</p>
@@ -6432,7 +6432,7 @@ export function RoomsDashboard({
     const roomBinding = lightLockoutConfig.byRoom[activeRoomAreaId];
 
     return (
-      <section className="mb-5 min-w-0 rounded-[1.3rem] border border-white/[0.08] bg-white/[0.03] p-3.5">
+      <section className="mb-5 min-w-0 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
         <h3 className="text-sm font-semibold text-white/88">{rt('lockoutTitle')}</h3>
         <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-white/42">{rt('lockoutDescription')}</p>
         {lightLockoutSaveState === 'error' ? (
@@ -6529,7 +6529,7 @@ export function RoomsDashboard({
             key={target.id}
             {...sharedTargetHandlers}
             className={cn(
-              'relative min-w-0 cursor-pointer overflow-hidden rounded-[1.35rem] text-left transition-all active:scale-[0.99]',
+              'relative min-w-0 cursor-pointer overflow-hidden rounded-xl text-left transition-all active:scale-[0.99]',
               isActionSelected && 'ring-2 ring-[#85adff]/70 ring-offset-2 ring-offset-[#05070d]',
             )}
           >
@@ -6543,7 +6543,7 @@ export function RoomsDashboard({
           key={target.id}
           {...sharedTargetHandlers}
           className={cn(
-            'relative flex h-full min-w-0 cursor-pointer flex-col rounded-[1.5rem] border border-white/[0.075] bg-white/[0.025] p-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_18px_42px_rgba(0,0,0,0.14)] transition-all active:scale-[0.99]',
+            'relative flex h-full min-w-0 cursor-pointer flex-col rounded-xl border border-white/[0.075] bg-white/[0.025] p-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_18px_42px_rgba(0,0,0,0.14)] transition-all active:scale-[0.99]',
             isActionSelected && 'ring-2 ring-[#85adff]/70 ring-offset-2 ring-offset-[#05070d]',
           )}
         >
@@ -7514,7 +7514,7 @@ export function RoomsDashboard({
     return (
       <div className="rooms-dashboard dashboard-page-scroll">
         <div className="dashboard-page-content dashboard-page-content-wide flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4">
-          <section className="dashboard-content-surface flex w-full max-w-xl flex-col items-center rounded-[2rem] px-6 py-10 text-center sm:px-10 sm:py-12">
+          <section className="dashboard-content-surface flex w-full max-w-xl flex-col items-center rounded-xl px-6 py-10 text-center sm:px-10 sm:py-12">
             <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
               <House size={24} />
             </span>
@@ -8170,7 +8170,7 @@ export function RoomsDashboard({
             onClick={() => setIsManageOpen(false)}
             aria-label={rt('closeRoomManagement')}
           />
-          <section className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-[calc(100dvh-4rem)] md:max-h-[46rem] md:max-w-3xl md:rounded-[2rem] md:border md:p-6">
+          <section className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-[calc(100dvh-4rem)] md:max-h-[46rem] md:max-w-3xl md:rounded-xl md:border md:p-6">
             <button
               type="button"
               onClick={() => setIsManageOpen(false)}
@@ -8202,7 +8202,7 @@ export function RoomsDashboard({
               ) : null}
             </div>
 
-            <div className="mt-4 max-h-[45dvh] shrink-0 overflow-y-auto overscroll-contain rounded-[1.5rem] border border-white/[0.06] bg-white/[0.025] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_48px_rgba(0,0,0,0.16)] backdrop-blur-2xl glass-scrollbar md:max-h-[min(42dvh,28rem)]">
+            <div className="mt-4 max-h-[45dvh] shrink-0 overflow-y-auto overscroll-contain rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_48px_rgba(0,0,0,0.16)] backdrop-blur-2xl glass-scrollbar md:max-h-[min(42dvh,28rem)]">
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <p className="text-xs font-semibold text-white/72">{roomFormTitle}</p>
                 <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-white/50 backdrop-blur-md">

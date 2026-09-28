@@ -199,7 +199,7 @@ function WeatherMetricCard({
   subtext?: string;
 }) {
   return (
-    <div className="dashboard-content-surface flex aspect-square flex-col justify-between rounded-[28px] p-4">
+    <div className="dashboard-content-surface flex aspect-square flex-col justify-between rounded-xl p-4">
       <div className="flex items-center gap-2 text-[color:var(--ui-text-secondary)]">
         <span className="inline-flex h-7 w-7 items-center justify-center rounded-full bg-[color:var(--ui-fill-secondary)]">{icon}</span>
         <p className="text-[10px] uppercase tracking-[0.16em]">{title}</p>

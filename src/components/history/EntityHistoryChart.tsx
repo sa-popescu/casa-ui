@@ -157,7 +157,7 @@ export function EntityHistoryChart({
 
       {isExpanded ? (
         <>
-          <div className="dashboard-content-surface-soft mt-2 h-32 overflow-hidden rounded-[1.35rem] px-2 py-3">
+          <div className="dashboard-content-surface-soft mt-2 h-32 overflow-hidden rounded-xl px-2 py-3">
             {body()}
           </div>
           {status === 'ready' && range ? (

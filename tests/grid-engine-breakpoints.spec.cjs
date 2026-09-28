@@ -1,5 +1,10 @@
 const { test, expect } = require('@playwright/test');
 
+// The freeform canvas builder these tests drive was retired by the compact
+// redesign: Home is generated from Home Assistant areas and edited in place.
+// Kept and skipped until the builder code itself is deleted.
+test.skip(true, 'Retired with the freeform builder (compact redesign)');
+
 const STORAGE_KEY = 'ha.dashboard.demo.builder.layout.v1';
 const RUNTIME_KEY = 'ha.dashboard.runtimeMode.v1';
 const BASE_URL = process.env.TEST_BASE_URL || 'http://127.0.0.1:3000';

@@ -164,7 +164,7 @@ export function SwitchControls({
           type="button"
           onClick={onToggle}
           disabled={isUnavailable || isPending}
-          className={`group flex min-h-[5rem] w-full items-center justify-between gap-4 rounded-[1.55rem] border px-4 text-left transition-all active:scale-[0.985] disabled:cursor-not-allowed ${
+          className={`group flex min-h-[5rem] w-full items-center justify-between gap-4 rounded-xl border px-4 text-left transition-all active:scale-[0.985] disabled:cursor-not-allowed ${
             isOn && !isUnavailable
               ? 'liquid-glass-selection border-[color:rgb(var(--ui-accent-rgb)/0.34)] shadow-[0_14px_35px_var(--ui-shadow-soft)]'
               : 'dashboard-content-surface-soft border-[color:var(--ui-border)]'
@@ -209,7 +209,7 @@ export function SwitchControls({
               {consumptionName || consumptionEntityId}
             </span>
           </div>
-          <div className="dashboard-content-surface-soft rounded-[1.55rem] px-4 py-5">
+          <div className="dashboard-content-surface-soft rounded-xl px-4 py-5">
             {consumptionValue !== undefined ? (
               <div className="flex items-end gap-2">
                 <span className="text-[2.65rem] font-light leading-none text-[color:var(--ui-text-primary)]">
@@ -250,7 +250,7 @@ export function SwitchControls({
             optionClassName="h-9"
           />
 
-          <div className="dashboard-content-surface-soft mt-3 h-36 overflow-hidden rounded-[1.55rem] px-2 py-3">
+          <div className="dashboard-content-surface-soft mt-3 h-36 overflow-hidden rounded-xl px-2 py-3">
             {consumptionChartData.length >= 2 ? (
               <ResponsiveContainer width="100%" height="100%">
                 <AreaChart data={consumptionChartData} margin={{ top: 8, right: 4, left: 4, bottom: 4 }}>

@@ -131,7 +131,7 @@ export function SettingsLayoutVersionsSection({
 
   if (status === 'loading' && revisions.length === 0) {
     return (
-      <section className="dashboard-content-surface flex min-h-52 items-center justify-center rounded-[1.5rem] p-6">
+      <section className="dashboard-content-surface flex min-h-52 items-center justify-center rounded-xl p-6">
         <div className="text-center text-[color:var(--ui-text-secondary)]">
           <LoaderCircle size={24} className="mx-auto animate-spin" />
           <p className="mt-3 text-sm font-medium">{t('settings.versions.loading')}</p>
@@ -142,7 +142,7 @@ export function SettingsLayoutVersionsSection({
 
   if ((status === 'error' || status === 'offline' || status === 'unsupported') && revisions.length === 0) {
     return (
-      <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+      <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
         <History size={22} className="text-[color:var(--ui-text-secondary)]" />
         <h2 className="mt-3 text-base font-semibold">{t('settings.versions.unavailable')}</h2>
         <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
@@ -190,7 +190,7 @@ export function SettingsLayoutVersionsSection({
             <p className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-tertiary)]">
               {t('settings.versions.currentVersion')}
             </p>
-            <article className="relative overflow-hidden rounded-[1.5rem] border border-[color:rgb(var(--ui-accent-rgb)/0.38)] bg-[linear-gradient(135deg,rgb(var(--ui-accent-rgb)/0.16),var(--ui-surface-glass-soft)_58%)] p-5 shadow-[0_18px_44px_var(--ui-shadow-soft),inset_0_1px_0_rgb(255_255_255/0.12)] backdrop-blur-2xl sm:p-6">
+            <article className="relative overflow-hidden rounded-xl border border-[color:rgb(var(--ui-accent-rgb)/0.38)] bg-[linear-gradient(135deg,rgb(var(--ui-accent-rgb)/0.16),var(--ui-surface-glass-soft)_58%)] p-5 shadow-[0_18px_44px_var(--ui-shadow-soft),inset_0_1px_0_rgb(255_255_255/0.12)] backdrop-blur-2xl sm:p-6">
               <div className="pointer-events-none absolute -right-12 -top-16 h-36 w-36 rounded-full bg-[color:rgb(var(--ui-accent-rgb)/0.14)] blur-3xl" />
               <div className="relative flex items-start gap-3.5">
                 <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:rgb(var(--ui-accent-rgb)/0.24)] bg-[color:rgb(var(--ui-accent-rgb)/0.16)] text-[color:var(--ui-accent)] shadow-[inset_0_1px_0_rgb(255_255_255/0.14)]">
@@ -246,7 +246,7 @@ export function SettingsLayoutVersionsSection({
         </div>
 
         {restorableRows.length ? (
-          <div className="overflow-hidden rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_16px_38px_var(--ui-shadow-soft)] backdrop-blur-2xl">
+          <div className="overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_16px_38px_var(--ui-shadow-soft)] backdrop-blur-2xl">
             {restorableRows.map(({ revision, summary }, index) => {
               const matchesCurrent = revisions[0]
                 ? !hasSummaryChanges(summarizeDashboardRevision(revision.dashboard, revisions[0].dashboard))
@@ -313,7 +313,7 @@ export function SettingsLayoutVersionsSection({
             })}
           </div>
         ) : (
-          <div className="rounded-[1.5rem] border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] px-5 py-6 text-center">
+          <div className="rounded-xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] px-5 py-6 text-center">
             <History size={20} className="mx-auto text-[color:var(--ui-text-tertiary)]" />
             <p className="mt-2 text-sm font-medium">{t('settings.versions.noPrevious')}</p>
             <p className="mt-1 text-xs leading-5 text-[color:var(--ui-text-tertiary)]">

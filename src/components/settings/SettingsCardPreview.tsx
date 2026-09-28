@@ -76,7 +76,7 @@ function PreviewFrame({
 }) {
   return (
     <span
-      className={`relative flex min-h-[4.4rem] w-full overflow-hidden rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] sm:min-h-[4.9rem] sm:rounded-[1.15rem] sm:px-3.5 sm:py-3 ${className}`}
+      className={`relative flex min-h-[4.4rem] w-full overflow-hidden rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.1)] sm:min-h-[4.9rem] sm:rounded-xl sm:px-3.5 sm:py-3 ${className}`}
     >
       {children}
     </span>

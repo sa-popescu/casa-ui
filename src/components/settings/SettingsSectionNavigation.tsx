@@ -33,7 +33,7 @@ export function SettingsSectionNavigation({
   onSelect,
 }: SettingsSectionNavigationProps) {
   return (
-    <div className="mt-2 overflow-hidden rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
+    <div className="mt-2 overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
       {sections.map((section) => {
         const isActive = activeSection === section.id;
         const SectionIcon = SECTION_ICONS[section.icon];

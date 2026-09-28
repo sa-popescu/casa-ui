@@ -44,7 +44,7 @@ export function DashboardViewportPreviewBar({
 
   return (
     <div
-      className="liquid-glass-navigation flex max-w-[calc(100vw-1rem)] items-center gap-1.5 overflow-visible rounded-[1.4rem] p-1.5 shadow-2xl sm:gap-2 sm:rounded-full"
+      className="liquid-glass-navigation flex max-w-[calc(100vw-1rem)] items-center gap-1.5 overflow-visible rounded-xl p-1.5 shadow-2xl sm:gap-2 sm:rounded-full"
       role="toolbar"
       aria-label={t('home.preview.toolbar')}
     >

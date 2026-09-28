@@ -713,7 +713,7 @@ export function AlarmControls({
             }
           }}
           disabled={primaryActionDisabled}
-          className="glass-button mt-3 flex min-h-[4.6rem] w-full items-center justify-between gap-3 rounded-[1.35rem] px-4 py-3 text-left text-[color:var(--ui-text-primary)] transition active:scale-[0.985] disabled:cursor-default disabled:opacity-45"
+          className="glass-button mt-3 flex min-h-[4.6rem] w-full items-center justify-between gap-3 rounded-xl px-4 py-3 text-left text-[color:var(--ui-text-primary)] transition active:scale-[0.985] disabled:cursor-default disabled:opacity-45"
           aria-label={primaryActionLabel}
         >
           <span className="min-w-0">

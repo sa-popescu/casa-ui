@@ -138,7 +138,7 @@ export function AlarmCardView({
   const isFull = layoutVariant === 'full';
   const StateIcon = resolveStateIcon(model);
   const accent = resolveAccent(model.tone);
-  const radiusClass = isCompact ? 'rounded-[1.2rem]' : isFull ? 'rounded-[2rem]' : 'rounded-[1.85rem]';
+  const radiusClass = isCompact ? 'rounded-xl' : isFull ? 'rounded-xl' : 'rounded-xl';
   const selectedMode = selectedArmMode ? model.supportedModes.find((mode) => mode.id === selectedArmMode) : undefined;
   const selectedIsActive = Boolean(selectedArmMode && selectedArmMode === model.activeMode);
   const usesSemanticSurface = model.tone === 'neutral' || model.tone === 'unavailable';

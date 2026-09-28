@@ -108,7 +108,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
 
       return (
         <div className="apple-bg-main flex min-h-screen items-center justify-center px-4 text-slate-100">
-          <div className="liquid-glass-panel w-full max-w-lg rounded-[28px] p-6">
+          <div className="liquid-glass-panel w-full max-w-lg rounded-xl p-6">
             <div className="text-xs uppercase tracking-[0.24em] text-rose-300">
               {t(stale ? 'error.updated.eyebrow' : 'error.eyebrow')}
             </div>

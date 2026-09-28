@@ -486,6 +486,8 @@ type RightSidebarManagerProps = {
   theme?: DashboardAppearance;
   activeDevice: ActiveDevice | null;
   onCloseContextSidebar: () => void;
+  // The device's status as its Home tile words it; replaces the panel's own.
+  detailSubtitle?: string;
   state: DashboardStateShape;
   camera: {
     name: string;
@@ -905,6 +907,7 @@ export function RightSidebarManager({
   theme = 'dark',
   activeDevice,
   onCloseContextSidebar,
+  detailSubtitle,
   state,
   camera,
   alarm,
@@ -1222,7 +1225,7 @@ export function RightSidebarManager({
         open={Boolean(activeDevice)}
         onClose={onCloseContextSidebar}
         title={contextDeviceTitle}
-        subtitle={contextDeviceSubtitle}
+        subtitle={detailSubtitle ?? contextDeviceSubtitle}
         closeLabel={t('builder.closeDevice')}
       >
         <div className="cx-device-detail [&_.context-panel-header]:hidden">{contextSidebarPanel}</div>
@@ -2803,7 +2806,7 @@ export function RightSidebarManager({
 
                   <div className="space-y-2">
                     <p className={BUILDER_LABEL_CLASS}>{bt('Anteprima')}</p>
-                    <div className="dashboard-content-surface overflow-hidden rounded-[1.5rem] p-0">
+                    <div className="dashboard-content-surface overflow-hidden rounded-xl p-0">
                       <div className="h-[7rem] w-full">
                         <ScenesCard
                           title={selectedSection.title ?? 'Scenari'}
@@ -2950,7 +2953,7 @@ export function RightSidebarManager({
                       })),
                     ];
                     return (
-                      <div className="dashboard-content-surface space-y-3 rounded-[1.5rem] p-3">
+                      <div className="dashboard-content-surface space-y-3 rounded-xl p-3">
                         <div className="flex items-center justify-between gap-3">
                           <div className="flex min-w-0 items-center gap-3">
                             <span
@@ -3318,7 +3321,7 @@ export function RightSidebarManager({
                 </div>
                 <div className="dashboard-content-surface-soft flex min-h-[7rem] items-center justify-center rounded-2xl p-2">
                   <div
-                    className="shrink-0 overflow-hidden rounded-[1.45rem] transition-[width,height] duration-200"
+                    className="shrink-0 overflow-hidden rounded-xl transition-[width,height] duration-200"
                     style={{
                       width: `${layoutPreviewViewportWidthPx}px`,
                       height: `${layoutPreviewViewportHeightPx}px`,

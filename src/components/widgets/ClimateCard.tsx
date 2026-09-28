@@ -774,10 +774,10 @@ export function ClimateCard({
   const showFanModeControl = fanModes.length > 0 && hasFanModeControlSpace && Boolean(onFanModeChange);
   const showHvacModeControl = hvacModes.length > 1 && Boolean(onModeChange);
   const cardRadiusClass = isDenseCard
-    ? 'rounded-[1.7rem]'
+    ? 'rounded-xl'
     : isCompactClimateCard
-      ? 'rounded-[1.85rem]'
-      : 'rounded-[2rem]';
+      ? 'rounded-xl'
+      : 'rounded-xl';
   const cardPaddingClass = isDenseCard ? 'px-3 py-2.5' : isCompactClimateCard ? 'px-3.5 py-3' : 'px-4 py-4';
   const headerGapClass = isDenseCard ? 'gap-2.5' : isCompactClimateCard ? 'gap-2.5' : 'gap-3';
   const controlsGapClass = isDenseCard ? 'gap-2' : 'gap-2.5';

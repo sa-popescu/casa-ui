@@ -105,7 +105,7 @@ export function IrrigationCalendarPage({
 
   return (
     <div className="space-y-4">
-      <section className="rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3.5 shadow-[var(--ui-shadow-card)] sm:p-5">
+      <section className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3.5 shadow-[var(--ui-shadow-card)] sm:p-5">
         <div className="flex items-center justify-between gap-3">
           <button type="button" onClick={() => changeWeek(weekOffset - 1)} className="liquid-glass-control flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.previousWeek')}>
             <ChevronLeft className="h-4 w-4" />
@@ -146,7 +146,7 @@ export function IrrigationCalendarPage({
         </div>
       </section>
 
-      <section className="flex h-[19rem] min-h-0 flex-col rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:h-[20rem] sm:p-5">
+      <section className="flex h-[19rem] min-h-0 flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:h-[20rem] sm:p-5">
         <div className="shrink-0 flex items-start justify-between gap-3">
           <div>
             <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.calendar.programming')}</p>
@@ -158,7 +158,7 @@ export function IrrigationCalendarPage({
         </div>
 
         {rainProtectionActive && rainDetected ? (
-          <div className="mt-4 flex shrink-0 items-start gap-3 rounded-[1.2rem] border border-sky-400/20 bg-sky-400/10 p-3.5">
+          <div className="mt-4 flex shrink-0 items-start gap-3 rounded-xl border border-sky-400/20 bg-sky-400/10 p-3.5">
             <CloudRain className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
             <div><p className="text-xs font-semibold">{t('irrigation.calendar.rainTitle')}</p><p className="mt-0.5 text-[10px] leading-4 text-[color:var(--ui-text-secondary)]">{t('irrigation.calendar.rainDescription')}</p></div>
           </div>
@@ -177,7 +177,7 @@ export function IrrigationCalendarPage({
                   key={`${event.id}-${event.time}`}
                   type="button"
                   onClick={() => onOpenProgram(event.id)}
-                  className="flex w-full items-center gap-3 rounded-[1.3rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-3 text-left transition-transform active:scale-[0.99] sm:p-3.5"
+                  className="flex w-full items-center gap-3 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-3 text-left transition-transform active:scale-[0.99] sm:p-3.5"
                 >
                   <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime-500/12 text-lime-700 dark:text-lime-300"><Icon className="h-[1.1rem] w-[1.1rem]" /></span>
                   <span className="min-w-0 flex-1">
@@ -193,7 +193,7 @@ export function IrrigationCalendarPage({
             })}
           </div>
         ) : (
-          <div className="mt-4 flex min-h-0 flex-1 flex-col items-center justify-center rounded-[1.3rem] bg-[color:var(--ui-fill-tertiary)] px-5 text-center">
+          <div className="mt-4 flex min-h-0 flex-1 flex-col items-center justify-center rounded-xl bg-[color:var(--ui-fill-tertiary)] px-5 text-center">
             <CalendarDays className="h-6 w-6 text-[color:var(--ui-text-tertiary)]" />
             <p className="mt-3 text-sm font-semibold">{t('irrigation.schedule.empty')}</p>
             <p className="mt-1 max-w-xs text-[11px] leading-4 text-[color:var(--ui-text-secondary)]">{t('irrigation.calendar.emptyDescription')}</p>
@@ -202,12 +202,12 @@ export function IrrigationCalendarPage({
       </section>
 
       <section className="grid grid-cols-2 gap-3">
-        <div className="rounded-[1.4rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-control)]">
+        <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-control)]">
           <Clock3 className="h-4 w-4 text-[color:var(--app-workspace-accent)]" />
           <p className="mt-3 text-xl font-semibold tracking-[-0.04em]">{totalWeekEvents}</p>
           <p className="mt-0.5 text-[10px] text-[color:var(--ui-text-secondary)]">{t('irrigation.calendar.cyclesWeek')}</p>
         </div>
-        <button type="button" onClick={onOpenSettings} disabled={!onOpenSettings} className="rounded-[1.4rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left shadow-[var(--ui-shadow-control)] disabled:opacity-55">
+        <button type="button" onClick={onOpenSettings} disabled={!onOpenSettings} className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left shadow-[var(--ui-shadow-control)] disabled:opacity-55">
           {onOpenSettings ? <Settings2 className="h-4 w-4 text-[color:var(--app-workspace-accent)]" /> : <TriangleAlert className="h-4 w-4 text-amber-500" />}
           <p className="mt-3 text-sm font-semibold">{t('irrigation.calendar.manage')}</p>
           <p className="mt-0.5 text-[10px] text-[color:var(--ui-text-secondary)]">{onOpenSettings ? t('irrigation.calendar.editHint') : t('irrigation.calendar.permission')}</p>

@@ -34,21 +34,21 @@ export function FeatureAvailabilityPage({
   const resolvedStatusLabel = statusLabel ?? t('common.featurePreview.status');
   const resolvedBackLabel = backLabel ?? t('common.back');
   const preview = (
-    <div className="relative isolate flex min-h-[28rem] w-full items-center justify-center overflow-hidden rounded-[2rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-bg-grouped)] p-4 shadow-[var(--ui-shadow-card)] sm:min-h-[34rem] sm:p-8">
+    <div className="relative isolate flex min-h-[28rem] w-full items-center justify-center overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-bg-grouped)] p-4 shadow-[var(--ui-shadow-card)] sm:min-h-[34rem] sm:p-8">
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 opacity-80" style={{ background: 'radial-gradient(circle at 18% 12%, color-mix(in srgb, var(--ui-info) 17%, transparent), transparent 34%), radial-gradient(circle at 84% 86%, color-mix(in srgb, var(--ui-accent) 14%, transparent), transparent 38%)' }} />
       <div aria-hidden="true" className="pointer-events-none absolute inset-5 grid grid-cols-1 gap-4 opacity-35 blur-[2px] sm:inset-8 lg:grid-cols-[1.2fr_0.8fr]">
-        <div className="space-y-4 rounded-[1.75rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-5">
+        <div className="space-y-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-5">
           <div className="h-4 w-28 rounded-full bg-[color:var(--ui-fill-secondary)]" />
           <div className="h-14 rounded-2xl bg-[color:var(--ui-fill-secondary)]" />
           <div className="h-24 rounded-2xl bg-[color:var(--ui-fill-secondary)]" />
           <div className="h-14 rounded-2xl bg-[color:var(--ui-fill-secondary)]" />
         </div>
         <div className="hidden space-y-4 lg:block">
-          <div className="h-32 rounded-[1.75rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]" />
-          <div className="h-48 rounded-[1.75rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]" />
+          <div className="h-32 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]" />
+          <div className="h-48 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]" />
         </div>
       </div>
-      <section className="liquid-glass-panel relative z-10 w-full max-w-xl rounded-[2rem] border border-[color:var(--ui-border-strong)] px-6 py-8 text-center shadow-[var(--ui-shadow-elevated)] sm:px-10 sm:py-10">
+      <section className="liquid-glass-panel relative z-10 w-full max-w-xl rounded-xl border border-[color:var(--ui-border-strong)] px-6 py-8 text-center shadow-[var(--ui-shadow-elevated)] sm:px-10 sm:py-10">
         <span className="mx-auto flex h-16 w-16 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] text-[color:var(--ui-accent)] shadow-[var(--ui-shadow-control)]">
           <Icon className="h-7 w-7" strokeWidth={1.8} />
         </span>

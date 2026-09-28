@@ -263,7 +263,7 @@ export function ActivityCenter({
                   return (
                     <li
                       key={event.id}
-                      className="dashboard-content-surface-soft flex items-start gap-3 rounded-[1.15rem] px-3 py-2.5"
+                      className="dashboard-content-surface-soft flex items-start gap-3 rounded-xl px-3 py-2.5"
                     >
                       <time
                         dateTime={new Date(event.timestampMs).toISOString()}

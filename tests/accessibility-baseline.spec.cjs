@@ -30,7 +30,7 @@ test('document, skip link and visible controls expose an accessible baseline', a
 
   await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('it');
 
-  const skipLink = page.getByRole('link', { name: 'Vai al contenuto principale' });
+  const skipLink = page.getByRole('link', { name: 'Vai al contenuto' });
   await expect(skipLink).toBeAttached();
   await page.evaluate(() => document.activeElement?.blur());
   await page.keyboard.press('Tab');
@@ -82,10 +82,14 @@ test('mobile primary controls keep Apple-sized touch targets', async ({ page }) 
   await installCompletedDemo(page);
   await page.goto('/home');
 
+  const tabBar = page.getByRole('navigation', { name: 'Navigazione principale' });
+  const more = tabBar.getByRole('button', { name: 'Altro' });
   const controls = [
-    page.getByRole('button', { name: 'Apri menu laterale' }),
-    page.getByRole('button', { name: 'Apri notifiche' }),
-    page.getByRole('button', { name: /Apri profilo/ }),
+    page.getByRole('button', { name: 'Apri la videocamera del bebè' }),
+    page.getByRole('button', { name: /^Apri attività/ }),
+    page.getByRole('button', { name: 'Apri profilo' }),
+    tabBar.getByRole('button', { name: 'Casa' }),
+    more,
   ];
 
   for (const control of controls) {
@@ -95,21 +99,24 @@ test('mobile primary controls keep Apple-sized touch targets', async ({ page }) 
     expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
   }
 
-  await controls[0].click();
-  const menuDialog = page.getByRole('dialog', { name: 'Menu principale' });
-  await expect(menuDialog).toBeVisible();
-  await expect(menuDialog.getByRole('button', { name: 'Apri profilo', exact: true })).toBeFocused();
+  // Sheets take focus on open and give it back on Escape.
+  await more.click();
+  const moreSheet = page.getByRole('dialog', { name: 'Altro' });
+  await expect(moreSheet).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(controls[0]).toBeFocused();
+  await expect(moreSheet).toBeHidden();
+  await expect(more).toBeFocused();
 
   await controls[1].click();
-  await expect(page.getByRole('dialog', { name: 'Notifiche' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Chiudi notifiche' })).toBeFocused();
+  const activity = page.getByRole('dialog', { name: 'Attività' });
+  await expect(activity).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(controls[1]).toBeFocused();
 });
 
-test('builder supports keyboard move and resize with screen reader feedback', async ({ page }) => {
+// Retired with the freeform builder (compact redesign); editing is now a list
+// of plain buttons, covered by the unit tests of CompactHome.
+test.skip('builder supports keyboard move and resize with screen reader feedback', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 960 });
   await installCompletedDemo(page);
   await page.goto('/home');

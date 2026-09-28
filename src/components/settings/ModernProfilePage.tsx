@@ -49,6 +49,9 @@ type ProfileView = 'overview' | 'personal' | 'activity' | 'devices' | 'security'
 type ModernProfilePageProps = {
   isOpen: boolean;
   onClose: () => void;
+  // `overlay` covers the screen; `page` fills the compact shell's main area,
+  // next to the navigation, as a part of Settings.
+  presentation?: 'overlay' | 'page';
   initialSection?: ProfileSectionId;
   currentUserId?: string;
   userAvatarUrl?: string;
@@ -191,7 +194,7 @@ function ProfileGroup({ title, children }: { title: string; children: ReactNode 
       <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[color:var(--ui-text-secondary)]">
         {title}
       </h2>
-      <div className="divide-y divide-[color:var(--ui-separator)] overflow-hidden rounded-[1.4rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_16px_34px_var(--ui-shadow-soft)] backdrop-blur-2xl">
+      <div className="divide-y divide-[color:var(--ui-separator)] overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_16px_34px_var(--ui-shadow-soft)] backdrop-blur-2xl">
         {children}
       </div>
     </section>
@@ -296,6 +299,7 @@ function ProfileOverviewHeader({
 export function ModernProfilePage({
   isOpen,
   onClose,
+  presentation = 'overlay',
   initialSection,
   currentUserId,
   userAvatarUrl,
@@ -473,7 +477,11 @@ export function ModernProfilePage({
     <div
       ref={scrollContainerRef}
       data-testid="modern-profile-scroll"
-      className="fixed inset-0 z-[220] h-[100dvh] overflow-y-auto bg-[var(--ui-bg-grouped)] text-[color:var(--ui-text-primary)]"
+      className={
+        presentation === 'page'
+          ? 'relative h-full min-h-0 w-full overflow-y-auto text-[color:var(--ui-text-primary)]'
+          : 'fixed inset-0 z-[220] h-[100dvh] overflow-y-auto bg-[var(--ui-bg-grouped)] text-[color:var(--ui-text-primary)]'
+      }
     >
       {view !== 'overview' ? (
         <NestedPageHeader
@@ -621,16 +629,20 @@ export function ModernProfilePage({
                 onClick={() => openView('language')}
               />
 
-              <ProfileRow
-                icon={Sparkles}
-                title={t('profile.themes.title')}
-                subtitle={t('profile.themes.subtitle')}
-                value={(() => {
-                  const preset = DASHBOARD_BACKGROUND_PRESETS.find((entry) => entry.id === background);
-                  return preset ? t(preset.labelKey) : undefined;
-                })()}
-                onClick={() => openView('themes')}
-              />
+              {/* Background themes belong to the older glass dashboard. The compact
+                  shell draws a solid canvas, so the choice is not offered there. */}
+              {presentation === 'overlay' ? (
+                <ProfileRow
+                  icon={Sparkles}
+                  title={t('profile.themes.title')}
+                  subtitle={t('profile.themes.subtitle')}
+                  value={(() => {
+                    const preset = DASHBOARD_BACKGROUND_PRESETS.find((entry) => entry.id === background);
+                    return preset ? t(preset.labelKey) : undefined;
+                  })()}
+                  onClick={() => openView('themes')}
+                />
+              ) : null}
             </ProfileGroup>
 
             <ProfileGroup title={t('profile.group.security')}>
@@ -672,7 +684,7 @@ export function ModernProfilePage({
 
         {view === 'personal' ? (
           <div className="space-y-6">
-            <section className="flex items-center gap-4 rounded-[1.65rem] border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass-soft)] p-5 shadow-[0_18px_42px_var(--ui-shadow-soft)] backdrop-blur-3xl">
+            <section className="flex items-center gap-4 rounded-xl border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass-soft)] p-5 shadow-[0_18px_42px_var(--ui-shadow-soft)] backdrop-blur-3xl">
               <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-fill-secondary)] text-lg font-semibold">
                 {userAvatarUrl && !avatarFailed ? (
                   <img
@@ -722,15 +734,15 @@ export function ModernProfilePage({
         {view === 'activity' ? (
           <div className="space-y-7">
             <section className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
+              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
                 <p className="text-xs text-[color:var(--ui-text-secondary)]">{t('profile.activity.lastPosition')}</p>
                 <p className="mt-1 truncate font-semibold">{movementPoints[0]?.zoneLabel || movementPoints[0]?.label || t('profile.status.unavailable')}</p>
               </div>
-              <div className="rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
+              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
                 <p className="text-xs text-[color:var(--ui-text-secondary)]">{t('profile.activity.devices')}</p>
                 <p className="mt-1 font-semibold">{userOwnedDeviceCount}</p>
               </div>
-              <div className="rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
+              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
                 <p className="text-xs text-[color:var(--ui-text-secondary)]">{t('profile.activity.updated')}</p>
                 <p className="mt-1 truncate font-semibold">{movementUpdatedLabel || t('profile.activity.noRecentData')}</p>
               </div>
@@ -843,9 +855,9 @@ export function ModernProfilePage({
 
         {view === 'devices' ? (
           <div className="space-y-6">
-            <section className="rounded-[1.65rem] border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass-soft)] p-5 shadow-[0_18px_42px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:p-6">
+            <section className="rounded-xl border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass-soft)] p-5 shadow-[0_18px_42px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:p-6">
               <div className="flex items-start gap-4">
-                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1.1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+                <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
                   <MonitorSmartphone size={21} />
                 </span>
                 <div>
@@ -878,10 +890,10 @@ export function ModernProfilePage({
 
         {view === 'security' ? (
           <div className="space-y-7">
-            <section className="rounded-[1.65rem] border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass)] p-5 shadow-[0_22px_50px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:p-7">
+            <section className="rounded-xl border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass)] p-5 shadow-[0_22px_50px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:p-7">
               <div className="flex items-start gap-4">
                 <span
-                  className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-[1.2rem] border ${
+                  className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border ${
                     deviceAuth.isEnrolled
                       ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-500'
                       : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]'

@@ -188,7 +188,7 @@ export function AppWorkspaceShell({
           {children}
         </main>
 
-        {!mobileNavigationHidden ? <nav className="liquid-glass-navigation absolute inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.65rem)] z-30 grid min-h-14 grid-flow-col auto-cols-fr rounded-[1.35rem] p-1.5 md:hidden" aria-label={t('apps.shell.navigation', { app: appName })}>
+        {!mobileNavigationHidden ? <nav className="liquid-glass-navigation absolute inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.65rem)] z-30 grid min-h-14 grid-flow-col auto-cols-fr rounded-xl p-1.5 md:hidden" aria-label={t('apps.shell.navigation', { app: appName })}>
           {mobileNavigationItems.map((item) => {
             const ItemIcon = item.icon;
             const isActive = item.id === activeNavigationId;

@@ -121,7 +121,7 @@ export function SettingsAttentionPreview({
   const { t } = useI18n();
   const activeCount = Object.values(preferences.categories).filter(Boolean).length;
   return (
-    <span className="relative flex min-h-[4.4rem] w-full items-center gap-3 overflow-hidden rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 py-2.5 sm:min-h-[4.9rem] sm:rounded-[1.15rem] sm:px-3.5">
+    <span className="relative flex min-h-[4.4rem] w-full items-center gap-3 overflow-hidden rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 py-2.5 sm:min-h-[4.9rem] sm:rounded-xl sm:px-3.5">
       <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-warning)]/12 text-[color:var(--ui-warning)]">
         <BellRing size={18} />
         {preferences.enabled ? (
@@ -176,7 +176,7 @@ export function SettingsAttentionSection({
 
   return (
     <div className="space-y-4">
-      <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+      <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
         <div className="flex items-center gap-4">
           <BellRing
             size={22}
@@ -203,20 +203,20 @@ export function SettingsAttentionSection({
       {!preferences.enabled ? (
         <div
           role="status"
-          className="rounded-[1.25rem] border border-[color:var(--ui-warning)]/25 bg-[color:var(--ui-warning)]/10 px-4 py-3 text-sm leading-6 text-[color:var(--ui-text-secondary)]"
+          className="rounded-xl border border-[color:var(--ui-warning)]/25 bg-[color:var(--ui-warning)]/10 px-4 py-3 text-sm leading-6 text-[color:var(--ui-text-secondary)]"
         >
           {t('settings.attention.disabledDescription')}
         </div>
       ) : !preferences.categories.safety ? (
         <div
           role="status"
-          className="rounded-[1.25rem] border border-[color:var(--ui-danger)]/25 bg-[color:var(--ui-danger)]/10 px-4 py-3 text-sm leading-6 text-[color:var(--ui-text-secondary)]"
+          className="rounded-xl border border-[color:var(--ui-danger)]/25 bg-[color:var(--ui-danger)]/10 px-4 py-3 text-sm leading-6 text-[color:var(--ui-text-secondary)]"
         >
           {t('settings.attention.criticalHidden')}
         </div>
       ) : null}
 
-      <section className="dashboard-content-surface rounded-[1.5rem] px-5 py-2 sm:px-6">
+      <section className="dashboard-content-surface rounded-xl px-5 py-2 sm:px-6">
         <div className="pb-2 pt-4">
           <h2 className="font-semibold text-[color:var(--ui-text-primary)]">
             {t('settings.attention.whatToShow')}
@@ -236,7 +236,7 @@ export function SettingsAttentionSection({
         ))}
       </section>
 
-      <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+      <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
         <h2 className="font-semibold text-[color:var(--ui-text-primary)]">
           {t('settings.attention.when')}
         </h2>
@@ -272,7 +272,7 @@ export function SettingsAttentionSection({
       </section>
 
       {suppressedCount > 0 && onClearSuppressions ? (
-        <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+        <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
             <EyeOff
               size={20}

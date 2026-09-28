@@ -61,7 +61,7 @@ export function CameraPtzJoystick({
 
   return (
     <div className="flex w-full justify-center">
-      <div className={`dashboard-content-surface-soft grid grid-cols-3 ${compact ? 'gap-1.5 rounded-[1.35rem] p-1.5' : 'gap-2 rounded-[1.6rem] p-2'}`}>
+      <div className={`dashboard-content-surface-soft grid grid-cols-3 ${compact ? 'gap-1.5 rounded-xl p-1.5' : 'gap-2 rounded-xl p-2'}`}>
         <button type="button" className={buttonClass('up_left')} aria-label={t('camera.ptz.upLeft')} {...bindDirection('up_left')}><ArrowUpLeft size={15} /></button>
         <button type="button" className={buttonClass('up')} aria-label={t('camera.ptz.up')} {...bindDirection('up')}><ArrowUp size={16} /></button>
         <button type="button" className={buttonClass('up_right')} aria-label={t('camera.ptz.upRight')} {...bindDirection('up_right')}><ArrowUpRight size={15} /></button>

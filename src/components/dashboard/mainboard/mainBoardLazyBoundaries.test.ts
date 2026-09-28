@@ -35,8 +35,9 @@ describe('MainBoard lazy boundaries', () => {
     expect(mainBoardSource).toContain(
       'const ModernProfilePage = React.lazy(loadModernProfilePage)',
     );
+    // A page in the main area, inside the secondary workspaces' Suspense boundary.
     expect(mainBoardSource).toContain('{isProfileOpen ? (');
-    expect(mainBoardSource).toContain('<React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura profilo…" overlay />}>');
+    expect(mainBoardSource).toContain('presentation="page"');
   });
 
   it('loads the Settings management container only for nested Settings pages', () => {

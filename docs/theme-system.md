@@ -38,7 +38,33 @@ The former `--profile-sheet-*` namespace has been removed. Components, onboardin
 6. Small text must keep at least WCAG AA contrast in both appearances.
 7. Shared Glass components must support increased contrast and reduced transparency.
 
+## Compact redesign (September 2026)
+
+The dashboard now draws solid surfaces on a warm neutral canvas. Colour is kept
+for state (the `--ui-tone-*` sets on tiles and chips) and for the accent, never
+for decoration.
+
+- type: Geist, bundled under `src/assets/fonts/geist`; 22 px page titles
+  (`--ui-type-page`), 15 px names, 13 px meta;
+- radii: 8 px controls (`--ui-radius-control`), 12 px tiles and cards
+  (`--ui-radius-tile`), 20 px sheets and dialogs (`--ui-radius-sheet`);
+- spacing on an 8 px grid (`--ui-space-*`), page gutters 16 / 24 / 28 px;
+- one tile (`src/components/compact/Tile.tsx`), 68 px high and 64 px on
+  phones, where the icon well toggles and the body opens the detail;
+- details open on demand in `DetailSheet`: a bottom sheet below 768 px, a
+  drawer on the right above.
+
+The shell (`src/compact/shell`) has one navigation per width: a labelled
+sidebar from 1024 px, an icon rail from 768 px and a tab bar with "More" below.
+The older pages keep their markup; `src/compact/shell/skin.css` redraws the
+glass classes below as solid surfaces while the shell is mounted (MainBoard
+puts `cx-root` on `<html>`, so portals are covered too). New components use
+the compact primitives and tokens directly instead of the glass classes.
+
 ## Liquid Glass on the web
+
+Everything in this section describes the material outside the compact shell,
+which today means onboarding only.
 
 `liquid-glass-navigation`, `liquid-glass-panel`, `liquid-glass-sheet` and
 `liquid-glass-control` share one adaptive material. It uses a translucent

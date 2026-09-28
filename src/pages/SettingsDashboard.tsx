@@ -120,6 +120,13 @@ type SettingsDashboardProps = {
   navigationRoute?: string;
   onNavigate?: (path: string) => void;
   managedSectionContent?: React.ReactNode;
+  // The signed-in person, shown first on the hub; the profile lives in Settings.
+  profile?: {
+    name: string;
+    detail?: string;
+    avatarUrl?: string;
+    onOpen: () => void;
+  };
 };
 
 type SystemSensorKind =
@@ -459,7 +466,7 @@ function BentoCard({
   const TitleTag = onTitleClick ? 'button' : 'div';
   return (
     <section
-      className={`dashboard-content-surface flex h-full min-w-0 flex-col overflow-hidden rounded-[1.5rem] p-5 sm:p-6 ${
+      className={`dashboard-content-surface flex h-full min-w-0 flex-col overflow-hidden rounded-xl p-5 sm:p-6 ${
         danger ? 'border-rose-400/20' : ''
       } ${className}`}
     >
@@ -767,7 +774,7 @@ function SettingsDestination({
     <button
       type="button"
       onClick={onClick}
-      className="group flex min-h-[5.25rem] w-full items-center gap-3 rounded-[1.25rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] px-4 py-3 text-left shadow-[0_12px_28px_var(--ui-shadow-soft)] backdrop-blur-2xl transition-[background-color,border-color,transform] hover:border-[color:var(--ui-border-strong)] hover:bg-[color:var(--ui-surface-glass-strong)] active:scale-[0.99]"
+      className="group flex min-h-[5.25rem] w-full items-center gap-3 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] px-4 py-3 text-left shadow-[0_12px_28px_var(--ui-shadow-soft)] backdrop-blur-2xl transition-[background-color,border-color,transform] hover:border-[color:var(--ui-border-strong)] hover:bg-[color:var(--ui-surface-glass-strong)] active:scale-[0.99]"
     >
       <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
         <Icon size={18} />
@@ -780,6 +787,39 @@ function SettingsDestination({
         size={17}
         className="shrink-0 text-[color:var(--ui-text-tertiary)] transition-transform group-hover:translate-x-0.5"
       />
+    </button>
+  );
+}
+
+function SettingsProfileRow({
+  name,
+  detail,
+  avatarUrl,
+  openLabel,
+  onOpen,
+}: {
+  name: string;
+  detail?: string;
+  avatarUrl?: string;
+  openLabel: string;
+  onOpen: () => void;
+}) {
+  const initials = name.trim().slice(0, 1).toUpperCase() || '?';
+  return (
+    <button
+      type="button"
+      onClick={onOpen}
+      aria-label={openLabel}
+      className="dashboard-content-surface group mb-3 flex w-full min-w-0 items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:border-[color:var(--ui-border-strong)] sm:mb-5"
+    >
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color:var(--ui-fill-tertiary)] text-sm font-semibold text-[color:var(--ui-text-secondary)]">
+        {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block truncate text-[0.95rem] font-semibold text-[color:var(--ui-text-primary)]">{name}</span>
+        {detail ? <span className="block truncate text-xs text-[color:var(--ui-text-secondary)]">{detail}</span> : null}
+      </span>
+      <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-[color:var(--ui-text-tertiary)] transition-transform group-hover:translate-x-0.5" />
     </button>
   );
 }
@@ -807,12 +847,12 @@ function SettingsHubCard({
     <button
       type="button"
       onClick={onClick}
-      className={`dashboard-content-surface group relative flex min-h-[10.5rem] min-w-0 flex-col overflow-hidden rounded-[1.35rem] p-3.5 text-left transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5 hover:border-[color:var(--ui-border-strong)] active:translate-y-0 sm:min-h-[11rem] sm:rounded-[1.65rem] sm:p-6 ${className}`}
+      className={`dashboard-content-surface group relative flex min-h-[10.5rem] min-w-0 flex-col overflow-hidden rounded-xl p-3.5 text-left transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5 hover:border-[color:var(--ui-border-strong)] active:translate-y-0 sm:min-h-[11rem] sm:rounded-xl sm:p-6 ${className}`}
     >
       {accentClassName ? (
         <span
           aria-hidden="true"
-          className={`pointer-events-none absolute inset-0 opacity-80 transition-opacity duration-300 group-hover:opacity-100 ${accentClassName}`}
+          className={`cx-accent-wash pointer-events-none absolute inset-0 opacity-80 transition-opacity duration-300 group-hover:opacity-100 ${accentClassName}`}
         />
       ) : null}
       <span className="relative z-10 flex min-w-0 items-start gap-2 sm:gap-3">
@@ -895,6 +935,7 @@ export default function SettingsDashboard({
   navigationRoute,
   onNavigate,
   managedSectionContent,
+  profile,
 }: SettingsDashboardProps) {
   const { locale, t } = useI18n();
   const security = useDashboardSecurity();
@@ -1309,6 +1350,7 @@ export default function SettingsDashboard({
         </header>
 
         <main className="dashboard-page-content-wide mt-6 pb-10">
+          {profile ? <SettingsProfileRow {...profile} openLabel={t('navigation.profile.open')} /> : null}
           <div className="grid auto-rows-[minmax(10.5rem,auto)] grid-cols-2 gap-3 sm:auto-rows-[minmax(11rem,auto)] sm:gap-5 xl:grid-cols-6">
             <SettingsHubCard
               icon={House}
@@ -1563,7 +1605,7 @@ export default function SettingsDashboard({
             }}
           />
         ) : (
-          <section className="dashboard-content-surface rounded-[1.5rem] px-6 py-12 text-center">
+          <section className="dashboard-content-surface rounded-xl px-6 py-12 text-center">
             <Router
               size={23}
               className="mx-auto text-[color:var(--ui-text-tertiary)]"
@@ -1607,7 +1649,7 @@ export default function SettingsDashboard({
           <StatTile icon={Box} label={t('settings.dashboard.cards')} value={widgets.length} />
           <StatTile icon={LayoutDashboard} label={t('settings.dashboard.breakpoint')} value={currentLayoutId?.toUpperCase() || 'Auto'} />
         </div>
-        <section className="dashboard-content-surface mt-5 rounded-[1.5rem] p-5 sm:p-6">
+        <section className="dashboard-content-surface mt-5 rounded-xl p-5 sm:p-6">
           <h2 className="text-base font-semibold tracking-[-0.02em]">{t('settings.dashboard.customize')}</h2>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-[color:var(--ui-text-secondary)]">
             {t('settings.dashboard.customizeDescription')}
@@ -1633,7 +1675,7 @@ export default function SettingsDashboard({
         onBack={() => navigateTo('/settings')}
       >
         {!canConfigureDashboard ? (
-          <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+          <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <LockKeyhole
                 size={20}
@@ -1667,7 +1709,7 @@ export default function SettingsDashboard({
         subtitle={t('settings.security.pageSubtitle')}
         onBack={() => navigateTo('/settings')}
       >
-        <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+        <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
           <div className="flex items-start gap-4">
             <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
               <ShieldCheck size={21} />
@@ -1699,7 +1741,7 @@ export default function SettingsDashboard({
         subtitle={t('settings.advanced.pageSubtitle')}
         onBack={() => navigateTo('/settings')}
       >
-        <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+        <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
           <div className="flex items-center justify-between gap-4">
             <div>
               <h2 className="font-semibold">{t('settings.advanced.developer')}</h2>
@@ -1722,7 +1764,7 @@ export default function SettingsDashboard({
             />
           </div>
         </section>
-        <section className="dashboard-content-surface mt-4 rounded-[1.5rem] p-5 sm:p-6">
+        <section className="dashboard-content-surface mt-4 rounded-xl p-5 sm:p-6">
           <div className="flex items-start gap-4">
             <LifeBuoy
               size={21}
@@ -1768,7 +1810,7 @@ export default function SettingsDashboard({
         onBack={() => navigateTo('/settings/data')}
       >
         {!canOpenHistory ? (
-          <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+          <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <LockKeyhole size={20} className="mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)]" />
               <div>
@@ -1835,7 +1877,7 @@ export default function SettingsDashboard({
         onBack={() => navigateTo('/settings')}
       >
         {!canOpenManagedPage ? (
-          <section className="dashboard-content-surface rounded-[1.5rem] p-5 sm:p-6">
+          <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
             <div className="flex items-start gap-3">
               <LockKeyhole size={20} className="mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)]" />
               <div>
@@ -1847,7 +1889,7 @@ export default function SettingsDashboard({
             </div>
           </section>
         ) : managedSectionContent ?? (
-          <section className="dashboard-content-surface rounded-[1.5rem] p-5 text-sm text-[color:var(--ui-text-secondary)] sm:p-6">
+          <section className="dashboard-content-surface rounded-xl p-5 text-sm text-[color:var(--ui-text-secondary)] sm:p-6">
             {t('settings.managed.unavailable')}
           </section>
         )}
@@ -2018,13 +2060,13 @@ export default function SettingsDashboard({
           >
             <div className="flex flex-1 flex-col gap-3">
               <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-[1.15rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+                <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
                     <Wifi size={13} /> {t('settings.system.localIp')}
                   </p>
                   <p className="mt-1.5 truncate text-lg font-semibold tracking-[-0.02em] text-[color:var(--ui-text-primary)]">{ipLabel}</p>
                 </div>
-                <div className="rounded-[1.15rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+                <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
                   <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
                     <Clock size={13} /> {t('settings.system.uptime')}
                   </p>
@@ -2032,7 +2074,7 @@ export default function SettingsDashboard({
                   <p className="mt-0.5 truncate text-[11px] font-medium text-[color:var(--ui-text-secondary)]">{uptimeSince}</p>
                 </div>
               </div>
-              <div className="flex min-h-0 flex-1 flex-col rounded-[1.15rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+              <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
                 <div className="flex items-center justify-between">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">{t('settings.system.latency')}</p>
                   <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
@@ -2054,7 +2096,7 @@ export default function SettingsDashboard({
             className="sm:col-span-1 lg:col-span-3"
           >
             <div className="flex flex-1 flex-col gap-3">
-              <div className="rounded-[1.15rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3.5">
+              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">

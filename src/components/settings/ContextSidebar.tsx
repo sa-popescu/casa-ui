@@ -525,7 +525,7 @@ export function ContextSidebar({
       ) : null}
 
       {!activeDevice ? (
-        <div className="context-content-surface flex h-full min-h-0 items-center justify-center rounded-[2rem] p-8 text-center">
+        <div className="context-content-surface flex h-full min-h-0 items-center justify-center rounded-xl p-8 text-center">
           <div>
             <span className="mx-auto mb-4 flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
               <Lightbulb size={22} />
@@ -908,9 +908,10 @@ export function ContextSidebar({
         </div>
       ) : null}
 
-      {activeDevice ? (
-        <div className="px-[clamp(0.75rem,2.8vw,1.5rem)] pb-1">
-          <div className="context-content-surface mb-1 rounded-2xl p-[clamp(0.8rem,2.4vw,1.15rem)] shadow-lg">
+      {/* Related devices only when the card has some; an empty box is noise. */}
+      {activeDevice && microWidgets.length > 0 ? (
+        <div className="pb-1">
+          <div className="context-content-surface mb-1 rounded-xl p-4">
             <p className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">{t('context.members.related')}</p>
             <div className={`mt-3 ${CONTEXT_PANEL_LAYOUT.adaptiveGridTwo}`}>
               {microWidgets.map((microWidget) => {

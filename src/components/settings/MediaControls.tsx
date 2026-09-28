@@ -1056,7 +1056,7 @@ export function MediaControlsPanel({
         </div>
 
         <div
-          className={`relative h-14 w-full cursor-pointer overflow-hidden rounded-3xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] shadow-[inset_0_1px_0_rgb(var(--ui-accent-rgb)/0.08),inset_0_-10px_18px_var(--ui-shadow-soft)] transition-transform active:scale-[0.98] ${
+          className={`relative h-14 w-full cursor-pointer overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] shadow-[inset_0_1px_0_rgb(var(--ui-accent-rgb)/0.08),inset_0_-10px_18px_var(--ui-shadow-soft)] transition-transform active:scale-[0.98] ${
             supportsVolume ? '' : 'opacity-55'
           }`}
         >

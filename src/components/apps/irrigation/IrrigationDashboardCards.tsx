@@ -82,7 +82,7 @@ export function IrrigationHero({
   return (
     <div
       data-testid="irrigation-progressive-hero"
-      className="relative flex h-[52svh] min-h-[25rem] max-h-[28.75rem] flex-col overflow-hidden rounded-none text-white md:h-auto md:max-h-none md:min-h-[28rem] md:rounded-[2rem]"
+      className="relative flex h-[52svh] min-h-[25rem] max-h-[28.75rem] flex-col overflow-hidden rounded-none text-white md:h-auto md:max-h-none md:min-h-[28rem] md:rounded-xl"
     >
       <img
         src={IRRIGATION_HERO_IMAGE}
@@ -135,7 +135,7 @@ export function IrrigationHero({
             <HeroMetric icon={CloudRain} label={t('irrigation.metric.rain')} value={rainProbability === undefined ? NO_READING : `${rainProbability}%`} />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-[1.5rem] border border-white/18 bg-black/28 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:p-4">
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/18 bg-black/28 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:p-4">
           <div className="order-1 min-w-0 flex-1 px-1">
             <p className="truncate text-sm font-semibold">{masterTitle}</p>
             <p className="mt-0.5 truncate text-[10px] text-white/60">
@@ -198,7 +198,7 @@ export function IrrigationMobileOverview({
   const { t } = useI18n();
   return (
     <div data-testid="irrigation-mobile-overview" className="space-y-3 md:hidden">
-      <section className="rounded-[1.55rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)]">
+      <section className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)]">
         <div className="flex items-center gap-3">
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2">
@@ -258,7 +258,7 @@ export function IrrigationMobileOverview({
 
 function SheetMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="rounded-[1.2rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] px-2 py-3 text-center text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-control)] backdrop-blur-xl">
+    <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] px-2 py-3 text-center text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-control)] backdrop-blur-xl">
       <Icon className="mx-auto h-4 w-4 text-lime-600 dark:text-lime-300" strokeWidth={1.8} />
       <p className="mt-1 truncate text-[9px] text-[color:var(--ui-text-secondary)]">{label}</p>
       <p className="mt-0.5 truncate text-xs font-semibold">{value}</p>
@@ -268,7 +268,7 @@ function SheetMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: st
 
 function HeroMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="rounded-[1.2rem] border border-white/18 bg-black/24 px-2 py-2.5 text-center backdrop-blur-xl sm:px-3 sm:py-3">
+    <div className="rounded-xl border border-white/18 bg-black/24 px-2 py-2.5 text-center backdrop-blur-xl sm:px-3 sm:py-3">
       <Icon className="mx-auto h-4 w-4 text-lime-200" strokeWidth={1.8} />
       <p className="mt-1 truncate text-[9px] text-white/58 sm:text-[10px]">{label}</p>
       <p className="mt-0.5 truncate text-xs font-semibold text-white sm:text-sm">{value}</p>
@@ -286,7 +286,7 @@ export function IrrigationMoistureCard({ value, description }: MoistureCardProps
   const { t } = useI18n();
   const tone = value === null ? 'var(--ui-fill-secondary)' : value < 35 ? '#f59e0b' : value > 70 ? '#22c55e' : '#84cc16';
   return (
-    <div className="flex h-full items-center gap-4 rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
+    <div className="flex h-full items-center gap-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
       <div
         className="relative flex h-[5.25rem] w-[5.25rem] shrink-0 items-center justify-center rounded-full"
         style={{ background: `conic-gradient(${tone} ${(value ?? 0) * 3.6}deg, var(--ui-fill-secondary) 0deg)` }}
@@ -318,7 +318,7 @@ export function IrrigationZonesEmptyState({ onAddZone }: ZonesEmptyStateProps) {
   return (
     <div
       data-testid="irrigation-zones-empty"
-      className="flex min-h-[12.25rem] flex-col items-center justify-center rounded-[1.45rem] border border-dashed border-[color:var(--ui-border)] px-6 py-8 text-center"
+      className="flex min-h-[12.25rem] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--ui-border)] px-6 py-8 text-center"
     >
       <span className="liquid-glass-control flex h-12 w-12 items-center justify-center rounded-full">
         <Sprout className="h-5 w-5 text-[color:var(--ui-text-secondary)]" />
@@ -373,7 +373,7 @@ export function IrrigationZoneCard({ zone, onProgram, onDurationChange, onManual
   const progress = zone.isManualActive ? zone.progress : isActive ? Math.max(12, zone.progress) : 0;
 
   return (
-    <article className="flex min-h-[12.25rem] flex-col rounded-[1.45rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3.5 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:min-h-[13rem] sm:p-4">
+    <article className="flex min-h-[12.25rem] flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3.5 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:min-h-[13rem] sm:p-4">
       <div className="flex items-start justify-between gap-2">
         <span className="flex h-10 w-10 items-center justify-center rounded-full bg-lime-500/12 text-lime-700 dark:text-lime-300">
           <Icon className="h-[1.15rem] w-[1.15rem]" />
@@ -448,7 +448,7 @@ export function IrrigationZonesSnapshotCard({ zones, nextCycleLabel, onOpen }: Z
     <button
       type="button"
       onClick={onOpen}
-      className="flex h-full min-h-[11.5rem] w-full flex-col rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] transition-transform active:scale-[0.99] sm:p-5"
+      className="flex h-full min-h-[11.5rem] w-full flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] transition-transform active:scale-[0.99] sm:p-5"
       aria-label={t('irrigation.zones.open')}
     >
       <div className="flex items-start justify-between gap-3">
@@ -516,7 +516,7 @@ export function IrrigationScheduleSnapshotCard({ items, onOpen }: ScheduleSnapsh
     <button
       type="button"
       onClick={onOpen}
-      className="flex h-full min-h-0 w-full flex-col rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] transition-transform active:scale-[0.99] sm:p-5"
+      className="flex h-full min-h-0 w-full flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] transition-transform active:scale-[0.99] sm:p-5"
       aria-label={t('irrigation.schedule.open')}
     >
       <div className="flex items-start justify-between gap-3">
@@ -571,7 +571,7 @@ export function IrrigationConsumptionSnapshotCard({
     <button
       type="button"
       onClick={onOpen}
-      className="flex h-full min-h-[11.5rem] w-full flex-col rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] transition-transform active:scale-[0.99] sm:p-5"
+      className="flex h-full min-h-[11.5rem] w-full flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] transition-transform active:scale-[0.99] sm:p-5"
       aria-label={t('irrigation.usage.open')}
     >
       <div className="flex items-start justify-between gap-3">
@@ -623,7 +623,7 @@ export function IrrigationUsageCard({ usage, average, savingsLabel, positiveSavi
       ? null
       : Math.max(0, Math.min(999, Math.round((usage / Math.max(average, 1)) * 100)));
   return (
-    <div className="h-full rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
+    <div className="h-full rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
       <div className="flex items-start justify-between gap-3">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.usage.weekly')}</p>

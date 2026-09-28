@@ -6,6 +6,7 @@ import { useHaPanelBridgeConnection } from '../hooks/useHaPanelBridgeConnection'
 import { useI18n } from '../i18n/I18nProvider';
 import { BABY_MONITOR_STREAM_NAME } from '../services/liveCamera/babyMonitorConfig';
 import type { LiveCameraBridge } from '../services/liveCamera/liveCameraHass';
+import { buildDashboardLocation } from '../navigation/standaloneRoutes';
 
 // The baby monitor, full screen. It is opened from the navigation or straight
 // from https://<ha>/casaui/bebe, and it survives the player's last-resort page
@@ -42,7 +43,7 @@ export default function BabyMonitorPage() {
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-gradient-to-b from-black/55 to-transparent px-4 pb-8 pt-[calc(var(--app-safe-top,0px)+12px)]">
         <button
           type="button"
-          onClick={() => navigate('/home')}
+          onClick={() => navigate(buildDashboardLocation())}
           aria-label={t('babyMonitor.back')}
           className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >

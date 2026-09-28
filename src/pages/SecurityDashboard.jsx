@@ -520,7 +520,7 @@ function SecurityMainShield({
   const { t } = useI18n();
   const Icon = visual.icon;
   return (
-    <section className="dashboard-content-surface rounded-[26px] p-4 sm:rounded-[32px] sm:p-6">
+    <section className="dashboard-content-surface rounded-xl p-4 sm:rounded-xl sm:p-6">
       <div className="flex items-center justify-between gap-3">
         <div className="min-w-0">
           <h2 className="truncate text-xl font-semibold text-[color:var(--ui-text-primary)] sm:text-[1.45rem]">{t('security.shield.title')}</h2>
@@ -616,7 +616,7 @@ function SecurityNoAlarmPanel() {
   const { t } = useI18n();
   return (
     <section
-      className="dashboard-content-surface rounded-[26px] p-4 sm:rounded-[32px] sm:p-6"
+      className="dashboard-content-surface rounded-xl p-4 sm:rounded-xl sm:p-6"
       aria-labelledby="security-no-alarm-panel-title"
     >
       <div className="flex items-center gap-3">
@@ -789,7 +789,7 @@ function SecuritySensorList({ sensors, query, onQueryChange, isEditMode = false,
   const { t } = useI18n();
   const hiddenOnMobileCount = Math.max(0, sensors.length - 5);
   return (
-    <section className="dashboard-content-surface rounded-[26px] p-4 sm:rounded-[32px] sm:p-6">
+    <section className="dashboard-content-surface rounded-xl p-4 sm:rounded-xl sm:p-6">
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 items-center gap-2">
@@ -873,7 +873,7 @@ function SecurityCameraSection({
     <section
       className={cn(
         'dashboard-content-surface',
-        isDedicatedPage ? 'min-h-full rounded-none border-0 bg-transparent' : 'rounded-[26px] p-4 sm:rounded-[32px] sm:p-6',
+        isDedicatedPage ? 'min-h-full rounded-none border-0 bg-transparent' : 'rounded-xl p-4 sm:rounded-xl sm:p-6',
       )}
     >
       {isDedicatedPage ? (
@@ -947,7 +947,7 @@ function SecurityCameraSection({
             {visibleCameras.map((camera) => (
               <div
                 key={camera.entityId}
-                className="aspect-video min-w-0 overflow-hidden rounded-[1.35rem]"
+                className="aspect-video min-w-0 overflow-hidden rounded-xl"
               >
                 <CameraCardView
                   model={camera.model}
@@ -1850,7 +1850,7 @@ export function SecurityDashboard({
                 commandFeedback={commandFeedback.text}
               />
             ) : (
-              <section className="dashboard-content-surface rounded-[26px] p-4 sm:rounded-[32px] sm:p-6">
+              <section className="dashboard-content-surface rounded-xl p-4 sm:rounded-xl sm:p-6">
                 <div className="flex items-center justify-between">
                   <div>
                     <p className="text-[11px] font-light uppercase tracking-[0.28em] text-[color:var(--ui-text-tertiary)]">{t('security.settings.eyebrow')}</p>
@@ -1926,7 +1926,7 @@ export function SecurityDashboard({
             />
 
             {UI_FLAGS.showEventFeed ? (
-              <section className="dashboard-content-surface rounded-[26px] p-4 sm:rounded-[32px] sm:p-6">
+              <section className="dashboard-content-surface rounded-xl p-4 sm:rounded-xl sm:p-6">
                 <div className="flex items-start justify-between gap-3">
                   <div>
                     <p className="text-[11px] font-light uppercase tracking-[0.28em] text-[color:var(--ui-text-tertiary)]">{t('security.events.eyebrow')}</p>

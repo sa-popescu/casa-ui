@@ -208,7 +208,7 @@ export function CameraViewer({
       zIndex={310}
       closeLabel={t('camera.viewer.close')}
       panelClassName="bg-[color:var(--ui-page-bg)]"
-      bodyClassName="flex min-h-0 flex-1 overflow-hidden rounded-[1.5rem] bg-black p-0 sm:rounded-[2rem]"
+      bodyClassName="flex min-h-0 flex-1 overflow-hidden rounded-xl bg-black p-0 sm:rounded-xl"
     >
       <div ref={stageRef} className="relative flex h-full min-h-0 w-full items-center justify-center overflow-hidden bg-black">
         {activeCamera && visualUrl && !activeCamera.isOffline ? (

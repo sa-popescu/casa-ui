@@ -345,7 +345,7 @@ export function SettingsEntitiesList({
         />
       </div>
 
-      <section className="dashboard-content-surface mt-4 overflow-hidden rounded-[1.5rem]">
+      <section className="dashboard-content-surface mt-4 overflow-hidden rounded-xl">
         {visibleEntities.length > 0 ? (
           <ul aria-label={t('settings.entities.listAria')}>
             {visibleEntities.map((entry) => (

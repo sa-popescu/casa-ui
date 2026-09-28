@@ -17,6 +17,7 @@ import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import { useVisibleHomeAttention } from '../homeAttention/useVisibleHomeAttention';
 import { CompactSidebar, CompactTabBar, type CompactNavItem } from '../../compact/shell/CompactNavigation';
 import { CompactHome } from '../../compact/home/CompactHome';
+import { describeTile } from '../../compact/home/tileModel';
 import { ActivityInbox } from '../../compact/activity/ActivityInbox';
 import { BABY_MONITOR_ROUTE, buildStandaloneLocation } from '../../navigation/standaloneRoutes';
 import {
@@ -1574,7 +1575,7 @@ function resolveClimateCapabilities(entity?: MockEntityState) {
 }
 
 export function MainBoard() {
-  const { locale, setHomeAssistantLocale, t, formatDate } = useI18n();
+  const { locale, setHomeAssistantLocale, t, formatDate, formatNumber } = useI18n();
   const navigate = useNavigate();
   const routerLocation = useLocation();
   const canUseBrowserRouteNavigation = useMemo(shouldUseBrowserRouteNavigation, []);
@@ -9252,6 +9253,14 @@ export function MainBoard() {
     widgets,
   });
 
+  // Tells the compact skin (compact/shell/skin.css) that the shell is mounted.
+  // Sheets and dialogs render in portals outside the shell, so the class sits
+  // on <html>.
+  useEffect(() => {
+    document.documentElement.classList.add('cx-root');
+    return () => document.documentElement.classList.remove('cx-root');
+  }, []);
+
   const handleWidgetClick = (widget: Widget) => {
     if (isEditMode) {
       setSelectedWidgetId(widget.id);
@@ -10249,6 +10258,8 @@ export function MainBoard() {
     const currentRoute = getCurrentNavigationRoute();
     if (!isProfileNavigationTarget(currentRoute) && !isSettingsNavigationTarget(currentRoute)) {
       profileReturnRouteRef.current = currentRoute || '/home';
+    } else if (currentRoute.split(/[?#]/, 1)[0].replace(/\/+$/, '') === '/settings') {
+      profileReturnRouteRef.current = '/settings';
     }
     setProfileInitialSection(section);
     setIsProfileOpen(true);
@@ -10309,11 +10320,15 @@ export function MainBoard() {
   // One navigation per screen size: a labelled sidebar from 1024 px, an icon
   // rail from 768 px and a tab bar with "More" below that. The entries come
   // from the same route list and capabilities the old sidebar used.
-  const isHomeView = isDashboardCanvasView;
+  const isHomeView = isDashboardCanvasView && !isProfileOpen;
   const shouldShowCompactSidebar = !isImmersiveView && !isCompactViewport;
   const shouldShowCompactTabBar =
-    !isImmersiveView && isCompactViewport && !isProfileOpen && !isCatalogOpen && !isNestedDashboardPage;
+    !isImmersiveView && isCompactViewport && !isCatalogOpen && !isNestedDashboardPage;
   const activityBadgeCount = visibleHomeAttention.items.length + unreadNotificationCount;
+  // The detail repeats the tile's status line, in the same words.
+  const detailSubtitle = activeDevice && selectedWidget
+    ? describeTile(selectedWidget, haStatesForUi[selectedWidget.entityId], t, formatNumber).status
+    : undefined;
 
   const openBabyMonitor = () => {
     setIsActivityInboxOpen(false);
@@ -10371,7 +10386,7 @@ export function MainBoard() {
     id: 'settings',
     label: t('navigation.settings'),
     icon: Settings2,
-    current: isSettingsView && !isProfileOpen,
+    current: isSettingsView || isProfileOpen,
     onSelect: () => {
       setIsActivityInboxOpen(false);
       openSettingsRoute();
@@ -10381,7 +10396,7 @@ export function MainBoard() {
   const editNavItem: CompactNavItem | null = canToggleEditMode
     ? {
         id: 'edit',
-        label: isHomeView ? t('compact.nav.edit') : t('navigation.edit.toggle'),
+        label: isHomeView ? t('compact.nav.edit') : t('compact.edit.enter'),
         icon: PencilLine,
         pressed: isEditMode,
         disabled: isDashboardSaveBusy,
@@ -10478,7 +10493,33 @@ export function MainBoard() {
         className="cx-main"
       >
         <React.Suspense fallback={<SecondaryWorkspaceLoading />}>
-        {isConsumptionView ? (
+        {isProfileOpen ? (
+          <div className="h-full min-h-0 flex-1 overflow-hidden">
+            <ModernProfilePage
+              isOpen
+              presentation="page"
+              onClose={closeProfileRoute}
+              initialSection={profileInitialSection}
+              currentUserId={deviceAuthUser.id}
+              userAvatarUrl={currentUserAvatarUrl}
+              userAvatarAlt={stateWithConnectedUser.userName}
+              userEmail={profileUserEmail}
+              userRoleLabel={profileUserRoleLabel}
+              houseMembers={profileHouseMembers}
+              userOwnedDeviceCount={profileUserOwnedDeviceCount}
+              movementTimeline={profileMovementTimeline}
+              movementPoints={profileMovementPoints}
+              movementUpdatedLabel={profileMovementUpdatedLabel}
+              haStatus={haStatus}
+              appearanceMode={appearanceMode}
+              onAppearanceModeChange={setAppearanceMode}
+              background={background}
+              onBackgroundChange={setBackground}
+              navigationRoute={activeNavigationRoute}
+              onNavigate={navigateWithinDashboard}
+            />
+          </div>
+        ) : isConsumptionView ? (
           <>
             <div className="h-full min-h-0 flex-1 overflow-hidden">
               <ConsumptionDashboardPage
@@ -10622,6 +10663,12 @@ export function MainBoard() {
               onCallHaApi={callHaApi}
               navigationRoute={activeNavigationRoute}
               onNavigate={navigateWithinDashboard}
+              profile={{
+                name: stateWithConnectedUser.userName,
+                detail: profileUserEmail ?? profileUserRoleLabel,
+                avatarUrl: currentUserAvatarUrl,
+                onOpen: () => openProfileRoute('members'),
+              }}
               managedSectionContent={
                 settingsManagementSection ? (
                   <React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura impostazioni…" />}>
@@ -10726,6 +10773,7 @@ export function MainBoard() {
               isCompactViewport={isCompactViewport}
               theme={appearance}
               activeDevice={activeDevice}
+              detailSubtitle={detailSubtitle}
               onCloseContextSidebar={clearContextSelection}
               state={contextState}
               camera={contextCamera}
@@ -10915,33 +10963,6 @@ export function MainBoard() {
         }}
         feed={activityCenterProps}
       />
-
-      {isProfileOpen ? (
-        <React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura profilo…" overlay />}>
-          <ModernProfilePage
-            isOpen
-            onClose={closeProfileRoute}
-            initialSection={profileInitialSection}
-            currentUserId={deviceAuthUser.id}
-            userAvatarUrl={currentUserAvatarUrl}
-            userAvatarAlt={stateWithConnectedUser.userName}
-            userEmail={profileUserEmail}
-            userRoleLabel={profileUserRoleLabel}
-            houseMembers={profileHouseMembers}
-            userOwnedDeviceCount={profileUserOwnedDeviceCount}
-            movementTimeline={profileMovementTimeline}
-            movementPoints={profileMovementPoints}
-            movementUpdatedLabel={profileMovementUpdatedLabel}
-            haStatus={haStatus}
-            appearanceMode={appearanceMode}
-            onAppearanceModeChange={setAppearanceMode}
-            background={background}
-            onBackgroundChange={setBackground}
-            navigationRoute={activeNavigationRoute}
-            onNavigate={navigateWithinDashboard}
-          />
-        </React.Suspense>
-      ) : null}
 
       {activeMainGuide ? (
         <React.Suspense fallback={<SecondaryWorkspaceLoading label="Preparazione guida…" overlay />}>

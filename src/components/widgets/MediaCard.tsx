@@ -101,7 +101,7 @@ export function MediaCard({
   return (
     <div
       ref={cardRef}
-      className={`relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden rounded-3xl ${isSelected ? 'selection-corners' : ''} ${
+      className={`relative flex h-full w-full min-h-0 min-w-0 flex-col overflow-hidden rounded-xl ${isSelected ? 'selection-corners' : ''} ${
         isEditMode ? '' : 'cursor-pointer'
       }`}
       onClick={(event) => {
@@ -182,7 +182,7 @@ export function MediaCard({
               onClick();
             }
           }}
-          className="absolute inset-0 rounded-3xl widget-card-handle cursor-grab"
+          className="absolute inset-0 rounded-xl widget-card-handle cursor-grab"
           aria-label={t('card.open', { name: widget.title })}
         />
       ) : null}

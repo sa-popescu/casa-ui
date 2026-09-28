@@ -210,9 +210,9 @@ function SectionShell({
       initial={{ opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="dashboard-content-surface relative overflow-hidden rounded-[1.35rem] p-4 shadow-[0_12px_30px_var(--ui-shadow-soft)] sm:rounded-[2rem] sm:p-6"
+      className="dashboard-content-surface relative overflow-hidden rounded-xl p-4 shadow-[0_12px_30px_var(--ui-shadow-soft)] sm:rounded-xl sm:p-6"
     >
-      <div className={cn('pointer-events-none absolute inset-0 opacity-80', accentClassName)} aria-hidden="true" />
+      <div className={cn('cx-accent-wash pointer-events-none absolute inset-0 opacity-80', accentClassName)} aria-hidden="true" />
       <div className="relative">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
@@ -563,7 +563,7 @@ function ConsumptionSetupPanel({ onOpenConfiguration }: { onOpenConfiguration?: 
 
   return (
     <section className="mt-6 w-full max-w-[1280px]">
-      <div className="dashboard-content-surface rounded-[1.35rem] p-5 shadow-[0_12px_30px_var(--ui-shadow-soft)] sm:rounded-[2rem] sm:p-7">
+      <div className="dashboard-content-surface rounded-xl p-5 shadow-[0_12px_30px_var(--ui-shadow-soft)] sm:rounded-xl sm:p-7">
         <div className="flex items-start gap-3">
           <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
             <Plug size={20} aria-hidden="true" />
@@ -666,7 +666,7 @@ export function ConsumptionDashboardPage({
       )}
     >
       <div className="relative z-10 h-full min-h-0">
-        <div className="h-full min-h-0 overflow-y-auto px-4 py-4 pb-[calc(var(--app-safe-bottom)+6.25rem)] pt-[calc(var(--app-safe-top)+1rem)] sm:p-6 sm:pb-[calc(var(--app-safe-bottom)+1.5rem)] lg:p-10">
+        <div className="dashboard-page-scroll">
           <div className="flex min-h-full flex-col">
             <header>
               <div className="flex flex-wrap items-center gap-3">

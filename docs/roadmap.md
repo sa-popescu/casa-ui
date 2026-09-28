@@ -1073,6 +1073,32 @@ Done when:
 - no user configuration can modify or introduce application routes;
 - Calendar, Map and Lists have an approved technical specification before the implementation.
 
+### Compact redesign
+
+State: implemented on 2026-09-28 on `feat/compact-redesign`, waiting for the
+check on the real installation.
+
+Done:
+
+- palette, Geist, radii and spacing tokens, and the compact primitives (tile,
+  section header, status chip, switch, segmented control, detail sheet);
+- the shell: sidebar, rail and tab bar from the same route list, with the baby
+  monitor one tap away and one Activity inbox for attention and history;
+- Home generated from Home Assistant areas, with simple editing in place and
+  the full card settings still reachable for one card;
+- device details in the detail sheet, the profile folded into Settings, and
+  the other pages redrawn with solid surfaces through the compact skin.
+
+Still open:
+
+- delete the retired shell and builder components once the new shell has been
+  used for a while (LeftSidebar, MobileSidebarDrawer, BottomBarNav,
+  DashboardSidebarPlaceholder, GridCanvas and its builder chrome,
+  FavoritesDrawer, DynamicNotchVoice, HaCameraCard, HaMetricCard) together with
+  their tests;
+- rewrite the welcome tour, which pointed at the canvas builder;
+- move the older pages from the skin to the compact primitives one by one.
+
 ## Gate for the sellable beta
 
 The beta can be distributed commercially when all these points are satisfied:

@@ -726,7 +726,7 @@ export function ClimateControlsPanel({
     ? 'flex flex-col gap-2 px-2.5 pt-2.5 pb-2.5 sm:gap-2.5 sm:px-3 sm:pt-3 sm:pb-3'
     : `${CONTEXT_PANEL_LAYOUT.shell} gap-3 sm:gap-4`;
   const sectionClass = isCompact
-    ? 'liquid-glass-card rounded-[1.35rem] p-2.5 sm:p-3'
+    ? 'liquid-glass-card rounded-xl p-2.5 sm:p-3'
     : CONTEXT_PANEL_LAYOUT.sectionCompact;
   const dialSizeClass = isCompact
     ? 'max-w-[11.5rem] sm:max-w-[12rem] xl:max-w-[12.25rem]'
@@ -1458,7 +1458,7 @@ export function RoomClimateCard({
       </div>
 
       {hvacActions.length > 0 || fanActions.length > 0 ? (
-        <div className="mt-[clamp(0.1rem,0.55cqh,0.35rem)] shrink-0 rounded-[1.35rem] border border-white/[0.06] bg-white/[0.035] p-[clamp(0.65rem,3.2cqw,0.85rem)] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_18px_42px_rgba(0,0,0,0.14)] backdrop-blur-2xl">
+        <div className="mt-[clamp(0.1rem,0.55cqh,0.35rem)] shrink-0 rounded-xl border border-white/[0.06] bg-white/[0.035] p-[clamp(0.65rem,3.2cqw,0.85rem)] shadow-[inset_0_1px_0_rgba(255,255,255,0.07),0_18px_42px_rgba(0,0,0,0.14)] backdrop-blur-2xl">
           {renderActionRail(t('controls.climate.mode'), hvacActions, onSetMode)}
           {hvacActions.length > 0 && fanActions.length > 0 ? <div className="my-2 h-px w-full bg-white/[0.055]" /> : null}
           {renderActionRail(t('controls.climate.label.ventilation'), fanActions, onSetFanMode)}

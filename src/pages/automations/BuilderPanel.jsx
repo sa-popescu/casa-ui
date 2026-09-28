@@ -100,14 +100,14 @@ export function BuilderPanel({
   const eventSupportsPersistence =
     event?.triggerType === 'state' || event?.triggerConfig?.trigger === 'state';
   const mainActionButtonClass = cn(
-    'flex-1 rounded-[2rem] border px-8 py-4 text-base font-semibold transition-all bg-[color:var(--ui-fill-secondary)] backdrop-blur-2xl',
+    'flex-1 rounded-xl border px-8 py-4 text-base font-semibold transition-all bg-[color:var(--ui-fill-secondary)] backdrop-blur-2xl',
     'border-emerald-300/45 text-[color:var(--ui-success)] shadow-[0_0_0_1px_rgba(110,231,183,0.22),0_0_32px_rgba(16,185,129,0.32)] hover:bg-emerald-400/18',
     'disabled:cursor-not-allowed disabled:opacity-50',
   );
 
   return (
     <div className="flex flex-col gap-6">
-      <section className="relative flex min-h-[360px] flex-col items-start justify-center gap-5 overflow-hidden rounded-[2rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-8 lg:p-10 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_24px_64px_rgba(0,0,0,0.4)]">
+      <section className="relative flex min-h-[360px] flex-col items-start justify-center gap-5 overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-8 lg:p-10 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_24px_64px_rgba(0,0,0,0.4)]">
         <div className="pointer-events-none absolute -left-32 -top-44 h-80 w-80 rounded-full bg-sky-400/10 blur-3xl" />
         <div className="pointer-events-none absolute -bottom-40 -right-24 h-80 w-80 rounded-full bg-emerald-400/10 blur-3xl" />
 

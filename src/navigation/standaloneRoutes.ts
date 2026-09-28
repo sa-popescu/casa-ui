@@ -31,3 +31,12 @@ export function buildStandaloneLocation(route: string) {
   params.set(ROUTE_PARAM, route);
   return { pathname: entryPath, search: `?${params.toString()}` };
 }
+
+// Back to the dashboard from a standalone view, still at the document path so a
+// reload of the iframe keeps working.
+export function buildDashboardLocation() {
+  const params = new URLSearchParams(entrySearch);
+  params.delete(ROUTE_PARAM);
+  const search = params.toString();
+  return { pathname: entryPath, search: search ? `?${search}` : '' };
+}

@@ -60,7 +60,7 @@ function SummaryCard({ icon: Icon, eyebrow, value, detail, tone = 'lime', loadin
   const { t } = useI18n();
   const iconClass = tone === 'lime' ? 'text-lime-500' : tone === 'cyan' ? 'text-cyan-500' : 'text-[color:var(--ui-text-secondary)]';
   return (
-    <article className="rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5">
+    <article className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5">
       <div className="flex items-center gap-2.5">
         <Icon className={`h-4 w-4 ${iconClass}`} />
         <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{eyebrow}</p>
@@ -84,7 +84,7 @@ function EmptyConsumption({ status, onOpenSettings }: Pick<IrrigationConsumption
   const { t } = useI18n();
   if (status === 'loading') {
     return (
-      <div className="flex min-h-[17rem] items-end gap-2 rounded-[1.4rem] bg-[color:var(--ui-fill-tertiary)] px-5 pb-5 pt-12" aria-label={t('irrigation.consumption.loadingChart')}>
+      <div className="flex min-h-[17rem] items-end gap-2 rounded-xl bg-[color:var(--ui-fill-tertiary)] px-5 pb-5 pt-12" aria-label={t('irrigation.consumption.loadingChart')}>
         {[38, 64, 48, 82, 56, 72, 44, 68].map((height, index) => (
           <span key={`${height}-${index}`} className="min-w-0 flex-1 animate-pulse rounded-t-xl bg-[color:var(--ui-fill-secondary)]" style={{ height: `${height}%`, animationDelay: `${index * 55}ms` }} />
         ))}
@@ -104,7 +104,7 @@ function EmptyConsumption({ status, onOpenSettings }: Pick<IrrigationConsumption
       ? t('irrigation.consumption.emptyDescription')
       : t('irrigation.consumption.retryDescription');
   return (
-    <div className="flex min-h-[17rem] flex-col items-center justify-center rounded-[1.4rem] border border-dashed border-[color:var(--ui-border)] px-6 text-center">
+    <div className="flex min-h-[17rem] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--ui-border)] px-6 text-center">
       <span className="liquid-glass-control flex h-12 w-12 items-center justify-center rounded-full">
         <Droplets className="h-5 w-5 text-[color:var(--ui-text-secondary)]" />
       </span>
@@ -177,7 +177,7 @@ export default function IrrigationConsumptionPage({
       </section>
 
       <section className="mt-3 grid grid-cols-1 gap-3 xl:grid-cols-12">
-        <article className="rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5 xl:col-span-8">
+        <article className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5 xl:col-span-8">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.trend')}</p>
@@ -204,7 +204,7 @@ export default function IrrigationConsumptionPage({
           )}
         </article>
 
-        <article className="rounded-[1.65rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5 xl:col-span-4">
+        <article className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5 xl:col-span-4">
           <div className="flex items-start justify-between gap-3">
             <div>
               <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.byZone')}</p>
@@ -223,7 +223,7 @@ export default function IrrigationConsumptionPage({
                 <p className="mt-1 text-[9px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.plannedWeek', { minutes: zone.plannedMinutes })}</p>
               </div>
             )) : (
-              <button type="button" onClick={onManageZones} disabled={!onManageZones} className="flex min-h-36 w-full flex-col items-center justify-center rounded-[1.25rem] border border-dashed border-[color:var(--ui-border)] px-4 text-center disabled:cursor-default">
+              <button type="button" onClick={onManageZones} disabled={!onManageZones} className="flex min-h-36 w-full flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--ui-border)] px-4 text-center disabled:cursor-default">
                 <Sprout className="h-5 w-5 text-[color:var(--ui-text-secondary)]" />
                 <span className="mt-2 text-sm font-semibold">{t('irrigation.consumption.configureZones')}</span>
                 <span className="mt-1 text-[10px] text-[color:var(--ui-text-secondary)]">{t('irrigation.consumption.breakdownHere')}</span>
@@ -238,7 +238,7 @@ export default function IrrigationConsumptionPage({
         <SummaryCard icon={CalendarClock} eyebrow={t('irrigation.consumption.planned')} value={`${plannedMinutes} min`} detail={t('irrigation.consumption.everyWeek')} tone="neutral" />
         <SummaryCard icon={Sprout} eyebrow={t('irrigation.consumption.connectedZones')} value={`${configuredZones}`} detail={t('irrigation.consumption.haCommand')} tone="lime" />
         <SummaryCard icon={CircleGauge} eyebrow={t('irrigation.consumption.coverage')} value={status === 'available' ? t('irrigation.consumption.active') : t('irrigation.consumption.incomplete')} detail={status === 'available' ? t('irrigation.consumption.historyReady') : t('irrigation.consumption.openSettings')} tone="cyan" />
-        <button type="button" onClick={onOpenSettings} disabled={!onOpenSettings} className="group rounded-[1.5rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left shadow-[var(--ui-shadow-card)] disabled:cursor-default sm:p-5">
+        <button type="button" onClick={onOpenSettings} disabled={!onOpenSettings} className="group rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left shadow-[var(--ui-shadow-card)] disabled:cursor-default sm:p-5">
           <Settings2 className="h-4 w-4 text-[color:var(--ui-text-secondary)]" />
           <p className="mt-4 text-sm font-semibold">{t('irrigation.consumption.sources')}</p>
           <p className="mt-1 text-xs text-[color:var(--ui-text-secondary)]">{onOpenSettings ? t('irrigation.consumption.configureSources') : t('irrigation.consumption.adminOnly')}</p>

@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { Home, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { DetailSheet } from '../../components/compact';
 import './shell.css';
+import './skin.css';
 
 // One destination or action in the navigation. The shell builds these from
 // the app's routes; the components only draw them.

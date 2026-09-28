@@ -1,6 +1,6 @@
 # Feature status
 
-Updated: 2026-09-10
+Updated: 2026-09-28
 
 This page distinguishes usable beta functionality from previews and planned work. **Operational** means that the primary path is implemented and covered by project tests; it does not guarantee compatibility with every Home Assistant hardware integration.
 
@@ -8,12 +8,13 @@ This page distinguishes usable beta functionality from previews and planned work
 
 | Page        | Status           | Available experience                                                                                                                         |
 | ----------- | ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
-| Home        | Beta operational | Built from Home Assistant areas on first open; cards, contextual panels, builder, stacks, versions, and shared layout                        |
+| Home        | Beta operational | Generated from Home Assistant areas: status chips, pinned, on now, one tile grid per room; simple editing (order, pin, wide, hide, redo from HA), versions, and shared layout |
 | Rooms       | Beta operational | Floor/room browsing and controls for entities authorized by HA; unavailable entities are hidden                                              |
 | Security    | Beta operational | Alarm hub, cameras, selectable sensors, and shared authorization                                                                             |
 | Consumption | Beta operational | Views based on data actually available in HA                                                                                                 |
-| Profile     | Beta operational | Personal preferences and device theme                                                                                                        |
+| Profile     | Beta operational | Part of Settings: personal preferences and device theme                                                                                      |
 | Settings    | Beta operational | Home, entities, people, system, backups, versions, and attention preferences                                                                 |
+| Baby monitor | Beta operational | Full-screen live view of the go2rtc stream `bebe`, one tap from every navigation and from its own Home Assistant sidebar entry           |
 | Irrigation  | Partial          | Opens directly at /appgallery, the launcher is retired; zones need a valve or switch entity, and the master control only stops running zones |
 | Automations | Coming later     | The old workspace remains disabled until its workflow is ready for beta use                                                                  |
 

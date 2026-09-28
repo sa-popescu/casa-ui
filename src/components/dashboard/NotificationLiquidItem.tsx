@@ -140,7 +140,7 @@ export function NotificationLiquidItem({
     <li
       className={`group relative transition-opacity ${isRead ? 'opacity-70' : 'opacity-100'}`}
     >
-      <div className="relative overflow-hidden rounded-[1.35rem] border border-[color:var(--ui-border)] bg-[linear-gradient(180deg,var(--ui-surface-glass-strong),var(--ui-surface-glass-soft))] shadow-[0_10px_26px_var(--ui-shadow-soft),inset_0_1px_0_var(--ui-border)] backdrop-blur-2xl transition-[transform,border-color] duration-200 group-hover:border-[color:var(--ui-border-strong)]">
+      <div className="relative overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[linear-gradient(180deg,var(--ui-surface-glass-strong),var(--ui-surface-glass-soft))] shadow-[0_10px_26px_var(--ui-shadow-soft),inset_0_1px_0_var(--ui-border)] backdrop-blur-2xl transition-[transform,border-color] duration-200 group-hover:border-[color:var(--ui-border-strong)]">
         <button
           type="button"
           onClick={() => onRead?.(notificationId)}

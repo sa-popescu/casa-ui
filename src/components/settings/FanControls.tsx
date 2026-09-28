@@ -104,7 +104,7 @@ export function FanControls({
             type="button"
             onClick={onToggle}
             disabled={!canToggle}
-            className={`group flex min-h-[5rem] w-full items-center justify-between gap-4 rounded-[1.55rem] border px-4 text-left transition-all active:scale-[0.985] disabled:cursor-not-allowed ${
+            className={`group flex min-h-[5rem] w-full items-center justify-between gap-4 rounded-xl border px-4 text-left transition-all active:scale-[0.985] disabled:cursor-not-allowed ${
               model.isOn
                 ? 'liquid-glass-selection border-[color:rgb(var(--ui-accent-rgb)/0.34)] shadow-[0_14px_35px_var(--ui-shadow-soft)]'
                 : 'dashboard-content-surface-soft border-[color:var(--ui-border)]'
@@ -248,7 +248,7 @@ export function FanControls({
             onClick={() => onToggleOscillation?.(!(model.oscillating ?? false))}
             disabled={!canOscillate}
             aria-pressed={model.oscillating ?? false}
-            className={`flex w-full items-center justify-between gap-3 rounded-[1.55rem] border px-4 py-4 text-left transition-all active:scale-[0.985] disabled:cursor-not-allowed ${
+            className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-4 text-left transition-all active:scale-[0.985] disabled:cursor-not-allowed ${
               model.oscillating
                 ? 'liquid-glass-selection border-[color:rgb(var(--ui-accent-rgb)/0.34)]'
                 : 'dashboard-content-surface-soft border-[color:var(--ui-border)]'

@@ -172,7 +172,7 @@ export function SecurityAuthModal({
           <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_18%,rgb(var(--ui-glass-highlight-rgb)/0.10),transparent_30%),radial-gradient(circle_at_52%_100%,rgb(var(--ui-accent-rgb)/0.08),transparent_38%)]" />
 
           <motion.div
-            className="liquid-glass-panel relative z-10 isolate w-full max-w-[24rem] transform-gpu overflow-hidden rounded-[2.2rem] p-5 sm:p-6"
+            className="liquid-glass-panel relative z-10 isolate w-full max-w-[24rem] transform-gpu overflow-hidden rounded-[1.25rem] p-5 sm:p-6"
             initial={{ y: -8, opacity: 0, scale: 0.985 }}
             animate={{ y: 0, opacity: 1, scale: 1 }}
             exit={{ y: 8, opacity: 0, scale: 0.985 }}
@@ -234,7 +234,7 @@ export function SecurityAuthModal({
                   <p className="mt-2 text-sm font-semibold text-white/86">{resolvedDeviceAuthLabel}</p>
                   <p className="mt-1 max-w-[18rem] text-xs leading-snug text-white/45">{deviceSubtitle}</p>
                   {devicePhase === 'failed' && !pendingStateRequiresCode ? (
-                    <div className="mt-5 rounded-[1.25rem] border border-amber-200/20 bg-amber-950/52 px-4 py-3 text-sm text-amber-50/82">
+                    <div className="mt-5 rounded-xl border border-amber-200/20 bg-amber-950/52 px-4 py-3 text-sm text-amber-50/82">
                       {t('auth.deviceUnavailable')}
                     </div>
                   ) : null}
@@ -248,7 +248,7 @@ export function SecurityAuthModal({
                   transition={panelTransition}
                   className="mt-5"
                 >
-                  <div className="rounded-[1.7rem] border border-white/[0.14] bg-slate-950/68 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_42px_rgba(0,0,0,0.24)] backdrop-blur-2xl">
+                  <div className="rounded-xl border border-white/[0.14] bg-slate-950/68 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.12),0_16px_42px_rgba(0,0,0,0.24)] backdrop-blur-2xl">
                     <div className="flex items-center justify-between gap-3 px-1">
                       <div className="flex min-w-0 items-center gap-2">
                         <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full border border-white/[0.13] bg-white/[0.10]">
@@ -273,7 +273,7 @@ export function SecurityAuthModal({
                       value={authPinInput}
                       onChange={(event) => onPinInputChange(event.target.value)}
                       className={cn(
-                        'mt-4 w-full rounded-[1.2rem] border border-white/[0.14] bg-black/32 px-4 py-3 text-center text-lg font-semibold tracking-[0.26em] text-white outline-none placeholder:tracking-normal placeholder:text-sm placeholder:font-medium placeholder:text-white/38 focus:border-white/34',
+                        'mt-4 w-full rounded-xl border border-white/[0.14] bg-black/32 px-4 py-3 text-center text-lg font-semibold tracking-[0.26em] text-white outline-none placeholder:tracking-normal placeholder:text-sm placeholder:font-medium placeholder:text-white/38 focus:border-white/34',
                         isAlarmCodeNumeric ? 'sr-only' : '',
                       )}
                       placeholder={isAlarmCodeNumeric ? t('auth.enterPin') : t('auth.enterCode')}
@@ -283,7 +283,7 @@ export function SecurityAuthModal({
 
                     {isAlarmCodeNumeric ? (
                       <>
-                        <div className="mt-4 flex h-11 items-center justify-center gap-2 rounded-[1.15rem] border border-white/[0.12] bg-black/30">
+                        <div className="mt-4 flex h-11 items-center justify-center gap-2 rounded-xl border border-white/[0.12] bg-black/30">
                           {pinSlots.map((_, index) => (
                             <span
                               key={index}
@@ -353,7 +353,7 @@ export function SecurityAuthModal({
                   animate={{ opacity: 1, y: 0 }}
                   exit={{ opacity: 0, y: -8 }}
                   transition={panelTransition}
-                  className="mt-5 rounded-[1.35rem] border border-amber-200/20 bg-amber-950/52 px-4 py-3 text-sm text-amber-50/84"
+                  className="mt-5 rounded-xl border border-amber-200/20 bg-amber-950/52 px-4 py-3 text-sm text-amber-50/84"
                 >
                   {t('auth.unavailable')}
                 </motion.div>

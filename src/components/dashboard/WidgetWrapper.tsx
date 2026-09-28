@@ -161,7 +161,7 @@ function WidgetWrapperComponent({
         className={clsx(
           'relative h-full w-full min-h-0 min-w-0 overflow-hidden',
           chrome === 'apple'
-            ? 'liquid-glass-card rounded-3xl'
+            ? 'liquid-glass-card rounded-xl'
             : 'bg-transparent',
         )}
       >

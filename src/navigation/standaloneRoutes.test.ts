@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   BABY_MONITOR_ROUTE,
+  buildDashboardLocation,
   buildStandaloneLocation,
   isStandaloneRoute,
   readStandaloneRoute,
@@ -25,5 +26,11 @@ describe('standalone routes', () => {
     // The test document is where the app was loaded from, as in production.
     expect(location.pathname).toBe(window.location.pathname);
     expect(readStandaloneRoute(location.search)).toBe(BABY_MONITOR_ROUTE);
+  });
+
+  it('goes back to the dashboard at the same document path, without the view', () => {
+    const location = buildDashboardLocation();
+    expect(location.pathname).toBe(window.location.pathname);
+    expect(readStandaloneRoute(location.search)).toBeNull();
   });
 });

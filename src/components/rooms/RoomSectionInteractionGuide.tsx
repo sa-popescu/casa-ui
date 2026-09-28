@@ -17,7 +17,7 @@ export function RoomSectionInteractionGuide({ onDismiss }: RoomSectionInteractio
   return (
     <section
       aria-label={rt('guideAria')}
-      className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-[1.5rem] border border-white/[0.09] bg-white/[0.055] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_42px_rgba(0,0,0,0.14)] backdrop-blur-2xl sm:p-4"
+      className="relative mx-auto w-full max-w-3xl overflow-hidden rounded-xl border border-white/[0.09] bg-white/[0.055] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_42px_rgba(0,0,0,0.14)] backdrop-blur-2xl sm:p-4"
     >
       <button
         type="button"

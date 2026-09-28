@@ -54,7 +54,7 @@ export function DashboardSidePanel({
         className,
       )}
       panelClassName={clsx(
-        'liquid-glass-panel !max-w-none !rounded-b-none !rounded-t-[2rem] !border-x !border-b-0 !border-t !p-0 md:!h-auto md:!max-h-none md:!w-[min(28rem,calc(100vw-7rem))] md:!rounded-[2rem] md:!border md:shadow-[0_32px_90px_var(--ui-glass-shadow)]',
+        'liquid-glass-panel !max-w-none !rounded-b-none !rounded-t-[2rem] !border-x !border-b-0 !border-t !p-0 md:!h-auto md:!max-h-none md:!w-[min(28rem,calc(100vw-7rem))] md:!rounded-[1.25rem] md:!border md:shadow-[0_32px_90px_var(--ui-glass-shadow)]',
         panelClassName,
       )}
       headerClassName="sr-only"

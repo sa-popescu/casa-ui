@@ -1,5 +1,10 @@
 const { test, expect } = require('@playwright/test');
 
+// The freeform canvas builder these tests drive was retired by the compact
+// redesign: Home is generated from Home Assistant areas and edited in place.
+// Kept and skipped until the builder code itself is deleted.
+test.skip(true, 'Retired with the freeform builder (compact redesign)');
+
 function installCompletedDemo(page) {
   return page.addInitScript(() => {
     localStorage.clear();

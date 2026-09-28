@@ -52,7 +52,7 @@ export function MembersCard({
   const canOpenMembersPanel = !isEditMode && typeof onOpenMembersPanel === 'function';
   const cardDensity = resolveCardDensityByBreakpoint(gridBreakpoint);
   const isTinyCard = cardDensity === 'tiny' || cardDensity === 'compact';
-  const cardRadiusClass = isTinyCard ? 'rounded-[1.45rem]' : 'rounded-[1.6rem]';
+  const cardRadiusClass = isTinyCard ? 'rounded-xl' : 'rounded-xl';
   const sortedMembers = [...houseMembers].sort((first, second) => {
     if (first.isCurrent === true && second.isCurrent !== true) {
       return -1;

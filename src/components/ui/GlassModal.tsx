@@ -182,7 +182,7 @@ export function GlassModal({
     className,
   );
   const responsivePanelClass = isResponsive
-    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:rounded-[2rem] md:border md:p-6'
+    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:rounded-[1.25rem] md:border md:p-6'
     : '';
   const fullscreenPanelClass = isFullscreen
     ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)]'
@@ -218,7 +218,7 @@ export function GlassModal({
               isResponsive && RESPONSIVE_SIZE_CLASS[size],
               responsivePanelClass,
               fullscreenPanelClass,
-              variant === 'dialog' && 'max-h-[calc(100dvh-2rem)] rounded-[2rem] p-5 sm:max-h-[calc(100dvh-3rem)] sm:p-6',
+              variant === 'dialog' && 'max-h-[calc(100dvh-2rem)] rounded-[1.25rem] p-5 sm:max-h-[calc(100dvh-3rem)] sm:p-6',
               panelClassName,
             )}
             initial={{ opacity: 0, y: 18, scale: 0.98 }}

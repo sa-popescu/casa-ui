@@ -195,7 +195,7 @@ export function ConsumptionEditorSidebar({
       className={
         isSheet
           ? 'flex h-full min-h-0 w-full flex-col p-3 pt-1 sm:p-4'
-          : 'liquid-glass-panel h-full min-h-0 w-[clamp(17rem,28vw,25rem)] shrink-0 rounded-[2rem] p-5'
+          : 'liquid-glass-panel h-full min-h-0 w-[clamp(17rem,28vw,25rem)] shrink-0 rounded-xl p-5'
       }
     >
       <div className="flex items-start justify-between gap-3">
