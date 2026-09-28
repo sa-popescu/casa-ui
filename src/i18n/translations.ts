@@ -7,6 +7,7 @@ import { mediaTranslations } from './mediaTranslations';
 import { settingsTranslations } from './settingsTranslations';
 import { homeTranslations } from './homeTranslations';
 import { activityTranslations } from './activityTranslations';
+import { babyMonitorTranslations } from './babyMonitorTranslations';
 
 export const italianTranslations = {
   'language.name.it': 'Italiano',
@@ -315,6 +316,7 @@ export const italianTranslations = {
   ...dashboardSurfaceTranslations.it,
   ...platformTranslations.it,
   ...activityTranslations.it,
+  ...babyMonitorTranslations.it,
 } as const;
 
 export type TranslationKey = keyof typeof italianTranslations;
@@ -554,6 +556,7 @@ export const englishTranslations: Record<TranslationKey, string> = {
   ...dashboardSurfaceTranslations.en,
   ...platformTranslations.en,
   ...activityTranslations.en,
+  ...babyMonitorTranslations.en,
 };
 
 export const frenchTranslations: Record<TranslationKey, string> = {
@@ -704,9 +707,9 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   'notifications.markAllRead': 'Tout marquer comme lu',
   'notifications.clearAll': 'Effacer toutes les notifications',
   'notifications.status.updated': 'Tout est à jour',
-  'notifications.status.summary': '{unread} non {readLabel}{alerts}',
-  'notifications.status.read.one': 'lue',
-  'notifications.status.read.many': 'lues',
+  'notifications.status.summary': '{unread} {readLabel}{alerts}',
+  'notifications.status.read.one': 'non lue',
+  'notifications.status.read.many': 'non lues',
   'notifications.status.alert.one': 'alerte',
   'notifications.status.alert.many': 'alertes',
   'notifications.empty.none': 'Aucune notification',
@@ -791,6 +794,7 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   ...dashboardSurfaceTranslations.fr,
   ...platformTranslations.fr,
   ...activityTranslations.fr,
+  ...babyMonitorTranslations.fr,
 };
 
 export const romanianTranslations: Record<TranslationKey, string> = {
@@ -1100,6 +1104,7 @@ export const romanianTranslations: Record<TranslationKey, string> = {
   ...dashboardSurfaceTranslations.ro,
   ...platformTranslations.ro,
   ...activityTranslations.ro,
+  ...babyMonitorTranslations.ro,
 };
 
 export const TRANSLATIONS = {

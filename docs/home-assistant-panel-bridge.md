@@ -7,16 +7,18 @@ The `name` value in `configuration.yaml` must be exactly `ha-dashboard-builder-p
 ## Updated panel JS
 
 ```js
-const PANEL_BRIDGE_PROTOCOL_VERSION = 3;
+const PANEL_BRIDGE_PROTOCOL_VERSION = 4;
 const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "shared_configuration",
   "app_configurations",
   "revision_history",
   "dashboard_reset_marker",
   "automation_config",
+  "webrtc_signing",
+  "panel_route",
 ]);
 const ALLOWED_WS_TYPES = new Set([
-  "auth/current_user", "auth/list", "config/auth/list", "get_services",
+  "auth/current_user", "auth/list", "auth/sign_path", "config/auth/list", "get_services",
   "weather/get_forecasts", "call_service", "history/history_during_period",
   "logbook/get_events", "frontend/get_system_data", "frontend/set_system_data",
   "frontend/get_user_data", "frontend/set_user_data",
@@ -47,6 +49,11 @@ const APP_CONFIGURATIONS_KEY = "casaui.app-configurations.v1";
 const FRONTEND_CORE_USER_DATA_KEY = "core";
 const PANEL_URL_PATH = /^[a-z0-9_-]{1,64}$/i;
 const CORE_FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
+// The only path the dashboard may have signed: the signaling socket of the
+// WebRTC Camera integration, which the live camera player connects to.
+const WEBRTC_SIGNALING_PATH = "/api/webrtc/ws";
+// A deep link below the panel, e.g. /casaui/bebe. One lower-case segment.
+const PANEL_ROUTE_PATH = /^\/[a-z0-9-]{1,32}$/;
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
 const isValidService = (domain, service, data) =>
   typeof domain === "string" && HA_NAME.test(domain) &&
@@ -133,6 +140,12 @@ const isValidWsMessage = (message) => {
   if (message.type === "frontend/set_user_data") {
     return message.key === FRONTEND_CORE_USER_DATA_KEY && isValidCoreUserData(message.value);
   }
+  if (message.type === "auth/sign_path") {
+    // Exactly { type, path } with the signaling path: no other path can be
+    // signed and no custom expiry can be requested.
+    return message.path === WEBRTC_SIGNALING_PATH &&
+      Object.keys(message).every((key) => key === "type" || key === "path");
+  }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});
 };
@@ -173,6 +186,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
     super();
     this._hass = null;
     this._panel = null;
+    this._route = null;
     this._iframe = null;
     this._lastStates = {};
     this._areas = null;
@@ -187,6 +201,13 @@ class HaDashboardBuilderPanel extends HTMLElement {
   set panel(panel) {
     this._panel = panel;
     this._render();
+  }
+
+  // Home Assistant sets this for every URL below the panel, so /casaui/bebe
+  // arrives here as { prefix: "/casaui", path: "/bebe" }.
+  set route(route) {
+    this._route = route;
+    this._postRoute();
   }
 
   connectedCallback() {
@@ -213,7 +234,16 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this.replaceChildren(this._iframe);
     this._iframe.addEventListener("load", () => {
       this._postContext();
+      this._postRoute();
       void this._postSnapshot();
+    });
+  }
+
+  _postRoute() {
+    const path = this._route?.path;
+    this._postToIframe({
+      type: "ha-panel-route",
+      path: typeof path === "string" && PANEL_ROUTE_PATH.test(path) ? path : "",
     });
   }
 
@@ -322,6 +352,11 @@ class HaDashboardBuilderPanel extends HTMLElement {
       return;
     }
 
+    if (payload.type === "ha-panel-request-route") {
+      this._postRoute();
+      return;
+    }
+
     if (payload.type === "ha-panel-call-service") {
       const requestId = typeof payload.requestId === "string" ? payload.requestId : "";
       try {
@@ -420,12 +455,14 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
   - `ha-panel-call-service-result`
   - `ha-panel-call-api-result`
   - `ha-panel-call-rest-result`
+  - `ha-panel-route`
 - Iframe -> parent:
   - `ha-panel-ready`
   - `ha-panel-request-sync`
   - `ha-panel-call-service`
   - `ha-panel-call-api`
   - `ha-panel-call-rest`
+  - `ha-panel-request-route`
 
 The bridge accepts messages only from the `contentWindow` of the iframe and from the same origin, and validates request ID, domain, service, payload and an allowlist of the WebSocket types actually used.
 
@@ -440,6 +477,18 @@ The bridge accepts messages only from the `contentWindow` of the iframe and from
 Home Assistant remains the authority on who may write: every method of that view is `@require_admin`. The dashboard refuses the same requests on its own side before sending them, so a non-administrator is stopped twice.
 
 Because this channel is new, the parent advertises `automation_config` in `capabilities` and raises `bridgeProtocolVersion` to 3. A dashboard talking to an older panel file sees the capability missing and says so, instead of timing out on every save. Identity and roles are not accepted from the parent payload: the dashboard requests them with `auth/current_user`, leaving Home Assistant the final authority. Timeouts and request/response correlation remain mandatory even if the browser and the parent are controlled by the same user.
+
+## Signing the WebRTC camera socket
+
+The live camera view plays the baby monitor through the same player as the Lovelace page: the WebRTC Camera integration's `webrtc-camera` element, wrapped by `/local/bebe-live-card.js`. That player opens `/api/webrtc/ws`, which only accepts a signed URL, and it gets one with `auth/sign_path`.
+
+`auth/sign_path` is therefore on the websocket allow-list with one rule: the message must be exactly `{ type: "auth/sign_path", path: "/api/webrtc/ws" }`. Any other path, and any extra key such as a custom `expires`, is refused, so the dashboard cannot obtain a signed link to anything else in Home Assistant. The signature Home Assistant returns is short-lived and bound to the current user, as it is for every Lovelace camera card.
+
+The parent advertises `webrtc_signing` and raises `bridgeProtocolVersion` to 4. With an older panel file the camera view says the bridge needs updating instead of waiting on a socket that will never be signed.
+
+## Deep links
+
+Home Assistant hands a custom panel its `route`, so `/casaui/bebe` reaches the parent as the path `/bebe`. The parent forwards it in `ha-panel-route`, on load and whenever the route changes, and answers `ha-panel-request-route` with the current one. It only forwards a single lower-case segment (`^/[a-z0-9-]{1,32}$`); anything else is sent as an empty path. The dashboard then opens the route only if it is one it knows, and only once per new path, so returning from the camera view is not undone by a repeated message. The capability is advertised as `panel_route`.
 
 ## Heartbeat and bridge loss
 

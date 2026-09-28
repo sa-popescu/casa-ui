@@ -449,7 +449,7 @@ function dropMembersCoveredByGroups(
  * television reaches Home Assistant through several integrations at once (the
  * installation this was built for registers the same Sony through Bravia TV,
  * Android TV, Google Cast and two Music Assistant players), and each brings its
- * own device, so "one card per device" alone gives one screen five cards.
+ * own device, so the one-card-for-each-device rule alone gives one screen five cards.
  * Integrations not listed rank after these; Music Assistant ranks last, because
  * its players are often virtual stand-ins for devices that have their own.
  */

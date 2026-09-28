@@ -100,7 +100,14 @@ const PANEL_BRIDGE_CAPABILITIES = new Set([
   'revision_history',
   'dashboard_reset_marker',
   'automation_config',
+  'webrtc_signing',
+  'panel_route',
 ]);
+
+// The single path the dashboard may ask Home Assistant to sign: the signaling
+// socket of the WebRTC Camera integration. Mirrors WEBRTC_SIGNALING_PATH in
+// docs/home-assistant-panel-bridge.md.
+export const HA_PANEL_WEBRTC_SIGNALING_PATH = '/api/webrtc/ws';
 
 export function parsePanelBridgeCapabilities(value: unknown) {
   if (!Array.isArray(value)) return [];
@@ -127,6 +134,8 @@ export function parsePanelLocale(value: unknown): string | null {
 export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'auth/current_user',
   'auth/list',
+  // Only for HA_PANEL_WEBRTC_SIGNALING_PATH, see validatePanelApiMessage.
+  'auth/sign_path',
   'config/auth/list',
   'get_services',
   'weather/get_forecasts',
@@ -274,6 +283,13 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   }
   if (message.type === 'frontend/get_user_data') {
     return message.key === HA_FRONTEND_CORE_USER_DATA_KEY;
+  }
+  if (message.type === 'auth/sign_path') {
+    // Exactly { type, path }: no other path, and no custom expiry.
+    return (
+      message.path === HA_PANEL_WEBRTC_SIGNALING_PATH &&
+      Object.keys(message).every((key) => key === 'type' || key === 'path')
+    );
   }
   if (message.type === 'frontend/set_user_data') {
     // Only the `core` object, only in a shape that keeps `default_panel` to a
@@ -793,6 +809,7 @@ export function useHaPanelBridgeConnection() {
     supportsSharedConfiguration: bridgeCapabilities.includes('shared_configuration'),
     supportsAppConfigurations: bridgeCapabilities.includes('app_configurations'),
     supportsAutomationConfig: bridgeCapabilities.includes('automation_config'),
+    supportsWebrtcSigning: bridgeCapabilities.includes('webrtc_signing'),
     hassUrl: hassUrlRef.current,
     status,
     error,

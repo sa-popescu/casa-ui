@@ -38,7 +38,7 @@ describe('panel bridge REST channel', () => {
   });
 
   it('advertises the channel so an older panel file can be told apart', () => {
-    expect(bridge.PANEL_BRIDGE_PROTOCOL_VERSION).toBe(3);
+    expect(bridge.PANEL_BRIDGE_PROTOCOL_VERSION).toBeGreaterThanOrEqual(3);
     expect(bridge.PANEL_BRIDGE_CAPABILITIES).toContain('automation_config');
   });
 

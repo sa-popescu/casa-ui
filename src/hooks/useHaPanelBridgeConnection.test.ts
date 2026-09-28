@@ -167,6 +167,28 @@ describe('Home Assistant panel bridge schema', () => {
     expect(parsePanelBridgeCapabilities(null)).toEqual([]);
   });
 
+  it('lets the live camera have its signaling socket signed and nothing else', () => {
+    expect(validatePanelApiMessage({ type: 'auth/sign_path', path: '/api/webrtc/ws' })).toBe(true);
+    for (const path of [
+      '/api/webrtc/ws/',
+      '/api/webrtc/ws?url=bebe',
+      '/api/webrtc',
+      '/api/camera_proxy_stream/camera.tapo_entrance_hd_stream',
+      '/api/hassio/app/entrypoint.js',
+      '/auth/token',
+      '',
+      undefined,
+    ]) {
+      expect(validatePanelApiMessage({ type: 'auth/sign_path', path })).toBe(false);
+    }
+    // A longer-lived signature cannot be requested through the bridge.
+    expect(validatePanelApiMessage({ type: 'auth/sign_path', path: '/api/webrtc/ws', expires: 86400 })).toBe(false);
+  });
+
+  it('recognises the camera and deep-link capabilities of a newer panel bridge', () => {
+    expect(parsePanelBridgeCapabilities(['webrtc_signing', 'panel_route'])).toEqual(['webrtc_signing', 'panel_route']);
+  });
+
   it('reads the Home Assistant locale from both current and legacy payload shapes', () => {
     expect(parsePanelLocale('en-GB')).toBe('en-GB');
     expect(parsePanelLocale({ language: 'fr-FR' })).toBe('fr-FR');
