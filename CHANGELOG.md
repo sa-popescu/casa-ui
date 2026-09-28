@@ -13,6 +13,13 @@
 
 ### Changed
 
+- A new, compact interface. Home is generated from your Home Assistant areas
+  as one grid of tiles per room, where the icon switches a device and the
+  rest of the tile opens its details; editing is reorder, pin, wide and hide,
+  in place. There is one navigation per screen size (sidebar, icon rail, tab
+  bar with More), one Activity inbox for alerts and history, solid surfaces
+  and the Geist typeface. Profile now lives in Settings, and background
+  themes are gone with the glass. The freeform card builder is retired.
 - The panel bridge is at protocol 4: it may have `/api/webrtc/ws` signed and
   nothing else, and forwards the panel route for deep links.
 - MapLibre 6.11.2 and js-yaml 4.3.2 clear the release audit; MapLibre ships as
