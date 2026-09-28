@@ -55,6 +55,7 @@ export type CompactHomeProps = {
   widgets: Widget[];
   states: MockEntityStateMap;
   areas: HaArea[];
+  hiddenEntityIds?: ReadonlySet<string>;
   isPhone: boolean;
   // "Sălaj 261 · Etaj 9": where this Home is. Phones show it under the title.
   placeLabel?: string;
@@ -281,11 +282,11 @@ function RoomGroup({ group, props }: { group: HomeGroup; props: CompactHomeProps
 // writes, so it keeps the same persistence, commands and detail views.
 export function CompactHome(props: CompactHomeProps) {
   const { t, formatNumber, formatDate } = useI18n();
-  const { sections, widgets, states, areas, editing } = props;
+  const { sections, widgets, states, areas, editing, hiddenEntityIds } = props;
 
   const view = useMemo(
-    () => buildHomeView({ sections, widgets, states, areas, t, format: (value, options) => formatNumber(value, options) }),
-    [areas, formatNumber, sections, states, t, widgets],
+    () => buildHomeView({ sections, widgets, states, areas, t, format: (value, options) => formatNumber(value, options), hiddenEntityIds }),
+    [areas, formatNumber, hiddenEntityIds, sections, states, t, widgets],
   );
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);

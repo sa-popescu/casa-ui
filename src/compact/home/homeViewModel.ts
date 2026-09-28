@@ -40,6 +40,8 @@ export type HomeViewInput = {
   areas: HaArea[];
   t: Translate;
   format: FormatNumber;
+  // Entities Home Assistant hides or disables; their cards are left out.
+  hiddenEntityIds?: ReadonlySet<string>;
 };
 
 // The widget types that stand for something a person switches on. Readings and
@@ -75,7 +77,10 @@ function isWide(widget: Widget, presentation: TilePresentation): boolean {
 // generator wrote (one stack per area) and any stack the user made, in their
 // saved order, with each device described for a tile. Temperature and humidity
 // readings go to the room's header rather than taking a tile each.
-export function buildHomeView({ sections, widgets, states, areas, t, format }: HomeViewInput): HomeView {
+export function buildHomeView({ sections, widgets: allWidgets, states, areas, t, format, hiddenEntityIds }: HomeViewInput): HomeView {
+  const widgets = hiddenEntityIds && hiddenEntityIds.size > 0
+    ? allWidgets.filter((widget) => !hiddenEntityIds.has(widget.entityId))
+    : allWidgets;
   const areaById = new Map(areas.map((area) => [area.area_id, area]));
   const tileOf = (widget: Widget): HomeTile => {
     const presentation = describeTile(widget, states[widget.entityId], t, format);

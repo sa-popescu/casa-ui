@@ -463,8 +463,13 @@ export function buildMediaSurfaceModel({
   nowMs = Date.now(),
   locale,
 }: MediaSurfaceInput): MediaSurfaceModel {
-  const entityIds = collectMediaPlayerEntityIds(states);
   const entityRegistryById = new Map(entityRegistry.map((entry) => [entry.entityId, entry] as const));
+  // A player Home Assistant hides (the parts behind a universal media player,
+  // say) is not listed here either.
+  const entityIds = collectMediaPlayerEntityIds(states).filter((entityId) => {
+    const entry = entityRegistryById.get(entityId);
+    return !entry?.hiddenBy && !entry?.disabledBy;
+  });
   const deviceRegistryById = new Map(deviceRegistry.map((entry) => [entry.id, entry] as const));
   const areaNameById = new Map(areas.map((area) => [area.area_id, area.name] as const));
 

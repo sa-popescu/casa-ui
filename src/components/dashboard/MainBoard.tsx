@@ -10381,6 +10381,10 @@ export function MainBoard() {
     : t('compact.nav.roomsMany', { count: homeRoomCount });
   const homeSubtitle = [homeFloorsLabel, homeRoomCount > 0 ? homeRoomsLabel : null].filter(Boolean).join(' · ');
   const homePlaceLabel = [homeProperty?.name ?? null, homeFloorsLabel || null].filter(Boolean).join(' · ');
+  const haHiddenEntityIds = useMemo(
+    () => new Set(haEntityRegistry.filter((entry) => entry.hiddenBy || entry.disabledBy).map((entry) => entry.entityId)),
+    [haEntityRegistry],
+  );
   const showCompactDetail =
     !isEditMode && Boolean(activeDevice) && !showAllDetailControls && hasCompactDetail(selectedWidget);
   const detailRoomName = (() => {
@@ -10828,6 +10832,7 @@ export function MainBoard() {
                 widgets={widgets}
                 states={haStatesForUi}
                 areas={haAreas}
+                hiddenEntityIds={haHiddenEntityIds}
                 isPhone={isCompactViewport}
                 placeLabel={homePlaceLabel || undefined}
                 attentionItems={visibleHomeAttention.items}

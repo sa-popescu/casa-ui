@@ -95,6 +95,22 @@ describe('buildHomeView', () => {
     expect(view.groups[2].unavailableCount).toBe(1);
   });
 
+  it('leaves out the cards of entities Home Assistant hides', () => {
+    const hidden = buildHomeView({
+      sections: [section(kitchen, 0)],
+      widgets: [
+        widget('light.kitchen', 'light', 'light.kitchen', { parentSectionId: kitchen }),
+        widget('switch.kettle', 'switch', 'switch.kettle', { parentSectionId: kitchen }),
+      ],
+      states,
+      areas,
+      t,
+      format,
+      hiddenEntityIds: new Set(['switch.kettle']),
+    });
+    expect(hidden.groups[0].tiles.map((tile) => tile.widget.id)).toEqual(['light.kitchen']);
+  });
+
   it('counts people at home and picks a weather entity for the status chips', () => {
     expect(view.people).toEqual({ home: 1, total: 2 });
     expect(view.weatherEntityId).toBe('weather.home');

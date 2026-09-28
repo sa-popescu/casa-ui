@@ -1,5 +1,28 @@
 # Changelog
 
+## 0.1.0-beta.17 - 2026-09-28
+
+### Added
+
+- Ignore all in the Activity inbox.
+- The people chip on Home opens who is home and where the others are.
+- Profile lists your personal devices by name and place, with a way to
+  choose them in Home Assistant.
+
+### Changed
+
+- Rooms and Media headers scroll away with the page instead of pinning and
+  shrinking over the content.
+- Entities hidden or disabled in Home Assistant are left out of Home and
+  Media.
+
+### Fixed
+
+- Ignored or snoozed alerts no longer come back after a reload or a Home
+  Assistant restart.
+- Personal devices were never found: the person's trackers are read from
+  `device_trackers`.
+
 ## 0.1.0-beta.16 - 2026-09-28
 
 ### Added
