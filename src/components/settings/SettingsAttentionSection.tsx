@@ -7,6 +7,7 @@ import {
   LockKeyhole,
   RotateCcw,
   ShieldAlert,
+  Users,
   WifiOff,
   Wrench,
   type LucideIcon,
@@ -25,6 +26,9 @@ type SettingsAttentionSectionProps = {
       | ((current: HomeAttentionPreferences) => HomeAttentionPreferences),
   ) => void;
   onReset: () => void;
+  // The preferences are one household choice kept in Home Assistant, so only
+  // an administrator edits them; everyone else can look without changing.
+  readOnly?: boolean;
   suppressedCount?: number;
   onClearSuppressions?: () => void;
   // Each ignored or snoozed alert, to turn back on one at a time.
@@ -146,14 +150,19 @@ export function SettingsAttentionPreview({
 
 export function SettingsAttentionSection({
   preferences,
-  onChange,
+  onChange: onChangeProp,
   onReset,
+  readOnly = false,
   suppressedCount = 0,
   onClearSuppressions,
   suppressions = [],
   onReleaseSuppression,
 }: SettingsAttentionSectionProps) {
   const { t, formatDate } = useI18n();
+  // The controls are disabled when read-only; this also stops a stray event.
+  const onChange: SettingsAttentionSectionProps['onChange'] = (next) => {
+    if (!readOnly) onChangeProp(next);
+  };
   const categoryOptions = CATEGORY_OPTIONS.map((option) => ({
     ...option,
     title: t(`settings.attention.category.${option.id}.title` as Parameters<typeof t>[0]),
@@ -182,6 +191,14 @@ export function SettingsAttentionSection({
 
   return (
     <div className="space-y-4">
+      <div className="flex items-start gap-3 px-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
+        <Users size={18} className="mt-0.5 shrink-0" aria-hidden />
+        <p>
+          {t('attention.shared.note')}
+          {readOnly ? ` ${t('attention.shared.readOnly')}` : null}
+        </p>
+      </div>
+
       <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
         <div className="flex items-center gap-4">
           <BellRing
@@ -201,6 +218,7 @@ export function SettingsAttentionSection({
             checked={preferences.enabled}
             onChange={(enabled) => onChange((current) => ({ ...current, enabled }))}
             label={t('settings.attention.show')}
+            disabled={readOnly}
             tone="accent"
           />
         </div>
@@ -236,7 +254,7 @@ export function SettingsAttentionSection({
             key={option.id}
             option={option}
             checked={preferences.categories[option.id]}
-            disabled={!preferences.enabled}
+            disabled={readOnly || !preferences.enabled}
             onChange={(checked) => updateCategory(option.id, checked)}
           />
         ))}
@@ -254,7 +272,7 @@ export function SettingsAttentionSection({
             label={t('settings.attention.opening')}
             options={openingOptions}
             selected={selectedOpening}
-            disabled={!preferences.enabled || !preferences.categories.opening}
+            disabled={readOnly || !preferences.enabled || !preferences.categories.opening}
             onChange={(option) =>
               onChange((current) => ({
                 ...current,
@@ -266,7 +284,7 @@ export function SettingsAttentionSection({
             label={t('settings.attention.lowBattery')}
             options={BATTERY_OPTIONS}
             selected={selectedBattery}
-            disabled={!preferences.enabled || !preferences.categories.battery}
+            disabled={readOnly || !preferences.enabled || !preferences.categories.battery}
             onChange={(option) =>
               onChange((current) => ({
                 ...current,
@@ -295,13 +313,15 @@ export function SettingsAttentionSection({
                   : t('settings.attention.snoozedMany', { count: suppressedCount })}
               </p>
             </div>
-            <button
-              type="button"
-              onClick={onClearSuppressions}
-              className="liquid-glass-selection inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-semibold"
-            >
-              {t('settings.attention.showAgain')}
-            </button>
+            {readOnly ? null : (
+              <button
+                type="button"
+                onClick={onClearSuppressions}
+                className="liquid-glass-selection inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-semibold"
+              >
+                {t('settings.attention.showAgain')}
+              </button>
+            )}
           </div>
           {suppressions.length > 0 && onReleaseSuppression ? (
             <ul className="mt-4 divide-y divide-[color:var(--ui-separator)] rounded-xl border border-[color:var(--ui-border)]">
@@ -319,13 +339,15 @@ export function SettingsAttentionSection({
                         : t('compact.attention.ignored')}
                     </span>
                   </span>
-                  <button
-                    type="button"
-                    onClick={() => onReleaseSuppression(entry.itemId)}
-                    className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border-strong)] px-3.5 text-xs font-semibold text-[color:var(--ui-text-primary)]"
-                  >
-                    {t('compact.attention.release')}
-                  </button>
+                  {readOnly ? null : (
+                    <button
+                      type="button"
+                      onClick={() => onReleaseSuppression(entry.itemId)}
+                      className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border-strong)] px-3.5 text-xs font-semibold text-[color:var(--ui-text-primary)]"
+                    >
+                      {t('compact.attention.release')}
+                    </button>
+                  )}
                 </li>
               ))}
             </ul>
@@ -337,14 +359,16 @@ export function SettingsAttentionSection({
         <p className="max-w-2xl text-xs leading-5 text-[color:var(--ui-text-tertiary)]">
           {t('settings.attention.disclaimer')}
         </p>
-        <button
-          type="button"
-          onClick={onReset}
-          className="liquid-glass-control inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[color:var(--ui-text-primary)]"
-        >
-          <RotateCcw size={16} />
-          {t('settings.attention.restoreRecommended')}
-        </button>
+        {readOnly ? null : (
+          <button
+            type="button"
+            onClick={onReset}
+            className="liquid-glass-control inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[color:var(--ui-text-primary)]"
+          >
+            <RotateCcw size={16} />
+            {t('settings.attention.restoreRecommended')}
+          </button>
+        )}
       </div>
     </div>
   );

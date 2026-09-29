@@ -15,6 +15,9 @@ export const homeAttentionTranslations = {
     'attention.jammedTitle': '{name} bloccata', 'attention.jammedDescription': 'La serratura segnala un inceppamento.', 'attention.alarmTitle': '{name} in allarme', 'attention.alarmDescription': 'Home Assistant segnala un allarme attivo.',
     'attention.unavailableTitle': '{name} non disponibile', 'attention.unavailableDescription': 'L’entità usata nella dashboard non sta rispondendo.',
     'attention.missingTitle': '{name} non trovata', 'attention.missingDescription': 'L’entità configurata non è stata restituita da Home Assistant.',
+    'attention.ignored.one': 'Avviso ignorato: {title}', 'attention.ignored.many': '{count} avvisi ignorati', 'attention.undo': 'Annulla',
+    'attention.shared.note': 'Queste preferenze valgono per tutta la casa e sono salvate in Home Assistant: solo un Owner o un Amministratore può modificarle.',
+    'attention.shared.readOnly': 'Le vedi in sola lettura: per cambiarle chiedi a un Owner o a un Amministratore.',
   },
   en: {
     'attention.severity.critical': 'Urgent', 'attention.severity.warning': 'Check needed', 'attention.severity.info': 'Maintenance',
@@ -32,6 +35,9 @@ export const homeAttentionTranslations = {
     'attention.jammedTitle': '{name} jammed', 'attention.jammedDescription': 'The lock reports a jam.', 'attention.alarmTitle': '{name} in alarm', 'attention.alarmDescription': 'Home Assistant reports an active alarm.',
     'attention.unavailableTitle': '{name} unavailable', 'attention.unavailableDescription': 'The entity used by the dashboard is not responding.',
     'attention.missingTitle': '{name} not found', 'attention.missingDescription': 'Home Assistant did not return the configured entity.',
+    'attention.ignored.one': 'Alert ignored: {title}', 'attention.ignored.many': '{count} alerts ignored', 'attention.undo': 'Undo',
+    'attention.shared.note': 'These preferences apply to the whole household and are saved in Home Assistant, so only an Owner or Administrator can change them.',
+    'attention.shared.readOnly': 'You can see them but not change them. Ask an Owner or Administrator if something should be different.',
   },
   fr: {
     'attention.severity.critical': 'Urgent', 'attention.severity.warning': 'À vérifier', 'attention.severity.info': 'Maintenance',
@@ -49,6 +55,9 @@ export const homeAttentionTranslations = {
     'attention.jammedTitle': '{name} bloquée', 'attention.jammedDescription': 'La serrure signale un blocage.', 'attention.alarmTitle': '{name} en alarme', 'attention.alarmDescription': 'Home Assistant signale une alarme active.',
     'attention.unavailableTitle': '{name} indisponible', 'attention.unavailableDescription': 'L’entité utilisée par le tableau de bord ne répond pas.',
     'attention.missingTitle': '{name} introuvable', 'attention.missingDescription': 'Home Assistant n’a pas renvoyé l’entité configurée.',
+    'attention.ignored.one': 'Alerte ignorée : {title}', 'attention.ignored.many': '{count} alertes ignorées', 'attention.undo': 'Annuler',
+    'attention.shared.note': 'Ces préférences s’appliquent à toute la maison et sont enregistrées dans Home Assistant : seul un Propriétaire ou un Administrateur peut les modifier.',
+    'attention.shared.readOnly': 'Vous pouvez les consulter sans les modifier. Demandez à un Propriétaire ou à un Administrateur si quelque chose doit changer.',
   },
   ro: {
     'attention.severity.critical': 'Urgent',
@@ -95,5 +104,10 @@ export const homeAttentionTranslations = {
     'attention.unavailableDescription': 'Entitatea folosită de panou nu răspunde.',
     'attention.missingTitle': '{name} negăsit',
     'attention.missingDescription': 'Home Assistant nu a returnat entitatea configurată.',
+    'attention.ignored.one': 'Alertă ignorată: {title}',
+    'attention.ignored.many': '{count} alerte ignorate',
+    'attention.undo': 'Anulează',
+    'attention.shared.note': 'Aceste preferințe sunt valabile pentru toată casa și sunt salvate în Home Assistant, așa că doar un Proprietar sau un Administrator le poate schimba.',
+    'attention.shared.readOnly': 'Le poți vedea, dar nu le poți schimba. Dacă vrei să fie altfel, cere-i unui Proprietar sau Administrator.',
   },
 } as const;

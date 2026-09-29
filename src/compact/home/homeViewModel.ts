@@ -4,7 +4,7 @@ import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import { pickWeatherEntityId } from '../../services/weatherEntityRanking';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
-import { describeTile, roomReadingKind, type TilePresentation, type Translate } from './tileModel';
+import { describeTile, roomReadingKind, type TilePresentation, type TileConnection, type Translate } from './tileModel';
 
 export type HomeTile = {
   widget: Widget;
@@ -27,6 +27,8 @@ export type HomeView = {
   pinned: HomeTile[];
   onNow: HomeTile[];
   groups: HomeGroup[];
+  // Cards the owner hid, listed in edit mode to show them again.
+  hidden: HomeTile[];
   weatherEntityId: string | null;
   people: { home: number; total: number } | null;
   indoor: { temperature?: string; humidity?: string } | null;
@@ -43,6 +45,7 @@ export type HomeViewInput = {
   format: FormatNumber;
   // Entities Home Assistant hides or disables; their cards are left out.
   hiddenEntityIds?: ReadonlySet<string>;
+  connection?: TileConnection;
 };
 
 // The widget types that stand for something a person switches on. Readings and
@@ -78,13 +81,23 @@ function isWide(widget: Widget, presentation: TilePresentation): boolean {
 // generator wrote (one stack per area) and any stack the user made, in their
 // saved order, with each device described for a tile. Temperature and humidity
 // readings go to the room's header rather than taking a tile each.
-export function buildHomeView({ sections, widgets: allWidgets, states, areas, t, format, hiddenEntityIds }: HomeViewInput): HomeView {
-  const widgets = hiddenEntityIds && hiddenEntityIds.size > 0
+export function buildHomeView({
+  sections,
+  widgets: allWidgets,
+  states,
+  areas,
+  t,
+  format,
+  hiddenEntityIds,
+  connection = 'connected',
+}: HomeViewInput): HomeView {
+  const availableWidgets = hiddenEntityIds && hiddenEntityIds.size > 0
     ? allWidgets.filter((widget) => !hiddenEntityIds.has(widget.entityId))
     : allWidgets;
+  const widgets = availableWidgets.filter((widget) => !widget.compactHidden);
   const areaById = new Map(areas.map((area) => [area.area_id, area]));
   const tileOf = (widget: Widget): HomeTile => {
-    const presentation = describeTile(widget, states[widget.entityId], t, format);
+    const presentation = describeTile(widget, states[widget.entityId], t, format, connection);
     return { widget, presentation, wide: isWide(widget, presentation) };
   };
   const formatTemperature = (value: number) => `${format(value, { maximumFractionDigits: 1 })}°`;
@@ -184,5 +197,10 @@ export function buildHomeView({ sections, widgets: allWidgets, states, areas, t,
       }
     : null;
 
-  return { pinned, onNow, groups, weatherEntityId, people, indoor };
+  const hidden = availableWidgets
+    .filter((widget) => widget.compactHidden && widget.kind !== 'members')
+    .map(tileOf)
+    .sort((first, second) => first.presentation.name.localeCompare(second.presentation.name));
+
+  return { pinned, onNow, groups, hidden, weatherEntityId, people, indoor };
 }

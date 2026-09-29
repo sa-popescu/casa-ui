@@ -12,6 +12,7 @@ import {
   type HomeAttentionSnoozePreset,
 } from './homeAttentionSuppressions';
 import { useHomeAttentionSync } from './homeAttentionSync';
+import { useHomeAttentionPreferencesSync } from './homeAttentionPreferencesSync';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 
 export type VisibleHomeAttentionInput = {
@@ -21,8 +22,8 @@ export type VisibleHomeAttentionInput = {
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HomeAttentionArea[];
   widgets?: Widget[];
-  // Shares ignored and snoozed alerts through Home Assistant; without it they
-  // stay on this device.
+  // Shares ignored and snoozed alerts, and the attention preferences, through
+  // Home Assistant; without it both stay on this device.
   sync?: { callApi?: DashboardHaApiCaller | null; canWrite: boolean; userId: string };
 };
 
@@ -47,12 +48,16 @@ export function useVisibleHomeAttention({
   // has sent its states every item is "gone", so pruning then wiped every
   // dismissal on each reload; it waits for a connected, populated snapshot.
   const hasStates = connected && Object.keys(states).length > 0;
-  useHomeAttentionSync({
+  const syncOptions = {
     connected: connected && Boolean(sync),
     callApi: sync?.callApi,
     canWrite: sync?.canWrite ?? false,
     userId: sync?.userId ?? '',
-  });
+  };
+  useHomeAttentionSync(syncOptions);
+  // The preferences ride on the same connection and the same authority: an
+  // administrator's change reaches every member, members only read.
+  useHomeAttentionPreferencesSync(syncOptions);
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 60_000);

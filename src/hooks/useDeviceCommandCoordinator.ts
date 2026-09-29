@@ -27,7 +27,13 @@ export type DeviceCommandStatus = {
   updatedAt: number;
   rollbackReason?: DeviceCommandRollbackReason;
   errorMessage?: string;
+  // Past the usual wait and still watched: the device may simply be slow
+  // (a cloud integration), so the interface says "still waiting", not "failed".
+  slow?: boolean;
 };
+
+// How much longer a slow command is watched before it counts as failed.
+export const DEFAULT_SLOW_COMMAND_GRACE_MS = 30_000;
 
 export type DeviceCommandRequest = {
   key?: string;
@@ -51,6 +57,7 @@ type RuntimeCommand = {
   onConfirmed?: DeviceCommandRequest['onConfirmed'];
   onRollback?: DeviceCommandRequest['onRollback'];
   timeoutId?: ReturnType<typeof globalThis.setTimeout>;
+  graceTimeoutId?: ReturnType<typeof globalThis.setTimeout>;
 };
 
 function commandKey(request: DeviceCommandRequest) {
@@ -73,11 +80,18 @@ export function useDeviceCommandCoordinator({
   entities,
   isReliable,
   defaultTimeoutMs = 8000,
+  slowGraceMs = DEFAULT_SLOW_COMMAND_GRACE_MS,
+  minimumTimeoutForEntity,
 }: {
   entities: MockEntityStateMap;
   isReliable: boolean;
   defaultTimeoutMs?: number;
+  slowGraceMs?: number;
+  // A longer first wait for some devices, e.g. those behind a cloud service.
+  minimumTimeoutForEntity?: (entityId: string) => number | undefined;
 }) {
+  const minimumTimeoutRef = useRef(minimumTimeoutForEntity);
+  minimumTimeoutRef.current = minimumTimeoutForEntity;
   const [statuses, setStatuses] = useState<Record<string, DeviceCommandStatus>>({});
   const runtimeRef = useRef<Map<string, RuntimeCommand>>(new Map());
   const entitiesRef = useRef(entities);
@@ -97,6 +111,10 @@ export function useDeviceCommandCoordinator({
       globalThis.clearTimeout(runtime.timeoutId);
       runtime.timeoutId = undefined;
     }
+    if (runtime.graceTimeoutId !== undefined) {
+      globalThis.clearTimeout(runtime.graceTimeoutId);
+      runtime.graceTimeoutId = undefined;
+    }
   }, []);
 
   const settleConfirmed = useCallback((key: string, expectedId?: number) => {
@@ -110,6 +128,7 @@ export function useDeviceCommandCoordinator({
       updatedAt: Date.now(),
       rollbackReason: undefined,
       errorMessage: undefined,
+      slow: undefined,
     };
     runtimeRef.current.delete(key);
     publish(runtime.status);
@@ -220,12 +239,27 @@ export function useDeviceCommandCoordinator({
     };
     publish(active.status);
     request.onAwaitingConfirmation?.();
-    const timeoutMs = Math.max(500, request.timeoutMs ?? defaultTimeoutMs);
+    const timeoutMs = Math.max(
+      500,
+      request.timeoutMs ?? defaultTimeoutMs,
+      minimumTimeoutRef.current?.(request.entityId) ?? 0,
+    );
     active.timeoutId = globalThis.setTimeout(() => {
-      settleRollback(key, 'confirmation_timeout', 'rollback', undefined, id);
+      const current = runtimeRef.current.get(key);
+      if (!current || current.id !== id) return;
+      current.timeoutId = undefined;
+      if (slowGraceMs <= 0) {
+        settleRollback(key, 'confirmation_timeout', 'rollback', undefined, id);
+        return;
+      }
+      current.status = { ...current.status, slow: true, updatedAt: Date.now() };
+      publish(current.status);
+      current.graceTimeoutId = globalThis.setTimeout(() => {
+        settleRollback(key, 'confirmation_timeout', 'rollback', undefined, id);
+      }, slowGraceMs);
     }, timeoutMs);
     return true;
-  }, [defaultTimeoutMs, publish, settleConfirmed, settleRollback]);
+  }, [defaultTimeoutMs, publish, settleConfirmed, settleRollback, slowGraceMs]);
 
   const cancelAll = useCallback((reason: DeviceCommandRollbackReason = 'cancelled') => {
     [...runtimeRef.current.keys()].forEach((key) => settleRollback(key, reason));

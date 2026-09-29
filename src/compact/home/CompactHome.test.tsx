@@ -120,7 +120,10 @@ describe('CompactHome', () => {
     expect(props.editing.onConfigureWidget).toHaveBeenCalledWith('Kettle');
 
     fireEvent.click(screen.getByRole('button', { name: 'Hide Kettle' }));
-    expect(props.editing.onRemoveWidget).toHaveBeenCalledWith('Kettle');
+    const hideCall = vi.mocked(props.editing.onUpdateWidget).mock.calls.at(-1);
+    expect(hideCall?.[0]).toBe('Kettle');
+    expect(hideCall?.[1](widgets[1]).compactHidden).toBe(true);
+    expect(props.editing.onRemoveWidget).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));
     expect(props.editing.onDone).toHaveBeenCalledTimes(1);

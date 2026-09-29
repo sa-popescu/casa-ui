@@ -245,6 +245,16 @@ export function useHomeAttentionSuppressions() {
     });
   }, []);
 
+  // Several at once, in one write: Undo after "Ignore all" in the Activity inbox.
+  const releaseItems = useCallback((itemIds: string[]) => {
+    const ids = new Set(itemIds);
+    if (ids.size === 0) return;
+    updateSuppressions((current) => {
+      const next = current.filter((entry) => !ids.has(entry.itemId));
+      return next.length === current.length ? current : next;
+    });
+  }, []);
+
   // Drops what no longer means anything: snoozes that ran out or whose alert
   // went away, and mutes whose entity is no longer in Home Assistant. A muted
   // alert that is merely resolved for now stays muted, so a flapping sensor
@@ -275,6 +285,7 @@ export function useHomeAttentionSuppressions() {
     suppressItem,
     suppressItems,
     releaseItem,
+    releaseItems,
     pruneSuppressions,
     clearSuppressions,
   };

@@ -72,4 +72,26 @@ describe('SettingsAttentionSection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Mostra di nuovo' }));
     expect(onClearSuppressions).toHaveBeenCalledTimes(1);
   });
+
+  it('says the preferences belong to the household and lets a member only look', () => {
+    const onChange = vi.fn();
+    render(
+      <SettingsAttentionSection
+        preferences={DEFAULT_HOME_ATTENTION_PREFERENCES}
+        onChange={onChange}
+        onReset={vi.fn()}
+        readOnly
+        suppressedCount={1}
+        onClearSuppressions={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText(/valgono per tutta la casa.*sola lettura/)).toBeTruthy();
+    const toggle = screen.getByRole('switch', { name: 'Mostra batterie basse' });
+    expect(toggle).toHaveProperty('disabled', true);
+    fireEvent.click(toggle);
+    expect(onChange).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Ripristina consigliate' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Mostra di nuovo' })).toBeNull();
+  });
 });

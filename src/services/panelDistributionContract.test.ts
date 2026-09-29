@@ -21,7 +21,10 @@ describe('Home Assistant panel distribution contract', () => {
     expect(integrationSetup).toContain('await panel_custom.async_register_panel(');
     expect(integrationSetup).toContain('getattr(frontend, "async_panel_exists", None)');
     expect(integrationSetup).not.toContain('if frontend.async_panel_exists(');
-    expect(integrationSetup).toContain('"app_url": f"{STATIC_URL_PATH}/index.html?v={VERSION}"');
+    // Same-origin app_url with a version query. The key is read from the
+    // deployed files at setup, so a reload after a deploy busts the cache.
+    expect(integrationSetup).toContain('"app_url": f"{STATIC_URL_PATH}/index.html?v={build.cache_key}"');
+    expect(integrationSetup).toMatch(/await hass\.async_add_executor_job\(\s*read_frontend_build,/);
     expect(bridge).toContain(`customElements.define("${PANEL_ELEMENT_NAME}"`);
     expect(bridge).toContain('"config/area_registry/list"');
     expect(viteConfig).toContain("fileName: 'ha-dashboard-builder-panel.js'");

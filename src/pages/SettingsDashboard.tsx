@@ -966,6 +966,35 @@ function SettingsDetailShell({
   );
 }
 
+// Every address this page draws. The System page used to be the fallback for
+// anything else under /settings, so a mistyped or outdated link opened the
+// power and update actions; an unknown address now opens the Settings hub.
+const SETTINGS_PAGE_PATHS = new Set([
+  '/support',
+  '/settings',
+  '/settings/home',
+  '/settings/devices',
+  '/settings/entities',
+  '/settings/dashboard',
+  '/settings/attention',
+  '/settings/security',
+  '/settings/advanced',
+  '/settings/data/history',
+  '/settings/access',
+  '/settings/connections',
+  '/settings/panel',
+  '/settings/data',
+  '/settings/system',
+]);
+
+function resolveSettingsPagePath(navigationRoute: string | undefined) {
+  const path = navigationRoute?.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/settings';
+  if (SETTINGS_PAGE_PATHS.has(path) || path.startsWith('/settings/devices/')) {
+    return path;
+  }
+  return '/settings';
+}
+
 /* ------------------------------------------------------------------ */
 /* Page                                                                */
 /* ------------------------------------------------------------------ */
@@ -1012,6 +1041,9 @@ export default function SettingsDashboard({
   } = useHomeAttentionSuppressions();
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string>('');
+  // A flag of its own, so the confirmation shows in every language; it used to
+  // be recognised by the Italian wording of actionFeedback.
+  const [diagnosticsDownloaded, setDiagnosticsDownloaded] = useState(false);
   const [isActionBusy, setIsActionBusy] = useState(false);
   const [isRestoreBusy, setIsRestoreBusy] = useState(false);
   const [updatesPageOpen, setUpdatesPageOpen] = useState(false);
@@ -1023,6 +1055,11 @@ export default function SettingsDashboard({
   }, []);
 
   const isConnected = haStatus === 'connected';
+  // Home Assistant accepts restart, update, host power and backup services from
+  // any signed-in user, so Casa UI only offers them to a verified owner or
+  // administrator. A household member keeps the health readings.
+  const canRestartHomeAssistant = security.can('restart_home_assistant');
+  const canMaintainSystem = security.can('manage_system_maintenance');
 
   /* --- Area assignment assistant ---------------------------------- */
   const [deviceAreaAssistantOpen, setDeviceAreaAssistantOpen] = useState(false);
@@ -1247,6 +1284,9 @@ export default function SettingsDashboard({
   };
 
   const handleUpdateAll = () => {
+    if (!canMaintainSystem) {
+      return;
+    }
     void runQuickAction(async () => {
       if (availableUpdates.length === 0) {
         throw new Error(t('settings.system.noAvailableUpdates'));
@@ -1261,6 +1301,9 @@ export default function SettingsDashboard({
   };
 
   const handleForceBackup = () => {
+    if (!canMaintainSystem) {
+      return;
+    }
     void runQuickAction(async () => {
       const success = await onCallService('backup', 'create', {});
       if (!success) {
@@ -1297,7 +1340,7 @@ export default function SettingsDashboard({
   };
 
   const handleRestartServer = () => {
-    if (!security.can('restart_home_assistant')) {
+    if (!canRestartHomeAssistant) {
       return;
     }
     void runQuickAction(async () => {
@@ -1309,6 +1352,9 @@ export default function SettingsDashboard({
   };
 
   const handleRebootHost = () => {
+    if (!canMaintainSystem) {
+      return;
+    }
     void runQuickAction(async () => {
       const success = await onCallService('hassio', 'host_reboot', {});
       if (!success) {
@@ -1317,7 +1363,15 @@ export default function SettingsDashboard({
     }, t('settings.system.hostRestartStarted'));
   };
 
+  const handleInstallUpdate = async (entityId: string) =>
+    canMaintainSystem ? onCallService('update', 'install', { entity_id: entityId }) : false;
+  const handleSkipUpdate = async (entityId: string) =>
+    canMaintainSystem ? onCallService('update', 'skip', { entity_id: entityId }) : false;
+
   const handleShutdownHost = () => {
+    if (!canMaintainSystem) {
+      return;
+    }
     void runQuickAction(async () => {
       const success = await onCallService('hassio', 'host_shutdown', {});
       if (!success) {
@@ -1327,8 +1381,7 @@ export default function SettingsDashboard({
   };
 
   const visibleUpdates = updateEntities.slice(0, 3);
-  const settingsPath =
-    navigationRoute?.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/settings';
+  const settingsPath = resolveSettingsPagePath(navigationRoute);
   const navigateTo = (path: string) => onNavigate?.(path);
   const openConfiguration = (
     path: '/settings/access' | '/settings/connections' | '/settings/panel' | '/settings/data',
@@ -1464,7 +1517,7 @@ export default function SettingsDashboard({
     anchor.download = createSupportDiagnosticsFilename(report.generatedAt);
     anchor.click();
     window.setTimeout(() => revokeObjectUrl(objectUrl), 0);
-    setActionFeedback(t('settings.system.diagnosticsDownloaded'));
+    setDiagnosticsDownloaded(true);
   };
   const previewMembers: SettingsPreviewMember[] = houseMembers.map((member) => {
     const memberState = normalizeLower(haStates[member.id]?.state);
@@ -1508,7 +1561,7 @@ export default function SettingsDashboard({
           haStatus={haStatus}
           onDownloadDiagnostics={handleDownloadSupportDiagnostics}
           diagnosticsFeedback={
-            actionFeedback.startsWith('Diagnostica') ? actionFeedback : undefined
+            diagnosticsDownloaded ? t('settings.system.diagnosticsDownloaded') : undefined
           }
         />
       </SettingsDetailShell>
@@ -1977,12 +2030,12 @@ export default function SettingsDashboard({
                 <FileJson size={16} />
                 {t('settings.advanced.downloadDiagnostics')}
               </button>
-              {actionFeedback.startsWith('Diagnostica') ? (
+              {diagnosticsDownloaded ? (
                 <p
                   role="status"
                   className="mt-3 text-xs font-medium text-[color:var(--ui-text-secondary)]"
                 >
-                  {actionFeedback}
+                  {t('settings.system.diagnosticsDownloaded')}
                 </p>
               ) : null}
             </div>
@@ -2170,6 +2223,26 @@ export default function SettingsDashboard({
     hardwareTiles.push({ key: 'os', icon: MonitorCog, label: t('settings.system.operatingSystem'), value: osVersionLabel });
   }
 
+  // Polling the sensors changes nothing in the house, so every member keeps
+  // it: in the Power card for an administrator, in System health otherwise,
+  // where it does not leave a card of buttons nobody else may press.
+  const hasPowerActions = canRestartHomeAssistant || canMaintainSystem;
+  const hasBackupActions =
+    canMaintainSystem ||
+    security.can('download_backup') ||
+    security.can('restore_backup') ||
+    security.can('reset_dashboard');
+  const refreshSensorsButton = (
+    <button
+      type="button"
+      onClick={handleRefreshSystemSensors}
+      disabled={!isConnected || systemEntityIds.length === 0 || isActionBusy}
+      className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)] disabled:cursor-not-allowed disabled:opacity-45"
+    >
+      <RefreshCw size={14} /> {t('settings.system.refreshSensors')}
+    </button>
+  );
+
   return (
     <div key={settingsPath} className="dashboard-page-scroll text-[color:var(--ui-text-primary)]">
       <header className="dashboard-page-content-wide">
@@ -2222,6 +2295,7 @@ export default function SettingsDashboard({
             title={t('settings.system.vitality')}
             subtitle={t('settings.system.vitalitySubtitle')}
             className="sm:col-span-2 lg:col-span-4"
+            headerRight={hasPowerActions ? undefined : refreshSensorsButton}
           >
             <div className="flex flex-1 flex-col gap-5">
               {cpuValue !== null || tempValue !== null ? (
@@ -2358,15 +2432,21 @@ export default function SettingsDashboard({
                   ))
                 )}
               </div>
-              <div className="mt-3">
-                <LiquidButton
-                  onClick={handleUpdateAll}
-                  disabled={!isConnected || availableUpdates.length === 0 || isActionBusy}
-                >
-                  <DownloadCloud size={16} />
-                  {availableUpdates.length > 0 ? t('settings.system.updateAll', { count: availableUpdates.length }) : t('settings.system.allUpdated')}
-                </LiquidButton>
-              </div>
+              {canMaintainSystem ? (
+                <div className="mt-3">
+                  <LiquidButton
+                    onClick={handleUpdateAll}
+                    disabled={!isConnected || availableUpdates.length === 0 || isActionBusy}
+                  >
+                    <DownloadCloud size={16} />
+                    {availableUpdates.length > 0 ? t('settings.system.updateAll', { count: availableUpdates.length }) : t('settings.system.allUpdated')}
+                  </LiquidButton>
+                </div>
+              ) : availableUpdates.length > 0 ? (
+                <p className="mt-3 text-xs font-medium text-[color:var(--ui-text-secondary)]">
+                  {t('settings.updates.adminOnly')}
+                </p>
+              ) : null}
             </div>
           </BentoCard>
 
@@ -2488,42 +2568,46 @@ export default function SettingsDashboard({
                 </div>
               </div>
 
-              <div className="mt-auto space-y-2.5">
-                <LiquidButton onClick={handleForceBackup} disabled={!isConnected || isActionBusy}>
-                  <ShieldCheck size={16} />
-                    {t('settings.system.forceBackup')}
-                </LiquidButton>
-                <div className="flex flex-wrap gap-2">
-                  {security.can('download_backup') ? (
-                    <button
-                      type="button"
-                      onClick={onDownloadBackup}
-                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)]"
-                    >
-                      <Download size={14} /> {t('settings.system.exportConfig')}
-                    </button>
+              {hasBackupActions ? (
+                <div className="mt-auto space-y-2.5">
+                  {canMaintainSystem ? (
+                    <LiquidButton onClick={handleForceBackup} disabled={!isConnected || isActionBusy}>
+                      <ShieldCheck size={16} />
+                      {t('settings.system.forceBackup')}
+                    </LiquidButton>
                   ) : null}
-                  {security.can('restore_backup') ? (
+                  <div className="flex flex-wrap gap-2">
+                    {security.can('download_backup') ? (
+                      <button
+                        type="button"
+                        onClick={onDownloadBackup}
+                        className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)]"
+                      >
+                        <Download size={14} /> {t('settings.system.exportConfig')}
+                      </button>
+                    ) : null}
+                    {security.can('restore_backup') ? (
+                      <button
+                        type="button"
+                        onClick={() => restoreInputRef.current?.click()}
+                        disabled={isRestoreBusy}
+                        className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)] disabled:cursor-not-allowed disabled:opacity-45"
+                      >
+                        <Upload size={14} /> {t('settings.system.restore')}
+                      </button>
+                    ) : null}
+                  </div>
+                  {security.can('reset_dashboard') ? (
                     <button
                       type="button"
-                      onClick={() => restoreInputRef.current?.click()}
-                      disabled={isRestoreBusy}
-                      className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)] disabled:cursor-not-allowed disabled:opacity-45"
+                      onClick={() => navigateTo('/settings/data')}
+                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)]"
                     >
-                      <Upload size={14} /> {t('settings.system.restore')}
+                      <Database size={14} /> {t('settings.system.openDataBackup')}
                     </button>
                   ) : null}
                 </div>
-                {security.can('reset_dashboard') ? (
-                  <button
-                    type="button"
-                    onClick={() => navigateTo('/settings/data')}
-                    className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)]"
-                  >
-                  <Database size={14} /> {t('settings.system.openDataBackup')}
-                  </button>
-                ) : null}
-              </div>
+              ) : null}
             </div>
           </BentoCard>
 
@@ -2551,49 +2635,46 @@ export default function SettingsDashboard({
             </BentoCard>
           ) : null}
 
-          {/* 6 — Danger Zone / Power */}
-          <BentoCard
-            icon={AlertTriangle}
-            title={t('settings.system.power')}
-            subtitle={t('settings.system.powerSubtitle')}
-            className="sm:col-span-2 lg:col-span-6"
-            headerRight={
-              <button
-                type="button"
-                onClick={handleRefreshSystemSensors}
-                disabled={!isConnected || systemEntityIds.length === 0 || isActionBusy}
-                className="inline-flex min-h-9 items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)] disabled:cursor-not-allowed disabled:opacity-45"
-              >
-                  <RefreshCw size={14} /> {t('settings.system.refreshSensors')}
-              </button>
-            }
-          >
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
-              {security.can('restart_home_assistant') ? (
-                <DangerButton
-                  icon={RotateCcw}
-                label={t('settings.system.restartHa')}
-                hint={t('settings.system.restartHaHint')}
-                  disabled={!isConnected || isActionBusy}
-                  onConfirm={handleRestartServer}
-                />
-              ) : null}
-              <DangerButton
-                icon={Server}
-                label={t('settings.system.restartHost')}
-                hint={t('settings.system.restartHostHint')}
-                disabled={!isConnected || isActionBusy}
-                onConfirm={handleRebootHost}
-              />
-              <DangerButton
-                icon={Power}
-                label={t('settings.system.shutdown')}
-                hint={t('settings.system.shutdownHint')}
-                disabled={!isConnected || isActionBusy}
-                onConfirm={handleShutdownHost}
-              />
-            </div>
-          </BentoCard>
+          {/* 6 — Danger Zone / Power, only for someone allowed to use it */}
+          {hasPowerActions ? (
+            <BentoCard
+              icon={AlertTriangle}
+              title={t('settings.system.power')}
+              subtitle={t('settings.system.powerSubtitle')}
+              className="sm:col-span-2 lg:col-span-6"
+              headerRight={refreshSensorsButton}
+            >
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+                {canRestartHomeAssistant ? (
+                  <DangerButton
+                    icon={RotateCcw}
+                    label={t('settings.system.restartHa')}
+                    hint={t('settings.system.restartHaHint')}
+                    disabled={!isConnected || isActionBusy}
+                    onConfirm={handleRestartServer}
+                  />
+                ) : null}
+                {canMaintainSystem ? (
+                  <>
+                    <DangerButton
+                      icon={Server}
+                      label={t('settings.system.restartHost')}
+                      hint={t('settings.system.restartHostHint')}
+                      disabled={!isConnected || isActionBusy}
+                      onConfirm={handleRebootHost}
+                    />
+                    <DangerButton
+                      icon={Power}
+                      label={t('settings.system.shutdown')}
+                      hint={t('settings.system.shutdownHint')}
+                      disabled={!isConnected || isActionBusy}
+                      onConfirm={handleShutdownHost}
+                    />
+                  </>
+                ) : null}
+              </div>
+            </BentoCard>
+          ) : null}
         </div>
 
         <input
@@ -2632,8 +2713,9 @@ export default function SettingsDashboard({
         updates={availableUpdates}
         isConnected={isConnected}
         isBusy={isActionBusy}
-        onInstall={(entityId) => onCallService('update', 'install', { entity_id: entityId })}
-        onSkip={(entityId) => onCallService('update', 'skip', { entity_id: entityId })}
+        canManage={canMaintainSystem}
+        onInstall={handleInstallUpdate}
+        onSkip={handleSkipUpdate}
         onUpdateAll={handleUpdateAll}
       />
     </div>

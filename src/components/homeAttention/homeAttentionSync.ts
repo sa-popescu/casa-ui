@@ -19,7 +19,7 @@ const SYNCED_STORAGE_KEY = 'ha.dashboard.homeAttention.synced.v1';
 const SAVE_DELAY_MS = 600;
 const REFRESH_INTERVAL_MS = 5 * 60_000;
 
-type SyncOptions = {
+export type HomeAttentionSyncOptions = {
   connected: boolean;
   callApi?: DashboardHaApiCaller | null;
   // Writing the shared document needs a Home Assistant administrator; others
@@ -54,7 +54,7 @@ function writeSyncedFlag() {
   }
 }
 
-export function useHomeAttentionSync({ connected, callApi, canWrite, userId }: SyncOptions) {
+export function useHomeAttentionSync({ connected, callApi, canWrite, userId }: HomeAttentionSyncOptions) {
   const optionsRef = useRef({ connected, callApi, canWrite, userId });
   optionsRef.current = { connected, callApi, canWrite, userId };
   const revisionRef = useRef<number | null>(null);
@@ -143,7 +143,10 @@ export function useHomeAttentionSync({ connected, callApi, canWrite, userId }: S
         return;
       }
       const synced = readSyncedFlag();
-      const next = synced
+      // A member cannot write the shared list, so what they ignored lives only
+      // on their device: keep it next to the household's list instead of
+      // letting the next refresh wipe it.
+      const next = synced && optionsRef.current.canWrite
         ? remote
         : normalizeHomeAttentionSuppressions([...remote, ...getHomeAttentionSuppressionsSnapshot()]);
       applyRemote(next);

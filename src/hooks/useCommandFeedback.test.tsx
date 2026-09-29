@@ -13,7 +13,8 @@ import { COMMAND_TIMEOUTS } from '../components/dashboard/mainboard/commandFeedb
 function renderCommandStack(initial: { entities: MockEntityStateMap; isReliable: boolean }) {
   return renderHook(
     ({ entities, isReliable }: { entities: MockEntityStateMap; isReliable: boolean }) => {
-      const coordinator = useDeviceCommandCoordinator({ entities, isReliable });
+      // No grace period here: these tests are about how a final outcome is shown.
+      const coordinator = useDeviceCommandCoordinator({ entities, isReliable, slowGraceMs: 0 });
       const feedback = useCommandFeedback({ statuses: coordinator.statuses });
       return { coordinator, feedback };
     },

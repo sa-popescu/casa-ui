@@ -99,6 +99,15 @@ import { useRoomsTranslations, type RoomsTranslator } from '../i18n/roomsTransla
 import { fanSpeedToPercentage, resolveFanSpeedCount } from '../utils/fanUtils';
 import { isEntityUnavailable } from '../services/entityAvailability';
 import { isPhoneAppSensor, pickOneEntityPerDevice } from '../services/roomEntityPolicy';
+import { useSharedPresentationSetting } from '../hooks/useSharedPresentationSetting';
+import {
+  ROOMS_HIDDEN_ENTITIES_ADOPTION_MARKER_KEY,
+  applyHiddenEntitiesByRoomPatch,
+  diffHiddenEntitiesByRoom,
+  isHiddenEntitiesByRoomEmpty,
+  isSameHiddenEntitiesByRoom,
+  toSharedSettingPublishResult,
+} from '../services/sharedPresentationSettings';
 import { useI18n } from '../i18n/I18nProvider';
 
 const CUSTOM_ROOMS_STORAGE_KEY = 'ha.dashboard.rooms.customRooms.v1';
@@ -419,6 +428,8 @@ type SectionDeviceSheetMode = 'add' | 'move' | null;
 type HiddenRoomEntitiesByRoom = Record<string, string[]>;
 
 type RoomsDashboardProps = {
+  // Opens a device's full detail (the lock panel asks for its code there).
+  onOpenEntity?: (entityId: string) => void;
   isEditMode?: boolean;
   suppressBrowserNavigation?: boolean;
   navigationRoute?: string;
@@ -443,6 +454,13 @@ type RoomsDashboardProps = {
   onCameraPtzStop?: (entityId: string) => void;
   // A room opened from Home. It wins over the room remembered from last time.
   requestedRoomId?: string | null;
+  // The devices hidden in each room, from Home Assistant's shared house
+  // configuration: undefined when the host does not provide it, null while
+  // it is out of reach. `onPublishHiddenEntitiesByRoom` writes a change to it.
+  sharedHiddenEntitiesByRoom?: HiddenRoomEntitiesByRoom | null;
+  onPublishHiddenEntitiesByRoom?: (
+    update: (current: HiddenRoomEntitiesByRoom) => HiddenRoomEntitiesByRoom,
+  ) => Promise<unknown>;
 };
 
 const ENERGY_WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thr', 'Fri', 'Sat', 'Sun'];
@@ -1367,6 +1385,12 @@ function readStoredHiddenRoomEntitiesByRoom() {
   );
 }
 
+// The browser copy mirrors the house configuration, so this device still hides
+// the right devices while Home Assistant is out of reach.
+function writeStoredHiddenRoomEntitiesByRoom(value: HiddenRoomEntitiesByRoom) {
+  safeSetItem(getSafeStorage(), ROOM_ENTITY_VISIBILITY_STORAGE_KEY, JSON.stringify(value));
+}
+
 function createEmptyBuckets(): RoomEntityBuckets {
   return {
     lights: [],
@@ -1864,6 +1888,7 @@ function ClimateAction({
 }
 
 export function RoomsDashboard({
+  onOpenEntity,
   isEditMode = false,
   isLoading = false,
   haConnected,
@@ -1876,6 +1901,8 @@ export function RoomsDashboard({
   onCameraPtzMove,
   onCameraPtzStop,
   requestedRoomId = null,
+  sharedHiddenEntitiesByRoom = undefined,
+  onPublishHiddenEntitiesByRoom = undefined,
 }: RoomsDashboardProps) {
   const rt = useRoomsTranslations();
   const { formatDate, t } = useI18n();
@@ -1903,8 +1930,27 @@ export function RoomsDashboard({
     start: false,
     end: false,
   });
-  const [hiddenRoomEntitiesByRoom, setHiddenRoomEntitiesByRoom] =
-    React.useState<HiddenRoomEntitiesByRoom>(readStoredHiddenRoomEntitiesByRoom);
+  // Hidden devices belong to the house, so every device of the household hides
+  // the same ones. The browser copy is the offline fallback and is published
+  // once when Home Assistant has none yet.
+  const hiddenRoomEntitiesSetting = useSharedPresentationSetting<HiddenRoomEntitiesByRoom>({
+    shared: sharedHiddenEntitiesByRoom,
+    canPublish: canManageRooms,
+    publish: onPublishHiddenEntitiesByRoom
+      ? async (next, base) => toSharedSettingPublishResult(
+        await onPublishHiddenEntitiesByRoom((current) =>
+          applyHiddenEntitiesByRoomPatch(current, diffHiddenEntitiesByRoom(base, next))),
+      )
+      : undefined,
+    readBrowser: readStoredHiddenRoomEntitiesByRoom,
+    writeBrowser: writeStoredHiddenRoomEntitiesByRoom,
+    isEmpty: isHiddenEntitiesByRoomEmpty,
+    isEqual: isSameHiddenEntitiesByRoom,
+    adoptionMarkerKey: ROOMS_HIDDEN_ENTITIES_ADOPTION_MARKER_KEY,
+    onPublishFailed: () => setSectionActionError(rt('hiddenDevicesSaveFailed')),
+  });
+  const hiddenRoomEntitiesByRoom = hiddenRoomEntitiesSetting.value;
+  const setHiddenRoomEntitiesByRoom = hiddenRoomEntitiesSetting.update;
   const [createdHaAreas, setCreatedHaAreas] = React.useState<HaArea[]>([]);
   const [deletedHaAreaIds, setDeletedHaAreaIds] = React.useState<string[]>([]);
   const [activeRoomId, setActiveRoomId] = React.useState<string>(readStoredActiveRoomId);
@@ -2340,17 +2386,6 @@ export function RoomsDashboard({
     }
     safeSetItem(getSafeStorage(), CUSTOM_ROOMS_STORAGE_KEY, JSON.stringify(customRooms));
   }, [canManageRooms, customRooms]);
-
-  React.useEffect(() => {
-    if (!canManageRooms || typeof window === 'undefined') {
-      return;
-    }
-    safeSetItem(
-      getSafeStorage(),
-      ROOM_ENTITY_VISIBILITY_STORAGE_KEY,
-      JSON.stringify(hiddenRoomEntitiesByRoom),
-    );
-  }, [canManageRooms, hiddenRoomEntitiesByRoom]);
 
   React.useEffect(() => {
     if (typeof window === 'undefined') {
@@ -4619,10 +4654,16 @@ export function RoomsDashboard({
       }}
       mediaHideHeader={widget.kind === 'media'}
       onLockToggle={(nextWidget) => {
-        void onCallService?.('lock', nextWidget.isOn ? 'lock' : 'unlock', { entity_id: nextWidget.entityId });
+        // Locking is harmless from the card; unlocking goes through the lock's
+        // panel, where a code or a confirmation is asked, never one tap.
+        if (nextWidget.isOn) {
+          void onCallService?.('lock', 'lock', { entity_id: nextWidget.entityId });
+          return;
+        }
+        onOpenEntity?.(nextWidget.entityId);
       }}
       onLockOpen={(nextWidget) => {
-        void onCallService?.('lock', 'open', { entity_id: nextWidget.entityId });
+        onOpenEntity?.(nextWidget.entityId);
       }}
     />
   );

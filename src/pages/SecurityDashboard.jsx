@@ -1,12 +1,19 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
+  Activity,
   AlertTriangle,
   Blinds,
   ChevronRight,
   Check,
+  CircleDot,
   Clock3,
+  DoorClosed,
+  DoorOpen,
+  Droplets,
   Fingerprint,
+  Flame,
+  Footprints,
   House,
   KeyRound,
   Loader2,
@@ -36,8 +43,24 @@ import CameraViewer from '../components/camera/CameraViewer';
 import SecurityAuthModal from '../components/security/SecurityAuthModal';
 import { useI18n } from '../i18n/I18nProvider';
 import { useDeviceAuth } from '../hooks/useDeviceAuth';
+import { useSharedPresentationSetting } from '../hooks/useSharedPresentationSetting';
 import { isEntityUnavailable } from '../services/entityAvailability';
 import { pickOneEntityPerDevice, sortReachableFirst } from '../services/roomEntityPolicy';
+import { getSafeStorage } from '../services/safeStorage';
+import {
+  resolveSecuritySensorStatus,
+  sortSecuritySensorsUnavailableFirst,
+} from '../services/securitySensorStatus';
+import {
+  SECURITY_SHARED_ADOPTION_MARKER_KEY,
+  applySecurityPresentationPatch,
+  diffSecurityPresentation,
+  isSameSecurityPresentation,
+  isSecurityPresentationEmpty,
+  readBrowserSecurityPresentation,
+  toSharedSettingPublishResult,
+  writeBrowserSecurityPresentation,
+} from '../services/sharedPresentationSettings';
 import {
   INITIAL_AUTH_ATTEMPT_STATE,
   appendSecurityAuditEvent,
@@ -62,11 +85,6 @@ import {
   resolveAlarmSecurityRequirement,
 } from '../utils/alarmSecurityPolicy';
 
-const STORAGE_KEYS = {
-  alarmEntityId: 'ha.dashboard.security.alarmEntityId',
-  visibleSensorEntityIds: 'ha.dashboard.security.visibleSensorEntityIds',
-  visibleCameraEntityIds: 'ha.dashboard.security.visibleCameraEntityIds',
-};
 const LEGACY_SECURITY_ALARM_PIN_STORAGE_KEY = 'ha.dashboard.security.alarmPin';
 
 const UI_FLAGS = Object.freeze({
@@ -98,7 +116,9 @@ const SECURITY_SENSOR_DEVICE_CLASSES = new Set([
   'occupancy',
   'smoke',
   'gas',
+  // `co` is not a Home Assistant class; `carbon_monoxide` is the real one.
   'co',
+  'carbon_monoxide',
   'heat',
   'moisture',
 ]);
@@ -125,9 +145,11 @@ const SECURITY_SENSOR_KEYWORDS = [
 ];
 
 // The mode names are shared with the Alarm card, so they reuse its catalog keys.
+// The picker shows icons only, so each mode needs its own; Away takes the
+// Alarm card's plain shield and Vacation keeps the plane.
 const ALARM_MODE_OPTIONS = [
   { value: 'armed_home', labelKey: 'alarm.mode.home', icon: House, feature: ALARM_FEATURE_ARM_HOME },
-  { value: 'armed_away', labelKey: 'alarm.mode.away', icon: Plane, feature: ALARM_FEATURE_ARM_AWAY },
+  { value: 'armed_away', labelKey: 'alarm.mode.away', icon: Shield, feature: ALARM_FEATURE_ARM_AWAY },
   { value: 'armed_night', labelKey: 'alarm.mode.night', icon: Moon, feature: ALARM_FEATURE_ARM_NIGHT },
   { value: 'armed_vacation', labelKey: 'alarm.mode.vacation', icon: Plane, feature: ALARM_FEATURE_ARM_VACATION },
   { value: 'armed_custom_bypass', labelKey: 'alarm.mode.customBypass', icon: ShieldPlus, feature: ALARM_FEATURE_ARM_CUSTOM_BYPASS },
@@ -206,7 +228,7 @@ const ALARM_VISUALS = {
     ringGlow: 'rgba(255,59,48,0.46)',
   },
   armed_away: {
-    icon: Plane,
+    icon: Shield,
     badgeKey: 'security.visual.armedAway.badge',
     helperKey: 'security.visual.armedAway.helper',
     backgroundColor: 'rgba(255,59,48,0.24)',
@@ -294,57 +316,54 @@ function cn(...inputs) {
   return twMerge(clsx(inputs));
 }
 
-function readStorageValue(key) {
-  if (typeof window === 'undefined') return '';
-  const raw = window.localStorage.getItem(key);
-  return typeof raw === 'string' ? raw : '';
-}
-
-function normalizeStoredEntityIds(values) {
-  if (!Array.isArray(values)) return [];
-  return [...new Set(values
-    .filter((value) => typeof value === 'string')
-    .map((value) => value.trim())
-    .filter(Boolean))];
-}
-
-function readStoredEntitySelection(key) {
-  if (typeof window === 'undefined') return null;
-  const raw = window.localStorage.getItem(key);
-  if (typeof raw !== 'string' || raw.trim().length === 0) return null;
-  try {
-    const parsed = JSON.parse(raw);
-    if (Array.isArray(parsed)) {
-      const legacyIds = normalizeStoredEntityIds(parsed);
-      // In the old format an empty list could be written while HA was still loading.
-      // Treat it as automatic discovery; future explicit empty selections use v2.
-      return legacyIds.length > 0 ? legacyIds : null;
-    }
-    if (parsed?.version === 2 && parsed?.mode === 'custom') {
-      return normalizeStoredEntityIds(parsed.ids);
-    }
-    return null;
-  } catch {
-    return null;
-  }
-}
-
-function writeStoredEntitySelection(key, ids) {
-  if (typeof window === 'undefined') return;
-  window.localStorage.setItem(key, JSON.stringify({
-    version: 2,
-    mode: 'custom',
-    ids: normalizeStoredEntityIds(ids),
-  }));
-}
-
 function formatClockTime(date, locale) {
   return date.toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' });
 }
 
-function isBinarySensorOpen(value) {
-  const normalized = `${value ?? ''}`.trim().toLowerCase();
-  return normalized === 'on' || normalized === 'open' || normalized === 'detected' || normalized === 'true';
+// The row icon says what the sensor is; a door also shows whether it is open.
+const SENSOR_KIND_ICONS = {
+  door: DoorClosed,
+  window: Blinds,
+  motion: Footprints,
+  hazard: Flame,
+  moisture: Droplets,
+  generic: CircleDot,
+};
+
+// The pill icon says what the reading is. The padlock belongs to doors and
+// windows only; a quiet detector gets a plain check instead.
+const SENSOR_STATE_ICONS = {
+  door: { active: Unlock, inactive: Lock },
+  window: { active: Unlock, inactive: Lock },
+  motion: { active: Activity, inactive: Check },
+  hazard: { active: AlertTriangle, inactive: Check },
+  moisture: { active: Droplets, inactive: Check },
+  generic: { active: CircleDot, inactive: Check },
+};
+
+const SENSOR_TONE_CLASSES = {
+  danger: {
+    row: 'border-[color:color-mix(in_srgb,var(--ui-danger)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_8%,transparent)]',
+    pill: 'border-[color:color-mix(in_srgb,var(--ui-danger)_45%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_14%,transparent)] text-[color:var(--ui-danger)]',
+  },
+  success: {
+    row: '',
+    pill: 'border-[color:color-mix(in_srgb,var(--ui-success)_45%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-success)_14%,transparent)] text-[color:var(--ui-success)]',
+  },
+  neutral: {
+    row: '',
+    pill: 'border-[color:var(--ui-tone-unavailable-border)] bg-[color:var(--ui-tone-unavailable-bg)] text-[color:var(--ui-tone-unavailable-text)]',
+  },
+};
+
+function resolveSensorRowIcon(status) {
+  if (status.kind === 'door' && status.condition === 'active') return DoorOpen;
+  return SENSOR_KIND_ICONS[status.kind] ?? CircleDot;
+}
+
+function resolveSensorStateIcon(status) {
+  if (status.condition === 'unavailable') return WifiOff;
+  return SENSOR_STATE_ICONS[status.kind]?.[status.condition] ?? CircleDot;
 }
 
 function resolveSensorFriendlyName(entityId, liveEntity) {
@@ -355,14 +374,6 @@ function resolveSensorFriendlyName(entityId, liveEntity) {
     .split('_')
     .map((w) => (w ? `${w[0].toUpperCase()}${w.slice(1)}` : w))
     .join(' ');
-}
-
-function resolveSensorType(entityId, liveEntity) {
-  const deviceClass = `${liveEntity?.rawAttributes?.device_class ?? ''}`.trim().toLowerCase();
-  const token = `${entityId} ${deviceClass}`.toLowerCase();
-  if (token.includes('door')) return 'door';
-  if (token.includes('window')) return 'window';
-  return 'sensor';
 }
 
 function isSecuritySensorEntity(entityId, liveEntity) {
@@ -518,7 +529,16 @@ function SecurityMainShield({
   commandFeedback,
 }) {
   const { t } = useI18n();
+  const prefersReducedMotion = useReducedMotion();
   const Icon = visual.icon;
+  // The halo pulses forever, so with reduced motion it holds still at the
+  // brightness it would pulse around; the state still reads from its colour.
+  const haloAnimation = prefersReducedMotion
+    ? { boxShadow: `0 0 0 2px ${visual.pulseColor}`, opacity: isTransitioning ? 0.4 : 0.16, scale: 1 }
+    : { boxShadow: `0 0 0 2px ${visual.pulseColor}`, opacity: isTransitioning ? [0.2, 0.58, 0.22] : [0.08, 0.24, 0.08], scale: isTransitioning ? [1, 1.07, 1] : [1, 1.025, 1] };
+  const haloTransition = prefersReducedMotion
+    ? { duration: 0 }
+    : { duration: isTransitioning ? 2.8 : 4.2, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' };
   return (
     <section className="dashboard-content-surface rounded-xl p-4 sm:rounded-xl sm:p-6">
       <div className="flex items-center justify-between gap-3">
@@ -547,8 +567,8 @@ function SecurityMainShield({
           >
             <motion.div
               className="pointer-events-none absolute -inset-3 rounded-full sm:-inset-4"
-              animate={{ boxShadow: `0 0 0 2px ${visual.pulseColor}`, opacity: isTransitioning ? [0.2, 0.58, 0.22] : [0.08, 0.24, 0.08], scale: isTransitioning ? [1, 1.07, 1] : [1, 1.025, 1] }}
-              transition={{ duration: isTransitioning ? 2.8 : 4.2, repeat: Number.POSITIVE_INFINITY, ease: 'easeInOut' }}
+              animate={haloAnimation}
+              transition={haloTransition}
             />
             {showDelayProgress ? (
               <svg className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox={`0 0 ${SHIELD_SIZE} ${SHIELD_SIZE}`} fill="none">
@@ -568,7 +588,7 @@ function SecurityMainShield({
               </svg>
             ) : null}
             <div className="relative z-10 flex max-w-[80%] flex-col items-center text-center">
-              <Icon className={cn('h-12 w-12 text-[color:var(--ui-text-primary)] sm:h-14 sm:w-14', isTransitioning ? 'animate-spin' : '')} />
+              <Icon className={cn('h-12 w-12 text-[color:var(--ui-text-primary)] sm:h-14 sm:w-14', isTransitioning && !prefersReducedMotion ? 'animate-spin' : '')} />
               <p className="mt-4 text-[11px] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-primary)] sm:text-xs">{statusLabel}</p>
               <p className="mt-1.5 text-[11px] leading-snug text-[color:var(--ui-text-secondary)] sm:text-xs">{t(visual.helperKey)}</p>
               {showDelayProgress ? <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:var(--ui-text-secondary)]">{t('security.shield.exitDelay', { seconds: delayRemainingSeconds })}</p> : null}
@@ -642,12 +662,27 @@ function SecurityNoAlarmPanel() {
   );
 }
 
+/** Shown when Home Assistant did not accept a security setting change. */
+function SecuritySettingsSaveError({ message }) {
+  if (!message) return null;
+  return (
+    <p
+      role="alert"
+      className="flex items-start gap-2 rounded-2xl border border-[color:color-mix(in_srgb,var(--ui-danger)_40%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_10%,transparent)] px-3 py-2 text-xs font-medium text-[color:var(--ui-danger)]"
+    >
+      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+      {message}
+    </p>
+  );
+}
+
 function SecurityEntityPickerModal({
   isOpen,
   title,
   description,
   entities,
   selectedEntityIds,
+  errorMessage = '',
   onToggleEntity,
   onSelectAll,
   onSelectNone,
@@ -679,93 +714,112 @@ function SecurityEntityPickerModal({
       size="xl"
       zIndex={290}
       closeLabel={t('security.picker.close')}
-      backdropClassName="bg-white/[0.02] backdrop-blur-2xl"
       bodyClassName="flex flex-col overflow-hidden"
     >
-            <div className="liquid-glass-card mt-4 px-4 py-3">
-              <label className="flex items-center gap-3">
-                <span className="inline-flex rounded-full border border-white/10 bg-white/10 p-2"><Search className="h-3.5 w-3.5 text-white/75" /></span>
-                <input value={query} onChange={(event) => setQuery(event.target.value)} className="w-full bg-transparent text-sm text-white placeholder:text-white/45 outline-none" placeholder={t('security.picker.searchPlaceholder')} />
-              </label>
-            </div>
+      {/* The modal is portalled to the document body, outside the page, so it
+          takes its colours from the theme tokens on the root element only. */}
+      <div className="dashboard-content-surface-soft rounded-2xl px-4 py-3">
+        <label className="flex items-center gap-3">
+          <span className="inline-flex rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-2"><Search className="h-3.5 w-3.5 text-[color:var(--ui-text-secondary)]" /></span>
+          <input value={query} onChange={(event) => setQuery(event.target.value)} className="w-full bg-transparent text-sm text-[color:var(--ui-text-primary)] placeholder:text-[color:var(--ui-text-tertiary)] outline-none" placeholder={t('security.picker.searchPlaceholder')} />
+        </label>
+      </div>
 
-            <div className="mt-4 flex items-center justify-between gap-2">
-              <p className="text-xs text-white/60">
-                {t('security.picker.selectedLabel')} <span className="font-semibold text-white">{selectedEntityIds.length}</span> / {entities.length}
-              </p>
-              <div className="flex items-center gap-2">
-                <button type="button" onClick={onSelectAll} className="rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-semibold text-white/85 hover:bg-white/[0.14]">
-                  {t('security.picker.all')}
-                </button>
-                <button type="button" onClick={onSelectNone} className="rounded-full border border-white/15 bg-white/[0.08] px-3 py-1 text-xs font-semibold text-white/85 hover:bg-white/[0.14]">
-                  {t('security.picker.none')}
-                </button>
-              </div>
-            </div>
+      {errorMessage ? <div className="mt-3"><SecuritySettingsSaveError message={errorMessage} /></div> : null}
 
-            <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 custom-scrollbar">
-              {filteredEntities.length > 0 ? (
-                filteredEntities.map((entry) => {
-                  const checked = selectedSet.has(entry.entityId);
-                  return (
-                    <button
-                      key={entry.entityId}
-                      type="button"
-                      onClick={() => onToggleEntity(entry.entityId)}
-                      className={cn(
-                        'w-full rounded-2xl border px-3 py-2.5 text-left transition-colors',
-                        checked ? 'border-white/25 bg-white/[0.12]' : 'border-white/10 bg-white/[0.04] hover:bg-white/[0.08]',
-                      )}
-                    >
-                      <div className="flex items-center gap-3">
-                        <span className={cn('inline-flex h-5 w-5 items-center justify-center rounded-md border', checked ? 'border-emerald-300/70 bg-emerald-400/20 text-emerald-100' : 'border-white/20 bg-white/[0.04] text-transparent')}>
-                          <Check className="h-3.5 w-3.5" />
-                        </span>
-                        <div className="min-w-0 flex-1">
-                          <p className="truncate text-sm font-semibold text-white">{entry.name}</p>
-                          <p className="truncate text-[11px] font-light text-white/50">{entry.entityId}</p>
-                        </div>
-                      </div>
-                    </button>
-                  );
-                })
-              ) : (
-                <div className="rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-white/55">
-                  {t('security.picker.empty')}
+      <div className="mt-4 flex items-center justify-between gap-2">
+        <p className="text-xs text-[color:var(--ui-text-secondary)]">
+          {t('security.picker.selectedLabel')} <span className="font-semibold text-[color:var(--ui-text-primary)]">{selectedEntityIds.length}</span> / {entities.length}
+        </p>
+        <div className="flex items-center gap-2">
+          <button type="button" onClick={onSelectAll} className="glass-button min-h-11 rounded-full px-3 text-xs font-semibold">
+            {t('security.picker.all')}
+          </button>
+          <button type="button" onClick={onSelectNone} className="glass-button min-h-11 rounded-full px-3 text-xs font-semibold">
+            {t('security.picker.none')}
+          </button>
+        </div>
+      </div>
+
+      <div className="mt-3 min-h-0 flex-1 space-y-2 overflow-y-auto pr-1 custom-scrollbar">
+        {filteredEntities.length > 0 ? (
+          filteredEntities.map((entry) => {
+            const checked = selectedSet.has(entry.entityId);
+            return (
+              <button
+                key={entry.entityId}
+                type="button"
+                aria-pressed={checked}
+                onClick={() => onToggleEntity(entry.entityId)}
+                className={cn(
+                  'w-full rounded-2xl border px-3 py-2.5 text-left transition-colors',
+                  checked
+                    ? 'border-[color:var(--ui-border-strong)] bg-[color:var(--ui-fill-secondary)]'
+                    : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] hover:bg-[color:var(--ui-fill-secondary)]',
+                )}
+              >
+                <div className="flex items-center gap-3">
+                  <span className={cn(
+                    'inline-flex h-5 w-5 items-center justify-center rounded-md border',
+                    checked
+                      ? 'border-[color:var(--ui-success)] bg-[color:color-mix(in_srgb,var(--ui-success)_16%,transparent)] text-[color:var(--ui-success)]'
+                      : 'border-[color:var(--ui-border-strong)] text-transparent',
+                  )}>
+                    <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">{entry.name}</p>
+                    <p className="truncate text-[11px] text-[color:var(--ui-text-tertiary)]">{entry.entityId}</p>
+                  </div>
                 </div>
-              )}
-            </div>
+              </button>
+            );
+          })
+        ) : (
+          <div className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-3 text-sm text-[color:var(--ui-text-secondary)]">
+            {t('security.picker.empty')}
+          </div>
+        )}
+      </div>
     </GlassModal>
   );
 }
 
 function SecuritySensorRows({ sensors, limitOnMobile = false }) {
   const { t } = useI18n();
-  const getIcon = (type) => (type === 'door' ? House : Blinds);
 
   if (sensors.length === 0) {
     return <div className="dashboard-content-surface-soft rounded-2xl px-4 py-3 text-sm text-[color:var(--ui-text-secondary)]">{t('security.sensors.empty')}</div>;
   }
 
   return sensors.map((sensor, index) => {
-    const Icon = getIcon(sensor.type);
+    const { status } = sensor;
+    const Icon = resolveSensorRowIcon(status);
+    const StateIcon = resolveSensorStateIcon(status);
+    const toneClasses = SENSOR_TONE_CLASSES[status.tone] ?? SENSOR_TONE_CLASSES.neutral;
+    const isUnavailable = status.condition === 'unavailable';
     return (
       <div
         key={sensor.entityId}
         className={cn(
           'dashboard-content-surface-soft rounded-2xl px-4 py-3',
-          sensor.isOpen ? 'border-[#FF3B30]/40 bg-[#FF3B30]/12' : '',
+          toneClasses.row,
           limitOnMobile && index >= 5 ? 'hidden sm:block' : '',
         )}
       >
         <div className="flex items-center gap-3">
-          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]"><Icon className="h-4.5 w-4.5 text-[color:var(--ui-text-secondary)]" /></span>
+          <span className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]"><Icon className="h-4.5 w-4.5 text-[color:var(--ui-text-secondary)]" aria-hidden="true" /></span>
           <div className="min-w-0 flex-1">
-            <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]" title={sensor.name}>{sensor.name}</p>
+            <p
+              className={cn('truncate text-sm font-semibold', isUnavailable ? 'text-[color:var(--ui-text-secondary)]' : 'text-[color:var(--ui-text-primary)]')}
+              title={sensor.name}
+            >
+              {sensor.name}
+            </p>
           </div>
-          <span className={cn('inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold', sensor.isOpen ? 'border-[#FF3B30]/45 bg-[#FF3B30]/20 text-[#FFD2CF]' : 'border-[#34C759]/45 bg-[#34C759]/18 text-[#CDF9D8]')}>
-            {sensor.isOpen ? <Unlock className="h-3.5 w-3.5" /> : <Lock className="h-3.5 w-3.5" />}
-            {sensor.isOpen ? t('security.sensors.open') : t('security.sensors.closed')}
+          <span className={cn('inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold', toneClasses.pill)}>
+            <StateIcon className="h-3.5 w-3.5" aria-hidden="true" />
+            {t(status.labelKey)}
           </span>
         </div>
       </div>
@@ -986,6 +1040,10 @@ export function SecurityDashboard({
   cameraPtzEntityIds = [],
   haEntityRegistry = [],
   deviceAuthUser = null,
+  // The house's security settings from Home Assistant's shared configuration:
+  // undefined when the host does not provide them, null while unreachable.
+  sharedSecurityConfiguration = undefined,
+  onPublishSecurityConfiguration = undefined,
   onCallService,
   onCameraPtzMove,
   onCameraPtzStop,
@@ -993,11 +1051,11 @@ export function SecurityDashboard({
   const { locale, t } = useI18n();
   const [logs, setLogs] = useState([]);
   const [sensorSearchQuery, setSensorSearchQuery] = useState('');
-  const [selectedAlarmEntityId, setSelectedAlarmEntityId] = useState(() => readStorageValue(STORAGE_KEYS.alarmEntityId));
+  const [settingsSaveError, setSettingsSaveError] = useState('');
   const [biometricAvailable, setBiometricAvailable] = useState(false);
   const [biometricAvailabilityResolved, setBiometricAvailabilityResolved] = useState(false);
   const [biometricStatus, setBiometricStatus] = useState(() => t('security.biometric.checking'));
-  const [biometricMessage, setBiometricMessage] = useState('');
+  const [biometricMessage, setBiometricMessage] = useState(null);
   const [isBiometricBusy, setIsBiometricBusy] = useState(false);
   const [isAuthModalOpen, setIsAuthModalOpen] = useState(false);
   const [pendingAlarmState, setPendingAlarmState] = useState(null);
@@ -1015,8 +1073,29 @@ export function SecurityDashboard({
   const [isCameraDirectoryView, setIsCameraDirectoryView] = useState(() => resolveSecurityCamerasFromLocation());
   const [isSensorDirectoryView, setIsSensorDirectoryView] = useState(() => resolveSecuritySensorsFromLocation());
 
-  const [visibleSensorEntityIds, setVisibleSensorEntityIds] = useState(() => readStoredEntitySelection(STORAGE_KEYS.visibleSensorEntityIds));
-  const [visibleCameraEntityIds, setVisibleCameraEntityIds] = useState(() => readStoredEntitySelection(STORAGE_KEYS.visibleCameraEntityIds));
+  // The alarm and the visible sensors and cameras belong to the house, so every
+  // device shows the same. Only a failed write is worth a message: the page then
+  // falls back to what Home Assistant holds.
+  const securitySetting = useSharedPresentationSetting({
+    shared: sharedSecurityConfiguration,
+    canPublish: canManageSecurity,
+    publish: typeof onPublishSecurityConfiguration === 'function'
+      ? async (next, base) => toSharedSettingPublishResult(
+        await onPublishSecurityConfiguration((current) =>
+          applySecurityPresentationPatch(current, diffSecurityPresentation(base, next))),
+      )
+      : undefined,
+    readBrowser: () => readBrowserSecurityPresentation(getSafeStorage()),
+    writeBrowser: (value) => writeBrowserSecurityPresentation(getSafeStorage(), value),
+    isEmpty: isSecurityPresentationEmpty,
+    isEqual: isSameSecurityPresentation,
+    adoptionMarkerKey: SECURITY_SHARED_ADOPTION_MARKER_KEY,
+    onPublishFailed: () => setSettingsSaveError(t('security.settings.saveFailed')),
+  });
+  const updateSecuritySetting = securitySetting.update;
+  const configuredAlarmEntityId = securitySetting.value.alarmEntityId ?? '';
+  const visibleSensorEntityIds = securitySetting.value.visibleSensorEntityIds;
+  const visibleCameraEntityIds = securitySetting.value.visibleCameraEntityIds;
   const [activeCameraEntityId, setActiveCameraEntityId] = useState(null);
   const [isSensorSelectorOpen, setIsSensorSelectorOpen] = useState(false);
   const [isCameraSelectorOpen, setIsCameraSelectorOpen] = useState(false);
@@ -1024,17 +1103,26 @@ export function SecurityDashboard({
   const alarmCommandContextRef = useRef({ available: false, entityId: '' });
   const authSessionActiveRef = useRef(false);
   const securityDirectoryScrollRef = useRef(null);
-  const deviceAuth = useDeviceAuth(deviceAuthUser ?? {
-    id: selectedAlarmEntityId || 'security_dashboard',
-    name: 'security_dashboard',
-    displayName: 'Security Dashboard',
-  });
   const effectiveSecurityEditMode = canManageSecurity && (isEditMode || isMobileSecurityEditMode);
 
   const availableAlarmEntities = useMemo(
     () => (alarmEntityOptions.length > 0 ? [...new Set(alarmEntityOptions)] : Object.keys(haStates).filter((id) => id.startsWith('alarm_control_panel.'))).sort((a, b) => a.localeCompare(b, locale)),
     [alarmEntityOptions, haStates, locale],
   );
+  // A configured alarm that no longer exists falls back to the first one Home
+  // Assistant offers. That fallback is only shown, never saved, so the house
+  // keeps a deliberate choice rather than whatever happened to be listed first.
+  const selectedAlarmEntityId = useMemo(() => {
+    if (availableAlarmEntities.length === 0) return configuredAlarmEntityId;
+    return configuredAlarmEntityId && availableAlarmEntities.includes(configuredAlarmEntityId)
+      ? configuredAlarmEntityId
+      : availableAlarmEntities[0];
+  }, [availableAlarmEntities, configuredAlarmEntityId]);
+  const deviceAuth = useDeviceAuth(deviceAuthUser ?? {
+    id: selectedAlarmEntityId || 'security_dashboard',
+    name: 'security_dashboard',
+    displayName: 'Security Dashboard',
+  });
   const alarmDropdownOptions = useMemo(
     () =>
       availableAlarmEntities.map((entityId) => ({
@@ -1105,12 +1193,11 @@ export function SecurityDashboard({
   );
 
   const sensors = useMemo(
-    () => selectedSensorEntityIds.map((entityId) => ({
+    () => sortSecuritySensorsUnavailableFirst(selectedSensorEntityIds.map((entityId) => ({
       entityId,
       name: resolveSensorFriendlyName(entityId, haStates[entityId]),
-      type: resolveSensorType(entityId, haStates[entityId]),
-      isOpen: isBinarySensorOpen(haStates[entityId]?.state),
-    })),
+      status: resolveSecuritySensorStatus(entityId, haStates[entityId]),
+    }))),
     [selectedSensorEntityIds, haStates],
   );
 
@@ -1297,15 +1384,10 @@ export function SecurityDashboard({
   }, [navigationRoute, suppressBrowserNavigation]);
 
   useEffect(() => {
-    if (availableAlarmEntities.length > 0) {
-      setSelectedAlarmEntityId((curr) => (curr && availableAlarmEntities.includes(curr) ? curr : availableAlarmEntities[0]));
-    }
-  }, [availableAlarmEntities]);
-
-  useEffect(() => {
     if (!effectiveSecurityEditMode) {
       setIsSensorSelectorOpen(false);
       setIsCameraSelectorOpen(false);
+      setSettingsSaveError('');
     }
   }, [effectiveSecurityEditMode]);
 
@@ -1315,25 +1397,6 @@ export function SecurityDashboard({
     setIsSensorSelectorOpen(false);
     setIsCameraSelectorOpen(false);
   }, [canManageSecurity]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined') {
-      if (selectedAlarmEntityId) window.localStorage.setItem(STORAGE_KEYS.alarmEntityId, selectedAlarmEntityId);
-      else window.localStorage.removeItem(STORAGE_KEYS.alarmEntityId);
-    }
-  }, [selectedAlarmEntityId]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && visibleSensorEntityIds !== null) {
-      writeStoredEntitySelection(STORAGE_KEYS.visibleSensorEntityIds, visibleSensorEntityIds);
-    }
-  }, [visibleSensorEntityIds]);
-
-  useEffect(() => {
-    if (typeof window !== 'undefined' && visibleCameraEntityIds !== null) {
-      writeStoredEntitySelection(STORAGE_KEYS.visibleCameraEntityIds, visibleCameraEntityIds);
-    }
-  }, [visibleCameraEntityIds]);
 
   useEffect(() => {
     if (!armingDelayEndAtMs || typeof window === 'undefined') return undefined;
@@ -1668,18 +1731,18 @@ export function SecurityDashboard({
   const enrollBiometric = async () => {
     if (!effectiveSecurityEditMode || !canManageSecurity) return;
     if (!biometricAvailable) {
-      setBiometricMessage(t('security.biometric.unavailable'));
+      setBiometricMessage({ tone: 'warning', text: t('security.biometric.unavailable') });
       return;
     }
 
     setIsBiometricBusy(true);
-    setBiometricMessage('');
+    setBiometricMessage(null);
     try {
       const wasEnrolled = deviceAuth.isEnrolled;
       const verified = await deviceAuth.verifyOrEnroll(t('security.biometric.setupPrompt'));
       // Message is never surfaced: it only routes control flow to the catch below.
       if (!verified) throw new Error('device confirmation cancelled');
-      setBiometricMessage(t(wasEnrolled ? 'security.biometric.verified' : 'security.biometric.created'));
+      setBiometricMessage({ tone: 'success', text: t(wasEnrolled ? 'security.biometric.verified' : 'security.biometric.created') });
       appendLog(t(wasEnrolled ? 'security.biometric.logVerified' : 'security.biometric.logCreated'), 'success');
       appendSecurityAuditEvent({
         tone: 'success',
@@ -1687,7 +1750,7 @@ export function SecurityDashboard({
         context: selectedAlarmEntityId || 'Security Dashboard',
       });
     } catch {
-      setBiometricMessage(t('security.biometric.cancelled'));
+      setBiometricMessage({ tone: 'warning', text: t('security.biometric.cancelled') });
       appendSecurityAuditEvent({
         tone: 'warning',
         message: t('security.audit.passkeyFailed'),
@@ -1718,39 +1781,40 @@ export function SecurityDashboard({
       ? t('security.shield.armAction', { mode: primaryShieldActionModeKey ? t(primaryShieldActionModeKey) : '' }).trim()
       : t('security.shield.noMode');
 
-  const toggleVisibleSensorEntity = (entityId) => {
+  // Every change goes through here, so the permission check and the cleared
+  // error live in one place. Automatic discovery (null) turns into an explicit
+  // list the first time someone picks by hand.
+  const changeSecuritySetting = (updater) => {
     if (!effectiveSecurityEditMode || !canManageSecurity) return;
-    setVisibleSensorEntityIds((curr) => {
-      const base = curr === null ? availableSecuritySensorEntities : curr;
-      const exists = base.includes(entityId);
-      if (exists) return base.filter((id) => id !== entityId);
-      return [...base, entityId];
-    });
+    setSettingsSaveError('');
+    updateSecuritySetting(updater);
   };
 
-  const toggleVisibleCameraEntity = (entityId) => {
-    if (!effectiveSecurityEditMode || !canManageSecurity) return;
-    setVisibleCameraEntityIds((curr) => {
-      const base = curr === null ? availableCameraEntities : curr;
-      const exists = base.includes(entityId);
-      if (exists) return base.filter((id) => id !== entityId);
-      return [...base, entityId];
-    });
-  };
+  const toggleEntityId = (ids, entityId) => (
+    ids.includes(entityId) ? ids.filter((id) => id !== entityId) : [...ids, entityId]
+  );
 
-  const selectAllSensors = () => {
-    if (effectiveSecurityEditMode && canManageSecurity) setVisibleSensorEntityIds([...availableSecuritySensorEntities]);
-  };
+  const toggleVisibleSensorEntity = (entityId) => changeSecuritySetting((current) => ({
+    ...current,
+    visibleSensorEntityIds: toggleEntityId(current.visibleSensorEntityIds ?? availableSecuritySensorEntities, entityId),
+  }));
 
-  const selectNoSensors = () => {
-    if (effectiveSecurityEditMode && canManageSecurity) setVisibleSensorEntityIds([]);
-  };
-  const selectAllCameras = () => {
-    if (effectiveSecurityEditMode && canManageSecurity) setVisibleCameraEntityIds([...availableCameraEntities]);
-  };
-  const selectNoCameras = () => {
-    if (effectiveSecurityEditMode && canManageSecurity) setVisibleCameraEntityIds([]);
-  };
+  const toggleVisibleCameraEntity = (entityId) => changeSecuritySetting((current) => ({
+    ...current,
+    visibleCameraEntityIds: toggleEntityId(current.visibleCameraEntityIds ?? availableCameraEntities, entityId),
+  }));
+
+  const selectAllSensors = () => changeSecuritySetting((current) => ({
+    ...current,
+    visibleSensorEntityIds: [...availableSecuritySensorEntities],
+  }));
+  const selectNoSensors = () => changeSecuritySetting((current) => ({ ...current, visibleSensorEntityIds: [] }));
+  const selectAllCameras = () => changeSecuritySetting((current) => ({
+    ...current,
+    visibleCameraEntityIds: [...availableCameraEntities],
+  }));
+  const selectNoCameras = () => changeSecuritySetting((current) => ({ ...current, visibleCameraEntityIds: [] }));
+  const selectAlarmEntity = (entityId) => changeSecuritySetting((current) => ({ ...current, alarmEntityId: entityId }));
 
   const navigateSecurityPage = (targetPath) => {
     const normalizedTarget = `${targetPath}`.trim();
@@ -1801,6 +1865,7 @@ export function SecurityDashboard({
               </button>
             ) : null}
           </div>
+          {settingsSaveError ? <div className="mt-3"><SecuritySettingsSaveError message={settingsSaveError} /></div> : null}
         </header>
       ) : null}
 
@@ -1866,9 +1931,7 @@ export function SecurityDashboard({
                       className="mt-2"
                       options={alarmDropdownOptions}
                       selected={alarmDropdownOptions.find((option) => option.id === selectedAlarmEntityId) ?? null}
-                      onChange={(option) => {
-                        if (effectiveSecurityEditMode && canManageSecurity) setSelectedAlarmEntityId(option.id);
-                      }}
+                      onChange={(option) => selectAlarmEntity(option.id)}
                       placeholder={t('security.settings.alarmEntityPlaceholder')}
                       disabled={alarmDropdownOptions.length === 0}
                     />
@@ -1895,7 +1958,20 @@ export function SecurityDashboard({
                           : t(deviceAuth.isEnrolled ? 'security.settings.verifyDevice' : 'security.settings.createPasskey')}
                       </button>
                     </div>
-                    {biometricMessage ? <p className="mt-2 inline-flex items-center gap-1 text-xs text-emerald-200/90"><Check className="h-3.5 w-3.5" />{biometricMessage}</p> : null}
+                    {biometricMessage ? (
+                      <p
+                        className={cn(
+                          'mt-2 inline-flex items-center gap-1 text-xs',
+                          biometricMessage.tone === 'success' ? 'text-[color:var(--ui-success)]' : 'text-[color:var(--ui-warning)]',
+                        )}
+                        role="status"
+                      >
+                        {biometricMessage.tone === 'success'
+                          ? <Check className="h-3.5 w-3.5" aria-hidden="true" />
+                          : <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />}
+                        {biometricMessage.text}
+                      </p>
+                    ) : null}
                   </div>
                 </div>
               </section>
@@ -1974,6 +2050,7 @@ export function SecurityDashboard({
         description={t('security.picker.sensorsDescription')}
         entities={sensorSelectionOptions}
         selectedEntityIds={selectedSensorEntityIds}
+        errorMessage={settingsSaveError}
         onToggleEntity={toggleVisibleSensorEntity}
         onSelectAll={selectAllSensors}
         onSelectNone={selectNoSensors}
@@ -1986,6 +2063,7 @@ export function SecurityDashboard({
         description={t('security.picker.camerasDescription')}
         entities={cameraSelectionOptions}
         selectedEntityIds={selectedCameraEntityIds}
+        errorMessage={settingsSaveError}
         onToggleEntity={toggleVisibleCameraEntity}
         onSelectAll={selectAllCameras}
         onSelectNone={selectNoCameras}

@@ -132,7 +132,8 @@ import {
   type DashboardViewportPreviewMode,
 } from './dashboardViewport';
 import { hasFavoriteGridProjection, resolveFavoriteGridTargetSectionId } from './favoriteGridPlacement';
-import { Activity, LayoutDashboard, Lightbulb, MousePointerClick, PanelRightOpen, PencilLine, PencilRuler, Plus, Settings2, UserRound, Video } from 'lucide-react';
+import { Activity, LayoutDashboard, Lightbulb, MousePointerClick, PanelRightOpen, PencilLine, PencilRuler, Plus, Settings2, Tv, UserRound, Video } from 'lucide-react';
+import { TV_ROUTE, isTvNavigationTarget } from '../../compact/tv/tvRoute';
 import {
   normalizeWidgetTypeLayoutOverrides,
   setActiveWidgetTypeLayoutOverrides,
@@ -253,6 +254,7 @@ import {
   isDashboardAdministrativeApiMessage,
   isDashboardAdministrativeRestRequest,
   isDashboardRestartService,
+  isDashboardSystemMaintenanceService,
 } from '../../security/dashboardAccess';
 import {
   SensitiveActionGateProvider,
@@ -393,6 +395,7 @@ const loadConsumptionEditor = () => import('../settings/ConsumptionEditorSidebar
 const loadAutomationsBuilder = () => import('../../pages/AutomationsBuilder');
 const loadAppGallery = () => import('../../pages/AppGallery');
 const loadMediaDashboard = () => import('../../pages/MediaDashboard');
+const loadTvPage = () => import('../../compact/tv/TvPage');
 const loadRoomsDashboard = () => import('../../pages/RoomsDashboard');
 const loadSecurityDashboard = () => import('../../pages/SecurityDashboard');
 const loadSettingsDashboard = () => import('../../pages/SettingsDashboard');
@@ -413,6 +416,7 @@ const ConsumptionEditorSidebar = React.lazy(loadConsumptionEditor);
 const AutomationsBuilder = React.lazy(loadAutomationsBuilder);
 const AppGallery = React.lazy(loadAppGallery);
 const MediaDashboard = React.lazy(loadMediaDashboard);
+const TvPage = React.lazy(loadTvPage);
 const RoomsDashboard = React.lazy(loadRoomsDashboard);
 const SecurityDashboard = React.lazy(loadSecurityDashboard);
 const SettingsDashboard = React.lazy(loadSettingsDashboard);
@@ -467,6 +471,19 @@ function fingerprintDashboardEditorSnapshot(snapshot: DashboardEditorSnapshot) {
     ...snapshot,
   });
 }
+
+// Integrations that reach the device through the vendor's cloud. Their state
+// comes back in ten or twenty seconds, so a command on them waits this long
+// before it is shown as slow (and then the usual grace before it fails).
+const CLOUD_COMMAND_TIMEOUT_MS = 20_000;
+// A sensor whose history came back short is asked again after this long.
+const HISTORY_RETRY_MS = 10 * 60_000;
+// Background refresh of labels and registries.
+const REGISTRY_POLL_MS = 5 * 60_000;
+const CLOUD_COMMAND_PLATFORMS = new Set([
+  'lg_thinq', 'smartthings', 'tuya', 'spotify', 'nest', 'ecobee', 'ring', 'netatmo', 'tado',
+  'home_connect', 'miele', 'ecovacs', 'roborock', 'switchbot_cloud', 'tesla_fleet', 'teslemetry',
+]);
 
 const MEDIA_FEATURE_PAUSE = 1;
 const MEDIA_FEATURE_SEEK = 2;
@@ -1671,10 +1688,16 @@ export function MainBoard() {
     manageRooms: false,
     manageAutomations: false,
     restartHomeAssistant: false,
+    manageSystemMaintenance: false,
   });
   const callHaService = useCallback(
     async (domain: string, service: string, serviceData: Record<string, unknown>) => {
       if (isDashboardRestartService(domain, service) && !administrativeAccessRef.current.restartHomeAssistant) {
+        return false;
+      }
+      // Updates, host reboot and shutdown, backups: whole-installation actions
+      // Home Assistant lets any signed-in user call, so Casa UI refuses them.
+      if (isDashboardSystemMaintenanceService(domain, service) && !administrativeAccessRef.current.manageSystemMaintenance) {
         return false;
       }
       return rawCallHaService(domain, service, serviceData);
@@ -1712,9 +1735,14 @@ export function MainBoard() {
     },
     [rawCallHaRest, t],
   );
+  // Filled once the entity registry is known (below): which entities sit
+  // behind a cloud integration.
+  const cloudEntityIdsRef = useRef<ReadonlySet<string>>(new Set());
   const commandCoordinator = useDeviceCommandCoordinator({
     entities: haStates,
     isReliable: isHaConnected,
+    minimumTimeoutForEntity: (entityId) =>
+      cloudEntityIdsRef.current.has(entityId) ? CLOUD_COMMAND_TIMEOUT_MS : undefined,
   });
   // The one place command outcomes become something a card can render. It only
   // reports what the coordinator measured; nothing here predicts a state.
@@ -1777,6 +1805,7 @@ export function MainBoard() {
     manageRooms: dashboardSecurity.can('manage_rooms'),
     manageAutomations: dashboardSecurity.can('manage_automations'),
     restartHomeAssistant: dashboardSecurity.can('restart_home_assistant'),
+    manageSystemMaintenance: dashboardSecurity.can('manage_system_maintenance'),
   };
   const [lockTimelineByEntity, setLockTimelineByEntity] = useState<Record<string, ActivityTimelineEntry[]>>({});
   const [lockActivityStatusByEntity, setLockActivityStatusByEntity] = useState<Record<string, ActivityTimelineStatus>>({});
@@ -1785,6 +1814,15 @@ export function MainBoard() {
   const [activityRefreshNonce, setActivityRefreshNonce] = useState(0);
   const [haServiceRegistry, setHaServiceRegistry] = useState<HaServiceRegistry | null>(null);
   const [haEntityRegistry, setHaEntityRegistry] = useState<HaEntityRegistryEntry[]>([]);
+  cloudEntityIdsRef.current = useMemo(
+    () =>
+      new Set(
+        haEntityRegistry
+          .filter((entry) => entry.platform && CLOUD_COMMAND_PLATFORMS.has(entry.platform))
+          .map((entry) => entry.entityId),
+      ),
+    [haEntityRegistry],
+  );
   const [haDeviceRegistry, setHaDeviceRegistry] = useState<HaDeviceRegistryEntry[]>([]);
   const [haFavoriteEntityIds, setHaFavoriteEntityIds] = useState<string[]>([]);
   const [haFavoriteLabelDetected, setHaFavoriteLabelDetected] = useState(false);
@@ -5182,9 +5220,11 @@ export function MainBoard() {
       });
     };
     void loadFavoriteLabels();
+    // Labels and registries change rarely; focus and visibility already refresh
+    // them when someone comes back, so the background poll can be slow.
     const refreshInterval = window.setInterval(() => {
       void loadFavoriteLabels();
-    }, 30000);
+    }, REGISTRY_POLL_MS);
     const handleWindowFocus = () => {
       void loadFavoriteLabels();
     };
@@ -8211,16 +8251,14 @@ export function MainBoard() {
       domain: primaryDomain,
       service: domainService,
       timeoutMs: MEDIA_COMMAND_TTL_MS,
+      // One call, chosen before sending. Retrying after a failure could not
+      // tell "not supported" from "slow to answer", so a second call (and the
+      // toggle that used to follow) could reverse what the user asked for.
       send: async () => {
-        const primaryOk = await callHaService(primaryDomain, domainService, {
-          entity_id: normalizedEntityId,
-        });
-        if (primaryOk) return true;
-        const fallbackOk = await callHaService('homeassistant', genericService, {
-          entity_id: normalizedEntityId,
-        });
-        if (fallbackOk) return true;
-        return callHaService('homeassistant', 'toggle', { entity_id: normalizedEntityId });
+        const hasDomainService = Boolean(haServiceRegistry?.[primaryDomain]?.[domainService]);
+        return hasDomainService
+          ? callHaService(primaryDomain, domainService, { entity_id: normalizedEntityId })
+          : callHaService('homeassistant', genericService, { entity_id: normalizedEntityId });
       },
       confirm: (entity) => {
         const state = normalizeLower(toTrimmedString(entity?.state) ?? toTrimmedString(entity?.stateLabel));
@@ -8719,7 +8757,9 @@ export function MainBoard() {
     [haToken, haUrl, isHaConnected],
   );
 
-  const serverPerformanceHistoryEntityIds = useMemo(
+  // Joined into a string first: the list is rebuilt on every state change,
+  // and a new array each time re-ran the history effect below for nothing.
+  const serverPerformanceHistoryKey = useMemo(
     () =>
       Object.entries(haStatesForUi)
         .filter(([entityId, entity]) => {
@@ -8735,9 +8775,17 @@ export function MainBoard() {
           return isProcessorSensor || isProcessorTemperature;
         })
         .map(([entityId]) => entityId.trim())
-        .filter((entityId) => entityId.length > 0),
+        .filter((entityId) => entityId.length > 0)
+        .join('|'),
     [haStatesForUi],
   );
+  const serverPerformanceHistoryEntityIds = useMemo(
+    () => (serverPerformanceHistoryKey ? serverPerformanceHistoryKey.split('|') : []),
+    [serverPerformanceHistoryKey],
+  );
+  // When a sensor's history was last asked for. A sensor that changes rarely
+  // keeps fewer than three points and was fetched again on every update.
+  const historyAttemptedAtRef = useRef<Record<string, number>>({});
 
   useEffect(() => {
     if (!isHaConnected) {
@@ -8764,11 +8812,17 @@ export function MainBoard() {
         ],
       ),
     );
+    const now = Date.now();
     historyEntityIds.forEach((entityId) => {
       const cached = sensorHistoryByEntity[entityId];
       if (cached && cached.length >= 3) {
         return;
       }
+      const attemptedAt = historyAttemptedAtRef.current[entityId];
+      if (attemptedAt !== undefined && now - attemptedAt < HISTORY_RETRY_MS) {
+        return;
+      }
+      historyAttemptedAtRef.current[entityId] = now;
       if (serverPerformanceHistoryEntityIds.includes(entityId)) {
         void loadSensorHistoryFromRest(entityId).then((nextHistory) => {
           if (nextHistory && nextHistory.length >= 2) {
@@ -9322,13 +9376,17 @@ export function MainBoard() {
   // Opens a device's detail from outside Home: its Home card when it has one,
   // otherwise a card made up for the moment.
   const openEntityDetail = (entityId: string) => {
-    const existing = widgets.find((widget) => widget.entityId === entityId && hasCompactDetail(widget));
+    const existing = widgets.find(
+      (widget) => widget.entityId === entityId && (widget.kind === 'lock' || hasCompactDetail(widget)),
+    );
     if (existing) {
       setTransientDetailWidget(null);
       openWidgetDetail(existing);
       return;
     }
-    const kind = compactKindForEntity(entityId);
+    // Locks have no compact detail yet: they open the full lock panel, which
+    // is where unlocking asks for its code or a confirmation.
+    const kind = compactKindForEntity(entityId) ?? (entityId.startsWith('lock.') ? 'lock' : undefined);
     if (!kind) return;
     const entity = haStatesForUi[entityId];
     const friendlyName = entity?.rawAttributes?.friendly_name;
@@ -9403,6 +9461,13 @@ export function MainBoard() {
         toggleMediaPlayback(widget);
         return;
       case 'cover': {
+        // A garage door or a gate is not moved by a stray tap: its detail
+        // opens, where the action is deliberate. Blinds keep the quick toggle.
+        const deviceClass = haStatesForUi[widget.entityId]?.rawAttributes?.device_class;
+        if (deviceClass === 'garage' || deviceClass === 'gate' || deviceClass === 'door') {
+          openWidgetDetail(widget);
+          return;
+        }
         const coverState = haStatesForUi[widget.entityId]?.state;
         if (coverState === 'open' || coverState === 'opening') {
           closeCover(widget);
@@ -9412,7 +9477,10 @@ export function MainBoard() {
         return;
       }
       case 'lock':
-        void toggleLockDoor(widget);
+        // Never unlock from the tile's icon: the lock panel asks for the code
+        // or a confirmation. Locking would be harmless, but one gesture that
+        // sometimes locks and sometimes unlocks is exactly the risk.
+        openWidgetDetail(widget);
         return;
       case 'vacuum':
         toggleVacuumStartPause(widget);
@@ -10329,6 +10397,8 @@ export function MainBoard() {
   const currentNavigationRoute = canUseBrowserRouteNavigation
     ? `${routerLocation.pathname}${routerLocation.search}${routerLocation.hash}`
     : internalNavigationRoute;
+  // TV is a tab of Media (/media?tab=tv), so the phone keeps its tab bar there.
+  const isTvView = isMediaView && isTvNavigationTarget(currentNavigationRoute);
   const isSecurityImmersiveView = isSecurityView && isSecurityCamerasView;
   const isConsumptionImmersiveView = isConsumptionView && isConsumptionDetailView;
   const isAppGalleryImmersiveView =
@@ -10547,6 +10617,7 @@ export function MainBoard() {
     current:
       !isProfileOpen &&
       !isSettingsView &&
+      !(routeId === 'media' && isTvView) &&
       isDashboardNavigationEntryActive({ entry, isEditMode: false, activeRoute: activeNavigationRoute }),
     onSelect: () => {
       setIsActivityInboxOpen(false);
@@ -10563,6 +10634,24 @@ export function MainBoard() {
   const compactToolNavItems = resolveDashboardNavigationEntries(visibleSidebarPaths, TOOL_DASHBOARD_ROUTE_IDS, t).map(
     (entry, index) => toCompactNavItem(entry, TOOL_DASHBOARD_ROUTE_IDS[index]),
   );
+  const tvNavItem: CompactNavItem = {
+    id: 'tv',
+    label: t('compact.tv.title'),
+    icon: Tv,
+    current: isTvView && !isProfileOpen && !isSettingsView,
+    onSelect: () => {
+      setIsActivityInboxOpen(false);
+      navigateWithinDashboard(TV_ROUTE);
+    },
+    onPrefetch: () => void loadTvPage(),
+  };
+  // TV sits right after Media in the sidebar. The phone's four tab slots keep
+  // the main rooms of the app, so there TV is one tap away in More.
+  const mediaNavIndex = compactPrimaryNavItems.findIndex((item) => item.id === 'media');
+  const compactSidebarPrimaryItems =
+    mediaNavIndex >= 0
+      ? [...compactPrimaryNavItems.slice(0, mediaNavIndex + 1), tvNavItem, ...compactPrimaryNavItems.slice(mediaNavIndex + 1)]
+      : [...compactPrimaryNavItems, tvNavItem];
   const babyNavItem: CompactNavItem = {
     id: 'baby',
     label: t('babyMonitor.title'),
@@ -10615,6 +10704,7 @@ export function MainBoard() {
   ];
   const compactTabItems = compactPrimaryNavItems.slice(0, 4);
   const compactMoreItems = [
+    tvNavItem,
     ...compactPrimaryNavItems.slice(4),
     ...compactToolNavItems,
     babyNavItem,
@@ -10679,7 +10769,7 @@ export function MainBoard() {
           variant={isWideViewport ? 'sidebar' : 'rail'}
           navLabel={t('compact.nav.main')}
           brand={{ title: homeTitle, subtitle: homeSubtitle || undefined }}
-          primary={compactPrimaryNavItems}
+          primary={compactSidebarPrimaryItems}
           secondary={[...compactToolNavItems, babyNavItem]}
           utility={compactUtilityNavItems}
           user={{
@@ -10794,19 +10884,33 @@ export function MainBoard() {
           </div>
         ) : isMediaView ? (
           <div className="h-full min-h-0 flex-1 overflow-hidden">
-            <MediaDashboard
-              haConnected={isHaConnected}
-              haStates={haStatesForUi}
-              haAreas={haAreas}
-              haEntityRegistry={haEntityRegistry}
-              haDeviceRegistry={haDeviceRegistry}
-              runHaCoordinatedCommand={runHaCoordinatedCommand}
-              onOpenPlayer={openEntityDetail}
-            />
+            {isTvView ? (
+              <TvPage
+                connected={isHaConnected}
+                callApi={callHaApi}
+                // Saving the channel service goes through set_system_data,
+                // which callHaApi allows only with manage_rooms.
+                canConfigure={Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner) && dashboardSecurity.can('manage_rooms')}
+                userId={haCurrentUser?.id ?? ''}
+              />
+            ) : (
+              <MediaDashboard
+                haConnected={isHaConnected}
+                haStates={haStatesForUi}
+                haAreas={haAreas}
+                haEntityRegistry={haEntityRegistry}
+                haDeviceRegistry={haDeviceRegistry}
+                runHaCoordinatedCommand={runHaCoordinatedCommand}
+                onOpenPlayer={openEntityDetail}
+              />
+            )}
           </div>
         ) : isRoomsView ? (
           <div className="h-full min-h-0 flex-1 overflow-hidden">
             <RoomsDashboard
+              onOpenEntity={openEntityDetail}
+              sharedHiddenEntitiesByRoom={haDashboardLayoutPersistence.sharedPresentation?.rooms.hiddenEntitiesByRoom ?? null}
+              onPublishHiddenEntitiesByRoom={haDashboardLayoutPersistence.publishRoomsHiddenEntities}
               isEditMode={isEditMode}
               suppressBrowserNavigation={!canUseBrowserRouteNavigation}
               navigationRoute={internalNavigationRoute}
@@ -10827,6 +10931,8 @@ export function MainBoard() {
           <div className="h-full min-h-0 flex-1 overflow-hidden">
             <SecurityDashboard
               isEditMode={isEditMode}
+              sharedSecurityConfiguration={haDashboardLayoutPersistence.sharedPresentation?.security ?? null}
+              onPublishSecurityConfiguration={haDashboardLayoutPersistence.publishSecurityPresentation}
               canManageSecurity={dashboardSecurity.can('manage_security_config')}
               suppressBrowserNavigation={!canUseBrowserRouteNavigation}
               navigationRoute={internalNavigationRoute}
@@ -10926,6 +11032,7 @@ export function MainBoard() {
                 states={haStatesForUi}
                 areas={haAreas}
                 hiddenEntityIds={haHiddenEntityIds}
+                connection={isHaConnected ? 'connected' : haStatus === 'connecting' || haStatus === 'reconnecting' ? 'loading' : 'offline'}
                 isPhone={isCompactViewport}
                 placeLabel={homePlaceLabel || undefined}
                 attentionItems={visibleHomeAttention.items}

@@ -6,6 +6,7 @@ import {
   Bell,
   ChevronRight,
   Cloud,
+  Eye,
   EyeOff,
   Minus,
   PencilLine,
@@ -21,6 +22,7 @@ import {
 } from 'lucide-react';
 import { LinkButton, SectionHeader, StatusChip, Switch, Tile, TileGrid } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
@@ -29,6 +31,7 @@ import { CompactAvatar } from '../shell/CompactNavigation';
 import { buildHomeView, type HomeGroup, type HomeTile } from './homeViewModel';
 import { HomeSearch } from './HomeSearch';
 import { PeopleSheet } from './PeopleSheet';
+import type { TileConnection, TileToggle } from './tileModel';
 import { weatherConditionKey } from './weatherCondition';
 import './search.css';
 import '../shell/shell.css';
@@ -56,6 +59,8 @@ export type CompactHomeProps = {
   states: MockEntityStateMap;
   areas: HaArea[];
   hiddenEntityIds?: ReadonlySet<string>;
+  // Home Assistant's connection: tiles wait while loading, never toggle offline.
+  connection?: TileConnection;
   isPhone: boolean;
   // "Sălaj 261 · Etaj 9": where this Home is. Phones show it under the title.
   placeLabel?: string;
@@ -107,6 +112,21 @@ function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Wid
   );
 }
 
+// What the icon does, said the way it happens: "Turn off" would read as
+// "unlock" on a lock or say nothing about a cover or a player.
+function toggleLabelKey(toggle: TileToggle, isOn: boolean): TranslationKey {
+  switch (toggle) {
+    case 'media':
+      return isOn ? 'compact.home.pause' : 'compact.home.play';
+    case 'cover':
+      return isOn ? 'compact.home.coverClose' : 'compact.home.coverOpen';
+    case 'vacuum':
+      return isOn ? 'compact.home.vacuumPause' : 'compact.home.vacuumStart';
+    default:
+      return isOn ? 'compact.home.turnOff' : 'compact.home.turnOn';
+  }
+}
+
 function TileFor({
   tile,
   props,
@@ -128,8 +148,9 @@ function TileFor({
       tone={presentation.tone}
       wide={tile.wide}
       isOn={presentation.toggle ? presentation.isOn : undefined}
-      onToggle={presentation.toggle ? () => props.onToggleTile(widget) : undefined}
-      toggleLabel={t(presentation.isOn ? 'compact.home.turnOff' : 'compact.home.turnOn', { name: presentation.name })}
+      onToggle={presentation.toggle && props.connection !== 'offline' ? () => props.onToggleTile(widget) : undefined}
+      busy={presentation.command === 'pending' || presentation.command === 'slow'}
+      toggleLabel={t(toggleLabelKey(presentation.toggle, presentation.isOn), { name: presentation.name })}
       onOpen={() => props.onOpenTile(widget)}
       openLabel={t('compact.home.openDetail', { name: presentation.name, status })}
       trailing={
@@ -223,13 +244,46 @@ function EditRow({
         <button
           type="button"
           className="cx-edit-button"
-          onClick={() => editing.onRemoveWidget(widget.id)}
+          onClick={() => editing.onUpdateWidget(widget.id, (current) => ({ ...current, compactHidden: true }))}
           aria-label={t('compact.edit.hide', { name: presentation.name })}
         >
           <EyeOff size={16} aria-hidden="true" />
         </button>
       </span>
     </li>
+  );
+}
+
+// Edit mode only: the cards the owner hid, each with a way back.
+function HiddenGroup({ tiles, editing }: { tiles: HomeTile[]; editing: CompactHomeEditing }) {
+  const { t } = useI18n();
+  return (
+    <section className="cx-home-group" aria-labelledby="cx-group-hidden">
+      <SectionHeader id="cx-group-hidden" title={t('compact.edit.hiddenTitle')} meta={String(tiles.length)} />
+      <ul className="cx-edit-list">
+        {tiles.map(({ widget, presentation }) => {
+          const Icon = presentation.icon;
+          return (
+            <li key={widget.id} className="cx-edit-row">
+              <span className="cx-edit-row__icon" aria-hidden="true">
+                <Icon size={16} strokeWidth={2} />
+              </span>
+              <span className="cx-edit-row__name">{presentation.name}</span>
+              <span className="cx-edit-row__controls">
+                <button
+                  type="button"
+                  className="cx-edit-button"
+                  onClick={() => editing.onUpdateWidget(widget.id, (current) => ({ ...current, compactHidden: false }))}
+                  aria-label={t('compact.edit.show', { name: presentation.name })}
+                >
+                  <Eye size={16} aria-hidden="true" />
+                </button>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -282,11 +336,21 @@ function RoomGroup({ group, props }: { group: HomeGroup; props: CompactHomeProps
 // writes, so it keeps the same persistence, commands and detail views.
 export function CompactHome(props: CompactHomeProps) {
   const { t, formatNumber, formatDate } = useI18n();
-  const { sections, widgets, states, areas, editing, hiddenEntityIds } = props;
+  const { sections, widgets, states, areas, editing, hiddenEntityIds, connection = 'connected' } = props;
 
   const view = useMemo(
-    () => buildHomeView({ sections, widgets, states, areas, t, format: (value, options) => formatNumber(value, options), hiddenEntityIds }),
-    [areas, formatNumber, hiddenEntityIds, sections, states, t, widgets],
+    () =>
+      buildHomeView({
+        sections,
+        widgets,
+        states,
+        areas,
+        t,
+        format: (value, options) => formatNumber(value, options),
+        hiddenEntityIds,
+        connection,
+      }),
+    [areas, connection, formatNumber, hiddenEntityIds, sections, states, t, widgets],
   );
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
@@ -431,6 +495,9 @@ export function CompactHome(props: CompactHomeProps) {
       ) : (
         <div className="cx-home-rooms">
           {view.groups.map((group) => <RoomGroup key={group.id} group={group} props={props} />)}
+          {editing.isEditing && view.hidden.length > 0 ? (
+            <HiddenGroup tiles={view.hidden} editing={editing} />
+          ) : null}
         </div>
       )}
 

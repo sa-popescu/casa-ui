@@ -52,8 +52,9 @@ describe('Tile', () => {
     expect(tile.dataset.wide).toBe('true');
   });
 
-  it('offers no controls while the device is unavailable, and says so', () => {
+  it('offers no controls while the device is unavailable, but still opens its detail', () => {
     const onToggle = vi.fn();
+    const onOpen = vi.fn();
     render(
       <Tile
         name="Bedroom TV"
@@ -61,11 +62,17 @@ describe('Tile', () => {
         icon={Fan}
         tone="unavailable"
         onToggle={onToggle}
-        onOpen={vi.fn()}
+        onOpen={onOpen}
+        openLabel="Open Bedroom TV"
         trailing={<span>50%</span>}
       />,
     );
-    expect(screen.queryByRole('button')).toBeNull();
+    // The only button opens the detail, where the user can see why.
+    const buttons = screen.getAllByRole('button');
+    expect(buttons).toHaveLength(1);
+    fireEvent.click(screen.getByRole('button', { name: 'Open Bedroom TV' }));
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(onToggle).not.toHaveBeenCalled();
     expect(screen.getByText('Unavailable')).toBeTruthy();
     expect(screen.queryByText('50%')).toBeNull();
     expect(document.querySelector('.cx-tile')?.getAttribute('aria-disabled')).toBe('true');

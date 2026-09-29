@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 import {
   BatteryLow,
   CheckCheck,
@@ -30,7 +30,10 @@ import {
   type HomeAttentionItem,
   type HomeAttentionSeverity,
 } from '../../components/homeAttention/homeAttentionEngine';
-import type { HomeAttentionSnoozePreset } from '../../components/homeAttention/homeAttentionSuppressions';
+import {
+  useHomeAttentionSuppressions,
+  type HomeAttentionSnoozePreset,
+} from '../../components/homeAttention/homeAttentionSuppressions';
 import './activity.css';
 
 type InboxTab = 'attention' | 'history';
@@ -67,6 +70,9 @@ const SEVERITY_ICON: Record<HomeAttentionSeverity, LucideIcon> = {
 };
 
 const SNOOZE_PRESETS: HomeAttentionSnoozePreset[] = ['hour', 'evening', 'tomorrow'];
+
+// What the last Ignore or Ignore all hid, so it can be taken back.
+type IgnoredBatch = { ids: string[]; title?: string };
 
 function AttentionRow({
   item,
@@ -276,10 +282,46 @@ export function ActivityInbox({ open, onClose, initialTab = 'attention', attenti
   const { t } = useI18n();
   const { markAllAsRead, unreadCount } = useNotifications();
   const [tab, setTab] = useState<InboxTab>(initialTab);
+  // Ignoring used to be final, and one mistaken tap on "Ignore all" meant
+  // turning every alert back on one by one in Settings. The undo goes straight
+  // to the dismissals store that onIgnore and onIgnoreAll write to, so the
+  // inbox needs nothing more from its parent.
+  const { releaseItems } = useHomeAttentionSuppressions();
+  const [lastIgnored, setLastIgnored] = useState<IgnoredBatch | null>(null);
+  const undoButtonRef = useRef<HTMLButtonElement | null>(null);
+  const undoMessageId = useId();
 
   useEffect(() => {
     if (open) setTab(initialTab);
   }, [initialTab, open]);
+
+  // The undo belongs to this visit of the inbox.
+  useEffect(() => {
+    if (!open) setLastIgnored(null);
+  }, [open]);
+
+  // The button that was pressed is gone with its alert, which would drop the
+  // focus to the page; it lands on Undo instead, the one useful next step.
+  useEffect(() => {
+    if (lastIgnored) undoButtonRef.current?.focus();
+  }, [lastIgnored]);
+
+  const handleIgnore = (item: HomeAttentionItem) => {
+    attention.onIgnore(item);
+    setLastIgnored({ ids: [item.id], title: item.title });
+  };
+
+  const handleIgnoreAll = () => {
+    // The same rule onIgnoreAll applies: critical items are never hidden.
+    const ids = attention.items.filter((item) => item.severity !== 'critical').map((item) => item.id);
+    attention.onIgnoreAll();
+    if (ids.length > 0) setLastIgnored({ ids });
+  };
+
+  const handleUndo = () => {
+    if (lastIgnored) releaseItems(lastIgnored.ids);
+    setLastIgnored(null);
+  };
 
   // Opening the attention tab is reading the notifications on it.
   useEffect(() => {
@@ -304,13 +346,31 @@ export function ActivityInbox({ open, onClose, initialTab = 'attention', attenti
 
       {tab === 'attention' ? (
         <div className="flex flex-col gap-5">
+          {lastIgnored ? (
+            <div className="cx-inbox-undo" role="status">
+              <p id={undoMessageId} className="cx-inbox-undo__text">
+                {lastIgnored.ids.length === 1 && lastIgnored.title
+                  ? t('attention.ignored.one', { title: lastIgnored.title })
+                  : t('attention.ignored.many', { count: lastIgnored.ids.length })}
+              </p>
+              <button
+                ref={undoButtonRef}
+                type="button"
+                className="cx-inbox-action"
+                aria-describedby={undoMessageId}
+                onClick={handleUndo}
+              >
+                {t('attention.undo')}
+              </button>
+            </div>
+          ) : null}
           {attention.items.length === 0 ? (
             <p className="cx-inbox-empty">{t('compact.activity.attention.empty')}</p>
           ) : (
             <>
             {attention.items.some((item) => item.severity !== 'critical') && attention.items.length > 1 ? (
               <div className="cx-inbox-actions">
-                <button type="button" className="cx-header-button" onClick={attention.onIgnoreAll}>
+                <button type="button" className="cx-header-button" onClick={handleIgnoreAll}>
                   <CheckCheck size={16} aria-hidden="true" />
                   {t('compact.activity.ignoreAll')}
                 </button>
@@ -327,7 +387,7 @@ export function ActivityInbox({ open, onClose, initialTab = 'attention', attenti
                     attention.onOpenItem(target);
                   }}
                   onSnooze={attention.onSnooze}
-                  onIgnore={attention.onIgnore}
+                  onIgnore={handleIgnore}
                 />
               ))}
             </ul>

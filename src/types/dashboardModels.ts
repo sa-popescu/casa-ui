@@ -113,6 +113,9 @@ export type Widget = {
   // Compact Home: shown two tiles wide. Unset follows the default for the
   // kind (climate is wide, everything else single).
   compactWide?: boolean;
+  // Compact Home: hidden by the owner. The card is kept, with its settings, so
+  // the choice survives a rebuild and can be undone from edit mode.
+  compactHidden?: boolean;
   placementPolicy?: 'manual' | 'favorites-auto';
   alarmRequireAuthToDisarm?: boolean;
   lockRequireAuthToUnlock?: boolean;

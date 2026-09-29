@@ -165,3 +165,53 @@ describe('applyGeneratedPlan', () => {
     expect(copies[0].parentSectionId).toBe('section-stack-grid-1');
   });
 });
+
+describe('applyGeneratedPlan keeps the owner\'s choices', () => {
+  const at = (entry: Widget, x: number, y: number): Widget => ({ ...entry, layout: { ...entry.layout, x, y } });
+
+  it('carries pins, wide tiles, hidden cards and card settings over to the new cards', () => {
+    const previous: Widget = {
+      ...widget('fan.old_id', 'fan.ceiling_fan', 'section-generated-dormitor'),
+      isFavorite: true,
+      compactWide: true,
+      compactHidden: true,
+      lockRequireAuthToUnlock: true,
+    };
+    const next = applyGeneratedPlan(
+      layoutOf([section('section-generated-dormitor', 0, 4)], [previous]),
+      freshPlan(),
+      'merge',
+    );
+    const fan = next.widgets.find((entry) => entry.entityId === 'fan.ceiling_fan');
+    expect(fan).toMatchObject({
+      id: 'fan.generated_dormitor__fan_ceiling_fan',
+      isFavorite: true,
+      compactWide: true,
+      compactHidden: true,
+      lockRequireAuthToUnlock: true,
+    });
+  });
+
+  it('keeps the order the owner gave the cards of a room', () => {
+    const plan = planOf(
+      [section('section-generated-hol', 0, 4)],
+      [
+        at(widget('light.generated_hol__a', 'light.a', 'section-generated-hol'), 0, 0),
+        at(widget('light.generated_hol__b', 'light.b', 'section-generated-hol'), 2, 0),
+        at(widget('light.generated_hol__new', 'light.new', 'section-generated-hol'), 4, 0),
+      ],
+    );
+    const owner = layoutOf(
+      [section('section-generated-hol', 0, 4)],
+      [
+        at(widget('light.generated_hol__a', 'light.a', 'section-generated-hol'), 2, 0),
+        at(widget('light.generated_hol__b', 'light.b', 'section-generated-hol'), 0, 0),
+      ],
+    );
+    const next = applyGeneratedPlan(owner, plan, 'merge');
+    const order = [...next.widgets]
+      .sort((first, second) => first.layout.y - second.layout.y || first.layout.x - second.layout.x)
+      .map((entry) => entry.entityId);
+    expect(order).toEqual(['light.b', 'light.a', 'light.new']);
+  });
+});

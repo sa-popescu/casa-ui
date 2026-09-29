@@ -75,7 +75,9 @@ export function Tile({
         <span className="cx-tile__icon">{icon}</span>
       )}
 
-      {onOpen && !unavailable ? (
+      {/* An unavailable device still opens: its detail is where to see why,
+          change its room or reach all its controls. */}
+      {onOpen ? (
         <button type="button" className="cx-tile__body" onClick={onOpen} aria-label={openLabel}>
           {text}
         </button>

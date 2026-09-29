@@ -7,7 +7,7 @@ The `name` value in `configuration.yaml` must be exactly `ha-dashboard-builder-p
 ## Updated panel JS
 
 ```js
-const PANEL_BRIDGE_PROTOCOL_VERSION = 5;
+const PANEL_BRIDGE_PROTOCOL_VERSION = 6;
 const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "shared_configuration",
   "app_configurations",
@@ -17,7 +17,14 @@ const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "webrtc_signing",
   "panel_route",
   "radio_stream",
+  "ha_connection",
+  "batched_states",
+  "heartbeat_ping",
+  "live_areas",
 ]);
+// State changes are gathered this long and sent as one message, so a burst
+// of events re-renders the dashboard once instead of once per entity.
+const STATE_BATCH_MS = 200;
 const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "auth/sign_path", "config/auth/list", "get_services",
   "weather/get_forecasts", "call_service", "history/history_during_period",
@@ -195,6 +202,9 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._iframe = null;
     this._lastStates = {};
     this._areas = null;
+    this._lastAreasSource = null;
+    this._lastContextKey = "";
+    this._batchTimer = null;
     this._onMessage = this._onMessage.bind(this);
   }
 
@@ -225,6 +235,10 @@ class HaDashboardBuilderPanel extends HTMLElement {
 
   disconnectedCallback() {
     window.removeEventListener("message", this._onMessage);
+    if (this._batchTimer) {
+      clearTimeout(this._batchTimer);
+      this._batchTimer = null;
+    }
   }
 
   _render() {
@@ -236,6 +250,10 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._iframe.id = "ha-dashboard-frame";
     this._iframe.src = appUrl.toString();
     this._iframe.style.cssText = "width:100%;height:100%;border:none;display:block";
+    // The TV and camera views go fullscreen, play DRM-protected streams and
+    // use picture-in-picture from inside this frame.
+    this._iframe.setAttribute("allow", "fullscreen; encrypted-media; autoplay; picture-in-picture");
+    this._iframe.setAttribute("allowfullscreen", "");
     this.replaceChildren(this._iframe);
     this._iframe.addEventListener("load", () => {
       this._postContext();
@@ -257,15 +275,33 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._iframe.contentWindow.postMessage(payload, window.location.origin);
   }
 
-  _postContext() {
+  // Whether Home Assistant's own websocket is up. While it is down, calls
+  // are queued by the frontend and would run long after the dashboard gave up.
+  _haConnected() {
+    return this._hass?.connected !== false;
+  }
+
+  _postContext(force = true) {
     if (!this._hass) return;
+    const connected = this._haConnected();
+    const key = `${connected}|${JSON.stringify(this._hass.locale ?? null)}`;
+    if (!force && key === this._lastContextKey) return;
+    this._lastContextKey = key;
     this._postToIframe({
       type: "ha-panel-context",
       hassUrl: window.location.origin,
       locale: this._hass.locale ?? null,
+      connected,
       bridgeProtocolVersion: PANEL_BRIDGE_PROTOCOL_VERSION,
       capabilities: PANEL_BRIDGE_CAPABILITIES,
     });
+  }
+
+  // hass.areas (recent Home Assistant) follows renames and deletions live;
+  // older versions fall back to one registry call, cached.
+  _currentAreas() {
+    const live = this._hass?.areas;
+    return live && typeof live === "object" ? Object.values(live) : null;
   }
 
   async _loadAreas() {
@@ -289,11 +325,13 @@ class HaDashboardBuilderPanel extends HTMLElement {
 
   async _postSnapshot() {
     if (!this._hass) return;
-    const areas = await this._loadAreas();
+    const areas = this._currentAreas() ?? await this._loadAreas();
+    this._lastAreasSource = this._hass.areas ?? null;
     this._postToIframe({
       type: "ha-panel-snapshot",
       hassUrl: window.location.origin,
       locale: this._hass.locale ?? null,
+      connected: this._haConnected(),
       bridgeProtocolVersion: PANEL_BRIDGE_PROTOCOL_VERSION,
       capabilities: PANEL_BRIDGE_CAPABILITIES,
       states: this._hass.states ?? {},
@@ -302,18 +340,26 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._lastStates = this._hass.states ?? {};
   }
 
-  _postStateChanged(entityId, state) {
-    this._postToIframe({
-      type: "ha-panel-state-changed",
-      entityId,
-      state: state ?? null,
-    });
-  }
-
   _syncToIframe() {
     if (!this._hass || !this._iframe?.contentWindow) return;
 
-    this._postContext();
+    this._postContext(false);
+
+    if (this._hass.areas && this._hass.areas !== this._lastAreasSource) {
+      this._lastAreasSource = this._hass.areas;
+      this._postToIframe({ type: "ha-panel-areas", areas: this._currentAreas() ?? [] });
+    }
+
+    // Gathered for a moment, then compared with what the app last received.
+    if (this._batchTimer) return;
+    this._batchTimer = setTimeout(() => {
+      this._batchTimer = null;
+      this._flushStates();
+    }, STATE_BATCH_MS);
+  }
+
+  _flushStates() {
+    if (!this._hass || !this._iframe?.contentWindow) return;
 
     const currentStates = this._hass.states ?? {};
     const previousStates = this._lastStates ?? {};
@@ -339,9 +385,10 @@ class HaDashboardBuilderPanel extends HTMLElement {
       return;
     }
 
-    for (const entityId of changedIds) {
-      this._postStateChanged(entityId, currentStates[entityId] ?? null);
-    }
+    this._postToIframe({
+      type: "ha-panel-states-changed",
+      changes: changedIds.map((entityId) => ({ entityId, state: currentStates[entityId] ?? null })),
+    });
     this._lastStates = currentStates;
   }
 
@@ -359,6 +406,12 @@ class HaDashboardBuilderPanel extends HTMLElement {
 
     if (payload.type === "ha-panel-request-route") {
       this._postRoute();
+      return;
+    }
+
+    // The app's heartbeat: a small answer, not the whole state map.
+    if (payload.type === "ha-panel-ping") {
+      this._postToIframe({ type: "ha-panel-pong", connected: this._haConnected() });
       return;
     }
 
@@ -499,6 +552,16 @@ The Radio section of the Media page plays the stations of the Music Assistant li
 - `/api/casaui/radio/stream?uri=library%3A%2F%2Fradio%2F<id>`, which relays that one station's stream. It resolves the address itself from Music Assistant (Radio Browser, SomaFM or a manual URL) and never fetches a URL given by the browser. Most Romanian stations stream over plain http, which a browser will not play inside the https dashboard; the relay also accepts the "ICY 200 OK" answer of old Shoutcast servers.
 
 An `<audio>` element cannot send the Home Assistant token, so the relay is opened with a signed path, as the camera socket is. `auth/sign_path` therefore also accepts exactly that path shape (`^/api/casaui/radio/stream\?uri=library%3A%2F%2Fradio%2F\d{1,9}$`) and nothing else. The parent advertises `radio_stream` and raises `bridgeProtocolVersion` to 5; with an older panel file the dashboard offers only the Music Assistant players.
+
+## Protocol 6: connection, batching, heartbeat
+
+- The context and snapshot messages carry `connected`, Home Assistant's own websocket state (`hass.connected`). While it is false the dashboard shows that Home Assistant is reconnecting and refuses commands; otherwise the frontend would queue them and run them minutes later, long after the dashboard reported a failure. A context message never demotes a working connection: it arrives with every Home Assistant update.
+- State changes are gathered for 200 ms and sent as one `ha-panel-states-changed` message (`changes: [{ entityId, state }]`, `state: null` for a removed entity), so a burst of events re-renders the dashboard once.
+- The heartbeat is `ha-panel-ping`, answered by `ha-panel-pong` with `connected`, instead of a full snapshot every 10 seconds. A full resynchronization still happens on load, after the page was hidden, and after Home Assistant comes back.
+- `ha-panel-areas` carries the areas whenever `hass.areas` changes, so renamed or deleted rooms reach the dashboard without a reload.
+- The app iframe is created with `allow="fullscreen; encrypted-media; autoplay; picture-in-picture"` for the TV and camera views.
+
+The capabilities are `ha_connection`, `batched_states`, `heartbeat_ping` and `live_areas`. The dashboard keeps accepting the older per-entity `ha-panel-state-changed` and answers an older parent with `ha-panel-request-sync` heartbeats.
 
 ## Deep links
 

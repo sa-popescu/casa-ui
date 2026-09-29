@@ -8,7 +8,6 @@ from pathlib import Path
 from typing import Any
 
 from homeassistant.components import frontend, panel_custom
-from homeassistant.components.http import StaticPathConfig
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
@@ -26,9 +25,13 @@ from .const import (
     PANEL_URL_PATH,
     PANEL_WEB_COMPONENT,
     STATIC_URL_PATH,
-    VERSION,
 )
-
+from .frontend_files import (
+    FrontendBuild,
+    FrontendIndexView,
+    read_frontend_build,
+    static_path_configs,
+)
 from .radio import async_register_radio
 
 _LOGGER = logging.getLogger(__name__)
@@ -83,13 +86,14 @@ def _panel_options(
     sidebar_title: str,
     sidebar_icon: str,
     config: dict[str, Any],
+    cache_key: str,
     embed_iframe: bool = False,
 ) -> dict[str, Any]:
     """Build the panel_custom arguments shared by both Casa UI panels."""
     options: dict[str, Any] = {
         "frontend_url_path": frontend_url_path,
         "webcomponent_name": PANEL_WEB_COMPONENT,
-        "module_url": f"{STATIC_URL_PATH}/ha-dashboard-builder-panel.js?v={VERSION}",
+        "module_url": f"{STATIC_URL_PATH}/ha-dashboard-builder-panel.js?v={cache_key}",
         "sidebar_title": sidebar_title,
         "sidebar_icon": sidebar_icon,
         "require_admin": False,
@@ -103,7 +107,7 @@ def _panel_options(
     return options
 
 
-async def _register_baby_panel(hass: HomeAssistant) -> None:
+async def _register_baby_panel(hass: HomeAssistant, build: FrontendBuild) -> None:
     """Register the baby monitor's own sidebar entry at /bebe.
 
     embed_iframe keeps the panel alive while the page is hidden: Home
@@ -123,10 +127,11 @@ async def _register_baby_panel(hass: HomeAssistant) -> None:
         BABY_PANEL_TITLE,
         BABY_PANEL_ICON,
         {
-            "app_url": f"{STATIC_URL_PATH}/index.html?v={VERSION}&route={BABY_PANEL_ROUTE}",
+            "app_url": f"{STATIC_URL_PATH}/index.html?v={build.cache_key}&route={BABY_PANEL_ROUTE}",
             "integration_domain": DOMAIN,
-            "version": VERSION,
+            "version": build.version,
         },
+        build.cache_key,
         embed_iframe=True,
     )
     try:
@@ -147,7 +152,8 @@ async def async_setup_entry(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
     """Register the Casa UI static frontend and sidebar panel."""
-    frontend_directory = Path(__file__).parent / "frontend"
+    integration_directory = Path(__file__).parent
+    frontend_directory = integration_directory / "frontend"
 
     assets_present = await hass.async_add_executor_job(
         _frontend_assets_present, frontend_directory
@@ -159,17 +165,22 @@ async def async_setup_entry(
             "Casa UI frontend assets are missing. Reinstall the integration from HACS."
         )
 
+    # Read on every setup, including the reload that follows a frontend-only
+    # deploy, so the panels below are registered with the new cache key.
+    build = await hass.async_add_executor_job(
+        read_frontend_build, integration_directory
+    )
+
     domain_data = hass.data.setdefault(DOMAIN, {})
     if not domain_data.get("static_registered"):
-        await hass.http.async_register_static_paths(
-            [
-                StaticPathConfig(
-                    STATIC_URL_PATH,
-                    str(frontend_directory),
-                    cache_headers=False,
-                )
-            ]
+        # Static paths and views cannot be unregistered, so they are added
+        # once per Home Assistant start. They serve the directory by its path,
+        # so a deploy that swaps the files in place is picked up as it is.
+        static_paths = await hass.async_add_executor_job(
+            static_path_configs, frontend_directory
         )
+        await hass.http.async_register_static_paths(static_paths)
+        hass.http.register_view(FrontendIndexView(frontend_directory))
         domain_data["static_registered"] = True
 
     # Views and websocket commands cannot be unregistered, so they are added
@@ -192,10 +203,11 @@ async def async_setup_entry(
         PANEL_TITLE,
         PANEL_ICON,
         {
-            "app_url": f"{STATIC_URL_PATH}/index.html?v={VERSION}",
+            "app_url": f"{STATIC_URL_PATH}/index.html?v={build.cache_key}",
             "integration_domain": DOMAIN,
-            "version": VERSION,
+            "version": build.version,
         },
+        build.cache_key,
         embed_iframe=True,
     )
 
@@ -206,7 +218,7 @@ async def async_setup_entry(
         # reason on the integrations page instead of a traceback in the log.
         raise ConfigEntryError(str(error)) from error
 
-    await _register_baby_panel(hass)
+    await _register_baby_panel(hass, build)
     return True
 
 

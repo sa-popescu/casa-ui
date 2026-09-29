@@ -18,7 +18,10 @@ const budgets = {
 // 285 kB of raw JavaScript per language. Splitting them so a session loads only
 // its active language would cut the entry chunk by more than half and let these
 // numbers come back down; see docs/roadmap.md.
-const totalBudget = { warning: 5_400_000, blocking: 6_000_000 };
+//
+// The limit also makes room for Shaka Player (about 0.5 MB, the DASH build),
+// which the TV page fetches only when a channel starts playing.
+const totalBudget = { warning: 5_400_000, blocking: 6_600_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
 

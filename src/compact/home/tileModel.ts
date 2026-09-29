@@ -28,6 +28,10 @@ import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityState } from '../../types/ha';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import type { TranslationKey } from '../../i18n/translations';
+import { readCommandFeedback } from '../../components/dashboard/mainboard/commandFeedbackModel';
+
+// Covers that are entrances rather than blinds.
+const GUARDED_COVER_CLASSES = new Set(['garage', 'gate', 'door']);
 
 export type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
@@ -48,7 +52,16 @@ export type TilePresentation = {
   setpointStep?: number;
   // A short value for the right edge of a wide tile, e.g. "35%".
   value?: string;
+  // What happened to the last tap: sent and waiting, slow to answer, failed.
+  command?: 'pending' | 'slow' | 'failed';
 };
+
+// Whether the entity map can be trusted: before the first states arrive, or
+// while Home Assistant cannot be reached, a missing entity is not "unavailable".
+export type TileConnection = 'connected' | 'loading' | 'offline';
+
+// A failure stays on the tile this long; the device's own state takes over after.
+const FAILED_COMMAND_VISIBLE_MS = 60_000;
 
 type FormatNumber = (value: number, options?: Intl.NumberFormatOptions) => string;
 
@@ -101,6 +114,54 @@ function onOff(entity: MockEntityState | undefined): boolean {
 }
 
 export function describeTile(
+  widget: Widget,
+  entity: MockEntityState | undefined,
+  t: Translate,
+  format: FormatNumber,
+  connection: TileConnection = 'connected',
+  now = Date.now(),
+): TilePresentation {
+  if (!entity && connection !== 'connected') {
+    return {
+      name: widget.title || widget.entityId,
+      isOn: false,
+      unavailable: false,
+      status: connection === 'loading' ? t('compact.state.loading') : t('compact.state.offline'),
+      tone: 'off',
+      icon: iconForWidget(widget, entity),
+      toggle: null,
+    };
+  }
+  const presentation = describeEntityTile(widget, entity, t, format);
+  return withCommandFeedback(presentation, entity, t, now);
+}
+
+function withCommandFeedback(
+  presentation: TilePresentation,
+  entity: MockEntityState | undefined,
+  t: Translate,
+  now: number,
+): TilePresentation {
+  const feedback = readCommandFeedback(entity?.rawAttributes);
+  if (!feedback || presentation.unavailable) return presentation;
+  if (feedback.state === 'pending') {
+    return feedback.slow
+      ? { ...presentation, command: 'slow', status: t('compact.command.slow') }
+      : { ...presentation, command: 'pending' };
+  }
+  if (feedback.state === 'failed' && now - feedback.updatedAt < FAILED_COMMAND_VISIBLE_MS) {
+    const status =
+      feedback.failure === 'connection'
+        ? t('compact.command.failedConnection')
+        : feedback.failure === 'service_error'
+          ? t('compact.command.failedService')
+          : t('compact.command.failedUnconfirmed');
+    return { ...presentation, command: 'failed', status, tone: 'warning' };
+  }
+  return presentation;
+}
+
+function describeEntityTile(
   widget: Widget,
   entity: MockEntityState | undefined,
   t: Translate,
@@ -224,7 +285,9 @@ export function describeTile(
         status: position !== undefined && state !== 'closed' ? `${stateLabel} · ${Math.round(position)}%` : stateLabel,
         tone: open ? 'power' : 'off',
         icon: Blinds,
-        toggle: 'cover',
+        // A garage door, gate or door opens only from its detail, never from
+        // a stray tap on the icon; blinds keep the quick toggle.
+        toggle: GUARDED_COVER_CLASSES.has(String(entity?.rawAttributes?.device_class ?? '')) ? null : 'cover',
       };
     }
     case 'lock': {
@@ -237,7 +300,9 @@ export function describeTile(
           : state === 'jammed' ? t('compact.state.jammed') : t('compact.state.unlocked'),
         tone: locked ? 'off' : 'warning',
         icon: locked ? Lock : LockOpen,
-        toggle: 'lock',
+        // No icon toggle: unlocking goes through the lock's panel (code or
+        // confirmation), so the whole tile opens it.
+        toggle: null,
       };
     }
     case 'vacuum': {

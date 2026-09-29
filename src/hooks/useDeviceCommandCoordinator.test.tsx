@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useDeviceCommandCoordinator } from './useDeviceCommandCoordinator';
+import { DEFAULT_SLOW_COMMAND_GRACE_MS, useDeviceCommandCoordinator } from './useDeviceCommandCoordinator';
 
 describe('useDeviceCommandCoordinator', () => {
   afterEach(() => {
@@ -73,11 +73,70 @@ describe('useDeviceCommandCoordinator', () => {
       });
     });
     act(() => vi.advanceTimersByTime(601));
+    // Past the usual wait it is only slow, still watched.
+    expect(result.current.statuses['lock.unlock:lock.test']).toMatchObject({
+      phase: 'awaiting_confirmation',
+      slow: true,
+    });
+    expect(rollback).not.toHaveBeenCalled();
+    act(() => vi.advanceTimersByTime(DEFAULT_SLOW_COMMAND_GRACE_MS));
     expect(result.current.statuses['lock.unlock:lock.test']).toMatchObject({
       phase: 'rollback',
       rollbackReason: 'confirmation_timeout',
     });
     expect(rollback).toHaveBeenCalledTimes(1);
+  });
+
+  it('confirms a slow device that answers during the grace period', async () => {
+    vi.useFakeTimers();
+    const rollback = vi.fn();
+    const confirmed = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ entities }) => useDeviceCommandCoordinator({ entities, isReliable: true }),
+      { initialProps: { entities: { 'switch.fridge_express': { state: 'off' } } } },
+    );
+    await act(async () => {
+      await result.current.run({
+        entityId: 'switch.fridge_express',
+        domain: 'switch',
+        service: 'turn_on',
+        timeoutMs: 4000,
+        send: async () => true,
+        confirm: (entity) => entity?.state === 'on',
+        onConfirmed: confirmed,
+        onRollback: rollback,
+      });
+    });
+    act(() => vi.advanceTimersByTime(15_000));
+    rerender({ entities: { 'switch.fridge_express': { state: 'on' } } });
+    expect(result.current.statuses['switch.turn_on:switch.fridge_express']).toMatchObject({ phase: 'confirmed' });
+    expect(confirmed).toHaveBeenCalledTimes(1);
+    expect(rollback).not.toHaveBeenCalled();
+  });
+
+  it('waits longer first for devices behind a cloud service', async () => {
+    vi.useFakeTimers();
+    const { result } = renderHook(() =>
+      useDeviceCommandCoordinator({
+        entities: { 'switch.fridge_express': { state: 'off' } },
+        isReliable: true,
+        minimumTimeoutForEntity: () => 20_000,
+      }),
+    );
+    await act(async () => {
+      await result.current.run({
+        entityId: 'switch.fridge_express',
+        domain: 'switch',
+        service: 'turn_on',
+        timeoutMs: 4000,
+        send: async () => true,
+        confirm: (entity) => entity?.state === 'on',
+      });
+    });
+    act(() => vi.advanceTimersByTime(10_000));
+    expect(result.current.statuses['switch.turn_on:switch.fridge_express'].slow).toBeUndefined();
+    act(() => vi.advanceTimersByTime(10_001));
+    expect(result.current.statuses['switch.turn_on:switch.fridge_express'].slow).toBe(true);
   });
 
   it('confirms momentary commands from the accepted service response', async () => {

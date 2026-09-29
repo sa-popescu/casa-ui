@@ -35,6 +35,8 @@ export type CommandFeedbackEntry = {
   failure?: CommandFailureKind;
   /** Home Assistant's own words, only ever set for a 'service_error'. */
   errorMessage?: string;
+  /** Pending past the usual wait: a slow device, still being watched. */
+  slow?: boolean;
   startedAt: number;
   updatedAt: number;
 };
@@ -166,7 +168,7 @@ export function toCommandFeedbackEntry(
   };
 
   if (status.phase === 'sending' || status.phase === 'awaiting_confirmation') {
-    return { ...base, state: 'pending' };
+    return status.slow ? { ...base, state: 'pending', slow: true } : { ...base, state: 'pending' };
   }
   if (status.phase === 'confirmed') {
     return { ...base, state: 'confirmed' };

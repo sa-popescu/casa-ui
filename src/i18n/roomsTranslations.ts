@@ -228,6 +228,7 @@ const it = {
   lockoutInherited: 'Impostato per tutta la stanza',
   lockoutSaveFailed: 'Non sono riuscito a salvare le impostazioni dei blocchi.',
   lockoutReadOnly: 'Non hai i permessi per salvare queste impostazioni.',
+  hiddenDevicesSaveFailed: 'Home Assistant non ha salvato i dispositivi nascosti. Riprova.',
 } as const;
 
 type RoomsTranslationKey = keyof typeof it;
@@ -290,6 +291,7 @@ const en: RoomsCatalog = {
   lockoutInherited: 'Set for the whole room',
   lockoutSaveFailed: 'Could not save the lockout settings.',
   lockoutReadOnly: 'You do not have permission to save these settings.',
+  hiddenDevicesSaveFailed: 'Home Assistant did not save the hidden devices. Try again.',
 };
 
 const fr: RoomsCatalog = {
@@ -350,6 +352,7 @@ const fr: RoomsCatalog = {
   lockoutInherited: 'Défini pour toute la pièce',
   lockoutSaveFailed: 'Impossible d’enregistrer les réglages de blocage.',
   lockoutReadOnly: 'Vous n’avez pas l’autorisation d’enregistrer ces réglages.',
+  hiddenDevicesSaveFailed: 'Home Assistant n’a pas enregistré les appareils masqués. Réessayez.',
 };
 
 const ro: RoomsCatalog = {
@@ -410,6 +413,7 @@ const ro: RoomsCatalog = {
   lockoutInherited: 'Setat pentru toată camera',
   lockoutSaveFailed: 'Nu s-a putut salva setarea blocărilor.',
   lockoutReadOnly: 'Nu aveți permisiunea de a salva aceste setări.',
+  hiddenDevicesSaveFailed: 'Home Assistant nu a salvat dispozitivele ascunse. Încearcă din nou.',
 };
 
 const catalogs: Record<AppLocale, RoomsCatalog> = { it, en, fr, ro };

@@ -10,6 +10,10 @@ station, then the favicon of its Radio Browser entry, then of any Radio
 Browser entry with the same name. Stations with none get a monogram in the
 dashboard. Logos are kept on disk (a few kilobytes each), so after the first
 fill a restart does not fetch them again.
+
+Favicon URLs are community-edited Radio Browser data, so every request goes
+through public_http's session: public internet addresses only, and at most
+three redirects, each checked like the first request.
 """
 
 from __future__ import annotations
@@ -24,12 +28,13 @@ import time
 from pathlib import Path
 from collections.abc import Awaitable, Callable
 from typing import Any
-from urllib.parse import quote
+from urllib.parse import quote, urlencode
 
 import aiohttp
 
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers.aiohttp_client import async_get_clientsession
+
+from .public_http import PublicSession, UnsafeUrlError
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -38,33 +43,109 @@ LOGO_SIZE = 96
 # only until a better one turns up among the other candidates.
 GOOD_ENOUGH_SOURCE = 64
 MAX_LOGO_BYTES = 1_500_000
+# The byte cap above does not bound memory: a highly compressible PNG of
+# 170 megapixels fits in 1.5 MB and decodes to about 700 MB, enough to kill
+# Home Assistant on a Raspberry Pi. Decoding plus the RGBA copy costs about
+# 8 bytes per pixel, so this budget keeps one logo near 34 MB and the six
+# fetched in parallel near 200 MB; a 96 px logo gains nothing from more.
+# Pillow's own decompression-bomb limit (89 MP warns, 179 MP raises) stays in
+# force underneath; this budget is only stricter, and does not depend on the
+# process-wide Image.MAX_IMAGE_PIXELS that other code could change.
+MAX_SOURCE_PIXELS = 2048 * 2048
+# Only the formats logos and favicons come in. Fewer decoders means fewer
+# plugins whose size header could be misleading or that decode while opening.
+LOGO_FORMATS = ("PNG", "JPEG", "GIF", "WEBP", "ICO", "BMP")
+ICO_SIGNATURE = b"\x00\x00\x01\x00"
+PNG_SIGNATURE = b"\x89PNG\r\n\x1a\n"
 # A station whose logo could not be found is tried again after this long.
 MISSING_RETRY_SECONDS = 24 * 3600
 FETCH_TIMEOUT = aiohttp.ClientTimeout(total=10)
 PARALLEL_FETCHES = 6
 RADIO_BROWSER = "https://all.api.radio-browser.info/json/stations"
+# In the URL rather than as request parameters: a redirect replaces the URL.
+RADIO_BROWSER_QUERY = urlencode({"hidebroken": "true", "order": "clickcount", "reverse": "true", "limit": "10"})
 USER_AGENT = "Mozilla/5.0 (compatible; CasaUI radio logos)"
+
+
+def _ico_frames_within_budget(raw: bytes) -> bool:
+    """Whether every frame of an .ico stays within MAX_SOURCE_PIXELS.
+
+    Pillow decodes an .ico's first frame inside Image.open, before a size can
+    be checked, and a PNG frame can be far larger than the 256 px at most that
+    the icon directory declares. So the real size of each frame is read here
+    from the raw bytes, before Pillow sees the file. A directory or frame
+    header cut short counts as over budget: Pillow could not read it anyway.
+    """
+    if len(raw) < 6:
+        return False
+    frame_count = int.from_bytes(raw[4:6], "little")
+    for index in range(frame_count):
+        entry = 6 + 16 * index
+        if entry + 16 > len(raw):
+            return False
+        offset = int.from_bytes(raw[entry + 12 : entry + 16], "little")
+        header = raw[offset : offset + 24]
+        if header[:8] == PNG_SIGNATURE:
+            # The IHDR chunk always comes first: its width and height follow
+            # the signature, the chunk length and the chunk type.
+            if len(header) < 24:
+                return False
+            width = int.from_bytes(header[16:20], "big")
+            height = int.from_bytes(header[20:24], "big")
+        else:
+            # A DIB frame: BITMAPCOREHEADER (12 bytes, 16-bit sizes) or a
+            # later BITMAPINFOHEADER (signed 32-bit sizes). Its height counts
+            # the colour image and the transparency mask stacked together.
+            if len(header) < 12:
+                return False
+            if int.from_bytes(header[0:4], "little") == 12:
+                width = int.from_bytes(header[4:6], "little")
+                height = int.from_bytes(header[6:8], "little")
+            else:
+                width = abs(int.from_bytes(header[4:8], "little", signed=True))
+                height = abs(int.from_bytes(header[8:12], "little", signed=True))
+            height //= 2
+        if width * height > MAX_SOURCE_PIXELS:
+            return False
+    return True
 
 
 def _render_logo(raw: bytes) -> tuple[bytes, int] | None:
     """Square, transparent-padded 96 px WebP and the source's size in pixels;
-    None for what Pillow cannot read."""
+    None for what Pillow cannot read or what is too large to decode safely."""
     from PIL import Image  # Home Assistant ships Pillow; imported where it runs
 
+    if raw[:4] == ICO_SIGNATURE and not _ico_frames_within_budget(raw):
+        _LOGGER.debug("Logo skipped: an icon frame exceeds %s pixels", MAX_SOURCE_PIXELS)
+        return None
     try:
-        with Image.open(io.BytesIO(raw)) as source:
+        # Image.open reads only the header (the .ico case is checked above),
+        # so the size can be judged before any pixels are decoded.
+        with Image.open(io.BytesIO(raw), formats=LOGO_FORMATS) as source:
             # An .ico holds several sizes; take the largest.
             if getattr(source, "format", None) == "ICO" and hasattr(source, "ico"):
                 sizes = sorted(source.ico.sizes(), key=lambda size: size[0] * size[1])
                 if sizes:
                     source.size = sizes[-1]
+            original_size = max(source.size)
+            # A JPEG can decode straight at 1/2, 1/4 or 1/8 scale, which cuts
+            # its memory by up to 64 times; other formats ignore this. Twice
+            # the logo size keeps the final downscale sharp.
+            drafted = source.draft(None, (LOGO_SIZE * 2, LOGO_SIZE * 2)) is not None
+            if source.width * source.height > MAX_SOURCE_PIXELS:
+                _LOGGER.debug(
+                    "Logo skipped: %sx%s exceeds %s pixels", source.width, source.height, MAX_SOURCE_PIXELS
+                )
+                return None
             image = source.convert("RGBA")
     except Exception:  # noqa: BLE001 - any unreadable file just has no logo
         return None
-    source_size = max(image.width, image.height)
+    # Candidates are ranked by the size of the source itself, not by the size
+    # a JPEG was decoded at.
+    source_size = original_size if drafted else max(image.width, image.height)
     # Scaled to fill the square either way: a small favicon is enlarged,
     # which is softer but reads, where a 16 px mark in a 96 px tile did not.
-    scale = LOGO_SIZE / source_size
+    scale = LOGO_SIZE / max(image.width, image.height)
     image = image.resize(
         (max(1, round(image.width * scale)), max(1, round(image.height * scale))), Image.Resampling.LANCZOS
     )
@@ -81,9 +162,12 @@ class RadioLogoCache:
     def __init__(
         self,
         hass: HomeAssistant,
+        session: PublicSession,
         radio_browser_ids: Callable[[str], Awaitable[list[str]]],
     ) -> None:
         self._hass = hass
+        # Shared with the stream relay; it can only reach the public internet.
+        self._session = session
         # The station's own Radio Browser entries, from Music Assistant.
         self._radio_browser_ids = radio_browser_ids
         self._directory = Path(hass.config.path(".storage", "casaui_radio_logos"))
@@ -187,18 +271,16 @@ class RadioLogoCache:
         return [url for url in urls if not (url in seen or seen.add(url))]
 
     async def _async_radio_browser_favicons(self, url: str, exact_name: str | None) -> list[str]:
-        session = async_get_clientsession(self._hass)
         try:
-            async with session.get(
-                url,
-                params={"hidebroken": "true", "order": "clickcount", "reverse": "true", "limit": "10"},
+            async with self._session.async_get(
+                f"{url}?{RADIO_BROWSER_QUERY}",
                 headers={"User-Agent": USER_AGENT},
                 timeout=FETCH_TIMEOUT,
             ) as response:
                 if response.status != 200:
                     return []
                 stations = await response.json(content_type=None)
-        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError):
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError, UnsafeUrlError):
             return []
         favicons: list[str] = []
         for entry in stations if isinstance(stations, list) else []:
@@ -210,9 +292,8 @@ class RadioLogoCache:
         return favicons
 
     async def _async_download(self, url: str) -> bytes | None:
-        session = async_get_clientsession(self._hass)
         try:
-            async with session.get(url, headers={"User-Agent": USER_AGENT}, timeout=FETCH_TIMEOUT) as response:
+            async with self._session.async_get(url, headers={"User-Agent": USER_AGENT}, timeout=FETCH_TIMEOUT) as response:
                 if response.status != 200:
                     return None
                 content_type = response.headers.get("Content-Type", "").lower()
@@ -228,6 +309,10 @@ class RadioLogoCache:
                         return None
                     chunks.append(chunk)
         except (aiohttp.ClientError, asyncio.TimeoutError):
+            return None
+        except UnsafeUrlError as error:
+            # A LAN address, or a redirect to one: this candidate has no logo.
+            _LOGGER.debug("Logo %s refused: %s", url, error)
             return None
         raw = b"".join(chunks)
         return raw if raw else None

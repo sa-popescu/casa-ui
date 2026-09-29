@@ -690,3 +690,156 @@ describe('useHaDashboardLayoutPersistence', () => {
     expect(stored.publication).toMatchObject({ source: 'rollback', restoredFromRevision: 1 });
   });
 });
+
+describe('useHaDashboardLayoutPersistence shared presentation settings', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  function createHaStore(initial: SharedHouseConfiguration) {
+    const store = { document: initial };
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === 'frontend/get_system_data') {
+        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : store.document };
+      }
+      if (message.type === 'frontend/set_system_data') {
+        if (message.key !== HA_DASHBOARD_REVISION_HISTORY_KEY) store.document = message.value as SharedHouseConfiguration;
+        return undefined;
+      }
+      return null;
+    });
+    return { store, callApi };
+  }
+
+  it('writes security settings on top of the published layout without touching it', async () => {
+    const serverDashboard = buildDashboard('Published');
+    const { store, callApi } = createHaStore(buildDocument(serverDashboard));
+    const onHydrate = vi.fn();
+    const { result } = renderHook(() => useHaDashboardLayoutPersistence({
+      active: true,
+      autoSaveEnabled: false,
+      isConnected: true,
+      canManage: true,
+      userId: 'owner',
+      callApi,
+      dashboard: buildDashboard('Unsaved local draft'),
+      onHydrate,
+    }));
+
+    await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
+    expect(result.current.sharedPresentation?.security.visibleSensorEntityIds).toBeNull();
+
+    await act(async () => {
+      await expect(result.current.publishSecurityPresentation((current) => ({
+        ...current,
+        visibleSensorEntityIds: ['binary_sensor.front_door'],
+      }))).resolves.toMatchObject({ ok: true });
+    });
+
+    expect(store.document.revision).toBe(2);
+    expect(store.document.security.visibleSensorEntityIds).toEqual(['binary_sensor.front_door']);
+    // The local draft is not published along with it.
+    expect(store.document.dashboard.sections[0]?.title).toBe('Published');
+    expect(result.current.sharedPresentation?.security.visibleSensorEntityIds).toEqual(['binary_sensor.front_door']);
+    expect(result.current.serverRevision).toBe(2);
+    expect(result.current.status.phase).not.toBe('saving');
+    expect(onHydrate).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps a settings change another device made to a different field', async () => {
+    const serverDashboard = buildDashboard('Published');
+    const { store, callApi } = createHaStore(buildDocument(serverDashboard));
+    const { result } = renderHook(() => useHaDashboardLayoutPersistence({
+      active: true,
+      autoSaveEnabled: false,
+      isConnected: true,
+      canManage: true,
+      userId: 'owner',
+      callApi,
+      dashboard: serverDashboard,
+      onHydrate: vi.fn(),
+    }));
+    await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
+
+    store.document = createNextSharedHouseConfiguration(
+      store.document,
+      {
+        dashboard: store.document.dashboard,
+        security: { ...store.document.security, alarmEntityId: 'alarm_control_panel.home' },
+        rooms: store.document.rooms,
+      },
+      'other-device',
+    );
+
+    await act(async () => {
+      await expect(result.current.publishRoomsHiddenEntities((current) => ({
+        ...current,
+        kitchen: ['light.ceiling'],
+      }))).resolves.toMatchObject({ ok: true });
+    });
+
+    expect(store.document.revision).toBe(3);
+    expect(store.document.security.alarmEntityId).toBe('alarm_control_panel.home');
+    expect(store.document.rooms.hiddenEntitiesByRoom).toEqual({ kitchen: ['light.ceiling'] });
+    expect(result.current.sharedPresentation?.rooms.hiddenEntitiesByRoom).toEqual({ kitchen: ['light.ceiling'] });
+  });
+
+  it('does not write while the editor keeps a newer remote layout pending', async () => {
+    const serverDashboard = buildDashboard('Published');
+    const { store, callApi } = createHaStore(buildDocument(serverDashboard));
+    const { result } = renderHook(() => useHaDashboardLayoutPersistence({
+      active: true,
+      autoSaveEnabled: false,
+      deferRemoteUpdates: true,
+      isConnected: true,
+      canManage: true,
+      userId: 'owner',
+      callApi,
+      dashboard: serverDashboard,
+      onHydrate: vi.fn(),
+    }));
+    await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
+
+    store.document = createNextSharedHouseConfiguration(
+      store.document,
+      { dashboard: buildDashboard('Remote layout'), security: store.document.security, rooms: store.document.rooms },
+      'other-device',
+    );
+
+    await act(async () => {
+      await expect(result.current.publishSecurityPresentation((current) => ({
+        ...current,
+        alarmEntityId: 'alarm_control_panel.home',
+      }))).resolves.toMatchObject({ ok: false, code: 'server_conflict' });
+    });
+    expect(store.document.revision).toBe(2);
+    expect(store.document.security.alarmEntityId).toBeNull();
+    expect(result.current.pendingRemoteUpdate?.revision).toBe(2);
+  });
+
+  it('refuses to write for a user who cannot manage the house configuration', async () => {
+    const { store, callApi } = createHaStore(buildDocument());
+    const { result } = renderHook(() => useHaDashboardLayoutPersistence({
+      active: true,
+      autoSaveEnabled: false,
+      isConnected: true,
+      canManage: false,
+      userId: 'guest',
+      callApi,
+      dashboard: buildDashboard(),
+      onHydrate: vi.fn(),
+    }));
+    await waitFor(() => expect(result.current.loadStatus).toBe('read_only'));
+    // Read-only devices still see the house settings.
+    expect(result.current.sharedPresentation).not.toBeNull();
+
+    await act(async () => {
+      await expect(result.current.publishSecurityPresentation((current) => ({
+        ...current,
+        alarmEntityId: 'alarm_control_panel.home',
+      }))).resolves.toMatchObject({ ok: false, code: 'server_unauthorized' });
+    });
+    expect(store.document.revision).toBe(1);
+  });
+});

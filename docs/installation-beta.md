@@ -30,8 +30,11 @@ ssh haos 'ha core restart'
 
 `scripts/deploy-to-homeassistant.sh` writes
 `/config/custom_components/casaui/` and archives whatever was already there into
-`/config` first, so a rollback is one extraction away. Pass a different SSH host
-as the first argument.
+`/config` first, so a rollback is one extraction away. It unpacks the new files
+beside the install and swaps them in with a rename, so Home Assistant never
+serves a half-copied frontend. Pass a different SSH host as the first argument.
+The restart above is only needed for the first install; see Updating for later
+deploys.
 
 Then:
 
@@ -53,8 +56,17 @@ The integration registers the panel and serves the frontend itself. You do not n
 1. Create a Casa UI dashboard backup and a Home Assistant backup.
 2. Pull or edit the project, then run `npm run verify` to confirm the build is sound.
 3. Run `npm run build && npm run deploy`.
-4. Restart Home Assistant.
-5. Hard-refresh the browser, or fully close and reopen the Home Assistant app.
+4. Follow what the deploy prints. When only the frontend changed (a version bump
+   alone counts as that), it reloads the Casa UI config entry through the
+   Supervisor API and Core keeps running. When any `*.py` file or
+   `manifest.json` changed, it says a Core restart is required and leaves it to
+   you (`ssh haos 'ha core restart'`); it never restarts Core itself, because a
+   Core restart often hangs the Zigbee dongle. It exits with status 3 when the
+   files are installed but the reload failed.
+5. Refresh open Casa UI pages, or fully close and reopen the Home Assistant app.
+   The panels load `index.html?v=<version>-<hash of the deployed files>` and
+   `index.html` is served with `Cache-Control: no-cache`, so no hard refresh or
+   version bump is needed to get the new build.
 
 See [Updates and rollback](update-and-rollback.md) for the complete procedure.
 

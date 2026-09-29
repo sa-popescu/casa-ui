@@ -23,6 +23,12 @@ type UpdatesCenterModalProps = {
   updates: UpdateEntity[];
   isConnected: boolean;
   isBusy: boolean;
+  /**
+   * Whether this user may install or skip updates (manage_system_maintenance).
+   * Without it the list stays readable but offers no action, because Home
+   * Assistant would accept update.install from any signed-in user.
+   */
+  canManage: boolean;
   /** update.install — installs the available update. */
   onInstall: (entityId: string) => Promise<boolean>;
   /** update.skip — marks the currently available update as skipped ("Rimanda"). */
@@ -46,6 +52,7 @@ export function UpdatesCenterModal({
   updates,
   isConnected,
   isBusy,
+  canManage,
   onInstall,
   onSkip,
   onUpdateAll,
@@ -93,7 +100,7 @@ export function UpdatesCenterModal({
   const anyInstalling = pending?.action === 'install' || updates.some((update) => update.inProgress);
 
   const runItem = async (id: string, action: 'install' | 'skip') => {
-    if (pending) return;
+    if (!canManage || pending) return;
     setItemError(null);
     setPending({ id, action });
     const ok = await (action === 'install' ? onInstall(id) : onSkip(id));
@@ -179,10 +186,21 @@ export function UpdatesCenterModal({
                   const installing = Boolean(update.inProgress) || localInstalling;
                   const isSkipping = pending?.id === update.entityId && pending.action === 'skip';
                   const anyPending = pending !== null;
-                  const isExpanded = expandedId === update.entityId && !installing;
+                  const isExpanded = canManage && expandedId === update.entityId && !installing;
                   const err = itemError?.id === update.entityId ? itemError.message : null;
                   const pct =
                     typeof update.percentage === 'number' ? Math.max(0, Math.min(100, update.percentage)) : null;
+                  const summary = (
+                    <>
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-orange-400" />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-sm font-medium text-[color:var(--ui-text-primary)]">{update.title}</p>
+                        <p className="truncate text-[11px] text-[color:var(--ui-text-secondary)]">
+                          {update.latest ? `${update.installed || '—'} → ${update.latest}` : update.installed || t('settings.updates.available')}
+                        </p>
+                      </div>
+                    </>
+                  );
 
                   return (
                     <div
@@ -221,24 +239,23 @@ export function UpdatesCenterModal({
                         </div>
                       ) : (
                         <>
-                          <button
-                            type="button"
-                            onClick={() => setExpandedId((current) => (current === update.entityId ? null : update.entityId))}
-                            aria-expanded={isExpanded}
-                            className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-white/[0.03]"
-                          >
-                            <span className="h-2 w-2 shrink-0 rounded-full bg-orange-400" />
-                            <div className="min-w-0 flex-1">
-                              <p className="truncate text-sm font-medium text-[color:var(--ui-text-primary)]">{update.title}</p>
-                              <p className="truncate text-[11px] text-[color:var(--ui-text-secondary)]">
-                                {update.latest ? `${update.installed || '—'} → ${update.latest}` : update.installed || t('settings.updates.available')}
-                              </p>
-                            </div>
-                            <ChevronDown
-                              size={16}
-                              className={`shrink-0 text-[color:var(--ui-text-secondary)] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
-                            />
-                          </button>
+                          {canManage ? (
+                            <button
+                              type="button"
+                              onClick={() => setExpandedId((current) => (current === update.entityId ? null : update.entityId))}
+                              aria-expanded={isExpanded}
+                              className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-white/[0.03]"
+                            >
+                              {summary}
+                              <ChevronDown
+                                size={16}
+                                className={`shrink-0 text-[color:var(--ui-text-secondary)] transition-transform ${isExpanded ? 'rotate-180' : ''}`}
+                              />
+                            </button>
+                          ) : (
+                            // Read-only row: nothing to expand, so it is not a button.
+                            <div className="flex w-full items-center gap-3 px-3.5 py-3">{summary}</div>
+                          )}
 
                           <AnimatePresence initial={false}>
                             {isExpanded ? (
@@ -289,18 +306,25 @@ export function UpdatesCenterModal({
               )}
             </div>
 
-            {/* Footer: bulk action (only when there is something to update) */}
+            {/* Footer: bulk action (only when there is something to update), or
+                for a household member the reason there is none. */}
             {count > 0 ? (
               <div className="shrink-0 border-t border-[color:var(--ui-border)] px-5 pb-[calc(var(--app-safe-bottom)+1.25rem)] pt-4 sm:px-6 md:pb-6">
-                <button
-                  type="button"
-                  onClick={onUpdateAll}
-                  disabled={!isConnected || isBusy || anyInstalling}
-                  className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:cursor-default disabled:opacity-45"
-                >
-                  <DownloadCloud size={16} />
-                  {t('settings.updates.installAll', { count })}
-                </button>
+                {canManage ? (
+                  <button
+                    type="button"
+                    onClick={onUpdateAll}
+                    disabled={!isConnected || isBusy || anyInstalling}
+                    className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:cursor-default disabled:opacity-45"
+                  >
+                    <DownloadCloud size={16} />
+                    {t('settings.updates.installAll', { count })}
+                  </button>
+                ) : (
+                  <p className="text-center text-xs font-medium text-[color:var(--ui-text-secondary)]">
+                    {t('settings.updates.adminOnly')}
+                  </p>
+                )}
               </div>
             ) : null}
           </motion.div>

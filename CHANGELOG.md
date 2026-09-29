@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.1.0-beta.26 - 2026-09-29
+
+### Added
+
+- TV page, next to Media: the channels of the DigiTV add-on in Casa UI's own
+  style, with the programme on now, favourites, search and a player sheet
+  (fullscreen and picture in picture). Shaka Player is loaded only when a
+  channel starts. The service address and token are set once by an
+  administrator and kept in Home Assistant; the service answers on the home
+  network only, and the page says so when it cannot be reached.
+- Cards hidden on Home are kept with their settings and listed in edit mode,
+  where they can be shown again. Rebuilding the dashboard keeps pins, wide
+  cards, hidden cards, per-card settings and the order inside each room.
+- Security settings and the devices hidden in Rooms are stored in Home
+  Assistant, so every device shows the same choices.
+- Attention preferences are shared through Home Assistant too; dismissing an
+  alert from the inbox can be undone.
+
+### Changed
+
+- Taps show their progress on the tile: waiting, "slow device" after the
+  usual timeout (cloud devices get 20 s) and a visible failure. A second tap
+  is blocked while one is in flight.
+- While Home Assistant is loading or unreachable, tiles say so instead of
+  "Unavailable" and offer no toggle.
+- Locks, garage doors and gates open their detail instead of toggling from
+  the tile; in Rooms, locking stays one tap, unlocking goes through the detail.
+- Installing updates, rebooting the host and creating or restoring backups
+  need the new "system maintenance" permission.
+- Security lists sensors that do not answer first, as "Unavailable".
+- Panel bridge protocol 6: the panel reports Home Assistant's own connection
+  state, batches state changes, answers a heartbeat and sends area changes
+  live. A hidden tab no longer marks the connection as lost.
+- Frontend files are cached by version plus content hash, and index.html is
+  never cached, so a deploy is picked up on the next load.
+- The deploy script swaps the install in atomically and, when only the
+  frontend changed, reloads the Casa UI entry instead of restarting Core.
+
+### Security
+
+- Radio logos and the radio stream relay only connect to public addresses,
+  checked at every redirect.
+
 ## 0.1.0-beta.25 - 2026-09-29
 
 ### Fixed

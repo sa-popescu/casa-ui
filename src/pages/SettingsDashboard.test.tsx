@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render as renderTestingLibrary, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderTestingLibrary, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../i18n/I18nProvider';
@@ -394,5 +394,121 @@ describe('SettingsDashboard', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Profilo' }));
     expect(onNavigate).toHaveBeenCalledWith('/profile');
+  });
+});
+
+describe('SettingsDashboard system maintenance access', () => {
+  const householdMember = createDashboardSecurityValue({
+    haStatus: 'connected',
+    user: { id: 'member-1' },
+  });
+  const updateStates = {
+    'update.zigbee2mqtt_update': {
+      state: 'on',
+      rawAttributes: {
+        friendly_name: 'Zigbee2MQTT',
+        installed_version: '2.1.0',
+        latest_version: '2.2.0',
+      },
+    },
+  };
+
+  const renderSystemPage = (
+    value: ReturnType<typeof createDashboardSecurityValue>,
+    onCallService = vi.fn(async () => true),
+  ) => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    render(
+      <DashboardSecurityProvider value={value}>
+        <SettingsDashboard
+          {...baseProps}
+          haStates={updateStates}
+          navigationRoute="/settings/system"
+          onCallService={onCallService}
+        />
+      </DashboardSecurityProvider>,
+    );
+    return onCallService;
+  };
+
+  it('shows a household member the readings but no install, backup or power action', () => {
+    const onCallService = renderSystemPage(householdMember);
+
+    // The pending update stays visible, read-only, with the reason.
+    expect(screen.getByText('Zigbee2MQTT')).toBeTruthy();
+    expect(screen.getByText('Only an administrator can install updates.')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Update all/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Back up now/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Restart hardware/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Shut down system/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Restart Home Assistant/ })).toBeNull();
+    // No empty Power card is left behind; refreshing the sensors stays available.
+    expect(screen.queryByText('Critical zone · Power')).toBeNull();
+    expect(screen.getByRole('button', { name: /Refresh sensors/ })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: /^Update center/ }));
+    const updates = within(screen.getByRole('dialog', { name: 'Update Center' }));
+    expect(updates.getByText('Zigbee2MQTT')).toBeTruthy();
+    expect(updates.getByText('Only an administrator can install updates.')).toBeTruthy();
+    expect(updates.queryByRole('button', { name: /Zigbee2MQTT/ })).toBeNull();
+    expect(updates.queryByRole('button', { name: /^Update$/ })).toBeNull();
+    expect(updates.queryByRole('button', { name: /^Skip$/ })).toBeNull();
+    expect(updates.queryByRole('button', { name: /Update all/ })).toBeNull();
+
+    expect(onCallService).not.toHaveBeenCalled();
+  });
+
+  it('offers an administrator the update, backup and power actions', async () => {
+    const onCallService = renderSystemPage(security);
+
+    expect(screen.queryByText('Only an administrator can install updates.')).toBeNull();
+    expect(screen.getByRole('button', { name: /Back up now/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Restart Home Assistant/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Shut down system/ })).toBeTruthy();
+
+    // The power buttons ask for a second tap before they run.
+    const restartHost = screen.getByRole('button', { name: /Restart hardware/ });
+    fireEvent.click(restartHost);
+    fireEvent.click(restartHost);
+    expect(onCallService).toHaveBeenCalledWith('hassio', 'host_reboot', {});
+    // Every action button waits while another action is running.
+    await screen.findByText('Hardware restart started.');
+
+    fireEvent.click(screen.getByRole('button', { name: /Update all \(1\)/ }));
+    expect(onCallService).toHaveBeenCalledWith('update', 'install', {
+      entity_id: 'update.zigbee2mqtt_update',
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: /^Update center/ }));
+    const updates = within(screen.getByRole('dialog', { name: 'Update Center' }));
+    fireEvent.click(updates.getByRole('button', { name: /Zigbee2MQTT/ }));
+    expect(updates.getByRole('button', { name: /^Skip$/ })).toBeTruthy();
+    expect(updates.getByRole('button', { name: /^Update$/ })).toBeTruthy();
+  });
+
+  it('opens the Settings hub for an unknown settings address instead of the System page', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} navigationRoute="/settings/no-such-page" />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Home settings' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'System status' })).toBeNull();
+  });
+
+  it('confirms the diagnostics download in English too', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    vi.stubGlobal('URL', { createObjectURL: vi.fn(() => 'blob:diagnostics'), revokeObjectURL: vi.fn() });
+    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} navigationRoute="/settings/advanced" />
+      </DashboardSecurityProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Download diagnostics' }));
+    expect(screen.getByRole('status').textContent).toMatch(/Diagnostics downloaded/);
   });
 });

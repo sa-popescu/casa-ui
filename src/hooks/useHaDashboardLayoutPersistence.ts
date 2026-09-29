@@ -6,6 +6,8 @@ import {
   type DashboardConfigurationLoadResult,
   type DashboardLayoutConfiguration,
   type DashboardRevisionSource,
+  type RoomsPresentationConfiguration,
+  type SecurityPresentationConfiguration,
   type SharedHouseConfiguration,
 } from '../services/dashboardConfigurationRepository';
 import {
@@ -20,7 +22,10 @@ import {
   type DashboardLayoutSaveResult,
   type DashboardLayoutSaveStatus,
 } from '../services/dashboardStorage';
-import { createDashboardStructuralFingerprint } from '../services/dashboardPersistenceProjection';
+import {
+  createCanonicalJsonFingerprint,
+  createDashboardStructuralFingerprint,
+} from '../services/dashboardPersistenceProjection';
 import {
   createDashboardRevisionRecord,
   type DashboardRevisionRecord,
@@ -67,8 +72,26 @@ export type DashboardRemoteUpdate = {
   updatedByUserId: string;
 };
 
+/**
+ * The house settings that are not the dashboard layout: the security page's
+ * alarm and visible sensors/cameras, and the rooms page's hidden devices.
+ */
+export type SharedPresentationConfiguration = Pick<SharedHouseConfiguration, 'security' | 'rooms'>;
+
 function dashboardSignature(dashboard: DashboardLayoutConfiguration) {
   return createDashboardStructuralFingerprint(dashboard);
+}
+
+function presentationOf(document: SharedHouseConfiguration | null): SharedPresentationConfiguration | null {
+  return document ? { security: document.security, rooms: document.rooms } : null;
+}
+
+function isSamePresentation(
+  left: SharedPresentationConfiguration | null,
+  right: SharedPresentationConfiguration | null,
+) {
+  if (left === null || right === null) return left === right;
+  return createCanonicalJsonFingerprint(left) === createCanonicalJsonFingerprint(right);
 }
 
 const DASHBOARD_CLIENT_ID_SESSION_KEY = 'premium-home.dashboard.client-id.v1';
@@ -102,6 +125,15 @@ function errorCodeFromLoad(result: DashboardConfigurationLoadResult): DashboardL
   if (result.status === 'unauthorized') return 'server_unauthorized';
   if (result.status === 'unsupported') return 'server_unsupported';
   return 'server_unavailable';
+}
+
+function savedResultFor(document: SharedHouseConfiguration): DashboardLayoutSaveResult {
+  return {
+    ok: true,
+    savedAt: Date.parse(document.updatedAt) || Date.now(),
+    storageKey: 'home_assistant:premium-home.shared-house.v1',
+    bytes: new Blob([JSON.stringify(document)]).size,
+  };
 }
 
 function statusFromResult(result: DashboardLayoutSaveResult): DashboardLayoutSaveStatus {
@@ -164,6 +196,7 @@ export function useHaDashboardLayoutPersistence({
   const [revisionHistoryStatus, setRevisionHistoryStatus] = useState<DashboardRevisionHistoryStatus>('idle');
   const [pendingRemoteUpdate, setPendingRemoteUpdate] = useState<DashboardRemoteUpdate | null>(null);
   const [lastAppliedRemoteRevision, setLastAppliedRemoteRevision] = useState<number | null>(null);
+  const [sharedPresentation, setSharedPresentation] = useState<SharedPresentationConfiguration | null>(null);
   const documentRef = useRef<SharedHouseConfiguration | null>(null);
   const pendingRemoteDocumentRef = useRef<SharedHouseConfiguration | null>(null);
   const pendingLocalPublicationRef = useRef<{ revision: number; updatedAt: string } | null>(null);
@@ -177,6 +210,17 @@ export function useHaDashboardLayoutPersistence({
   const handledResetIdRef = useRef<string | null>(null);
   dashboardRef.current = dashboard;
 
+  /**
+   * Publishes the security and rooms settings of the document HA holds, so
+   * the pages render what every device of the house sees. The previous object
+   * is kept when nothing changed, which keeps page effects from re-running on
+   * every dashboard-only revision.
+   */
+  const exposePresentation = useCallback((document: SharedHouseConfiguration | null) => {
+    const next = presentationOf(document);
+    setSharedPresentation((current) => (isSamePresentation(current, next) ? current : next));
+  }, []);
+
   const handleAuthoritativeReset = useCallback((marker: DashboardResetMarker) => {
     if (handledResetIdRef.current === marker.resetId) return;
     handledResetIdRef.current = marker.resetId;
@@ -186,6 +230,7 @@ export function useHaDashboardLayoutPersistence({
     }
     cache?.clearSharedHouseConfiguration();
     documentRef.current = null;
+    exposePresentation(null);
     pendingRemoteDocumentRef.current = null;
     pendingLocalPublicationRef.current = null;
     persistedSignatureRef.current = '';
@@ -200,13 +245,14 @@ export function useHaDashboardLayoutPersistence({
     setStatus({ phase: 'idle' });
     setLoadStatus('migration_required');
     authoritativeResetRef.current?.(marker);
-  }, [cache]);
+  }, [cache, exposePresentation]);
 
   useEffect(() => {
     if (!active) {
       setLoadStatus('idle');
       setStatus({ phase: 'idle' });
       documentRef.current = null;
+      exposePresentation(null);
       setServerRevision(null);
       setPublishedRevision(null);
       setRevisionHistory([]);
@@ -242,6 +288,7 @@ export function useHaDashboardLayoutPersistence({
           return;
         }
         documentRef.current = result.document;
+        exposePresentation(result.document);
         setServerRevision(result.document.revision);
         setPublishedRevision(createDashboardRevisionRecord(result.document));
         persistedSignatureRef.current = dashboardSignature(result.document.dashboard);
@@ -280,6 +327,7 @@ export function useHaDashboardLayoutPersistence({
         return;
       }
       documentRef.current = null;
+      exposePresentation(null);
       setServerRevision(null);
       setPublishedRevision(null);
       persistedSignatureRef.current = '';
@@ -324,10 +372,11 @@ export function useHaDashboardLayoutPersistence({
     return () => {
       cancelled = true;
     };
-  }, [active, cache, canManage, handleAuthoritativeReset, isConnected, repository, userId]);
+  }, [active, cache, canManage, exposePresentation, handleAuthoritativeReset, isConnected, repository, userId]);
 
   const applyRemoteDocument = useCallback((document: SharedHouseConfiguration) => {
     documentRef.current = document;
+    exposePresentation(document);
     setServerRevision(document.revision);
     setPublishedRevision(createDashboardRevisionRecord(document));
     persistedSignatureRef.current = dashboardSignature(document.dashboard);
@@ -346,7 +395,7 @@ export function useHaDashboardLayoutPersistence({
       document.dashboard.widgetLayoutOverrides,
     );
     setLoadStatus(permissionRef.current ? 'ready' : 'read_only');
-  }, [cache]);
+  }, [cache, exposePresentation]);
 
   const registerPendingRemoteDocument = useCallback((document: SharedHouseConfiguration) => {
     pendingRemoteDocumentRef.current = document;
@@ -360,6 +409,7 @@ export function useHaDashboardLayoutPersistence({
 
   const acknowledgeOwnPublication = useCallback((document: SharedHouseConfiguration) => {
     documentRef.current = document;
+    exposePresentation(document);
     setServerRevision(document.revision);
     setPublishedRevision(createDashboardRevisionRecord(document));
     persistedSignatureRef.current = dashboardSignature(document.dashboard);
@@ -367,7 +417,7 @@ export function useHaDashboardLayoutPersistence({
     setPendingRemoteUpdate(null);
     conflictRef.current = false;
     cache?.saveSharedHouseConfiguration(document);
-  }, [cache]);
+  }, [cache, exposePresentation]);
 
   useEffect(() => {
     const pending = pendingRemoteDocumentRef.current;
@@ -631,6 +681,7 @@ export function useHaDashboardLayoutPersistence({
       pendingLocalPublicationRef.current = null;
       if (result.status === 'saved') {
         documentRef.current = result.document;
+        exposePresentation(result.document);
         setServerRevision(result.document.revision);
         setPublishedRevision(createDashboardRevisionRecord(result.document));
         pendingRemoteDocumentRef.current = null;
@@ -668,7 +719,7 @@ export function useHaDashboardLayoutPersistence({
       setStatus(statusFromResult(result));
       return result;
     });
-  }, [acknowledgeOwnPublication, active, cache, registerPendingRemoteDocument, repository, userId]);
+  }, [acknowledgeOwnPublication, active, cache, exposePresentation, registerPendingRemoteDocument, repository, userId]);
 
   const saveNow = useCallback(() => {
     if (pendingSaveTimeoutRef.current !== null) {
@@ -687,6 +738,115 @@ export function useHaDashboardLayoutPersistence({
   const publishLayout = useCallback(
     (nextDashboard: DashboardLayoutConfiguration) => persist(nextDashboard, { source: 'edit' }, { deliberate: true }),
     [persist],
+  );
+
+  /**
+   * The document a security or rooms change is written on top of. Those
+   * settings leave the layout alone, so a newer revision that only changed them
+   * on another device is simply taken over. A newer layout is handled the way a
+   * remote check handles it: applied, or kept pending while the editor owns a
+   * draft, in which case the change waits until that conflict is resolved.
+   */
+  const resolvePresentationBase = useCallback((
+    latest: SharedHouseConfiguration,
+  ): SharedHouseConfiguration | null => {
+    const current = documentRef.current;
+    if (!current) return null;
+    if (latest.revision === current.revision) return latest;
+    if (dashboardSignature(latest.dashboard) === dashboardSignature(current.dashboard)) {
+      acknowledgeOwnPublication(latest);
+      return latest;
+    }
+    if (deferRemoteUpdatesRef.current) {
+      registerPendingRemoteDocument(latest);
+      return null;
+    }
+    applyRemoteDocument(latest);
+    return latest;
+  }, [acknowledgeOwnPublication, applyRemoteDocument, registerPendingRemoteDocument]);
+
+  /**
+   * Writes the security or rooms settings into the shared house document,
+   * keeping the published layout exactly as it is. `update` receives the newest
+   * values HA holds, so a caller applies only its own change and does not undo
+   * one another device made in the meantime.
+   *
+   * It runs in the same queue as layout saves, so the two never race for the
+   * same revision, and it leaves the layout save status alone: changing which
+   * sensors are shown is not a dashboard edit.
+   */
+  const publishSharedPresentation = useCallback((
+    update: (current: SharedPresentationConfiguration) => SharedPresentationConfiguration,
+  ): Promise<DashboardLayoutSaveResult> => {
+    const run = async (): Promise<DashboardLayoutSaveResult> => {
+      if (!active || !connectionRef.current) return errorResult('server_unavailable');
+      if (!permissionRef.current || !userId) return errorResult('server_unauthorized');
+      // One retry covers the usual race, another device writing between this
+      // read and this write. Anything beyond that is reported, not looped on.
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        if (!documentRef.current) return errorResult('migration_required');
+        const latest = await repository.loadSharedHouseConfiguration();
+        if (latest.status === 'empty') return errorResult('server_conflict');
+        if (latest.status !== 'found') return errorResult(errorCodeFromLoad(latest));
+        if (latest.document.dashboard.storageVersion !== DASHBOARD_LAYOUT_STORAGE_VERSION) {
+          return errorResult('server_unsupported');
+        }
+        const base = resolvePresentationBase(latest.document);
+        if (!base) return errorResult('server_conflict');
+
+        const currentPresentation: SharedPresentationConfiguration = { security: base.security, rooms: base.rooms };
+        const nextPresentation = update(currentPresentation);
+        if (isSamePresentation(currentPresentation, nextPresentation)) return savedResultFor(base);
+
+        const next = createNextSharedHouseConfiguration(
+          base,
+          { dashboard: base.dashboard, security: nextPresentation.security, rooms: nextPresentation.rooms },
+          userId,
+          undefined,
+          { source: 'edit', originClientId: clientIdRef.current },
+        );
+        pendingLocalPublicationRef.current = { revision: next.revision, updatedAt: next.updatedAt };
+        const result = await repository.saveSharedHouseConfiguration(next, base.revision);
+        pendingLocalPublicationRef.current = null;
+        if (result.status === 'saved') {
+          // The layout inside is the one already on screen, so nothing is
+          // hydrated and the layout baseline stays where it was.
+          documentRef.current = result.document;
+          exposePresentation(result.document);
+          setServerRevision(result.document.revision);
+          setPublishedRevision(createDashboardRevisionRecord(result.document));
+          pendingRemoteDocumentRef.current = null;
+          setPendingRemoteUpdate(null);
+          conflictRef.current = false;
+          cache?.saveSharedHouseConfiguration(result.document);
+          return savedResultFor(result.document);
+        }
+        if (result.status === 'conflict') continue;
+        if (result.status === 'unauthorized') return errorResult('server_unauthorized');
+        if (result.status === 'unsupported') return errorResult('server_unsupported');
+        return errorResult('server_unavailable');
+      }
+      return errorResult('server_conflict');
+    };
+
+    const queued = saveChainRef.current.then(run, run);
+    saveChainRef.current = queued;
+    return queued;
+  }, [active, cache, exposePresentation, repository, resolvePresentationBase, userId]);
+
+  const publishSecurityPresentation = useCallback(
+    (update: (current: SecurityPresentationConfiguration) => SecurityPresentationConfiguration) =>
+      publishSharedPresentation((current) => ({ ...current, security: update(current.security) })),
+    [publishSharedPresentation],
+  );
+
+  const publishRoomsHiddenEntities = useCallback(
+    (update: (current: RoomsPresentationConfiguration['hiddenEntitiesByRoom']) => RoomsPresentationConfiguration['hiddenEntitiesByRoom']) =>
+      publishSharedPresentation((current) => ({
+        ...current,
+        rooms: { ...current.rooms, hiddenEntitiesByRoom: update(current.rooms.hiddenEntitiesByRoom) },
+      })),
+    [publishSharedPresentation],
   );
 
   const initializeFromCurrentDashboard = useCallback(async (): Promise<DashboardLayoutSaveResult> => {
@@ -758,6 +918,7 @@ export function useHaDashboardLayoutPersistence({
     }
 
     documentRef.current = saved.document;
+    exposePresentation(saved.document);
     setServerRevision(saved.document.revision);
     setPublishedRevision(createDashboardRevisionRecord(saved.document));
     persistedSignatureRef.current = dashboardSignature(saved.document.dashboard);
@@ -784,7 +945,7 @@ export function useHaDashboardLayoutPersistence({
     };
     setStatus(statusFromResult(result));
     return result;
-  }, [active, cache, dashboard, loadStatus, persist, repository, userId]);
+  }, [active, cache, dashboard, exposePresentation, loadStatus, persist, repository, userId]);
 
   useEffect(() => {
     if (!active || !autoSaveEnabled || !canManage || loadStatus !== 'ready' || conflictRef.current) return;
@@ -859,6 +1020,7 @@ export function useHaDashboardLayoutPersistence({
     if (result.status === 'reset') {
       cache?.clearSharedHouseConfiguration();
       documentRef.current = null;
+      exposePresentation(null);
       pendingRemoteDocumentRef.current = null;
       pendingLocalPublicationRef.current = null;
       persistedSignatureRef.current = '';
@@ -874,7 +1036,7 @@ export function useHaDashboardLayoutPersistence({
       setLoadStatus('migration_required');
     }
     return result;
-  }, [cache, repository, userId]);
+  }, [cache, exposePresentation, repository, userId]);
 
   const revisions = publishedRevision
     ? [publishedRevision, ...revisionHistory.filter((entry) => entry.revision !== publishedRevision.revision)].slice(0, 5)
@@ -896,5 +1058,9 @@ export function useHaDashboardLayoutPersistence({
     resetAuthoritativeConfiguration,
     checkForRemoteUpdate,
     applyPendingRemoteUpdate,
+    /** Security and rooms settings of the house; null while HA holds no document. */
+    sharedPresentation,
+    publishSecurityPresentation,
+    publishRoomsHiddenEntities,
   };
 }
