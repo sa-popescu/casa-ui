@@ -1,4 +1,88 @@
 const { test, expect } = require('@playwright/test');
+const { VIEWPORTS, openPanel, navigate, appFrame } = require('./support/panelHarness.cjs');
+
+// Preferences stored before the dashboard loads. The harness page and the
+// dashboard frame share an origin, so the top frame writes them for both.
+function storePreferences(page, preferences) {
+  return page.addInitScript((stored) => {
+    if (window !== window.top) return;
+    for (const [key, value] of Object.entries(stored)) localStorage.setItem(key, value);
+  }, preferences);
+}
+
+async function readAppearance(page) {
+  const frame = await appFrame(page);
+  return frame.evaluate(() => ({
+    appClass: document.querySelector('.cx-app')?.className ?? '',
+    rootAppearance: document.documentElement.dataset.dashboardAppearance ?? null,
+    theme: localStorage.getItem('ha.dashboard.theme'),
+    background: localStorage.getItem('ha.dashboard.background'),
+    wallpaper: localStorage.getItem('ha.dashboard.wallpaper'),
+  }));
+}
+
+test('Auto follows the device appearance', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await storePreferences(page, { 'ha.dashboard.theme': 'auto' });
+  await openPanel(page, { viewport: VIEWPORTS.desktop });
+
+  await expect.poll(async () => (await readAppearance(page)).appClass).toContain('dashboard-theme-light');
+  expect((await readAppearance(page)).rootAppearance).toBe('light');
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await readAppearance(page)).appClass).toContain('dashboard-theme-dark');
+  expect((await readAppearance(page)).rootAppearance).toBe('dark');
+  await expect.poll(async () => (await readAppearance(page)).background).toBe('neutral');
+});
+
+test('legacy Total White migrates to Light plus Neutral', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await storePreferences(page, { 'ha.dashboard.theme': 'auto', 'ha.dashboard.wallpaper': 'total-white' });
+  await openPanel(page, { viewport: VIEWPORTS.desktop });
+
+  await expect.poll(async () => (await readAppearance(page)).appClass).toContain('dashboard-theme-light');
+  await expect.poll(async () => (await readAppearance(page)).theme).toBe('light');
+  await expect.poll(async () => (await readAppearance(page)).background).toBe('neutral');
+  await expect.poll(async () => (await readAppearance(page)).wallpaper).toBeNull();
+});
+
+test('Rooms content surfaces follow the resolved appearance through semantic tokens', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await storePreferences(page, { 'ha.dashboard.theme': 'auto' });
+  const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
+  await navigate(app, 'Rooms');
+
+  const surface = app.locator('.rooms-surface').first();
+  await expect(surface).toBeVisible();
+  const lightBorder = await surface.evaluate((element) => getComputedStyle(element).borderColor);
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(async () => (await readAppearance(page)).rootAppearance).toBe('dark');
+  await expect.poll(() => surface.evaluate((element) => getComputedStyle(element).borderColor)).not.toBe(lightBorder);
+});
+
+test('tiles and the device detail follow the resolved appearance', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light' });
+  await storePreferences(page, { 'ha.dashboard.theme': 'auto' });
+  const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
+
+  const kitchen = app.getByRole('region', { name: 'Kitchen' });
+  const tileName = kitchen.locator('.cx-tile__name').first();
+  const lightText = await tileName.evaluate((element) => getComputedStyle(element).color);
+
+  await kitchen.getByRole('button', { name: /^Kettle, / }).click();
+  const sheet = app.getByRole('dialog', { name: 'Kettle' });
+  await expect(sheet).toBeVisible();
+  const lightSurface = await sheet.evaluate((element) => getComputedStyle(element).backgroundColor);
+
+  await page.emulateMedia({ colorScheme: 'dark' });
+  await expect.poll(() => sheet.evaluate((element) => getComputedStyle(element).backgroundColor)).not.toBe(lightSurface);
+  await expect.poll(() => tileName.evaluate((element) => getComputedStyle(element).color)).not.toBe(lightText);
+});
+
+// ── Quarantined ────────────────────────────────────────────────────────────
+// The tests below target the pre-compact dashboard (Demo mode, .dashboard-shell,
+// the canvas Builder). They are kept, skipped, until they are deleted.
 
 function installCompletedDemo(page, preferences = {}) {
   return page.addInitScript((stored) => {
@@ -25,38 +109,8 @@ async function enterEditMode(page) {
   await page.getByRole('button', { name: 'Attiva', exact: true }).click();
 }
 
-test('Auto keeps a neutral background and follows the device appearance', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await installCompletedDemo(page, { theme: 'auto' });
-  await page.goto('/home');
-
-  const shell = page.locator('.dashboard-shell.dashboard-background-neutral').first();
-  await expect(shell).toBeVisible();
-  await expect(shell).toHaveClass(/dashboard-theme-light/);
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.dashboardAppearance)).toBe('light');
-  await expect.poll(() => shell.evaluate((element) => getComputedStyle(element).getPropertyValue('--ui-bg-canvas').trim())).toBe('#f2f2f7');
-
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect(shell).toHaveClass(/dashboard-theme-dark/);
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.dashboardAppearance)).toBe('dark');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('ha.dashboard.background'))).toBe('neutral');
-});
-
-test('legacy Total White migrates to Light plus Neutral without a legacy render class', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await installCompletedDemo(page, { theme: 'auto', background: 'total-white' });
-  await page.goto('/home');
-
-  const shell = page.locator('.dashboard-shell').first();
-  await expect(shell).toHaveClass(/dashboard-theme-light/);
-  await expect(shell).toHaveClass(/dashboard-background-neutral/);
-  await expect(shell).not.toHaveClass(/dashboard-background-total-white/);
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('ha.dashboard.theme'))).toBe('light');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('ha.dashboard.background'))).toBe('neutral');
-  await expect.poll(() => page.evaluate(() => localStorage.getItem('ha.dashboard.wallpaper'))).toBeNull();
-});
-
 test('mobile navigation keeps a live adaptive backdrop in Light and Dark', async ({ page }) => {
+  test.skip(true, 'Removed: nav.liquid-glass-navigation gave way to the compact tab bar, which has a solid surface.');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'light' });
   await installCompletedDemo(page, { theme: 'auto' });
@@ -78,21 +132,8 @@ test('mobile navigation keeps a live adaptive backdrop in Light and Dark', async
   )).toBe('0.3');
 });
 
-test('Rooms content surfaces follow the resolved appearance through semantic tokens', async ({ page }) => {
-  await page.emulateMedia({ colorScheme: 'light' });
-  await installCompletedDemo(page, { theme: 'auto' });
-  await page.goto('/rooms');
-
-  const surface = page.locator('.rooms-surface').first();
-  await expect(surface).toBeVisible();
-  const lightBorder = await surface.evaluate((element) => getComputedStyle(element).borderColor);
-
-  await page.emulateMedia({ colorScheme: 'dark' });
-  await expect.poll(() => page.evaluate(() => document.documentElement.dataset.dashboardAppearance)).toBe('dark');
-  await expect.poll(() => surface.evaluate((element) => getComputedStyle(element).borderColor)).not.toBe(lightBorder);
-});
-
 test('Builder uses the shared glass shell and semantic controls', async ({ page }) => {
+  test.skip(true, 'Removed: the canvas Builder (aside.builder-sidebar, .sections-grid) and Demo mode are gone from Home.');
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.emulateMedia({ colorScheme: 'light' });
   await installCompletedDemo(page, { theme: 'auto' });
@@ -120,6 +161,7 @@ test('Builder uses the shared glass shell and semantic controls', async ({ page 
 });
 
 test('device context panels resolve semantic surfaces in Light and Dark', async ({ page }) => {
+  test.skip(true, 'Replaced: Home opens the compact detail sheet, covered by "tiles and the device detail follow the resolved appearance".');
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.emulateMedia({ colorScheme: 'light' });
   await installCompletedDemo(page, { theme: 'auto' });
@@ -140,6 +182,7 @@ test('device context panels resolve semantic surfaces in Light and Dark', async 
 });
 
 test('dashboard cards resolve their own semantic text without global Light overrides', async ({ page }) => {
+  test.skip(true, 'Replaced: Home draws compact tiles instead of sensor cards, covered by "tiles and the device detail follow the resolved appearance".');
   await page.setViewportSize({ width: 1440, height: 960 });
   await page.emulateMedia({ colorScheme: 'light' });
   await installCompletedDemo(page, { theme: 'auto' });

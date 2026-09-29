@@ -1,6 +1,12 @@
 @import "tailwindcss";
 @config "../../tailwind.config.js";
 
+/* `dark:` follows the app's appearance (the class MainBoard and
+   useProfileSettings put on <html> and on the shell), not the system setting,
+   so a page stays readable when the two disagree. Portals render under <html>
+   and inherit it too. */
+@custom-variant dark (&:where(.dashboard-theme-dark, .dashboard-theme-dark *));
+
 /* Geist (SIL Open Font License, fonts/geist/OFL.txt), served with the app so
    it works offline and under the panel's CSP. One variable file per subset:
    latin-ext carries the Romanian ă, ș and ț, and is only fetched when a page

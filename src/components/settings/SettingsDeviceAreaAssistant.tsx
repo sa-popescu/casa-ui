@@ -189,7 +189,7 @@ function CandidateRow({
       {error ? (
         <p
           role="alert"
-          className="mt-2.5 flex items-start gap-2 text-[11px] font-medium text-rose-500"
+          className="mt-2.5 flex items-start gap-2 text-[11px] font-medium text-[color:var(--ui-danger)]"
         >
           <CircleAlert size={13} className="mt-px shrink-0" aria-hidden />
           <span>{error}</span>
@@ -334,7 +334,7 @@ export function SettingsDeviceAreaAssistant({
           <div
             aria-hidden="true"
             onClick={onClose}
-            className="absolute inset-0 bg-[color:var(--ui-scrim)] backdrop-blur-2xl"
+            className="absolute inset-0 bg-[color:var(--ui-scrim)]"
           />
 
           <motion.div
@@ -386,9 +386,9 @@ export function SettingsDeviceAreaAssistant({
               {permissionNotice ? (
                 <div
                   role="status"
-                  className="mt-3 flex items-start gap-2.5 rounded-2xl border border-amber-500/30 bg-amber-500/10 px-3.5 py-3"
+                  className="mt-3 flex items-start gap-2.5 rounded-xl border border-[color:color-mix(in_srgb,var(--ui-warning)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-warning)_10%,transparent)] px-3.5 py-3"
                 >
-                  <ShieldAlert size={15} className="mt-px shrink-0 text-amber-500" aria-hidden />
+                  <ShieldAlert size={15} className="mt-px shrink-0 text-[color:var(--ui-warning)]" aria-hidden />
                   <div className="min-w-0">
                     <p className="text-xs font-semibold text-[color:var(--ui-text-primary)]">
                       {t('settings.deviceAreas.permission.title')}
@@ -405,9 +405,9 @@ export function SettingsDeviceAreaAssistant({
                   {placed.map((entry) => (
                     <li
                       key={entry.deviceId}
-                      className="flex items-center gap-2 rounded-2xl border border-emerald-500/25 bg-emerald-500/10 px-3.5 py-2.5 text-xs text-[color:var(--ui-text-primary)]"
+                      className="flex items-center gap-2 rounded-xl border border-[color:color-mix(in_srgb,var(--ui-success)_28%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-success)_10%,transparent)] px-3.5 py-2.5 text-xs text-[color:var(--ui-text-primary)]"
                     >
-                      <Check size={14} className="shrink-0 text-emerald-500" aria-hidden />
+                      <Check size={14} className="shrink-0 text-[color:var(--ui-success)]" aria-hidden />
                       <span className="min-w-0 truncate">
                         {t('settings.deviceAreas.placed', {
                           device: entry.deviceName,

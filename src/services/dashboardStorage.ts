@@ -18,6 +18,7 @@ import {
   WEATHER_SECTION_CARD_ROWS,
   WEATHER_SECTION_CHIP_COLS,
   WEATHER_SECTION_CHIP_ROWS,
+  COMPACT_ONLY_WIDGET_KINDS,
   createDefaultSectionLayout,
 } from '../types/dashboardModels';
 import { normalizeSensorDisplayPrecision } from '../utils/sensorValue';
@@ -46,7 +47,21 @@ const VALID_SECTION_KINDS: SectionKind[] = [
   'stack-grid',
 ];
 
-const VALID_WIDGET_KINDS: WidgetKind[] = ['light', 'switch', 'climate', 'camera', 'sensor', 'media', 'alarm', 'vacuum', 'lock', 'cover', 'members'];
+const VALID_WIDGET_KINDS: WidgetKind[] = [
+  'light',
+  'switch',
+  'climate',
+  'camera',
+  'sensor',
+  'media',
+  'alarm',
+  'vacuum',
+  'lock',
+  'cover',
+  'fan',
+  'members',
+  ...COMPACT_ONLY_WIDGET_KINDS,
+];
 const VALID_GRID_BREAKPOINTS: DashboardGridBreakpoint[] = ['2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
 const GRID_COLS_BY_BREAKPOINT: Record<DashboardGridBreakpoint, number> = {
   '2xl': 12,

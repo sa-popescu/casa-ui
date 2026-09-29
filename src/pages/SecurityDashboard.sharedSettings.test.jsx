@@ -84,7 +84,8 @@ describe('/security perimeter sensors', () => {
     await view.findByTitle('Hall motion');
     expect(within(sensorRow(view, 'Back door')).getByText('Closed')).toBeTruthy();
     expect(within(sensorRow(view, 'Hall motion')).getByText('Motion')).toBeTruthy();
-    expect(within(sensorRow(view, 'Kitchen smoke')).getByText('Normal')).toBeTruthy();
+    expect(within(sensorRow(view, 'Kitchen smoke')).getByText('OK')).toBeTruthy();
+    expect(within(sensorRow(view, 'Kitchen smoke')).queryByText('Closed')).toBeNull();
     expect(within(sensorRow(view, 'Hall motion')).queryByText('Open')).toBeNull();
   });
 });

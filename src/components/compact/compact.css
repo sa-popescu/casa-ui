@@ -423,6 +423,17 @@ button.cx-chip {
     border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
     animation: cx-slide-up 200ms ease-out;
   }
+
+  .cx-sheet[data-size="full"] {
+    top: 0;
+    max-height: none;
+    padding-top: calc(var(--app-safe-top) + 0.75rem);
+    border-radius: 0;
+  }
+
+  .cx-sheet[data-size="full"] .cx-sheet__grabber {
+    display: none;
+  }
 }
 
 /* Tablets and desktops: a drawer on the right, the page stays visible. */
@@ -445,6 +456,13 @@ button.cx-chip {
 /* Focused on open so its title is announced; the focus itself needs no ring. */
 .cx-sheet:focus {
   outline: none;
+}
+
+/* The desktop edit toolbar (undo, redo, save) floats at the top right, where
+   the drawer has its title and close button, and sits above it; it steps
+   aside while a sheet is open. */
+body:has(> .cx-sheet) .cx-edit-toolbar {
+  visibility: hidden;
 }
 
 .cx-sheet__grabber {

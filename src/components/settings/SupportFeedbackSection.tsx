@@ -1,10 +1,10 @@
 import {
   Bug,
+  ChevronRight,
   ExternalLink,
   FileJson,
   HelpCircle,
   Lightbulb,
-  LockKeyhole,
   MessagesSquare,
   ShieldAlert,
 } from 'lucide-react';
@@ -17,8 +17,9 @@ const REPOSITORY_URL = 'https://github.com/sa-popescu/casa-ui';
 type SupportFeedbackSectionProps = {
   appVersion: string;
   haStatus: HaConnectionStatus;
-  onDownloadDiagnostics: () => void;
-  diagnosticsFeedback?: string;
+  // The diagnostics download lives on Settings › Advanced. Given only to
+  // someone who may open that page; everyone else reads who can.
+  onOpenDiagnostics?: () => void;
 };
 
 type SupportLinkProps = {
@@ -35,7 +36,7 @@ function SupportLink({ href, label, tone = 'default' }: SupportLinkProps) {
       rel="noopener noreferrer"
       className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition-[transform,background-color,border-color] active:scale-[0.98] ${
         tone === 'danger'
-          ? 'border-rose-400/30 bg-rose-500/[0.08] text-rose-500 hover:bg-rose-500/[0.13]'
+          ? 'border-[color:color-mix(in_srgb,var(--ui-danger)_32%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_8%,transparent)] text-[color:var(--ui-danger)] hover:bg-[color:color-mix(in_srgb,var(--ui-danger)_14%,transparent)]'
           : 'liquid-glass-selection border-[color:var(--ui-border-strong)] text-[color:var(--ui-text-primary)]'
       }`}
     >
@@ -82,8 +83,7 @@ function ChannelCard({
 export default function SupportFeedbackSection({
   appVersion,
   haStatus,
-  onDownloadDiagnostics,
-  diagnosticsFeedback,
+  onOpenDiagnostics,
 }: SupportFeedbackSectionProps) {
   const { t } = useI18n();
   const connectionLabel = haStatus === 'connected'
@@ -95,12 +95,8 @@ export default function SupportFeedbackSection({
         : t('settings.support.disconnected');
   return (
     <div className="space-y-4 sm:space-y-5">
-      <section className="dashboard-content-surface relative overflow-hidden rounded-xl p-5 sm:p-7">
-        <span
-          aria-hidden="true"
-          className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-[color:rgb(var(--ui-accent-rgb)/0.12)] blur-3xl"
-        />
-        <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+      <section className="dashboard-content-surface rounded-xl p-5 sm:p-7">
+        <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="max-w-2xl">
             <h2 className="text-xl font-semibold tracking-[-0.035em] sm:text-2xl">
               {t('settings.support.heroTitle')}
@@ -168,31 +164,28 @@ export default function SupportFeedbackSection({
             </div>
           </div>
           <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4">
-            <button
-              type="button"
-              onClick={onDownloadDiagnostics}
-              className="liquid-glass-selection flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[color:var(--ui-border-strong)] px-4 text-sm font-semibold"
-            >
-              <FileJson size={16} aria-hidden="true" />
-              {t('settings.advanced.downloadDiagnostics')}
-            </button>
-            <p className="mt-3 flex items-start gap-2 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-              <LockKeyhole size={14} className="mt-0.5 shrink-0" aria-hidden="true" />
-              {t('settings.support.localDownload')}
-            </p>
-            {diagnosticsFeedback ? (
-              <p role="status" className="mt-2 text-xs font-medium text-emerald-500">
-                {diagnosticsFeedback}
+            {onOpenDiagnostics ? (
+              <button
+                type="button"
+                onClick={onOpenDiagnostics}
+                className="liquid-glass-selection flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[color:var(--ui-border-strong)] px-4 text-sm font-semibold"
+              >
+                {t('settings.support.openDiagnostics')}
+                <ChevronRight size={16} aria-hidden="true" />
+              </button>
+            ) : (
+              <p className="text-xs leading-5 text-[color:var(--ui-text-secondary)]">
+                {t('settings.support.diagnosticsAdminOnly')}
               </p>
-            ) : null}
+            )}
           </div>
         </div>
       </section>
 
-      <section className="rounded-xl border border-rose-400/20 bg-rose-500/[0.055] p-5 sm:p-6">
+      <section className="rounded-xl border border-[color:color-mix(in_srgb,var(--ui-danger)_24%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_6%,var(--ui-surface-primary))] p-5 sm:p-6">
         <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex max-w-2xl items-start gap-3.5">
-            <ShieldAlert size={21} className="mt-0.5 shrink-0 text-rose-500" aria-hidden="true" />
+            <ShieldAlert size={21} className="mt-0.5 shrink-0 text-[color:var(--ui-danger)]" aria-hidden="true" />
             <div>
               <h2 className="font-semibold text-[color:var(--ui-text-primary)]">{t('settings.support.securityIssue')}</h2>
               <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">

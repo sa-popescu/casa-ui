@@ -26,6 +26,9 @@ class FakeBebeLiveCard extends HTMLElement {
   }
 }
 customElements.define('bebe-live-card', FakeBebeLiveCard);
+// The plain player, used when bebe-live-card.js is missing.
+class FakeWebrtcCamera extends FakeBebeLiveCard {}
+customElements.define('webrtc-camera', FakeWebrtcCamera);
 
 const bridge: LiveCameraBridge = {
   hassUrl: 'https://ha.example.test',
@@ -112,7 +115,7 @@ describe('LiveCameraSurface', () => {
     loadLiveCameraPlayer.mockResolvedValue('bebe-live-card');
     renderSurface({ supportsWebrtcSigning: false });
 
-    expect(await screen.findByText(/older version and cannot start the camera/)).toBeTruthy();
+    expect(await screen.findByText('Casa UI needs an update before it can show the camera.')).toBeTruthy();
     expect(mounted).toHaveLength(0);
   });
 
@@ -126,7 +129,32 @@ describe('LiveCameraSurface', () => {
 
   it('does not touch Home Assistant outside the panel', () => {
     renderSurface({ inPanel: false });
-    expect(screen.getByText(/only starts inside the Casa UI panel/)).toBeTruthy();
+    expect(screen.getByText('Open the baby camera from Home Assistant to watch it.')).toBeTruthy();
     expect(loadLiveCameraPlayer).not.toHaveBeenCalled();
+  });
+
+  it('speaks plainly to parents and keeps the technical cause behind Details', async () => {
+    loadLiveCameraPlayer.mockResolvedValue(null);
+    renderSurface();
+
+    const status = await screen.findByRole('status');
+    const message = status.querySelector('p');
+    expect(message?.textContent).toBe('The camera can’t be shown right now. Try again in a moment.');
+    for (const technical of ['WebRTC', '/local/', 'watchdog', '.js']) {
+      expect(message?.textContent).not.toContain(technical);
+    }
+    const details = status.querySelector('details');
+    expect(details?.open).toBe(false);
+    expect(details?.querySelector('summary')?.textContent).toBe('Details');
+    expect(details?.textContent).toContain('/webrtc/webrtc-camera.js');
+  });
+
+  it('says in plain words when the picture plays without the watchdog', async () => {
+    loadLiveCameraPlayer.mockResolvedValue('webrtc-camera');
+    renderSurface();
+
+    expect(await screen.findByText('Simple playback: if the picture freezes, it won’t restart by itself.')).toBeTruthy();
+    const summary = screen.getByText('Details');
+    expect(summary.closest('details')?.textContent).toContain('/local/bebe-live-card.js');
   });
 });

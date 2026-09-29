@@ -1,0 +1,448 @@
+/* Compact Rooms: sections of tiles in the room page, and the sheets that
+   manage sections, floors and rooms. Tokens only, solid surfaces. */
+
+.cx-rooms-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0.75rem;
+}
+
+@media (min-width: 640px) {
+  .cx-rooms-section {
+    padding: 1rem;
+  }
+}
+
+/* A narrow column (comfort and security on a desktop) leaves a climate tile
+   no room for its name beside the stepper: the stepper steps aside and the
+   set point is changed from the detail. */
+@container (max-width: 18rem) {
+  .cx-rooms-section .cx-tile[data-wide] .cx-tile__trailing {
+    display: none;
+  }
+}
+
+/* A 44 px icon button: section edit, row edit and delete. */
+.cx-rooms-icon-button {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.cx-rooms-icon-button:hover:not(:disabled) {
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-primary);
+}
+
+.cx-rooms-icon-button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.cx-rooms-icon-button[data-danger]:hover:not(:disabled) {
+  color: var(--ui-danger);
+}
+
+.cx-rooms-icon-button:focus-visible,
+.cx-rooms-select-row:focus-visible,
+.cx-rooms-floor-option:focus-visible,
+.cx-rooms-danger-button:focus-visible,
+.cx-rooms-disclosure:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+/* An empty section: one line, and a way to add devices. */
+.cx-rooms-empty {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+}
+
+.cx-rooms-empty__text {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+.cx-rooms-empty__title {
+  display: block;
+  font-size: var(--ui-type-name);
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-rooms-note {
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+.cx-rooms-more {
+  align-self: flex-start;
+  min-height: 2.75rem;
+}
+
+/* ── Sheets ────────────────────────────────────────────────────────────── */
+
+.cx-rooms-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cx-rooms-toolbar__status {
+  flex: 1 1 100%;
+  min-width: 0;
+  font-size: var(--ui-type-meta);
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-rooms-hint {
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  line-height: 1.45;
+  color: var(--ui-text-secondary);
+}
+
+.cx-rooms-error {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid var(--ui-tone-warning-border);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-tone-warning-bg);
+  font-size: var(--ui-type-meta);
+  color: var(--ui-tone-warning-text);
+}
+
+.cx-rooms-subheading {
+  margin: 0;
+  font-size: var(--ui-type-section);
+  font-weight: 650;
+  color: var(--ui-text-primary);
+}
+
+.cx-rooms-back {
+  align-self: flex-start;
+  min-height: 2.75rem;
+}
+
+/* Two lines of text inside a list row. */
+.cx-rooms-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.cx-rooms-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-type-name);
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+
+.cx-rooms-row__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+/* A device of several entities: its name, then one row per entity. */
+.cx-rooms-device {
+  border-bottom: 1px solid var(--ui-separator);
+}
+
+.cx-rooms-device:last-child {
+  border-bottom: 0;
+}
+
+.cx-rooms-device__header {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.625rem 0.75rem 0.25rem;
+}
+
+.cx-rooms-device__entities {
+  margin: 0;
+  padding: 0 0 0 0.75rem;
+  list-style: none;
+}
+
+.cx-rooms-device__entities .cx-edit-row:last-child {
+  border-bottom: 0;
+}
+
+/* A selectable row: the whole row is one button, nothing inside it is. */
+.cx-rooms-select-row {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  min-height: 3.25rem;
+  padding: 0.375rem 0.75rem;
+  border: 0;
+  border-bottom: 1px solid var(--ui-separator);
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+li:last-child > .cx-rooms-select-row {
+  border-bottom: 0;
+}
+
+.cx-rooms-select-row:hover:not(:disabled) {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-rooms-select-row[aria-pressed="true"] {
+  background: var(--ui-tone-cool-bg);
+}
+
+.cx-rooms-select-row:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cx-rooms-check {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 1.375rem;
+  height: 1.375rem;
+  border: 2px solid var(--ui-border-strong);
+  border-radius: 999px;
+  color: var(--ui-accent-contrast);
+}
+
+[aria-pressed="true"] > .cx-rooms-check {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-strong);
+}
+
+.cx-rooms-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  overflow: hidden;
+}
+
+.cx-rooms-danger-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--ui-danger);
+  border-radius: var(--ui-radius-tile);
+  background: transparent;
+  color: var(--ui-danger);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-rooms-danger-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.45;
+}
+
+.cx-rooms-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cx-rooms-actions > * {
+  flex: 1 1 auto;
+}
+
+/* ── Forms ─────────────────────────────────────────────────────────────── */
+
+.cx-rooms-form {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-secondary);
+}
+
+.cx-rooms-form__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.cx-rooms-badge {
+  flex-shrink: 0;
+  padding: 0.25rem 0.625rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-rooms-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  min-width: 0;
+  font-size: var(--ui-type-meta);
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+}
+
+.cx-rooms-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border-radius: var(--ui-radius-control);
+  font: inherit;
+  font-size: 0.875rem;
+  outline: none;
+}
+
+.cx-rooms-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(12rem, 100%), 1fr));
+  gap: 0.75rem;
+}
+
+.cx-rooms-disclosure {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  min-height: 2.75rem;
+  padding: 0 0.5rem;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-accent-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cx-rooms-disclosure svg {
+  transition: transform 150ms ease;
+}
+
+.cx-rooms-disclosure[aria-expanded="true"] svg {
+  transform: rotate(90deg);
+}
+
+/* ── Floors ────────────────────────────────────────────────────────────── */
+
+.cx-rooms-floor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem;
+  padding-right: 0.25rem;
+  border-bottom: 1px solid var(--ui-separator);
+}
+
+.cx-rooms-floor-row:last-child {
+  border-bottom: 0;
+}
+
+.cx-rooms-floor-option {
+  flex: 1 1 12rem;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.5rem;
+  padding: 0.375rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-rooms-floor-option:hover {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-rooms-floor-option__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-off-icon-bg);
+  color: var(--ui-tone-off-icon);
+}
+
+.cx-rooms-floor-option[aria-pressed="true"] .cx-rooms-floor-option__icon {
+  background: var(--ui-tone-cool-icon-bg);
+  color: var(--ui-tone-cool-icon);
+}
+
+.cx-rooms-floor-option__current {
+  flex-shrink: 0;
+  color: var(--ui-accent-text);
+}
+
+.cx-rooms-floor-row .cx-rooms-form {
+  flex: 1 1 100%;
+  margin: 0.5rem 0.25rem 0.75rem 0.5rem;
+}
+
+.cx-rooms-floor-row__error {
+  flex: 1 1 100%;
+  margin: 0 0.75rem 0.625rem;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-danger);
+}
+
+/* Room for the magnifier drawn inside the field. */
+.cx-rooms-input--search {
+  padding-left: 2.25rem;
+}

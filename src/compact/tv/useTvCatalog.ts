@@ -1,40 +1,31 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { loadTvChannels, loadTvGuide, type TvRequestFailure } from './tvApi';
-import type { TvChannel, TvConfig, TvGuideEntry } from './tvModel';
+import type { TvChannel, TvGuideEntry } from './tvModel';
+import type { TvRelay } from './tvRelay';
 
 /**
- * The channel list and what is on now, from the DigiTV service. The list is
- * asked for once per visit (and on "Try again"); the guide every few minutes
- * and whenever the page comes back into view.
+ * The channel list and what is on now, from the DigiTV add-on through the
+ * relay. The list is asked for once per visit, on "Try again", and when Home
+ * Assistant comes back after it was offline; the guide every few minutes and
+ * whenever the page comes back into view.
  */
 
 export type TvCatalogState =
-  | { status: 'idle' | 'loading' }
+  | { status: 'loading' }
   | { status: 'ready'; channels: TvChannel[] }
   | { status: TvRequestFailure };
 
 const GUIDE_REFRESH_MS = 3 * 60_000;
 
-export function useTvCatalog(config: TvConfig | null) {
-  const [catalog, setCatalog] = useState<TvCatalogState>({ status: config ? 'loading' : 'idle' });
+export function useTvCatalog(relay: TvRelay, connected: boolean) {
+  const [catalog, setCatalog] = useState<TvCatalogState>({ status: 'loading' });
   const [guide, setGuide] = useState<Map<string, TvGuideEntry>>(() => new Map());
   const [attempt, setAttempt] = useState(0);
-  const configRef = useRef(config);
-  configRef.current = config;
-
-  // Favourites change the settings object too; only the service matters here.
-  const baseUrl = config?.baseUrl ?? null;
-  const token = config?.token ?? null;
 
   useEffect(() => {
-    const current = configRef.current;
-    if (!baseUrl || !token || !current) {
-      setCatalog({ status: 'idle' });
-      return undefined;
-    }
     const controller = new AbortController();
     setCatalog({ status: 'loading' });
-    loadTvChannels(current, controller.signal)
+    loadTvChannels(relay, controller.signal)
       .then((result) => {
         if (!controller.signal.aborted) setCatalog(result);
       })
@@ -42,16 +33,25 @@ export function useTvCatalog(config: TvConfig | null) {
         // Aborted: a newer request or the page closing took over.
       });
     return () => controller.abort();
-  }, [attempt, baseUrl, token]);
+  }, [attempt, relay]);
+
+  // Offline because Home Assistant was: try again the moment it is back.
+  const offlineRef = useRef(false);
+  offlineRef.current = catalog.status === 'offline';
+  const wasConnectedRef = useRef(connected);
+  useEffect(() => {
+    const cameBack = connected && !wasConnectedRef.current;
+    wasConnectedRef.current = connected;
+    if (cameBack && offlineRef.current) setAttempt((value) => value + 1);
+  }, [connected]);
 
   const ready = catalog.status === 'ready';
   useEffect(() => {
-    const current = configRef.current;
-    if (!ready || !current) return undefined;
+    if (!ready) return undefined;
     const controller = new AbortController();
     const refresh = () => {
       if (document.visibilityState !== 'visible') return;
-      loadTvGuide(current, controller.signal)
+      loadTvGuide(relay, controller.signal)
         .then((next) => {
           if (next && !controller.signal.aborted) setGuide(next);
         })
@@ -65,7 +65,7 @@ export function useTvCatalog(config: TvConfig | null) {
       window.clearInterval(interval);
       document.removeEventListener('visibilitychange', refresh);
     };
-  }, [ready, baseUrl, token]);
+  }, [ready, relay]);
 
   const reload = useCallback(() => setAttempt((value) => value + 1), []);
 

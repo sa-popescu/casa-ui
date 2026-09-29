@@ -8,10 +8,19 @@ export type CoverCommands = {
   onStop: () => void;
   onClose: () => void;
   onPosition: (position: number) => void;
+  // Slats of a venetian blind, when the cover has them.
+  onTilt?: (position: number) => void;
+  onTiltOpen?: () => void;
+  onTiltClose?: () => void;
+  onTiltStop?: () => void;
 };
 
-// Home Assistant's cover feature bit for "set position".
+// Home Assistant's cover feature bits.
 const COVER_SET_POSITION = 4;
+const COVER_OPEN_TILT = 16;
+const COVER_CLOSE_TILT = 32;
+const COVER_STOP_TILT = 64;
+const COVER_SET_TILT_POSITION = 128;
 
 export function CoverDetail({ entity, commands }: { entity: MockEntityState; commands: CoverCommands }) {
   const { t, formatNumber } = useI18n();
@@ -19,6 +28,9 @@ export function CoverDetail({ entity, commands }: { entity: MockEntityState; com
   const position = numberAttribute(attributes, 'current_position');
   const features = entity.supportedFeatures ?? numberAttribute(attributes, 'supported_features') ?? 0;
   const canSetPosition = (features & COVER_SET_POSITION) !== 0 && position !== undefined;
+  const tilt = numberAttribute(attributes, 'current_tilt_position');
+  const canSetTilt = (features & COVER_SET_TILT_POSITION) !== 0 && tilt !== undefined && Boolean(commands.onTilt);
+  const canMoveTilt = !canSetTilt && (features & (COVER_OPEN_TILT | COVER_CLOSE_TILT)) !== 0 && Boolean(commands.onTiltOpen);
 
   return (
     <>
@@ -43,6 +55,39 @@ export function CoverDetail({ entity, commands }: { entity: MockEntityState; com
           format={(value) => `${formatNumber(value, { maximumFractionDigits: 0 })}%`}
           onCommit={commands.onPosition}
         />
+      ) : null}
+      {canSetTilt && tilt !== undefined && commands.onTilt ? (
+        <RangeField
+          label={t('detailDevices.detail.tilt')}
+          value={tilt}
+          format={(value) => `${formatNumber(value, { maximumFractionDigits: 0 })}%`}
+          ends={[t('detailDevices.detail.tiltClosed'), t('detailDevices.detail.tiltOpen')]}
+          onCommit={commands.onTilt}
+        />
+      ) : null}
+      {canMoveTilt ? (
+        <DetailSection title={t('detailDevices.detail.tilt')}>
+          <div className="cx-button-row">
+            {(features & COVER_OPEN_TILT) !== 0 ? (
+              <button type="button" className="cx-secondary-button" onClick={commands.onTiltOpen}>
+                <ArrowUp size={16} aria-hidden="true" />
+                {t('compact.detail.coverOpen')}
+              </button>
+            ) : null}
+            {(features & COVER_STOP_TILT) !== 0 && commands.onTiltStop ? (
+              <button type="button" className="cx-secondary-button" onClick={commands.onTiltStop}>
+                <Square size={14} aria-hidden="true" />
+                {t('compact.detail.coverStop')}
+              </button>
+            ) : null}
+            {(features & COVER_CLOSE_TILT) !== 0 && commands.onTiltClose ? (
+              <button type="button" className="cx-secondary-button" onClick={commands.onTiltClose}>
+                <ArrowDown size={16} aria-hidden="true" />
+                {t('compact.detail.coverClose')}
+              </button>
+            ) : null}
+          </div>
+        </DetailSection>
       ) : null}
     </>
   );

@@ -1,0 +1,562 @@
+/* Automations page in the compact style: the list first, the builder in a
+   DetailSheet. Solid surfaces and --ui-* tokens only, 12 px radius, targets of
+   at least 44 px. */
+
+.cx-automations {
+  gap: var(--ui-space-4);
+}
+
+/* ── Buttons shared by the page, the sheet and its dialogs ─────────────── */
+
+.cx-automations-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-4);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-automations-action:hover:not(:disabled) {
+  background: var(--ui-surface-secondary);
+}
+
+.cx-automations-action[data-tone="primary"] {
+  border-color: transparent;
+  background: var(--ui-accent-strong);
+  color: var(--ui-accent-contrast);
+}
+
+.cx-automations-action[data-tone="primary"]:hover:not(:disabled) {
+  background: var(--ui-accent);
+}
+
+.cx-automations-action[data-tone="danger"] {
+  border-color: transparent;
+  background: var(--ui-danger);
+  color: var(--ui-danger-contrast);
+}
+
+.cx-automations-action:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
+}
+
+/* ── Notices ───────────────────────────────────────────────────────────── */
+
+.cx-automations-notice,
+.cx-builder-notice {
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2) var(--ui-space-3);
+  margin: 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-body);
+  line-height: 1.45;
+}
+
+.cx-automations-notice p {
+  flex: 1 1 16rem;
+  margin: 0;
+}
+
+:is(.cx-automations-notice, .cx-builder-notice)[data-tone="warning"] {
+  border-color: var(--ui-tone-warning-border);
+  background: var(--ui-tone-warning-bg);
+  color: var(--ui-tone-warning-text);
+}
+
+:is(.cx-automations-notice, .cx-builder-notice)[data-tone="danger"] {
+  border-color: color-mix(in srgb, var(--ui-danger) 45%, var(--ui-border));
+  background: color-mix(in srgb, var(--ui-danger) 10%, var(--ui-surface-primary));
+  color: var(--ui-text-primary);
+}
+
+/* ── Search and filters ────────────────────────────────────────────────── */
+
+.cx-automations-toolbar {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--ui-space-2);
+}
+
+@media (min-width: 900px) {
+  .cx-automations-toolbar {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: center;
+  }
+
+  .cx-automations-selects {
+    grid-column: 1 / -1;
+  }
+}
+
+.cx-automations-search {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-automations-search:focus-within {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+.cx-automations-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.cx-automations-search input::placeholder {
+  color: var(--ui-text-tertiary);
+}
+
+.cx-automations-selects {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+}
+
+.cx-automations-select {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+  min-width: 0;
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-automations-select select {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.cx-automations-select select:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+/* ── The list ──────────────────────────────────────────────────────────── */
+
+.cx-automations-empty {
+  margin: 0;
+  padding: var(--ui-space-6) var(--ui-space-4);
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-body);
+  text-align: center;
+}
+
+.cx-automation-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(22rem, 100%), 1fr));
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-automation {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+  min-width: 0;
+  padding: var(--ui-space-3) var(--ui-space-3) var(--ui-space-2) var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.cx-automation[aria-busy="true"] {
+  opacity: 0.75;
+}
+
+.cx-automation__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  min-height: 2.75rem;
+}
+
+.cx-automation__titles {
+  flex: 1 1 auto;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-1) var(--ui-space-2);
+  min-width: 0;
+}
+
+.cx-automation__name {
+  margin: 0;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-size: var(--ui-type-section);
+  font-weight: 600;
+  line-height: 1.3;
+  color: var(--ui-text-primary);
+}
+
+.cx-automation__badge {
+  flex-shrink: 0;
+  padding: 0.125rem var(--ui-space-2);
+  border: 1px solid var(--ui-tone-cool-border);
+  border-radius: 999px;
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-tone-cool-text);
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+}
+
+/* The switch stays 26 px tall to the eye; the pseudo-element gives it a 44 px
+   target. */
+.cx-automation__switch {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.cx-automation__switch .cx-switch::after {
+  content: "";
+  position: absolute;
+  inset: -0.5625rem 0;
+}
+
+.cx-automation__sentence {
+  margin: 0;
+  font-size: var(--ui-type-body);
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.cx-automation__meta {
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  line-height: 1.35;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-automation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1);
+  margin-top: var(--ui-space-1);
+  margin-left: calc(-1 * var(--ui-space-2));
+}
+
+.cx-automation__button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-2);
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-accent-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-automation__button[data-tone="danger"] {
+  color: var(--ui-danger);
+}
+
+.cx-automation__button:hover:not(:disabled) {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-automation__button:disabled {
+  cursor: not-allowed;
+  color: var(--ui-text-disabled);
+}
+
+/* ── The builder, inside the sheet ─────────────────────────────────────── */
+
+.cx-builder {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.cx-builder-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+}
+
+.cx-builder-label {
+  margin: 0;
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.cx-builder-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.cx-builder-input::placeholder {
+  color: var(--ui-text-tertiary);
+}
+
+.cx-builder-step {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-secondary);
+}
+
+.cx-builder-step__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+.cx-builder-step__title {
+  margin: 0;
+  font-size: var(--ui-type-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ui-text-secondary);
+}
+
+.cx-builder-pill {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-builder-pill[data-empty] {
+  border-style: dashed;
+  color: var(--ui-text-secondary);
+}
+
+.cx-builder-pill:hover {
+  background: var(--ui-surface-tertiary);
+}
+
+.cx-builder-pill__icon {
+  flex-shrink: 0;
+  color: var(--ui-text-secondary);
+}
+
+.cx-builder-pill__label {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cx-builder-pill__chevron {
+  flex-shrink: 0;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-builder-condition {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+}
+
+.cx-builder-condition__joint {
+  font-size: var(--ui-type-caption);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-builder-condition__row {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
+.cx-builder-timer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2);
+  padding-left: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+  font-size: 0.8125rem;
+}
+
+.cx-builder-timer__label {
+  flex: 1 1 auto;
+}
+
+.cx-builder-timer__input {
+  box-sizing: border-box;
+  width: 5rem;
+  min-height: 2.25rem;
+  padding: 0 var(--ui-space-2);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.cx-builder-icon-button {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.cx-builder-icon-button:hover {
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-primary);
+}
+
+.cx-builder-add,
+.cx-builder-text-button {
+  display: inline-flex;
+  align-self: flex-start;
+  align-items: center;
+  gap: var(--ui-space-1);
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-2);
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-accent-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-builder-text-button {
+  align-self: auto;
+  color: var(--ui-text-secondary);
+}
+
+.cx-builder-add:hover,
+.cx-builder-text-button:hover {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-builder-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border-left: 3px solid var(--ui-accent);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-secondary);
+}
+
+.cx-builder-preview__sentence {
+  margin: 0;
+  font-size: var(--ui-type-body);
+  line-height: 1.5;
+  color: var(--ui-text-primary);
+}
+
+.cx-builder-hint {
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.cx-builder-footer {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--ui-space-2);
+}
+
+/* ── Focus ─────────────────────────────────────────────────────────────── */
+
+:is(
+  .cx-automations-action,
+  .cx-automation__button,
+  .cx-builder-pill,
+  .cx-builder-icon-button,
+  .cx-builder-add,
+  .cx-builder-text-button,
+  .cx-builder-input,
+  .cx-builder-timer__input
+):focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}

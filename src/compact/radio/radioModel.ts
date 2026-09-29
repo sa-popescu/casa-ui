@@ -123,6 +123,97 @@ export function listRadioPlayers(
     .sort((first, second) => first.name.localeCompare(second.name, locale));
 }
 
+// The favourite changed on one station, the rest untouched.
+export function withFavorite(stations: RadioStation[], uri: string, favorite: boolean): RadioStation[] {
+  return stations.map((station) => (station.uri === uri && station.favorite !== favorite ? { ...station, favorite } : station));
+}
+
+// ── Volume ────────────────────────────────────────────────────────────────
+
+export function clampVolume(value: number) {
+  return Number.isFinite(value) ? Math.min(1, Math.max(0, value)) : 1;
+}
+
+// This device's remembered volume, or null when nothing (usable) is stored.
+export function parseStoredVolume(raw: string | null): number | null {
+  if (raw === null || raw.trim() === '') return null;
+  const value = Number(raw);
+  return Number.isFinite(value) && value >= 0 && value <= 1 ? value : null;
+}
+
+// Home Assistant's MediaPlayerEntityFeature.VOLUME_SET.
+const VOLUME_SET_FEATURE = 4;
+
+// A player's volume (0..1) when it can be set from here, otherwise null: no
+// slider for a player that would ignore it or does not say how loud it is.
+export function playerVolume(attributes: Record<string, unknown> | undefined): number | null {
+  if (!attributes) return null;
+  const features = attributes.supported_features;
+  if (typeof features !== 'number' || (features & VOLUME_SET_FEATURE) === 0) return null;
+  const level = attributes.volume_level;
+  return typeof level === 'number' && Number.isFinite(level) ? clampVolume(level) : null;
+}
+
+// Two decimals are all media_player.volume_set needs, and they keep a fading
+// player from being sent the same level twice.
+export function roundVolume(value: number) {
+  return Math.round(clampVolume(value) * 100) / 100;
+}
+
+// ── Sleep timer ───────────────────────────────────────────────────────────
+
+export const SLEEP_TIMER_MINUTES = [15, 30, 60, 90] as const;
+// The last half minute the radio gets quieter, then it stops.
+export const SLEEP_FADE_MS = 30_000;
+
+// How loud the radio still is while the timer runs out: full until the fade
+// starts, then down to nothing.
+export function sleepFadeLevel(remainingMs: number, fadeMs = SLEEP_FADE_MS) {
+  if (!Number.isFinite(remainingMs) || remainingMs <= 0) return 0;
+  if (fadeMs <= 0 || remainingMs >= fadeMs) return 1;
+  return remainingMs / fadeMs;
+}
+
+// Whole minutes left, rounded up: "1 min" until the very end.
+export function sleepMinutesLeft(endsAt: number, now: number) {
+  return Math.max(0, Math.ceil((endsAt - now) / 60_000));
+}
+
+// ── Recently played ───────────────────────────────────────────────────────
+
+export const RECENT_STATIONS_LIMIT = 5;
+
+export function parseRecentStations(raw: string | null): string[] {
+  if (!raw) return [];
+  let value: unknown;
+  try {
+    value = JSON.parse(raw);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(value)) return [];
+  const uris: string[] = [];
+  for (const entry of value) {
+    if (typeof entry === 'string' && LIBRARY_RADIO_URI.test(entry) && !uris.includes(entry)) uris.push(entry);
+    if (uris.length >= RECENT_STATIONS_LIMIT) break;
+  }
+  return uris;
+}
+
+// The station just played goes first; each station appears once.
+export function pushRecentStation(recent: readonly string[], uri: string, limit = RECENT_STATIONS_LIMIT): string[] {
+  return [uri, ...recent.filter((entry) => entry !== uri)].slice(0, limit);
+}
+
+// The recent stations still in the library, most recent first.
+export function recentStationsFrom(uris: readonly string[], stations: RadioStation[]): RadioStation[] {
+  const byUri = new Map(stations.map((station) => [station.uri, station]));
+  return uris.flatMap((uri) => {
+    const station = byUri.get(uri);
+    return station ? [station] : [];
+  });
+}
+
 // Waits before the next reconnect attempt: quick at first, then every 30 s.
 const RECONNECT_DELAYS_MS = [1_000, 2_000, 5_000, 10_000, 20_000, 30_000];
 

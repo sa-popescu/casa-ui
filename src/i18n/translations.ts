@@ -8,7 +8,12 @@ import { settingsTranslations } from './settingsTranslations';
 import { homeTranslations } from './homeTranslations';
 import { activityTranslations } from './activityTranslations';
 import { babyMonitorTranslations } from './babyMonitorTranslations';
+import { shellTranslations } from './shellTranslations';
 import { compactTranslations } from './compactTranslations';
+import { radioTranslations } from './radioTranslations';
+import { toastTranslations } from './toastTranslations';
+import { detailSecurityTranslations } from './detailSecurityTranslations';
+import { detailDevicesTranslations } from './detailDevicesTranslations';
 
 export const italianTranslations = {
   'language.name.it': 'Italiano',
@@ -318,7 +323,12 @@ export const italianTranslations = {
   ...platformTranslations.it,
   ...activityTranslations.it,
   ...babyMonitorTranslations.it,
+  ...shellTranslations.it,
   ...compactTranslations.it,
+  ...radioTranslations.it,
+  ...toastTranslations.it,
+  ...detailSecurityTranslations.it,
+  ...detailDevicesTranslations.it,
 } as const;
 
 export type TranslationKey = keyof typeof italianTranslations;
@@ -559,7 +569,12 @@ export const englishTranslations: Record<TranslationKey, string> = {
   ...platformTranslations.en,
   ...activityTranslations.en,
   ...babyMonitorTranslations.en,
+  ...shellTranslations.en,
   ...compactTranslations.en,
+  ...radioTranslations.en,
+  ...toastTranslations.en,
+  ...detailSecurityTranslations.en,
+  ...detailDevicesTranslations.en,
 };
 
 export const frenchTranslations: Record<TranslationKey, string> = {
@@ -798,7 +813,12 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   ...platformTranslations.fr,
   ...activityTranslations.fr,
   ...babyMonitorTranslations.fr,
+  ...shellTranslations.fr,
   ...compactTranslations.fr,
+  ...radioTranslations.fr,
+  ...toastTranslations.fr,
+  ...detailSecurityTranslations.fr,
+  ...detailDevicesTranslations.fr,
 };
 
 export const romanianTranslations: Record<TranslationKey, string> = {
@@ -1109,7 +1129,12 @@ export const romanianTranslations: Record<TranslationKey, string> = {
   ...platformTranslations.ro,
   ...activityTranslations.ro,
   ...babyMonitorTranslations.ro,
+  ...shellTranslations.ro,
   ...compactTranslations.ro,
+  ...radioTranslations.ro,
+  ...toastTranslations.ro,
+  ...detailSecurityTranslations.ro,
+  ...detailDevicesTranslations.ro,
 };
 
 export const TRANSLATIONS = {

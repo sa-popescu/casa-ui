@@ -1,20 +1,5 @@
 const { test, expect } = require('@playwright/test');
-
-function installCompletedRealWorkspace(page) {
-  return page.addInitScript(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({
-      version: 2,
-      phase: 'done',
-      mode: 'real',
-      updatedAt: Date.now(),
-    }));
-    localStorage.setItem('ha.dashboard.runtimeMode.v1', 'real');
-    localStorage.setItem('ha.dashboard.onboarding.welcome.v1', 'done');
-    localStorage.setItem('ha.dashboard.onboarding.context.v1', 'done');
-  });
-}
+const { openPanel, navigate, appFrame } = require('./support/panelHarness.cjs');
 
 for (const viewport of [
   { width: 320, height: 700 },
@@ -22,20 +7,20 @@ for (const viewport of [
   { width: 768, height: 1024 },
   { width: 1024, height: 768 },
 ]) {
-  test(`/security stays inside ${viewport.width}px and keeps controls touch friendly`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await installCompletedRealWorkspace(page);
-    await page.goto('/security');
+  test(`Security stays inside ${viewport.width}px and keeps controls touch friendly`, async ({ page }) => {
+    const app = await openPanel(page, { viewport });
+    await navigate(app, 'Security', { phone: viewport.width < 768 });
 
-    await expect(page.getByRole('heading', { name: 'Sicurezza', exact: true })).toBeVisible();
-    const hub = page.locator('section').filter({ hasText: 'Hub Sicurezza' }).first();
+    await expect(app.getByRole('heading', { level: 1, name: 'Security' })).toBeVisible();
+    const hub = app.locator('section').filter({ hasText: 'Security hub' }).first();
     await expect(hub).toBeVisible();
 
-    const measurements = await page.evaluate(() => ({
+    const frame = await appFrame(page);
+    const measurements = await frame.evaluate(() => ({
       viewportWidth: document.documentElement.clientWidth,
       documentWidth: document.documentElement.scrollWidth,
       minButtonHeight: Math.min(
-        ...Array.from(document.querySelectorAll('.dashboard-shell button'))
+        ...Array.from(document.querySelectorAll('main button'))
           .filter((button) => button.getClientRects().length > 0)
           .map((button) => button.getBoundingClientRect().height)
           .filter((height) => height > 0),

@@ -2,8 +2,9 @@ import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { MockEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { isEntityUnavailable } from '../../services/entityAvailability';
-import { pickWeatherEntityId } from '../../services/weatherEntityRanking';
+import { pickWeatherEntityId, pickWeatherSection } from '../../services/weatherEntityRanking';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { isOutdoorArea } from './outdoorArea';
 import { describeTile, roomReadingKind, type TilePresentation, type TileConnection, type Translate } from './tileModel';
 
 export type HomeTile = {
@@ -30,6 +31,8 @@ export type HomeView = {
   // Cards the owner hid, listed in edit mode to show them again.
   hidden: HomeTile[];
   weatherEntityId: string | null;
+  // The unit the weather card is set to show, for the outside chip.
+  weatherUnit?: 'C' | 'F';
   people: { home: number; total: number } | null;
   indoor: { temperature?: string; humidity?: string } | null;
 };
@@ -49,8 +52,9 @@ export type HomeViewInput = {
 };
 
 // The widget types that stand for something a person switches on. Readings and
-// cameras never appear under "on now".
-const SWITCHABLE_KINDS = new Set(['light', 'switch', 'fan', 'climate', 'media', 'cover', 'vacuum']);
+// cameras never appear under "on now", nor a water heater (on all day by
+// design), a valve (like a cover) or a script that is only briefly running.
+const SWITCHABLE_KINDS = new Set(['light', 'switch', 'fan', 'climate', 'media', 'cover', 'vacuum', 'humidifier', 'siren']);
 
 const STACK_KINDS = new Set(['stack-vertical', 'stack-horizontal', 'stack-grid']);
 
@@ -135,8 +139,12 @@ export function buildHomeView({
       temperatureValue !== undefined ? formatTemperature(temperatureValue) : null,
       humidityValue !== undefined ? formatPercent(humidityValue) : null,
     ].filter((value): value is string => Boolean(value));
-    if (temperatureValue !== undefined) indoorTemperatures.push(temperatureValue);
-    if (humidityValue !== undefined) indoorHumidities.push(humidityValue);
+    // A garden or a terrace keeps its readings in its own header; they are
+    // the weather, not the home, so the indoor average leaves them out.
+    if (!isOutdoorArea(area)) {
+      if (temperatureValue !== undefined) indoorTemperatures.push(temperatureValue);
+      if (humidityValue !== undefined) indoorHumidities.push(humidityValue);
+    }
 
     if (tiles.length === 0 && readings.length === 0) continue;
     groups.push({
@@ -186,8 +194,10 @@ export function buildHomeView({
     ? { home: persons.filter(([, entity]) => entity.state === 'home').length, total: persons.length }
     : null;
 
-  const weatherSection = sections.find((section) => section.kind === 'weather' && section.weatherEntityId);
+  // The same pick the weather detail makes (MainBoard's weatherConfigSection).
+  const weatherSection = pickWeatherSection(sections);
   const weatherEntityId = pickWeatherEntityId(states, weatherSection?.weatherEntityId);
+  const weatherUnit = weatherSection?.weatherUnit;
 
   const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
   const indoor = indoorTemperatures.length > 0 || indoorHumidities.length > 0
@@ -202,5 +212,5 @@ export function buildHomeView({
     .map(tileOf)
     .sort((first, second) => first.presentation.name.localeCompare(second.presentation.name));
 
-  return { pinned, onNow, groups, hidden, weatherEntityId, people, indoor };
+  return { pinned, onNow, groups, hidden, weatherEntityId, weatherUnit, people, indoor };
 }

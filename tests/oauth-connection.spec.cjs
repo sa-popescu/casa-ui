@@ -49,8 +49,7 @@ test('OAuth callback is completed once under React StrictMode', async ({ page })
     })
     .toBe('oauth-refresh-token');
 
+  // The runtime mode flag this used to check went away with Demo mode: every
+  // session is a real one now, so the single token exchange is the contract.
   expect(tokenExchangeCount).toBe(1);
-  await expect
-    .poll(() => page.evaluate(() => window.localStorage.getItem('ha.dashboard.runtimeMode.v1')))
-    .toBe('real');
 });

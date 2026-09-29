@@ -726,7 +726,20 @@ export const MEMBERS_CARD_CAPABILITY: StaticCardCapability = {
   },
 };
 
+// The compact-only kinds have no card of their own on the old canvas; where
+// that canvas still sizes one (the edit preview), it is sized as a switch.
+function compactOnlyCapability(kind: WidgetKind): StaticCardCapability {
+  return { ...SWITCH_CARD_CAPABILITY, kind };
+}
+
 const CARD_CAPABILITY_REGISTRY: Record<WidgetKind, CardCapability> = {
+  action: compactOnlyCapability('action'),
+  number: compactOnlyCapability('number'),
+  select: compactOnlyCapability('select'),
+  humidifier: compactOnlyCapability('humidifier'),
+  water_heater: compactOnlyCapability('water_heater'),
+  valve: compactOnlyCapability('valve'),
+  siren: compactOnlyCapability('siren'),
   sensor: SENSOR_CARD_CAPABILITY,
   light: LIGHT_CARD_CAPABILITY,
   switch: SWITCH_CARD_CAPABILITY,

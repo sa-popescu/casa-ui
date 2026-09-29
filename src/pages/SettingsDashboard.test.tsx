@@ -26,6 +26,11 @@ const security = createDashboardSecurityValue({
   user: { id: 'owner-1', isOwner: true },
 });
 
+const householdMember = createDashboardSecurityValue({
+  haStatus: 'connected',
+  user: { id: 'member-1' },
+});
+
 const baseProps = {
   developerMode: false,
   haStatus: 'connected' as const,
@@ -43,13 +48,27 @@ const baseProps = {
     },
   ],
   onDeveloperModeChange: vi.fn(),
-  onDownloadBackup: vi.fn(),
-  onRestoreBackup: vi.fn(async () => undefined),
-  onResetAll: vi.fn(async () => undefined),
   onCallService: vi.fn(async () => true),
 };
 
-describe('SettingsDashboard', () => {
+const profile = {
+  name: 'Mattia',
+  detail: 'mattia@example.com',
+  avatarUrl: '/avatars/mattia.jpg',
+  onOpen: vi.fn(),
+};
+
+// The hub's groups by their headings, each with the titles of its rows.
+function hubGroups() {
+  return screen.getAllByRole('region').map((region) => ({
+    title: within(region).getByRole('heading', { level: 2 }).textContent,
+    rows: within(region)
+      .getAllByRole('button')
+      .map((button) => button.querySelector('span.min-w-0 > span')?.textContent ?? ''),
+  }));
+}
+
+describe('SettingsDashboard hub', () => {
   it('renders the overview in English when selected on this device', () => {
     window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
     render(
@@ -58,51 +77,180 @@ describe('SettingsDashboard', () => {
       </DashboardSecurityProvider>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Home settings' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Home\b/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'My home' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'For me' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Administration' })).toBeTruthy();
+    // The connection row carries its status in words, as the one status on the page.
+    expect(screen.getByRole('button', { name: /^Connection\s*Online/ })).toBeTruthy();
   });
 
-  it('uses a navigable bento overview for house settings', () => {
-    const onNavigate = vi.fn();
+  it('lists an administrator’s settings as grouped rows, not bento cards', () => {
     render(
       <DashboardSecurityProvider value={security}>
         <SettingsDashboard
           {...baseProps}
           navigationRoute="/settings"
-          onNavigate={onNavigate}
+          profile={profile}
+          appearanceMode="auto"
+          onAppearanceModeChange={vi.fn()}
+          haAreas={[
+            { area_id: 'kitchen', name: 'Cucina' },
+            { area_id: 'bedroom', name: 'Camera' },
+          ]}
+          haStates={{
+            'update.core': {
+              state: 'on',
+              rawAttributes: { friendly_name: 'Core', installed_version: '1', latest_version: '2' },
+            },
+          }}
         />
       </DashboardSecurityProvider>,
     );
 
-    expect(screen.getByRole('heading', { name: 'Impostazioni Casa' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Casa\b/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Sistema/ })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Impostazioni', level: 1 })).toBeTruthy();
+    expect(hubGroups()).toEqual([
+      {
+        title: 'La mia casa',
+        rows: ['Stanze e piani', 'Persone e accessi', 'Avvisi e attenzione', 'Sicurezza'],
+      },
+      { title: 'Per me', rows: ['Mattia', 'Aspetto', 'Lingua'] },
+      {
+        title: 'Amministrazione',
+        rows: [
+          'Connessione',
+          'Dispositivi',
+          'Entità',
+          'Sistema',
+          'Centro aggiornamenti',
+          'Configurazione di Casa UI',
+          'Avanzate',
+        ],
+      },
+    ]);
+    // A one-line value on the right of each row.
+    expect(screen.getByRole('button', { name: /^Stanze e piani\s*2 stanze/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Centro aggiornamenti\s*1 aggiornamento/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^Aspetto\s*Sistema/ })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Mattia' })).toBeTruthy();
-    expect(screen.queryByText('Nessuna stanza configurata')).toBeNull();
-    expect(screen.getByRole('button', { name: /^Casa\b/ }).parentElement?.className).toContain(
-      'grid-cols-2',
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /^Casa\b/ }));
-    expect(onNavigate).toHaveBeenCalledWith('/settings/home');
+    // No card that lifts on hover, no glass.
+    expect(document.querySelector('[class*="hover:-translate-y"]')).toBeNull();
+    expect(document.querySelector('[class*="backdrop-blur"]')).toBeNull();
   });
 
-  it('opens administrative destinations as stable nested URLs', () => {
+  it('shows a household member only what they can use', () => {
+    render(
+      <DashboardSecurityProvider value={householdMember}>
+        <SettingsDashboard {...baseProps} navigationRoute="/settings" profile={profile} />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(hubGroups()).toEqual([
+      { title: 'La mia casa', rows: ['Avvisi e attenzione'] },
+      { title: 'Per me', rows: ['Mattia', 'Lingua'] },
+      { title: 'Home Assistant', rows: ['Connessione', 'Sistema'] },
+    ]);
+    for (const hidden of ['Dispositivi', 'Entità', 'Avanzate', 'Persone e accessi', 'Sicurezza']) {
+      expect(screen.queryByRole('button', { name: new RegExp(`^${hidden}`) })).toBeNull();
+    }
+  });
+
+  it('opens each row at a stable address', () => {
     const onNavigate = vi.fn();
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} navigationRoute="/settings" onNavigate={onNavigate} profile={profile} />
+      </DashboardSecurityProvider>,
+    );
+
+    const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
+    open(/^Stanze e piani/);
+    open(/^Persone e accessi/);
+    open(/^Avvisi e attenzione/);
+    open(/^Sicurezza/);
+    open(/^Lingua/);
+    open(/^Connessione/);
+    open(/^Dispositivi/);
+    open(/^Entità/);
+    open(/^Sistema/);
+    open(/^Configurazione di Casa UI/);
+    open(/^Avanzate/);
+    expect(onNavigate.mock.calls.map(([path]) => path)).toEqual([
+      '/rooms',
+      '/settings/access',
+      '/settings/attention',
+      // The Security page itself: the settings page in between was one button.
+      '/security',
+      '/settings/language',
+      '/settings/connections',
+      '/settings/devices',
+      '/settings/entities',
+      '/settings/system',
+      '/settings/data',
+      '/settings/advanced',
+    ]);
+
+    fireEvent.click(screen.getByRole('button', { name: /^Mattia/ }));
+    expect(profile.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('opens the device-area assistant from the hub while a device has no room', () => {
     render(
       <DashboardSecurityProvider value={security}>
         <SettingsDashboard
           {...baseProps}
           navigationRoute="/settings"
-          onNavigate={onNavigate}
+          haAreas={[{ area_id: 'kitchen', name: 'Cucina' }]}
+          haDeviceRegistry={[{ id: 'kitchen-light', name: 'Luce cucina' }]}
+          haEntityRegistry={[{ entityId: 'light.cucina', deviceId: 'kitchen-light' }]}
         />
       </DashboardSecurityProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: /Persone e accessi/ }));
-    expect(onNavigate).toHaveBeenCalledWith('/settings/access');
+    fireEvent.click(screen.getByRole('button', { name: /^Dispositivi senza stanza\s*1/ }));
+    expect(screen.getByRole('dialog')).toBeTruthy();
   });
 
+  it('opens the updates straight from their row', () => {
+    const onNavigate = vi.fn();
+    const updateStates = {
+      'update.zigbee2mqtt_update': {
+        state: 'on',
+        rawAttributes: { friendly_name: 'Zigbee2MQTT', installed_version: '2.1.0', latest_version: '2.2.0' },
+      },
+    };
+    const { rerender } = render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} haStates={updateStates} navigationRoute="/settings" onNavigate={onNavigate} />
+      </DashboardSecurityProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Centro aggiornamenti/ }));
+    expect(onNavigate).toHaveBeenCalledWith('/settings/system');
+    rerender(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} haStates={updateStates} navigationRoute="/settings/system" onNavigate={onNavigate} />
+      </DashboardSecurityProvider>,
+    );
+    expect(within(screen.getByRole('dialog', { name: 'Centro aggiornamenti' })).getByText('Zigbee2MQTT')).toBeTruthy();
+  });
+
+  it('sends the retired pages and unknown addresses to the hub', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    for (const route of ['/settings/home', '/settings/dashboard', '/settings/security', '/settings/no-such-page']) {
+      const { unmount } = render(
+        <DashboardSecurityProvider value={security}>
+          <SettingsDashboard {...baseProps} navigationRoute={route} />
+        </DashboardSecurityProvider>,
+      );
+      expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy();
+      expect(screen.queryByRole('heading', { name: 'System status' })).toBeNull();
+      unmount();
+    }
+  });
+});
+
+describe('SettingsDashboard pages', () => {
   it('opens the system page at the top after scrolling the settings overview', () => {
     const { container, rerender } = render(
       <DashboardSecurityProvider value={security}>
@@ -133,33 +281,27 @@ describe('SettingsDashboard', () => {
     expect(screen.getByRole('heading', { name: 'Stato del sistema' })).toBeTruthy();
   });
 
-  it('opens shared alert preferences as a nested page', () => {
-    const onNavigate = vi.fn();
-    const { rerender } = render(
+  it('lets an administrator edit the shared alert preferences', () => {
+    render(
       <DashboardSecurityProvider value={security}>
-        <SettingsDashboard
-          {...baseProps}
-          navigationRoute="/settings"
-          onNavigate={onNavigate}
-        />
-      </DashboardSecurityProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /Avvisi e attenzione/ }));
-    expect(onNavigate).toHaveBeenCalledWith('/settings/attention');
-
-    rerender(
-      <DashboardSecurityProvider value={security}>
-        <SettingsDashboard
-          {...baseProps}
-          navigationRoute="/settings/attention"
-          onNavigate={onNavigate}
-        />
+        <SettingsDashboard {...baseProps} navigationRoute="/settings/attention" />
       </DashboardSecurityProvider>,
     );
 
     expect(screen.getByRole('heading', { name: 'Avvisi e attenzione' })).toBeTruthy();
-    expect(screen.getByRole('switch', { name: 'Mostra il Centro Attenzione' })).toBeTruthy();
+    expect(screen.getByRole('switch', { name: 'Mostra il Centro Attenzione' })).toHaveProperty('disabled', false);
+  });
+
+  it('shows a member the alert preferences read-only, with who changes them', () => {
+    render(
+      <DashboardSecurityProvider value={householdMember}>
+        <SettingsDashboard {...baseProps} navigationRoute="/settings/attention" />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.getByRole('switch', { name: 'Mostra il Centro Attenzione' })).toHaveProperty('disabled', true);
+    expect(screen.getByText(/sola lettura/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Ripristina consigliate' })).toBeNull();
   });
 
   it('renders managed settings inside the routed page instead of opening a popup', () => {
@@ -191,6 +333,55 @@ describe('SettingsDashboard', () => {
 
     expect(screen.getByRole('heading', { name: 'Pannello e barra laterale' })).toBeTruthy();
     expect(screen.getByText('Preferenze del pannello')).toBeTruthy();
+  });
+
+  it('names the configuration page after Casa UI, apart from Home Assistant backups', () => {
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard
+          {...baseProps}
+          navigationRoute="/settings/data"
+          managedSectionContent={<div>Esporta e ripristina</div>}
+        />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.getByRole('heading', { name: 'Configurazione di Casa UI' })).toBeTruthy();
+  });
+
+  it('switches the theme and the language of this device from their pages', () => {
+    const onAppearanceModeChange = vi.fn();
+    const onNavigate = vi.fn();
+    const { unmount } = render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard
+          {...baseProps}
+          navigationRoute="/settings/appearance"
+          appearanceMode="auto"
+          onAppearanceModeChange={onAppearanceModeChange}
+          onNavigate={onNavigate}
+        />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.getByRole('button', { name: 'Sistema' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Scuro' }));
+    expect(onAppearanceModeChange).toHaveBeenCalledWith('dark');
+    fireEvent.click(screen.getByRole('button', { name: 'Impostazioni' }));
+    expect(onNavigate).toHaveBeenCalledWith('/settings');
+    unmount();
+
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} navigationRoute="/settings/language" />
+      </DashboardSecurityProvider>,
+    );
+    // The four languages Casa UI speaks, the current one marked.
+    expect(document.querySelectorAll('button[aria-pressed]')).toHaveLength(4);
+    expect(document.querySelector('button[aria-pressed="true"]')?.textContent).toMatch(/Italiano/);
+    fireEvent.click(screen.getByRole('button', { name: /English/ }));
+    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
+    expect(screen.getByRole('heading', { name: 'Language', level: 1 })).toBeTruthy();
   });
 
   it('renders the five-version layout history as a nested settings page', () => {
@@ -231,39 +422,18 @@ describe('SettingsDashboard', () => {
     expect(screen.getByText('Attuale')).toBeTruthy();
   });
 
-  it('opens the complete entity catalogue from the house page', () => {
+  it('returns from the device and entity lists to the hub', () => {
     const onNavigate = vi.fn();
-    render(
-      <DashboardSecurityProvider value={security}>
-        <SettingsDashboard
-          {...baseProps}
-          navigationRoute="/settings/home"
-          onNavigate={onNavigate}
-        />
-      </DashboardSecurityProvider>,
-    );
-
-    expect(screen.queryByText('Membri')).toBeNull();
-    expect(screen.queryByRole('button', { name: /Persone e accessi/ })).toBeNull();
-    fireEvent.click(screen.getByRole('button', { name: /^Entità / }));
-    expect(onNavigate).toHaveBeenCalledWith('/settings/entities');
-  });
-
-  it('keeps device health inside the house inventory', () => {
-    const onNavigate = vi.fn();
-    render(
-      <DashboardSecurityProvider value={security}>
-        <SettingsDashboard
-          {...baseProps}
-          haDeviceRegistry={[{ id: 'kitchen-light', name: 'Luce cucina' }]}
-          navigationRoute="/settings/home"
-          onNavigate={onNavigate}
-        />
-      </DashboardSecurityProvider>,
-    );
-
-    fireEvent.click(screen.getByRole('button', { name: /^Dispositivi / }));
-    expect(onNavigate).toHaveBeenCalledWith('/settings/devices');
+    for (const route of ['/settings/devices', '/settings/entities']) {
+      const { unmount } = render(
+        <DashboardSecurityProvider value={security}>
+          <SettingsDashboard {...baseProps} navigationRoute={route} onNavigate={onNavigate} />
+        </DashboardSecurityProvider>,
+      );
+      fireEvent.click(screen.getByRole('button', { name: 'Impostazioni' }));
+      unmount();
+    }
+    expect(onNavigate.mock.calls.map(([path]) => path)).toEqual(['/settings', '/settings']);
   });
 
   it('downloads aggregate support diagnostics from Advanced settings', () => {
@@ -290,6 +460,50 @@ describe('SettingsDashboard', () => {
     expect(
       screen.getByText(/Diagnostica scaricata/),
     ).toBeTruthy();
+  });
+
+  it('keeps one developer switch, on Advanced, and none on the System page', () => {
+    const onDeveloperModeChange = vi.fn();
+    const { unmount } = render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard
+          {...baseProps}
+          navigationRoute="/settings/system"
+          onDeveloperModeChange={onDeveloperModeChange}
+        />
+      </DashboardSecurityProvider>,
+    );
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByText('Developer')).toBeNull();
+    // The connection status lives on the hub and the Connection page.
+    expect(screen.queryByText(/Home Assistant · /)).toBeNull();
+    // Casa UI's own export and restore live on the Configuration page.
+    expect(screen.queryByRole('button', { name: /Esporta configurazione/ })).toBeNull();
+    unmount();
+
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard
+          {...baseProps}
+          navigationRoute="/settings/advanced"
+          onDeveloperModeChange={onDeveloperModeChange}
+        />
+      </DashboardSecurityProvider>,
+    );
+    expect(screen.getAllByRole('switch')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('switch', { name: 'Modalità sviluppatore' }));
+    expect(onDeveloperModeChange).toHaveBeenCalledWith(true);
+  });
+
+  it('keeps Advanced for those who may switch developer mode', () => {
+    render(
+      <DashboardSecurityProvider value={householdMember}>
+        <SettingsDashboard {...baseProps} navigationRoute="/settings/advanced" />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Scarica diagnostica' })).toBeNull();
   });
 
   it('shows the host readings from System Monitor and the network sensors, not add-on or sentinel values', async () => {
@@ -336,13 +550,14 @@ describe('SettingsDashboard', () => {
     expect(screen.getByText('33%')).toBeTruthy();
     expect(screen.queryByText('6%')).toBeNull();
     expect(screen.getByText('43°')).toBeTruthy();
-    expect(screen.getByText('2.5 GiB / 7.8 GiB')).toBeTruthy();
-    expect(screen.getByText('0.34')).toBeTruthy();
+    // Italian writes a decimal comma, as Romanian does.
+    expect(screen.getByText('2,5 GiB / 7,8 GiB')).toBeTruthy();
+    expect(screen.getByText('0,34')).toBeTruthy();
     expect(screen.getByText('192.168.0.50')).toBeTruthy();
     expect(screen.getByText('IP pubblico')).toBeTruthy();
     expect(screen.getByText('188.26.38.33')).toBeTruthy();
-    expect(screen.getByText('6.2 ms')).toBeTruthy();
-    expect(screen.getByText('47.7 Mbit/s')).toBeTruthy();
+    expect(screen.getByText('6,2 ms')).toBeTruthy();
+    expect(screen.getByText('47,7 Mbit/s')).toBeTruthy();
     expect(screen.queryByText(/1800000/)).toBeNull();
     expect(screen.queryByText('idle')).toBeNull();
     expect(screen.getByText('Tensione regolare')).toBeTruthy();
@@ -362,10 +577,6 @@ describe('SettingsDashboard', () => {
 
   it('renders the routed support center with separate public and private channels', () => {
     const onNavigate = vi.fn();
-    const createObjectURL = vi.fn(() => 'blob:support-diagnostics');
-    const revokeObjectURL = vi.fn();
-    vi.stubGlobal('URL', { createObjectURL, revokeObjectURL });
-    vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => undefined);
 
     render(
       <DashboardSecurityProvider value={security}>
@@ -388,20 +599,28 @@ describe('SettingsDashboard', () => {
       screen.getByRole('link', { name: /Segnala in privato/ }).getAttribute('href'),
     ).toContain('/security/advisories/new');
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scarica diagnostica' }));
-    expect(createObjectURL).toHaveBeenCalledOnce();
-    expect(screen.getByText(/non viene inviato automaticamente/i)).toBeTruthy();
+    // The diagnostics download itself is on Advanced, once.
+    expect(screen.queryByRole('button', { name: 'Scarica diagnostica' })).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: /Apri la diagnostica in Avanzate/ }));
+    expect(onNavigate).toHaveBeenCalledWith('/settings/advanced');
 
     fireEvent.click(screen.getByRole('button', { name: 'Profilo' }));
     expect(onNavigate).toHaveBeenCalledWith('/profile');
   });
+
+  it('tells a member on the support center who can download diagnostics', () => {
+    render(
+      <DashboardSecurityProvider value={householdMember}>
+        <SettingsDashboard {...baseProps} navigationRoute="/support" />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.queryByRole('button', { name: /diagnostica/ })).toBeNull();
+    expect(screen.getByText(/Un amministratore può scaricare la diagnostica/)).toBeTruthy();
+  });
 });
 
 describe('SettingsDashboard system maintenance access', () => {
-  const householdMember = createDashboardSecurityValue({
-    haStatus: 'connected',
-    user: { id: 'member-1' },
-  });
   const updateStates = {
     'update.zigbee2mqtt_update': {
       state: 'on',
@@ -438,7 +657,7 @@ describe('SettingsDashboard system maintenance access', () => {
     expect(screen.getByText('Zigbee2MQTT')).toBeTruthy();
     expect(screen.getByText('Only an administrator can install updates.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Update all/ })).toBeNull();
-    expect(screen.queryByRole('button', { name: /Back up now/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Back up Home Assistant now/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Restart hardware/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Shut down system/ })).toBeNull();
     expect(screen.queryByRole('button', { name: /Restart Home Assistant/ })).toBeNull();
@@ -458,11 +677,15 @@ describe('SettingsDashboard system maintenance access', () => {
     expect(onCallService).not.toHaveBeenCalled();
   });
 
-  it('offers an administrator the update, backup and power actions', async () => {
+  it('offers an administrator the update, Home Assistant backup and power actions', async () => {
     const onCallService = renderSystemPage(security);
 
     expect(screen.queryByText('Only an administrator can install updates.')).toBeNull();
-    expect(screen.getByRole('button', { name: /Back up now/ })).toBeTruthy();
+    // "Backup" says whose: this one is Home Assistant's.
+    expect(screen.getByText('Home Assistant backups')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /Back up Home Assistant now/ }));
+    expect(onCallService).toHaveBeenCalledWith('backup', 'create', {});
+    await screen.findByText('Backup started on Home Assistant.');
     expect(screen.getByRole('button', { name: /Restart Home Assistant/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Shut down system/ })).toBeTruthy();
 
@@ -484,18 +707,6 @@ describe('SettingsDashboard system maintenance access', () => {
     fireEvent.click(updates.getByRole('button', { name: /Zigbee2MQTT/ }));
     expect(updates.getByRole('button', { name: /^Skip$/ })).toBeTruthy();
     expect(updates.getByRole('button', { name: /^Update$/ })).toBeTruthy();
-  });
-
-  it('opens the Settings hub for an unknown settings address instead of the System page', () => {
-    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
-    render(
-      <DashboardSecurityProvider value={security}>
-        <SettingsDashboard {...baseProps} navigationRoute="/settings/no-such-page" />
-      </DashboardSecurityProvider>,
-    );
-
-    expect(screen.getByRole('heading', { name: 'Home settings' })).toBeTruthy();
-    expect(screen.queryByRole('heading', { name: 'System status' })).toBeNull();
   });
 
   it('confirms the diagnostics download in English too', () => {

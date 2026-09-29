@@ -20,6 +20,7 @@ function installCompletedRealWorkspace(page) {
 }
 
 test('secondary workspaces load on demand without replacing the dashboard shell', async ({ page }) => {
+  test.skip(true, 'Superseded: .dashboard-shell and the Italian workspace headings are gone; shell-navigation.spec.cjs opens every workspace in the compact shell.');
   test.setTimeout(90000);
   await page.setViewportSize({ width: 1440, height: 960 });
   await installCompletedRealWorkspace(page);

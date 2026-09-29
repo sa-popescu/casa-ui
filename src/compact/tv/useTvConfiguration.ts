@@ -5,14 +5,19 @@ import {
   type SharedAppConfigurationsDocument,
 } from '../../services/haAppConfigurationsRepository';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
-import { parseTvConfig, serializeTvConfig, TV_APP_ID, type TvConfig } from './tvModel';
+import { hasLegacyTvServiceFields, parseTvConfig, serializeTvConfig, TV_APP_ID, type TvConfig } from './tvModel';
 import { readDeviceTvFavourites, writeDeviceTvFavourites } from './tvStorage';
 
 /**
- * The TV settings (service address, token, favourites), kept in Casa UI's
- * shared app configuration in Home Assistant under 'tv.digitv'. Everyone in the
- * household reads them; only a Home Assistant administrator can write, so the
- * others keep their favourites on their own device.
+ * The household's TV favourites, kept in Casa UI's shared app configuration
+ * in Home Assistant under 'tv.digitv'. Everyone reads them; only a Home
+ * Assistant administrator can write, so the others keep their favourites on
+ * their own device.
+ *
+ * Nothing else is set up here any more: Home Assistant finds the DigiTV
+ * add-on and holds its token itself. An entry from before that still carries
+ * the add-on's address and token is rewritten without them the first time an
+ * administrator opens the page.
  */
 
 export type TvConfigurationStatus = 'loading' | 'ready' | 'offline' | 'unavailable';
@@ -49,6 +54,7 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
   const stateRef = useRef(state);
   stateRef.current = state;
   const savingRef = useRef(false);
+  const legacyCleanupRef = useRef(false);
   const favouritesTimerRef = useRef<number | null>(null);
   const flushFavouritesRef = useRef<(() => void) | null>(null);
 
@@ -60,23 +66,64 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
     }),
   );
 
+  /**
+   * Writes a change expressed against the current favourites. The shared
+   * document holds every app's settings under one revision, so another app
+   * saving in between is a conflict: the change is then applied once more to
+   * what is stored now.
+   */
+  const saveChange = useCallback(async (change: (current: TvConfig | null) => TvConfig): Promise<TvSaveOutcome> => {
+    const repository = repositoryRef.current;
+    const { userId: currentUserId } = optionsRef.current;
+    savingRef.current = true;
+    try {
+      const attempt = (current: TvConfig | null, revision: number | null) =>
+        repository.saveAppConfiguration(TV_APP_ID, serializeTvConfig(change(current)), revision, currentUserId);
+      let result = await attempt(stateRef.current.config, stateRef.current.revision);
+      if (result.status === 'conflict') {
+        const current = result.current;
+        result = await attempt(readConfig(current), current ? current.revision : null);
+      }
+      if (result.status === 'saved') {
+        const next = { status: 'ready' as const, config: readConfig(result.document), revision: result.document.revision };
+        stateRef.current = next;
+        setState(next);
+      }
+      return outcomeOf(result);
+    } finally {
+      savingRef.current = false;
+    }
+  }, []);
+
   const load = useCallback(async () => {
     if (savingRef.current) return;
     const result = await repositoryRef.current.load();
     if (savingRef.current) return;
     if (result.status === 'found') {
-      setState({ status: 'ready', config: readConfig(result.document), revision: result.document.revision });
+      const next = { status: 'ready' as const, config: readConfig(result.document), revision: result.document.revision };
+      stateRef.current = next;
+      setState(next);
+      const stored = result.document.apps[TV_APP_ID];
+      if (optionsRef.current.canConfigure && hasLegacyTvServiceFields(stored) && !legacyCleanupRef.current) {
+        legacyCleanupRef.current = true;
+        void saveChange((current) => current ?? { favourites: [] }).then((outcome) => {
+          if (outcome === 'saved') return;
+          // Tried again on the next visit. Only the outcome is logged, never the entry.
+          legacyCleanupRef.current = false;
+          console.warn('[CasaUI:tv] the old TV service settings were not removed', outcome);
+        });
+      }
     } else if (result.status === 'empty') {
       setState({ status: 'ready', config: null, revision: null });
     } else {
-      // Settings read once stay usable: the TV service does not need Home Assistant.
+      // Favourites read once stay usable.
       setState((current) =>
         current.status === 'ready'
           ? current
           : { status: result.status === 'offline' ? 'offline' : 'unavailable', config: null, revision: null },
       );
     }
-  }, []);
+  }, [saveChange]);
 
   useEffect(() => {
     if (!connected) {
@@ -90,51 +137,6 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
     document.addEventListener('visibilitychange', refresh);
     return () => document.removeEventListener('visibilitychange', refresh);
   }, [connected, callApi, load]);
-
-  /**
-   * Writes a change expressed against the current settings. The shared
-   * document holds every app's settings under one revision, so another app
-   * saving in between is a conflict: the change is then applied once more to
-   * what is stored now.
-   */
-  const saveChange = useCallback(
-    async (change: (current: TvConfig | null) => TvConfig | null): Promise<TvSaveOutcome> => {
-      const repository = repositoryRef.current;
-      const { userId: currentUserId } = optionsRef.current;
-      savingRef.current = true;
-      try {
-        const attempt = async (current: TvConfig | null, revision: number | null) => {
-          const next = change(current);
-          if (!next) return null;
-          return repository.saveAppConfiguration(TV_APP_ID, serializeTvConfig(next), revision, currentUserId);
-        };
-        let result = await attempt(stateRef.current.config, stateRef.current.revision);
-        if (result?.status === 'conflict') {
-          const current = result.current;
-          result = await attempt(readConfig(current), current ? current.revision : null);
-        }
-        if (!result) return 'error';
-        if (result.status === 'saved') {
-          setState({ status: 'ready', config: readConfig(result.document), revision: result.document.revision });
-        }
-        return outcomeOf(result);
-      } finally {
-        savingRef.current = false;
-      }
-    },
-    [],
-  );
-
-  // From the setup sheet. Without a new token the saved one is kept.
-  const saveService = useCallback(
-    (baseUrl: string, token: string | null) =>
-      saveChange((current) => {
-        const nextToken = token ?? current?.token;
-        if (!nextToken) return null;
-        return { baseUrl, token: nextToken, favourites: current?.favourites ?? [] };
-      }),
-    [saveChange],
-  );
 
   const sharedFavourites = state.config?.favourites ?? [];
   const favourites = canConfigure ? pendingFavourites ?? sharedFavourites : deviceFavourites ?? sharedFavourites;
@@ -151,7 +153,7 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
       const save = () => {
         favouritesTimerRef.current = null;
         flushFavouritesRef.current = null;
-        void saveChange((current) => (current ? { ...current, favourites: next } : null)).then((outcome) => {
+        void saveChange(() => ({ favourites: next })).then((outcome) => {
           // Back to what Home Assistant holds, saved or not.
           setPendingFavourites((pending) => (pending === next ? null : pending));
           if (outcome !== 'saved') {
@@ -179,11 +181,9 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
 
   return {
     status: state.status,
-    config: state.config,
     favourites,
     favouritesFailed,
     setFavourites,
-    saveService,
     reload: load,
   };
 }

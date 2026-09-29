@@ -18,6 +18,7 @@ import {
   ShieldCheck,
   Smartphone,
   Sparkles,
+  SunMoon,
   Trash2,
   UserRound,
   Wifi,
@@ -25,7 +26,7 @@ import {
   XCircle,
   type LucideIcon,
 } from 'lucide-react';
-import { SUPPORTED_LOCALES, useI18n, type AppLocale } from '../../i18n/I18nProvider';
+import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
 import { useDeviceAuth } from '../../hooks/useDeviceAuth';
@@ -35,8 +36,8 @@ import {
   type DashboardAppearanceMode,
   type DashboardBackgroundPreset,
 } from '../../theme/dashboardTheme';
-import GlassSegmentSelect from '../ui/GlassSegmentSelect';
 import NestedPageHeader from '../ui/NestedPageHeader';
+import SettingsConfirmDialog from './SettingsConfirmDialog';
 import type {
   ProfileMovementMapPoint,
   ProfileMovementTimelineEntry,
@@ -44,7 +45,8 @@ import type {
 } from './profileModels';
 import type { ProfileHouseMember } from './settingsHouseAccessModel';
 
-type ProfileView = 'overview' | 'personal' | 'activity' | 'devices' | 'security' | 'themes' | 'language';
+// Theme and language are chosen in Settings › For me; the profile links there.
+type ProfileView = 'overview' | 'personal' | 'activity' | 'devices' | 'security' | 'themes';
 
 type ModernProfilePageProps = {
   isOpen: boolean;
@@ -120,7 +122,6 @@ function resolveProfileViewFromRoute(route: string | undefined): ProfileView | n
   if (path === '/profile/devices') return 'devices';
   if (path === '/profile/security') return 'security';
   if (path === '/profile/themes') return 'themes';
-  if (path === '/profile/language') return 'language';
   return path === '/profile' ? 'overview' : null;
 }
 
@@ -131,8 +132,21 @@ const profilePathByView: Record<ProfileView, string> = {
   devices: '/profile/devices',
   security: '/profile/security',
   themes: '/profile/themes',
-  language: '/profile/language',
 };
+
+const APPEARANCE_LABEL_KEYS: Record<DashboardAppearanceMode, TranslationKey> = {
+  auto: 'profile.appearance.system',
+  light: 'profile.appearance.light',
+  dark: 'profile.appearance.dark',
+};
+
+// Status colours from the theme, so they keep their contrast on white too.
+const TONE_ICON_CLASS = {
+  success:
+    'border-[color:color-mix(in_srgb,var(--ui-success)_28%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-success)_12%,transparent)] text-[color:var(--ui-success)]',
+  warning:
+    'border-[color:color-mix(in_srgb,var(--ui-warning)_28%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-warning)_12%,transparent)] text-[color:var(--ui-warning)]',
+} as const;
 
 function ProfileRow({
   icon: Icon,
@@ -147,9 +161,9 @@ function ProfileRow({
       <span
         className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border ${
           tone === 'success'
-            ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-500'
+            ? TONE_ICON_CLASS.success
             : tone === 'warning'
-              ? 'border-amber-400/25 bg-amber-500/10 text-amber-500'
+              ? TONE_ICON_CLASS.warning
               : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]'
         }`}
       >
@@ -173,14 +187,14 @@ function ProfileRow({
   );
 
   const className =
-    'flex min-h-[4.4rem] w-full items-center gap-3 px-4 py-3 text-left transition-colors first:rounded-t-[1.35rem] last:rounded-b-[1.35rem]';
+    'flex min-h-[4.4rem] w-full items-center gap-3 px-4 py-3 text-left transition-colors';
 
   if (onClick) {
     return (
       <button
         type="button"
         onClick={onClick}
-        className={`${className} hover:bg-[color:var(--ui-fill-tertiary)] active:bg-[color:var(--ui-fill-secondary)]`}
+        className={`${className} hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--ui-focus-ring)] active:bg-[color:var(--ui-fill-secondary)]`}
       >
         {content}
       </button>
@@ -196,7 +210,7 @@ function ProfileGroup({ title, children }: { title: string; children: ReactNode 
       <h2 className="mb-2 px-1 text-[11px] font-semibold uppercase tracking-[0.14em] text-[color:var(--ui-text-secondary)]">
         {title}
       </h2>
-      <div className="divide-y divide-[color:var(--ui-separator)] overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_16px_34px_var(--ui-shadow-soft)] backdrop-blur-2xl">
+      <div className="dashboard-content-surface divide-y divide-[color:var(--ui-separator)] overflow-hidden rounded-xl">
         {children}
       </div>
     </section>
@@ -238,11 +252,11 @@ function ProfileOverviewHeader({
       data-testid="profile-collapsing-header"
       data-collapsed={collapsed ? 'true' : 'false'}
       data-collapse-progress={collapseProgress.toFixed(2)}
-      className="sticky top-0 z-30 sm:relative sm:z-10"
+      className="nested-page-header relative z-10"
     >
       <span
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-bg-grouped)] shadow-[0_10px_30px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:hidden"
+        className="pointer-events-none absolute inset-0 border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-bg-grouped)] sm:hidden"
         style={{ opacity: collapseProgress }}
       />
       <div className="relative mx-auto flex min-h-[calc(var(--app-safe-top)+4.5rem)] w-full max-w-[48rem] items-center gap-3 px-4 pt-[var(--app-safe-top)] sm:min-h-14 sm:px-6 sm:pt-0 lg:px-8">
@@ -279,7 +293,7 @@ function ProfileOverviewHeader({
             )}
             <span
               className={`absolute bottom-0 right-0 h-2.5 w-2.5 rounded-full border-2 border-[color:var(--ui-bg-grouped)] ${
-                isConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                isConnected ? 'bg-[color:var(--ui-success)]' : 'bg-[color:var(--ui-warning)]'
               }`}
             />
           </span>
@@ -322,7 +336,7 @@ export function ModernProfilePage({
   navigationRoute,
   onNavigate,
 }: ModernProfilePageProps) {
-  const { locale, setLocale, t } = useI18n();
+  const { locale, t } = useI18n();
   const [view, setView] = useState<ProfileView>(
     () => resolveProfileViewFromRoute(navigationRoute) ?? resolveInitialView(initialSection),
   );
@@ -331,6 +345,7 @@ export function ModernProfilePage({
   const [overviewHeaderCollapseProgress, setOverviewHeaderCollapseProgress] = useState(0);
   const [securityBusy, setSecurityBusy] = useState(false);
   const [securityAvailable, setSecurityAvailable] = useState(false);
+  const [isRemoveConfirmOpen, setIsRemoveConfirmOpen] = useState(false);
   const [securityFeedback, setSecurityFeedback] = useState<{
     tone: 'success' | 'error';
     text: string;
@@ -456,12 +471,10 @@ export function ModernProfilePage({
     }
   };
 
+  // Asked in the app's own dialog; the removal itself is unchanged.
   const handleRemoveCredential = () => {
+    setIsRemoveConfirmOpen(false);
     if (!deviceAuth.isEnrolled) {
-      return;
-    }
-    const confirmed = window.confirm(t('profile.deviceConfirmation.removePrompt'));
-    if (!confirmed) {
       return;
     }
     deviceAuth.clearCredential();
@@ -497,9 +510,7 @@ export function ModernProfilePage({
                 ? t('profile.view.devices')
               : view === 'security'
                 ? t('profile.view.security')
-                : view === 'themes'
-                  ? t('profile.view.themes')
-                  : t('language.page.title')
+                : t('profile.view.themes')
           }
           subtitle={displayName}
           backLabel={t('profile.title')}
@@ -550,7 +561,7 @@ export function ModernProfilePage({
                 </span>
                 <span
                   className={`absolute bottom-0.5 right-0.5 h-3.5 w-3.5 rounded-full border-[3px] border-[color:var(--ui-bg-grouped)] ${
-                    isConnected ? 'bg-emerald-500' : 'bg-amber-500'
+                    isConnected ? 'bg-[color:var(--ui-success)]' : 'bg-[color:var(--ui-warning)]'
                   }`}
                   aria-label={connectionLabel}
                 />
@@ -599,37 +610,19 @@ export function ModernProfilePage({
             </ProfileGroup>
 
             <ProfileGroup title={t('profile.group.devicePreferences')}>
-              <div className="px-4 py-4">
-                <div className="flex items-center gap-3">
-                  <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-                    <Sparkles size={17} />
-                  </span>
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold">{t('profile.appearance.title')}</span>
-                    <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">
-                      {t('profile.appearance.description')}
-                    </span>
-                  </span>
-                </div>
-                <GlassSegmentSelect
-                  ariaLabel={t('profile.appearance.aria')}
-                  className="mt-3"
-                  value={appearanceMode}
-                  onChange={onAppearanceModeChange}
-                  options={[
-                    { value: 'auto', label: t('profile.appearance.system') },
-                    { value: 'light', label: t('profile.appearance.light') },
-                    { value: 'dark', label: t('profile.appearance.dark') },
-                  ]}
-                />
-              </div>
-
+              <ProfileRow
+                icon={SunMoon}
+                title={t('profile.appearance.title')}
+                subtitle={t('profile.preferences.inSettings')}
+                value={t(APPEARANCE_LABEL_KEYS[appearanceMode])}
+                onClick={() => onNavigate?.('/settings/appearance')}
+              />
               <ProfileRow
                 icon={Languages}
                 title={t('language.selector.label')}
-                subtitle={t('language.selector.description')}
+                subtitle={t('profile.preferences.inSettings')}
                 value={t(`language.name.${locale}` as TranslationKey)}
-                onClick={() => openView('language')}
+                onClick={() => onNavigate?.('/settings/language')}
               />
 
               {/* Background themes belong to the older glass dashboard. The compact
@@ -687,7 +680,7 @@ export function ModernProfilePage({
 
         {view === 'personal' ? (
           <div className="space-y-6">
-            <section className="flex items-center gap-4 rounded-xl border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass-soft)] p-5 shadow-[0_18px_42px_var(--ui-shadow-soft)] backdrop-blur-3xl">
+            <section className="dashboard-content-surface rounded-xl flex items-center gap-4 p-5">
               <span className="flex h-16 w-16 shrink-0 items-center justify-center overflow-hidden rounded-full border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-fill-secondary)] text-lg font-semibold">
                 {userAvatarUrl && !avatarFailed ? (
                   <img
@@ -737,15 +730,15 @@ export function ModernProfilePage({
         {view === 'activity' ? (
           <div className="space-y-7">
             <section className="grid gap-3 sm:grid-cols-3">
-              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
+              <div className="dashboard-content-surface rounded-xl p-4">
                 <p className="text-xs text-[color:var(--ui-text-secondary)]">{t('profile.activity.lastPosition')}</p>
                 <p className="mt-1 truncate font-semibold">{movementPoints[0]?.zoneLabel || movementPoints[0]?.label || t('profile.status.unavailable')}</p>
               </div>
-              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
+              <div className="dashboard-content-surface rounded-xl p-4">
                 <p className="text-xs text-[color:var(--ui-text-secondary)]">{t('profile.activity.devices')}</p>
                 <p className="mt-1 font-semibold">{userOwnedDeviceCount}</p>
               </div>
-              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-4">
+              <div className="dashboard-content-surface rounded-xl p-4">
                 <p className="text-xs text-[color:var(--ui-text-secondary)]">{t('profile.activity.updated')}</p>
                 <p className="mt-1 truncate font-semibold">{movementUpdatedLabel || t('profile.activity.noRecentData')}</p>
               </div>
@@ -819,46 +812,9 @@ export function ModernProfilePage({
           </div>
         ) : null}
 
-        {view === 'language' ? (
-          <div className="space-y-6">
-            <p className="px-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-              {t('language.page.description')}
-            </p>
-            <ProfileGroup title={t('language.page.group')}>
-              {SUPPORTED_LOCALES.map((language) => {
-                const selected = locale === language;
-                const label = t(`language.name.${language}` as TranslationKey);
-                return (
-                  <button
-                    key={language}
-                    type="button"
-                    onClick={() => setLocale(language as AppLocale)}
-                    aria-pressed={selected}
-                    className="flex min-h-[4.4rem] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] active:bg-[color:var(--ui-fill-secondary)]"
-                  >
-                    <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-xs font-semibold uppercase text-[color:var(--ui-text-secondary)]">
-                      {language}
-                    </span>
-                    <span className="min-w-0 flex-1 text-sm font-semibold text-[color:var(--ui-text-primary)]">
-                      {label}
-                    </span>
-                    {selected ? (
-                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-accent-strong)] text-[color:var(--ui-accent-contrast)]">
-                        <Check size={15} strokeWidth={2.5} />
-                      </span>
-                    ) : (
-                      <span className="h-7 w-7 shrink-0" />
-                    )}
-                  </button>
-                );
-              })}
-            </ProfileGroup>
-          </div>
-        ) : null}
-
         {view === 'devices' ? (
           <div className="space-y-6">
-            <section className="rounded-xl border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass-soft)] p-5 shadow-[0_18px_42px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:p-6">
+            <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
               <div className="flex items-start gap-4">
                 <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
                   <MonitorSmartphone size={21} />
@@ -911,12 +867,12 @@ export function ModernProfilePage({
 
         {view === 'security' ? (
           <div className="space-y-7">
-            <section className="rounded-xl border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass)] p-5 shadow-[0_22px_50px_var(--ui-shadow-soft)] backdrop-blur-3xl sm:p-7">
+            <section className="dashboard-content-surface rounded-xl p-5 sm:p-7">
               <div className="flex items-start gap-4">
                 <span
                   className={`flex h-14 w-14 shrink-0 items-center justify-center rounded-xl border ${
                     deviceAuth.isEnrolled
-                      ? 'border-emerald-400/25 bg-emerald-500/10 text-emerald-500'
+                      ? TONE_ICON_CLASS.success
                       : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]'
                   }`}
                 >
@@ -949,8 +905,8 @@ export function ModernProfilePage({
                 {deviceAuth.isEnrolled ? (
                   <button
                     type="button"
-                    onClick={handleRemoveCredential}
-                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-rose-400/25 bg-rose-500/[0.07] px-5 text-sm font-semibold text-rose-500"
+                    onClick={() => setIsRemoveConfirmOpen(true)}
+                    className="inline-flex min-h-11 items-center justify-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_8%,transparent)] px-5 text-sm font-semibold text-[color:var(--ui-danger)]"
                   >
                     <Trash2 size={16} />
                     {t('profile.deviceConfirmation.remove')}
@@ -959,7 +915,7 @@ export function ModernProfilePage({
               </div>
 
               {!securityAvailable ? (
-                <p className="mt-4 text-xs leading-5 text-amber-500">
+                <p className="mt-4 text-xs leading-5 text-[color:var(--ui-warning)]">
                   {t('profile.deviceConfirmation.unavailable')}
                 </p>
               ) : null}
@@ -967,7 +923,7 @@ export function ModernProfilePage({
               {securityFeedback ? (
                 <p
                   className={`mt-4 flex items-start gap-2 text-xs leading-5 ${
-                    securityFeedback.tone === 'success' ? 'text-emerald-500' : 'text-rose-500'
+                    securityFeedback.tone === 'success' ? 'text-[color:var(--ui-success)]' : 'text-[color:var(--ui-danger)]'
                   }`}
                 >
                   {securityFeedback.tone === 'success' ? (
@@ -998,6 +954,16 @@ export function ModernProfilePage({
           </div>
         ) : null}
       </main>
+
+      <SettingsConfirmDialog
+        isOpen={isRemoveConfirmOpen}
+        title={t('profile.deviceConfirmation.removeTitle')}
+        description={t('profile.deviceConfirmation.removeDescription')}
+        confirmLabel={t('profile.deviceConfirmation.remove')}
+        tone="danger"
+        onCancel={() => setIsRemoveConfirmOpen(false)}
+        onConfirm={handleRemoveCredential}
+      />
     </div>
   );
 }

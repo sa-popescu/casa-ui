@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render as renderTestingLibrary, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderTestingLibrary, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
@@ -70,7 +70,36 @@ describe('SettingsAttentionSection', () => {
 
     expect(screen.getByText('2 avvisi sono nascosti.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mostra di nuovo' }));
+    // Every hidden alert comes back for the whole household, so it asks first.
+    expect(onClearSuppressions).not.toHaveBeenCalled();
+    const dialog = screen.getByRole('dialog', { name: 'Mostrare di nuovo tutti gli avvisi nascosti?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Mostra tutti' }));
     expect(onClearSuppressions).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks before restoring the recommended preferences, and cancelling changes nothing', () => {
+    const onReset = vi.fn();
+    render(
+      <SettingsAttentionSection
+        preferences={DEFAULT_HOME_ATTENTION_PREFERENCES}
+        onChange={vi.fn()}
+        onReset={onReset}
+      />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ripristina consigliate' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ripristinare le impostazioni consigliate?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+    expect(onReset).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Ripristina consigliate' }));
+    fireEvent.click(
+      within(screen.getByRole('dialog', { name: 'Ripristinare le impostazioni consigliate?' })).getByRole(
+        'button',
+        { name: 'Ripristina' },
+      ),
+    );
+    expect(onReset).toHaveBeenCalledTimes(1);
   });
 
   it('says the preferences belong to the household and lets a member only look', () => {

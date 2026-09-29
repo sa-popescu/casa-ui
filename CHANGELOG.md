@@ -1,5 +1,56 @@
 # Changelog
 
+## 0.1.0-beta.27 - 2026-09-30
+
+### Added
+
+- TV through Home Assistant: the TV page asks the integration for a session
+  (`casaui/tv/session`) and plays everything through
+  `/api/casaui/tv/<session>/…`, so it works away from home and the DigiTV
+  add-on's token never reaches a browser. The integration finds the add-on
+  and its token through the Supervisor; there is nothing to set up.
+- Compact details for every device kind: lock (with recent activity), alarm
+  panel (arm modes, keypad, SOS behind a confirmation, recent activity),
+  camera (live view while open, PTZ, recent detections and clips), weather,
+  vacuum, sensors with a 24 h sparkline, scenes, scripts and buttons,
+  numbers and selects, humidifier, water heater, valve and siren. Scenes,
+  scripts, helpers, humidifiers, water heaters, valves and sirens can now be
+  generated as cards (existing homes get them after Regenerate).
+- Visible toasts for commands Home Assistant refused or never confirmed, for
+  late confirmations and for the connection dropping and coming back.
+- Radio: retry, volume on phones and on Music Assistant players, favourites
+  saved in Music Assistant (`casaui/radio/favorite`), a sleep timer, recently
+  played, working lock-screen controls and space reserved for the mini
+  player.
+- Search and a one-tap Activity bell on phones; badges read as counts.
+- Automated gate: a GitHub Actions workflow runs `npm run verify` and the
+  Playwright suite, a MainBoard smoke test and a refreshed e2e suite.
+
+### Changed
+
+- Rooms uses the same tiles, commands and details as Home. Its editors are
+  proper dialogs, and a Select button replaces long-press.
+- Settings grouped as "Casa mea", "Pentru mine" and "Administrare", without
+  duplicate or placeholder pages; the theme moved to Settings › Aspect; the
+  connection page in the panel shows status and Reconnect only.
+- Security, Consumption and Irrigation restyled; sensors are labelled by
+  type; Events come from the Home Assistant logbook; Consumption setup no
+  longer dead-ends on phones; `dark:` styles follow the app theme.
+- Automations: records stored in Home Assistant, each automation listed
+  once, the list first and the builder in a sheet.
+- The baby monitor opens over the app instead of replacing it (radio keeps
+  playing, Back returns where you were), holds a screen wake lock, uses
+  plain words for parents, shows only when set up, and its PTZ works from
+  the keyboard.
+- The alarm keypad restyled; its Romanian copy uses "tu".
+- Covers and valves stop when tapped while moving instead of reversing;
+  sliders keep their value until Home Assistant confirms.
+
+### Removed
+
+- Unused modules (old notification panel, activity center, profile chip,
+  side panel, and others) and the matter-js and js-yaml packages.
+
 ## 0.1.0-beta.26 - 2026-09-29
 
 ### Added

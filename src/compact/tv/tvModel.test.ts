@@ -1,31 +1,25 @@
 import { describe, expect, it } from 'vitest';
-import { buildProductionCsp } from '../../security/contentSecurityPolicy';
 import {
   adjacentTvChannel,
   arrangeTvChannels,
-  authorizeTvRequestUrl,
-  buildTvUrl,
-  cspAllowsConnect,
-  DEFAULT_TV_BASE_URL,
   filterTvChannels,
-  normalizeTvBaseUrl,
+  hasLegacyTvServiceFields,
   normalizeTvFavourites,
   parseTvChannels,
   parseTvConfig,
   parseTvGuide,
+  parseTvSessionAnswer,
   parseTvStream,
-  redactTvUrl,
   resolveOnAir,
   serializeTvConfig,
   toggleTvFavourite,
   tvMonogram,
+  tvSessionId,
   tvStreamPath,
   type TvChannel,
 } from './tvModel';
 
-// A made-up token: the real one never appears in the code base.
-const TOKEN = 'fake-Token_42';
-const BASE = 'https://tv.example.test';
+const ORIGIN = 'https://ha.example.test';
 const LOGO = 'https://logos.example.test/digi24.png?a=1';
 
 const channel = (slug: string, name = slug.toUpperCase()): TvChannel => ({ slug, name, logo: null });
@@ -38,6 +32,8 @@ describe('channel list', () => {
       { slug: 'tvr1', name: 'TVR 1', img: 'http://insecure.example.test/tvr1.png' },
       { slug: '../etc', name: 'Path', img: '' },
       { slug: 'has space', name: 'Space', img: '' },
+      // The relay takes lower-case letters, digits and "-" only.
+      { slug: 'Digi_24', name: 'Upper', img: '' },
       { slug: 'empty', name: '   ', img: '' },
       { slug: 'script', name: 'Script', img: 'javascript:alert(1)' },
       null,
@@ -150,100 +146,84 @@ describe('favourites and order', () => {
   });
 });
 
-describe('service addresses and the token', () => {
-  it('accepts a plain service address only', () => {
-    expect(normalizeTvBaseUrl(' https://tv.example.test/ ')).toBe(BASE);
-    expect(normalizeTvBaseUrl('https://tv.example.test:8443/digitv//')).toBe('https://tv.example.test:8443/digitv');
-    expect(normalizeTvBaseUrl('https://user:pass@tv.example.test')).toBeNull();
-    expect(normalizeTvBaseUrl(`https://tv.example.test/?token=${TOKEN}`)).toBeNull();
-    expect(normalizeTvBaseUrl('https://tv.example.test/#x')).toBeNull();
-    expect(normalizeTvBaseUrl('ftp://tv.example.test')).toBeNull();
-    expect(normalizeTvBaseUrl('not a url')).toBeNull();
+describe('relay sessions', () => {
+  const PREFIX = `/api/casaui/tv/${'aB3_-'.repeat(8)}xyz`;
+
+  it('reads an offered session, with its expiry in milliseconds', () => {
+    expect(parseTvSessionAnswer({ available: true, prefix: PREFIX, expires_at: 1_790_000_000 })).toEqual({
+      available: true,
+      prefix: PREFIX,
+      expiresAt: 1_790_000_000_000,
+    });
+    expect(tvSessionId(PREFIX)).toBe(`${'aB3_-'.repeat(8)}xyz`);
   });
 
-  it('adds the token to the service API addresses', () => {
-    const url = new URL(buildTvUrl(BASE, tvStreamPath('digi24'), TOKEN));
-    expect(url.origin + url.pathname).toBe(`${BASE}/stream/digi24`);
-    expect(url.searchParams.get('token')).toBe(TOKEN);
-    expect(() => tvStreamPath('../channels')).toThrow();
+  it('reads why there is no TV', () => {
+    for (const reason of ['not_installed', 'stopped', 'unreachable'] as const) {
+      expect(parseTvSessionAnswer({ available: false, reason })).toEqual({ available: false, reason });
+    }
   });
 
-  it('gives Shaka the token for the service only, on the configured scheme', () => {
-    const manifest = authorizeTvRequestUrl('http://tv.example.test/mpd/digi24', BASE, TOKEN);
-    expect(manifest).toBe(`${BASE}/mpd/digi24?token=${TOKEN}`);
-    const segment = authorizeTvRequestUrl(`${BASE}/s/digi24/seg-1.m4s?token=${TOKEN}`, BASE, TOKEN);
-    expect(new URL(segment).searchParams.getAll('token')).toEqual([TOKEN]);
-    const elsewhere = 'https://cdn.example.test/seg-1.m4s';
-    expect(authorizeTvRequestUrl(elsewhere, BASE, TOKEN)).toBe(elsewhere);
-    expect(authorizeTvRequestUrl('data:application/dash+xml,x', BASE, TOKEN)).toBe('data:application/dash+xml,x');
+  it('refuses anything else', () => {
+    for (const payload of [
+      null,
+      'yes',
+      { available: true, prefix: 'https://evil.example.test/api/casaui/tv/x', expires_at: 1 },
+      { available: true, prefix: '/api/casaui/tv/short', expires_at: 1 },
+      { available: true, prefix: `${PREFIX}/extra`, expires_at: 1 },
+      { available: true, prefix: PREFIX, expires_at: 'soon' },
+      { available: true, prefix: PREFIX },
+      { available: false, reason: 'broken' },
+      { available: 'true', prefix: PREFIX, expires_at: 1 },
+    ]) {
+      expect(parseTvSessionAnswer(payload)).toBeNull();
+    }
   });
 
-  it('rebuilds the stream links on the configured service and nowhere else', () => {
+  it('keeps stream links under the session prefix on this origin', () => {
     expect(
-      parseTvStream({ stream: 'http://tv.example.test/mpd/digi24', drm: 'http://tv.example.test/drm/digi24' }, BASE),
-    ).toEqual({ manifestUrl: `${BASE}/mpd/digi24`, licenseUrl: `${BASE}/drm/digi24` });
-    expect(parseTvStream({ stream: '/mpd/tvr1', drm: null }, BASE)).toEqual({
-      manifestUrl: `${BASE}/mpd/tvr1`,
+      parseTvStream({ stream: `${PREFIX}/mpd/digi24`, drm: `${PREFIX}/drm/digi24` }, PREFIX, ORIGIN),
+    ).toEqual({ manifestUrl: `${ORIGIN}${PREFIX}/mpd/digi24`, licenseUrl: `${ORIGIN}${PREFIX}/drm/digi24` });
+    expect(parseTvStream({ stream: `${PREFIX}/mpd/tvr1`, drm: null }, PREFIX, ORIGIN)).toEqual({
+      manifestUrl: `${ORIGIN}${PREFIX}/mpd/tvr1`,
       licenseUrl: null,
     });
-    expect(parseTvStream({ stream: 'https://evil.example.test/mpd/x', drm: null }, BASE)).toBeNull();
-    expect(parseTvStream({ stream: `${BASE}/mpd/x`, drm: 'https://evil.example.test/drm/x' }, BASE)).toBeNull();
-    expect(parseTvStream({ error: 'upstream down' }, BASE)).toBeNull();
+    expect(parseTvStream({ stream: `https://evil.example.test${PREFIX}/mpd/x`, drm: null }, PREFIX, ORIGIN)).toBeNull();
+    expect(parseTvStream({ stream: 'http://casaui-tv.invalid/mpd/x', drm: null }, PREFIX, ORIGIN)).toBeNull();
+    expect(parseTvStream({ stream: `${PREFIX}/../other/mpd/x`, drm: null }, PREFIX, ORIGIN)).toBeNull();
+    expect(parseTvStream({ stream: '/api/casaui/tv/other/mpd/x', drm: null }, PREFIX, ORIGIN)).toBeNull();
+    expect(parseTvStream({ stream: `${PREFIX}/mpd/x`, drm: 'https://evil.example.test/drm/x' }, PREFIX, ORIGIN)).toBeNull();
+    expect(parseTvStream({ error: 'upstream down' }, PREFIX, ORIGIN)).toBeNull();
   });
 
-  it('never lets the token into a string meant for a log', () => {
-    const addresses = [
-      buildTvUrl(BASE, '/channels', TOKEN),
-      authorizeTvRequestUrl('http://tv.example.test/drm/digi24', BASE, TOKEN),
-      `${BASE}/now?x=1&token=${TOKEN}#frag`,
-      `not a url ?token=${TOKEN}&x=1`,
-    ];
-    for (const address of addresses) {
-      const safe = redactTvUrl(address);
-      expect(safe).not.toContain(TOKEN);
-      expect(safe).toContain('token=redacted');
-    }
+  it('builds the stream path of a valid channel only', () => {
+    expect(tvStreamPath('digi24')).toBe('/stream/digi24');
+    expect(() => tvStreamPath('../channels')).toThrow();
+    expect(() => tvStreamPath('Digi24')).toThrow();
   });
 });
 
 describe('shared configuration', () => {
-  it('reads the stored settings and fills in the defaults', () => {
-    expect(parseTvConfig({ version: 1, baseUrl: `${BASE}/`, token: ` ${TOKEN} `, favourites: ['tvr1', 'x y'] })).toEqual({
-      baseUrl: BASE,
-      token: TOKEN,
+  it('reads the household favourites', () => {
+    expect(parseTvConfig({ version: 2, favourites: ['tvr1', 'x y', 'tvr1'] })).toEqual({ favourites: ['tvr1'] });
+    expect(parseTvConfig({ version: 2 })).toEqual({ favourites: [] });
+    expect(parseTvConfig(undefined)).toBeNull();
+  });
+
+  it('writes the favourites alone', () => {
+    const stored = serializeTvConfig({ favourites: ['digi24', 'digi24', 'tvr1'] });
+    expect(stored).toEqual({ version: 2, favourites: ['digi24', 'tvr1'] });
+    expect(parseTvConfig(JSON.parse(JSON.stringify(stored)))).toEqual({ favourites: ['digi24', 'tvr1'] });
+  });
+
+  it('recognises an entry that still holds the old address and token', () => {
+    expect(hasLegacyTvServiceFields({ version: 1, baseUrl: 'https://tv.example.test', token: 'x', favourites: [] })).toBe(true);
+    expect(hasLegacyTvServiceFields({ version: 1, token: 'x' })).toBe(true);
+    expect(hasLegacyTvServiceFields({ version: 2, favourites: [] })).toBe(false);
+    expect(hasLegacyTvServiceFields(null)).toBe(false);
+    // The old entry reads as its favourites only.
+    expect(parseTvConfig({ version: 1, baseUrl: 'https://tv.example.test', token: 'x', favourites: ['tvr1'] })).toEqual({
       favourites: ['tvr1'],
     });
-    expect(parseTvConfig({ token: TOKEN, baseUrl: 'javascript:alert(1)' })?.baseUrl).toBe(DEFAULT_TV_BASE_URL);
-  });
-
-  it('is not set up without a usable token', () => {
-    expect(parseTvConfig(undefined)).toBeNull();
-    expect(parseTvConfig({ baseUrl: BASE })).toBeNull();
-    expect(parseTvConfig({ baseUrl: BASE, token: '' })).toBeNull();
-    expect(parseTvConfig({ baseUrl: BASE, token: 'two words' })).toBeNull();
-  });
-
-  it('writes what it reads', () => {
-    const config = { baseUrl: BASE, token: TOKEN, favourites: ['digi24', 'digi24', 'tvr1'] };
-    const stored = serializeTvConfig(config);
-    expect(stored).toEqual({ version: 1, baseUrl: BASE, token: TOKEN, favourites: ['digi24', 'tvr1'] });
-    expect(parseTvConfig(JSON.parse(JSON.stringify(stored)))).toEqual({ ...config, favourites: ['digi24', 'tvr1'] });
-  });
-
-  it('knows which addresses the page policy lets it fetch', () => {
-    const production = buildProductionCsp(['https://ha.example.test']);
-    const self = 'https://ha.example.test';
-    expect(cspAllowsConnect(production, DEFAULT_TV_BASE_URL, self)).toBe(true);
-    expect(cspAllowsConnect(production, `${DEFAULT_TV_BASE_URL}/digitv`, self)).toBe(true);
-    expect(cspAllowsConnect(production, 'http://192.168.0.50:8091', self)).toBe(false);
-    expect(cspAllowsConnect(production, 'https://other.example.test', self)).toBe(false);
-    expect(cspAllowsConnect(production, self, self)).toBe(true);
-
-    const development = "default-src 'self'; connect-src 'self' http: https: ws: wss:";
-    expect(cspAllowsConnect(development, 'http://192.168.0.50:8091', self)).toBe(true);
-    expect(cspAllowsConnect("default-src 'self'", BASE, self)).toBe(false);
-    expect(cspAllowsConnect('connect-src *.example.test:8443', 'https://tv.example.test:8443', self)).toBe(true);
-    expect(cspAllowsConnect('connect-src https://tv.example.test', 'https://tv.example.test:8443', self)).toBe(false);
-    expect(cspAllowsConnect(null, BASE, self)).toBe(true);
   });
 });

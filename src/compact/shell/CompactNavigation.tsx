@@ -1,6 +1,8 @@
 import { useState, type ReactNode } from 'react';
 import { Home, LayoutGrid, type LucideIcon } from 'lucide-react';
 import { DetailSheet } from '../../components/compact';
+import { useI18n } from '../../i18n/I18nProvider';
+import { formatBadgeCount } from './ShellActivity';
 import './shell.css';
 import './skin.css';
 
@@ -46,8 +48,22 @@ function NavButton({ item, ariaLabel }: NavButtonProps) {
         <Icon size={18} strokeWidth={2} aria-hidden="true" />
       </span>
       <span className="cx-nav-item__label">{item.label}</span>
-      {item.badge ? <span className="cx-nav-item__badge">{item.badge > 99 ? '99+' : item.badge}</span> : null}
+      {item.badge ? <NavBadge count={item.badge} className="cx-nav-item__badge" /> : null}
     </button>
+  );
+}
+
+// A count on a navigation entry: the number on screen, and the same number
+// in words for a screen reader ("Activity, 3 to look at").
+function NavBadge({ count, className }: { count: number; className: string }) {
+  const { t } = useI18n();
+  return (
+    <>
+      <span className={className} aria-hidden="true">
+        {formatBadgeCount(count)}
+      </span>
+      <span className="sr-only">, {t('shell.badge.toLookAt', { count })}</span>
+    </>
   );
 }
 
@@ -149,7 +165,8 @@ type CompactTabBarProps = {
 export function CompactTabBar({ navLabel, tabs, more }: CompactTabBarProps) {
   const [isMoreOpen, setIsMoreOpen] = useState(false);
   const moreHasCurrent = more.items.some((item) => item.current);
-  const moreBadge = more.items.some((item) => (item.badge ?? 0) > 0);
+  // What waits behind More, e.g. Activity's alerts, counted on the More tab.
+  const moreBadge = more.items.reduce((total, item) => total + (item.disabled ? 0 : item.badge ?? 0), 0);
 
   return (
     <>
@@ -164,13 +181,15 @@ export function CompactTabBar({ navLabel, tabs, more }: CompactTabBarProps) {
               onClick={item.onSelect}
               onPointerDown={item.onPrefetch}
               aria-current={item.current ? 'page' : undefined}
+              aria-pressed={item.pressed === undefined ? undefined : item.pressed}
+              disabled={item.disabled}
               data-nav-id={item.id}
             >
               <span className="cx-tab__icon">
                 <Icon size={22} strokeWidth={2} aria-hidden="true" />
               </span>
               <span className="cx-tab__label">{item.label}</span>
-              {item.badge ? <span className="cx-tab__badge" aria-hidden="true" /> : null}
+              {item.badge ? <NavBadge count={item.badge} className="cx-count-badge cx-tab__badge" /> : null}
             </button>
           );
         })}
@@ -186,7 +205,7 @@ export function CompactTabBar({ navLabel, tabs, more }: CompactTabBarProps) {
             <LayoutGrid size={22} strokeWidth={2} aria-hidden="true" />
           </span>
           <span className="cx-tab__label">{more.label}</span>
-          {moreBadge ? <span className="cx-tab__badge" aria-hidden="true" /> : null}
+          {moreBadge > 0 ? <NavBadge count={moreBadge} className="cx-count-badge cx-tab__badge" /> : null}
         </button>
       </nav>
 

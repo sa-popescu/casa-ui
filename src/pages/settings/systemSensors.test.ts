@@ -322,4 +322,14 @@ describe('helpers', () => {
     expect(formatDataSize(0, 'MiB')).toBe('0 MiB');
     expect(formatDataSize(18.8, 'GiB')).toBe('18.8 GiB');
   });
+
+  it('writes the decimals the way the reader’s language does', () => {
+    expect(formatDataSize(2585.7, 'MiB', 'ro')).toBe('2,5 GiB');
+    expect(formatDataRate(47.74, 'Mbit/s', 'ro')).toBe('47,7 Mbit/s');
+    expect(formatDataRate(47.74, 'Mbit/s', 'it')).toBe('47,7 Mbit/s');
+    expect(formatDataRate(47.74, 'Mbit/s', 'en')).toBe('47.7 Mbit/s');
+    // No thousands separator inside a reading: "1234 MB", not "1.234 MB".
+    expect(formatDataSize(1234, 'MB', 'ro')).toBe('1,2 GB');
+    expect(formatDataRate(512, 'Mbit/s', 'ro')).toBe('512 Mbit/s');
+  });
 });

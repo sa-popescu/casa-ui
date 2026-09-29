@@ -1,9 +1,10 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { motion, useReducedMotion } from 'framer-motion';
 import {
   Bolt,
   Building2,
   CalendarClock,
+  ChevronDown,
   Droplets,
   Flame,
   Gauge,
@@ -37,6 +38,8 @@ type Props = {
   suppressBrowserNavigation?: boolean;
   navigationRoute?: string;
   data?: ConsumptionDashboardData;
+  /** True until Home Assistant's states have arrived: nothing can be read yet. */
+  isLoading?: boolean;
   isEditMode?: boolean;
   compactEditMode?: boolean;
   selectedCardId?: ConsumptionCardId | null;
@@ -49,21 +52,27 @@ type Props = {
 /** Shown wherever a reading is missing, so an empty slot stays visibly empty. */
 const EMPTY_VALUE = '—';
 
-type SmartInsightStatus = 'setup' | 'live';
+type SmartInsightStatus = 'loading' | 'setup' | 'live';
 
+// Colour only says the state, from the theme tokens so it reads in both themes.
 const SMART_INSIGHT_VISUALS: Record<
   SmartInsightStatus,
-  { accent: string; labelKey: TranslationKey; dotClassName: string }
+  { labelKey: TranslationKey; textClassName: string; dotClassName: string }
 > = {
+  loading: {
+    labelKey: 'consumption.insight.status.loading',
+    textClassName: 'text-[color:var(--ui-text-secondary)]',
+    dotClassName: 'bg-[color:var(--ui-text-tertiary)]',
+  },
   setup: {
-    accent: '#64D2FF',
     labelKey: 'consumption.insight.status.setup',
-    dotClassName: 'bg-[#64D2FF] glow-active-blue',
+    textClassName: 'text-[color:var(--ui-info)]',
+    dotClassName: 'bg-[color:var(--ui-info)]',
   },
   live: {
-    accent: '#32D74B',
     labelKey: 'consumption.insight.status.live',
-    dotClassName: 'bg-[#32D74B] glow-active-green',
+    textClassName: 'text-[color:var(--ui-success)]',
+    dotClassName: 'bg-[color:var(--ui-success)]',
   },
 };
 
@@ -170,13 +179,15 @@ function Figure({
   label,
   value,
   emphasis = false,
+  className,
 }: {
   label: string;
   value: string;
   emphasis?: boolean;
+  className?: string;
 }) {
   return (
-    <div className="min-w-0">
+    <div className={cn('min-w-0', className)}>
       <p className="text-[0.62rem] font-semibold uppercase leading-tight tracking-[0.14em] text-[color:var(--ui-text-tertiary)] sm:text-[0.68rem]">
         {label}
       </p>
@@ -196,26 +207,24 @@ function SectionShell({
   icon,
   title,
   subtitle,
-  accentClassName,
   children,
 }: {
   icon: React.ReactNode;
   title: string;
   subtitle: string;
-  accentClassName: string;
   children: React.ReactNode;
 }) {
+  const prefersReducedMotion = useReducedMotion();
   return (
     <motion.section
-      initial={{ opacity: 0, y: 12 }}
+      initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
-      className="dashboard-content-surface relative overflow-hidden rounded-xl p-4 shadow-[0_12px_30px_var(--ui-shadow-soft)] sm:rounded-xl sm:p-6"
+      className="dashboard-content-surface relative overflow-hidden rounded-xl p-4 sm:p-6"
     >
-      <div className={cn('cx-accent-wash pointer-events-none absolute inset-0 opacity-80', accentClassName)} aria-hidden="true" />
       <div className="relative">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
             {icon}
           </span>
           <div className="min-w-0">
@@ -276,15 +285,14 @@ function BuildingAccountSection({ building }: { building: BuildingAccountData })
       icon={<Building2 size={20} aria-hidden="true" />}
       title={t('consumption.building.title')}
       subtitle={t('consumption.building.subtitle')}
-      accentClassName="bg-[radial-gradient(circle_at_18%_16%,rgba(56,189,248,0.16)_0%,transparent_62%)]"
     >
       {!hasReadings ? (
-        <p className="rounded-2xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-5 text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">
+        <p className="rounded-xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-5 text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">
           {t('consumption.building.empty')}
         </p>
       ) : (
         <div className="space-y-5">
-          <div className="grid gap-4 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 sm:grid-cols-3 sm:gap-6 sm:p-5">
+          <div className="grid gap-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 sm:grid-cols-3 sm:gap-6 sm:p-5">
             <Figure
               label={t('consumption.building.outstanding')}
               value={
@@ -303,7 +311,7 @@ function BuildingAccountSection({ building }: { building: BuildingAccountData })
           </div>
 
           {building.oldestUnpaidMonth !== null ? (
-            <div className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4">
+            <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4">
               <Figure
                 label={t('consumption.building.oldestUnpaidMonth')}
                 value={formatPortalMonth(formatDate, building.oldestUnpaidMonth)}
@@ -311,7 +319,7 @@ function BuildingAccountSection({ building }: { building: BuildingAccountData })
             </div>
           ) : null}
 
-          <div className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 sm:p-5">
+          <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 sm:p-5">
             <div className="flex items-center gap-2.5">
               <Gauge size={16} className="shrink-0 text-[color:var(--ui-text-tertiary)]" aria-hidden="true" />
               <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
@@ -363,7 +371,7 @@ function BuildingAccountSection({ building }: { building: BuildingAccountData })
             </div>
           </div>
 
-          <div className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 sm:p-5">
+          <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 sm:p-5">
             <div className="flex items-center gap-2.5">
               <Receipt size={16} className="shrink-0 text-[color:var(--ui-text-tertiary)]" aria-hidden="true" />
               <p className="text-[0.68rem] font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
@@ -429,7 +437,7 @@ function ApplianceRow({ appliance, rank }: { appliance: MeasuredApplianceReading
   const hasEnergyCounter = appliance.todayEnergy !== null || appliance.monthEnergy !== null;
 
   return (
-    <li className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4">
+    <li className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4">
       <div className="flex items-start justify-between gap-3">
         <div className="flex min-w-0 items-center gap-3">
           <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-bg-elevated)] text-xs font-semibold tabular-nums text-[color:var(--ui-text-tertiary)]">
@@ -442,11 +450,14 @@ function ApplianceRow({ appliance, rank }: { appliance: MeasuredApplianceReading
         <Plug size={16} className="mt-1 shrink-0 text-[color:var(--ui-text-tertiary)]" aria-hidden="true" />
       </div>
 
-      <div className="mt-4 grid grid-cols-3 gap-3 sm:gap-5">
+      {/* On a phone the live power takes a line of its own, so a four-digit
+          reading is never cut; today and this month share the next one. */}
+      <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-5">
         <Figure
           label={t('consumption.appliances.power')}
           value={formatMeasurement(formatNumber, appliance.power)}
           emphasis
+          className="col-span-2 sm:col-span-1"
         />
         <Figure
           label={t('consumption.appliances.today')}
@@ -481,14 +492,13 @@ function AppliancePowerSection({ appliances }: { appliances: MeasuredApplianceRe
       icon={<Bolt size={20} aria-hidden="true" />}
       title={t('consumption.appliances.title')}
       subtitle={t('consumption.appliances.subtitle')}
-      accentClassName="bg-[radial-gradient(circle_at_20%_18%,rgba(16,185,129,0.16)_0%,transparent_62%)]"
     >
       {measured.length === 0 ? (
-        <p className="rounded-2xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-5 text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">
+        <p className="rounded-xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-5 text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">
           {t('consumption.appliances.empty')}
         </p>
       ) : (
-        <ul className="grid gap-3 sm:gap-4 xl:grid-cols-2">
+        <ul className="grid grid-cols-1 gap-3 sm:gap-4 xl:grid-cols-2">
           {measured.map((appliance, index) => (
             <ApplianceRow key={appliance.id} appliance={appliance} rank={index + 1} />
           ))}
@@ -501,6 +511,8 @@ function AppliancePowerSection({ appliances }: { appliances: MeasuredApplianceRe
 /**
  * Section 3. What a home like this could measure and does not. It names the
  * gaps and points at the configuration; it never implies a number exists.
+ * The list does not change from one visit to the next, so it stays folded to
+ * one line until someone opens it.
  */
 function AbsentMetersSection({ onOpenConfiguration }: { onOpenConfiguration?: () => void }) {
   const { t } = useI18n();
@@ -512,39 +524,79 @@ function AbsentMetersSection({ onOpenConfiguration }: { onOpenConfiguration?: ()
   ];
 
   return (
-    <SectionShell
-      icon={<Gauge size={20} aria-hidden="true" />}
-      title={t('consumption.missing.title')}
-      subtitle={t('consumption.missing.description')}
-      accentClassName="bg-[radial-gradient(circle_at_22%_18%,rgba(148,163,184,0.14)_0%,transparent_62%)]"
-    >
-      <ul className="grid gap-2.5 sm:grid-cols-3">
-        {items.map((item) => (
-          <li
-            key={item.key}
-            className="flex items-center gap-2.5 rounded-2xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-3 text-sm text-[color:var(--ui-text-secondary)]"
-          >
-            <span className="shrink-0 text-[color:var(--ui-text-tertiary)]" aria-hidden="true">
-              {item.icon}
-            </span>
-            <span className="min-w-0">{t(item.key)}</span>
-          </li>
-        ))}
-      </ul>
+    <details className="group dashboard-content-surface rounded-xl">
+      <summary className="flex min-h-11 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-3 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ui-focus-ring)] sm:px-6 [&::-webkit-details-marker]:hidden">
+        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+          <Gauge size={18} aria-hidden="true" />
+        </span>
+        <span className="min-w-0 flex-1 text-sm font-semibold text-[color:var(--ui-text-primary)] sm:text-base">
+          {t('consumption.missing.title')}
+        </span>
+        <ChevronDown
+          size={18}
+          className="shrink-0 text-[color:var(--ui-text-secondary)] transition-transform group-open:rotate-180 motion-reduce:transition-none"
+          aria-hidden="true"
+        />
+      </summary>
 
-      {onOpenConfiguration ? (
-        <button
-          type="button"
-          onClick={onOpenConfiguration}
-          className="glass-button mt-5 rounded-xl px-4 py-2.5 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
-        >
-          {t('consumption.missing.action')}
-        </button>
-      ) : null}
-      <p className="mt-3 text-xs leading-relaxed text-[color:var(--ui-text-tertiary)]">
-        {t('consumption.missing.hint')}
-      </p>
-    </SectionShell>
+      <div className="px-4 pb-4 sm:px-6 sm:pb-6">
+        <p className="max-w-[46rem] text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">
+          {t('consumption.missing.description')}
+        </p>
+        <ul className="mt-4 grid gap-2 sm:grid-cols-3">
+          {items.map((item) => (
+            <li
+              key={item.key}
+              className="flex items-center gap-2.5 rounded-xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-3 text-sm text-[color:var(--ui-text-secondary)]"
+            >
+              <span className="shrink-0 text-[color:var(--ui-text-tertiary)]" aria-hidden="true">
+                {item.icon}
+              </span>
+              <span className="min-w-0">{t(item.key)}</span>
+            </li>
+          ))}
+        </ul>
+
+        {onOpenConfiguration ? (
+          <button
+            type="button"
+            onClick={onOpenConfiguration}
+            className="glass-button mt-4 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
+          >
+            {t('consumption.missing.action')}
+          </button>
+        ) : null}
+        <p className="mt-3 text-xs leading-relaxed text-[color:var(--ui-text-tertiary)]">
+          {t('consumption.missing.hint')}
+        </p>
+      </div>
+    </details>
+  );
+}
+
+/**
+ * Shown while Home Assistant's states are on their way. Without it the setup
+ * panel flashed first and said nothing was configured.
+ */
+function ConsumptionLoadingPanel() {
+  const { t } = useI18n();
+  return (
+    <section
+      className="mt-6 w-full max-w-[1280px] space-y-4"
+      role="status"
+      aria-live="polite"
+      aria-label={t('consumption.insight.loading')}
+    >
+      {[0, 1].map((index) => (
+        <div key={index} className="dashboard-content-surface rounded-xl p-4 sm:p-6" aria-hidden="true">
+          <div className="flex items-center gap-3">
+            <span className="h-11 w-11 shrink-0 rounded-xl bg-[color:var(--ui-fill-secondary)] motion-safe:animate-pulse" />
+            <span className="h-4 w-40 rounded-md bg-[color:var(--ui-fill-secondary)] motion-safe:animate-pulse" />
+          </div>
+          <div className="mt-5 h-20 rounded-xl bg-[color:var(--ui-fill-tertiary)] motion-safe:animate-pulse" />
+        </div>
+      ))}
+    </section>
   );
 }
 
@@ -563,9 +615,9 @@ function ConsumptionSetupPanel({ onOpenConfiguration }: { onOpenConfiguration?: 
 
   return (
     <section className="mt-6 w-full max-w-[1280px]">
-      <div className="dashboard-content-surface rounded-xl p-5 shadow-[0_12px_30px_var(--ui-shadow-soft)] sm:rounded-xl sm:p-7">
+      <div className="dashboard-content-surface rounded-xl p-4 sm:p-6">
         <div className="flex items-start gap-3">
-          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+          <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
             <Plug size={20} aria-hidden="true" />
           </span>
           <div className="min-w-0">
@@ -582,7 +634,7 @@ function ConsumptionSetupPanel({ onOpenConfiguration }: { onOpenConfiguration?: 
           {items.map((item) => (
             <li
               key={item.key}
-              className="flex items-center gap-2.5 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-3 text-sm text-[color:var(--ui-text-secondary)]"
+              className="flex items-center gap-2.5 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-3 text-sm text-[color:var(--ui-text-secondary)]"
             >
               <span className="shrink-0 text-[color:var(--ui-text-tertiary)]" aria-hidden="true">
                 {item.icon}
@@ -596,7 +648,7 @@ function ConsumptionSetupPanel({ onOpenConfiguration }: { onOpenConfiguration?: 
           <button
             type="button"
             onClick={onOpenConfiguration}
-            className="glass-button mt-5 rounded-xl px-4 py-2.5 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
+            className="glass-button mt-5 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
           >
             {t('consumption.setup.action')}
           </button>
@@ -614,7 +666,10 @@ function ConsumptionSetupPanel({ onOpenConfiguration }: { onOpenConfiguration?: 
  * says so and points at the setup, and it never raises an alarm: no threshold
  * here could know the supply contract, the tariff or the household baseline.
  */
-function resolveSmartInsight(t: Translate, hasAnyReading: boolean) {
+function resolveSmartInsight(t: Translate, hasAnyReading: boolean, isLoading: boolean) {
+  if (!hasAnyReading && isLoading) {
+    return { text: t('consumption.insight.loading'), status: 'loading' as SmartInsightStatus };
+  }
   if (!hasAnyReading) {
     return { text: t('consumption.insight.noData'), status: 'setup' as SmartInsightStatus };
   }
@@ -625,11 +680,19 @@ export function ConsumptionDashboardPage({
   embedded,
   suppressBrowserNavigation = false,
   data,
+  isLoading = false,
+  compactEditMode = false,
+  selectedCardId = null,
+  onSelectCard,
   onDetailViewChange,
   onOpenConfiguration,
 }: Props) {
   const { t } = useI18n();
   const dashboardData = data ?? EMPTY_CONSUMPTION_DATA;
+  // On a phone in edit mode the editor is a sheet that opens on a selected
+  // card. Once it has been closed, the page's configure buttons reopen it.
+  const reopenEditorSheet = compactEditMode && onSelectCard ? () => onSelectCard('building') : undefined;
+  const openConfiguration = onOpenConfiguration ?? reopenEditorSheet;
 
   // The page has no drill-down any more, so the surrounding shell must never
   // stay in its immersive detail layout.
@@ -655,7 +718,11 @@ export function ConsumptionDashboardPage({
   }, [suppressBrowserNavigation]);
 
   const hasAnyReading = React.useMemo(() => hasAnyConsumptionReading(dashboardData), [dashboardData]);
-  const smartInsight = React.useMemo(() => resolveSmartInsight(t, hasAnyReading), [hasAnyReading, t]);
+  const showLoading = isLoading && !hasAnyReading;
+  const smartInsight = React.useMemo(
+    () => resolveSmartInsight(t, hasAnyReading, isLoading),
+    [hasAnyReading, isLoading, t],
+  );
   const smartInsightVisual = SMART_INSIGHT_VISUALS[smartInsight.status];
 
   return (
@@ -677,13 +744,7 @@ export function ConsumptionDashboardPage({
               </p>
               <div className="mt-4 max-w-3xl" aria-live="polite">
                 <div className="flex min-w-0 flex-wrap items-center gap-2.5">
-                  <span aria-hidden="true" className="relative flex h-3 w-3 shrink-0 items-center justify-center">
-                    <span
-                      className="absolute inset-0 rounded-full opacity-30 blur-[3px]"
-                      style={{ backgroundColor: smartInsightVisual.accent }}
-                    />
-                    <span className={cn('relative h-1.5 w-1.5 rounded-full', smartInsightVisual.dotClassName)} />
-                  </span>
+                  <span aria-hidden="true" className={cn('h-2 w-2 shrink-0 rounded-full', smartInsightVisual.dotClassName)} />
                   <span className="text-[0.68rem] font-semibold uppercase leading-none tracking-[0.18em] text-[color:var(--ui-text-tertiary)]">
                     {t('consumption.page.monitoring')}
                   </span>
@@ -692,8 +753,10 @@ export function ConsumptionDashboardPage({
                     aria-hidden="true"
                   />
                   <span
-                    className="text-[0.68rem] font-semibold uppercase leading-none tracking-[0.18em]"
-                    style={{ color: smartInsightVisual.accent }}
+                    className={cn(
+                      'text-[0.68rem] font-semibold uppercase leading-none tracking-[0.18em]',
+                      smartInsightVisual.textClassName,
+                    )}
                   >
                     {t(smartInsightVisual.labelKey)}
                   </span>
@@ -702,18 +765,29 @@ export function ConsumptionDashboardPage({
                   {smartInsight.text}
                 </p>
               </div>
+              {reopenEditorSheet && !selectedCardId && hasAnyReading ? (
+                <button
+                  type="button"
+                  onClick={reopenEditorSheet}
+                  className="glass-button mt-4 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-[color:var(--ui-text-primary)]"
+                >
+                  {t('consumption.setup.action')}
+                </button>
+              ) : null}
             </header>
 
-            {hasAnyReading ? (
+            {showLoading ? (
+              <ConsumptionLoadingPanel />
+            ) : hasAnyReading ? (
               <div className="mt-6 w-full max-w-[1280px] space-y-4 sm:mt-7 sm:space-y-6">
                 {dashboardData.building === null ? null : (
                   <BuildingAccountSection building={dashboardData.building} />
                 )}
                 <AppliancePowerSection appliances={dashboardData.appliances} />
-                <AbsentMetersSection onOpenConfiguration={onOpenConfiguration} />
+                <AbsentMetersSection onOpenConfiguration={openConfiguration} />
               </div>
             ) : (
-              <ConsumptionSetupPanel onOpenConfiguration={onOpenConfiguration} />
+              <ConsumptionSetupPanel onOpenConfiguration={openConfiguration} />
             )}
           </div>
         </div>

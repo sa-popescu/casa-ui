@@ -1,5 +1,9 @@
 const { test, expect } = require('@playwright/test');
 
+// First run in a browser tab, outside the Home Assistant panel. The browser
+// language (en-US, see playwright.config.cjs) sets the copy.
+const WELCOME_HEADING = /Your whole home\.\s*One simple gesture\./;
+
 test.beforeEach(async ({ page }) => {
   await page.goto('/home');
   await page.evaluate(() => {
@@ -10,6 +14,7 @@ test.beforeEach(async ({ page }) => {
 });
 
 test('fresh users can enter the isolated Demo and only open Home or Rooms', async ({ page }) => {
+  test.skip(true, 'Removed: Demo mode is gone; the first run goes straight to connecting Home Assistant.');
   await expect(page.getByRole('heading', { name: /Tutta la casa\.\s*Un solo gesto\./ })).toBeVisible();
   await page.getByRole('button', { name: 'Inizia ora' }).click();
   await expect(page.getByRole('heading', { name: 'Come vuoi iniziare?' })).toBeVisible();
@@ -26,13 +31,11 @@ test('fresh users can enter the isolated Demo and only open Home or Rooms', asyn
   await expect(page.getByText('Nella Demo puoi esplorare Home e Stanze.', { exact: false })).toBeVisible();
 });
 
-test('configuration path searches automatically before exposing OAuth setup', async ({ page }) => {
-  await page.getByRole('button', { name: 'Inizia ora' }).click();
-  await page.getByRole('button', { name: /Collega la tua casa/ }).click();
-  await expect(page.getByRole('heading', { name: 'Cerchiamo la tua casa' })).toBeVisible();
-  await expect(page.getByLabel('Rilevamento della casa')).toBeVisible();
-  await expect(page).toHaveURL(/\/setup$/);
-  await expect(page.getByRole('heading', { name: 'Collega Home Assistant' })).toBeVisible();
+test('the first run leads from the welcome to the Home Assistant connection', async ({ page }) => {
+  await expect(page.getByRole('heading', { name: WELCOME_HEADING })).toBeVisible();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page).toHaveURL(/\/setup/);
+  await expect(page.getByRole('heading', { name: 'Connect Home Assistant' })).toBeVisible();
   await expect(page.getByPlaceholder('http://homeassistant.local:8123')).toBeVisible();
 });
 
@@ -53,12 +56,12 @@ test('a first panel installation confirms the detected home and still completes 
             'light.kitchen': {
               entity_id: 'light.kitchen',
               state: 'on',
-              attributes: { friendly_name: 'Cucina' },
+              attributes: { friendly_name: 'Kitchen' },
               last_changed: new Date().toISOString(),
               last_updated: new Date().toISOString(),
             },
           },
-          areas: [{ area_id: 'kitchen', name: 'Cucina' }],
+          areas: [{ area_id: 'kitchen', name: 'Kitchen' }],
         }, window.location.origin);
         return;
       }
@@ -68,13 +71,13 @@ test('a first panel installation confirms the detected home and still completes 
         type === 'frontend/get_system_data'
           ? { value: null }
           : type === 'auth/current_user'
-          ? { name: 'Mattia', is_owner: true, is_admin: true }
+          ? { name: 'Jordan', is_owner: true, is_admin: true }
           : type?.includes('entity_registry')
             ? { entities: [{ entity_id: 'light.kitchen' }] }
             : type?.includes('device_registry')
               ? { devices: [{ id: 'device-kitchen' }] }
               : type === 'config/area_registry/list'
-                ? [{ area_id: 'kitchen', name: 'Cucina' }]
+                ? [{ area_id: 'kitchen', name: 'Kitchen' }]
                 : [];
       event.source.postMessage({
         type: 'ha-panel-call-api-result',
@@ -86,46 +89,41 @@ test('a first panel installation confirms the detected home and still completes 
   });
 
   const panel = page.frameLocator('iframe[title="Home Assistant panel"]');
-  await expect(panel.getByRole('heading', { name: /Tutta la casa\.\s*Un solo gesto\./ })).toBeVisible();
-  await panel.getByRole('button', { name: 'Inizia ora' }).click();
-  await expect(panel.getByRole('heading', { name: 'Come vuoi iniziare?' })).toBeVisible();
-  await panel.getByRole('button', { name: /Collega la tua casa/ }).click();
-  await expect(panel.getByRole('heading', { name: 'Cerchiamo la tua casa' })).toBeVisible();
-  await expect(panel.getByLabel('Rilevamento della casa')).toBeVisible();
-  await expect(panel.getByRole('heading', { name: 'Abbiamo trovato la tua casa' })).toBeVisible();
+  const panelUrl = () => page.frames().find((frame) => frame !== page.mainFrame())?.url();
+  await expect(panel.getByRole('heading', { name: WELCOME_HEADING })).toBeVisible();
+  await panel.getByRole('button', { name: 'Get started' }).click();
+  await expect(panel.getByRole('heading', { name: 'We found your home' })).toBeVisible();
   await expect(page.locator('iframe[title="Home Assistant panel"]')).toHaveAttribute('src', '/local/dashboard/index.html');
-  await expect(panel.getByText('Casa collegata tramite pannello')).toBeVisible();
-  await panel.getByRole('button', { name: /Usa questa casa/ }).click();
+  await expect(panel.getByText('Home connected through the panel')).toBeVisible();
+  await panel.getByRole('button', { name: /Use this home/ }).click();
 
-  await expect(panel.getByRole('heading', { name: /Casa trovata, Mattia/ })).toBeVisible();
-  expect(page.frames().find((frame) => frame !== page.mainFrame())?.url()).toContain('/local/dashboard/index.html');
-  await panel.getByRole('button', { name: 'Continua' }).click();
-  await expect(panel.getByRole('heading', { name: 'Scegli il punto di partenza' })).toBeVisible();
-  expect(page.frames().find((frame) => frame !== page.mainFrame())?.url()).toContain('/local/dashboard/index.html');
-  await panel.getByRole('button', { name: 'Continua' }).click();
-  await expect(panel.getByRole('heading', { name: 'Organizza la tua casa' })).toBeVisible();
-  await expect(panel.getByText('Nessun piano configurato. Puoi crearne uno ora.')).toBeVisible();
-  await expect(panel.getByText(/non ha restituito tutti i registri necessari/i)).toHaveCount(0);
+  await expect(panel.getByRole('heading', { name: /Home found, Jordan/ })).toBeVisible();
+  expect(panelUrl()).toContain('/local/dashboard/index.html');
+  await panel.getByRole('button', { name: 'Continue' }).click();
+  await expect(panel.getByRole('heading', { name: 'Choose your starting point' })).toBeVisible();
+  expect(panelUrl()).toContain('/local/dashboard/index.html');
+  await panel.getByRole('button', { name: 'Continue' }).click();
+  await expect(panel.getByRole('heading', { name: 'Organize your home' })).toBeVisible();
+  await expect(panel.getByText('No floors are configured. You can create one now.')).toBeVisible();
+  await expect(panel.getByText(/did not return all required registries/i)).toHaveCount(0);
 });
 
 test('a completed installation uses a focused reconnect screen without first-run steps', async ({ page }) => {
   await page.evaluate(() => {
-    localStorage.setItem('ha.dashboard.runtimeMode.v1', 'real');
     localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({
       version: 2,
       phase: 'done',
-      mode: 'real',
       hassUrl: 'http://homeassistant.local:8123',
       updatedAt: Date.now(),
     }));
   });
 
   await page.goto('/setup?reconnect=1');
-  await expect(page.getByRole('heading', { name: 'Riconnetti Home Assistant' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Accedi di nuovo' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Reconnect Home Assistant' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Sign in again' })).toBeVisible();
   await expect(page.locator('.onboarding-step-rail')).toHaveCount(0);
-  await expect(page.getByText('Organizza', { exact: true })).toHaveCount(0);
-  await expect(page.getByText('Analisi', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Organize', { exact: true })).toHaveCount(0);
+  await expect(page.getByText('Analysis', { exact: true })).toHaveCount(0);
 });
 
 test('first configuration returns from OAuth to the setup analysis instead of Home', async ({ page }) => {
@@ -135,11 +133,10 @@ test('first configuration returns from OAuth to the setup analysis instead of Ho
     oauthReturnTo = rawState ? JSON.parse(rawState).returnTo : null;
     await route.fulfill({ status: 200, contentType: 'text/html', body: '<!doctype html><title>OAuth mock</title>' });
   });
-  await page.getByRole('button', { name: 'Inizia ora' }).click();
-  await page.getByRole('button', { name: /Collega la tua casa/ }).click();
-  await expect(page.getByRole('heading', { name: 'Collega Home Assistant' })).toBeVisible();
+  await page.getByRole('button', { name: 'Get started' }).click();
+  await expect(page.getByRole('heading', { name: 'Connect Home Assistant' })).toBeVisible();
   await page.getByPlaceholder('http://homeassistant.local:8123').fill('http://homeassistant.local:8123');
-  await page.getByRole('button', { name: 'Continua su Home Assistant' }).click({ noWaitAfter: true });
+  await page.getByRole('button', { name: 'Continue to Home Assistant' }).click({ noWaitAfter: true });
 
   await expect.poll(() => oauthReturnTo).toBe('/setup');
 });
@@ -147,11 +144,9 @@ test('first configuration returns from OAuth to the setup analysis instead of Ho
 test('scan summary presents entities in Home groups', async ({ page }) => {
   await page.addInitScript(() => {
     localStorage.clear();
-    localStorage.setItem('ha.dashboard.runtimeMode.v1', 'real');
     localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({
       version: 2,
       phase: 'scan',
-      mode: 'real',
       hassUrl: 'http://homeassistant.local:8123',
       summary: {
         entities: 28,
@@ -167,11 +162,11 @@ test('scan summary presents entities in Home groups', async ({ page }) => {
   });
 
   await page.goto('/setup');
-  await expect(page.getByRole('heading', { name: 'Entità per gruppo' })).toBeVisible();
-  await expect(page.getByText('Luci', { exact: true })).toBeVisible();
-  await expect(page.getByText('Serrature', { exact: true })).toBeVisible();
-  await expect(page.getByText('Clima e aria', { exact: true })).toBeVisible();
-  await expect(page.getByText('Sensori', { exact: true })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Entities by group' })).toBeVisible();
+  await expect(page.getByText('Lights', { exact: true })).toBeVisible();
+  await expect(page.getByText('Locks', { exact: true })).toBeVisible();
+  await expect(page.getByText('Climate and air', { exact: true })).toBeVisible();
+  await expect(page.getByText('Sensors', { exact: true })).toBeVisible();
   await expect(page.getByText('light', { exact: true })).toHaveCount(0);
 });
 
@@ -180,11 +175,9 @@ test('organization failure can retry registries or return to Home Assistant logi
     localStorage.clear();
     sessionStorage.clear();
     localStorage.setItem('hass_auth_tokens', JSON.stringify({ expired: true }));
-    localStorage.setItem('ha.dashboard.runtimeMode.v1', 'real');
     localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({
       version: 2,
       phase: 'organize',
-      mode: 'real',
       hassUrl: 'http://homeassistant.local:8123',
       summary: {
         entities: 28,
@@ -200,11 +193,12 @@ test('organization failure can retry registries or return to Home Assistant logi
   });
 
   await page.goto('/setup');
-  await expect(page.getByRole('button', { name: 'Riprova lettura' })).toBeVisible();
-  await expect(page.locator('.onboarding-actions').getByRole('button', { name: 'Riconnetti Home Assistant' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Retry loading' })).toBeVisible();
+  const reconnect = page.locator('.onboarding-actions').getByRole('button', { name: 'Reconnect Home Assistant' });
+  await expect(reconnect).toBeVisible();
 
-  await page.getByRole('button', { name: 'Riconnetti Home Assistant' }).click();
-  await expect(page.getByRole('heading', { name: 'Collega Home Assistant' })).toBeVisible();
+  await reconnect.click();
+  await expect(page.getByRole('heading', { name: 'Connect Home Assistant' })).toBeVisible();
   await expect(page.getByPlaceholder('http://homeassistant.local:8123')).toHaveValue('http://homeassistant.local:8123');
   await expect.poll(() => page.evaluate(() => localStorage.getItem('hass_auth_tokens'))).toBeNull();
 });

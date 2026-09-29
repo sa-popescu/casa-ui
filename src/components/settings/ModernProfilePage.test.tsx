@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render as renderTestingLibrary, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render as renderTestingLibrary, screen, within } from '@testing-library/react';
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
@@ -57,7 +57,9 @@ describe('ModernProfilePage', () => {
     expect(screen.getByRole('heading', { name: 'Profilo', level: 1 })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Informazioni personali/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Attività e spostamenti/ })).toBeTruthy();
-    expect(screen.getByRole('radiogroup', { name: 'Tema del dispositivo' })).toBeTruthy();
+    // Theme and language are chosen in Settings; the profile shows them and links there.
+    expect(screen.queryByRole('radiogroup', { name: 'Tema del dispositivo' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Aspetto/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Temi colorati/ })).toBeTruthy();
     expect(screen.queryByText('Persone/Membri')).toBeNull();
   });
@@ -73,24 +75,58 @@ describe('ModernProfilePage', () => {
     expect(screen.getByRole('heading', { name: 'Profilo', level: 1 })).toBeTruthy();
   });
 
-  it('exposes appearance and background as device-local preferences', () => {
-    const onAppearanceModeChange = vi.fn();
+  it('links the theme and language to their Settings pages and keeps the background themes', () => {
+    const onNavigate = vi.fn();
     const onBackgroundChange = vi.fn();
     render(
       <ModernProfilePage
         {...baseProps}
-        onAppearanceModeChange={onAppearanceModeChange}
+        appearanceMode="dark"
+        onNavigate={onNavigate}
         onBackgroundChange={onBackgroundChange}
       />,
     );
 
-    fireEvent.click(screen.getByRole('radio', { name: 'Scuro' }));
+    const appearance = screen.getByRole('button', { name: /Aspetto/ });
+    expect(appearance.textContent).toContain('Scuro');
+    fireEvent.click(appearance);
+    expect(onNavigate).toHaveBeenCalledWith('/settings/appearance');
+
+    fireEvent.click(screen.getByRole('button', { name: /Lingua/ }));
+    expect(onNavigate).toHaveBeenCalledWith('/settings/language');
+
     fireEvent.click(screen.getByRole('button', { name: /Temi colorati/ }));
     expect(screen.getByRole('heading', { name: 'Temi colorati' })).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /Sunset Amber/ }));
-
-    expect(onAppearanceModeChange).toHaveBeenCalledWith('dark');
     expect(onBackgroundChange).toHaveBeenCalledWith('sunset-amber');
+  });
+
+  it('asks in the app’s own dialog before removing the device confirmation', () => {
+    window.localStorage.setItem('ha.dashboard.security.biometricCredentialId', 'credential-1');
+    const nativeConfirm = vi.spyOn(window, 'confirm');
+    // The page's own button, not the one inside a dialog still animating out.
+    const pageRemoveButtons = () =>
+      screen.queryAllByRole('button', { name: 'Rimuovi' }).filter((button) => !button.closest('[role="dialog"]'));
+    try {
+      render(<ModernProfilePage {...baseProps} navigationRoute="/profile/security" />);
+
+      fireEvent.click(pageRemoveButtons()[0]);
+      expect(nativeConfirm).not.toHaveBeenCalled();
+      const dialog = screen.getByRole('dialog', { name: 'Rimuovere la conferma sul dispositivo?' });
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
+      expect(pageRemoveButtons()).toHaveLength(1);
+
+      fireEvent.click(pageRemoveButtons()[0]);
+      const confirmDialog = screen
+        .getAllByRole('dialog', { name: 'Rimuovere la conferma sul dispositivo?' })
+        .at(-1)!;
+      fireEvent.click(within(confirmDialog).getByRole('button', { name: 'Rimuovi' }));
+      expect(pageRemoveButtons()).toHaveLength(0);
+      expect(screen.getByText('Conferma dispositivo rimossa da questo browser.')).toBeTruthy();
+    } finally {
+      nativeConfirm.mockRestore();
+      window.localStorage.clear();
+    }
   });
 
   it('closes the profile when back is pressed from the overview', () => {
@@ -136,23 +172,11 @@ describe('ModernProfilePage', () => {
     expect(screen.getByRole('heading', { name: 'I miei dispositivi' })).toBeTruthy();
   });
 
-  it('offers only the supported languages and stores an explicit device preference', () => {
-    render(<ModernProfilePage {...baseProps} />);
+  it('opens the overview for the retired language address, now a Settings page', () => {
+    render(<ModernProfilePage {...baseProps} navigationRoute="/profile/language" />);
 
-    fireEvent.click(screen.getByRole('button', { name: /Lingua/ }));
-
-    expect(screen.getByRole('heading', { name: 'Lingua' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Italiano/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /English/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Français/ })).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Auto/ })).toBeNull();
-
-    fireEvent.click(screen.getByRole('button', { name: /English/ }));
-
-    expect(window.localStorage.getItem(LANGUAGE_STORAGE_KEY)).toBe('en');
-    expect(document.documentElement.lang).toBe('en');
-    expect(screen.getByRole('heading', { name: 'Language', level: 1 })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Back' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Profilo', level: 1 })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /English/ })).toBeNull();
   });
 
   it('opens the support center from the profile overview', () => {

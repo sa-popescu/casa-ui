@@ -1,12 +1,13 @@
 import React from 'react';
-import { Activity, Clock3, Sparkles } from 'lucide-react';
+import { Plus, Sparkles } from 'lucide-react';
+import { DetailSheet } from '../components/compact';
+import AutomationList from './automations/AutomationList';
 import BuilderPanel from './automations/BuilderPanel';
-import HaAutomationsPanel from './automations/HaAutomationsPanel';
-import SavedAutomationsPanel from './automations/SavedAutomationsPanel';
 import SearchControls from './automations/SearchControls';
 import SelectionModal from './automations/SelectionModal';
+import { joinAutomationEntries } from './automations/automationEntries';
+import { useAutomationRecordsStore } from './automations/automationRecordsStore';
 import {
-  STORAGE_KEY,
   applySearchStatusAndSort,
   buildTitle,
   createActionOptions,
@@ -15,7 +16,6 @@ import {
   createHaAutomations,
   createHaSafeId,
   createTemplateEvents,
-  readSavedAutomations,
   toHaDurationFromSeconds,
   toHaAction,
   toHaCondition,
@@ -23,6 +23,7 @@ import {
   withTemplates,
 } from './automations/utils';
 import { useI18n } from '../i18n/I18nProvider';
+import './automations/automations.css';
 
 // The automation config route on the panel bridge. Home Assistant exposes
 // automation CRUD only over REST (EditIdBasedConfigView), so this is the one
@@ -40,6 +41,8 @@ function isValidTimeValue(value) {
   return typeof value === 'string' && /^\d{2}:\d{2}$/.test(value.trim());
 }
 
+// How long a builder record may point at an automation Home Assistant no
+// longer has before it is dropped from the list.
 const HA_MISSING_GRACE_MS = 60_000;
 
 export function AutomationsBuilder({
@@ -47,8 +50,10 @@ export function AutomationsBuilder({
   haStatus = 'disconnected',
   canManageAutomations = false,
   automationConfigChannelAvailable = false,
+  currentUserId = '',
   onCallService,
   onCallRest,
+  onCallApi,
 }) {
   const { t, locale } = useI18n();
   const [event, setEvent] = React.useState(null);
@@ -66,11 +71,11 @@ export function AutomationsBuilder({
   const [editingId, setEditingId] = React.useState(null);
   const [builderError, setBuilderError] = React.useState(null);
   const [isSaving, setIsSaving] = React.useState(false);
+  const [isBuilderOpen, setIsBuilderOpen] = React.useState(false);
 
-  const [savedAutomations, setSavedAutomations] = React.useState(readSavedAutomations);
-  const [runningId, setRunningId] = React.useState(null);
-  const [runningHaId, setRunningHaId] = React.useState(null);
+  const [busyKey, setBusyKey] = React.useState(null);
   const [deletingId, setDeletingId] = React.useState(null);
+  const [listError, setListError] = React.useState(null);
 
   const [searchQuery, setSearchQuery] = React.useState('');
   const [statusFilter, setStatusFilter] = React.useState('all');
@@ -79,6 +84,21 @@ export function AutomationsBuilder({
 
   const connected = haStatus === 'connected';
   const hasHaSnapshot = connected && Object.keys(haStates).length > 0;
+
+  // The builder's records are shared through Home Assistant; writing them
+  // takes an administrator, like writing the automations themselves.
+  const {
+    records: savedAutomations,
+    syncState,
+    updateRecords,
+    retry: retrySync,
+  } = useAutomationRecordsStore({
+    connected,
+    callApi: onCallApi ?? null,
+    canWrite: canManageAutomations,
+    userId: currentUserId,
+  });
+
   // Writing an automation needs three things at once: a live connection, a
   // transport that carries the automation config route, and an administrator
   // session. Each missing one gets its own message rather than a dead button.
@@ -108,6 +128,11 @@ export function AutomationsBuilder({
   const haAutomations = React.useMemo(
     () => createHaAutomations(haStates, locale),
     [haStates, locale],
+  );
+
+  const entries = React.useMemo(
+    () => joinAutomationEntries(savedAutomations, haAutomations),
+    [haAutomations, savedAutomations],
   );
 
   const eventOptions = React.useMemo(
@@ -141,49 +166,27 @@ export function AutomationsBuilder({
 
   const activeMenuData = activeMenu ? menuMap[activeMenu] : null;
 
-  const filteredHaAutomations = React.useMemo(
+  const filteredEntries = React.useMemo(
     () =>
       applySearchStatusAndSort({
-        records: haAutomations,
-        query: searchQuery,
-        statusFilter,
-        sortBy,
-        getSearchText: (entry) => `${entry.name} ${entry.entityId} ${entry.configId ?? ''}`,
-        getIsActive: (entry) => entry.state === 'on',
-        getRecentTs: (entry) => entry.lastTriggered ?? 0,
-        getLastTriggerTs: (entry) => entry.lastTriggered ?? 0,
-        getName: (entry) => entry.name,
-        locale,
-      }),
-    [haAutomations, locale, searchQuery, sortBy, statusFilter],
-  );
-
-  const filteredSavedAutomations = React.useMemo(
-    () =>
-      applySearchStatusAndSort({
-        records: savedAutomations,
+        records: entries.filter((entry) =>
+          sourceFilter === 'ha' ? !entry.record : sourceFilter === 'local' ? Boolean(entry.record) : true,
+        ),
         query: searchQuery,
         statusFilter,
         sortBy,
         getSearchText: (entry) =>
-          `${entry.name} ${entry.event?.label ?? ''} ${(Array.isArray(entry.conditions) ? entry.conditions : []).map((item) => item?.label ?? '').join(' ')} ${entry.condition?.label ?? ''} ${entry.action?.label ?? ''} ${entry.linkedHaEntityId ?? ''} ${entry.haConfigId ?? ''} ${entry.eventTime ?? ''} ${entry.manualEventType ?? ''}`,
-        // Active means Home Assistant reports the linked automation on. A
-        // record that is not linked yet has no status to filter by.
-        getIsActive: (entry) => entry.linkedHaState === 'on',
-        getRecentTs: (entry) => entry.updatedAt ?? 0,
-        getLastTriggerTs: (entry) => entry.linkedHaLastTriggered ?? 0,
-        getName: (entry) => entry.name ?? buildTitle(entry, t),
+          `${entry.name} ${entry.ha?.entityId ?? ''} ${entry.ha?.configId ?? ''} ${entry.record ? buildTitle(entry.record, t) : ''} ${entry.record?.eventTime ?? ''} ${entry.record?.manualEventType ?? ''}`,
+        // Active means Home Assistant reports the automation on. A record that
+        // is not linked yet has no status to filter by.
+        getIsActive: (entry) => entry.ha?.state === 'on',
+        getRecentTs: (entry) => Math.max(entry.record?.updatedAt ?? 0, entry.ha?.lastTriggered ?? 0),
+        getLastTriggerTs: (entry) => entry.ha?.lastTriggered ?? 0,
+        getName: (entry) => entry.name,
         locale,
       }),
-    [locale, savedAutomations, searchQuery, sortBy, statusFilter, t],
+    [entries, locale, searchQuery, sortBy, sourceFilter, statusFilter, t],
   );
-
-  React.useEffect(() => {
-    if (typeof window === 'undefined') {
-      return;
-    }
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(savedAutomations));
-  }, [savedAutomations]);
 
   React.useEffect(() => {
     if (!activeMenu || typeof window === 'undefined') {
@@ -199,73 +202,30 @@ export function AutomationsBuilder({
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [activeMenu]);
 
+  // A record whose automation Home Assistant no longer has (deleted in Home
+  // Assistant itself) leaves the list after a grace period. Only a writer
+  // prunes, and only against a snapshot that has automations at all, so a
+  // Home Assistant still starting up cannot empty the shared list.
+  const missingSinceRef = React.useRef(new Map());
   React.useEffect(() => {
-    const byEntityId = new Map(haAutomations.map((entry) => [entry.entityId, entry]));
-    const byConfigId = new Map(
-      haAutomations
-        .filter((entry) => typeof entry.configId === 'string' && entry.configId)
-        .map((entry) => [entry.configId, entry]),
-    );
+    if (!hasHaSnapshot || !canManageAutomations || haAutomations.length === 0) {
+      missingSinceRef.current = new Map();
+      return;
+    }
     const now = Date.now();
-
-    setSavedAutomations((current) => {
-      let changed = false;
-      const next = current
-        .map((record) => {
-        const linkedByConfig =
-          record.haConfigId && byConfigId.has(record.haConfigId)
-            ? byConfigId.get(record.haConfigId) ?? null
-            : null;
-        const linkedByEntity =
-          record.linkedHaEntityId && byEntityId.has(record.linkedHaEntityId)
-            ? byEntityId.get(record.linkedHaEntityId) ?? null
-            : null;
-        const linked = linkedByConfig ?? linkedByEntity;
-        let nextLinkedId = record.linkedHaEntityId;
-        let nextLinkedState = record.linkedHaState;
-        let nextLinkedLastTriggered = record.linkedHaLastTriggered;
-        let nextMissingInHaSince = record.missingInHaSince ?? null;
-
-        if (linked) {
-          nextLinkedId = linked.entityId;
-          nextLinkedState = linked.state;
-          nextLinkedLastTriggered = linked.lastTriggered;
-          nextMissingInHaSince = null;
-        } else if (hasHaSnapshot && record.haConfigId) {
-          const missingSince = record.missingInHaSince ?? now;
-          if (now - missingSince >= HA_MISSING_GRACE_MS) {
-            changed = true;
-            return null;
-          }
-          nextLinkedId = null;
-          nextLinkedState = null;
-          nextLinkedLastTriggered = null;
-          nextMissingInHaSince = missingSince;
-        }
-
-        const hasChanges =
-          record.linkedHaEntityId !== nextLinkedId ||
-          record.linkedHaState !== nextLinkedState ||
-          record.linkedHaLastTriggered !== nextLinkedLastTriggered ||
-          (record.missingInHaSince ?? null) !== nextMissingInHaSince;
-
-        if (!hasChanges) {
-          return record;
-        }
-
-        changed = true;
-        return {
-          ...record,
-          linkedHaEntityId: nextLinkedId,
-          linkedHaState: nextLinkedState,
-          linkedHaLastTriggered: nextLinkedLastTriggered,
-          missingInHaSince: nextMissingInHaSince,
-        };
-      })
-        .filter((record) => record !== null);
-      return changed ? next : current;
+    const next = new Map();
+    const expired = new Set();
+    entries.forEach((entry) => {
+      if (entry.ha || !entry.record?.haConfigId) return;
+      const since = missingSinceRef.current.get(entry.record.id) ?? now;
+      if (now - since >= HA_MISSING_GRACE_MS) expired.add(entry.record.id);
+      else next.set(entry.record.id, since);
     });
-  }, [haAutomations, hasHaSnapshot]);
+    missingSinceRef.current = next;
+    if (expired.size > 0) {
+      updateRecords((current) => current.filter((record) => !expired.has(record.id)));
+    }
+  }, [canManageAutomations, entries, haAutomations.length, hasHaSnapshot, updateRecords]);
 
   const resetBuilder = React.useCallback(() => {
     setEvent(null);
@@ -284,6 +244,12 @@ export function AutomationsBuilder({
     setActiveMenu(null);
   }, []);
 
+  const closeBuilder = React.useCallback(() => {
+    setActiveMenu(null);
+    setConditionMenuIndex(null);
+    setIsBuilderOpen(false);
+  }, []);
+
   React.useEffect(() => {
     if (!editingId) {
       return;
@@ -291,6 +257,7 @@ export function AutomationsBuilder({
     const stillExists = savedAutomations.some((record) => record.id === editingId);
     if (!stillExists) {
       resetBuilder();
+      setIsBuilderOpen(false);
     }
   }, [editingId, resetBuilder, savedAutomations]);
 
@@ -528,6 +495,8 @@ export function AutomationsBuilder({
           ? haAutomations.find((entry) => entry.entityId === currentRecord.linkedHaEntityId) ?? null
           : null);
 
+      // The definition only. Whether the automation is on and when it last
+      // ran is read from Home Assistant's live states, never stored.
       const nextRecord = {
         id: editingId ?? `aut-${now}-${Math.round(Math.random() * 10000)}`,
         name: title,
@@ -544,25 +513,20 @@ export function AutomationsBuilder({
         conditionPersistenceSeconds: effectiveConditionPersistence,
         actionDelaySeconds: normalizedActionDelay,
         manualEventType,
-        missingInHaSince: null,
         haConfigId,
-        // Only what Home Assistant has actually reported. Until the reloaded
-        // automation shows up in the state snapshot these stay empty and the
-        // card says it is waiting.
-        linkedHaEntityId: linked?.entityId ?? null,
-        linkedHaState: linked?.state ?? null,
-        linkedHaLastTriggered: linked?.lastTriggered ?? null,
+        linkedHaEntityId: linked?.entityId ?? currentRecord?.linkedHaEntityId ?? null,
       };
 
       if (editingId) {
-        setSavedAutomations((current) =>
+        updateRecords((current) =>
           current.map((record) => (record.id === editingId ? nextRecord : record)),
         );
       } else {
-        setSavedAutomations((current) => [nextRecord, ...current]);
+        updateRecords((current) => [nextRecord, ...current]);
       }
 
       resetBuilder();
+      setIsBuilderOpen(false);
     } catch (error) {
       setBuilderError(toErrorMessage(error, t('automations.error.saveFallback')));
     } finally {
@@ -587,8 +551,18 @@ export function AutomationsBuilder({
     savedAutomations,
     showCondition,
     t,
+    updateRecords,
     writeBlockedReason,
   ]);
+
+  const openNewAutomation = React.useCallback(() => {
+    // An unsaved new draft is kept for when the sheet opens again; an edit of
+    // an existing automation is not a new one.
+    if (editingId) {
+      resetBuilder();
+    }
+    setIsBuilderOpen(true);
+  }, [editingId, resetBuilder]);
 
   const editAutomation = React.useCallback((record) => {
     setEditingId(record.id);
@@ -615,10 +589,13 @@ export function AutomationsBuilder({
     setConditionMenuIndex(null);
     setAction(record.action ?? null);
     setBuilderError(null);
-    if (typeof window !== 'undefined') {
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    }
+    setIsBuilderOpen(true);
   }, []);
+
+  const cancelEdit = React.useCallback(() => {
+    resetBuilder();
+    setIsBuilderOpen(false);
+  }, [resetBuilder]);
 
   const deleteAutomation = React.useCallback(
     async (automationId) => {
@@ -627,28 +604,27 @@ export function AutomationsBuilder({
         return;
       }
       if (target.haConfigId && !canWriteAutomations) {
-        setBuilderError(writeBlockedReason ?? t('automations.error.writeChannelUnavailable'));
+        setListError(writeBlockedReason ?? t('automations.error.writeChannelUnavailable'));
         return;
       }
 
-      setBuilderError(null);
+      setListError(null);
       setDeletingId(automationId);
 
       try {
         if (target.haConfigId) {
           // The config view removes the entity from the registry in its own
-          // post-write hook, so the local row goes only after HA confirmed.
+          // post-write hook, so the record goes only after HA confirmed.
           await deleteAutomationConfigOnHa(target.haConfigId);
         }
 
-        setSavedAutomations((current) =>
-          current.filter((record) => record.id !== automationId),
-        );
+        updateRecords((current) => current.filter((record) => record.id !== automationId));
         if (editingId === automationId) {
           resetBuilder();
+          setIsBuilderOpen(false);
         }
       } catch (error) {
-        setBuilderError(toErrorMessage(error, t('automations.error.deleteFallback')));
+        setListError(toErrorMessage(error, t('automations.error.deleteFallback')));
       } finally {
         setDeletingId(null);
       }
@@ -660,113 +636,93 @@ export function AutomationsBuilder({
       resetBuilder,
       savedAutomations,
       t,
+      updateRecords,
       writeBlockedReason,
     ],
   );
 
   // Nothing is written locally here on purpose. The service call either lands
-  // and the next state snapshot moves the card, or it does not and the card
-  // never claimed otherwise.
-  const toggleSavedAutomation = React.useCallback(
-    async (record) => {
-      if (!connected || !onCallService || !record.linkedHaEntityId) {
+  // and the next state snapshot moves the switch, or it does not and the
+  // switch never claimed otherwise.
+  const toggleAutomation = React.useCallback(
+    async (entry) => {
+      if (!connected || !onCallService || !entry.ha) {
         return;
       }
-      setRunningId(record.id);
+      setBusyKey(entry.key);
+      setListError(null);
       try {
         const ok = await onCallService(
           'automation',
-          record.linkedHaState === 'on' ? 'turn_off' : 'turn_on',
-          { entity_id: record.linkedHaEntityId },
+          entry.ha.state === 'on' ? 'turn_off' : 'turn_on',
+          { entity_id: entry.ha.entityId },
         );
         if (!ok) {
-          setBuilderError(t('automations.error.toggleFailed'));
+          setListError(t('automations.error.toggleFailed'));
         }
+      } catch (error) {
+        setListError(toErrorMessage(error, t('automations.error.toggleFailed')));
       } finally {
-        setRunningId(null);
+        setBusyKey(null);
       }
     },
     [connected, onCallService, t],
   );
 
-  // Every saved automation is run the same way, manual event trigger included:
+  // Every automation is run the same way, manual event trigger included:
   // automation.trigger executes the automation itself and honours its
   // conditions. The last run time then comes from the entity, measured, rather
   // than from the moment this button was pressed.
-  const runSavedAutomation = React.useCallback(
-    async (record) => {
+  const runAutomation = React.useCallback(
+    async (entry) => {
       if (!connected || !onCallService) {
         return;
       }
-
-      const resolvedEntityId =
-        record.linkedHaEntityId ??
-        (record.haConfigId
-          ? haAutomations.find((entry) => entry.configId === record.haConfigId)?.entityId ?? null
-          : null);
-
-      if (!resolvedEntityId) {
-        setBuilderError(t('automations.error.entityNotReady'));
+      if (!entry.ha) {
+        setListError(t('automations.error.entityNotReady'));
         return;
       }
 
-      setRunningId(record.id);
+      setBusyKey(entry.key);
+      setListError(null);
       try {
         const ok = await onCallService('automation', 'trigger', {
-          entity_id: resolvedEntityId,
+          entity_id: entry.ha.entityId,
           skip_condition: false,
         });
         if (!ok) {
-          setBuilderError(t('automations.error.runFallback'));
+          setListError(t('automations.error.runFallback'));
         }
       } catch (error) {
-        setBuilderError(toErrorMessage(error, t('automations.error.runFallback')));
+        setListError(toErrorMessage(error, t('automations.error.runFallback')));
       } finally {
-        setRunningId(null);
+        setBusyKey(null);
       }
     },
-    [connected, haAutomations, onCallService, t],
+    [connected, onCallService, t],
   );
 
-  const triggerHaAutomation = React.useCallback(
-    async (entityId) => {
-      if (!connected || !onCallService) {
-        return;
-      }
-      setRunningHaId(`trigger-${entityId}`);
-      await onCallService('automation', 'trigger', {
-        entity_id: entityId,
-        skip_condition: false,
-      });
-      setRunningHaId(null);
-    },
-    [connected, onCallService],
-  );
+  const pluralRules = React.useMemo(() => new Intl.PluralRules(locale), [locale]);
+  const countLabel = React.useMemo(() => {
+    const count = entries.length;
+    const form = pluralRules.select(count);
+    if (form === 'one') return t('automations.count.one', { count });
+    return form === 'few' ? t('automations.count.few', { count }) : t('automations.count.other', { count });
+  }, [entries.length, pluralRules, t]);
+  const activeCount = entries.filter((entry) => entry.ha?.state === 'on').length;
 
-  const toggleHaAutomation = React.useCallback(
-    async (entityId, currentState) => {
-      if (!connected || !onCallService) {
-        return;
-      }
-      const serviceName = currentState === 'on' ? 'turn_off' : 'turn_on';
-      setRunningHaId(`toggle-${entityId}`);
-      await onCallService('automation', serviceName, { entity_id: entityId });
-      setRunningHaId(null);
-    },
-    [connected, onCallService],
-  );
+  // Members read the shared list; saying so beats buttons that silently fail.
+  let syncNotice = null;
+  if (connected && !canManageAutomations) {
+    syncNotice = { tone: 'info', text: t('automations.sync.readOnly') };
+  } else if (syncState === 'pending') {
+    syncNotice = { tone: 'warning', text: t('automations.sync.pending'), retry: connected };
+  } else if (syncState === 'unsupported') {
+    syncNotice = { tone: 'warning', text: t('automations.sync.unsupported') };
+  } else if (!connected) {
+    syncNotice = { tone: 'info', text: t('automations.sync.offline') };
+  }
 
-  const showHaPanel = sourceFilter === 'all' || sourceFilter === 'ha';
-  const showLocalPanel = sourceFilter === 'all' || sourceFilter === 'local';
-  const savedCount = savedAutomations.length;
-  const savedActiveCount = savedAutomations.filter(
-    (entry) => entry.linkedHaState === 'on',
-  ).length;
-  const scheduledCount = savedAutomations.filter(
-    (entry) => entry.event?.triggerType === 'time',
-  ).length;
-  const haCount = haAutomations.length;
-  const haActiveCount = haAutomations.filter((entry) => entry.state === 'on').length;
   const narrativePreview = React.useMemo(() => {
     const eventText = event
       ? event.triggerType === 'time' && isValidTimeValue(eventTime)
@@ -828,171 +784,119 @@ export function AutomationsBuilder({
   ]);
 
   return (
-    <div className="dashboard-page-scroll">
-      <div className="dashboard-page-content dashboard-page-content-wide gap-6">
-        <header className="flex flex-wrap items-start justify-between gap-4">
-          <div>
-            <h1 className="dashboard-page-title">
-              {t('automations.title')}
-            </h1>
-            <p className="dashboard-page-subtitle">
-              {t('automations.subtitle')}
-            </p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              resetBuilder();
-              if (typeof window !== 'undefined') {
-                window.scrollTo({ top: 0, behavior: 'smooth' });
-              }
-            }}
-            className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-5 py-2 text-sm text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
-          >
-            {t('automations.newAutomation')}
-          </button>
-        </header>
-
-        <div className="grid grid-cols-1 items-start gap-6 xl:grid-cols-[minmax(0,1.24fr)_minmax(420px,0.76fr)]">
-          <div className="space-y-6">
-            <section className="rounded-xl border border-emerald-300/20 bg-emerald-400/[0.04] p-2 backdrop-blur-sm">
-              <BuilderPanel
-                automationName={automationName}
-                onAutomationNameChange={(value) => {
-                  setAutomationName(value);
-                  setBuilderError(null);
-                }}
-                event={event}
-                eventTime={eventTime}
-                onEventTimeChange={(value) => {
-                  setEventTime(value);
-                  setBuilderError(null);
-                }}
-                conditions={conditions}
-                conditionLogic={conditionLogic}
-                onConditionLogicChange={(value) => setConditionLogic(value === 'or' ? 'or' : 'and')}
-                onOpenConditionMenuAt={openConditionMenuAt}
-                onAddCondition={addCondition}
-                onRemoveCondition={removeConditionAt}
-                onClearConditions={clearConditions}
-                action={action}
-                showCondition={showCondition}
-                onOpenEventMenu={() => setActiveMenu('event')}
-                onOpenActionMenu={() => setActiveMenu('action')}
-                onShowCondition={addCondition}
-                eventPersistenceSeconds={eventPersistenceSeconds}
-                onEventPersistenceSecondsChange={(value) => {
-                  setEventPersistenceSeconds(value);
-                  setBuilderError(null);
-                }}
-                conditionPersistenceSeconds={conditionPersistenceSeconds}
-                onConditionPersistenceSecondsChange={(value) => {
-                  setConditionPersistenceSeconds(value);
-                  setBuilderError(null);
-                }}
-                actionDelaySeconds={actionDelaySeconds}
-                onActionDelaySecondsChange={(value) => {
-                  setActionDelaySeconds(value);
-                  setBuilderError(null);
-                }}
-                canSave={canSave}
-                onSave={saveAutomation}
-                onReset={resetBuilder}
-                editingId={editingId}
-                onCancelEdit={resetBuilder}
-                connected={connected}
-                isSaving={isSaving}
-                saveError={builderError}
-                writeBlockedReason={writeBlockedReason}
-                narrativePreview={narrativePreview}
-              />
-            </section>
-          </div>
-
-          <aside className="space-y-4 xl:sticky xl:top-4">
-            <section className="grid grid-cols-1 gap-3 sm:grid-cols-3 xl:grid-cols-1 2xl:grid-cols-3">
-              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
-                <div className="flex items-center justify-between">
-                  <Activity size={16} className="text-[color:var(--ui-success)]" />
-                  <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                    {t('automations.stats.local')}
-                  </span>
-                </div>
-                <p className="mt-2 text-2xl font-semibold text-[color:var(--ui-text-primary)]">{savedActiveCount}/{savedCount}</p>
-                <p className="mt-1 text-xs text-[color:var(--ui-text-tertiary)]">{t('automations.stats.activeNow')}</p>
-              </div>
-              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
-                <div className="flex items-center justify-between">
-                  <Sparkles size={16} className="text-[color:var(--ui-info)]" />
-                  <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                    Home Assistant
-                  </span>
-                </div>
-                <p className="mt-2 text-2xl font-semibold text-[color:var(--ui-text-primary)]">{haActiveCount}/{haCount}</p>
-                <p className="mt-1 text-xs text-[color:var(--ui-text-tertiary)]">{t('automations.stats.haActive')}</p>
-              </div>
-              <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
-                <div className="flex items-center justify-between">
-                  <Clock3 size={16} className="text-[color:var(--ui-warning)]" />
-                  <span className="text-[10px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                    {t('automations.stats.scheduled')}
-                  </span>
-                </div>
-                <p className="mt-2 text-2xl font-semibold text-[color:var(--ui-text-primary)]">{scheduledCount}</p>
-                <p className="mt-1 text-xs text-[color:var(--ui-text-tertiary)]">{t('automations.stats.timeTrigger')}</p>
-              </div>
-            </section>
-
-            <section className="space-y-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 backdrop-blur-2xl">
-              <div className="px-2">
-                <h2 className="text-sm font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                  {t('automations.archive.title')}
-                </h2>
-                <p className="mt-1 text-sm text-[color:var(--ui-text-tertiary)]">
-                  {t('automations.archive.subtitle')}
-                </p>
-              </div>
-
-              <SearchControls
-                searchQuery={searchQuery}
-                onSearchQueryChange={setSearchQuery}
-                statusFilter={statusFilter}
-                onStatusFilterChange={setStatusFilter}
-                sortBy={sortBy}
-                onSortByChange={setSortBy}
-                sourceFilter={sourceFilter}
-                onSourceFilterChange={setSourceFilter}
-              />
-
-              <div className="grid max-h-[68vh] grid-cols-1 gap-4 overflow-y-auto pr-1">
-                {showLocalPanel ? (
-                  <SavedAutomationsPanel
-                    records={filteredSavedAutomations}
-                    connected={connected}
-                    canWrite={canWriteAutomations}
-                    runningId={runningId}
-                    deletingId={deletingId}
-                    onToggle={toggleSavedAutomation}
-                    onEdit={editAutomation}
-                    onDelete={deleteAutomation}
-                    onRun={runSavedAutomation}
-                  />
-                ) : null}
-
-                {showHaPanel ? (
-                  <HaAutomationsPanel
-                    records={filteredHaAutomations}
-                    connected={connected}
-                    runningHaId={runningHaId}
-                    onTrigger={triggerHaAutomation}
-                    onToggle={toggleHaAutomation}
-                  />
-                ) : null}
-              </div>
-            </section>
-          </aside>
+    <div className="cx-page cx-automations">
+      <header className="cx-page__header">
+        <div className="cx-page__titles">
+          <h1 className="cx-page__title">{t('automations.title')}</h1>
+          <span className="cx-page__subtitle">
+            {countLabel}
+            {entries.length > 0 ? ` · ${t('automations.summary.activeRatio', { active: activeCount, total: entries.length })}` : ''}
+          </span>
         </div>
-      </div>
+        <button type="button" className="cx-header-button" onClick={openNewAutomation}>
+          <Plus size={18} strokeWidth={2} aria-hidden="true" />
+          {t('automations.newAutomation')}
+        </button>
+      </header>
+
+      {syncNotice ? (
+        <div className="cx-automations-notice" data-tone={syncNotice.tone} role="status">
+          <p>{syncNotice.text}</p>
+          {syncNotice.retry ? (
+            <button type="button" className="cx-automations-action" onClick={() => void retrySync()}>
+              {t('automations.sync.retry')}
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <SearchControls
+        searchQuery={searchQuery}
+        onSearchQueryChange={setSearchQuery}
+        statusFilter={statusFilter}
+        onStatusFilterChange={setStatusFilter}
+        sortBy={sortBy}
+        onSortByChange={setSortBy}
+        sourceFilter={sourceFilter}
+        onSourceFilterChange={setSourceFilter}
+      />
+
+      {listError ? (
+        <p className="cx-automations-notice" data-tone="danger" role="alert">{listError}</p>
+      ) : null}
+
+      <AutomationList
+        entries={filteredEntries}
+        totalCount={entries.length}
+        connected={connected}
+        canWrite={canWriteAutomations}
+        busyKey={busyKey}
+        deletingId={deletingId}
+        onToggle={toggleAutomation}
+        onRun={runAutomation}
+        onEdit={editAutomation}
+        onDelete={deleteAutomation}
+      />
+
+      <DetailSheet
+        open={isBuilderOpen}
+        onClose={closeBuilder}
+        title={editingId ? t('automations.builder.editTitle') : t('automations.newAutomation')}
+        icon={Sparkles}
+        tone="cool"
+        closeLabel={t('automations.builder.close')}
+      >
+        <BuilderPanel
+          automationName={automationName}
+          onAutomationNameChange={(value) => {
+            setAutomationName(value);
+            setBuilderError(null);
+          }}
+          event={event}
+          eventTime={eventTime}
+          onEventTimeChange={(value) => {
+            setEventTime(value);
+            setBuilderError(null);
+          }}
+          conditions={conditions}
+          conditionLogic={conditionLogic}
+          onConditionLogicChange={(value) => setConditionLogic(value === 'or' ? 'or' : 'and')}
+          onOpenConditionMenuAt={openConditionMenuAt}
+          onAddCondition={addCondition}
+          onRemoveCondition={removeConditionAt}
+          onClearConditions={clearConditions}
+          action={action}
+          showCondition={showCondition}
+          onOpenEventMenu={() => setActiveMenu('event')}
+          onOpenActionMenu={() => setActiveMenu('action')}
+          onShowCondition={addCondition}
+          eventPersistenceSeconds={eventPersistenceSeconds}
+          onEventPersistenceSecondsChange={(value) => {
+            setEventPersistenceSeconds(value);
+            setBuilderError(null);
+          }}
+          conditionPersistenceSeconds={conditionPersistenceSeconds}
+          onConditionPersistenceSecondsChange={(value) => {
+            setConditionPersistenceSeconds(value);
+            setBuilderError(null);
+          }}
+          actionDelaySeconds={actionDelaySeconds}
+          onActionDelaySecondsChange={(value) => {
+            setActionDelaySeconds(value);
+            setBuilderError(null);
+          }}
+          canSave={canSave}
+          onSave={saveAutomation}
+          onReset={resetBuilder}
+          editingId={editingId}
+          onCancelEdit={cancelEdit}
+          connected={connected}
+          isSaving={isSaving}
+          saveError={builderError}
+          writeBlockedReason={writeBlockedReason}
+          narrativePreview={narrativePreview}
+        />
+      </DetailSheet>
 
       <SelectionModal
         isOpen={Boolean(activeMenuData)}

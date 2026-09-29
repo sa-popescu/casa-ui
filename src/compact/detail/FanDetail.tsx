@@ -8,8 +8,8 @@ import {
   OptionGrid,
   PowerButton,
   RangeField,
-  humanizeOption,
   numberAttribute,
+  optionLabel,
   stringAttribute,
   stringList,
 } from './DetailParts';
@@ -77,7 +77,7 @@ export function FanDetail({ entity, commands }: { entity: MockEntityState; comma
         <DetailSection title={t('compact.detail.mode')}>
           <ChoiceRow
             label={t('compact.detail.mode')}
-            options={presets.map((preset) => ({ value: preset, label: humanizeOption(preset) }))}
+            options={presets.map((preset) => ({ value: preset, label: optionLabel(preset, t) }))}
             value={stringAttribute(attributes, 'preset_mode')}
             onChange={commands.onPreset}
           />

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from 'react';
 import { loadShaka, type ShakaPlayer } from './shakaLoader';
 import { resolveTvStream, TvRequestError } from './tvApi';
-import { authorizeTvRequestUrl, type TvConfig } from './tvModel';
+import type { TvRelay } from './tvRelay';
 import {
   buildDrmConfiguration,
   buildShakaConfiguration,
@@ -21,8 +21,10 @@ import {
 
 export type TvPlaybackStatus = 'loading' | 'recovering' | 'playing' | 'needs-tap' | 'error';
 export type TvPlaybackFailure =
+  | 'offline'
+  | 'not_installed'
+  | 'stopped'
   | 'unreachable'
-  | 'unauthorized'
   | 'channel'
   | 'drm'
   | 'drm-unsupported'
@@ -39,20 +41,20 @@ function failureForProblem(problem: TvPlaybackProblem): TvPlaybackFailure {
 
 type Options = {
   videoRef: RefObject<HTMLVideoElement | null>;
-  config: TvConfig;
+  relay: TvRelay;
   slug: string;
   // Called once playback of a channel has started, e.g. to stop the radio.
   onStarted?: () => void;
 };
 
-export function useTvPlayback({ videoRef, config, slug, onStarted }: Options) {
+export function useTvPlayback({ videoRef, relay, slug, onStarted }: Options) {
   const [state, setState] = useState<TvPlaybackState>({ status: 'loading', failure: null });
   const playerRef = useRef<Promise<ShakaPlayer | null> | null>(null);
   const loadIdRef = useRef(0);
   const recoveryRef = useRef(INITIAL_TV_RECOVERY);
   const retryTimerRef = useRef<number | null>(null);
-  const latestRef = useRef({ config, slug, onStarted });
-  latestRef.current = { config, slug, onStarted };
+  const latestRef = useRef({ relay, slug, onStarted });
+  latestRef.current = { relay, slug, onStarted };
 
   const clearRetry = () => {
     if (retryTimerRef.current !== null) {
@@ -92,7 +94,8 @@ export function useTvPlayback({ videoRef, config, slug, onStarted }: Options) {
     let recoverable: boolean;
     if (error instanceof TvRequestError) {
       failure = error.failure === 'error' ? 'channel' : error.failure;
-      recoverable = error.failure !== 'unauthorized';
+      // A missing or stopped add-on needs someone to act in Home Assistant.
+      recoverable = error.failure !== 'not_installed' && error.failure !== 'stopped';
     } else {
       const problem = classifyTvPlaybackError(error);
       if (problem === 'interrupted') return;
@@ -122,11 +125,11 @@ export function useTvPlayback({ videoRef, config, slug, onStarted }: Options) {
       setState({ status: recovering ? 'recovering' : 'loading', failure: null });
       const player = await playerRef.current;
       if (!player || loadId !== loadIdRef.current) return;
-      const { config: current, slug: currentSlug } = latestRef.current;
+      const { relay: currentRelay, slug: currentSlug } = latestRef.current;
       try {
         await player.unload();
         if (loadId !== loadIdRef.current) return;
-        const stream = await resolveTvStream(current, currentSlug);
+        const stream = await resolveTvStream(currentRelay, currentSlug);
         if (loadId !== loadIdRef.current) return;
         player.configure(buildDrmConfiguration(stream.licenseUrl));
         await player.load(stream.manifestUrl, null, DASH_MIME_TYPE);
@@ -168,12 +171,9 @@ export function useTvPlayback({ videoRef, config, slug, onStarted }: Options) {
         void created.destroy();
         return null;
       }
+      // Manifests, segments and licences all go to the relay on this origin,
+      // which needs nothing added to them.
       created.configure(buildShakaConfiguration());
-      // Every manifest, segment and licence request to the service carries the token.
-      created.getNetworkingEngine()?.registerRequestFilter((_type, request) => {
-        const { config: current } = latestRef.current;
-        request.uris = request.uris.map((uri) => authorizeTvRequestUrl(uri, current.baseUrl, current.token));
-      });
       created.addEventListener('error', onError);
       player = created;
       return created;
@@ -200,11 +200,11 @@ export function useTvPlayback({ videoRef, config, slug, onStarted }: Options) {
     };
   }, [handleFailure, videoRef]);
 
-  // A new channel (or new service settings) starts over, with a fresh recovery count.
+  // A new channel starts over, with a fresh recovery count.
   useEffect(() => {
     recoveryRef.current = INITIAL_TV_RECOVERY;
     void load(false);
-  }, [config.baseUrl, config.token, load, slug]);
+  }, [relay, load, slug]);
 
   const retry = useCallback(() => {
     recoveryRef.current = INITIAL_TV_RECOVERY;

@@ -7,6 +7,8 @@ the device that shows Casa UI needs the station's own stream in an <audio>
 element, which is what this module adds:
 
 * ``casaui/radio/stations`` (websocket) lists the library radios.
+* ``casaui/radio/favorite`` (websocket) adds a library radio to Music
+  Assistant's favourites or takes it out.
 * ``/api/casaui/radio/stream?uri=library://radio/<id>`` relays a station's
   stream through Home Assistant. Most Romanian stations only stream over plain
   http, which a browser refuses to play inside the https dashboard, and the
@@ -65,6 +67,8 @@ _LOGGER = logging.getLogger(__name__)
 MUSIC_ASSISTANT_DOMAIN = "music_assistant"
 STREAM_URL_PATH = "/api/casaui/radio/stream"
 LIBRARY_RADIO_URI = re.compile(r"library://radio/\d{1,9}")
+# Music Assistant's MediaType.RADIO; it travels as this string either way.
+RADIO_MEDIA_TYPE = "radio"
 RADIO_BROWSER_STATION_URL = "https://all.api.radio-browser.info/json/stations/byuuid/{uuid}"
 RADIO_BROWSER_BY_NAME_URL = "https://all.api.radio-browser.info/json/stations/byname/{name}"
 # Other Radio Browser entries of the same station tried after the first.
@@ -165,6 +169,24 @@ async def async_list_stations(hass: HomeAssistant) -> list[dict[str, Any]]:
             }
         )
     return stations
+
+
+async def async_set_favorite(hass: HomeAssistant, uri: str, favorite: bool) -> None:
+    """Add a library radio to Music Assistant's favourites, or take it out.
+
+    Through the same Music Assistant client the station list is read with, so
+    the favourite lands on the same Music Assistant user the list reports.
+    """
+    if not LIBRARY_RADIO_URI.fullmatch(uri):
+        raise RadioUnavailableError("Unknown station.")
+    mass = _music_assistant_client(hass)
+    try:
+        if favorite:
+            await mass.music.add_item_to_favorites(uri)
+        else:
+            await mass.music.remove_item_from_favorites(RADIO_MEDIA_TYPE, uri.rsplit("/", 1)[1])
+    except Exception as error:  # noqa: BLE001 - any failure is reported, not raised
+        raise RadioUnavailableError(f"Music Assistant did not update the favourite: {error}") from error
 
 
 class RadioStreamResolver:
@@ -594,6 +616,32 @@ async def _ws_radio_stations(
     )
 
 
+def _library_radio_uri(value: Any) -> str:
+    """A voluptuous validator: one Music Assistant library radio, nothing else."""
+    if not isinstance(value, str) or not LIBRARY_RADIO_URI.fullmatch(value):
+        raise vol.Invalid("expected library://radio/<id>")
+    return value
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "casaui/radio/favorite",
+        vol.Required("uri"): _library_radio_uri,
+        vol.Required("favorite"): bool,
+    }
+)
+@websocket_api.async_response
+async def _ws_radio_favorite(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    try:
+        await async_set_favorite(hass, msg["uri"], msg["favorite"])
+    except RadioUnavailableError as error:
+        connection.send_error(msg["id"], "radio_unavailable", str(error))
+        return
+    connection.send_result(msg["id"], {"uri": msg["uri"], "favorite": msg["favorite"]})
+
+
 async def _async_radio_browser_ids(hass: HomeAssistant, uri: str) -> list[str]:
     """The Radio Browser entries Music Assistant maps a library radio to."""
     item = await _music_assistant_client(hass).music.get_item_by_uri(uri)
@@ -613,3 +661,4 @@ def async_register_radio(hass: HomeAssistant) -> None:
     )
     hass.http.register_view(RadioStreamView(RadioStreamResolver(hass), session))
     websocket_api.async_register_command(hass, _ws_radio_stations)
+    websocket_api.async_register_command(hass, _ws_radio_favorite)

@@ -1,10 +1,19 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadTvChannels, loadTvGuide, resolveTvStream, TV_CHANNELS_TIMEOUT_MS, TvRequestError } from './tvApi';
-import type { TvConfig } from './tvModel';
+import type { TvRelay, TvRelayState } from './tvRelay';
 
-// A made-up token: the real one never appears in the code base.
-const TOKEN = 'fake-Token_42';
-const CONFIG: TvConfig = { baseUrl: 'https://tv.example.test', token: TOKEN, favourites: [] };
+// Made-up session ids: 43 URL-safe characters, as the relay hands out.
+const SESSION_A = `${'aaaaa'.repeat(8)}AAA`;
+const SESSION_B = `${'bbbbb'.repeat(8)}BBB`;
+const PREFIX_A = `/api/casaui/tv/${SESSION_A}`;
+const PREFIX_B = `/api/casaui/tv/${SESSION_B}`;
+const available = (prefix: string): TvRelayState => ({ status: 'available', session: { prefix, expiresAt: Date.now() + 3_600_000 } });
+
+// A relay that answers the given states in turn, repeating the last one.
+function fakeRelay(...states: TvRelayState[]) {
+  const session = vi.fn(async (_options?: { fresh?: boolean }) => (states.length > 1 ? states.shift() : states[0]) as TvRelayState);
+  return { relay: { session } satisfies TvRelay, session };
+}
 
 const jsonResponse = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -24,84 +33,137 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  // Nothing this module prints may carry the token.
-  expect(JSON.stringify(consoleCalls.map((args) => args.map(String)))).not.toContain(TOKEN);
+  // Nothing this module prints may carry a session id.
+  const printed = JSON.stringify(consoleCalls.map((args) => args.map(String)));
+  expect(printed).not.toContain(SESSION_A);
+  expect(printed).not.toContain(SESSION_B);
   vi.useRealTimers();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
 
 describe('channel list', () => {
-  it('asks the service with the token and reads the channels', async () => {
+  it('asks the relay under the session prefix and reads the channels', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A));
     fetchMock.mockResolvedValue(jsonResponse([{ slug: 'digi24', name: 'Digi 24', img: '' }]));
-    await expect(loadTvChannels(CONFIG)).resolves.toEqual({
+    await expect(loadTvChannels(relay)).resolves.toEqual({
       status: 'ready',
       channels: [{ slug: 'digi24', name: 'Digi 24', logo: null }],
     });
     const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
-    expect(new URL(url).searchParams.get('token')).toBe(TOKEN);
+    expect(url).toBe(`${PREFIX_A}/channels`);
     expect(init.credentials).toBe('omit');
+    expect(init.cache).toBe('no-store');
   });
 
-  it('says "not at home" when nobody answers', async () => {
+  it('asks for a new session once when the relay no longer knows this one', async () => {
+    const { relay, session } = fakeRelay(available(PREFIX_A), available(PREFIX_B));
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({ message: 'Unknown or expired TV session.' }, 403))
+      .mockResolvedValueOnce(jsonResponse([{ slug: 'tvr1', name: 'TVR 1', img: '' }]));
+    await expect(loadTvChannels(relay)).resolves.toMatchObject({ status: 'ready' });
+    expect(session.mock.calls.map(([options]) => options?.fresh ?? false)).toEqual([false, true]);
+    expect(fetchMock.mock.calls.map(([url]) => url)).toEqual([`${PREFIX_A}/channels`, `${PREFIX_B}/channels`]);
+  });
+
+  it('gives up after a second refusal', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A), available(PREFIX_B));
+    fetchMock.mockImplementation(async () => jsonResponse({ message: 'no' }, 403));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'error' });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('says why there is no TV without asking the relay', async () => {
+    for (const status of ['not_installed', 'stopped', 'unreachable', 'offline', 'error'] as const) {
+      const { relay } = fakeRelay({ status });
+      await expect(loadTvChannels(relay)).resolves.toEqual({ status });
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('reads the reason from the relay own errors', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x', reason: 'stopped' }, 503));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'stopped' });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x', reason: 'not_installed' }, 503));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'not_installed' });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x', reason: 'unreachable' }, 502));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'unreachable' });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x' }, 504));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'unreachable' });
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'The TV add-on refused the relay.' }, 502));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'error' });
+    fetchMock.mockResolvedValueOnce(new Response('', { status: 500 }));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'error' });
+    fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 200 }));
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'error' });
+  });
+
+  it('treats Home Assistant not answering as offline', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A));
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(loadTvChannels(CONFIG)).resolves.toEqual({ status: 'unreachable' });
+    await expect(loadTvChannels(relay)).resolves.toEqual({ status: 'offline' });
   });
 
-  it('gives up after a short timeout, as away from home', async () => {
+  it('treats a relay that takes too long as the add-on not answering', async () => {
     vi.useFakeTimers();
+    const { relay } = fakeRelay(available(PREFIX_A));
     fetchMock.mockImplementation(
       (_url: string, init: RequestInit) =>
         new Promise((_resolve, reject) => {
           init.signal?.addEventListener('abort', () => reject(new DOMException('Aborted', 'AbortError')));
         }),
     );
-    const result = loadTvChannels(CONFIG);
+    const result = loadTvChannels(relay);
     await vi.advanceTimersByTimeAsync(TV_CHANNELS_TIMEOUT_MS);
     await expect(result).resolves.toEqual({ status: 'unreachable' });
-  });
-
-  it('tells a refused token from a failing service', async () => {
-    fetchMock.mockResolvedValueOnce(new Response('Access denied', { status: 403 }));
-    await expect(loadTvChannels(CONFIG)).resolves.toEqual({ status: 'unauthorized' });
-    fetchMock.mockResolvedValueOnce(new Response('', { status: 500 }));
-    await expect(loadTvChannels(CONFIG)).resolves.toEqual({ status: 'error' });
-    fetchMock.mockResolvedValueOnce(new Response('<html>', { status: 200 }));
-    await expect(loadTvChannels(CONFIG)).resolves.toEqual({ status: 'error' });
   });
 });
 
 describe('guide', () => {
   it('is best effort', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A));
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
-    await expect(loadTvGuide(CONFIG)).resolves.toBeNull();
+    await expect(loadTvGuide(relay)).resolves.toBeNull();
+    expect(fetchMock.mock.calls[0][0]).toBe(`${PREFIX_A}/now`);
   });
 });
 
 describe('stream', () => {
-  it('returns the manifest and licence without the token', async () => {
-    fetchMock.mockResolvedValue(
-      jsonResponse({ stream: 'http://tv.example.test/mpd/digi24', drm: 'http://tv.example.test/drm/digi24' }),
-    );
-    const stream = await resolveTvStream(CONFIG, 'digi24');
-    expect(stream).toEqual({
-      manifestUrl: 'https://tv.example.test/mpd/digi24',
-      licenseUrl: 'https://tv.example.test/drm/digi24',
+  it('returns absolute manifest and licence links on this origin', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A));
+    fetchMock.mockResolvedValue(jsonResponse({ stream: `${PREFIX_A}/mpd/digi24`, drm: `${PREFIX_A}/drm/digi24` }));
+    await expect(resolveTvStream(relay, 'digi24')).resolves.toEqual({
+      manifestUrl: `${window.location.origin}${PREFIX_A}/mpd/digi24`,
+      licenseUrl: `${window.location.origin}${PREFIX_A}/drm/digi24`,
     });
-    expect(JSON.stringify(stream)).not.toContain(TOKEN);
+    expect(fetchMock.mock.calls[0][0]).toBe(`${PREFIX_A}/stream/digi24`);
   });
 
-  it('fails with messages that name the address but not the token', async () => {
-    fetchMock.mockResolvedValueOnce(jsonResponse({ error: 'upstream' }, 500));
-    const failure = await resolveTvStream(CONFIG, 'digi24').catch((error: unknown) => error);
+  it('follows the new session when the old one was refused', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A), available(PREFIX_B));
+    fetchMock
+      .mockResolvedValueOnce(jsonResponse({}, 403))
+      .mockResolvedValueOnce(jsonResponse({ stream: `${PREFIX_B}/mpd/digi24`, drm: null }));
+    await expect(resolveTvStream(relay, 'digi24')).resolves.toEqual({
+      manifestUrl: `${window.location.origin}${PREFIX_B}/mpd/digi24`,
+      licenseUrl: null,
+    });
+  });
+
+  it('fails with messages that name the path but not the session', async () => {
+    const { relay } = fakeRelay(available(PREFIX_A));
+    fetchMock.mockResolvedValueOnce(jsonResponse({ message: 'x' }, 500));
+    const failure = await resolveTvStream(relay, 'digi24').catch((error: unknown) => error);
     expect(failure).toBeInstanceOf(TvRequestError);
     expect((failure as TvRequestError).failure).toBe('error');
     expect((failure as Error).message).toContain('/stream/digi24');
-    expect((failure as Error).message).not.toContain(TOKEN);
+    expect((failure as Error).message).not.toContain(SESSION_A);
 
-    fetchMock.mockRejectedValueOnce(new TypeError('Failed to fetch'));
-    const unreachable = await resolveTvStream(CONFIG, 'digi24').catch((error: unknown) => error);
-    expect((unreachable as TvRequestError).failure).toBe('unreachable');
-    expect(String(unreachable)).not.toContain(TOKEN);
+    // A link that leaves the session is not a stream.
+    fetchMock.mockResolvedValueOnce(jsonResponse({ stream: 'https://evil.example.test/mpd/digi24', drm: null }));
+    const escaped = await resolveTvStream(relay, 'digi24').catch((error: unknown) => error);
+    expect((escaped as TvRequestError).failure).toBe('error');
+    expect(String(escaped)).not.toContain(SESSION_A);
   });
 });

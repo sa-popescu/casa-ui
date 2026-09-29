@@ -1,0 +1,157 @@
+/* Compact toasts: at the bottom, above the phone tab bar (z-index 170) and the
+   radio mini player (120), above detail sheets (201) and below the app's
+   modals (230 and up). Solid surfaces and --ui-* tokens only. */
+
+.cx-toasts {
+  /* The mini player publishes its measured height on .cx-app (it grows a
+     volume row on narrow phones); the toasts sit that high plus a gap. */
+  --cx-toast-mini-offset: calc(var(--cx-radio-mini-height, 3.5rem) + 0.5rem);
+  position: fixed;
+  z-index: 210;
+  right: 1rem;
+  bottom: calc(var(--app-safe-bottom, 0px) + 1rem);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  width: min(24rem, calc(100vw - 2rem));
+  /* Only the toasts themselves take clicks, not the gap around them. */
+  pointer-events: none;
+}
+
+.cx-toasts[data-empty] {
+  display: none;
+}
+
+.cx-app:has(.cx-radio-mini) .cx-toasts {
+  bottom: calc(var(--app-safe-bottom, 0px) + 1rem + var(--cx-toast-mini-offset));
+}
+
+/* Phones: full width, above the tab bar. */
+.cx-app[data-tabbar] .cx-toasts {
+  right: 0.75rem;
+  left: 0.75rem;
+  width: auto;
+  bottom: calc(var(--cx-tabbar-height) + var(--app-safe-bottom, 0px) + 0.5rem);
+}
+
+.cx-app[data-tabbar]:has(.cx-radio-mini) .cx-toasts {
+  bottom: calc(var(--cx-tabbar-height) + var(--app-safe-bottom, 0px) + 0.5rem + var(--cx-toast-mini-offset));
+}
+
+.cx-toast {
+  pointer-events: auto;
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-3);
+  padding: 0.25rem 0.25rem 0.25rem 0.875rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  box-shadow: 0 8px 24px var(--ui-shadow);
+  color: var(--ui-text-primary);
+  animation: cx-toast-in 180ms ease-out;
+}
+
+.cx-toast[data-tone="failure"] {
+  border-color: color-mix(in srgb, var(--ui-danger) 45%, var(--ui-border-strong));
+}
+
+.cx-toast__icon {
+  flex-shrink: 0;
+  display: flex;
+  /* Centred on the first line of the title. */
+  margin-top: 0.625rem;
+  color: var(--ui-info);
+}
+
+.cx-toast[data-tone="failure"] .cx-toast__icon {
+  color: var(--ui-danger);
+}
+
+.cx-toast[data-tone="success"] .cx-toast__icon {
+  color: var(--ui-success);
+}
+
+.cx-toast__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0.625rem 0;
+}
+
+.cx-toast__title {
+  font-size: var(--ui-type-body);
+  font-weight: 600;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.cx-toast__message {
+  font-size: var(--ui-type-meta);
+  line-height: 1.35;
+  color: var(--ui-text-secondary);
+  overflow-wrap: anywhere;
+}
+
+.cx-toast__actions {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+}
+
+.cx-toast__action {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 0;
+  border-radius: var(--ui-radius-control);
+  background: transparent;
+  color: var(--ui-accent-text);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-toast__close {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.cx-toast__action:hover,
+.cx-toast__close:hover {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-toast__action:focus-visible,
+.cx-toast__close:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+@keyframes cx-toast-in {
+  from {
+    transform: translateY(8px);
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-toast {
+    animation: none;
+  }
+}

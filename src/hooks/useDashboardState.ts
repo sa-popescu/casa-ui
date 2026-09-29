@@ -72,6 +72,11 @@ export interface DashboardStateShape {
     rawAttributes?: Record<string, unknown>;
     // Sensors named after the weather entity (air quality, pollen, riding score).
     companions?: WeatherCompanionReading[];
+    // The entity all of the above comes from, and its forecast of every kind it
+    // serves, as Home Assistant sent it: the compact weather detail switches
+    // between hourly and daily without asking again.
+    entityId?: string;
+    forecastsByType?: Partial<Record<'daily' | 'hourly' | 'twice_daily', MockWeatherForecastEntry[] | null>>;
   };
   lamp: {
     name: string;
@@ -1299,6 +1304,8 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
         forecast: weatherForecast,
         rawAttributes: liveWeather?.rawAttributes,
         companions: hasLiveWeather ? findWeatherCompanions(resolvedWeatherEntityId, haStates) : [],
+        entityId: hasLiveWeather ? resolvedWeatherEntityId : undefined,
+        forecastsByType: liveWeatherForecast,
       },
       lamp: {
         name:

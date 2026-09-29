@@ -1,7 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { TvPlayerSheet } from './TvPlayerSheet';
-import type { TvConfig } from './tvModel';
+import type { TvRelay } from './tvRelay';
 
 // Shaka itself needs a real browser (MediaSource, EME); a stand-in records
 // what the player asks of it.
@@ -46,9 +46,12 @@ vi.mock('./shakaLoader', () => ({
   loadShaka: async () => ({ Player: fakes.FakePlayer, polyfill: { installAll: () => undefined } }),
 }));
 
-// A made-up token: the real one never appears in the code base.
-const TOKEN = 'fake-Token_42';
-const CONFIG: TvConfig = { baseUrl: 'https://tv.example.test', token: TOKEN, favourites: [] };
+// A made-up relay session: 43 URL-safe characters, as the relay hands out.
+const SESSION = `${'sssss'.repeat(8)}SSS`;
+const PREFIX = `/api/casaui/tv/${SESSION}`;
+const RELAY: TvRelay = {
+  session: async () => ({ status: 'available', session: { prefix: PREFIX, expiresAt: Date.now() + 3_600_000 } }),
+};
 const CHANNEL = { slug: 'digi24', name: 'Digi 24', logo: null };
 const NOTHING_ON = { now: null, next: null, progress: null };
 
@@ -57,7 +60,7 @@ let play: ReturnType<typeof vi.fn>;
 function renderPlayer(overrides: Partial<Parameters<typeof TvPlayerSheet>[0]> = {}) {
   const props = {
     channel: CHANNEL,
-    config: CONFIG,
+    relay: RELAY,
     onAir: NOTHING_ON,
     canStep: true,
     onStep: vi.fn(),
@@ -80,7 +83,7 @@ beforeEach(() => {
     'fetch',
     vi.fn(async () =>
       new Response(
-        JSON.stringify({ stream: 'http://tv.example.test/mpd/digi24', drm: 'http://tv.example.test/drm/digi24' }),
+        JSON.stringify({ stream: `${PREFIX}/mpd/digi24`, drm: `${PREFIX}/drm/digi24` }),
         { status: 200, headers: { 'Content-Type': 'application/json' } },
       ),
     ),
@@ -89,7 +92,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
-  expect(document.body.innerHTML).not.toContain(TOKEN);
+  expect(document.body.innerHTML).not.toContain(SESSION);
   cleanup();
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -97,28 +100,25 @@ afterEach(() => {
 });
 
 describe('TvPlayerSheet', () => {
-  it('plays the channel through Shaka with the add-on panel settings and the token on service requests only', async () => {
+  it('plays the channel through Shaka from the relay, with the add-on panel settings', async () => {
     const { props, unmount } = renderPlayer();
     expect(screen.getByRole('dialog', { name: 'Digi 24' })).toBeTruthy();
 
     await waitFor(() => expect(props.onStarted).toHaveBeenCalled());
     const player = currentPlayer();
-    expect(player.load).toHaveBeenCalledWith('https://tv.example.test/mpd/digi24', null, 'application/dash+xml');
+    const origin = window.location.origin;
+    expect(player.load).toHaveBeenCalledWith(`${origin}${PREFIX}/mpd/digi24`, null, 'application/dash+xml');
     const [baseConfiguration] = player.configure.mock.calls[0] as [Record<string, unknown>];
     expect(baseConfiguration).toHaveProperty('streaming.bufferingGoal', 30);
     expect(player.configure).toHaveBeenCalledWith({
       drm: {
-        servers: { 'com.widevine.alpha': 'https://tv.example.test/drm/digi24' },
+        servers: { 'com.widevine.alpha': `${origin}${PREFIX}/drm/digi24` },
         advanced: { 'com.widevine.alpha': { videoRobustness: [''], audioRobustness: [''] } },
       },
     });
 
-    const request = { uris: ['http://tv.example.test/s/digi24/seg-1.m4s', 'https://cdn.example.test/seg-1.m4s'] };
-    player.filters[0](1, request);
-    expect(request.uris).toEqual([
-      `https://tv.example.test/s/digi24/seg-1.m4s?token=${TOKEN}`,
-      'https://cdn.example.test/seg-1.m4s',
-    ]);
+    // Every request goes to the relay on this origin as it is: nothing is added to it.
+    expect(player.filters).toHaveLength(0);
     expect(screen.queryByRole('status')).toBeNull();
 
     unmount();
@@ -165,6 +165,21 @@ describe('TvPlayerSheet', () => {
     expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
     expect(currentPlayer().load).toHaveBeenCalledTimes(1);
     expect(props.onStarted).not.toHaveBeenCalled();
+  });
+
+  it('says the add-on stopped without retrying on its own, and tries again on request', async () => {
+    let state: Awaited<ReturnType<TvRelay['session']>> = { status: 'stopped' };
+    const relay: TvRelay = { session: async () => state };
+    const { props } = renderPlayer({ relay });
+    expect(
+      await screen.findByText('The DigiTV add-on is stopped. Start it in Home Assistant, then try again.'),
+    ).toBeTruthy();
+    expect(currentPlayer().load).not.toHaveBeenCalled();
+
+    state = { status: 'available', session: { prefix: PREFIX, expiresAt: Date.now() + 3_600_000 } };
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(props.onStarted).toHaveBeenCalled());
+    expect(currentPlayer().load).toHaveBeenCalledTimes(1);
   });
 
   it('closes on Escape and switches channel with the arrow keys', async () => {

@@ -1,0 +1,305 @@
+/* Locks, the alarm panel and cameras inside a DetailSheet. */
+
+/* The state in words next to its icon. */
+.cx-sec-state {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  min-height: 4.5rem;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 1px solid var(--cx-tile-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--cx-tile-bg);
+}
+
+.cx-sec-state__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: var(--cx-tile-icon-bg);
+  color: var(--cx-tile-icon);
+}
+
+.cx-sec-state__icon[data-spinning] svg {
+  animation: cx-sec-spin 1.2s linear infinite;
+}
+
+.cx-sec-state__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cx-sec-state__label {
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
+  color: var(--ui-text-primary);
+}
+
+.cx-sec-state__caption {
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+/* An alarm going off: red, whatever the theme. */
+.cx-sec-state[data-danger] {
+  border-color: var(--ui-danger);
+  background: color-mix(in srgb, var(--ui-danger) 12%, var(--ui-surface-primary));
+}
+
+.cx-sec-state[data-danger] .cx-sec-state__icon {
+  background: color-mix(in srgb, var(--ui-danger) 78%, #000000);
+  color: #ffffff;
+}
+
+.cx-sec-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+}
+
+/* Disarming an alarm that is going off is the one action that matters. */
+.cx-power-button[data-tone="danger"] {
+  /* Darkened so white text keeps 4.5:1 on the lighter red of the dark theme. */
+  background: color-mix(in srgb, var(--ui-danger) 78%, #000000);
+  color: #ffffff;
+}
+
+/* Arm modes: icon over label, the active one pressed. */
+.cx-sec-modes {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: var(--ui-space-2);
+}
+
+.cx-sec-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-1);
+  min-height: 4rem;
+  padding: var(--ui-space-2);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  line-height: 1.2;
+  text-align: center;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cx-sec-mode:hover:not(:disabled) {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-sec-mode:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cx-sec-mode[aria-pressed="true"],
+.cx-sec-toggle[aria-pressed="true"] {
+  border: 1.5px solid var(--ui-accent);
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+  font-weight: 600;
+  opacity: 1;
+}
+
+/* The camera picture: black around the frame in both themes, like any video. */
+.cx-sec-camera {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: var(--ui-radius-tile);
+  background: #0b0c0e;
+}
+
+.cx-sec-camera__image {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cx-sec-camera__empty {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-4);
+  color: #b4b9c0;
+  font-size: var(--ui-type-meta);
+  text-align: center;
+}
+
+.cx-sec-camera__badge {
+  position: absolute;
+  top: var(--ui-space-2);
+  left: var(--ui-space-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  padding: 0.125rem 0.5rem;
+  border-radius: 999px;
+  background: rgb(11 12 14 / 0.72);
+  color: #ffffff;
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+}
+
+.cx-sec-camera__dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 999px;
+  background: #f85149;
+}
+
+/* Recent activity and camera events: icon, what and when, an optional action. */
+.cx-sec-log__row {
+  min-height: 3.5rem;
+  padding-top: var(--ui-space-1);
+  padding-bottom: var(--ui-space-1);
+}
+
+.cx-sec-log__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: 999px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-sec-log__text {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cx-sec-log__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-sec-log__meta {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+.cx-sec-log__action[aria-pressed="true"] {
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+}
+
+.cx-sec-note {
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+/* Pan and tilt: the shared joystick on the sheet's solid surfaces. */
+.cx-sec-ptz .dashboard-content-surface-soft {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-secondary);
+  box-shadow: none;
+}
+
+.cx-sec-ptz .glass-button {
+  border: 1px solid var(--ui-border-strong);
+  background: var(--ui-surface-primary);
+  box-shadow: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+}
+
+.cx-sec-ptz .glass-button::before,
+.cx-sec-ptz .glass-button::after {
+  display: none;
+}
+
+/* SOS: red outline until confirmed, then the red button does it. */
+.cx-sec-sos {
+  border-color: var(--ui-danger);
+  color: var(--ui-danger);
+}
+
+.cx-sec-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4);
+  border: 1px solid var(--ui-danger);
+  border-radius: var(--ui-radius-tile);
+  background: color-mix(in srgb, var(--ui-danger) 8%, var(--ui-surface-primary));
+}
+
+.cx-sec-confirm__title {
+  margin: 0;
+  font-size: 1rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-sec-confirm__text {
+  margin: 0 0 var(--ui-space-2);
+  font-size: var(--ui-type-body);
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+/* Side by side when both fit on one line, stacked (Cancel first) otherwise. */
+.cx-sec-confirm__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.cx-sec-confirm__actions > * {
+  flex: 1 1 11rem;
+}
+
+.cx-sec-mode:focus-visible,
+.cx-sec-toggle:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+@keyframes cx-sec-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-sec-state__icon[data-spinning] svg {
+    animation: none;
+  }
+}

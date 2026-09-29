@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import GlassToggle from '../../ui/GlassToggle';
 import { IRRIGATION_ABSOLUTE_MAX_DURATION_MIN } from './irrigationConfigurationModel';
+import { resolveSoilMoistureLevel, SOIL_MOISTURE_COPY, type SoilMoistureLevel } from './irrigationSoilMoisture';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 
@@ -82,7 +83,7 @@ export function IrrigationHero({
   return (
     <div
       data-testid="irrigation-progressive-hero"
-      className="relative flex h-[52svh] min-h-[25rem] max-h-[28.75rem] flex-col overflow-hidden rounded-none text-white md:h-auto md:max-h-none md:min-h-[28rem] md:rounded-xl"
+      className="relative flex h-[15rem] flex-col overflow-hidden rounded-none text-white md:h-auto md:min-h-[28rem] md:rounded-xl"
     >
       <img
         src={IRRIGATION_HERO_IMAGE}
@@ -135,7 +136,8 @@ export function IrrigationHero({
             <HeroMetric icon={CloudRain} label={t('irrigation.metric.rain')} value={rainProbability === undefined ? NO_READING : `${rainProbability}%`} />
           </div>
 
-          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/18 bg-black/28 p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl sm:p-4">
+          {/* Over the photo the panel is a solid dark scrim, not blurred glass. */}
+          <div className="mt-4 flex flex-wrap items-center gap-2 rounded-xl border border-white/15 bg-black/60 p-3.5 sm:p-4">
           <div className="order-1 min-w-0 flex-1 px-1">
             <p className="truncate text-sm font-semibold">{masterTitle}</p>
             <p className="mt-0.5 truncate text-[10px] text-white/60">
@@ -158,14 +160,14 @@ export function IrrigationHero({
               label={t('irrigation.rain.toggle')}
               onChange={onRainSensorToggle}
               busy={rainSensorSyncing}
-              size="compact"
+              size="compact" className="touch-target-44"
             />
           </div>
           {masterIsRunning ? (
             <button
               type="button"
               onClick={onPrimaryAction}
-              className="order-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-200/30 bg-rose-500/75 text-white shadow-[0_8px_22px_rgba(190,24,93,0.3)] transition-transform active:scale-95"
+              className="order-3 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-danger)] text-[color:var(--ui-danger-contrast)] transition-transform active:scale-95 motion-reduce:transition-none"
               aria-label={t('irrigation.action.stop')}
             >
               <Square className="h-4 w-4" fill="currentColor" />
@@ -204,8 +206,8 @@ export function IrrigationMobileOverview({
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.system')}</p>
               {onConfigure ? (
-                <button type="button" onClick={onConfigure} className="liquid-glass-control flex h-8 w-8 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.configure')}>
-                  <Settings2 className="h-3.5 w-3.5" />
+                <button type="button" onClick={onConfigure} className="liquid-glass-control -my-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.configure')}>
+                  <Settings2 className="h-4 w-4" />
                 </button>
               ) : null}
             </div>
@@ -222,7 +224,7 @@ export function IrrigationMobileOverview({
             <button
               type="button"
               onClick={onPrimaryAction}
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-rose-400/25 bg-rose-500/85 text-white shadow-[0_8px_22px_rgba(190,24,93,0.2)] transition-transform active:scale-95"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-danger)] text-[color:var(--ui-danger-contrast)] transition-transform active:scale-95 motion-reduce:transition-none"
               aria-label={t('irrigation.action.stop')}
             >
               <Square className="h-4 w-4" fill="currentColor" />
@@ -242,7 +244,7 @@ export function IrrigationMobileOverview({
             label={t('irrigation.rain.toggle')}
             onChange={onRainSensorToggle}
             busy={rainSensorSyncing}
-            size="compact"
+            size="compact" className="touch-target-44"
           />
         </div>
       </section>
@@ -258,8 +260,8 @@ export function IrrigationMobileOverview({
 
 function SheetMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] px-2 py-3 text-center text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-control)] backdrop-blur-xl">
-      <Icon className="mx-auto h-4 w-4 text-lime-600 dark:text-lime-300" strokeWidth={1.8} />
+    <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] px-2 py-3 text-center text-[color:var(--ui-text-primary)]">
+      <Icon className="mx-auto h-4 w-4 text-[color:var(--ui-tone-power-text)]" strokeWidth={1.8} aria-hidden="true" />
       <p className="mt-1 truncate text-[9px] text-[color:var(--ui-text-secondary)]">{label}</p>
       <p className="mt-0.5 truncate text-xs font-semibold">{value}</p>
     </div>
@@ -268,7 +270,7 @@ function SheetMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: st
 
 function HeroMetric({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string }) {
   return (
-    <div className="rounded-xl border border-white/18 bg-black/24 px-2 py-2.5 text-center backdrop-blur-xl sm:px-3 sm:py-3">
+    <div className="rounded-xl border border-white/15 bg-black/50 px-2 py-2.5 text-center sm:px-3 sm:py-3">
       <Icon className="mx-auto h-4 w-4 text-lime-200" strokeWidth={1.8} />
       <p className="mt-1 truncate text-[9px] text-white/58 sm:text-[10px]">{label}</p>
       <p className="mt-0.5 truncate text-xs font-semibold text-white sm:text-sm">{value}</p>
@@ -282,9 +284,17 @@ type MoistureCardProps = {
   description: string;
 };
 
+const SOIL_MOISTURE_TONES: Readonly<Record<SoilMoistureLevel, string>> = {
+  none: 'var(--ui-fill-secondary)',
+  dry: 'var(--ui-warning)',
+  ideal: 'var(--ui-success)',
+  wet: 'var(--ui-info)',
+};
+
 export function IrrigationMoistureCard({ value, description }: MoistureCardProps) {
   const { t } = useI18n();
-  const tone = value === null ? 'var(--ui-fill-secondary)' : value < 35 ? '#f59e0b' : value > 70 ? '#22c55e' : '#84cc16';
+  const level = resolveSoilMoistureLevel(value);
+  const tone = SOIL_MOISTURE_TONES[level];
   return (
     <div className="flex h-full items-center gap-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:p-5">
       <div
@@ -296,7 +306,7 @@ export function IrrigationMoistureCard({ value, description }: MoistureCardProps
       </div>
       <div className="min-w-0">
         <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.soil.health')}</p>
-        <h2 className="mt-1 text-xl font-semibold tracking-[-0.03em]">{value === null ? t('irrigation.soil.noSensor') : t('irrigation.soil.optimal')}</h2>
+        <h2 className="mt-1 text-xl font-semibold tracking-[-0.03em]">{t(SOIL_MOISTURE_COPY[level].headingKey)}</h2>
         <p className="mt-1 line-clamp-2 text-xs leading-4 text-[color:var(--ui-text-secondary)]">{description}</p>
       </div>
     </div>
@@ -329,7 +339,7 @@ export function IrrigationZonesEmptyState({ onAddZone }: ZonesEmptyStateProps) {
         <button
           type="button"
           onClick={onAddZone}
-          className="liquid-glass-control mt-4 inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold"
+          className="liquid-glass-control mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold"
         >
           <Plus className="h-4 w-4" /> {t('irrigation.zones.emptyAction')}
         </button>
@@ -362,23 +372,32 @@ type ZoneCardProps = {
   onManualToggle: () => void;
 };
 
+const ZONE_STATUS_LABEL_KEYS: Readonly<Record<string, TranslationKey>> = {
+  active: 'irrigation.zones.running',
+  alert: 'irrigation.zones.attention',
+  scheduled: 'irrigation.zones.scheduled',
+  idle: 'irrigation.zones.waiting',
+};
+
 export function IrrigationZoneCard({ zone, onProgram, onDurationChange, onManualToggle }: ZoneCardProps) {
   const { t } = useI18n();
   const Icon = zone.icon;
   const isAlert = zone.status === 'alert';
-  const isActive = zone.status === 'active';
+  const isActive = zone.status === 'active' || zone.isManualActive;
   const isScheduled = zone.status === 'scheduled';
   const incomplete = !zone.entityId;
-  const accent = isAlert ? '#fb7185' : isScheduled ? '#f59e0b' : '#65a30d';
+  const accent = isAlert ? 'var(--ui-danger)' : isScheduled ? 'var(--ui-warning)' : 'var(--ui-success)';
+  const dotColor = isAlert || isScheduled || isActive ? accent : 'var(--ui-text-tertiary)';
+  const statusLabel = t(ZONE_STATUS_LABEL_KEYS[isActive ? 'active' : zone.status] ?? 'irrigation.zones.waiting');
   const progress = zone.isManualActive ? zone.progress : isActive ? Math.max(12, zone.progress) : 0;
 
   return (
     <article className="flex min-h-[12.25rem] flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3.5 text-[color:var(--ui-text-primary)] shadow-[var(--ui-shadow-card)] sm:min-h-[13rem] sm:p-4">
       <div className="flex items-start justify-between gap-2">
-        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-lime-500/12 text-lime-700 dark:text-lime-300">
-          <Icon className="h-[1.15rem] w-[1.15rem]" />
+        <span className="flex h-10 w-10 items-center justify-center rounded-full bg-[color:var(--ui-tone-power-bg)] text-[color:var(--ui-tone-power-text)]">
+          <Icon className="h-[1.15rem] w-[1.15rem]" aria-hidden="true" />
         </span>
-        <span className="mt-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: accent, boxShadow: `0 0 12px ${accent}` }} aria-label={zone.status} />
+        <span className="mt-1 h-2.5 w-2.5 rounded-full" style={{ backgroundColor: dotColor }} role="img" aria-label={statusLabel} title={statusLabel} />
       </div>
 
       <div className="mt-3 min-w-0">
@@ -395,28 +414,28 @@ export function IrrigationZoneCard({ zone, onProgram, onDurationChange, onManual
           type="button"
           onClick={onProgram}
           disabled={incomplete}
-          className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] disabled:opacity-35"
+          className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] disabled:opacity-35"
           aria-label={t('irrigation.zone.program', { name: zone.name })}
         >
-          <Clock3 className="h-3.5 w-3.5" />
+          <Clock3 className="h-4 w-4" />
         </button>
-        <div className="flex h-9 min-w-0 flex-1 items-center justify-between rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-1">
-          <button type="button" onClick={() => onDurationChange(zone.manualDurationMin - 1)} disabled={zone.manualDurationMin <= 1 || isAlert} className="flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30" aria-label={t('irrigation.zone.timerDecrease', { name: zone.name })}>
-            <Minus className="h-3 w-3" />
+        <div className="flex h-11 min-w-0 flex-1 items-center justify-between rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)]">
+          <button type="button" onClick={() => onDurationChange(zone.manualDurationMin - 1)} disabled={zone.manualDurationMin <= 1 || isAlert} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-30" aria-label={t('irrigation.zone.timerDecrease', { name: zone.name })}>
+            <Minus className="h-3.5 w-3.5" />
           </button>
-          <span className="text-[10px] font-semibold tabular-nums">{zone.isManualActive ? `${Math.ceil(zone.manualRemainingSeconds / 60)}m` : `${zone.manualDurationMin}m`}</span>
-          <button type="button" onClick={() => onDurationChange(zone.manualDurationMin + 1)} disabled={zone.manualDurationMin >= (zone.maximumManualDurationMin ?? IRRIGATION_ABSOLUTE_MAX_DURATION_MIN) || isAlert} className="flex h-7 w-7 items-center justify-center rounded-full disabled:opacity-30" aria-label={t('irrigation.zone.timerIncrease', { name: zone.name })}>
-            <Plus className="h-3 w-3" />
+          <span className="min-w-0 text-xs font-semibold tabular-nums">{zone.isManualActive ? `${Math.ceil(zone.manualRemainingSeconds / 60)}m` : `${zone.manualDurationMin}m`}</span>
+          <button type="button" onClick={() => onDurationChange(zone.manualDurationMin + 1)} disabled={zone.manualDurationMin >= (zone.maximumManualDurationMin ?? IRRIGATION_ABSOLUTE_MAX_DURATION_MIN) || isAlert} className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-30" aria-label={t('irrigation.zone.timerIncrease', { name: zone.name })}>
+            <Plus className="h-3.5 w-3.5" />
           </button>
         </div>
         <button
           type="button"
           onClick={onManualToggle}
           disabled={isAlert || incomplete || zone.isCommandPending}
-          className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-white shadow-sm disabled:opacity-35 ${zone.isManualActive ? 'bg-rose-500' : 'bg-lime-600'}`}
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-35 ${zone.isManualActive ? 'bg-[color:var(--ui-danger)] text-[color:var(--ui-danger-contrast)]' : 'bg-[color:var(--ui-tone-power-icon-bg)] text-[color:var(--ui-tone-power-icon)]'}`}
           aria-label={zone.isCommandPending ? t('irrigation.zone.pending', { name: zone.name }) : zone.isManualActive ? t('irrigation.zone.stop', { name: zone.name }) : t('irrigation.zone.start', { name: zone.name })}
         >
-          {zone.isCommandPending ? <LoaderCircle className="h-3.5 w-3.5 animate-spin" /> : zone.isManualActive ? <Square className="h-3.5 w-3.5" fill="currentColor" /> : <Play className="ml-0.5 h-3.5 w-3.5" fill="currentColor" />}
+          {zone.isCommandPending ? <LoaderCircle className="h-4 w-4 animate-spin motion-reduce:animate-none" /> : zone.isManualActive ? <Square className="h-4 w-4" fill="currentColor" /> : <Play className="ml-0.5 h-4 w-4" fill="currentColor" />}
         </button>
       </div>
     </article>
@@ -460,20 +479,20 @@ export function IrrigationZonesSnapshotCard({ zones, nextCycleLabel, onOpen }: Z
       </div>
 
       {zones.length === 0 ? (
-        <div className="mt-4 flex min-h-[4rem] flex-1 items-center rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
+        <div className="mt-4 flex min-h-[4rem] flex-1 items-center rounded-xl bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
           {t('irrigation.zones.emptyTitle')}
         </div>
       ) : (
         <div className="mt-4 grid grid-cols-3 gap-2 xl:grid-cols-5">
           {visibleZones.map((zone, index) => {
             const Icon = zone.icon;
-            const tone = zone.status === 'alert' ? '#fb7185' : zone.status === 'active' || zone.isManualActive ? '#65a30d' : '#94a3b8';
+            const tone = zone.status === 'alert' ? 'var(--ui-danger)' : zone.status === 'active' || zone.isManualActive ? 'var(--ui-success)' : 'var(--ui-text-tertiary)';
             const statusLabel = zone.status === 'alert' ? t('irrigation.zones.attention') : zone.status === 'active' || zone.isManualActive ? t('irrigation.zones.running') : t('irrigation.zones.waiting');
             return (
-              <span key={zone.id} className={`${index > 2 ? 'hidden xl:flex' : 'flex'} min-w-0 flex-col rounded-[1.05rem] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2.5 xl:min-h-[5.75rem]`}>
+              <span key={zone.id} className={`${index > 2 ? 'hidden xl:flex' : 'flex'} min-w-0 flex-col rounded-xl bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2.5 xl:min-h-[5.75rem]`}>
                 <span className="flex items-center justify-between gap-1.5">
-                  <Icon className="h-3.5 w-3.5 text-lime-700 dark:text-lime-300" />
-                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone, boxShadow: `0 0 9px ${tone}` }} />
+                  <Icon className="h-3.5 w-3.5 text-[color:var(--ui-tone-power-text)]" aria-hidden="true" />
+                  <span className="h-2 w-2 rounded-full" style={{ backgroundColor: tone }} role="img" aria-label={statusLabel} />
                 </span>
                 <span className="mt-2 block truncate text-[10px] font-semibold xl:text-xs">{zone.name}</span>
                 <span className="mt-auto hidden truncate pt-1 text-[9px] text-[color:var(--ui-text-tertiary)] xl:block">{statusLabel}</span>
@@ -530,7 +549,7 @@ export function IrrigationScheduleSnapshotCard({ items, onOpen }: ScheduleSnapsh
       {visibleItems.length ? (
         <div className="mt-3 min-h-0 flex-1 space-y-1.5 overflow-hidden">
           {visibleItems.map((item, index) => (
-            <span key={item.id} className={`${index > 1 ? 'hidden 2xl:flex' : 'flex'} items-center gap-2 rounded-[0.9rem] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2`}>
+            <span key={item.id} className={`${index > 1 ? 'hidden 2xl:flex' : 'flex'} items-center gap-2 rounded-xl bg-[color:var(--ui-fill-tertiary)] px-2.5 py-2`}>
               <span className={`h-1.5 w-1.5 shrink-0 rounded-full ${index === 0 ? 'bg-[color:var(--app-workspace-accent)]' : 'bg-[color:var(--ui-text-tertiary)]'}`} />
               <span className="min-w-0 flex-1">
                 <span className="block truncate text-[10px] font-semibold">{item.name}</span>
@@ -541,7 +560,7 @@ export function IrrigationScheduleSnapshotCard({ items, onOpen }: ScheduleSnapsh
           ))}
         </div>
       ) : (
-        <div className="mt-3 flex min-h-0 flex-1 items-center rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
+        <div className="mt-3 flex min-h-0 flex-1 items-center rounded-xl bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
           {t('irrigation.schedule.empty')}
         </div>
       )}
@@ -582,7 +601,7 @@ export function IrrigationConsumptionSnapshotCard({
           </p>
         </div>
         {savingsLabel ? (
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-lime-500/14 text-lime-700 dark:text-lime-300' : 'bg-rose-500/14 text-rose-600 dark:text-rose-300'}`}>{savingsLabel}</span>
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-[color:var(--ui-tone-power-bg)] text-[color:var(--ui-tone-power-text)]' : 'bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)]'}`}>{savingsLabel}</span>
         ) : null}
       </div>
 
@@ -590,7 +609,7 @@ export function IrrigationConsumptionSnapshotCard({
         <div className="mt-4 flex min-h-[4rem] flex-1 flex-col" aria-hidden="true">
           <div className="flex min-h-0 flex-1 items-end gap-1.5">
             {bars.map((value, index) => (
-              <span key={`${value}-${index}`} className="block min-w-0 flex-1 rounded-full bg-lime-500/25" style={{ height: `${Math.max(14, value)}%`, opacity: index === 3 ? 1 : 0.55 }} />
+              <span key={`${value}-${index}`} className="block min-w-0 flex-1 rounded-full bg-[color:var(--ui-tone-power-icon-bg)]" style={{ height: `${Math.max(14, value)}%`, opacity: index === 3 ? 1 : 0.55 }} />
             ))}
           </div>
           <div className="mt-2 hidden grid-cols-7 text-center text-[8px] font-semibold text-[color:var(--ui-text-tertiary)] xl:grid">
@@ -598,7 +617,7 @@ export function IrrigationConsumptionSnapshotCard({
           </div>
         </div>
       ) : (
-        <div className="mt-4 flex min-h-[4rem] flex-1 items-center rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
+        <div className="mt-4 flex min-h-[4rem] flex-1 items-center rounded-xl bg-[color:var(--ui-fill-tertiary)] px-3 text-[10px] text-[color:var(--ui-text-secondary)]">
           {t('irrigation.usage.empty')}
         </div>
       )}
@@ -630,19 +649,19 @@ export function IrrigationUsageCard({ usage, average, savingsLabel, positiveSavi
           <p className="mt-1 text-2xl font-semibold tracking-[-0.04em]">
             {usageVsAverage === null ? '—' : `${usageVsAverage}%`}
           </p>
-          <p className="text-[10px] text-[color:var(--ui-text-muted)]">
+          <p className="text-[10px] text-[color:var(--ui-text-tertiary)]">
             {usageVsAverage === null ? t('irrigation.usage.noMeter') : t('irrigation.usage.ofAverage')}
           </p>
         </div>
         {savingsLabel ? (
-          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-lime-500/14 text-lime-700 dark:text-lime-300' : 'bg-rose-500/14 text-rose-600 dark:text-rose-300'}`}>
+          <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold ${positiveSavings ? 'bg-[color:var(--ui-tone-power-bg)] text-[color:var(--ui-tone-power-text)]' : 'bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)]'}`}>
             {savingsLabel}
           </span>
         ) : null}
       </div>
       <div className="mt-4 flex h-14 items-end gap-1">
         {bars.map((value, index) => (
-          <span key={`${value}-${index}`} className="block min-w-0 flex-1 rounded-full bg-lime-500/25" style={{ height: `${Math.max(14, value)}%`, opacity: index === 3 ? 1 : 0.55 }} />
+          <span key={`${value}-${index}`} className="block min-w-0 flex-1 rounded-full bg-[color:var(--ui-tone-power-icon-bg)]" style={{ height: `${Math.max(14, value)}%`, opacity: index === 3 ? 1 : 0.55 }} />
         ))}
       </div>
       <div className="mt-3 flex items-end justify-between gap-3">

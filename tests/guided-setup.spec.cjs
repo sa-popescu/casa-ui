@@ -81,6 +81,7 @@ async function completeInteractiveGuide(page) {
 }
 
 test('guided setup follows the real desktop Edit and Catalog controls', async ({ page }) => {
+  test.skip(true, 'Removed: the welcome tour ran on Demo mode and the canvas Builder (Edit Mode dialog, Catalog); the tour rewrite is pending on the roadmap.');
   // Mirrors a 1920x1080 browser with the visible browser chrome removed.
   await page.setViewportSize({ width: 1920, height: 1032 });
   await page.emulateMedia({ colorScheme: 'light' });
@@ -94,6 +95,7 @@ test('guided setup follows the real desktop Edit and Catalog controls', async ({
 });
 
 test('guided setup opens the mobile drawer and follows the mobile controls', async ({ page }) => {
+  test.skip(true, 'Removed: the welcome tour ran on Demo mode and the canvas Builder (Edit Mode dialog, Catalog); the tour rewrite is pending on the roadmap.');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ colorScheme: 'dark' });
   await enterFreshDemo(page);

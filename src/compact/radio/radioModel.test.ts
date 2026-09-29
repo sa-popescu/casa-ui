@@ -1,16 +1,26 @@
 import { describe, expect, it } from 'vitest';
 import { HA_PANEL_RADIO_STREAM_PATH } from '../../hooks/useHaPanelBridgeConnection';
 import {
+  clampVolume,
   groupRadioStations,
   listRadioPlayers,
   parseLogosPending,
   parseRadioStations,
+  parseRecentStations,
+  parseStoredVolume,
+  playerVolume,
+  pushRecentStation,
   radioStreamPath,
+  recentStationsFrom,
   reconnectDelay,
+  roundVolume,
   silentWavBytes,
+  sleepFadeLevel,
+  sleepMinutesLeft,
   stationLabel,
   stationMonogram,
   stationTone,
+  withFavorite,
 } from './radioModel';
 
 const station = (name: string, favorite = false) => ({ uri: 'library://radio/1', name, logo: null, favorite });
@@ -93,5 +103,74 @@ describe('radio model', () => {
     expect(text(8, 12)).toBe('WAVE');
     expect(bytes.length).toBe(844);
     expect(bytes[500]).toBe(128);
+  });
+
+  it('marks one station as a favourite and leaves the others as they were', () => {
+    const stations = [
+      { ...station('Radio ZU'), uri: 'library://radio/51' },
+      { ...station('Radio Guerilla', true), uri: 'library://radio/53' },
+    ];
+    const next = withFavorite(stations, 'library://radio/51', true);
+    expect(next.map((entry) => entry.favorite)).toEqual([true, true]);
+    expect(next[1]).toBe(stations[1]);
+    expect(withFavorite(stations, 'library://radio/53', true)[1]).toBe(stations[1]);
+    expect(stations[0].favorite).toBe(false);
+  });
+
+  it('remembers a sane device volume only', () => {
+    expect(parseStoredVolume('0.35')).toBe(0.35);
+    expect(parseStoredVolume('0')).toBe(0);
+    for (const raw of [null, '', '  ', 'loud', '1.5', '-0.1', 'NaN']) {
+      expect(parseStoredVolume(raw)).toBeNull();
+    }
+    expect([clampVolume(-1), clampVolume(2), clampVolume(Number.NaN), clampVolume(0.4)]).toEqual([0, 1, 1, 0.4]);
+    expect(roundVolume(0.23456)).toBe(0.23);
+  });
+
+  it('offers a player volume only when the player takes one and reports it', () => {
+    expect(playerVolume({ supported_features: 8320575, volume_level: 0.2 })).toBe(0.2);
+    // Idle Music Assistant TVs report no level.
+    expect(playerVolume({ supported_features: 8320575, volume_level: null })).toBeNull();
+    // No VOLUME_SET (4) among the features.
+    expect(playerVolume({ supported_features: 8320571, volume_level: 0.2 })).toBeNull();
+    expect(playerVolume({ volume_level: 0.2 })).toBeNull();
+    expect(playerVolume(undefined)).toBeNull();
+    expect(playerVolume({ supported_features: 4, volume_level: 3 })).toBe(1);
+  });
+
+  it('fades out over the last half minute of the sleep timer', () => {
+    expect(sleepFadeLevel(10 * 60_000)).toBe(1);
+    expect(sleepFadeLevel(30_000)).toBe(1);
+    expect(sleepFadeLevel(15_000)).toBe(0.5);
+    expect(sleepFadeLevel(0)).toBe(0);
+    expect(sleepFadeLevel(-5)).toBe(0);
+    expect(sleepFadeLevel(Number.NaN)).toBe(0);
+    const start = 1_000_000;
+    expect(sleepMinutesLeft(start + 15 * 60_000, start)).toBe(15);
+    expect(sleepMinutesLeft(start + 14 * 60_000 + 1, start)).toBe(15);
+    expect(sleepMinutesLeft(start + 20_000, start)).toBe(1);
+    expect(sleepMinutesLeft(start, start + 5)).toBe(0);
+  });
+
+  it('keeps the last five stations played, most recent first, each once', () => {
+    let recent: string[] = [];
+    for (const id of [1, 2, 3, 2, 4, 5, 6]) recent = pushRecentStation(recent, `library://radio/${id}`);
+    expect(recent).toEqual(['library://radio/6', 'library://radio/5', 'library://radio/4', 'library://radio/2', 'library://radio/3']);
+    expect(parseRecentStations(JSON.stringify(recent))).toEqual(recent);
+    expect(
+      parseRecentStations(JSON.stringify(['library://radio/1', 'library://radio/1', 'http://example.com', 7, 'library://track/2'])),
+    ).toEqual(['library://radio/1']);
+    expect(parseRecentStations('{not json')).toEqual([]);
+    expect(parseRecentStations('{"a":1}')).toEqual([]);
+    expect(parseRecentStations(null)).toEqual([]);
+    const stations = [
+      { ...station('Radio ZU'), uri: 'library://radio/51' },
+      { ...station('Kiss FM'), uri: 'library://radio/52' },
+    ];
+    // A station removed from the library since is left out.
+    expect(recentStationsFrom(['library://radio/52', 'library://radio/9', 'library://radio/51'], stations).map((entry) => entry.name)).toEqual([
+      'Kiss FM',
+      'Radio ZU',
+    ]);
   });
 });

@@ -742,19 +742,20 @@ function resolveScale(unit: string): Scale | null {
   return findIn(BIT_SCALE, 1000) ?? findIn(BYTE_SCALE_BINARY, 1024) ?? findIn(BYTE_SCALE_DECIMAL, 1000);
 }
 
-function roundForDisplay(value: number): string {
-  if (Math.abs(value) >= 100) {
-    return String(Math.round(value));
-  }
-  const rounded = Math.round(value * 10) / 10;
-  return Number.isInteger(rounded) ? String(rounded) : rounded.toFixed(1);
+// One decimal below 100, none above, in the reader's decimal separator:
+// "2,5 GiB" in Romanian, "2.5 GiB" in English.
+function roundForDisplay(value: number, locale: string): string {
+  return new Intl.NumberFormat(locale, {
+    maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 1,
+    useGrouping: false,
+  }).format(value);
 }
 
-function formatScaled(value: number, unit: string, suffix: string): string {
+function formatScaled(value: number, unit: string, suffix: string, locale: string): string {
   const scale = resolveScale(unit);
   // Zero has no magnitude to pick, and "0 B" would hide the unit the owner set.
   if (!scale || value === 0) {
-    return `${roundForDisplay(value)}${unit ? ` ${unit}${suffix}` : ''}`;
+    return `${roundForDisplay(value, locale)}${unit ? ` ${unit}${suffix}` : ''}`;
   }
   let scaled = value * scale.base ** scale.exponent;
   let exponent = 0;
@@ -762,19 +763,19 @@ function formatScaled(value: number, unit: string, suffix: string): string {
     scaled /= scale.base;
     exponent += 1;
   }
-  return `${roundForDisplay(scaled)} ${scale.units[exponent]}${suffix}`;
+  return `${roundForDisplay(scaled, locale)} ${scale.units[exponent]}${suffix}`;
 }
 
 /** "0.062 MB/s" reads better as "62 kB/s"; the unit family is kept. */
-export function formatDataRate(value: number, unit: string): string {
+export function formatDataRate(value: number, unit: string, locale = 'en'): string {
   const trimmed = unit.trim();
   if (!trimmed.endsWith('/s')) {
-    return formatScaled(value, trimmed, '');
+    return formatScaled(value, trimmed, '', locale);
   }
-  return formatScaled(value, trimmed.slice(0, -2), '/s');
+  return formatScaled(value, trimmed.slice(0, -2), '/s', locale);
 }
 
 /** "2585.7 MiB" reads better as "2.5 GiB"; the unit family is kept. */
-export function formatDataSize(value: number, unit: string): string {
-  return formatScaled(value, unit.trim(), '');
+export function formatDataSize(value: number, unit: string, locale = 'en'): string {
+  return formatScaled(value, unit.trim(), '', locale);
 }

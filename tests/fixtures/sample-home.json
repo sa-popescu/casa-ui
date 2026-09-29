@@ -1,0 +1,187 @@
+{
+  "_about": "An invented home for the Playwright suite, served to dev-harness.html with ?fixture=/tests/fixtures/sample-home.json. No real installation behind it. The shared-house storageVersion must follow DASHBOARD_LAYOUT_STORAGE_VERSION in src/services/dashboardStorage.ts.",
+  "user": {
+    "id": "user-owner",
+    "name": "Alex Morgan",
+    "is_owner": true,
+    "is_admin": true,
+    "credentials": [],
+    "mfa_modules": []
+  },
+  "get_states": [
+    {
+      "entity_id": "light.ceiling_lamp",
+      "state": "on",
+      "attributes": {
+        "friendly_name": "Ceiling lamp",
+        "brightness": 180,
+        "color_mode": "brightness",
+        "supported_color_modes": ["brightness"],
+        "supported_features": 0
+      },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "light.reading_lamp",
+      "state": "off",
+      "attributes": {
+        "friendly_name": "Reading lamp",
+        "color_mode": null,
+        "supported_color_modes": ["brightness"],
+        "supported_features": 0
+      },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "media_player.television",
+      "state": "off",
+      "attributes": {
+        "friendly_name": "Television",
+        "supported_features": 16769
+      },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "sensor.living_room_temperature",
+      "state": "21.5",
+      "attributes": {
+        "friendly_name": "Living room temperature",
+        "device_class": "temperature",
+        "state_class": "measurement",
+        "unit_of_measurement": "°C"
+      },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "switch.kettle",
+      "state": "off",
+      "attributes": { "friendly_name": "Kettle" },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "climate.air_conditioner",
+      "state": "cool",
+      "attributes": {
+        "friendly_name": "Air conditioner",
+        "hvac_modes": ["off", "cool", "heat", "auto"],
+        "current_temperature": 24,
+        "temperature": 22,
+        "min_temp": 16,
+        "max_temp": 30,
+        "target_temp_step": 0.5,
+        "supported_features": 385
+      },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "cover.bedroom_blinds",
+      "state": "closed",
+      "attributes": {
+        "friendly_name": "Blinds",
+        "current_position": 0,
+        "supported_features": 15
+      },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "alarm_control_panel.home_alarm",
+      "state": "disarmed",
+      "attributes": {
+        "friendly_name": "Home alarm",
+        "code_format": null,
+        "code_arm_required": false,
+        "supported_features": 3
+      },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "binary_sensor.front_door",
+      "state": "off",
+      "attributes": { "friendly_name": "Front door", "device_class": "door" },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "weather.home",
+      "state": "sunny",
+      "attributes": { "friendly_name": "Home", "temperature": 18, "humidity": 40 },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "person.alex_morgan",
+      "state": "home",
+      "attributes": { "friendly_name": "Alex Morgan", "user_id": "user-owner" },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    },
+    {
+      "entity_id": "person.sam_rivers",
+      "state": "not_home",
+      "attributes": { "friendly_name": "Sam Rivers" },
+      "last_changed": "2026-01-15T08:00:00.000Z",
+      "last_updated": "2026-01-15T08:00:00.000Z"
+    }
+  ],
+  "config/area_registry/list": [
+    { "area_id": "living_room", "name": "Living room", "floor_id": null, "aliases": [] },
+    { "area_id": "kitchen", "name": "Kitchen", "floor_id": null, "aliases": [] },
+    { "area_id": "bedroom", "name": "Bedroom", "floor_id": null, "aliases": [] },
+    { "area_id": "hallway", "name": "Hallway", "floor_id": null, "aliases": [] }
+  ],
+  "config/floor_registry/list": [],
+  "config/label_registry/list": [],
+  "config/device_registry/list": [
+    { "id": "device-ceiling-lamp", "name": "Ceiling lamp", "name_by_user": null, "area_id": "living_room", "manufacturer": "Acme", "model": "Bulb 1", "entry_type": null, "disabled_by": null },
+    { "id": "device-reading-lamp", "name": "Reading lamp", "name_by_user": null, "area_id": "living_room", "manufacturer": "Acme", "model": "Bulb 2", "entry_type": null, "disabled_by": null },
+    { "id": "device-television", "name": "Television", "name_by_user": null, "area_id": "living_room", "manufacturer": "Acme", "model": "Screen 55", "entry_type": null, "disabled_by": null },
+    { "id": "device-climate-sensor", "name": "Climate sensor", "name_by_user": null, "area_id": "living_room", "manufacturer": "Acme", "model": "Sense 2", "entry_type": null, "disabled_by": null },
+    { "id": "device-kettle", "name": "Kettle", "name_by_user": null, "area_id": "kitchen", "manufacturer": "Acme", "model": "Plug 3", "entry_type": null, "disabled_by": null },
+    { "id": "device-air-conditioner", "name": "Air conditioner", "name_by_user": null, "area_id": "bedroom", "manufacturer": "Acme", "model": "Cool 9", "entry_type": null, "disabled_by": null },
+    { "id": "device-blinds", "name": "Blinds", "name_by_user": null, "area_id": "bedroom", "manufacturer": "Acme", "model": "Shade 4", "entry_type": null, "disabled_by": null },
+    { "id": "device-alarm", "name": "Alarm panel", "name_by_user": null, "area_id": "hallway", "manufacturer": "Acme", "model": "Guard 1", "entry_type": null, "disabled_by": null },
+    { "id": "device-front-door", "name": "Front door sensor", "name_by_user": null, "area_id": "hallway", "manufacturer": "Acme", "model": "Contact 1", "entry_type": null, "disabled_by": null }
+  ],
+  "config/entity_registry/list": [
+    { "entity_id": "light.ceiling_lamp", "device_id": "device-ceiling-lamp", "area_id": null, "platform": "demo", "name": null, "original_name": null, "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "light.reading_lamp", "device_id": "device-reading-lamp", "area_id": null, "platform": "demo", "name": null, "original_name": null, "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "media_player.television", "device_id": "device-television", "area_id": null, "platform": "demo", "name": null, "original_name": null, "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "sensor.living_room_temperature", "device_id": "device-climate-sensor", "area_id": null, "platform": "demo", "name": null, "original_name": null, "original_device_class": "temperature", "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "switch.kettle", "device_id": "device-kettle", "area_id": null, "platform": "demo", "name": null, "original_name": null, "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "climate.air_conditioner", "device_id": "device-air-conditioner", "area_id": null, "platform": "demo", "name": null, "original_name": null, "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "cover.bedroom_blinds", "device_id": "device-blinds", "area_id": null, "platform": "demo", "name": null, "original_name": null, "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "alarm_control_panel.home_alarm", "device_id": "device-alarm", "area_id": null, "platform": "demo", "name": null, "original_name": null, "disabled_by": null, "hidden_by": null, "entity_category": null },
+    { "entity_id": "binary_sensor.front_door", "device_id": "device-front-door", "area_id": null, "platform": "demo", "name": null, "original_name": null, "original_device_class": "door", "disabled_by": null, "hidden_by": null, "entity_category": null }
+  ],
+  "get_services": {},
+  "frontend/get_system_data:premium-home.shared-house.v1": {
+    "value": {
+      "schema": "premium-home-house-configuration",
+      "version": 1,
+      "revision": 1,
+      "updatedAt": "2026-01-15T08:00:00.000Z",
+      "updatedByUserId": "user-owner",
+      "publication": { "source": "migration" },
+      "dashboard": {
+        "storageVersion": 14,
+        "sections": [],
+        "widgets": [],
+        "widgetTypeLayoutOverrides": {},
+        "widgetLayoutOverrides": {},
+        "responsiveLayouts": {}
+      },
+      "security": { "alarmEntityId": null, "visibleSensorEntityIds": null, "visibleCameraEntityIds": null },
+      "rooms": { "customRooms": [], "hiddenEntitiesByRoom": {} }
+    }
+  },
+  "weather/get_forecasts:daily": { "response": { "weather.home": { "forecast": [] } } },
+  "casaui/radio/stations": { "stations": [] }
+}

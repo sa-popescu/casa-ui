@@ -109,7 +109,7 @@ describe('CompactDeviceSheet', () => {
 
   it('only covers the kinds it knows', () => {
     expect(hasCompactDetail(aircon)).toBe(true);
-    expect(hasCompactDetail({ ...aircon, kind: 'camera' })).toBe(false);
+    expect(hasCompactDetail({ ...aircon, kind: 'members' })).toBe(false);
     expect(hasCompactDetail(null)).toBe(false);
   });
 });

@@ -67,13 +67,31 @@ describe('SettingsHouseAccessSection', () => {
     expect(screen.getByText('Account corrente')).toBeTruthy();
   });
 
-  it('does not present frontend-only guest URLs as real access credentials', () => {
-    renderSection({ view: 'guest' });
+  it('does not list guest access, which Home Assistant cannot issue yet', () => {
+    renderSection();
 
-    expect(screen.getByText('Accessi temporanei in preparazione')).toBeTruthy();
-    expect(screen.getByText(/Nessun accesso simulato/)).toBeTruthy();
-    expect(screen.queryByText('Rigenera QR')).toBeNull();
-    expect(screen.queryByText('Copia Link')).toBeNull();
+    expect(screen.queryByText('Accessi ospiti')).toBeNull();
+    expect(screen.queryByText(/versione successiva/)).toBeNull();
+    expect(screen.getAllByRole('button').map((button) => button.textContent)).toEqual([
+      expect.stringMatching(/^Membri casa/),
+      expect.stringMatching(/^Condividi dashboard/),
+    ]);
+  });
+
+  it('leaves the member pictures out of the reading order, next to their names', () => {
+    render(
+      <DashboardSecurityProvider value={ownerSecurity}>
+        <SettingsHouseAccessSection
+          view="members"
+          onViewChange={vi.fn()}
+          houseMembers={[{ id: 'user-1', name: 'Mattia', avatarUrl: '/avatars/mattia.jpg' }]}
+        />
+      </DashboardSecurityProvider>,
+    );
+
+    const picture = document.querySelector('img');
+    expect(picture?.getAttribute('alt')).toBe('');
+    expect(screen.getByText('Mattia')).toBeTruthy();
   });
 
   it('keeps sharing actions fail-closed for a limited user', () => {

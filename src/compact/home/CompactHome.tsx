@@ -1,11 +1,9 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   ArrowDown,
   ArrowUp,
-  Bell,
   ChevronRight,
-  Cloud,
   Eye,
   EyeOff,
   Minus,
@@ -15,7 +13,6 @@ import {
   Search,
   Settings2,
   Star,
-  Sun,
   Thermometer,
   Users,
   Video,
@@ -28,11 +25,14 @@ import type { HomeAttentionItem } from '../../components/homeAttention/homeAtten
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { MockEntityStateMap } from '../../types/ha';
 import { CompactAvatar } from '../shell/CompactNavigation';
+import { ActivityBellButton } from '../shell/ShellActivity';
 import { buildHomeView, type HomeGroup, type HomeTile } from './homeViewModel';
 import { HomeSearch } from './HomeSearch';
 import { PeopleSheet } from './PeopleSheet';
+import { shouldOpenSearchFromShortcut } from './searchShortcut';
 import type { TileConnection, TileToggle } from './tileModel';
-import { weatherConditionKey } from './weatherCondition';
+import { weatherConditionIcon, weatherConditionKey } from './weatherCondition';
+import { toDisplayTemperature, weatherTemperatureUnit } from '../detail/weatherModel';
 import './search.css';
 import '../shell/shell.css';
 import './home.css';
@@ -73,26 +73,24 @@ export type CompactHomeProps = {
   onClimateStep: (widget: Widget, nextSetpoint: number) => void;
   onOpenRoom: (areaId: string | null) => void;
   onOpenActivity: () => void;
-  onOpenBaby: () => void;
+  // Absent when this installation has no baby camera set up.
+  onOpenBaby?: () => void;
   onOpenWeather: () => void;
 };
-
-function weatherIcon(condition: string | undefined) {
-  if (!condition) return Cloud;
-  return condition === 'sunny' || condition === 'clear-night' ? Sun : Cloud;
-}
 
 function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Widget, next: number) => void }) {
   const { t, formatNumber } = useI18n();
   const setpoint = tile.presentation.setpoint;
   if (setpoint === undefined) return null;
   const step = tile.presentation.setpointStep && tile.presentation.setpointStep > 0 ? tile.presentation.setpointStep : 0.5;
+  const { setpointMin, setpointMax } = tile.presentation;
   return (
     <>
       <button
         type="button"
         className="cx-stepper-button"
         aria-label={t('compact.home.setpointDown', { name: tile.presentation.name })}
+        disabled={setpointMin !== undefined && setpoint - step < setpointMin}
         onClick={() => onStep(tile.widget, setpoint - step)}
       >
         <Minus size={16} aria-hidden="true" />
@@ -104,6 +102,7 @@ function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Wid
         type="button"
         className="cx-stepper-button"
         aria-label={t('compact.home.setpointUp', { name: tile.presentation.name })}
+        disabled={setpointMax !== undefined && setpoint + step > setpointMax}
         onClick={() => onStep(tile.widget, setpoint + step)}
       >
         <Plus size={16} aria-hidden="true" />
@@ -114,26 +113,39 @@ function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Wid
 
 // What the icon does, said the way it happens: "Turn off" would read as
 // "unlock" on a lock or say nothing about a cover or a player.
-function toggleLabelKey(toggle: TileToggle, isOn: boolean): TranslationKey {
+function toggleLabelKey(toggle: TileToggle, isOn: boolean, moving = false, entityId = ''): TranslationKey {
   switch (toggle) {
     case 'media':
       return isOn ? 'compact.home.pause' : 'compact.home.play';
     case 'cover':
+    case 'valve':
+      // Something on its way stops on a tap; reversing it is two taps away.
+      if (moving) return 'detailDevices.home.stop';
       return isOn ? 'compact.home.coverClose' : 'compact.home.coverOpen';
     case 'vacuum':
       return isOn ? 'compact.home.vacuumPause' : 'compact.home.vacuumStart';
+    case 'siren':
+      return 'detailDevices.home.silence';
+    case 'run': {
+      const domain = entityId.split('.')[0];
+      return domain === 'scene' ? 'detailDevices.home.activate' : domain === 'script' ? 'detailDevices.home.run' : 'detailDevices.home.press';
+    }
     default:
       return isOn ? 'compact.home.turnOff' : 'compact.home.turnOn';
   }
 }
 
-function TileFor({
+// What a tile needs from the page drawing it. Rooms draws its devices with
+// this same component, so both pages switch and describe them alike.
+export type TileActions = Pick<CompactHomeProps, 'connection' | 'onToggleTile' | 'onOpenTile' | 'onClimateStep'>;
+
+export function TileFor({
   tile,
   props,
   context,
 }: {
   tile: HomeTile;
-  props: CompactHomeProps;
+  props: TileActions;
   // Shown before the status in the summary rows ("Kitchen · On").
   context?: string;
 }) {
@@ -147,10 +159,11 @@ function TileFor({
       icon={presentation.icon}
       tone={presentation.tone}
       wide={tile.wide}
-      isOn={presentation.toggle ? presentation.isOn : undefined}
+      // Running a scene is an action, not a state: no pressed/unpressed.
+      isOn={presentation.toggle && presentation.toggle !== 'run' ? presentation.isOn : undefined}
       onToggle={presentation.toggle && props.connection !== 'offline' ? () => props.onToggleTile(widget) : undefined}
       busy={presentation.command === 'pending' || presentation.command === 'slow'}
-      toggleLabel={t(toggleLabelKey(presentation.toggle, presentation.isOn), { name: presentation.name })}
+      toggleLabel={t(toggleLabelKey(presentation.toggle, presentation.isOn, presentation.moving, widget.entityId), { name: presentation.name })}
       onOpen={() => props.onOpenTile(widget)}
       openLabel={t('compact.home.openDetail', { name: presentation.name, status })}
       trailing={
@@ -355,23 +368,39 @@ export function CompactHome(props: CompactHomeProps) {
 
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isPeopleOpen, setIsPeopleOpen] = useState(false);
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const searchButtonRef = useRef<HTMLButtonElement | null>(null);
+
+  // The search sheet gives focus back to whatever had it, and so does a device
+  // opened from it. After Ctrl+K from nowhere in particular, that is the
+  // search button, not the top of the document.
+  const openSearch = () => {
+    const active = document.activeElement;
+    if (!active || active === document.body) searchButtonRef.current?.focus({ preventScroll: true });
+    setIsSearchOpen(true);
+  };
+  const openSearchRef = useRef(openSearch);
+  openSearchRef.current = openSearch;
 
   // Ctrl+K (Cmd+K on a Mac) opens the search from anywhere on Home.
+  const isEditingLayout = editing.isEditing;
   useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'k') {
-        event.preventDefault();
-        setIsSearchOpen(true);
-      }
+      if (!shouldOpenSearchFromShortcut(event, { isEditing: isEditingLayout, home: pageRef.current })) return;
+      event.preventDefault();
+      openSearchRef.current();
     };
     window.addEventListener('keydown', handleKeyDown);
     return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+  }, [isEditingLayout]);
 
   const weather = view.weatherEntityId ? states[view.weatherEntityId] : undefined;
   const weatherKey = weatherConditionKey(weather?.state);
-  const weatherTemperature = typeof weather?.rawAttributes?.temperature === 'number' ? weather.rawAttributes.temperature : undefined;
-  const WeatherIcon = weatherIcon(weather?.state);
+  // In the unit the weather card is set to, like the weather detail.
+  const weatherTemperature = typeof weather?.rawAttributes?.temperature === 'number'
+    ? toDisplayTemperature(weather.rawAttributes.temperature, weatherTemperatureUnit(weather), view.weatherUnit)
+    : undefined;
+  const WeatherIcon = weatherConditionIcon(weather?.state, states['sun.sun']?.state === 'below_horizon');
   const attention = props.attentionItems;
   const today = formatDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
 
@@ -379,7 +408,7 @@ export function CompactHome(props: CompactHomeProps) {
     view.groups.find((group) => group.tiles.some((candidate) => candidate.widget.id === tile.widget.id))?.title;
 
   return (
-    <div className="cx-page" data-testid="compact-home">
+    <div className="cx-page" data-testid="compact-home" ref={pageRef}>
       <header className="cx-page__header">
         <div className="cx-page__titles">
           <h1 className="cx-page__title">{t('compact.home.title')}</h1>
@@ -388,22 +417,32 @@ export function CompactHome(props: CompactHomeProps) {
           </span>
         </div>
         {props.isPhone ? (
-          <>
-            <button type="button" className="cx-header-button" onClick={props.onOpenBaby} aria-label={t('compact.nav.babyLive')}>
-              <Video size={18} aria-hidden="true" />
-              {t('babyMonitor.title')}
+          <div className="cx-page__actions">
+            {props.onOpenBaby ? (
+              <button type="button" className="cx-header-button cx-header-button--baby" onClick={props.onOpenBaby} aria-label={t('compact.nav.babyLive')}>
+                <Video size={18} aria-hidden="true" />
+                <span className="cx-header-button__text">{t('babyMonitor.title')}</span>
+              </button>
+            ) : null}
+            <button
+              ref={searchButtonRef}
+              type="button"
+              className="cx-header-button"
+              data-icon-only
+              onClick={openSearch}
+              aria-label={t('compact.search.open')}
+              aria-haspopup="dialog"
+            >
+              <Search size={18} aria-hidden="true" />
             </button>
-            <button type="button" className="cx-header-button" data-icon-only onClick={props.onOpenActivity} aria-label={t('compact.activity.openWithCount', { count: props.activityBadge })}>
-              <Bell size={18} aria-hidden="true" />
-              {props.activityBadge > 0 ? <span className="cx-header-button__dot" aria-hidden="true" /> : null}
-            </button>
+            <ActivityBellButton count={props.activityBadge} onOpen={props.onOpenActivity} />
             <button type="button" className="cx-header-button" data-icon-only onClick={props.user.onOpen} aria-label={t('navigation.profile.open')} style={{ borderRadius: 999 }}>
               <CompactAvatar name={props.user.name} avatarUrl={props.user.avatarUrl} />
             </button>
-          </>
+          </div>
         ) : (
           <>
-            <button type="button" className="cx-search-button" onClick={() => setIsSearchOpen(true)} aria-keyshortcuts="Control+K">
+            <button ref={searchButtonRef} type="button" className="cx-search-button" onClick={openSearch} aria-keyshortcuts="Control+K" aria-haspopup="dialog">
               <Search size={16} aria-hidden="true" />
               <span className="cx-search-button__text">{t('compact.search.open')}</span>
               <kbd>Ctrl K</kbd>

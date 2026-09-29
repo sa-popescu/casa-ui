@@ -20,15 +20,22 @@
     ?route=/bebe        the Home Assistant route below the panel
     ?appearance=light   forces the app appearance
     ?app=/some/path     the app URL loaded in the iframe (default "/")
+    ?fixture=/tests/fixtures/sample-home.json
+                        another same-origin snapshot; the Playwright suite uses
+                        this committed, invented one
 -->
 <script type="module">
   const params = new URLSearchParams(location.search);
   const log = (...args) => console.info('[harness]', ...args);
 
+  // Only snapshots served by this dev server, never another origin.
+  const fixtureUrl = new URL(params.get('fixture') ?? '/dev-fixtures/ha-snapshot.json', location.origin);
+  if (fixtureUrl.origin !== location.origin) throw new Error('dev harness: the fixture must be same-origin');
+
   const [doc, snapshot] = await Promise.all([
     fetch('/docs/home-assistant-panel-bridge.md').then((response) => response.text()),
-    fetch('/dev-fixtures/ha-snapshot.json').then((response) => {
-      if (!response.ok) throw new Error('dev-fixtures/ha-snapshot.json is missing');
+    fetch(fixtureUrl.pathname).then((response) => {
+      if (!response.ok) throw new Error(`${fixtureUrl.pathname} is missing`);
       return response.json();
     }),
   ]);
@@ -51,7 +58,7 @@
     'casaui.app-configurations.v1': snapshot['frontend/get_system_data:casaui.app-configurations.v1']?.value ?? null,
   };
   let coreUserData = {};
-  const user = { id: 'dev-user', name: 'Andrei', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
+  const user = snapshot.user ?? { id: 'dev-user', name: 'Andrei', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
 
   const now = () => new Date().toISOString();
   function setState(entityId, state, attributes = {}) {

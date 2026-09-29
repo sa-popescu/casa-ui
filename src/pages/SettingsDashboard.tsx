@@ -7,19 +7,18 @@ import {
   BellRing,
   Box,
   CalendarClock,
+  Check,
   ChevronRight,
   Clock,
   Cpu,
   Database,
-  Download,
   DownloadCloud,
   Gauge,
   Globe,
   HardDrive,
   FileJson,
-  House,
   Info,
-  LayoutDashboard,
+  Languages,
   Layers3,
   Link2,
   LifeBuoy,
@@ -34,12 +33,10 @@ import {
   Router,
   RotateCcw,
   Server,
-  Settings2,
   ShieldCheck,
-  Thermometer,
+  SunMoon,
   Timer,
-  Upload,
-  UserRoundCog,
+  Users,
   Wifi,
   Wrench,
   Zap,
@@ -52,10 +49,6 @@ import type {
 } from '../services/haRegistryPresentation';
 import GlassToggle from '../components/ui/GlassToggle';
 import type { ProfileHouseMember } from '../components/settings/settingsHouseAccessModel';
-import {
-  SettingsCardPreview,
-  type SettingsPreviewMember,
-} from '../components/settings/SettingsCardPreview';
 import SettingsEntitiesList from '../components/settings/SettingsEntitiesList';
 import SettingsDevicesList, {
   SettingsDeviceDetail,
@@ -72,14 +65,11 @@ import type { DashboardSection, Widget } from '../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { useDashboardSecurity } from '../security/dashboardAccess';
-import { useSensitiveActionGate } from '../security/SensitiveActionGate';
 import {
   useHomeAttentionPreferences,
 } from '../components/homeAttention/homeAttentionPreferences';
 import { useHomeAttentionSuppressions } from '../components/homeAttention/homeAttentionSuppressions';
-import SettingsAttentionSection, {
-  SettingsAttentionPreview,
-} from '../components/settings/SettingsAttentionSection';
+import SettingsAttentionSection from '../components/settings/SettingsAttentionSection';
 import {
   buildSupportDiagnostics,
   createSupportDiagnosticsFilename,
@@ -92,7 +82,11 @@ import type {
   DashboardRevisionRecord,
 } from '../services/dashboardRevisionHistory';
 import type { DashboardLayoutSaveResult } from '../services/dashboardStorage';
-import { useI18n } from '../i18n/I18nProvider';
+import { resolveHaShellAccess } from '../services/haShellPreferences';
+import type { DashboardAppearanceMode } from '../theme/dashboardTheme';
+import { SUPPORTED_LOCALES, useI18n, type AppLocale } from '../i18n/I18nProvider';
+import type { TranslationKey } from '../i18n/translations';
+import { buildSettingsHubGroups, type SettingsHubGroupId, type SettingsHubRowId } from './settings/settingsHub';
 import {
   extractSensorHistoryValues,
   SENSOR_HISTORY_MAX_POINTS,
@@ -128,11 +122,20 @@ type SettingsDashboardProps = {
   sections: DashboardSection[];
   widgets: Widget[];
   houseMembers: ProfileHouseMember[];
+  /** @deprecated Nothing reads it since the Dashboard page was removed. */
   currentLayoutId?: string;
   sensorHistoryByEntity?: Record<string, number[]>;
   onDeveloperModeChange: (value: boolean) => void;
-  onDownloadBackup: () => void;
-  onRestoreBackup: (file: File) => Promise<void>;
+  /**
+   * @deprecated Exporting and restoring the Casa UI configuration live on the
+   * Configuration page (SettingsDataBackupSection) alone now.
+   */
+  onDownloadBackup?: () => void;
+  /** @deprecated See onDownloadBackup. */
+  onRestoreBackup?: (file: File) => Promise<void>;
+  // This device's theme. The row and its page appear only when both are given.
+  appearanceMode?: DashboardAppearanceMode;
+  onAppearanceModeChange?: (mode: DashboardAppearanceMode) => void;
   layoutRevisions?: DashboardRevisionRecord[];
   layoutRevisionHistoryStatus?: DashboardRevisionHistoryStatus;
   onRefreshLayoutRevisions?: () => Promise<boolean>;
@@ -218,12 +221,14 @@ function entityName(entityId: string, entity: MockEntityState) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function formatEntityValue(entity: MockEntityState) {
+// A reading for display; null when the sensor has nothing usable to show, so
+// the caller can leave it out rather than print a raw state.
+function formatEntityValue(entity: MockEntityState, formatNumber: FormatNumber): string | null {
   const value = parseNumericState(entity);
   if (value === null) {
-    return entity.state || 'n/d';
+    return isUsableState(entity) ? normalizeText(entity.state) || null : null;
   }
-  const rounded = Math.abs(value) >= 100 ? Math.round(value) : Math.round(value * 10) / 10;
+  const rounded = formatNumber(value, { maximumFractionDigits: Math.abs(value) >= 100 ? 0 : 1 });
   return `${rounded}${entity.unit ? ` ${entity.unit}` : ''}`;
 }
 
@@ -287,23 +292,25 @@ function resolveHistoryForEntity(historyMap: Record<string, number[]> | undefine
   return (direct ?? lower ?? []).filter((value) => Number.isFinite(value));
 }
 
-function formatPercent(value: number) {
-  return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)}%`;
+type FormatNumber = ReturnType<typeof useI18n>['formatNumber'];
+
+function formatPercent(value: number, formatNumber: FormatNumber) {
+  return `${formatNumber(value, { maximumFractionDigits: value < 10 ? 1 : 0 })}%`;
 }
 
 // A single-digit round trip loses its meaning when rounded to whole ms.
-function formatLatency(ms: number) {
-  return `${ms < 10 ? (Math.round(ms * 10) / 10).toString() : Math.round(ms)} ms`;
+function formatLatency(ms: number, formatNumber: FormatNumber) {
+  return `${formatNumber(ms, { maximumFractionDigits: ms < 10 ? 1 : 0 })} ms`;
 }
 
-function sizeLabel(match: SystemSensorMatch | null): string | null {
+function sizeLabel(match: SystemSensorMatch | null, locale: string): string | null {
   const value = match ? parseNumericState(match.entity) : null;
-  return match && value !== null ? formatDataSize(value, entityUnit(match.entity)) : null;
+  return match && value !== null ? formatDataSize(value, entityUnit(match.entity), locale) : null;
 }
 
-function rateLabel(match: SystemSensorMatch | null): string | null {
+function rateLabel(match: SystemSensorMatch | null, locale: string): string | null {
   const value = match ? parseNumericState(match.entity) : null;
-  return match && value !== null ? formatDataRate(value, entityUnit(match.entity)) : null;
+  return match && value !== null ? formatDataRate(value, entityUnit(match.entity), locale) : null;
 }
 
 // Used plus free only adds up when both sensors speak the same unit; System
@@ -326,7 +333,11 @@ function derivedUsagePercent(
   return denominator && denominator > 0 ? clamp((usedValue / denominator) * 100, 0, 100) : null;
 }
 
-function usageHint(used: SystemSensorMatch | null, free: SystemSensorMatch | null): string | undefined {
+function usageHint(
+  used: SystemSensorMatch | null,
+  free: SystemSensorMatch | null,
+  locale: string,
+): string | undefined {
   const usedValue = used ? parseNumericState(used.entity) : null;
   const freeValue = free ? parseNumericState(free.entity) : null;
   if (!used || !free || usedValue === null || freeValue === null) {
@@ -336,7 +347,7 @@ function usageHint(used: SystemSensorMatch | null, free: SystemSensorMatch | nul
   if (entityUnit(free.entity) !== unit) {
     return undefined;
   }
-  return `${formatDataSize(usedValue, unit)} / ${formatDataSize(usedValue + freeValue, unit)}`;
+  return `${formatDataSize(usedValue, unit, locale)} / ${formatDataSize(usedValue + freeValue, unit, locale)}`;
 }
 
 function collectUpdateEntities(haStates: MockEntityStateMap): UpdateEntityMatch[] {
@@ -393,17 +404,17 @@ function statusLabel(status: HaConnectionStatus, t: ReturnType<typeof useI18n>['
   return t('settings.status.offline');
 }
 
-function statusToneClass(status: HaConnectionStatus) {
+function connectionTone(status: HaConnectionStatus): StatusTone {
   if (status === 'connected') {
-    return 'border-[color:color-mix(in_srgb,var(--ui-success)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-success)_12%,transparent)] text-[color:var(--ui-success)]';
+    return 'ok';
   }
   if (status === 'connecting' || status === 'reconnecting') {
-    return 'border-[color:color-mix(in_srgb,var(--ui-warning)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-warning)_12%,transparent)] text-[color:var(--ui-warning)]';
+    return 'warn';
   }
   if (status === 'error' || status === 'reauth_required') {
-    return 'border-[color:color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)]';
+    return 'danger';
   }
-  return 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] text-[color:var(--ui-text-secondary)]';
+  return 'neutral';
 }
 
 /* ------------------------------------------------------------------ */
@@ -564,16 +575,17 @@ function MiniSparkline({ id, data }: { id: string; data: number[] }) {
   return (
     <ResponsiveContainer width="100%" height="100%">
       <AreaChart data={chartData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
+        {/* The accent token, so the line keeps its contrast on both themes. */}
         <defs>
           <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" stopColor="rgb(99,102,241)" stopOpacity={0.24} />
-            <stop offset="100%" stopColor="rgb(99,102,241)" stopOpacity={0.02} />
+            <stop offset="0%" style={{ stopColor: 'var(--ui-accent)', stopOpacity: 0.24 }} />
+            <stop offset="100%" style={{ stopColor: 'var(--ui-accent)', stopOpacity: 0.02 }} />
           </linearGradient>
         </defs>
         <Area
           type="monotone"
           dataKey="value"
-          stroke="rgb(99,102,241)"
+          stroke="var(--ui-accent)"
           strokeWidth={1.8}
           fill={`url(#${id})`}
           dot={false}
@@ -703,18 +715,6 @@ function DangerButton({
   );
 }
 
-function StatTile({ icon: Icon, label, value }: { icon: LucideIcon; label: string; value: string | number }) {
-  return (
-    <div className="rounded-[1.05rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-2.5">
-      <span className="inline-flex h-8 w-8 items-center justify-center rounded-[0.7rem] bg-[color:rgb(var(--ui-accent-rgb)/0.14)] text-[color:rgb(var(--ui-accent-rgb)/0.96)]">
-        <Icon size={15} />
-      </span>
-      <p className="mt-2 text-[1.25rem] font-semibold leading-none tracking-[-0.02em] text-[color:var(--ui-text-primary)]">{value}</p>
-      <p className="mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">{label}</p>
-    </div>
-  );
-}
-
 function InfoRow({ icon: Icon, title, subtitle }: { icon: LucideIcon; title: string; subtitle: string }) {
   return (
     <div className="flex items-center gap-2.5 border-t border-[color:var(--ui-border)] py-2.5 first:border-t-0">
@@ -819,122 +819,158 @@ function oddLastSpan(index: number, count: number, span: string) {
   return count > 1 && count % 2 === 1 && index === count - 1 ? span : '';
 }
 
-function SettingsDestination({
-  icon: Icon,
+/* ------------------------------------------------------------------ */
+/* Grouped list rows, phone settings style                             */
+/* ------------------------------------------------------------------ */
+
+// One group of rows on a solid surface, under a small heading.
+function SettingsList({
   title,
-  subtitle,
-  onClick,
+  children,
+  className = '',
 }: {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  onClick: () => void;
+  title?: string;
+  children: React.ReactNode;
+  className?: string;
 }) {
+  const headingId = React.useId();
   return (
-    <button
-      type="button"
-      onClick={onClick}
-      className="group flex min-h-[5.25rem] w-full items-center gap-3 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] px-4 py-3 text-left shadow-[0_12px_28px_var(--ui-shadow-soft)] backdrop-blur-2xl transition-[background-color,border-color,transform] hover:border-[color:var(--ui-border-strong)] hover:bg-[color:var(--ui-surface-glass-strong)] active:scale-[0.99]"
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-        <Icon size={18} />
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-sm font-semibold text-[color:var(--ui-text-primary)]">{title}</span>
-        <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">{subtitle}</span>
-      </span>
-      <ChevronRight
-        size={17}
-        className="shrink-0 text-[color:var(--ui-text-tertiary)] transition-transform group-hover:translate-x-0.5"
-      />
-    </button>
+    <section aria-labelledby={title ? headingId : undefined} className={className}>
+      {title ? (
+        <h2
+          id={headingId}
+          className="mb-2 px-1 text-xs font-semibold uppercase tracking-[0.08em] text-[color:var(--ui-text-secondary)]"
+        >
+          {title}
+        </h2>
+      ) : null}
+      <ul className="dashboard-content-surface divide-y divide-[color:var(--ui-separator)] overflow-hidden rounded-xl">
+        {children}
+      </ul>
+    </section>
   );
 }
 
-function SettingsProfileRow({
-  name,
-  detail,
-  avatarUrl,
-  openLabel,
-  onOpen,
+// A row that opens something: icon (or avatar), title, a one-line value or
+// status on the right and a chevron. The value is part of the accessible name,
+// so a screen reader hears "Connection, Connected".
+function SettingsListRow({
+  icon: Icon,
+  leading,
+  title,
+  subtitle,
+  value,
+  tone,
+  onClick,
 }: {
-  name: string;
-  detail?: string;
-  avatarUrl?: string;
-  openLabel: string;
-  onOpen: () => void;
+  icon?: LucideIcon;
+  leading?: React.ReactNode;
+  title: string;
+  subtitle?: string;
+  value?: string | null;
+  tone?: StatusTone;
+  onClick: () => void;
 }) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onClick}
+        className="flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--ui-focus-ring)] active:bg-[color:var(--ui-fill-secondary)]"
+      >
+        {leading ?? (Icon ? (
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+            <Icon size={17} aria-hidden="true" />
+          </span>
+        ) : null)}
+        <span className="min-w-0 flex-1">
+          <span className="block truncate text-sm font-medium text-[color:var(--ui-text-primary)]">{title}</span>
+          {subtitle ? (
+            <span className="mt-0.5 block truncate text-xs text-[color:var(--ui-text-secondary)]">{subtitle}</span>
+          ) : null}
+        </span>
+        {value ? (
+          <span className="flex min-w-0 max-w-[48%] shrink-0 items-center gap-1.5 text-sm text-[color:var(--ui-text-secondary)]">
+            {tone ? <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[tone]}`} /> : null}
+            <span className="truncate">{value}</span>
+          </span>
+        ) : null}
+        <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-[color:var(--ui-text-tertiary)]" />
+      </button>
+    </li>
+  );
+}
+
+// A row of a single choice (theme, language): the chosen one carries a check.
+function SettingsChoiceRow({
+  leading,
+  title,
+  selected,
+  onSelect,
+}: {
+  leading: React.ReactNode;
+  title: string;
+  selected: boolean;
+  onSelect: () => void;
+}) {
+  return (
+    <li>
+      <button
+        type="button"
+        onClick={onSelect}
+        aria-pressed={selected}
+        className="flex min-h-14 w-full min-w-0 items-center gap-3 px-4 py-2 text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--ui-focus-ring)]"
+      >
+        {leading}
+        <span className="min-w-0 flex-1 truncate text-sm font-medium text-[color:var(--ui-text-primary)]">{title}</span>
+        {selected ? (
+          <Check size={18} strokeWidth={2.5} aria-hidden="true" className="shrink-0 text-[color:var(--ui-accent)]" />
+        ) : (
+          <span aria-hidden="true" className="h-[18px] w-[18px] shrink-0" />
+        )}
+      </button>
+    </li>
+  );
+}
+
+function ProfileAvatar({ name, avatarUrl }: { name: string; avatarUrl?: string }) {
+  const [failed, setFailed] = useState(false);
   const initials = name.trim().slice(0, 1).toUpperCase() || '?';
   return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={openLabel}
-      className="dashboard-content-surface group mb-3 flex w-full min-w-0 items-center gap-3 rounded-xl px-4 py-3 text-left transition-colors hover:border-[color:var(--ui-border-strong)] sm:mb-5"
-    >
-      <span className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color:var(--ui-fill-tertiary)] text-sm font-semibold text-[color:var(--ui-text-secondary)]">
-        {avatarUrl ? <img src={avatarUrl} alt="" className="h-full w-full object-cover" /> : initials}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block truncate text-[0.95rem] font-semibold text-[color:var(--ui-text-primary)]">{name}</span>
-        {detail ? <span className="block truncate text-xs text-[color:var(--ui-text-secondary)]">{detail}</span> : null}
-      </span>
-      <ChevronRight size={17} aria-hidden="true" className="shrink-0 text-[color:var(--ui-text-tertiary)] transition-transform group-hover:translate-x-0.5" />
-    </button>
+    <span className="flex h-10 w-10 shrink-0 items-center justify-center overflow-hidden rounded-full bg-[color:var(--ui-fill-secondary)] text-sm font-semibold text-[color:var(--ui-text-secondary)]">
+      {avatarUrl && !failed ? (
+        <img src={avatarUrl} alt={name} className="h-full w-full object-cover" onError={() => setFailed(true)} />
+      ) : (
+        initials
+      )}
+    </span>
   );
 }
 
-function SettingsHubCard({
-  icon: Icon,
-  title,
-  subtitle,
-  className = '',
-  iconClassName = '',
-  accentClassName = '',
-  onClick,
-  children,
-}: {
-  icon: LucideIcon;
-  title: string;
-  subtitle: string;
-  className?: string;
-  iconClassName?: string;
-  accentClassName?: string;
-  onClick: () => void;
-  children?: React.ReactNode;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      className={`dashboard-content-surface group relative flex min-h-[10.5rem] min-w-0 flex-col overflow-hidden rounded-xl p-3.5 text-left transition-[transform,border-color,background-color] duration-300 hover:-translate-y-0.5 hover:border-[color:var(--ui-border-strong)] active:translate-y-0 sm:min-h-[11rem] sm:rounded-xl sm:p-6 ${className}`}
-    >
-      {accentClassName ? (
-        <span
-          aria-hidden="true"
-          className={`cx-accent-wash pointer-events-none absolute inset-0 opacity-80 transition-opacity duration-300 group-hover:opacity-100 ${accentClassName}`}
-        />
-      ) : null}
-      <span className="relative z-10 flex min-w-0 items-start gap-2 sm:gap-3">
-        <Icon
-          size={20}
-          className={`mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)] ${iconClassName}`}
-        />
-        <span className="min-w-0 flex-1">
-          <span className="block text-[0.95rem] font-semibold tracking-[-0.025em] text-[color:var(--ui-text-primary)] sm:text-[1.05rem]">
-            {title}
-          </span>
-          <span className="mt-1 block text-[11px] leading-4 text-[color:var(--ui-text-secondary)] sm:text-xs sm:leading-5">{subtitle}</span>
-        </span>
-        <span className="liquid-glass-control flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] transition-transform duration-300 group-hover:translate-x-0.5 sm:h-8 sm:w-8">
-          <ChevronRight size={14} />
-        </span>
-      </span>
-
-      {children ? <span className="relative z-10 mt-auto block w-full pt-3 sm:pt-5">{children}</span> : null}
-    </button>
-  );
+// "1 cameră", "5 camere", "20 de camere": Romanian needs the three forms
+// Intl.PluralRules names one, few and other.
+function usePluralLabel() {
+  const { t, locale } = useI18n();
+  const rules = useMemo(() => new Intl.PluralRules(locale), [locale]);
+  return (base: string, count: number) => {
+    const form = rules.select(count);
+    const suffix = form === 'one' || form === 'few' ? form : 'other';
+    return t(`${base}.${suffix}` as TranslationKey, { count });
+  };
 }
+
+const APPEARANCE_LABEL_KEYS: Record<DashboardAppearanceMode, TranslationKey> = {
+  auto: 'profile.appearance.system',
+  light: 'profile.appearance.light',
+  dark: 'profile.appearance.dark',
+};
+
+const HUB_GROUP_TITLE_KEYS: Record<SettingsHubGroupId, TranslationKey> = {
+  home: 'settings.hub.group.home',
+  personal: 'settings.hub.group.personal',
+  admin: 'settings.hub.group.admin',
+  system: 'settings.hub.group.system',
+};
 
 function SettingsDetailShell({
   title,
@@ -969,15 +1005,17 @@ function SettingsDetailShell({
 // Every address this page draws. The System page used to be the fallback for
 // anything else under /settings, so a mistyped or outdated link opened the
 // power and update actions; an unknown address now opens the Settings hub.
+// That is also where the retired pages lead: /settings/home (its rows are on
+// the hub), /settings/dashboard (counters and a link to Home) and
+// /settings/security (one button to the Security page, now a hub row).
 const SETTINGS_PAGE_PATHS = new Set([
   '/support',
   '/settings',
-  '/settings/home',
   '/settings/devices',
   '/settings/entities',
-  '/settings/dashboard',
   '/settings/attention',
-  '/settings/security',
+  '/settings/appearance',
+  '/settings/language',
   '/settings/advanced',
   '/settings/data/history',
   '/settings/access',
@@ -1010,11 +1048,10 @@ export default function SettingsDashboard({
   sections,
   widgets,
   houseMembers,
-  currentLayoutId,
   sensorHistoryByEntity,
   onDeveloperModeChange,
-  onDownloadBackup,
-  onRestoreBackup,
+  appearanceMode,
+  onAppearanceModeChange,
   layoutRevisions = [],
   layoutRevisionHistoryStatus = 'idle',
   onRefreshLayoutRevisions,
@@ -1026,9 +1063,9 @@ export default function SettingsDashboard({
   managedSectionContent,
   profile,
 }: SettingsDashboardProps) {
-  const { locale, t } = useI18n();
+  const { locale, setLocale, t, formatNumber } = useI18n();
+  const pluralLabel = usePluralLabel();
   const security = useDashboardSecurity();
-  const sensitiveGate = useSensitiveActionGate();
   const {
     preferences: attentionPreferences,
     setPreferences: setAttentionPreferences,
@@ -1039,13 +1076,11 @@ export default function SettingsDashboard({
     clearSuppressions: clearAttentionSuppressions,
     releaseItem: releaseAttentionSuppression,
   } = useHomeAttentionSuppressions();
-  const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string>('');
   // A flag of its own, so the confirmation shows in every language; it used to
   // be recognised by the Italian wording of actionFeedback.
   const [diagnosticsDownloaded, setDiagnosticsDownloaded] = useState(false);
   const [isActionBusy, setIsActionBusy] = useState(false);
-  const [isRestoreBusy, setIsRestoreBusy] = useState(false);
   const [updatesPageOpen, setUpdatesPageOpen] = useState(false);
   // Re-render once a minute so uptime/duration labels stay fresh.
   const [nowTick, setNowTick] = useState(() => Date.now());
@@ -1199,15 +1234,15 @@ export default function SettingsDashboard({
       ? 'warn'
       : 'ok';
 
-  const ramMemHint = usageHint(memoryUse, memoryFree);
+  const ramMemHint = usageHint(memoryUse, memoryFree, locale);
   const diskHint = diskUse
-    ? t('settings.system.diskUsed', { used: sizeLabel(diskUse) ?? '—', free: sizeLabel(diskFree) ?? '—' })
+    ? t('settings.system.diskUsed', { used: sizeLabel(diskUse, locale) ?? '—', free: sizeLabel(diskFree, locale) ?? '—' })
     : diskFree
-      ? t('settings.system.diskFree', { free: sizeLabel(diskFree) ?? '—' })
+      ? t('settings.system.diskFree', { free: sizeLabel(diskFree, locale) ?? '—' })
       : undefined;
   const swapValueLabel =
-    swapPercent !== null ? `${Math.round(swapPercent)}%` : (sizeLabel(swapUse) ?? '--');
-  const swapHint = swapPercent !== null ? sizeLabel(swapUse) ?? undefined : undefined;
+    swapPercent !== null ? `${Math.round(swapPercent)}%` : (sizeLabel(swapUse, locale) ?? '--');
+  const swapHint = swapPercent !== null ? sizeLabel(swapUse, locale) ?? undefined : undefined;
   const loadAverages = (
     [
       ['load1m', 1],
@@ -1226,10 +1261,10 @@ export default function SettingsDashboard({
     bootTimeMs === null ? t('settings.system.restartUnavailable') : t('settings.system.lastRestart', { date: formatDateTime(new Date(bootTimeMs), locale) });
   const ipLabel = ipAddress && isUsableState(ipAddress.entity) ? normalizeText(ipAddress.entity.state) : '';
   const publicIpLabel = publicIp && isUsableState(publicIp.entity) ? normalizeText(publicIp.entity.state) : '';
-  const networkInLabel = rateLabel(networkIn);
-  const networkOutLabel = rateLabel(networkOut);
-  const speedDownloadLabel = rateLabel(speedDownload);
-  const speedUploadLabel = rateLabel(speedUpload);
+  const networkInLabel = rateLabel(networkIn, locale);
+  const networkOutLabel = rateLabel(networkOut, locale);
+  const speedDownloadLabel = rateLabel(speedDownload, locale);
+  const speedUploadLabel = rateLabel(speedUpload, locale);
   // speedtest.net reports 1 800 000 ms when its ping failed; show nothing then.
   const speedPingMs = speedPing
     ? normalizeLatencyMs(parseNumericState(speedPing.entity), entityUnit(speedPing.entity))
@@ -1241,15 +1276,15 @@ export default function SettingsDashboard({
   const lastBackupLabel = lastBackupMs === null ? null : formatDateTime(new Date(lastBackupMs), locale);
   const nextBackupMs = backupNext ? resolveTimestampMs(backupNext.entity) : null;
   const nextBackupLabel = nextBackupMs === null ? null : formatDateTime(new Date(nextBackupMs), locale);
-  const backupSizeLabel = backupSize ? formatEntityValue(backupSize.entity) : null;
+  const backupSizeLabel = backupSize ? formatEntityValue(backupSize.entity, formatNumber) : null;
 
   // --- Hardware and services ---
   const zigbeeResetMs = zigbeeLastReset ? resolveTimestampMs(zigbeeLastReset.entity) : null;
   const coreCpuValue = numberOf(coreCpu);
   const coreMemoryValue = numberOf(coreMemory);
   const coreUsageLabel = [
-    coreCpuValue === null ? null : `CPU ${formatPercent(coreCpuValue)}`,
-    coreMemoryValue === null ? null : `RAM ${formatPercent(coreMemoryValue)}`,
+    coreCpuValue === null ? null : `CPU ${formatPercent(coreCpuValue, formatNumber)}`,
+    coreMemoryValue === null ? null : `RAM ${formatPercent(coreMemoryValue, formatNumber)}`,
   ]
     .filter(Boolean)
     .join(' · ');
@@ -1310,33 +1345,6 @@ export default function SettingsDashboard({
         throw new Error(t('settings.system.backupNotStarted'));
       }
     }, t('settings.system.backupStarted'));
-  };
-
-  const handleRestoreBackup = async (event: React.ChangeEvent<HTMLInputElement>) => {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file) {
-      return;
-    }
-    const authorized = await sensitiveGate.authorize({
-      action: 'restore_backup',
-      capability: 'restore_backup',
-      title: t('settings.backup.restorePrompt'),
-      description: t('settings.backup.restoreDescription', { file: file.name, size: Math.max(1, Math.round(file.size / 1024)) }),
-    });
-    if (!authorized) {
-      return;
-    }
-    setIsRestoreBusy(true);
-    setActionFeedback('');
-    try {
-      await onRestoreBackup(file);
-      setActionFeedback(t('settings.system.backupRestored'));
-    } catch (error) {
-      setActionFeedback(error instanceof Error ? error.message : t('settings.system.restoreFailed'));
-    } finally {
-      setIsRestoreBusy(false);
-    }
   };
 
   const handleRestartServer = () => {
@@ -1519,49 +1527,33 @@ export default function SettingsDashboard({
     window.setTimeout(() => revokeObjectUrl(objectUrl), 0);
     setDiagnosticsDownloaded(true);
   };
-  const previewMembers: SettingsPreviewMember[] = houseMembers.map((member) => {
-    const memberState = normalizeLower(haStates[member.id]?.state);
-    const presence: SettingsPreviewMember['presence'] =
-      memberState === 'home' || memberState === 'on' || memberState === 'present'
-        ? 'home'
-        : memberState === 'not_home' || memberState === 'away' || memberState === 'off'
-          ? 'away'
-          : 'unknown';
-    return {
-      id: member.id,
-      name: member.name,
-      avatarUrl: member.avatarUrl,
-      presence,
-    };
-  });
-  const alarmPreviewStates = Object.entries(haStates).filter(([entityId]) =>
+  const alarmStates = Object.entries(haStates).filter(([entityId]) =>
     entityId.startsWith('alarm_control_panel.'),
   );
-  const lockPreviewStates = Object.entries(haStates).filter(([entityId]) =>
-    entityId.startsWith('lock.'),
-  );
-  const armedAlarmCount = alarmPreviewStates.filter(([, entity]) =>
+  const armedAlarmCount = alarmStates.filter(([, entity]) =>
     normalizeLower(entity.state).startsWith('armed_'),
   ).length;
-  const lockedLockCount = lockPreviewStates.filter(
-    ([, entity]) => normalizeLower(entity.state) === 'locked',
-  ).length;
   const canConfigureDashboard = security.can('edit_dashboard');
+  const canManageData =
+    security.can('download_backup') || security.can('restore_backup') || security.can('reset_dashboard');
+  const canChangeAppearance = Boolean(appearanceMode && onAppearanceModeChange);
 
   if (settingsPath === '/support') {
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={t('settings.support.title')}
         subtitle={t('settings.support.subtitle')}
         onBack={() => navigateTo('/profile')}
         backLabel={t('settings.profile.back')}
       >
+        {/* The diagnostics download lives on Advanced; an administrator gets
+            a way there, a member the reason there is none. */}
         <SupportFeedbackSection
           appVersion={__APP_VERSION__}
           haStatus={haStatus}
-          onDownloadDiagnostics={handleDownloadSupportDiagnostics}
-          diagnosticsFeedback={
-            diagnosticsDownloaded ? t('settings.system.diagnosticsDownloaded') : undefined
+          onOpenDiagnostics={
+            security.can('developer_mode') ? () => navigateTo('/settings/advanced') : undefined
           }
         />
       </SettingsDetailShell>
@@ -1569,225 +1561,286 @@ export default function SettingsDashboard({
   }
 
   if (settingsPath === '/settings') {
+    const hubGroups = buildSettingsHubGroups({
+      manageRooms: security.can('manage_rooms'),
+      manageSecurity: security.can('manage_security_config'),
+      maintainSystem: canMaintainSystem,
+      manageData: canManageData,
+      developerMode: security.can('developer_mode'),
+      hasProfile: Boolean(profile),
+      canChangeAppearance,
+      panelAvailable: resolveHaShellAccess().available,
+      hasUpdates: updateEntities.length > 0,
+      unassignedDeviceCount: deviceAreaCandidateCount,
+    });
+    const activeAttentionCategories = Object.values(attentionPreferences.categories).filter(Boolean).length;
+    const renderHubRow = (row: SettingsHubRowId) => {
+      switch (row) {
+        case 'rooms':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Layers3}
+              title={t('settings.hub.rooms')}
+              value={pluralLabel('settings.hub.roomsCount', haAreas.length)}
+              onClick={() => navigateTo('/rooms')}
+            />
+          );
+        case 'deviceAreas':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={MapPin}
+              title={t('settings.hub.deviceAreas')}
+              value={formatNumber(deviceAreaCandidateCount)}
+              tone="warn"
+              onClick={() => setDeviceAreaAssistantOpen(true)}
+            />
+          );
+        case 'people':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Users}
+              title={t('settings.access.title')}
+              value={pluralLabel('settings.hub.peopleCount', houseMembers.length)}
+              onClick={() => navigateTo('/settings/access')}
+            />
+          );
+        case 'attention':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={BellRing}
+              title={t('settings.attention.title')}
+              value={
+                attentionPreferences.enabled
+                  ? pluralLabel('settings.hub.attentionActive', activeAttentionCategories)
+                  : t('settings.attention.disabled')
+              }
+              onClick={() => navigateTo('/settings/attention')}
+            />
+          );
+        case 'security':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={ShieldCheck}
+              title={t('settings.security.title')}
+              value={
+                alarmStates.length === 0
+                  ? null
+                  : armedAlarmCount > 0
+                    ? t('settings.hub.alarmArmed')
+                    : t('settings.hub.alarmDisarmed')
+              }
+              onClick={() => navigateTo('/security')}
+            />
+          );
+        case 'profile':
+          return profile ? (
+            <SettingsListRow
+              key={row}
+              leading={<ProfileAvatar name={profile.name} avatarUrl={profile.avatarUrl} />}
+              title={profile.name}
+              subtitle={profile.detail}
+              onClick={profile.onOpen}
+            />
+          ) : null;
+        case 'appearance':
+          return appearanceMode ? (
+            <SettingsListRow
+              key={row}
+              icon={SunMoon}
+              title={t('profile.appearance.title')}
+              value={t(APPEARANCE_LABEL_KEYS[appearanceMode])}
+              onClick={() => navigateTo('/settings/appearance')}
+            />
+          ) : null;
+        case 'language':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Languages}
+              title={t('language.selector.label')}
+              value={t(`language.name.${locale}` as TranslationKey)}
+              onClick={() => navigateTo('/settings/language')}
+            />
+          );
+        case 'panel':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={PanelLeftClose}
+              title={t('settings.panel.title')}
+              onClick={() => navigateTo('/settings/panel')}
+            />
+          );
+        case 'connection':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Link2}
+              title={t('settings.hub.connection')}
+              value={statusLabel(haStatus, t)}
+              tone={connectionTone(haStatus)}
+              onClick={() => navigateTo('/settings/connections')}
+            />
+          );
+        case 'devices':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Router}
+              title={t('settings.devices.title')}
+              value={
+                deviceAttentionCount > 0
+                  ? t('settings.devices.attention', { count: deviceAttentionCount })
+                  : pluralLabel('settings.hub.devicesCount', haDeviceRegistry.length)
+              }
+              tone={deviceAttentionCount > 0 ? 'warn' : undefined}
+              onClick={() => navigateTo('/settings/devices')}
+            />
+          );
+        case 'entities':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Box}
+              title={t('settings.entities.title')}
+              value={formatNumber(Object.keys(haStates).length)}
+              onClick={() => navigateTo('/settings/entities')}
+            />
+          );
+        case 'system':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Activity}
+              title={t('settings.system.title')}
+              value={healthLabel}
+              tone={hasSystemTelemetry ? worstTone : 'neutral'}
+              onClick={() => navigateTo('/settings/system')}
+            />
+          );
+        case 'updates':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={DownloadCloud}
+              title={t('settings.updates.title')}
+              value={
+                availableUpdates.length > 0
+                  ? pluralLabel('settings.hub.updatesAvailable', availableUpdates.length)
+                  : t('settings.hub.upToDate')
+              }
+              tone={availableUpdates.length > 0 ? 'warn' : undefined}
+              onClick={() => {
+                setUpdatesPageOpen(true);
+                navigateTo('/settings/system');
+              }}
+            />
+          );
+        case 'data':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Database}
+              title={t('settings.config.title')}
+              onClick={() => navigateTo('/settings/data')}
+            />
+          );
+        case 'advanced':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Wrench}
+              title={t('settings.advanced.title')}
+              value={developerMode ? t('settings.hub.developerOn') : __APP_VERSION__}
+              onClick={() => navigateTo('/settings/advanced')}
+            />
+          );
+        default:
+          return null;
+      }
+    };
+
     return (
       <div key={settingsPath} className="dashboard-page-scroll text-[color:var(--ui-text-primary)]">
         <header className="dashboard-page-content-wide">
-          <div className="flex flex-wrap items-start justify-between gap-4">
-            <div className="min-w-0">
-              <h1 className="dashboard-page-title">{t('settings.title')}</h1>
-              <p className="dashboard-page-subtitle">
-                {t('settings.subtitle')}
-              </p>
-            </div>
-            <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-4 py-2 text-xs font-semibold text-[color:var(--ui-text-secondary)] backdrop-blur-2xl">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  haStatus === 'connected'
-                    ? 'bg-emerald-500'
-                    : haStatus === 'connecting' || haStatus === 'reconnecting'
-                      ? 'bg-amber-500'
-                      : 'bg-rose-500'
-                }`}
-              />
-              Home Assistant · {statusLabel(haStatus, t)}
-            </span>
-          </div>
+          <h1 className="dashboard-page-title">{t('settings.hub.title')}</h1>
         </header>
-
-        <main className="dashboard-page-content-wide mt-6 pb-10">
-          {profile ? <SettingsProfileRow {...profile} openLabel={t('navigation.profile.open')} /> : null}
-          <div className="grid auto-rows-[minmax(10.5rem,auto)] grid-cols-2 gap-3 sm:auto-rows-[minmax(11rem,auto)] sm:gap-5 xl:grid-cols-6">
-            <SettingsHubCard
-              icon={House}
-              title={t('settings.home.title')}
-              subtitle={t('settings.home.subtitle')}
-              className="col-span-2 !min-h-[7.5rem] xl:col-span-4 xl:!min-h-[15rem]"
-              iconClassName="text-[color:rgb(var(--ui-accent-rgb)/0.95)]"
-              accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(56,189,248,0.16),transparent_58%)]"
-              onClick={() => navigateTo('/settings/home')}
-            />
-
-            {security.can('manage_rooms') ? (
-              <SettingsHubCard
-                icon={UserRoundCog}
-                title={t('settings.access.title')}
-                subtitle={t('settings.access.subtitle')}
-                className="sm:col-span-1 xl:col-span-2 xl:min-h-[15rem]"
-                accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(168,85,247,0.15),transparent_58%)]"
-                onClick={() => openConfiguration('/settings/access')}
-              >
-                <SettingsCardPreview variant="people" members={previewMembers} />
-              </SettingsHubCard>
-            ) : null}
-
-            {canConfigureDashboard ? (
-              <SettingsHubCard
-                icon={LayoutDashboard}
-                title={t('settings.dashboard.title')}
-                subtitle={t('settings.dashboard.subtitle')}
-                className="sm:col-span-1 xl:col-span-3"
-                accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(99,102,241,0.16),transparent_58%)]"
-                onClick={() => navigateTo('/settings/dashboard')}
-              >
-                <SettingsCardPreview
-                  variant="dashboard"
-                  sectionCount={sections.length}
-                  widgetCount={widgets.length}
-                  breakpointLabel={currentLayoutId?.toUpperCase() || 'AUTO'}
-                />
-              </SettingsHubCard>
-            ) : null}
-
-            {canConfigureDashboard ? (
-              <SettingsHubCard
-                icon={BellRing}
-                title={t('settings.attention.title')}
-                subtitle={t('settings.attention.subtitle')}
-                className="sm:col-span-1 xl:col-span-3"
-                accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(245,158,11,0.14),transparent_58%)]"
-                onClick={() => navigateTo('/settings/attention')}
-              >
-                <SettingsAttentionPreview preferences={attentionPreferences} />
-              </SettingsHubCard>
-            ) : null}
-
-            <SettingsHubCard
-              icon={Link2}
-              title={t('settings.connections.title')}
-              subtitle={t('settings.connections.subtitle')}
-              className="sm:col-span-1 xl:col-span-3"
-              accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(6,182,212,0.15),transparent_58%)]"
-              onClick={() => openConfiguration('/settings/connections')}
+        {/* Two columns from the laptop width up, so the list does not stretch
+            across the whole window; a group never splits between columns. */}
+        <main className="dashboard-page-content-wide mt-5 pb-10 lg:columns-2 lg:gap-6">
+          {hubGroups.map((group) => (
+            <SettingsList
+              key={group.id}
+              title={t(HUB_GROUP_TITLE_KEYS[group.id])}
+              className="mb-6 break-inside-avoid"
             >
-              <SettingsCardPreview
-                variant="connection"
-                connected={isConnected}
-                statusLabel={statusLabel(haStatus, t)}
-              />
-            </SettingsHubCard>
-
-            <SettingsHubCard
-              icon={PanelLeftClose}
-              title={t('settings.panel.title')}
-              subtitle={t('settings.panel.subtitle')}
-              className="sm:col-span-1 xl:col-span-3"
-              accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(139,92,246,0.15),transparent_58%)]"
-              onClick={() => openConfiguration('/settings/panel')}
-            />
-
-            {security.can('manage_security_config') ? (
-              <SettingsHubCard
-                icon={LockKeyhole}
-                title={t('settings.security.title')}
-                subtitle={t('settings.security.subtitle')}
-                className="sm:col-span-1 xl:col-span-2"
-                accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(16,185,129,0.14),transparent_58%)]"
-                onClick={() => navigateTo('/settings/security')}
-              >
-                <SettingsCardPreview
-                  variant="security"
-                  alarmCount={alarmPreviewStates.length}
-                  armedAlarmCount={armedAlarmCount}
-                  lockCount={lockPreviewStates.length}
-                  lockedLockCount={lockedLockCount}
-                />
-              </SettingsHubCard>
-            ) : null}
-
-            {security.can('download_backup') ? (
-              <SettingsHubCard
-                icon={Database}
-                title={t('settings.data.title')}
-                subtitle={t('settings.data.subtitle')}
-                className="sm:col-span-1 xl:col-span-2"
-                accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(245,158,11,0.14),transparent_58%)]"
-                onClick={() => openConfiguration('/settings/data')}
-              >
-                <SettingsCardPreview
-                  variant="backup"
-                  lastBackupLabel={lastBackupLabel}
-                  backupSizeLabel={backupSizeLabel}
-                />
-              </SettingsHubCard>
-            ) : null}
-
-            <SettingsHubCard
-              icon={Activity}
-              title={t('settings.system.title')}
-              subtitle={t('settings.system.cardSubtitle')}
-              className="sm:col-span-1 xl:col-span-2"
-              accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(20,184,166,0.14),transparent_58%)]"
-              onClick={() => navigateTo('/settings/system')}
-            >
-              <SettingsCardPreview
-                variant="system"
-                statusLabel={healthLabel}
-                tone={hasSystemTelemetry ? worstTone : 'neutral'}
-                cpuPercent={cpuValue}
-                ramPercent={ramPercent}
-              />
-            </SettingsHubCard>
-
-            {security.can('developer_mode') ? (
-              <SettingsHubCard
-                icon={Wrench}
-                title={t('settings.advanced.title')}
-                subtitle={t('settings.advanced.subtitle')}
-                className="col-span-2 xl:col-span-6 xl:min-h-[9.5rem]"
-                accentClassName="bg-[radial-gradient(circle_at_12%_8%,rgba(148,163,184,0.13),transparent_58%)]"
-                onClick={() => navigateTo('/settings/advanced')}
-              >
-                <SettingsCardPreview
-                  variant="advanced"
-                  version={__APP_VERSION__}
-                  developerMode={developerMode}
-                />
-              </SettingsHubCard>
-            ) : null}
-          </div>
+              {group.rows.map(renderHubRow)}
+            </SettingsList>
+          ))}
         </main>
+        {deviceAreaAssistant}
       </div>
     );
   }
 
-  if (settingsPath === '/settings/home') {
+  if (settingsPath === '/settings/appearance' || settingsPath === '/settings/language') {
+    const isAppearance = settingsPath === '/settings/appearance';
     return (
       <SettingsDetailShell
-        title={t('settings.home.title')}
-        subtitle={t('settings.home.pageSubtitle')}
+        key={settingsPath}
+        title={isAppearance ? t('profile.appearance.title') : t('language.page.title')}
+        subtitle={isAppearance ? t('settings.appearance.pageSubtitle') : t('settings.language.pageSubtitle')}
         onBack={() => navigateTo('/settings')}
       >
-        <div className="grid gap-3 sm:grid-cols-2">
-          <SettingsDestination
-            icon={Layers3}
-            title={t('settings.home.floors')}
-            subtitle={t('settings.home.floorsSubtitle')}
-            onClick={() => navigateTo('/rooms')}
-          />
-          {/* Next to the rooms editor on purpose: a missing device is noticed
-              while looking at a room, not while looking at a device list. */}
-          <SettingsDestination
-            icon={MapPin}
-            title={t('settings.deviceAreas.open')}
-            subtitle={t('settings.deviceAreas.openHint', { count: deviceAreaCandidateCount })}
-            onClick={() => setDeviceAreaAssistantOpen(true)}
-          />
-          <SettingsDestination
-            icon={Router}
-            title={t('settings.devices.title')}
-            subtitle={`${t('settings.devices.count', { count: haDeviceRegistry.length })}${
-              deviceAttentionCount > 0 ? ` · ${t('settings.devices.attention', { count: deviceAttentionCount })}` : ''
-            }`}
-            onClick={() => navigateTo('/settings/devices')}
-          />
-          <SettingsDestination
-            icon={Box}
-            title={t('settings.entities.title')}
-            subtitle={t('settings.entities.count', { count: Object.keys(haStates).length })}
-            onClick={() => navigateTo('/settings/entities')}
-          />
+        <div className="max-w-2xl">
+          {isAppearance ? (
+            appearanceMode && onAppearanceModeChange ? (
+              <SettingsList>
+                {(['auto', 'light', 'dark'] as const).map((mode) => (
+                  <SettingsChoiceRow
+                    key={mode}
+                    leading={
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+                        <SunMoon size={17} aria-hidden="true" />
+                      </span>
+                    }
+                    title={t(APPEARANCE_LABEL_KEYS[mode])}
+                    selected={appearanceMode === mode}
+                    onSelect={() => onAppearanceModeChange(mode)}
+                  />
+                ))}
+              </SettingsList>
+            ) : (
+              <section className="dashboard-content-surface rounded-xl p-5 text-sm text-[color:var(--ui-text-secondary)]">
+                {t('settings.managed.unavailable')}
+              </section>
+            )
+          ) : (
+            <SettingsList>
+              {SUPPORTED_LOCALES.map((language) => (
+                <SettingsChoiceRow
+                  key={language}
+                  leading={
+                    <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--ui-fill-tertiary)] text-xs font-semibold uppercase text-[color:var(--ui-text-secondary)]">
+                      {language}
+                    </span>
+                  }
+                  title={t(`language.name.${language}` as TranslationKey)}
+                  selected={locale === language}
+                  onSelect={() => setLocale(language as AppLocale)}
+                />
+              ))}
+            </SettingsList>
+          )}
+          <p className="mt-3 px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
+            {t('settings.hub.thisDeviceOnly')}
+          </p>
         </div>
-        {deviceAreaAssistant}
       </SettingsDetailShell>
     );
   }
@@ -1795,19 +1848,20 @@ export default function SettingsDashboard({
   if (settingsPath === '/settings/devices') {
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={t('settings.devices.title')}
         subtitle={t('settings.devices.subtitle')}
-        onBack={() => navigateTo('/settings/home')}
+        onBack={() => navigateTo('/settings')}
       >
-        {deviceAreaCandidateCount > 0 ? (
-          <div className="mb-3">
-            <SettingsDestination
+        {deviceAreaCandidateCount > 0 && deviceAreaAccess.allowed ? (
+          <SettingsList className="mb-3">
+            <SettingsListRow
               icon={MapPin}
               title={t('settings.deviceAreas.open')}
               subtitle={t('settings.deviceAreas.openHint', { count: deviceAreaCandidateCount })}
               onClick={() => setDeviceAreaAssistantOpen(true)}
             />
-          </div>
+          </SettingsList>
         ) : null}
         {deviceAreaAssistant}
         <SettingsDevicesList
@@ -1837,6 +1891,7 @@ export default function SettingsDashboard({
     const device = deviceHealthSnapshots.find((entry) => entry.id === deviceId);
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={device?.name || t('settings.devices.fallback')}
         subtitle={t('settings.devices.detailSubtitle')}
         onBack={() => navigateTo('/settings/devices')}
@@ -1868,9 +1923,10 @@ export default function SettingsDashboard({
   if (settingsPath === '/settings/entities') {
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={t('settings.entities.title')}
         subtitle={t('settings.entities.subtitle')}
-        onBack={() => navigateTo('/settings/home')}
+        onBack={() => navigateTo('/settings')}
       >
         <SettingsEntitiesList
           haStates={haStates}
@@ -1882,101 +1938,26 @@ export default function SettingsDashboard({
     );
   }
 
-  if (settingsPath === '/settings/dashboard') {
-    return (
-      <SettingsDetailShell
-        title={t('settings.dashboard.title')}
-        subtitle={t('settings.dashboard.pageSubtitle')}
-        onBack={() => navigateTo('/settings')}
-      >
-        <div className="grid gap-4 sm:grid-cols-3">
-          <StatTile icon={Layers3} label={t('settings.dashboard.sections')} value={sections.length} />
-          <StatTile icon={Box} label={t('settings.dashboard.cards')} value={widgets.length} />
-          <StatTile icon={LayoutDashboard} label={t('settings.dashboard.breakpoint')} value={currentLayoutId?.toUpperCase() || 'Auto'} />
-        </div>
-        <section className="dashboard-content-surface mt-5 rounded-xl p-5 sm:p-6">
-          <h2 className="text-base font-semibold tracking-[-0.02em]">{t('settings.dashboard.customize')}</h2>
-          <p className="mt-2 max-w-2xl text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-            {t('settings.dashboard.customizeDescription')}
-          </p>
-          <button
-            type="button"
-            onClick={() => navigateTo('/home')}
-            className="liquid-glass-selection mt-5 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold"
-          >
-            <LayoutDashboard size={16} />
-            {t('settings.dashboard.openHome')}
-          </button>
-        </section>
-      </SettingsDetailShell>
-    );
-  }
-
   if (settingsPath === '/settings/attention') {
+    // The preferences are one household choice kept in Home Assistant: an
+    // administrator edits them, everyone else reads them with a note saying so.
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={t('settings.attention.title')}
         subtitle={t('settings.attention.pageSubtitle')}
         onBack={() => navigateTo('/settings')}
       >
-        {!canConfigureDashboard ? (
-          <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
-            <div className="flex items-start gap-3">
-              <LockKeyhole
-                size={20}
-                className="mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)]"
-              />
-              <div>
-                <h2 className="font-semibold">{t('settings.accessUnavailable')}</h2>
-                <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-                  {t('settings.attention.denied')}
-                </p>
-              </div>
-            </div>
-          </section>
-        ) : (
-          <SettingsAttentionSection
-            preferences={attentionPreferences}
-            onChange={setAttentionPreferences}
-            onReset={resetAttentionPreferences}
-            suppressedCount={attentionSuppressions.length}
-            onClearSuppressions={clearAttentionSuppressions}
-            suppressions={attentionSuppressions}
-            onReleaseSuppression={releaseAttentionSuppression}
-          />
-        )}
-      </SettingsDetailShell>
-    );
-  }
-
-  if (settingsPath === '/settings/security') {
-    return (
-      <SettingsDetailShell
-        title={t('settings.security.pageTitle')}
-        subtitle={t('settings.security.pageSubtitle')}
-        onBack={() => navigateTo('/settings')}
-      >
-        <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
-          <div className="flex items-start gap-4">
-            <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
-              <ShieldCheck size={21} />
-            </span>
-            <div>
-              <h2 className="font-semibold">{t('settings.security.authority')}</h2>
-              <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-                {t('settings.security.authorityDescription')}
-              </p>
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => navigateTo('/security')}
-            className="liquid-glass-selection mt-5 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold"
-          >
-            <LockKeyhole size={16} />
-            {t('settings.security.open')}
-          </button>
-        </section>
+        <SettingsAttentionSection
+          preferences={attentionPreferences}
+          onChange={setAttentionPreferences}
+          onReset={resetAttentionPreferences}
+          readOnly={!canConfigureDashboard}
+          suppressedCount={attentionSuppressions.length}
+          onClearSuppressions={clearAttentionSuppressions}
+          suppressions={attentionSuppressions}
+          onReleaseSuppression={releaseAttentionSuppression}
+        />
       </SettingsDetailShell>
     );
   }
@@ -1984,63 +1965,80 @@ export default function SettingsDashboard({
   if (settingsPath === '/settings/advanced') {
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={t('settings.advanced.title')}
         subtitle={t('settings.advanced.pageSubtitle')}
         onBack={() => navigateTo('/settings')}
       >
-        <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <h2 className="font-semibold">{t('settings.advanced.developer')}</h2>
-              <p className="mt-1 text-sm text-[color:var(--ui-text-secondary)]">
-                {t('settings.advanced.developerSubtitle')}
-              </p>
-            </div>
-            <GlassToggle
-              checked={developerMode}
-              onChange={onDeveloperModeChange}
-              label={t('settings.advanced.developer')}
-            />
-          </div>
-          <div className="mt-5 border-t border-[color:var(--ui-separator)] pt-5">
-            <InfoRow icon={Info} title={t('settings.advanced.version')} subtitle={__APP_VERSION__} />
-            <InfoRow
-              icon={Database}
-              title={t('settings.advanced.entities')}
-              subtitle={t('settings.advanced.entitiesDetected', { count: Object.keys(haStates).length })}
-            />
-          </div>
-        </section>
-        <section className="dashboard-content-surface mt-4 rounded-xl p-5 sm:p-6">
-          <div className="flex items-start gap-4">
-            <LifeBuoy
-              size={21}
-              className="mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)]"
-            />
-            <div className="min-w-0 flex-1">
-              <h2 className="font-semibold">{t('settings.advanced.support')}</h2>
-              <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
-                {t('settings.advanced.supportDescription')}
-              </p>
-              <button
-                type="button"
-                onClick={handleDownloadSupportDiagnostics}
-                className="liquid-glass-selection mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold"
-              >
-                <FileJson size={16} />
-                {t('settings.advanced.downloadDiagnostics')}
-              </button>
-              {diagnosticsDownloaded ? (
-                <p
-                  role="status"
-                  className="mt-3 text-xs font-medium text-[color:var(--ui-text-secondary)]"
-                >
-                  {t('settings.system.diagnosticsDownloaded')}
+        {!security.can('developer_mode') ? (
+          <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
+            <div className="flex items-start gap-3">
+              <LockKeyhole size={20} className="mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)]" />
+              <div>
+                <h2 className="font-semibold">{t('settings.accessUnavailable')}</h2>
+                <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
+                  {t('settings.managed.denied')}
                 </p>
-              ) : null}
+              </div>
             </div>
+          </section>
+        ) : (
+          <div className="max-w-3xl space-y-4">
+            <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
+              <div className="flex items-center justify-between gap-4">
+                <div>
+                  <h2 className="font-semibold">{t('settings.advanced.developer')}</h2>
+                  <p className="mt-1 text-sm text-[color:var(--ui-text-secondary)]">
+                    {t('settings.advanced.developerSubtitle')}
+                  </p>
+                </div>
+                <GlassToggle
+                  checked={developerMode}
+                  onChange={onDeveloperModeChange}
+                  label={t('settings.advanced.developer')}
+                />
+              </div>
+              <div className="mt-5 border-t border-[color:var(--ui-separator)] pt-5">
+                <InfoRow icon={Info} title={t('settings.advanced.version')} subtitle={__APP_VERSION__} />
+                <InfoRow
+                  icon={Database}
+                  title={t('settings.advanced.entities')}
+                  subtitle={t('settings.advanced.entitiesDetected', { count: Object.keys(haStates).length })}
+                />
+              </div>
+            </section>
+            <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
+              <div className="flex items-start gap-4">
+                <LifeBuoy
+                  size={21}
+                  className="mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)]"
+                />
+                <div className="min-w-0 flex-1">
+                  <h2 className="font-semibold">{t('settings.advanced.support')}</h2>
+                  <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
+                    {t('settings.advanced.supportDescription')}
+                  </p>
+                  <button
+                    type="button"
+                    onClick={handleDownloadSupportDiagnostics}
+                    className="liquid-glass-selection mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold"
+                  >
+                    <FileJson size={16} />
+                    {t('settings.advanced.downloadDiagnostics')}
+                  </button>
+                  {diagnosticsDownloaded ? (
+                    <p
+                      role="status"
+                      className="mt-3 text-xs font-medium text-[color:var(--ui-text-secondary)]"
+                    >
+                      {t('settings.system.diagnosticsDownloaded')}
+                    </p>
+                  ) : null}
+                </div>
+              </div>
+            </section>
           </div>
-        </section>
+        )}
       </SettingsDetailShell>
     );
   }
@@ -2052,6 +2050,7 @@ export default function SettingsDashboard({
       Boolean(onRestoreLayoutRevision);
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={t('settings.history.title')}
         subtitle={t('settings.history.subtitle')}
         onBack={() => navigateTo('/settings/data')}
@@ -2101,12 +2100,12 @@ export default function SettingsDashboard({
       settingsPath === '/settings/access'
         ? {
             title: t('settings.access.title'),
-            subtitle: t('settings.access.pageSubtitle'),
+            subtitle: t('settings.access.membersPageSubtitle'),
           }
         : settingsPath === '/settings/connections'
           ? {
-              title: t('settings.connections.title'),
-              subtitle: t('settings.connections.pageSubtitle'),
+              title: t('settings.hub.connection'),
+              subtitle: t('settings.connections.statusSubtitle'),
             }
           : settingsPath === '/settings/panel'
             ? {
@@ -2114,11 +2113,12 @@ export default function SettingsDashboard({
                 subtitle: t('settings.panel.subtitle'),
               }
             : {
-              title: t('settings.data.title'),
-              subtitle: t('settings.data.pageSubtitle'),
+              title: t('settings.config.title'),
+              subtitle: t('settings.config.pageSubtitle'),
             };
     return (
       <SettingsDetailShell
+        key={settingsPath}
         title={managedPage.title}
         subtitle={managedPage.subtitle}
         onBack={() => navigateTo('/settings')}
@@ -2174,7 +2174,7 @@ export default function SettingsDashboard({
   const speedFigures = [
     speedDownloadLabel ? { key: 'down', icon: ArrowDown, label: t('settings.system.download'), value: speedDownloadLabel } : null,
     speedUploadLabel ? { key: 'up', icon: ArrowUp, label: t('settings.system.upload'), value: speedUploadLabel } : null,
-    speedPingMs !== null ? { key: 'ping', icon: Timer, label: t('settings.system.ping'), value: formatLatency(speedPingMs) } : null,
+    speedPingMs !== null ? { key: 'ping', icon: Timer, label: t('settings.system.ping'), value: formatLatency(speedPingMs, formatNumber) } : null,
   ].filter((figure): figure is { key: string; icon: LucideIcon; label: string; value: string } => figure !== null);
 
   const hardwareTiles: ReadingTileEntry[] = [];
@@ -2227,11 +2227,6 @@ export default function SettingsDashboard({
   // it: in the Power card for an administrator, in System health otherwise,
   // where it does not leave a card of buttons nobody else may press.
   const hasPowerActions = canRestartHomeAssistant || canMaintainSystem;
-  const hasBackupActions =
-    canMaintainSystem ||
-    security.can('download_backup') ||
-    security.can('restore_backup') ||
-    security.can('reset_dashboard');
   const refreshSensorsButton = (
     <button
       type="button"
@@ -2243,50 +2238,16 @@ export default function SettingsDashboard({
     </button>
   );
 
+  // The connection's own status lives on the Connection page and on the hub;
+  // developer mode lives on Advanced. This page keeps to health and actions.
   return (
-    <div key={settingsPath} className="dashboard-page-scroll text-[color:var(--ui-text-primary)]">
-      <header className="dashboard-page-content-wide">
-        <button
-          type="button"
-          onClick={() => navigateTo('/settings')}
-          className="liquid-glass-control mb-5 inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-sm font-semibold text-[color:var(--ui-text-primary)]"
-        >
-          <ChevronRight size={16} className="rotate-180" />
-          {t('settings.back')}
-        </button>
-        <div className="flex flex-wrap items-start justify-between gap-4">
-          <div className="min-w-0">
-            <h1 className="dashboard-page-title">{t('settings.system.pageTitle')}</h1>
-            <p className="dashboard-page-subtitle">{t('settings.system.subtitle', { restart: lastRestartLabel })}</p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex min-h-10 items-center gap-2 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-4 py-2 text-xs font-medium text-[color:var(--ui-text-secondary)]">
-              <span
-                className={`h-2 w-2 rounded-full ${
-                  haStatus === 'connected'
-                    ? 'bg-emerald-500'
-                    : haStatus === 'connecting' || haStatus === 'reconnecting'
-                      ? 'bg-amber-500'
-                      : haStatus === 'error' || haStatus === 'reauth_required'
-                        ? 'bg-rose-500'
-                        : 'bg-gray-400'
-                }`}
-              />
-              Home Assistant · {statusLabel(haStatus, t)}
-            </span>
-            {security.can('developer_mode') ? (
-              <span className="inline-flex min-h-10 items-center gap-2.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3.5 py-2 text-xs font-semibold text-[color:var(--ui-text-secondary)] backdrop-blur-xl">
-                <Gauge size={14} />
-                Developer
-              <GlassToggle checked={developerMode} onChange={onDeveloperModeChange} label={t('settings.advanced.developer')} />
-              </span>
-            ) : null}
-          </div>
-        </div>
-      </header>
-
-      <div className="dashboard-page-content-wide mt-6 space-y-4 sm:space-y-6">
+    <SettingsDetailShell
+      key={settingsPath}
+      title={t('settings.system.pageTitle')}
+      subtitle={t('settings.system.subtitle', { restart: lastRestartLabel })}
+      onBack={() => navigateTo('/settings')}
+    >
+      <div className="space-y-4 sm:space-y-6">
         {/* Bento grid — 1 col (mobile) → 2 col (tablet) → 6 col (desktop) */}
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 sm:gap-5 lg:grid-cols-6">
           {/* 1 — Vitalità di Sistema */}
@@ -2366,7 +2327,7 @@ export default function SettingsDashboard({
                         key={minutes}
                         className="inline-flex items-baseline gap-1 text-sm font-semibold text-[color:var(--ui-text-primary)]"
                       >
-                        {value.toFixed(2)}
+                        {formatNumber(value, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
                         <span className="text-[10px] font-medium text-[color:var(--ui-text-secondary)]">
                           {t('settings.system.loadWindow', { minutes })}
                         </span>
@@ -2494,7 +2455,7 @@ export default function SettingsDashboard({
                 <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
                   <div className="flex items-center justify-between gap-3">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">{t('settings.system.latency')}</p>
-                    <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{formatLatency(latencyPick.ms)}</p>
+                    <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{formatLatency(latencyPick.ms, formatNumber)}</p>
                   </div>
                   <div className="mt-2 h-12 min-w-0 flex-1">
                     <MiniSparkline id="settings-latency-trend" data={latencyHistory} />
@@ -2529,11 +2490,12 @@ export default function SettingsDashboard({
             </div>
           </BentoCard>
 
-          {/* 4 — Sicurezza & Backup */}
+          {/* 4 — Home Assistant backups. Casa UI's own configuration is
+              exported and restored from the Configuration page instead. */}
           <BentoCard
             icon={ShieldCheck}
-            title={t('settings.system.backup')}
-            subtitle={t('settings.system.backupSubtitle')}
+            title={t('settings.system.haBackup')}
+            subtitle={t('settings.system.haBackupSubtitle')}
             className="sm:col-span-1 lg:col-span-3"
             headerRight={
               backupsStaleHealth && backupsStaleHealth !== 'unknown' ? (
@@ -2568,44 +2530,12 @@ export default function SettingsDashboard({
                 </div>
               </div>
 
-              {hasBackupActions ? (
-                <div className="mt-auto space-y-2.5">
-                  {canMaintainSystem ? (
-                    <LiquidButton onClick={handleForceBackup} disabled={!isConnected || isActionBusy}>
-                      <ShieldCheck size={16} />
-                      {t('settings.system.forceBackup')}
-                    </LiquidButton>
-                  ) : null}
-                  <div className="flex flex-wrap gap-2">
-                    {security.can('download_backup') ? (
-                      <button
-                        type="button"
-                        onClick={onDownloadBackup}
-                        className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)]"
-                      >
-                        <Download size={14} /> {t('settings.system.exportConfig')}
-                      </button>
-                    ) : null}
-                    {security.can('restore_backup') ? (
-                      <button
-                        type="button"
-                        onClick={() => restoreInputRef.current?.click()}
-                        disabled={isRestoreBusy}
-                        className="inline-flex min-h-9 flex-1 items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)] disabled:cursor-not-allowed disabled:opacity-45"
-                      >
-                        <Upload size={14} /> {t('settings.system.restore')}
-                      </button>
-                    ) : null}
-                  </div>
-                  {security.can('reset_dashboard') ? (
-                    <button
-                      type="button"
-                      onClick={() => navigateTo('/settings/data')}
-                      className="inline-flex w-full items-center justify-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-glass-strong)]"
-                    >
-                      <Database size={14} /> {t('settings.system.openDataBackup')}
-                    </button>
-                  ) : null}
+              {canMaintainSystem ? (
+                <div className="mt-auto">
+                  <LiquidButton onClick={handleForceBackup} disabled={!isConnected || isActionBusy}>
+                    <ShieldCheck size={16} />
+                    {t('settings.system.haBackupNow')}
+                  </LiquidButton>
                 </div>
               ) : null}
             </div>
@@ -2677,14 +2607,6 @@ export default function SettingsDashboard({
           ) : null}
         </div>
 
-        <input
-          ref={restoreInputRef}
-          type="file"
-          accept="application/json,.json"
-          className="hidden"
-          onChange={handleRestoreBackup}
-        />
-
         {(actionFeedback || haError) ? (
           <div className="mt-4 flex flex-wrap items-center gap-2">
             {actionFeedback ? (
@@ -2718,6 +2640,6 @@ export default function SettingsDashboard({
         onSkip={handleSkipUpdate}
         onUpdateAll={handleUpdateAll}
       />
-    </div>
+    </SettingsDetailShell>
   );
 }

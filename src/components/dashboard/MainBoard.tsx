@@ -16,7 +16,9 @@ import DashboardEditDraftRecoveryModal from './DashboardEditDraftRecoveryModal';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import { useVisibleHomeAttention } from '../homeAttention/useVisibleHomeAttention';
 import { CompactSidebar, CompactTabBar, type CompactNavItem } from '../../compact/shell/CompactNavigation';
+import { ShellActivityProvider, type ShellActivity } from '../../compact/shell/ShellActivity';
 import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
+import { CommandToasts } from '../../compact/shell/CommandToasts';
 import { RadioPlayerProvider } from '../../compact/radio/RadioPlayerContext';
 import { CompactHome } from '../../compact/home/CompactHome';
 import { describeTile } from '../../compact/home/tileModel';
@@ -26,9 +28,14 @@ import {
   hasCompactDetail,
   type CompactDeviceCommands,
 } from '../../compact/detail/CompactDeviceSheet';
+import type { DetailActivity } from '../../compact/detail/securityActivityModel';
+import { createDeviceCommands } from '../../compact/detail/deviceCommands';
+import { CompactWeatherSheet } from '../../compact/detail/WeatherDetail';
+import { pickWeatherSection } from '../../services/weatherEntityRanking';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { ActivityInbox } from '../../compact/activity/ActivityInbox';
-import { BABY_MONITOR_ROUTE, buildStandaloneLocation } from '../../navigation/standaloneRoutes';
+import { BABY_MONITOR_ROUTE, buildStandaloneLocation, buildStandaloneNavigationState } from '../../navigation/standaloneRoutes';
+import { useBabyMonitorAvailability } from '../../hooks/useBabyMonitorAvailability';
 import {
   getDashboardNavigationIcon,
   isDashboardNavigationEntryActive,
@@ -190,9 +197,9 @@ import type {
 } from '../../types/widgetTypeLayout';
 import {
   createConsumptionDashboardData,
-  type ConsumptionCardId,
   useConsumptionConfig,
 } from '../../hooks/useConsumptionConfig';
+import { useConsumptionCardSelection } from '../../hooks/useConsumptionCardSelection';
 import { useProfileSettings, type SidebarQuickPath } from '../../hooks/useProfileSettings';
 import { resolveApplicationRoutePath } from '../../navigation/applicationRoutes';
 import { useHaLiveConnection } from '../../hooks/useHaLiveConnection';
@@ -608,6 +615,8 @@ type ActivityTimelineEntry = {
   timestampMs: number;
   actor: string;
   entityId: string | undefined;
+  // The phrase chosen for the change; the compact details show it short.
+  verbKey: TranslationKey;
 };
 
 type ActivityTimelineStatus = 'idle' | 'loading' | 'available' | 'empty' | 'unavailable' | 'offline';
@@ -1117,6 +1126,7 @@ function buildTimelineEntries(
         entityId,
         timestampMs,
         actor,
+        verbKey,
         text: textResolver(event, timestampMs, actor, verbKey),
       } satisfies ActivityTimelineEntry;
     })
@@ -2313,15 +2323,9 @@ export function MainBoard() {
     });
     return enrichedStates ?? baseHaStatesForUi;
   }, [baseHaStatesForUi, commandFeedback.feedbackByEntity, haDeviceRegistry, haEntityRegistry, haUrl]);
-  const weatherConfigSection = useMemo(() => {
-    const greetingWithWeather = sections.find(
-      (section) => section.kind === 'greeting' && (section.showWeather ?? false),
-    );
-    if (greetingWithWeather) {
-      return greetingWithWeather;
-    }
-    return sections.find((section) => section.kind === 'weather') ?? null;
-  }, [sections]);
+  // Shared with the Home weather chip, so the chip and the detail read the
+  // same entity.
+  const weatherConfigSection = useMemo(() => pickWeatherSection(sections), [sections]);
   const weatherEntityId = useMemo(
     () => weatherConfigSection?.weatherEntityId?.trim() || undefined,
     [weatherConfigSection],
@@ -2394,6 +2398,7 @@ export function MainBoard() {
   // A card made up for a device that has none on Home (a player with no room),
   // so its detail can open from the Media page.
   const [transientDetailWidget, setTransientDetailWidget] = useState<Widget | null>(null);
+  const [isWeatherDetailOpen, setIsWeatherDetailOpen] = useState(false);
   const [selectedWidgetDisplayMetrics, setSelectedWidgetDisplayMetrics] = useState<WidgetDisplayMetrics | null>(null);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [selectedSidebarPathId, setSelectedSidebarPathId] = useState<string | null>(null);
@@ -2422,7 +2427,11 @@ export function MainBoard() {
   const [internalNavigationRoute, setInternalNavigationRoute] = useState(() =>
     typeof window === 'undefined' || !canUseBrowserRouteNavigation ? '/home' : window.location.href,
   );
-  const [selectedConsumptionCardId, setSelectedConsumptionCardId] = useState<ConsumptionCardId | null>('building');
+  const [selectedConsumptionCardId, setSelectedConsumptionCardId] = useConsumptionCardSelection({
+    isConsumptionView,
+    isEditMode,
+    isCompactViewport,
+  });
   const [oauthFlowError, setOAuthFlowError] = useState<string | null>(null);
   const [isOAuthFlowBusy, setIsOAuthFlowBusy] = useState(false);
   const oauthExchangePromiseRef = useRef<ReturnType<typeof exchangeHaOAuthCode> | null>(null);
@@ -4068,6 +4077,12 @@ export function MainBoard() {
     if (activeDevice?.type !== 'camera' || !cameraEntityId) {
       return;
     }
+    // Only the full camera panel reads this history. The compact camera
+    // detail, the only one a camera opens now, loads its own events
+    // (compact/detail/useCameraEvents), so nothing is fetched twice.
+    if (!showAllDetailControls) {
+      return;
+    }
     if (!isHaConnected || contextCamera.isOffline) {
       setCameraHistory({ cameraEntityId, status: 'offline', entries: [] });
       return;
@@ -4158,6 +4173,7 @@ export function MainBoard() {
     haToken,
     haUrl,
     isHaConnected,
+    showAllDetailControls,
   ]);
 
   const contextSpeaker = useMemo(() => {
@@ -6053,25 +6069,6 @@ export function MainBoard() {
       );
     }
   }, [addNotification, dashboardSecurity, isEditMode]);
-
-  useEffect(() => {
-    if (!isConsumptionView) {
-      setSelectedConsumptionCardId(null);
-      return;
-    }
-    if (isEditMode && isCompactViewport) {
-      return;
-    }
-    if (!selectedConsumptionCardId) {
-      setSelectedConsumptionCardId('building');
-    }
-  }, [isCompactViewport, isConsumptionView, isEditMode, selectedConsumptionCardId]);
-
-  useEffect(() => {
-    if (isConsumptionView && isEditMode && isCompactViewport) {
-      setSelectedConsumptionCardId(null);
-    }
-  }, [isCompactViewport, isConsumptionView, isEditMode]);
 
   useEffect(() => {
     if (typeof window === 'undefined') {
@@ -8141,6 +8138,10 @@ export function MainBoard() {
     });
   };
 
+  // Scenes, scripts, buttons, helpers and the appliances with a compact
+  // detail (humidifier, water heater, valve, siren), through the coordinator.
+  const deviceCommands = createDeviceCommands({ states: haStatesForUi, run: runHaCoordinatedCommand, t });
+
   const {
     startVacuum,
     pauseVacuum,
@@ -9128,17 +9129,10 @@ export function MainBoard() {
     setSelectedSidebarPathId(null);
   };
 
+  // The weather has its own compact sheet (CompactWeatherSheet).
   const openWeatherControls = () => {
-    void loadRightSidebarManager();
-    setSelectedWidgetId(null);
-    setSelectedSectionId(null);
-    setSelectedSidebarPathId(null);
-    setActiveDevice({
-      id: 'weather.home',
-      type: 'weather',
-      name: state.weather.location,
-      status: state.weather.condition,
-    });
+    clearContextSelection();
+    setIsWeatherDetailOpen(true);
   };
 
   useEffect(() => {
@@ -9367,6 +9361,9 @@ export function MainBoard() {
 
   // Compact Home: the tile body opens the device's detail and never switches it.
   const openWidgetDetail = (widget: Widget) => {
+    // A card built elsewhere (Rooms, Media) is not in widgets: keep it as the
+    // transient detail so the compact sheet, not the old panel, opens.
+    setTransientDetailWidget(widgets.some((candidate) => candidate.id === widget.id) ? null : widget);
     setSelectedWidgetId(widget.id);
     setSelectedSectionId(null);
     setSelectedSidebarPathId(null);
@@ -9376,17 +9373,15 @@ export function MainBoard() {
   // Opens a device's detail from outside Home: its Home card when it has one,
   // otherwise a card made up for the moment.
   const openEntityDetail = (entityId: string) => {
-    const existing = widgets.find(
-      (widget) => widget.entityId === entityId && (widget.kind === 'lock' || hasCompactDetail(widget)),
-    );
+    const existing = widgets.find((widget) => widget.entityId === entityId && hasCompactDetail(widget));
     if (existing) {
       setTransientDetailWidget(null);
       openWidgetDetail(existing);
       return;
     }
-    // Locks have no compact detail yet: they open the full lock panel, which
-    // is where unlocking asks for its code or a confirmation.
-    const kind = compactKindForEntity(entityId) ?? (entityId.startsWith('lock.') ? 'lock' : undefined);
+    // A lock made up here has no stored code and no confirmation setting, the
+    // same as it had with the full lock panel.
+    const kind = compactKindForEntity(entityId);
     if (!kind) return;
     const entity = haStatesForUi[entityId];
     const friendlyName = entity?.rawAttributes?.friendly_name;
@@ -9469,13 +9464,35 @@ export function MainBoard() {
           return;
         }
         const coverState = haStatesForUi[widget.entityId]?.state;
-        if (coverState === 'open' || coverState === 'opening') {
+        // A cover on its way stops on a tap; reversing it would make one
+        // gesture mean "open" and "close" within the same second.
+        if (coverState === 'opening' || coverState === 'closing') {
+          stopCover(widget);
+        } else if (coverState === 'open') {
           closeCover(widget);
         } else {
           openCover(widget);
         }
         return;
       }
+      case 'valve': {
+        if (haStatesForUi[widget.entityId]?.rawAttributes?.device_class === 'gas') {
+          openWidgetDetail(widget);
+          return;
+        }
+        // False when it is moving and cannot stop: the detail shows what it can do.
+        if (!deviceCommands.toggleValve(widget.entityId)) openWidgetDetail(widget);
+        return;
+      }
+      case 'action':
+        void deviceCommands.runAction(widget.entityId);
+        return;
+      case 'humidifier':
+        void deviceCommands.toggleHumidifier(widget.entityId);
+        return;
+      case 'water_heater':
+        void deviceCommands.toggleWaterHeater(widget.entityId);
+        return;
       case 'lock':
         // Never unlock from the tile's icon: the lock panel asks for the code
         // or a confirmation. Locking would be harmless, but one gesture that
@@ -9484,6 +9501,12 @@ export function MainBoard() {
         return;
       case 'vacuum':
         toggleVacuumStartPause(widget);
+        return;
+      case 'siren':
+        // The icon only silences a siren that sounds; sounding one is a
+        // deliberate button in its detail.
+        if (haStatesForUi[widget.entityId]?.state === 'on') void deviceCommands.sirenOff(widget.entityId);
+        else openWidgetDetail(widget);
         return;
       default:
         openWidgetDetail(widget);
@@ -10559,6 +10582,7 @@ export function MainBoard() {
           onFanMode: (mode) => setClimateFanMode(mode, selectedWidget),
           onPreset: (preset) => setClimatePresetMode(preset, selectedWidget),
           onSwing: (swing) => setClimateSwingMode(swing, selectedWidget),
+          onRange: (low, high) => setClimateTargetRange(low, high, selectedWidget),
         },
         light: {
           onPower: () => toggleLightEntity(selectedWidget),
@@ -10579,6 +10603,10 @@ export function MainBoard() {
           onStop: () => stopCover(selectedWidget),
           onClose: () => closeCover(selectedWidget),
           onPosition: (position) => setCoverPosition(position, selectedWidget),
+          onTilt: (position) => setCoverTiltPosition(position, selectedWidget),
+          onTiltOpen: () => openCoverTilt(selectedWidget),
+          onTiltClose: () => closeCoverTilt(selectedWidget),
+          onTiltStop: () => stopCoverTilt(selectedWidget),
         },
         media: {
           onPlayPause: () => toggleMediaPlayback(selectedWidget),
@@ -10592,12 +10620,97 @@ export function MainBoard() {
         },
         toggleSwitch: () => toggleSwitchEntity(selectedWidget),
         toggleRelated: (entityId, next) => toggleMicroWidgetEntity(entityId, next),
+        vacuum: {
+          onStart: () => startVacuum(selectedWidget),
+          onPause: () => pauseVacuum(selectedWidget),
+          onStop: () => stopVacuum(selectedWidget),
+          onDock: () => returnVacuumToBase(selectedWidget),
+          onLocate: () => locateVacuum(selectedWidget),
+          onFanSpeed: (speed) => setVacuumFanSpeed(speed, selectedWidget),
+        },
+        action: {
+          onRun: () => deviceCommands.runAction(selectedWidget.entityId),
+          onStop: () => void deviceCommands.stopScript(selectedWidget.entityId),
+        },
+        number: { onValue: (value) => void deviceCommands.setNumber(selectedWidget.entityId, value) },
+        select: { onOption: (option) => void deviceCommands.selectOption(selectedWidget.entityId, option) },
+        humidifier: {
+          onPower: () => void deviceCommands.toggleHumidifier(selectedWidget.entityId),
+          onHumidity: (value) => void deviceCommands.setHumidity(selectedWidget.entityId, value),
+          onMode: (mode) => void deviceCommands.setHumidifierMode(selectedWidget.entityId, mode),
+        },
+        waterHeater: {
+          onPower: () => void deviceCommands.toggleWaterHeater(selectedWidget.entityId),
+          onTemperature: (value) => void deviceCommands.setWaterTemperature(selectedWidget.entityId, value),
+          onOperationMode: (mode) => void deviceCommands.setOperationMode(selectedWidget.entityId, mode),
+          onAwayMode: (away) => void deviceCommands.setAwayMode(selectedWidget.entityId, away),
+        },
+        valve: {
+          onOpen: () => void deviceCommands.openValve(selectedWidget.entityId),
+          onClose: () => void deviceCommands.closeValve(selectedWidget.entityId),
+          onStop: () => void deviceCommands.stopValve(selectedWidget.entityId),
+          onPosition: (position) => void deviceCommands.setValvePosition(selectedWidget.entityId, position),
+        },
+        siren: {
+          onTurnOn: (tone) => void deviceCommands.sirenOn(selectedWidget.entityId, tone),
+          onTurnOff: () => void deviceCommands.sirenOff(selectedWidget.entityId),
+        },
+        related: {
+          onSelect: (entityId, option) => void deviceCommands.selectOption(entityId, option),
+          onValue: (entityId, value) => void deviceCommands.setNumber(entityId, value),
+          onPress: (entityId) => void deviceCommands.runAction(entityId),
+        },
+        // The calls the full lock panel makes: unlocking and opening ask for
+        // the code or a device confirmation whenever the card or a stored code
+        // requires it; locking sends the stored code, as the panel did.
+        lock: {
+          onLock: () => lockDoor(contextLock.lockCode, selectedWidget),
+          onUnlock: () => void unlockDoorFromContext(),
+          onOpen: () => void openDoorFromContext(),
+        },
+        // The alarm flow with its keypad and device confirmation, required
+        // per action by the panel's code settings and the card's own.
+        alarm: {
+          onArm: (mode) => void requestAlarmQuickAction(resolveAlarmArmServiceByMode(mode), selectedWidget),
+          onDisarm: () => void requestAlarmQuickAction('alarm_disarm', selectedWidget),
+          // Confirmed in the detail first; the panel's code, if it needs one,
+          // is still asked for by the same flow.
+          onTrigger: () => void requestAlarmQuickAction('alarm_trigger', selectedWidget),
+        },
+        // Pan and tilt through Home Assistant's service (ONVIF); a camera
+        // with direction buttons presses them through `related` instead.
+        camera: {
+          supportsPtzService: cameraPtzEntityIds.includes(selectedWidget.entityId),
+          onPtzMove: (direction) => moveCameraPtz(direction, selectedWidget.entityId),
+          onPtzStop: () => stopCameraPtz(selectedWidget.entityId),
+        },
       }
     : null;
 
+  // The lock's or the alarm's timeline MainBoard loads for the open card (the
+  // same one the full panels showed), for the compact detail.
+  const compactDetailActivity = (source: {
+    activityTimeline: ActivityTimelineEntry[];
+    activityTimelineStatus: ActivityTimelineStatus;
+    activityLogHours: number;
+  }): DetailActivity => ({
+    status: source.activityTimelineStatus,
+    hours: source.activityLogHours,
+    entries: source.activityTimeline.map((entry) => ({
+      id: entry.id,
+      timestampMs: entry.timestampMs,
+      verbKey: entry.verbKey,
+      // "System" is the logbook's fallback, not a person.
+      actor: entry.actor && entry.actor !== t('home.system') ? entry.actor : undefined,
+    })),
+  });
+
+  // Offered only where a baby camera is set up (see babyMonitorAvailability.ts).
+  const isBabyMonitorAvailable = useBabyMonitorAvailability();
   const openBabyMonitor = () => {
     setIsActivityInboxOpen(false);
-    navigate(buildStandaloneLocation(BABY_MONITOR_ROUTE));
+    // Marked as opened from here, so the monitor's Back steps back to this page.
+    navigate(buildStandaloneLocation(BABY_MONITOR_ROUTE), { state: buildStandaloneNavigationState() });
   };
 
   // Home keeps its own edit bar, so it enters and leaves edit mode directly;
@@ -10652,12 +10765,9 @@ export function MainBoard() {
     mediaNavIndex >= 0
       ? [...compactPrimaryNavItems.slice(0, mediaNavIndex + 1), tvNavItem, ...compactPrimaryNavItems.slice(mediaNavIndex + 1)]
       : [...compactPrimaryNavItems, tvNavItem];
-  const babyNavItem: CompactNavItem = {
-    id: 'baby',
-    label: t('babyMonitor.title'),
-    icon: Video,
-    onSelect: openBabyMonitor,
-  };
+  const babyNavItems: CompactNavItem[] = isBabyMonitorAvailable
+    ? [{ id: 'baby', label: t('babyMonitor.title'), icon: Video, onSelect: openBabyMonitor }]
+    : [];
   const activityNavItem: CompactNavItem = {
     id: 'activity',
     label: t('compact.nav.activity'),
@@ -10707,12 +10817,19 @@ export function MainBoard() {
     tvNavItem,
     ...compactPrimaryNavItems.slice(4),
     ...compactToolNavItems,
-    babyNavItem,
+    ...babyNavItems,
     activityNavItem,
     ...(editNavItem ? [editNavItem] : []),
     settingsNavItem,
     profileNavItem,
   ];
+
+  // Activity in the page headers on phones, where the tab bar has no slot for it.
+  const shellActivity: ShellActivity = {
+    count: activityBadgeCount,
+    onOpen: () => setIsActivityInboxOpen(true),
+    inPageHeaders: isCompactViewport,
+  };
 
   return (
     <DashboardSecurityProvider value={dashboardSecurity}>
@@ -10727,6 +10844,7 @@ export function MainBoard() {
       areas={haAreas}
       supportsRadioStream={panelHaBridgeConnection.supportsRadioStream}
     >
+    <ShellActivityProvider value={shellActivity}>
     <div
       className={`cx-app ${appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'}`}
       data-tabbar={shouldShowCompactTabBar ? '' : undefined}
@@ -10736,7 +10854,7 @@ export function MainBoard() {
       </a>
 
       {canPersistDashboardLayout && !isHomeView && !isCompactViewport ? (
-        <div className="fixed right-5 top-[calc(var(--app-safe-top)+0.75rem)] z-[215]">
+        <div className="cx-edit-toolbar fixed right-5 top-[calc(var(--app-safe-top)+0.75rem)] z-[215]">
           <DashboardEditToolbar
             saveStatus={dashboardLayoutSaveStatus}
             canUndo={canUndoDashboardEdit}
@@ -10770,7 +10888,7 @@ export function MainBoard() {
           navLabel={t('compact.nav.main')}
           brand={{ title: homeTitle, subtitle: homeSubtitle || undefined }}
           primary={compactSidebarPrimaryItems}
-          secondary={[...compactToolNavItems, babyNavItem]}
+          secondary={[...compactToolNavItems, ...babyNavItems]}
           utility={compactUtilityNavItems}
           user={{
             name: stateWithConnectedUser.userName,
@@ -10826,6 +10944,12 @@ export function MainBoard() {
                 compactEditMode={isEditMode && isCompactViewport}
                 selectedCardId={selectedConsumptionCardId}
                 data={consumptionData}
+                // Until Home Assistant's states arrive nothing can be read, and
+                // the page must not claim that nothing is configured.
+                isLoading={
+                  haEntityIds.length === 0 &&
+                  !['error', 'offline', 'reauth_required', 'disconnected_by_user'].includes(haStatus)
+                }
                 onDetailViewChange={setIsConsumptionDetailView}
                 onOpenConfiguration={canToggleEditMode && !isEditMode ? requestToggleEditMode : undefined}
                 onSelectCard={(cardId) => {
@@ -10862,6 +10986,8 @@ export function MainBoard() {
               }
               onCallService={callHaService}
               onCallRest={callHaRest}
+              onCallApi={callHaApi}
+              currentUserId={haCurrentUser?.id ?? ''}
             />
           </div>
         ) : isAppGalleryView ? (
@@ -10888,8 +11014,8 @@ export function MainBoard() {
               <TvPage
                 connected={isHaConnected}
                 callApi={callHaApi}
-                // Saving the channel service goes through set_system_data,
-                // which callHaApi allows only with manage_rooms.
+                // Saving the household's TV favourites goes through
+                // set_system_data, which callHaApi allows only with manage_rooms.
                 canConfigure={Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner) && dashboardSecurity.can('manage_rooms')}
                 userId={haCurrentUser?.id ?? ''}
               />
@@ -10904,28 +11030,6 @@ export function MainBoard() {
                 onOpenPlayer={openEntityDetail}
               />
             )}
-          </div>
-        ) : isRoomsView ? (
-          <div className="h-full min-h-0 flex-1 overflow-hidden">
-            <RoomsDashboard
-              onOpenEntity={openEntityDetail}
-              sharedHiddenEntitiesByRoom={haDashboardLayoutPersistence.sharedPresentation?.rooms.hiddenEntitiesByRoom ?? null}
-              onPublishHiddenEntitiesByRoom={haDashboardLayoutPersistence.publishRoomsHiddenEntities}
-              isEditMode={isEditMode}
-              suppressBrowserNavigation={!canUseBrowserRouteNavigation}
-              navigationRoute={internalNavigationRoute}
-              isLoading={haStatus === 'connecting'}
-              haConnected={isHaConnected}
-              canManageRooms={canManageRooms}
-              haAreas={haAreas}
-              haStates={haStatesForUi}
-              onCallService={callHaService}
-              onCallApi={callHaApi}
-              cameraPtzEntityIds={cameraPtzEntityIds}
-              onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}
-              onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
-              requestedRoomId={requestedRoomId}
-            />
           </div>
         ) : isSecurityView ? (
           <div className="h-full min-h-0 flex-1 overflow-hidden">
@@ -10946,6 +11050,7 @@ export function MainBoard() {
               haEntityRegistry={haEntityRegistry}
               deviceAuthUser={deviceAuthUser}
               onCallService={callHaService}
+              onCallApi={callHaApi}
               onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}
               onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
             />
@@ -10963,11 +11068,10 @@ export function MainBoard() {
               sections={sections}
               widgets={widgets}
               houseMembers={profileHouseMembers}
-              currentLayoutId={canvasGridBreakpoint}
               sensorHistoryByEntity={sensorHistoryByEntity}
               onDeveloperModeChange={handleDeveloperModeChange}
-              onDownloadBackup={downloadConfigurationBackup}
-              onRestoreBackup={restoreConfigurationFromFile}
+              appearanceMode={appearanceMode}
+              onAppearanceModeChange={setAppearanceMode}
               layoutRevisions={haDashboardLayoutPersistence.revisions}
               layoutRevisionHistoryStatus={haDashboardLayoutPersistence.revisionHistoryStatus}
               onRefreshLayoutRevisions={haDashboardLayoutPersistence.refreshRevisionHistory}
@@ -10984,7 +11088,7 @@ export function MainBoard() {
               }}
               managedSectionContent={
                 settingsManagementSection ? (
-                  <React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura impostazioni…" />}>
+                  <React.Suspense fallback={<SecondaryWorkspaceLoading label={t('surface.loading.settings')} />}>
                     <SettingsManagementPanel
                       key={settingsManagementSection}
                       isOpen
@@ -10996,9 +11100,6 @@ export function MainBoard() {
                       userEmail={profileUserEmail}
                       userRoleLabel={profileUserRoleLabel}
                       houseMembers={profileHouseMembers}
-                      appearance={appearance}
-                      developerMode={developerMode}
-                      onDeveloperModeChange={handleDeveloperModeChange}
                       haUrl={haUrl}
                       onUrlChange={setHaUrl}
                       haToken={haToken}
@@ -11025,6 +11126,34 @@ export function MainBoard() {
           </div>
         ) : (
           <>
+            {/* Rooms and Home share the device detail below: a tile opens it
+                on either page, and Rooms switches through Home's commands. */}
+            {isRoomsView ? (
+              <div className="h-full min-h-0 flex-1 overflow-hidden">
+                <RoomsDashboard
+                  onOpenEntity={openEntityDetail}
+                  onToggleTile={toggleWidgetFromTile}
+                  onClimateStep={(widget, nextSetpoint) => setClimateTargetTemp(nextSetpoint, widget)}
+                  onLockTile={(widget) => void callLockAction('lock', undefined, widget)}
+                  sharedHiddenEntitiesByRoom={haDashboardLayoutPersistence.sharedPresentation?.rooms.hiddenEntitiesByRoom ?? null}
+                  onPublishHiddenEntitiesByRoom={haDashboardLayoutPersistence.publishRoomsHiddenEntities}
+                  isEditMode={isEditMode}
+                  suppressBrowserNavigation={!canUseBrowserRouteNavigation}
+                  navigationRoute={internalNavigationRoute}
+                  isLoading={haStatus === 'connecting'}
+                  haConnected={isHaConnected}
+                  canManageRooms={canManageRooms}
+                  haAreas={haAreas}
+                  haStates={haStatesForUi}
+                  onCallService={callHaService}
+                  onCallApi={callHaApi}
+                  cameraPtzEntityIds={cameraPtzEntityIds}
+                  onCameraPtzMove={(entityId, direction) => moveCameraPtz(direction, entityId)}
+                  onCameraPtzStop={(entityId) => stopCameraPtz(entityId)}
+                  requestedRoomId={requestedRoomId}
+                />
+              </div>
+            ) : (
             <div className="h-full min-h-0 min-w-0 flex-1">
               <CompactHome
                 sections={sections}
@@ -11074,10 +11203,11 @@ export function MainBoard() {
                   navigateWithinDashboard('/rooms');
                 }}
                 onOpenActivity={() => setIsActivityInboxOpen(true)}
-                onOpenBaby={openBabyMonitor}
+                onOpenBaby={isBabyMonitorAvailable ? openBabyMonitor : undefined}
                 onOpenWeather={openWeatherControls}
               />
             </div>
+            )}
 
             {showCompactDetail && selectedWidget && compactDeviceCommands ? (
               <CompactDeviceSheet
@@ -11089,6 +11219,15 @@ export function MainBoard() {
                 commands={compactDeviceCommands}
                 onClose={clearContextSelection}
                 onShowAllControls={() => setShowAllDetailControls(true)}
+                history={sensorHistoryByEntity[selectedWidget.entityId]}
+                activity={
+                  selectedWidget.kind === 'lock'
+                    ? compactDetailActivity(contextLock)
+                    : selectedWidget.kind === 'alarm'
+                      ? compactDetailActivity(contextAlarm)
+                      : undefined
+                }
+                callApi={isHaConnected ? callHaApi : undefined}
                 room={
                   canManageRooms && haEntityRegistry.some((entry) => entry.entityId === selectedWidget.entityId)
                     ? {
@@ -11100,6 +11239,20 @@ export function MainBoard() {
                       }
                     : undefined
                 }
+              />
+            ) : null}
+
+            {isWeatherDetailOpen ? (
+              <CompactWeatherSheet
+                open
+                onClose={() => setIsWeatherDetailOpen(false)}
+                entityId={state.weather.entityId}
+                states={haStatesForUi}
+                forecasts={state.weather.forecastsByType}
+                preferredKind={weatherForecastType}
+                unit={weatherConfigSection?.weatherUnit}
+                forecastDays={weatherConfigSection?.weatherForecastDays}
+                connected={isHaConnected}
               />
             ) : null}
 
@@ -11248,14 +11401,14 @@ export function MainBoard() {
           <button
             type="button"
             onClick={() => setSelectedConsumptionCardId(null)}
-            className="fixed inset-0 z-[218] bg-black/60 backdrop-blur-sm"
+            className="fixed inset-0 z-[218] bg-[color:var(--ui-scrim)]"
             aria-label={t('home.consumption.closeConfiguration')}
           />
           <div className="liquid-glass-sheet fixed inset-x-0 bottom-0 z-[219] flex max-h-[92dvh] min-h-[18rem] w-full flex-col p-3 py-2 transition-all duration-250">
             <div className="mb-2 flex justify-center">
               <span className="liquid-glass-drag-handle" />
             </div>
-            <React.Suspense fallback={<SecondaryWorkspaceLoading label="Apertura configurazione…" />}>
+            <React.Suspense fallback={<SecondaryWorkspaceLoading label={t('consumption.config.loading')} />}>
               <ConsumptionEditorSidebar
                 selectedCardId={selectedConsumptionCardId}
                 onSelectCard={setSelectedConsumptionCardId}
@@ -11306,7 +11459,7 @@ export function MainBoard() {
       />
 
       {activeMainGuide ? (
-        <React.Suspense fallback={<SecondaryWorkspaceLoading label="Preparazione guida…" overlay />}>
+        <React.Suspense fallback={<SecondaryWorkspaceLoading label={t('surface.loading.guide')} overlay />}>
           <GuidedSetupOverlay
             isOpen
             tag={activeMainGuide.tag}
@@ -11580,8 +11733,24 @@ export function MainBoard() {
         onResume={resumePendingDashboardEditDraft}
         onDiscard={discardPendingDashboardEditDraft}
       />
+      {/* Failed and unconfirmed commands, late confirmations and the connection
+          to Home Assistant, as short toasts; the inbox keeps the full list. */}
+      <CommandToasts
+        statuses={commandCoordinator.statuses}
+        haStatus={haStatus}
+        entities={haStatesForUi}
+        onOpenEntity={openEntityDetail}
+        canOpenEntity={(entityId) =>
+          widgets.some(
+            (widget) => widget.entityId === entityId && (widget.kind === 'lock' || hasCompactDetail(widget)),
+          ) ||
+          Boolean(compactKindForEntity(entityId)) ||
+          entityId.startsWith('lock.')
+        }
+      />
       <RadioMiniPlayer />
     </div>
+    </ShellActivityProvider>
     </RadioPlayerProvider>
     </SensitiveActionGateProvider>
     </DashboardSecurityProvider>

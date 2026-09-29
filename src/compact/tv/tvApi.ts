@@ -1,30 +1,35 @@
 import {
-  buildTvUrl,
+  isTvUnavailableReason,
   parseTvChannels,
   parseTvGuide,
   parseTvStream,
-  redactTvUrl,
   tvStreamPath,
   type TvChannel,
-  type TvConfig,
   type TvGuideEntry,
   type TvStreamUrls,
 } from './tvModel';
+import type { TvRelay } from './tvRelay';
 
 /**
- * Requests to the DigiTV service. It answers on the home network only: away
- * from home its name resolves to a private address nobody answers on, so the
- * channel list is asked for with a short timeout and a failure to connect is
- * reported as "not at home" rather than as a broken service.
+ * Requests to the DigiTV add-on, through Casa UI's relay in Home Assistant.
+ * They go to the page's own origin (/api/casaui/tv/<session>/...), so the TV
+ * works wherever Home Assistant does. Messages name the path asked for, never
+ * the session, which is a credential.
  */
 
-// The channel list is the reachability probe; the add-on itself asks its
-// upstream with a 10 s timeout, but on the LAN it answers well within this.
-export const TV_CHANNELS_TIMEOUT_MS = 5_000;
-const TV_GUIDE_TIMEOUT_MS = 10_000;
-const TV_STREAM_TIMEOUT_MS = 15_000;
+// The relay may wait on the add-on, which may wait on its own upstream.
+export const TV_CHANNELS_TIMEOUT_MS = 15_000;
+const TV_GUIDE_TIMEOUT_MS = 20_000;
+const TV_STREAM_TIMEOUT_MS = 20_000;
 
-export type TvRequestFailure = 'unreachable' | 'unauthorized' | 'error';
+/**
+ * Why the relay gave nothing usable:
+ * - offline: Home Assistant is not connected or not reachable from here;
+ * - not_installed, stopped: the add-on is missing or not running;
+ * - unreachable: the add-on runs but does not answer Home Assistant in time;
+ * - error: anything else (an older integration, an unexpected answer).
+ */
+export type TvRequestFailure = 'offline' | 'not_installed' | 'stopped' | 'unreachable' | 'error';
 
 export class TvRequestError extends Error {
   constructor(
@@ -40,56 +45,89 @@ export type TvChannelsResult =
   | { status: 'ready'; channels: TvChannel[] }
   | { status: TvRequestFailure };
 
-async function requestJson(url: string, timeoutMs: number, signal?: AbortSignal): Promise<unknown> {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
+}
+
+async function readReason(response: Response) {
+  try {
+    const body: unknown = await response.json();
+    return isRecord(body) ? body.reason : null;
+  } catch {
+    return null;
+  }
+}
+
+// The relay's own error answers: 503 with the add-on's state, 502 or 504 when
+// the add-on does not answer.
+async function failureOfResponse(response: Response): Promise<TvRequestFailure> {
+  if (response.status === 504) return 'unreachable';
+  if (response.status !== 502 && response.status !== 503) return 'error';
+  const reason = await readReason(response);
+  if (response.status === 503 && isTvUnavailableReason(reason)) return reason;
+  return reason === 'unreachable' ? 'unreachable' : 'error';
+}
+
+async function fetchRelay(url: string, path: string, timeoutMs: number, signal?: AbortSignal) {
   const controller = new AbortController();
   const abortFromCaller = () => controller.abort();
   signal?.addEventListener('abort', abortFromCaller, { once: true });
-  const timer = globalThis.setTimeout(() => controller.abort(), timeoutMs);
-  // Only this form of the address may appear in messages.
-  const safeUrl = redactTvUrl(url);
+  let timedOut = false;
+  const timer = globalThis.setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, timeoutMs);
   try {
-    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-      throw new TvRequestError('unreachable', `Offline: ${safeUrl}`);
-    }
-    let response: Response;
-    try {
-      response = await fetch(url, {
-        signal: controller.signal,
-        cache: 'no-store',
-        credentials: 'omit',
-        referrerPolicy: 'no-referrer',
-      });
-    } catch (error) {
-      if (signal?.aborted) throw error;
-      // A timeout, a refused connection or a name that does not resolve.
-      throw new TvRequestError('unreachable', `No answer from ${safeUrl}`);
-    }
-    if (response.status === 401 || response.status === 403) {
-      throw new TvRequestError('unauthorized', `HTTP ${response.status} from ${safeUrl}`);
-    }
-    if (!response.ok) {
-      throw new TvRequestError('error', `HTTP ${response.status} from ${safeUrl}`);
-    }
-    try {
-      return await response.json();
-    } catch {
-      throw new TvRequestError('error', `Invalid JSON from ${safeUrl}`);
-    }
+    return await fetch(url, {
+      signal: controller.signal,
+      cache: 'no-store',
+      credentials: 'omit',
+      referrerPolicy: 'no-referrer',
+    });
+  } catch (error) {
+    if (signal?.aborted) throw error;
+    // A timeout means the relay is waiting on the add-on; anything else means
+    // Home Assistant itself did not answer.
+    throw new TvRequestError(timedOut ? 'unreachable' : 'offline', `No answer for ${path}`);
   } finally {
     globalThis.clearTimeout(timer);
     signal?.removeEventListener('abort', abortFromCaller);
   }
 }
 
+/**
+ * GET <prefix><path> as JSON. A 403 means the relay no longer knows the
+ * session (Home Assistant restarted, or it expired): one new session is asked
+ * for and the request made once more.
+ */
+async function requestRelayJson(relay: TvRelay, path: string, timeoutMs: number, signal?: AbortSignal) {
+  for (let attempt = 0; attempt < 2; attempt += 1) {
+    const state = await relay.session({ fresh: attempt > 0 });
+    signal?.throwIfAborted();
+    if (state.status !== 'available') throw new TvRequestError(state.status, `No TV session for ${path}: ${state.status}`);
+    const { prefix } = state.session;
+    const response = await fetchRelay(`${prefix}${path}`, path, timeoutMs, signal);
+    if (response.status === 403 && attempt === 0) continue;
+    if (!response.ok) {
+      throw new TvRequestError(await failureOfResponse(response), `HTTP ${response.status} for ${path}`);
+    }
+    try {
+      return { payload: (await response.json()) as unknown, prefix };
+    } catch {
+      throw new TvRequestError('error', `Invalid JSON for ${path}`);
+    }
+  }
+  throw new TvRequestError('error', `The TV relay refused a new session for ${path}`);
+}
+
 export function failureOf(error: unknown): TvRequestFailure {
   return error instanceof TvRequestError ? error.failure : 'error';
 }
 
-export async function loadTvChannels(config: TvConfig, signal?: AbortSignal): Promise<TvChannelsResult> {
+export async function loadTvChannels(relay: TvRelay, signal?: AbortSignal): Promise<TvChannelsResult> {
   try {
-    const payload = await requestJson(buildTvUrl(config.baseUrl, '/channels', config.token), TV_CHANNELS_TIMEOUT_MS, signal);
-    const channels = parseTvChannels(payload);
-    return Array.isArray(payload) ? { status: 'ready', channels } : { status: 'error' };
+    const { payload } = await requestRelayJson(relay, '/channels', TV_CHANNELS_TIMEOUT_MS, signal);
+    return Array.isArray(payload) ? { status: 'ready', channels: parseTvChannels(payload) } : { status: 'error' };
   } catch (error) {
     if (signal?.aborted) throw error;
     return { status: failureOf(error) };
@@ -97,9 +135,9 @@ export async function loadTvChannels(config: TvConfig, signal?: AbortSignal): Pr
 }
 
 // Best effort: without the guide the tiles simply show no programme.
-export async function loadTvGuide(config: TvConfig, signal?: AbortSignal): Promise<Map<string, TvGuideEntry> | null> {
+export async function loadTvGuide(relay: TvRelay, signal?: AbortSignal): Promise<Map<string, TvGuideEntry> | null> {
   try {
-    const payload = await requestJson(buildTvUrl(config.baseUrl, '/now', config.token), TV_GUIDE_TIMEOUT_MS, signal);
+    const { payload } = await requestRelayJson(relay, '/now', TV_GUIDE_TIMEOUT_MS, signal);
     return parseTvGuide(payload);
   } catch (error) {
     if (signal?.aborted) throw error;
@@ -107,15 +145,11 @@ export async function loadTvGuide(config: TvConfig, signal?: AbortSignal): Promi
   }
 }
 
-// The manifest and licence addresses of a channel, without the token: Shaka's
-// request filter adds it to every request it makes to the service.
-export async function resolveTvStream(config: TvConfig, slug: string, signal?: AbortSignal): Promise<TvStreamUrls> {
-  const payload = await requestJson(
-    buildTvUrl(config.baseUrl, tvStreamPath(slug), config.token),
-    TV_STREAM_TIMEOUT_MS,
-    signal,
-  );
-  const stream = parseTvStream(payload, config.baseUrl);
+// The manifest and licence addresses of a channel, absolute on this origin.
+export async function resolveTvStream(relay: TvRelay, slug: string, signal?: AbortSignal): Promise<TvStreamUrls> {
+  const path = tvStreamPath(slug);
+  const { payload, prefix } = await requestRelayJson(relay, path, TV_STREAM_TIMEOUT_MS, signal);
+  const stream = parseTvStream(payload, prefix, window.location.origin);
   if (!stream) throw new TvRequestError('error', `No stream for channel ${slug}`);
   return stream;
 }

@@ -1,37 +1,25 @@
 const { test, expect } = require('@playwright/test');
-
-function installCompletedDemo(page) {
-  return page.addInitScript(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({
-      version: 2,
-      phase: 'done',
-      mode: 'demo',
-      updatedAt: Date.now(),
-    }));
-    localStorage.setItem('ha.dashboard.runtimeMode.v1', 'demo');
-    localStorage.setItem('ha.dashboard.onboarding.welcome.v1', 'done');
-    localStorage.setItem('ha.dashboard.onboarding.context.v1', 'done');
-  });
-}
+const { VIEWPORTS, openPanel, appFrame } = require('./support/panelHarness.cjs');
 
 test('document, skip link and visible controls expose an accessible baseline', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 960 });
-  await installCompletedDemo(page);
-  await page.goto('/home');
+  const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
+  const frame = await appFrame(page);
 
-  await expect.poll(() => page.evaluate(() => document.documentElement.lang)).toBe('it');
+  // The document language follows the language Home Assistant passes in.
+  await expect.poll(() => frame.evaluate(() => document.documentElement.lang)).toBe('en');
 
-  const skipLink = page.getByRole('link', { name: 'Vai al contenuto' });
+  const skipLink = app.getByRole('link', { name: 'Skip to content' });
   await expect(skipLink).toBeAttached();
-  await page.evaluate(() => document.activeElement?.blur());
+  await frame.evaluate(() => {
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur();
+  });
+  await app.locator('body').focus();
   await page.keyboard.press('Tab');
   await expect(skipLink).toBeFocused();
   await page.keyboard.press('Enter');
-  await expect(page.locator('#dashboard-main-content')).toBeFocused();
+  await expect(app.locator('#dashboard-main-content')).toBeFocused();
 
-  const unnamedControls = await page.locator(
+  const unnamedControls = await frame.locator(
     'button, a[href], input, select, textarea, [role="button"], [role="switch"], [role="radio"]',
   ).evaluateAll((nodes) =>
     nodes.flatMap((element) => {
@@ -70,54 +58,61 @@ test('document, skip link and visible controls expose an accessible baseline', a
   expect(unnamedControls).toEqual([]);
 });
 
-test('mobile primary controls keep Apple-sized touch targets', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
-  await installCompletedDemo(page);
-  await page.goto('/home');
+test('phone controls keep 44 px touch targets and sheets hand focus back', async ({ page }) => {
+  const app = await openPanel(page, { viewport: VIEWPORTS.phone });
 
-  const tabBar = page.getByRole('navigation', { name: 'Navigazione principale' });
-  const more = tabBar.getByRole('button', { name: 'Altro' });
-  const controls = [
-    page.getByRole('button', { name: 'Apri la videocamera del bebè' }),
-    page.getByRole('button', { name: /^Apri attività/ }),
-    page.getByRole('button', { name: 'Apri profilo' }),
-    tabBar.getByRole('button', { name: 'Casa' }),
-    more,
-  ];
+  const tabBar = app.getByRole('navigation', { name: 'Main navigation' });
+  const more = tabBar.getByRole('button', { name: /^More/ });
+  const activity = app.getByRole('button', { name: /^Open activity/ });
 
+  // Every control in the Home header and the tab bar, whichever they are.
+  const headerControls = app.getByTestId('compact-home').locator('.cx-page__header button');
+  const controls = [...(await headerControls.all()), ...(await tabBar.getByRole('button').all())];
+  expect(controls.length).toBeGreaterThanOrEqual(5);
   for (const control of controls) {
     await expect(control).toBeVisible();
     const box = await control.boundingBox();
-    expect(box?.width ?? 0).toBeGreaterThanOrEqual(44);
-    expect(box?.height ?? 0).toBeGreaterThanOrEqual(44);
+    const name = (await control.getAttribute('aria-label')) ?? (await control.textContent());
+    expect(box?.width ?? 0, `${name} width`).toBeGreaterThanOrEqual(44);
+    expect(box?.height ?? 0, `${name} height`).toBeGreaterThanOrEqual(44);
   }
 
   // Sheets take focus on open and give it back on Escape.
   await more.click();
-  const moreSheet = page.getByRole('dialog', { name: 'Altro' });
+  const moreSheet = app.getByRole('dialog', { name: 'More' });
   await expect(moreSheet).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(moreSheet).toBeHidden();
   await expect(more).toBeFocused();
 
-  await controls[1].click();
-  const activity = page.getByRole('dialog', { name: 'Attività' });
-  await expect(activity).toBeFocused();
+  await activity.click();
+  const inbox = app.getByRole('dialog', { name: 'Activity' });
+  await expect(inbox).toBeFocused();
   await page.keyboard.press('Escape');
-  await expect(controls[1]).toBeFocused();
+  await expect(inbox).toBeHidden();
+  // Opening the inbox clears its count, and the button's name with it, so
+  // the check is that focus went back to the header button that opened it.
+  const frame = await appFrame(page);
+  await expect
+    .poll(() => frame.evaluate(() => {
+      const active = document.activeElement;
+      return active?.tagName === 'BUTTON' && Boolean(active.closest('.cx-page__header'))
+        ? (active.getAttribute('aria-label') ?? '')
+        : null;
+    }))
+    .toMatch(/activity/i);
 });
 
 test('reduced motion disables long-running decorative animation', async ({ page }) => {
-  await page.setViewportSize({ width: 390, height: 844 });
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  await installCompletedDemo(page);
-  await page.goto('/home');
+  await openPanel(page, { viewport: VIEWPORTS.phone });
+  const frame = await appFrame(page);
 
-  await expect.poll(() => page.evaluate(
+  await expect.poll(() => frame.evaluate(
     () => matchMedia('(prefers-reduced-motion: reduce)').matches,
   )).toBe(true);
 
-  const longRunningAnimations = await page.evaluate(() =>
+  const longRunningAnimations = await frame.evaluate(() =>
     document.getAnimations().filter((animation) => {
       const timing = animation.effect?.getComputedTiming();
       return timing && (timing.iterations === Infinity || timing.duration > 1);

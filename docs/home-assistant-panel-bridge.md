@@ -40,7 +40,8 @@ const ALLOWED_WS_TYPES = new Set([
   "config/floor_registry/list", "config/floor_registry/create",
   "config/floor_registry/update", "config/floor_registry/reorder",
   "config/floor_registry/delete",
-  "casaui/radio/stations",
+  "casaui/radio/stations", "casaui/radio/favorite",
+  "casaui/tv/session",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -63,6 +64,10 @@ const CORE_FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
 const WEBRTC_SIGNALING_PATH = "/api/webrtc/ws";
 // The Casa UI radio relay, for one Music Assistant library station only.
 const RADIO_STREAM_PATH = /^\/api\/casaui\/radio\/stream\?uri=library%3A%2F%2Fradio%2F\d{1,9}$/;
+// A Music Assistant library station, the only thing a favourite may name.
+const LIBRARY_RADIO_URI = /^library:\/\/radio\/\d{1,9}$/;
+// A Casa UI TV relay session id (secrets.token_urlsafe(32)), sent back to renew it.
+const TV_SESSION_ID = /^[A-Za-z0-9_-]{43}$/;
 // A deep link below the panel, e.g. /casaui/bebe. One lower-case segment.
 const PANEL_ROUTE_PATH = /^\/[a-z0-9-]{1,32}$/;
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -157,6 +162,17 @@ const isValidWsMessage = (message) => {
     return typeof message.path === "string" &&
       (message.path === WEBRTC_SIGNALING_PATH || RADIO_STREAM_PATH.test(message.path)) &&
       Object.keys(message).every((key) => key === "type" || key === "path");
+  }
+  if (message.type === "casaui/radio/favorite") {
+    // Exactly { type, uri, favorite }: one library station, on or off.
+    return typeof message.uri === "string" && LIBRARY_RADIO_URI.test(message.uri) &&
+      typeof message.favorite === "boolean" &&
+      Object.keys(message).every((key) => key === "type" || key === "uri" || key === "favorite");
+  }
+  if (message.type === "casaui/tv/session") {
+    // Exactly { type } or { type, session }: a new relay session or a renewal.
+    return (message.session === undefined || (typeof message.session === "string" && TV_SESSION_ID.test(message.session))) &&
+      Object.keys(message).every((key) => key === "type" || key === "session");
   }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});
@@ -548,10 +564,20 @@ The parent advertises `webrtc_signing` and raises `bridgeProtocolVersion` to 4. 
 
 The Radio section of the Media page plays the stations of the Music Assistant library. On a Music Assistant player it calls `music_assistant.play_media` through `call_service`, which needs nothing new. On the device showing the dashboard it plays the station in an `<audio>` element through the Casa UI integration, which adds two things:
 
-- `casaui/radio/stations`, a websocket command that lists the library radios (name, `library://radio/<id>`, logo);
+- `casaui/radio/stations`, a websocket command that lists the library radios (name, `library://radio/<id>`, logo, favourite);
+- `casaui/radio/favorite`, a websocket command that adds one library radio to Music Assistant's favourites or takes it out (`{ uri, favorite }`). The parent passes it only as exactly `{ type, uri, favorite }`, with `uri` matching `^library://radio/\d{1,9}$` and `favorite` a boolean, and the integration checks the same again. An older panel file refuses it, and the dashboard then says the favourite could not be saved;
 - `/api/casaui/radio/stream?uri=library%3A%2F%2Fradio%2F<id>`, which relays that one station's stream. It resolves the address itself from Music Assistant (Radio Browser, SomaFM or a manual URL) and never fetches a URL given by the browser. Most Romanian stations stream over plain http, which a browser will not play inside the https dashboard; the relay also accepts the "ICY 200 OK" answer of old Shoutcast servers.
 
 An `<audio>` element cannot send the Home Assistant token, so the relay is opened with a signed path, as the camera socket is. `auth/sign_path` therefore also accepts exactly that path shape (`^/api/casaui/radio/stream\?uri=library%3A%2F%2Fradio%2F\d{1,9}$`) and nothing else. The parent advertises `radio_stream` and raises `bridgeProtocolVersion` to 5; with an older panel file the dashboard offers only the Music Assistant players.
+
+## TV
+
+The TV section of the Media page plays the channels of the DigiTV add-on on the Home Assistant host. The add-on answers on the home network only and wants an access token, so the page never talks to it: the Casa UI integration relays it, and the add-on's token stays inside Home Assistant. The integration adds two things:
+
+- `casaui/tv/session`, a websocket command any signed-in user may send. It finds the add-on through the Supervisor and answers `{ available: true, prefix: "/api/casaui/tv/<session>", expires_at }` or `{ available: false, reason }`, with `reason` one of `not_installed`, `stopped` or `unreachable`. Sending the current `session` back renews it for another 12 hours instead of starting a new one. The parent passes it only as exactly `{ type }` or `{ type, session }`, with `session` matching `^[A-Za-z0-9_-]{43}$`;
+- `/api/casaui/tv/<session>/...`, which relays the add-on's own API for that session and nothing else: the channel list, the guide, a channel's stream links, its DASH manifest and segments, and its Widevine licence. Every link in those answers is rewritten to lead back through the same session, so Shaka fetches everything from Home Assistant's own origin and the page's CSP needs no extra origin.
+
+A `<video>` element and Shaka cannot send the Home Assistant token, so the session id in the path is the credential: 256 random bits, bound to the user who asked for it, kept in memory only (a Home Assistant restart forgets it and the page asks again) and refused once that user is deactivated. No path is signed, so `auth/sign_path` is unchanged. An older panel file refuses the command, and the TV page then says it cannot start through Home Assistant.
 
 ## Protocol 6: connection, batching, heartbeat
 

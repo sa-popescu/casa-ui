@@ -128,9 +128,19 @@ export const defaultHaLiveConfig: HaLiveConfig = {
   rememberToken: false,
 };
 
+// Why an address was refused, for screens that word it themselves instead of
+// showing `error`, which is already translated for the locale passed in.
+export type HassUrlErrorCode =
+  | 'required'
+  | 'incomplete'
+  | 'scheme'
+  | 'credentials'
+  | 'query'
+  | 'https_required';
+
 export type HassUrlValidation =
   | { ok: true; url: string; warning?: string }
-  | { ok: false; error: string };
+  | { ok: false; error: string; code: HassUrlErrorCode };
 
 /**
  * This service has no React context, so callers hand it the active locale.
@@ -171,25 +181,25 @@ export function isLocalHassHostname(hostname: string) {
 export function validateHassUrl(rawUrl: string, locale: AppLocale = DEFAULT_LOCALE): HassUrlValidation {
   const candidate = rawUrl.trim();
   if (!candidate) {
-    return { ok: false, error: message(locale, 'platform.haLive.urlRequired') };
+    return { ok: false, code: 'required', error: message(locale, 'platform.haLive.urlRequired') };
   }
   let parsed: URL;
   try {
     parsed = new URL(candidate);
   } catch {
-    return { ok: false, error: message(locale, 'platform.haLive.urlIncomplete') };
+    return { ok: false, code: 'incomplete', error: message(locale, 'platform.haLive.urlIncomplete') };
   }
   if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
-    return { ok: false, error: message(locale, 'platform.haLive.urlSchemeUnsupported') };
+    return { ok: false, code: 'scheme', error: message(locale, 'platform.haLive.urlSchemeUnsupported') };
   }
   if (parsed.username || parsed.password) {
-    return { ok: false, error: message(locale, 'platform.haLive.urlCredentials') };
+    return { ok: false, code: 'credentials', error: message(locale, 'platform.haLive.urlCredentials') };
   }
   if (parsed.search || parsed.hash) {
-    return { ok: false, error: message(locale, 'platform.haLive.urlQueryFragment') };
+    return { ok: false, code: 'query', error: message(locale, 'platform.haLive.urlQueryFragment') };
   }
   if (parsed.protocol === 'http:' && !isLocalHassHostname(parsed.hostname)) {
-    return { ok: false, error: message(locale, 'platform.haLive.httpsRequired') };
+    return { ok: false, code: 'https_required', error: message(locale, 'platform.haLive.httpsRequired') };
   }
   const normalized = parsed.toString().replace(/\/+$/, '');
   return {

@@ -281,7 +281,7 @@ function normalizeNonNegativeInteger(value, fallback = 0) {
   return Math.max(0, Math.round(numeric));
 }
 
-function normalizeSavedRecord(entry) {
+export function normalizeSavedRecord(entry) {
   if (!entry || typeof entry !== 'object') {
     return null;
   }

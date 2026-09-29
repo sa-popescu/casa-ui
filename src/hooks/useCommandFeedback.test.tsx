@@ -88,12 +88,13 @@ describe('useCommandFeedback', () => {
       failure: 'unconfirmed',
     });
 
-    // The state turning up late does not retroactively make the command a
-    // success, and it must not silently erase the failure the user was shown.
+    // The state turning up late clears the failure, but not silently: the
+    // coordinator marks the confirmation as late, and the toast layer says so.
     stack.rerender({ entities: LIGHT_ON, isReliable: true });
-    expect(stack.result.current.feedback.feedbackByEntity['light.kitchen']).toMatchObject({
-      state: 'failed',
-      failure: 'unconfirmed',
+    expect(stack.result.current.feedback.feedbackByEntity['light.kitchen']?.state).toBe('confirmed');
+    expect(stack.result.current.coordinator.statuses['light-toggle']).toMatchObject({
+      phase: 'confirmed',
+      late: true,
     });
   });
 

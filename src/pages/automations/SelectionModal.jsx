@@ -101,9 +101,9 @@ export function SelectionModal({
       key={item.id}
       type="button"
       onClick={() => onSelect(item)}
-      className="flex w-full items-start gap-4 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 text-left text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)]"
+      className="flex min-h-11 w-full items-start gap-3 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3 text-left text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-secondary)] focus-visible:outline-2 focus-visible:outline-[color:var(--ui-focus-ring)]"
     >
-      <div className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] text-[color:var(--ui-text-secondary)]">
+      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-[color:var(--ui-surface-secondary)] text-[color:var(--ui-text-secondary)]">
         <IconGlyph name={item.icon} size={18} />
       </div>
       <div className="min-w-0">
@@ -111,19 +111,19 @@ export function SelectionModal({
         {item.description ? (
           <p className="mt-1 text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">{item.description}</p>
         ) : null}
-        <div className="mt-2 flex flex-wrap items-center gap-2 text-[10px] uppercase tracking-[0.14em]">
+        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
           <span
             className={cn(
               'rounded-full border px-2 py-1',
               item.source === 'ha'
-                ? 'border-emerald-300/35 bg-emerald-400/16 text-[color:var(--ui-success)]'
-                : 'border-sky-300/30 bg-sky-400/16 text-[color:var(--ui-info)]',
+                ? 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] text-[color:var(--ui-text-secondary)]'
+                : 'border-[color:var(--ui-tone-cool-border)] bg-[color:var(--ui-tone-cool-bg)] text-[color:var(--ui-tone-cool-text)]',
             )}
           >
             {item.source === 'ha' ? 'Home Assistant' : t('automations.modal.suggested')}
           </span>
           {item.group ? (
-            <span className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] px-2 py-1 text-[color:var(--ui-text-secondary)]">
+            <span className="rounded-full border border-[color:var(--ui-border)] px-2 py-1 text-[color:var(--ui-text-secondary)]">
               {item.group}
             </span>
           ) : null}
@@ -142,12 +142,12 @@ export function SelectionModal({
       size="lg"
       zIndex={260}
       closeLabel={t('automations.modal.close')}
-      backdropClassName="bg-[color:var(--ui-scrim)] backdrop-blur-md"
-      panelClassName="bg-[color:var(--ui-surface-glass-strong)] shadow-2xl"
+      backdropClassName="bg-[color:var(--ui-scrim)]"
+      panelClassName="bg-[color:var(--ui-surface-primary)]"
       bodyClassName="flex flex-col overflow-hidden"
     >
-            <div className="mt-4 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-3">
-              <div className="flex items-center gap-2 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-2">
+            <div className="mt-4">
+              <div className="flex min-h-11 items-center gap-2 rounded-xl border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-primary)] px-3 focus-within:outline-2 focus-within:outline-[color:var(--ui-focus-ring)]">
                 <Search size={16} className="text-[color:var(--ui-text-tertiary)]" />
                 <input
                   value={query}
@@ -166,10 +166,10 @@ export function SelectionModal({
                   type="button"
                   onClick={() => setSourceFilter('all')}
                   className={cn(
-                    'rounded-xl border px-3 py-2 text-xs transition-colors',
+                    'min-h-11 rounded-xl border px-3 text-xs font-semibold transition-colors',
                     sourceFilter === 'all'
-                      ? 'border-emerald-300/30 bg-emerald-400/16 text-[color:var(--ui-success)]'
-                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
+                      ? 'border-[color:var(--ui-accent)] bg-[color:var(--ui-tone-cool-bg)] text-[color:var(--ui-accent-text)]'
+                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-surface-secondary)] hover:text-[color:var(--ui-text-primary)]',
                   )}
                 >
                   {t('automations.modal.filterAll')}
@@ -178,10 +178,10 @@ export function SelectionModal({
                   type="button"
                   onClick={() => setSourceFilter('template')}
                   className={cn(
-                    'rounded-xl border px-3 py-2 text-xs transition-colors',
+                    'min-h-11 rounded-xl border px-3 text-xs font-semibold transition-colors',
                     sourceFilter === 'template'
-                      ? 'border-emerald-300/30 bg-emerald-400/16 text-[color:var(--ui-success)]'
-                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
+                      ? 'border-[color:var(--ui-accent)] bg-[color:var(--ui-tone-cool-bg)] text-[color:var(--ui-accent-text)]'
+                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-surface-secondary)] hover:text-[color:var(--ui-text-primary)]',
                   )}
                 >
                   {t('automations.modal.filterSuggested')}
@@ -190,10 +190,10 @@ export function SelectionModal({
                   type="button"
                   onClick={() => setSourceFilter('ha')}
                   className={cn(
-                    'rounded-xl border px-3 py-2 text-xs transition-colors',
+                    'min-h-11 rounded-xl border px-3 text-xs font-semibold transition-colors',
                     sourceFilter === 'ha'
-                      ? 'border-emerald-300/30 bg-emerald-400/16 text-[color:var(--ui-success)]'
-                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
+                      ? 'border-[color:var(--ui-accent)] bg-[color:var(--ui-tone-cool-bg)] text-[color:var(--ui-accent-text)]'
+                      : 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-surface-secondary)] hover:text-[color:var(--ui-text-primary)]',
                   )}
                 >
                   Home Assistant
@@ -204,7 +204,7 @@ export function SelectionModal({
             <div className="mt-5 min-h-0 flex-1 space-y-4 overflow-y-auto pr-1 glass-scrollbar">
               {templateOptions.length > 0 ? (
                 <section>
-                  <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-info)]">
+                  <p className="mb-2 text-xs font-semibold text-[color:var(--ui-text-secondary)]">
                     {t('automations.modal.sectionSuggested', { kind: optionKindLabel })}
                   </p>
                   <div className="space-y-2">{templateOptions.map(renderOption)}</div>
@@ -213,7 +213,7 @@ export function SelectionModal({
 
               {haOptions.length > 0 ? (
                 <section>
-                  <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-success)]">
+                  <p className="mb-2 text-xs font-semibold text-[color:var(--ui-text-secondary)]">
                     {t('automations.modal.sectionHa', { kind: optionKindLabel })}
                   </p>
                   <div className="space-y-2">{haOptions.map(renderOption)}</div>
@@ -221,7 +221,7 @@ export function SelectionModal({
               ) : null}
 
               {filteredOptions.length === 0 ? (
-                <div className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-4 text-sm text-[color:var(--ui-text-secondary)]">
+                <div className="rounded-xl border border-dashed border-[color:var(--ui-border-strong)] p-4 text-sm text-[color:var(--ui-text-secondary)]">
                   {t('automations.modal.noResults')}
                 </div>
               ) : null}

@@ -2,8 +2,6 @@ import { useEffect, useRef, useState, type ChangeEvent, type ComponentType } fro
 import {
   ChevronLeft,
   ChevronRight,
-  Clock3,
-  ShieldCheck,
   Upload,
   Users,
 } from 'lucide-react';
@@ -85,10 +83,9 @@ export function SettingsHouseAccessSection({
     return () => window.clearTimeout(timerId);
   }, [shareFeedback]);
 
-  const settingsGroupClass =
-    'overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_14px_34px_var(--ui-shadow-soft),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl';
+  const settingsGroupClass = 'dashboard-content-surface overflow-hidden rounded-xl';
   const settingsRowClass =
-    'flex min-h-[3.45rem] w-full items-center gap-3 px-3.5 py-3 text-left sm:px-4';
+    'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left';
   const settingsDividerClass = 'border-t border-[color:var(--ui-separator)]';
   const settingsIconClass =
     'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]';
@@ -97,11 +94,12 @@ export function SettingsHouseAccessSection({
     'mt-0.5 text-[11px] leading-snug text-[color:var(--ui-text-secondary)]';
   const subtleTextClass = 'text-[color:var(--ui-text-secondary)]';
   const buttonMotionClass =
-    'transition-[filter,transform] duration-200 hover:brightness-[1.03] active:scale-[0.995] disabled:hover:brightness-100 disabled:active:scale-100';
+    'transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[color:var(--ui-focus-ring)]';
+  const rowHoverClass = 'hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:ring-inset';
   const neutralButtonClass =
-    'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-primary)] shadow-[0_8px_18px_var(--ui-shadow)] hover:bg-[color:var(--ui-surface-glass)]';
+    'border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-primary)] text-[color:var(--ui-text-primary)] hover:bg-[color:var(--ui-fill-tertiary)]';
   const accentButtonClass =
-    'border-[color:rgb(var(--ui-accent-rgb)/0.55)] bg-[linear-gradient(140deg,rgb(var(--ui-accent-rgb)/0.34)_0%,rgb(var(--ui-accent-secondary-rgb)/0.24)_100%)] text-[color:var(--ui-text-primary)] shadow-[0_12px_24px_var(--ui-shadow-soft)] hover:brightness-105';
+    'border-transparent bg-[color:var(--ui-accent-strong)] text-[color:var(--ui-accent-contrast)] hover:opacity-90';
 
   const renderSettingsIcon = (
     Icon: ComponentType<{ size?: number; className?: string }>,
@@ -202,7 +200,7 @@ export function SettingsHouseAccessSection({
     <button
       type="button"
       onClick={() => onViewChange('overview')}
-      className={`mb-4 inline-flex items-center gap-2 text-sm font-semibold text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)] ${buttonMotionClass}`}
+      className={`mb-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-1 text-sm font-semibold text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)] ${buttonMotionClass}`}
     >
       <ChevronLeft size={16} />
       {t('settings.management.homeAccess')}
@@ -226,10 +224,11 @@ export function SettingsHouseAccessSection({
               <div key={member.id}>
                 {index > 0 ? <div className={settingsDividerClass} /> : null}
                 <div className={settingsRowClass}>
+                  {/* The name is written beside the picture, so it adds nothing to read. */}
                   {member.avatarUrl ? (
                     <img
                       src={member.avatarUrl}
-                      alt={`Membro ${member.name}`}
+                      alt=""
                       className="h-10 w-10 shrink-0 rounded-full border-2 border-[color:var(--ui-border-strong)] object-cover"
                     />
                   ) : (
@@ -257,29 +256,6 @@ export function SettingsHouseAccessSection({
             {t('settings.access.noMembers')}
           </div>
         )}
-      </section>
-    );
-  }
-
-  if (view === 'guest') {
-    return (
-      <section className="pb-6">
-        {backButton}
-        <div className={`${settingsGroupClass} px-5 py-6 text-center`}>
-          <span className="mx-auto flex h-12 w-12 items-center justify-center rounded-full bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-primary)]">
-            <Clock3 size={21} />
-          </span>
-          <h4 className="mt-4 text-base font-semibold text-[color:var(--ui-text-primary)]">
-            {t('settings.access.guestsComing')}
-          </h4>
-          <p className={`mx-auto mt-2 max-w-md text-xs leading-5 ${subtleTextClass}`}>
-            {t('settings.access.guestsDescription')}
-          </p>
-          <div className="mt-4 flex items-center justify-center gap-2 text-[11px] font-medium text-[color:var(--ui-text-secondary)]">
-            <ShieldCheck size={14} />
-            {t('settings.access.noSimulatedAccess')}
-          </div>
-        </div>
       </section>
     );
   }
@@ -341,7 +317,7 @@ export function SettingsHouseAccessSection({
         {shareFeedback.text ? (
           <p
             className={`mt-3 text-xs ${
-              shareFeedback.tone === 'error' ? 'text-rose-500' : subtleTextClass
+              shareFeedback.tone === 'error' ? 'text-[color:var(--ui-danger)]' : subtleTextClass
             }`}
           >
             {shareFeedback.text}
@@ -354,14 +330,14 @@ export function SettingsHouseAccessSection({
   return (
     <section className="pb-6">
       <p className={`text-xs leading-5 ${subtleTextClass}`}>
-        {t('settings.access.overviewDescription')}
+        {t('settings.access.overviewMembers')}
       </p>
 
       <div className={`mt-4 ${settingsGroupClass}`}>
         <button
           type="button"
           onClick={() => onViewChange('members')}
-          className={`${settingsRowClass} ${buttonMotionClass}`}
+          className={`${settingsRowClass} ${buttonMotionClass} ${rowHoverClass}`}
         >
           {renderSettingsIcon(Users)}
           <div className="min-w-0 flex-1">
@@ -405,27 +381,15 @@ export function SettingsHouseAccessSection({
           <ChevronRight size={16} className={subtleTextClass} />
         </button>
 
-        <div className={settingsDividerClass} />
-
-        <button
-          type="button"
-          onClick={() => onViewChange('guest')}
-          className={`${settingsRowClass} ${buttonMotionClass}`}
-        >
-          {renderSettingsIcon(Clock3)}
-          <div className="min-w-0 flex-1">
-            <p className={settingsTitleClass}>{t('settings.access.guestAccess')}</p>
-            <p className={settingsSubtitleClass}>{t('settings.access.comingLater')}</p>
-          </div>
-          <ChevronRight size={16} className={subtleTextClass} />
-        </button>
-
+        {/* Guest access is not listed until Home Assistant can issue and
+            revoke such credentials itself; a row promising it later was
+            only a placeholder. */}
         <div className={settingsDividerClass} />
 
         <button
           type="button"
           onClick={() => onViewChange('share')}
-          className={`${settingsRowClass} ${buttonMotionClass}`}
+          className={`${settingsRowClass} ${buttonMotionClass} ${rowHoverClass}`}
         >
           {renderSettingsIcon(Upload)}
           <div className="min-w-0 flex-1">

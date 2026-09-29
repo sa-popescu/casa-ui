@@ -14,17 +14,16 @@ export type SettingsPanelShellSectionProps = {
   ) => Promise<TResponse | null>;
 };
 
-const settingsGroupClass =
-  'overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_14px_34px_var(--ui-shadow-soft),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl';
+const settingsGroupClass = 'dashboard-content-surface overflow-hidden rounded-xl';
 const settingsRowClass =
-  'flex min-h-[3.45rem] w-full items-center gap-3 px-3.5 py-3 text-left sm:px-4';
+  'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left';
 const settingsIconClass =
   'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]';
 const settingsTitleClass = 'text-sm font-medium text-[color:var(--ui-text-primary)]';
 const settingsSubtitleClass =
-  'mt-0.5 text-[11px] leading-snug text-[color:var(--ui-text-secondary)]';
+  'mt-0.5 text-xs leading-snug text-[color:var(--ui-text-secondary)]';
 const noticeClass =
-  'mt-2 rounded-[1.05rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-2.5 text-[11px] leading-snug text-[color:var(--ui-text-secondary)] sm:px-4';
+  'mt-2 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-2.5 text-xs leading-snug text-[color:var(--ui-text-secondary)]';
 
 function renderIcon(Icon: ComponentType<{ size?: number; className?: string }>) {
   return (
@@ -63,8 +62,8 @@ export function SettingsPanelShellSection({
   };
 
   return (
-    <div className="pb-6">
-      <p className="px-1 text-[11px] leading-snug text-[color:var(--ui-text-secondary)]">
+    <div className="max-w-2xl pb-6">
+      <p className="px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
         {t('settings.panel.intro')}
       </p>
 
@@ -136,7 +135,7 @@ export function SettingsPanelShellSection({
             href={homeAssistantHref}
             target="_top"
             rel="noreferrer"
-            className={`${settingsRowClass} transition-[filter] duration-200 hover:brightness-[1.03]`}
+            className={`${settingsRowClass} transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--ui-focus-ring)]`}
           >
             {renderIcon(ExternalLink)}
             <div className="min-w-0 flex-1">

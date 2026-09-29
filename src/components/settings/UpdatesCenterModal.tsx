@@ -131,7 +131,7 @@ export function UpdatesCenterModal({
           <div
             aria-hidden="true"
             onClick={onClose}
-            className="absolute inset-0 bg-[color:var(--ui-scrim)] backdrop-blur-2xl"
+            className="absolute inset-0 bg-[color:var(--ui-scrim)]"
           />
 
           <motion.div
@@ -149,14 +149,14 @@ export function UpdatesCenterModal({
               <button
                 type="button"
                 onClick={onClose}
-                className="glass-button min-h-10 w-fit rounded-full px-3 text-xs font-semibold"
+                className="glass-button min-h-11 w-fit rounded-full px-3 text-xs font-semibold"
               >
                 <ArrowLeft size={15} />
                 <span className="truncate">{t('settings.updates.back')}</span>
               </button>
 
               <div className="mt-4 flex items-center gap-3">
-                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[color:var(--ui-border)] bg-[color:rgb(var(--ui-accent-rgb)/0.12)] text-[color:rgb(var(--ui-accent-rgb)/0.9)]">
+                <span className="grid h-10 w-10 shrink-0 place-items-center rounded-full border border-[color:var(--ui-border)] bg-[color:rgb(var(--ui-accent-rgb)/0.12)] text-[color:var(--ui-accent-text)]">
                   <DownloadCloud size={18} />
                 </span>
                 <div className="min-w-0">
@@ -173,8 +173,8 @@ export function UpdatesCenterModal({
             {/* Body: only available updates, each expandable */}
             <div className="min-h-0 flex-1 space-y-2 overflow-y-auto px-5 py-4 sm:px-6">
               {count === 0 ? (
-                <div className="flex flex-col items-center gap-2 rounded-2xl bg-white/[0.03] px-4 py-12 text-center">
-                  <span className="grid h-11 w-11 place-items-center rounded-full bg-emerald-500/12 text-emerald-400">
+                <div className="flex flex-col items-center gap-2 rounded-xl bg-[color:var(--ui-fill-tertiary)] px-4 py-12 text-center">
+                  <span className="grid h-11 w-11 place-items-center rounded-full bg-[color:color-mix(in_srgb,var(--ui-success)_14%,transparent)] text-[color:var(--ui-success)]">
                     <DownloadCloud size={20} />
                   </span>
                   <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{t('settings.updates.current')}</p>
@@ -192,7 +192,7 @@ export function UpdatesCenterModal({
                     typeof update.percentage === 'number' ? Math.max(0, Math.min(100, update.percentage)) : null;
                   const summary = (
                     <>
-                      <span className="h-2 w-2 shrink-0 rounded-full bg-orange-400" />
+                      <span className="h-2 w-2 shrink-0 rounded-full bg-[color:var(--ui-warning)]" />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-[color:var(--ui-text-primary)]">{update.title}</p>
                         <p className="truncate text-[11px] text-[color:var(--ui-text-secondary)]">
@@ -214,19 +214,19 @@ export function UpdatesCenterModal({
                             <span className="h-2 w-2 shrink-0 animate-pulse rounded-full bg-[color:var(--ui-accent)]" />
                             <div className="min-w-0 flex-1">
                               <p className="truncate text-sm font-medium text-[color:var(--ui-text-primary)]">{update.title}</p>
-                              <p className="truncate text-[11px] text-[color:rgb(var(--ui-accent-rgb)/0.9)]">
+                              <p className="truncate text-[11px] text-[color:var(--ui-accent-text)]">
                                 {pct != null ? t('settings.updates.progressPercent', { value: Math.round(pct) }) : t('settings.updates.progress')}
                               </p>
                             </div>
                             {pct != null ? (
-                              <span className="shrink-0 text-xs font-semibold text-[color:rgb(var(--ui-accent-rgb)/0.95)]">
+                              <span className="shrink-0 text-xs font-semibold text-[color:var(--ui-accent-text)]">
                                 {Math.round(pct)}%
                               </span>
                             ) : (
-                              <Loader2 size={15} className="shrink-0 animate-spin text-[color:rgb(var(--ui-accent-rgb)/0.9)]" />
+                              <Loader2 size={15} className="shrink-0 animate-spin text-[color:var(--ui-accent-text)]" />
                             )}
                           </div>
-                          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-white/[0.08]">
+                          <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--ui-separator)]">
                             {pct != null ? (
                               <div
                                 className="h-full rounded-full bg-[color:var(--ui-accent)] transition-[width] duration-500 ease-out"
@@ -244,7 +244,7 @@ export function UpdatesCenterModal({
                               type="button"
                               onClick={() => setExpandedId((current) => (current === update.entityId ? null : update.entityId))}
                               aria-expanded={isExpanded}
-                              className="flex w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-white/[0.03]"
+                              className="flex min-h-14 w-full items-center gap-3 px-3.5 py-3 text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--ui-focus-ring)]"
                             >
                               {summary}
                               <ChevronDown
@@ -273,7 +273,7 @@ export function UpdatesCenterModal({
                                       type="button"
                                       onClick={() => runItem(update.entityId, 'skip')}
                                       disabled={!isConnected || anyPending}
-                                      className="glass-button flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-semibold disabled:cursor-default disabled:opacity-45"
+                                      className="glass-button flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-semibold disabled:cursor-default disabled:opacity-45"
                                     >
                                       {isSkipping ? <Loader2 size={14} className="animate-spin" /> : <Clock size={14} />}
                                       {isSkipping ? t('settings.updates.skipping') : t('settings.updates.skip')}
@@ -282,13 +282,13 @@ export function UpdatesCenterModal({
                                       type="button"
                                       onClick={() => runItem(update.entityId, 'install')}
                                       disabled={!isConnected || anyPending}
-                                      className="flex min-h-10 flex-1 items-center justify-center gap-1.5 rounded-full bg-[color:var(--ui-accent)] text-xs font-semibold text-[color:var(--ui-accent-contrast)] shadow-[0_6px_20px_-6px_rgb(var(--ui-accent-rgb)/0.55)] transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-45"
+                                      className="flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full bg-[color:var(--ui-accent-strong)] text-xs font-semibold text-[color:var(--ui-accent-contrast)] transition-opacity hover:opacity-90 disabled:cursor-default disabled:opacity-45"
                                     >
                                       <DownloadCloud size={14} />
                                       {t('settings.updates.install')}
                                     </button>
                                   </div>
-                                  {err ? <p className="mt-2 text-[11px] font-medium text-rose-300">{err}</p> : null}
+                                  {err ? <p className="mt-2 text-[11px] font-medium text-[color:var(--ui-danger)]">{err}</p> : null}
                                   {!isConnected ? (
                                     <p className="mt-2 text-[11px] text-[color:var(--ui-text-secondary)]">
                                       {t('settings.updates.offline')}

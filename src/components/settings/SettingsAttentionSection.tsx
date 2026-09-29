@@ -1,3 +1,4 @@
+import { useState } from 'react';
 import type { HomeAttentionSuppression } from '../homeAttention/homeAttentionSuppressions';
 import {
   BatteryLow,
@@ -17,6 +18,7 @@ import type { HomeAttentionPreferences } from '../homeAttention/homeAttentionPre
 import { useI18n } from '../../i18n/I18nProvider';
 import GlassDropdown, { type GlassDropdownOption } from '../ui/GlassDropdown';
 import GlassToggle from '../ui/GlassToggle';
+import SettingsConfirmDialog from './SettingsConfirmDialog';
 
 type SettingsAttentionSectionProps = {
   preferences: HomeAttentionPreferences;
@@ -121,33 +123,6 @@ function PreferenceRow({
   );
 }
 
-export function SettingsAttentionPreview({
-  preferences,
-}: {
-  preferences: HomeAttentionPreferences;
-}) {
-  const { t } = useI18n();
-  const activeCount = Object.values(preferences.categories).filter(Boolean).length;
-  return (
-    <span className="relative flex min-h-[4.4rem] w-full items-center gap-3 overflow-hidden rounded-[1rem] bg-[color:var(--ui-fill-tertiary)] px-3 py-2.5 sm:min-h-[4.9rem] sm:rounded-xl sm:px-3.5">
-      <span className="relative flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-warning)]/12 text-[color:var(--ui-warning)]">
-        <BellRing size={18} />
-        {preferences.enabled ? (
-          <span className="absolute right-0 top-0 h-2.5 w-2.5 rounded-full border-2 border-[color:var(--ui-bg-elevated)] bg-emerald-500" />
-        ) : null}
-      </span>
-      <span className="min-w-0 flex-1">
-        <span className="block text-xs font-semibold text-[color:var(--ui-text-primary)]">
-          {preferences.enabled ? t('settings.attention.activeCategories', { count: activeCount }) : t('settings.attention.disabled')}
-        </span>
-        <span className="mt-0.5 block truncate text-[10px] text-[color:var(--ui-text-secondary)]">
-          {t('settings.attention.previewThresholds', { minutes: preferences.openingWarningMinutes, battery: preferences.batteryWarningThreshold })}
-        </span>
-      </span>
-    </span>
-  );
-}
-
 export function SettingsAttentionSection({
   preferences,
   onChange: onChangeProp,
@@ -159,6 +134,8 @@ export function SettingsAttentionSection({
   onReleaseSuppression,
 }: SettingsAttentionSectionProps) {
   const { t, formatDate } = useI18n();
+  // Both act on the whole household at once, so each asks first.
+  const [pendingConfirm, setPendingConfirm] = useState<'restore' | 'showAll' | null>(null);
   // The controls are disabled when read-only; this also stops a stray event.
   const onChange: SettingsAttentionSectionProps['onChange'] = (next) => {
     if (!readOnly) onChangeProp(next);
@@ -316,7 +293,7 @@ export function SettingsAttentionSection({
             {readOnly ? null : (
               <button
                 type="button"
-                onClick={onClearSuppressions}
+                onClick={() => setPendingConfirm('showAll')}
                 className="liquid-glass-selection inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-semibold"
               >
                 {t('settings.attention.showAgain')}
@@ -343,7 +320,7 @@ export function SettingsAttentionSection({
                     <button
                       type="button"
                       onClick={() => onReleaseSuppression(entry.itemId)}
-                      className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border-strong)] px-3.5 text-xs font-semibold text-[color:var(--ui-text-primary)]"
+                      className="inline-flex min-h-11 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border-strong)] px-3.5 text-xs font-semibold text-[color:var(--ui-text-primary)]"
                     >
                       {t('compact.attention.release')}
                     </button>
@@ -362,7 +339,7 @@ export function SettingsAttentionSection({
         {readOnly ? null : (
           <button
             type="button"
-            onClick={onReset}
+            onClick={() => setPendingConfirm('restore')}
             className="liquid-glass-control inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[color:var(--ui-text-primary)]"
           >
             <RotateCcw size={16} />
@@ -370,6 +347,29 @@ export function SettingsAttentionSection({
           </button>
         )}
       </div>
+
+      <SettingsConfirmDialog
+        isOpen={!readOnly && pendingConfirm === 'restore'}
+        title={t('settings.attention.restoreConfirmTitle')}
+        description={t('settings.attention.restoreConfirmBody')}
+        confirmLabel={t('settings.attention.restoreConfirm')}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          setPendingConfirm(null);
+          onReset();
+        }}
+      />
+      <SettingsConfirmDialog
+        isOpen={!readOnly && pendingConfirm === 'showAll' && Boolean(onClearSuppressions)}
+        title={t('settings.attention.showAgainConfirmTitle')}
+        description={t('settings.attention.showAgainConfirmBody')}
+        confirmLabel={t('settings.attention.showAgainConfirm')}
+        onCancel={() => setPendingConfirm(null)}
+        onConfirm={() => {
+          setPendingConfirm(null);
+          onClearSuppressions?.();
+        }}
+      />
     </div>
   );
 }

@@ -10,6 +10,7 @@ import {
   TrendingDown,
   TrendingUp,
 } from 'lucide-react';
+import { useState, type PointerEvent as ReactPointerEvent } from 'react';
 import GlassSegmentSelect from '../../ui/GlassSegmentSelect';
 import type { IrrigationConsumptionPeriod, IrrigationConsumptionPoint } from './irrigationConsumptionModel';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -44,21 +45,40 @@ type IrrigationConsumptionPageProps = {
   onManageZones?: () => void;
 };
 
+/** Shown where a figure is missing, like every other page; never an abbreviation. */
+const NO_VALUE = '—';
+
+/** Null when there is no figure, so the caller can say so instead of printing one. */
 function formatLiters(value: number | null, compact = false, locale = 'it') {
-  if (value === null || !Number.isFinite(value)) return 'N/D';
+  if (value === null || !Number.isFinite(value)) return null;
   return `${value.toLocaleString(locale, { maximumFractionDigits: compact ? 0 : 1 })} L`;
+}
+
+/** The dash for sighted readers, the words for a screen reader. */
+function MissingValue() {
+  const { t } = useI18n();
+  return (
+    <>
+      <span aria-hidden="true">{NO_VALUE}</span>
+      <span className="sr-only">{t('irrigation.consumption.noValue')}</span>
+    </>
+  );
 }
 
 function SummaryCard({ icon: Icon, eyebrow, value, detail, tone = 'lime', loading = false }: {
   icon: typeof Droplets;
   eyebrow: string;
-  value: string;
+  value: string | null;
   detail: string;
   tone?: 'lime' | 'cyan' | 'neutral';
   loading?: boolean;
 }) {
   const { t } = useI18n();
-  const iconClass = tone === 'lime' ? 'text-lime-500' : tone === 'cyan' ? 'text-cyan-500' : 'text-[color:var(--ui-text-secondary)]';
+  const iconClass = tone === 'lime'
+    ? 'text-[color:var(--ui-tone-power-text)]'
+    : tone === 'cyan'
+      ? 'text-[color:var(--ui-tone-cool-text)]'
+      : 'text-[color:var(--ui-text-secondary)]';
   return (
     <article className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5">
       <div className="flex items-center gap-2.5">
@@ -67,12 +87,12 @@ function SummaryCard({ icon: Icon, eyebrow, value, detail, tone = 'lime', loadin
       </div>
       {loading ? (
         <>
-          <span className="mt-4 block h-7 w-24 animate-pulse rounded-full bg-[color:var(--ui-fill-secondary)]" aria-label={t('irrigation.consumption.loadingValue')} />
-          <span className="mt-2 block h-3 w-32 animate-pulse rounded-full bg-[color:var(--ui-fill-tertiary)]" />
+          <span className="mt-4 block h-7 w-24 rounded-full bg-[color:var(--ui-fill-secondary)] motion-safe:animate-pulse" role="status" aria-label={t('irrigation.consumption.loadingValue')} />
+          <span className="mt-2 block h-3 w-32 rounded-full bg-[color:var(--ui-fill-tertiary)] motion-safe:animate-pulse" />
         </>
       ) : (
         <>
-          <p className="mt-4 text-2xl font-semibold tracking-[-0.045em] text-[color:var(--ui-text-primary)]">{value}</p>
+          <p className="mt-4 text-2xl font-semibold tracking-[-0.045em] text-[color:var(--ui-text-primary)]">{value ?? <MissingValue />}</p>
           <p className="mt-1 text-xs text-[color:var(--ui-text-secondary)]">{detail}</p>
         </>
       )}
@@ -86,7 +106,7 @@ function EmptyConsumption({ status, onOpenSettings }: Pick<IrrigationConsumption
     return (
       <div className="flex min-h-[17rem] items-end gap-2 rounded-xl bg-[color:var(--ui-fill-tertiary)] px-5 pb-5 pt-12" aria-label={t('irrigation.consumption.loadingChart')}>
         {[38, 64, 48, 82, 56, 72, 44, 68].map((height, index) => (
-          <span key={`${height}-${index}`} className="min-w-0 flex-1 animate-pulse rounded-t-xl bg-[color:var(--ui-fill-secondary)]" style={{ height: `${height}%`, animationDelay: `${index * 55}ms` }} />
+          <span key={`${height}-${index}`} className="min-w-0 flex-1 rounded-t-xl bg-[color:var(--ui-fill-secondary)] motion-safe:animate-pulse" style={{ height: `${height}%`, animationDelay: `${index * 55}ms` }} />
         ))}
       </div>
     );
@@ -111,7 +131,7 @@ function EmptyConsumption({ status, onOpenSettings }: Pick<IrrigationConsumption
       <h3 className="mt-4 text-base font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-xs leading-5 text-[color:var(--ui-text-secondary)]">{description}</p>
       {status === 'empty' && onOpenSettings ? (
-        <button type="button" onClick={onOpenSettings} className="liquid-glass-control mt-4 inline-flex min-h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold">
+        <button type="button" onClick={onOpenSettings} className="liquid-glass-control mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold">
           <Settings2 className="h-4 w-4" /> {t('irrigation.consumption.configureMeter')}
         </button>
       ) : null}
@@ -139,6 +159,16 @@ export default function IrrigationConsumptionPage({
   onManageZones,
 }: IrrigationConsumptionPageProps) {
   const { locale, t } = useI18n();
+  // The chart's reading: the bar someone tapped, hovered or focused, else the
+  // latest. It used to appear on hover only, so never on a touch screen.
+  const [selectedPointKey, setSelectedPointKey] = useState<string | null>(null);
+  const selectedPoint = points.find((point) => point.key === selectedPointKey) ?? points[points.length - 1] ?? null;
+  const selectPointAt = (event: ReactPointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || points.length === 0) return;
+    const index = Math.floor(((event.clientX - rect.left) / rect.width) * points.length);
+    setSelectedPointKey(points[Math.min(points.length - 1, Math.max(0, index))].key);
+  };
   const periodOptions = [
     { value: '7d', label: t('irrigation.consumption.period7') },
     { value: '30d', label: t('irrigation.consumption.period30') },
@@ -147,7 +177,7 @@ export default function IrrigationConsumptionPage({
   const maxPoint = Math.max(1, ...points.map((point) => point.value));
   const comparisonPositive = comparisonPct !== null && comparisonPct <= 0;
   const ComparisonIcon = comparisonPositive ? TrendingDown : TrendingUp;
-  const comparisonValue = comparisonPct === null ? 'N/D' : `${comparisonPct > 0 ? '+' : ''}${comparisonPct}%`;
+  const comparisonValue = comparisonPct === null ? null : `${comparisonPct > 0 ? '+' : ''}${comparisonPct}%`;
   const isInitialLoading = status === 'loading';
   const updatedLabel = updatedAt
     ? new Date(updatedAt).toLocaleTimeString(locale, { hour: '2-digit', minute: '2-digit' })
@@ -166,7 +196,7 @@ export default function IrrigationConsumptionPage({
           options={periodOptions}
           ariaLabel={t('irrigation.consumption.periodA11y')}
           className="w-full sm:w-[22rem]"
-          optionClassName="!h-9 !px-2"
+          optionClassName="!h-11 !px-2"
         />
       </div>
 
@@ -183,23 +213,59 @@ export default function IrrigationConsumptionPage({
               <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.trend')}</p>
               <h2 className="mt-1 text-lg font-semibold tracking-[-0.03em]">{t('irrigation.consumption.distribution')}</h2>
             </div>
-            {status === 'available' ? <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isStale ? 'bg-amber-500/12 text-amber-700 dark:text-amber-300' : 'bg-lime-500/12 text-lime-700 dark:text-lime-300'}`}>{isRefreshing ? <RefreshCw className="h-3 w-3 animate-spin" /> : null}{isRefreshing ? t('irrigation.consumption.updating') : isStale ? t('irrigation.consumption.cache') : t('irrigation.consumption.haData')}</span> : null}
+            {status === 'available' ? <span className={`inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[10px] font-semibold ${isStale ? 'bg-[color:var(--ui-tone-warning-bg)] text-[color:var(--ui-tone-warning-text)]' : 'bg-[color:var(--ui-tone-power-bg)] text-[color:var(--ui-tone-power-text)]'}`}>{isRefreshing ? <RefreshCw className="h-3 w-3 motion-safe:animate-spin" /> : null}{isRefreshing ? t('irrigation.consumption.updating') : isStale ? t('irrigation.consumption.cache') : t('irrigation.consumption.haData')}</span> : null}
           </div>
           {status !== 'available' || points.length === 0 ? (
             <div className="mt-4"><EmptyConsumption status={status} onOpenSettings={onOpenSettings} /></div>
           ) : (
-            <div className="mt-6">
-              <div className="flex h-56 items-end gap-1.5 sm:gap-2" aria-label={t('irrigation.consumption.chartA11y')}>
-                {points.map((point) => (
-                  <div key={point.key} className="group flex h-full min-w-0 flex-1 flex-col justify-end">
-                    <div className="relative flex min-h-0 flex-1 items-end">
-                      <span className="absolute bottom-full left-1/2 mb-1 hidden -translate-x-1/2 whitespace-nowrap rounded-full bg-[color:var(--ui-text-primary)] px-2 py-1 text-[9px] font-semibold text-[color:var(--ui-bg-canvas)] group-hover:block">{formatLiters(point.value, false, locale)}</span>
-                      <span className="block w-full rounded-t-xl bg-[linear-gradient(180deg,rgba(132,204,22,0.95),rgba(34,197,94,0.4))] transition-[height] duration-500" style={{ height: `${Math.max(4, (point.value / maxPoint) * 100)}%` }} />
-                    </div>
-                    <span className="mt-2 truncate text-center text-[8px] font-semibold uppercase text-[color:var(--ui-text-tertiary)]">{point.label}</span>
-                  </div>
-                ))}
+            <div className="mt-5">
+              {selectedPoint ? (
+                <p className="flex items-baseline justify-between gap-3" aria-live="polite">
+                  <span className="truncate text-xs font-semibold uppercase text-[color:var(--ui-text-secondary)]">{selectedPoint.label}</span>
+                  <span className="shrink-0 text-lg font-semibold tabular-nums text-[color:var(--ui-text-primary)]">{formatLiters(selectedPoint.value, false, locale) ?? NO_VALUE}</span>
+                </p>
+              ) : null}
+              {/* Tapping or sliding a finger along the bars moves the reading;
+                  each bar is also a button for the keyboard. */}
+              <div
+                role="group"
+                aria-label={t('irrigation.consumption.chartA11y')}
+                className="mt-3 flex h-56 touch-pan-y items-end gap-1.5 sm:gap-2"
+                onPointerDown={selectPointAt}
+                onPointerMove={(event) => {
+                  if (event.pointerType === 'mouse' || event.buttons > 0) selectPointAt(event);
+                }}
+              >
+                {points.map((point) => {
+                  const selected = point.key === selectedPoint?.key;
+                  const valueLabel = formatLiters(point.value, false, locale) ?? t('irrigation.consumption.noValue');
+                  return (
+                    <button
+                      key={point.key}
+                      type="button"
+                      aria-pressed={selected}
+                      aria-label={`${point.label}: ${valueLabel}`}
+                      onClick={() => setSelectedPointKey(point.key)}
+                      onFocus={() => setSelectedPointKey(point.key)}
+                      className="flex h-full min-w-0 flex-1 flex-col justify-end rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ui-focus-ring)]"
+                    >
+                      <span className="flex min-h-0 w-full flex-1 items-end">
+                        <span
+                          className="block w-full rounded-t-md transition-[height] duration-500 motion-reduce:transition-none"
+                          style={{
+                            height: `${Math.max(4, (point.value / maxPoint) * 100)}%`,
+                            backgroundColor: selected
+                              ? 'var(--ui-tone-power-icon-bg)'
+                              : 'color-mix(in srgb, var(--ui-tone-power-icon-bg) 40%, transparent)',
+                          }}
+                        />
+                      </span>
+                      <span className="mt-2 w-full truncate text-center text-[8px] font-semibold uppercase text-[color:var(--ui-text-tertiary)]">{point.label}</span>
+                    </button>
+                  );
+                })}
               </div>
+              <p className="mt-3 text-[10px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.chartHint')}</p>
             </div>
           )}
         </article>
@@ -210,16 +276,16 @@ export default function IrrigationConsumptionPage({
               <p className="text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.byZone')}</p>
               <h2 className="mt-1 text-lg font-semibold tracking-[-0.03em]">{t('irrigation.consumption.where')}</h2>
             </div>
-            {isEstimatedBreakdown ? <span className="rounded-full bg-amber-500/12 px-2.5 py-1 text-[9px] font-semibold text-amber-700 dark:text-amber-300">{t('irrigation.consumption.estimate')}</span> : null}
+            {isEstimatedBreakdown ? <span className="rounded-full bg-[color:var(--ui-tone-warning-bg)] px-2.5 py-1 text-[9px] font-semibold text-[color:var(--ui-tone-warning-text)]">{t('irrigation.consumption.estimate')}</span> : null}
           </div>
           <div className="mt-5 space-y-4">
             {zones.length ? zones.map((zone) => (
               <div key={zone.id}>
                 <div className="flex items-center justify-between gap-3 text-xs">
                   <span className="min-w-0 truncate font-semibold">{zone.name}</span>
-                  <span className="shrink-0 text-[color:var(--ui-text-secondary)]">{formatLiters(zone.liters, true, locale)} · {zone.share}%</span>
+                  <span className="shrink-0 text-[color:var(--ui-text-secondary)]">{formatLiters(zone.liters, true, locale) ?? <MissingValue />} · {zone.share}%</span>
                 </div>
-                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[color:var(--ui-fill-tertiary)]"><span className="block h-full rounded-full bg-lime-500" style={{ width: `${Math.max(zone.share > 0 ? 4 : 0, zone.share)}%` }} /></div>
+                <div className="mt-2 h-1.5 overflow-hidden rounded-full bg-[color:var(--ui-fill-tertiary)]"><span className="block h-full rounded-full bg-[color:var(--ui-tone-power-icon-bg)]" style={{ width: `${Math.max(zone.share > 0 ? 4 : 0, zone.share)}%` }} /></div>
                 <p className="mt-1 text-[9px] text-[color:var(--ui-text-tertiary)]">{t('irrigation.consumption.plannedWeek', { minutes: zone.plannedMinutes })}</p>
               </div>
             )) : (

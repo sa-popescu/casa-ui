@@ -34,8 +34,30 @@ describe('SettingsEntitiesList', () => {
 
     expect(screen.getByText('Luce cucina')).toBeTruthy();
     expect(screen.getByText('light.cucina')).toBeTruthy();
-    expect(screen.getByText('21.5 °C')).toBeTruthy();
+    // The reader's decimal separator, with the decimals Home Assistant sent.
+    expect(screen.getByText('21,5 °C')).toBeTruthy();
     expect(screen.getByText('Non disponibile')).toBeTruthy();
+    // A common state reads in the chosen language, not as Home Assistant's "on".
+    expect(screen.getByText('Acceso')).toBeTruthy();
+    expect(screen.queryByText('on')).toBeNull();
+  });
+
+  it('words an unknown or unavailable state instead of printing it with its unit', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'ro');
+    render(
+      <SettingsEntitiesList
+        haStates={{
+          'sensor.umiditate': { state: 'unknown', unit: '%', rawAttributes: { friendly_name: 'Umiditate' } },
+          'sensor.presiune': { state: 'unavailable', unit: 'hPa', rawAttributes: { friendly_name: 'Presiune' } },
+          'sensor.temperatura': { state: '21.50', unit: '°C', rawAttributes: { friendly_name: 'Temperatura' } },
+        }}
+      />,
+    );
+
+    expect(screen.queryByText(/unknown/)).toBeNull();
+    expect(screen.queryByText(/unavailable/)).toBeNull();
+    expect(screen.getByText('Necunoscut')).toBeTruthy();
+    expect(screen.getByText('21,50 °C')).toBeTruthy();
   });
 
   it('filters entities using the search field', () => {

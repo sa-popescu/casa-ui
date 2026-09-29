@@ -1,9 +1,9 @@
 import { useRef, useState, type ChangeEvent, type ComponentType } from 'react';
 import {
+  Check,
   ChevronRight,
   Download,
   History,
-  KeyRound,
   RotateCcw,
   Route,
   Smartphone,
@@ -19,12 +19,17 @@ import type { DashboardAppearance } from '../../theme/dashboardTheme';
 import { useI18n } from '../../i18n/I18nProvider';
 import GlassLoader from '../ui/GlassLoader';
 import GlassModal from '../ui/GlassModal';
-import GlassToggle from '../ui/GlassToggle';
 
+// The Casa UI configuration: export, restore, layout versions and reset.
+// Home Assistant's own backups are on the System page; developer mode is on
+// Advanced.
 export type SettingsDataBackupSectionProps = {
-  appearance: DashboardAppearance;
-  developerMode: boolean;
-  onDeveloperModeChange: (value: boolean) => void;
+  /** @deprecated The colours come from the theme tokens now. */
+  appearance?: DashboardAppearance;
+  /** @deprecated Developer mode is switched on the Advanced page only. */
+  developerMode?: boolean;
+  /** @deprecated See developerMode. */
+  onDeveloperModeChange?: (value: boolean) => void;
   onDownloadBackup: () => void;
   onRestoreBackup: (file: File) => Promise<void>;
   onResetAll: (reportProgress?: DashboardResetProgressReporter) => Promise<void>;
@@ -53,9 +58,6 @@ function normalizeError(error: unknown, fallback: string) {
 }
 
 export function SettingsDataBackupSection({
-  appearance,
-  developerMode,
-  onDeveloperModeChange,
   onDownloadBackup,
   onRestoreBackup,
   onResetAll,
@@ -83,7 +85,6 @@ export function SettingsDataBackupSection({
     text: '',
   });
 
-  const isLightTheme = appearance === 'light';
   const normalizedCurrentUserId =
     typeof dashboardCurrentUserId === 'string' ? dashboardCurrentUserId.trim() : '';
   const normalizedDeviceId =
@@ -96,10 +97,9 @@ export function SettingsDataBackupSection({
     Boolean(onUnlinkCurrentDevice);
 
   const sectionShellClass = 'pb-6';
-  const settingsGroupClass =
-    'overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] shadow-[0_14px_34px_var(--ui-shadow-soft),inset_0_1px_0_rgba(255,255,255,0.14)] backdrop-blur-2xl';
+  const settingsGroupClass = 'dashboard-content-surface overflow-hidden rounded-xl';
   const settingsRowClass =
-    'flex min-h-[3.45rem] w-full items-center gap-3 px-3.5 py-3 text-left sm:px-4';
+    'flex min-h-14 w-full items-center gap-3 px-4 py-3 text-left';
   const settingsDividerClass = 'border-t border-[color:var(--ui-separator)]';
   const settingsIconClass =
     'flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]';
@@ -108,9 +108,10 @@ export function SettingsDataBackupSection({
     'mt-0.5 text-[11px] leading-snug text-[color:var(--ui-text-secondary)]';
   const subduedTextClass = 'text-[color:var(--ui-text-secondary)]';
   const subtleTextClass = 'text-[color:var(--ui-text-secondary)]';
-  const errorTextClass = isLightTheme ? 'text-xs text-rose-700' : 'text-xs text-rose-200';
+  const errorTextClass = 'text-xs text-[color:var(--ui-danger)]';
   const buttonMotionClass =
-    'transition-[filter,transform] duration-200 hover:brightness-[1.03] active:scale-[0.995] disabled:hover:brightness-100 disabled:active:scale-100';
+    'transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[color:var(--ui-focus-ring)] disabled:hover:bg-transparent';
+  const selectedMarkClass = 'shrink-0 text-[color:var(--ui-accent)]';
 
   const renderSettingsIcon = (
     Icon: ComponentType<{ size?: number; className?: string }>,
@@ -272,9 +273,9 @@ export function SettingsDataBackupSection({
   };
 
   return (
-    <section className={sectionShellClass}>
-      <p className={`text-xs leading-5 ${subduedTextClass}`}>
-        {t('settings.backup.description')}
+    <section className={`max-w-2xl ${sectionShellClass}`}>
+      <p className={`px-1 text-xs leading-5 ${subduedTextClass}`}>
+        {t('settings.config.description')}
       </p>
 
       {enterpriseControlsEnabled ? (
@@ -333,15 +334,7 @@ export function SettingsDataBackupSection({
                 <p className={settingsSubtitleClass}>{t('settings.backup.useMainLayoutDescription')}</p>
               </div>
               {!isCurrentDeviceDetached ? (
-                <span
-                  className={
-                    isLightTheme
-                      ? 'text-sm font-semibold text-blue-600'
-                      : 'text-sm font-semibold text-blue-300'
-                  }
-                >
-                  ✓
-                </span>
+                <Check size={16} strokeWidth={2.5} aria-hidden="true" className={selectedMarkClass} />
               ) : (
                 <ChevronRight size={16} className={subtleTextClass} />
               )}
@@ -359,15 +352,7 @@ export function SettingsDataBackupSection({
                 <p className={settingsSubtitleClass}>{t('settings.backup.dedicatedLayoutDescription')}</p>
               </div>
               {isCurrentDeviceDetached ? (
-                <span
-                  className={
-                    isLightTheme
-                      ? 'text-sm font-semibold text-blue-600'
-                      : 'text-sm font-semibold text-blue-300'
-                  }
-                >
-                  ✓
-                </span>
+                <Check size={16} strokeWidth={2.5} aria-hidden="true" className={selectedMarkClass} />
               ) : (
                 <ChevronRight size={16} className={subtleTextClass} />
               )}
@@ -381,7 +366,7 @@ export function SettingsDataBackupSection({
               <p
                 className={`mt-2 px-3.5 pb-3 text-[11px] ${
                   deviceLayoutFeedback.tone === 'error'
-                    ? 'text-rose-500'
+                    ? 'text-[color:var(--ui-danger)]'
                     : subduedTextClass
                 }`}
               >
@@ -390,27 +375,6 @@ export function SettingsDataBackupSection({
             ) : null}
           </div>
         </>
-      ) : null}
-
-      {dashboardSecurity.can('developer_mode') ? (
-        <div className={`mt-4 ${settingsGroupClass}`}>
-          <div className={settingsRowClass}>
-            {renderSettingsIcon(KeyRound)}
-            <div className="min-w-0 flex-1">
-              <p className={settingsTitleClass}>{t('settings.advanced.developer')}</p>
-              <p className={settingsSubtitleClass}>{t('settings.backup.developerDescription')}</p>
-            </div>
-            <GlassToggle
-              checked={developerMode}
-              onChange={(nextValue) => {
-                if (dashboardSecurity.can('developer_mode')) {
-                  onDeveloperModeChange(nextValue);
-                }
-              }}
-              label={t('settings.advanced.developer')}
-            />
-          </div>
-        </div>
       ) : null}
 
       <div className={`mt-4 ${settingsGroupClass}`}>
@@ -441,7 +405,7 @@ export function SettingsDataBackupSection({
           >
             {renderSettingsIcon(Download)}
             <div className="min-w-0 flex-1">
-              <p className={settingsTitleClass}>{t('settings.backup.download')}</p>
+              <p className={settingsTitleClass}>{t('settings.config.export')}</p>
             </div>
             <ChevronRight size={16} className={subtleTextClass} />
           </button>
@@ -478,7 +442,7 @@ export function SettingsDataBackupSection({
             >
               {renderSettingsIcon(RotateCcw)}
               <div className="min-w-0 flex-1">
-                <p className="text-sm font-medium text-rose-500">{t('settings.backup.totalReset')}</p>
+                <p className="text-sm font-medium text-[color:var(--ui-danger)]">{t('settings.backup.totalReset')}</p>
               </div>
               <ChevronRight size={16} className={subtleTextClass} />
             </button>

@@ -20,6 +20,20 @@ const SWATCHES: Array<{ key: TranslationKey; hs: [number, number]; css: string }
 
 const COLOR_MODES = new Set(['hs', 'xy', 'rgb', 'rgbw', 'rgbww']);
 
+// Whether the light shows this swatch now: close enough in hue and saturation,
+// since the bulb reports back a colour rounded to what it can make.
+function matchesSwatch(current: [number, number] | undefined, swatch: [number, number]) {
+  if (!current) return false;
+  const hueDistance = Math.abs(current[0] - swatch[0]) % 360;
+  return Math.min(hueDistance, 360 - hueDistance) <= 12 && Math.abs(current[1] - swatch[1]) <= 15;
+}
+
+function readHs(value: unknown): [number, number] | undefined {
+  if (!Array.isArray(value) || value.length < 2) return undefined;
+  const [hue, saturation] = value;
+  return typeof hue === 'number' && typeof saturation === 'number' ? [hue, saturation] : undefined;
+}
+
 export function LightDetail({ entity, commands }: { entity: MockEntityState; commands: LightCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
@@ -32,6 +46,8 @@ export function LightDetail({ entity, commands }: { entity: MockEntityState; com
   const minKelvin = numberAttribute(attributes, 'min_color_temp_kelvin') ?? 2200;
   const maxKelvin = numberAttribute(attributes, 'max_color_temp_kelvin') ?? 6500;
   const kelvin = numberAttribute(attributes, 'color_temp_kelvin') ?? Math.round((minKelvin + maxKelvin) / 2);
+  // A white light has no current colour, so no swatch shows as chosen.
+  const currentHs = isOn && COLOR_MODES.has(String(attributes?.color_mode ?? '')) ? readHs(attributes?.hs_color) : undefined;
 
   return (
     <>
@@ -70,6 +86,7 @@ export function LightDetail({ entity, commands }: { entity: MockEntityState; com
                 type="button"
                 className="cx-swatch"
                 style={{ background: swatch.css }}
+                aria-pressed={matchesSwatch(currentHs, swatch.hs)}
                 onClick={() => commands.onColor(swatch.hs)}
                 aria-label={t('compact.detail.setColor', { color: t(swatch.key) })}
               />

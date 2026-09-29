@@ -1,19 +1,17 @@
-import { TV_SERVICE_ORIGINS } from '../../security/contentSecurityPolicy';
-
 /**
- * The pure half of the TV page: what the DigiTV service answers, turned into
- * values the page can trust, and the addresses the page asks it for.
+ * The pure half of the TV page: what the DigiTV add-on answers, turned into
+ * values the page can trust.
  *
- * The service (an add-on on the Home Assistant host) wants `?token=` on every
- * request. The token is a secret shared by the household: it is appended at
- * the last moment and only to addresses of the configured service, and every
- * address that might end up in a log goes through `redactTvUrl` first.
+ * The page never talks to the add-on itself. It asks Home Assistant for a
+ * relay session (casaui/tv/session) and fetches everything under that
+ * session's prefix, /api/casaui/tv/<session>/..., on Home Assistant's own
+ * origin. The add-on's token stays inside Home Assistant.
  */
 
-// Where the TV settings live in Casa UI's shared app configuration.
+// Where the household's favourites live in Casa UI's shared app configuration.
 export const TV_APP_ID = 'tv.digitv';
-export const DEFAULT_TV_BASE_URL: string = TV_SERVICE_ORIGINS[0];
-const TV_CONFIG_VERSION = 1;
+// Version 1 also held the add-on's address and token.
+const TV_CONFIG_VERSION = 2;
 
 export type TvChannel = { slug: string; name: string; logo: string | null };
 
@@ -22,10 +20,11 @@ export type TvProgramme = { title: string; start: number; stop: number };
 export type TvGuideEntry = { now: TvProgramme | null; next: TvProgramme | null };
 export type TvGuide = ReadonlyMap<string, TvGuideEntry>;
 
-export type TvConfig = { baseUrl: string; token: string; favourites: string[] };
+export type TvConfig = { favourites: string[] };
 
-// Slugs name channels in URLs (/stream/<slug>): letters, digits, - and _ only.
-const SLUG_PATTERN = /^[a-z0-9][a-z0-9_-]{0,63}$/i;
+// Slugs name channels in the relay's paths (/stream/<slug>). The relay and the
+// add-on accept the same shape: lower-case letters, digits and "-".
+const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_FAVOURITES = 200;
 const MAX_TITLE_LENGTH = 160;
 
@@ -187,36 +186,44 @@ export function tvMonogram(name: string) {
   return letters.join('') || '?';
 }
 
-// ── Addresses ───────────────────────────────────────────────────────────────
+// ── Relay sessions and links ────────────────────────────────────────────────
+
+export type TvUnavailableReason = 'not_installed' | 'stopped' | 'unreachable';
+
+export type TvSessionAnswer =
+  | { available: true; prefix: string; expiresAt: number }
+  | { available: false; reason: TvUnavailableReason };
+
+// /api/casaui/tv/<session>, the session being 43 URL-safe characters.
+const RELAY_PREFIX_PATTERN = /^\/api\/casaui\/tv\/[A-Za-z0-9_-]{43}$/;
+const UNAVAILABLE_REASONS: readonly string[] = ['not_installed', 'stopped', 'unreachable'];
+
+export function isTvUnavailableReason(value: unknown): value is TvUnavailableReason {
+  return typeof value === 'string' && UNAVAILABLE_REASONS.includes(value);
+}
 
 /**
- * The service address an administrator typed, as `https://host[:port][/path]`
- * without a trailing slash. No credentials, query or fragment: the token has
- * its own field and must not hide in the address.
+ * The answer of casaui/tv/session: { available: true, prefix, expires_at } with
+ * expires_at in epoch seconds, or { available: false, reason }. Null for
+ * anything else.
  */
-export function normalizeTvBaseUrl(value: unknown): string | null {
-  if (typeof value !== 'string' || !value.trim()) return null;
-  let url: URL;
-  try {
-    url = new URL(value.trim());
-  } catch {
-    return null;
+export function parseTvSessionAnswer(payload: unknown): TvSessionAnswer | null {
+  if (!isRecord(payload)) return null;
+  if (payload.available === true) {
+    const expiresAt = Number(payload.expires_at);
+    if (typeof payload.prefix !== 'string' || !RELAY_PREFIX_PATTERN.test(payload.prefix)) return null;
+    if (!Number.isFinite(expiresAt) || expiresAt <= 0) return null;
+    return { available: true, prefix: payload.prefix, expiresAt: expiresAt * 1000 };
   }
-  if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-  if (url.username || url.password || url.search || url.hash) return null;
-  const path = url.pathname.replace(/\/+$/, '');
-  return `${url.origin}${path}`;
+  if (payload.available === false && isTvUnavailableReason(payload.reason)) {
+    return { available: false, reason: payload.reason };
+  }
+  return null;
 }
 
-function withToken(url: URL, token: string) {
-  url.searchParams.set('token', token);
-  return url.href;
-}
-
-// An API address of the service: buildTvUrl(base, '/stream/digi24', token).
-export function buildTvUrl(baseUrl: string, path: string, token: string) {
-  const url = new URL(`${baseUrl}${path.startsWith('/') ? path : `/${path}`}`);
-  return withToken(url, token);
+// The session id, sent back to renew the session.
+export function tvSessionId(prefix: string) {
+  return prefix.slice(prefix.lastIndexOf('/') + 1);
 }
 
 export function tvStreamPath(slug: string) {
@@ -224,53 +231,29 @@ export function tvStreamPath(slug: string) {
   return `/stream/${encodeURIComponent(slug)}`;
 }
 
-/**
- * For Shaka's request filter: manifests, segments and licences of the service
- * get the token (and the configured scheme and port, in case the service built
- * its links from a proxy header that said http). Any other address is returned
- * untouched, so the token never leaves for another host.
- */
-export function authorizeTvRequestUrl(uri: string, baseUrl: string, token: string) {
-  let url: URL;
-  let base: URL;
-  try {
-    base = new URL(baseUrl);
-    url = new URL(uri, base);
-  } catch {
-    return uri;
-  }
-  if (url.hostname !== base.hostname || (url.protocol !== 'https:' && url.protocol !== 'http:')) return uri;
-  url.protocol = base.protocol;
-  url.port = base.port;
-  return withToken(url, token);
-}
-
 export type TvStreamUrls = { manifestUrl: string; licenseUrl: string | null };
 
 /**
- * GET /stream/<slug> → { stream: "<base>/mpd/<slug>", drm: "<base>/drm/<slug>" | null }.
- * Both links must point back at the configured service; they are rebuilt on
- * the configured origin so the page's CSP and the https scheme always hold.
- * Returns null when the answer is not a usable stream.
+ * GET <prefix>/stream/<slug> → { stream: "<prefix>/mpd/<slug>", drm: "<prefix>/drm/<slug>" | null }.
+ * Both links must stay under the session prefix on the page's own origin,
+ * which is where the relay answers. They are returned absolute, for Shaka.
+ * Null when the answer is not a usable stream.
  */
-export function parseTvStream(payload: unknown, baseUrl: string): TvStreamUrls | null {
+export function parseTvStream(payload: unknown, prefix: string, origin: string): TvStreamUrls | null {
   if (!isRecord(payload) || typeof payload.stream !== 'string') return null;
-  const manifestUrl = rebaseOnService(payload.stream, baseUrl);
+  const manifestUrl = relayUrl(payload.stream, prefix, origin);
   if (!manifestUrl) return null;
   if (payload.drm === null || payload.drm === undefined || payload.drm === '') return { manifestUrl, licenseUrl: null };
-  const licenseUrl = typeof payload.drm === 'string' ? rebaseOnService(payload.drm, baseUrl) : null;
+  const licenseUrl = typeof payload.drm === 'string' ? relayUrl(payload.drm, prefix, origin) : null;
   return licenseUrl ? { manifestUrl, licenseUrl } : null;
 }
 
-function rebaseOnService(value: string, baseUrl: string) {
+function relayUrl(value: string, prefix: string, origin: string) {
   try {
-    const base = new URL(baseUrl);
+    const base = new URL(origin);
     const url = new URL(value, base);
-    if (url.hostname !== base.hostname) return null;
-    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
-    url.protocol = base.protocol;
-    url.port = base.port;
-    url.searchParams.delete('token');
+    if (url.origin !== base.origin || !url.pathname.startsWith(`${prefix}/`)) return null;
+    url.search = '';
     url.hash = '';
     return url.href;
   } catch {
@@ -278,85 +261,20 @@ function rebaseOnService(value: string, baseUrl: string) {
   }
 }
 
-// An address fit for a log line or an error message: the token is gone.
-export function redactTvUrl(value: string) {
-  try {
-    const url = new URL(value);
-    if (url.searchParams.has('token')) url.searchParams.set('token', 'redacted');
-    return url.href;
-  } catch {
-    return value.replace(/([?&]token=)[^&#\s]*/gi, '$1redacted');
-  }
-}
-
 // ── Shared configuration ────────────────────────────────────────────────────
 
-// Printable ASCII without spaces: what fits in a query string as typed.
-export function isValidTvToken(value: unknown): value is string {
-  return typeof value === 'string' && /^[\x21-\x7e]{1,256}$/.test(value);
-}
-
-// The 'tv.digitv' entry of the shared app configuration. Null means the TV is
-// not set up: without a token there is nothing the page can ask the service.
+// The 'tv.digitv' entry of the shared app configuration. Null when there is none.
 export function parseTvConfig(value: unknown): TvConfig | null {
   if (!isRecord(value)) return null;
-  const token = typeof value.token === 'string' ? value.token.trim() : '';
-  if (!isValidTvToken(token)) return null;
-  return {
-    baseUrl: normalizeTvBaseUrl(value.baseUrl) ?? DEFAULT_TV_BASE_URL,
-    token,
-    favourites: normalizeTvFavourites(value.favourites),
-  };
+  return { favourites: normalizeTvFavourites(value.favourites) };
+}
+
+// Whether an entry still carries the add-on's address or token (version 1),
+// which an administrator's next visit rewrites away.
+export function hasLegacyTvServiceFields(value: unknown) {
+  return isRecord(value) && ('token' in value || 'baseUrl' in value);
 }
 
 export function serializeTvConfig(config: TvConfig) {
-  return {
-    version: TV_CONFIG_VERSION,
-    baseUrl: config.baseUrl,
-    token: config.token,
-    favourites: normalizeTvFavourites(config.favourites),
-  };
-}
-
-// ── Page CSP ────────────────────────────────────────────────────────────────
-
-/**
- * Whether a Content-Security-Policy lets the page fetch from `url`, so the
- * setup sheet can say so before an administrator saves an address the page
- * could never reach. Understands the source forms Casa UI's policies use:
- * 'self', '*', scheme sources ("https:") and host sources with an optional
- * "*." prefix and port.
- */
-export function cspAllowsConnect(policy: string | null | undefined, url: string, selfOrigin: string) {
-  if (!policy || !policy.trim()) return true;
-  let target: URL;
-  try {
-    target = new URL(url);
-  } catch {
-    return false;
-  }
-  const directives = new Map<string, string[]>();
-  for (const part of policy.split(';')) {
-    const [name, ...sources] = part.trim().split(/\s+/);
-    if (name && !directives.has(name.toLowerCase())) directives.set(name.toLowerCase(), sources);
-  }
-  const sources = directives.get('connect-src') ?? directives.get('default-src');
-  if (!sources) return true;
-  return sources.some((source) => sourceMatches(source, target, selfOrigin));
-}
-
-function sourceMatches(source: string, target: URL, selfOrigin: string) {
-  const value = source.toLowerCase();
-  if (value === "'self'") return target.origin === selfOrigin;
-  if (value === '*') return target.protocol === 'https:' || target.protocol === 'http:';
-  if (/^[a-z][a-z0-9+.-]*:$/.test(value)) return target.protocol === value;
-  const match = value.match(/^(?:([a-z][a-z0-9+.-]*):\/\/)?(\*\.)?([^/:]+)(?::(\d+|\*))?(\/.*)?$/);
-  if (!match) return false;
-  const [, scheme, wildcard, host, port] = match;
-  if (scheme && `${scheme}:` !== target.protocol) return false;
-  const hostMatches = wildcard ? target.hostname.endsWith(`.${host}`) : target.hostname === host;
-  if (!hostMatches) return false;
-  if (port === '*') return true;
-  const defaultPort = target.protocol === 'https:' ? '443' : target.protocol === 'http:' ? '80' : '';
-  return (port ?? defaultPort) === (target.port || defaultPort);
+  return { version: TV_CONFIG_VERSION, favourites: normalizeTvFavourites(config.favourites) };
 }

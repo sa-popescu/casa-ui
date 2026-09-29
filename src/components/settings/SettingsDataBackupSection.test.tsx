@@ -27,9 +27,6 @@ const limitedSecurity = createDashboardSecurityValue({
 });
 
 const baseProps = {
-  appearance: 'dark' as const,
-  developerMode: false,
-  onDeveloperModeChange: vi.fn(),
   onDownloadBackup: vi.fn(),
   onRestoreBackup: vi.fn(async () => undefined),
   onResetAll: vi.fn(async () => undefined),
@@ -56,22 +53,22 @@ describe('SettingsDataBackupSection', () => {
   it('shows administrative actions only when the centralized policy allows them', () => {
     renderSection({ security: limitedSecurity });
 
-    expect(screen.queryByRole('button', { name: 'Scarica backup' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Esporta la configurazione' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ripristina da file' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Reset totale' })).toBeNull();
-    expect(screen.queryByRole('switch', { name: 'Modalità sviluppatore' })).toBeNull();
   });
 
-  it('keeps download and developer mode controlled by the parent', () => {
+  it('exports the Casa UI configuration through the parent, and leaves developer mode to Advanced', () => {
     const onDownloadBackup = vi.fn();
-    const onDeveloperModeChange = vi.fn();
-    renderSection({ props: { onDownloadBackup, onDeveloperModeChange } });
+    renderSection({ props: { onDownloadBackup } });
 
-    fireEvent.click(screen.getByRole('button', { name: 'Scarica backup' }));
-    fireEvent.click(screen.getByRole('switch', { name: 'Modalità sviluppatore' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Esporta la configurazione' }));
 
     expect(onDownloadBackup).toHaveBeenCalledTimes(1);
-    expect(onDeveloperModeChange).toHaveBeenCalledWith(true);
+    // One developer switch in the app, on Settings › Advanced.
+    expect(screen.queryByRole('switch')).toBeNull();
+    // "Backup" here would be confused with Home Assistant's own backups.
+    expect(screen.getByText(/I backup di Home Assistant sono nella pagina Sistema/)).toBeTruthy();
   });
 
   it('opens the shared layout version history from data settings', () => {

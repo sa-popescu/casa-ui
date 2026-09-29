@@ -1,43 +1,29 @@
 import React from 'react';
-import { AnimatePresence, motion } from 'framer-motion';
-import { ChevronDown, Clock3, Info, Plus, X } from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
+import { ChevronDown, Clock3, Plus, X } from 'lucide-react';
 import { IconGlyph } from './IconGlyph';
-import GlassSegmentSelect from '../../components/ui/GlassSegmentSelect';
+import { SegmentedControl } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
-
-function cn(...values) {
-  return twMerge(clsx(values));
-}
 
 function NarrativePill({ value, placeholder, onClick }) {
   return (
-    <motion.button
-      layout
-      type="button"
-      onClick={onClick}
-      className="inline-flex items-center gap-3 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] px-5 py-2.5 text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-fill-primary)]"
-    >
-      {value ? <IconGlyph name={value.icon} size={20} className="text-[color:var(--ui-text-secondary)]" /> : null}
-      <span className={cn('text-base lg:text-xl', value ? 'text-[color:var(--ui-text-primary)]' : 'text-[color:var(--ui-text-secondary)]')}>
-        {value ? value.label : placeholder}
-      </span>
-      <ChevronDown size={18} className="text-[color:var(--ui-text-tertiary)]" />
-    </motion.button>
+    <button type="button" onClick={onClick} className="cx-builder-pill" data-empty={value ? undefined : ''}>
+      {value ? <IconGlyph name={value.icon} size={18} className="cx-builder-pill__icon" /> : null}
+      <span className="cx-builder-pill__label">{value ? value.label : placeholder}</span>
+      <ChevronDown size={18} strokeWidth={2} aria-hidden="true" className="cx-builder-pill__chevron" />
+    </button>
   );
 }
 
 function SequenceTimerPill({ label, value, onChange, onClear }) {
   const { t } = useI18n();
+  const inputId = React.useId();
 
   return (
-    <div className="inline-flex items-center gap-2 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)] px-4 py-2 text-[color:var(--ui-text-primary)]">
-      <Clock3 size={15} className="text-[color:var(--ui-text-secondary)]" />
-      <span className="text-[11px] uppercase tracking-[0.14em] text-[color:var(--ui-text-secondary)]">
-        {label}
-      </span>
+    <div className="cx-builder-timer">
+      <Clock3 size={16} strokeWidth={2} aria-hidden="true" />
+      <label htmlFor={inputId} className="cx-builder-timer__label">{label}</label>
       <input
+        id={inputId}
         type="number"
         min={1}
         step={1}
@@ -45,21 +31,34 @@ function SequenceTimerPill({ label, value, onChange, onClear }) {
         onChange={(eventInput) =>
           onChange(Math.max(0, Number.parseInt(eventInput.target.value || '0', 10) || 0))
         }
-        className="w-20 rounded-lg border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2 py-1 text-sm text-[color:var(--ui-text-primary)] focus:border-emerald-300/45 focus:outline-none"
+        className="cx-builder-timer__input"
       />
-      <span className="text-xs text-[color:var(--ui-text-secondary)]">s</span>
+      <span className="cx-builder-timer__unit" aria-hidden="true">s</span>
       <button
         type="button"
         onClick={onClear}
-        className="inline-flex h-6 w-6 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
+        className="cx-builder-icon-button"
         aria-label={t('automations.builder.removeTimer')}
       >
-        <X size={12} />
+        <X size={16} strokeWidth={2} aria-hidden="true" />
       </button>
     </div>
   );
 }
 
+function AddLink({ onClick, children }) {
+  return (
+    <button type="button" onClick={onClick} className="cx-builder-add">
+      <Plus size={16} strokeWidth={2} aria-hidden="true" />
+      {children}
+    </button>
+  );
+}
+
+/**
+ * The sentence an automation is built from: when, only if, then. It sits in a
+ * sheet over the list; what it writes to Home Assistant is decided by the page.
+ */
 export function BuilderPanel({
   automationName,
   onAutomationNameChange,
@@ -96,250 +95,168 @@ export function BuilderPanel({
   writeBlockedReason,
 }) {
   const { t } = useI18n();
+  const nameId = React.useId();
+  const timeId = React.useId();
   const safeConditions = Array.isArray(conditions) ? conditions : [];
   const eventSupportsPersistence =
     event?.triggerType === 'state' || event?.triggerConfig?.trigger === 'state';
-  const mainActionButtonClass = cn(
-    'flex-1 rounded-xl border px-8 py-4 text-base font-semibold transition-all bg-[color:var(--ui-fill-secondary)] backdrop-blur-2xl',
-    'border-emerald-300/45 text-[color:var(--ui-success)] shadow-[0_0_0_1px_rgba(110,231,183,0.22),0_0_32px_rgba(16,185,129,0.32)] hover:bg-emerald-400/18',
-    'disabled:cursor-not-allowed disabled:opacity-50',
-  );
 
   return (
-    <div className="flex flex-col gap-6">
-      <section className="relative flex min-h-[360px] flex-col items-start justify-center gap-5 overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-8 lg:p-10 backdrop-blur-2xl shadow-[inset_0_1px_0_rgba(255,255,255,0.2),0_24px_64px_rgba(0,0,0,0.4)]">
-        <div className="pointer-events-none absolute -left-32 -top-44 h-80 w-80 rounded-full bg-sky-400/10 blur-3xl" />
-        <div className="pointer-events-none absolute -bottom-40 -right-24 h-80 w-80 rounded-full bg-emerald-400/10 blur-3xl" />
+    <div className="cx-builder">
+      {writeBlockedReason ? (
+        <p className="cx-builder-notice" data-tone="warning">{writeBlockedReason}</p>
+      ) : null}
 
-        <div className="relative z-10 w-full space-y-4">
-          <div className="inline-flex rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-1 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">
-            {t('automations.builder.engineBadge')}
-          </div>
-          <div>
-            <label htmlFor="automation-name" className="mb-2 block text-xs uppercase tracking-[0.18em] text-[color:var(--ui-text-tertiary)]">
-              {t('automations.builder.nameLabel')}
-            </label>
+      <div className="cx-builder-field">
+        <label htmlFor={nameId} className="cx-builder-label">
+          {t('automations.builder.nameLabel')}
+        </label>
+        <input
+          id={nameId}
+          value={automationName}
+          onChange={(eventInput) => onAutomationNameChange(eventInput.target.value)}
+          placeholder={t('automations.builder.namePlaceholder')}
+          className="cx-builder-input"
+        />
+      </div>
+
+      <section className="cx-builder-step">
+        <h3 className="cx-builder-step__title">{t('automations.builder.when')}</h3>
+        <NarrativePill
+          value={event}
+          placeholder={t('automations.builder.eventPlaceholder')}
+          onClick={onOpenEventMenu}
+        />
+        {event?.triggerType === 'time' ? (
+          <div className="cx-builder-field">
+            <label htmlFor={timeId} className="cx-builder-label">{t('automations.builder.timeLabel')}</label>
             <input
-              id="automation-name"
-              value={automationName}
-              onChange={(eventInput) => onAutomationNameChange(eventInput.target.value)}
-              placeholder={t('automations.builder.namePlaceholder')}
-              className="w-full rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-5 py-3 text-[color:var(--ui-text-primary)] placeholder:text-[color:var(--ui-text-disabled)] focus:border-emerald-300/45 focus:outline-none"
+              id={timeId}
+              type="time"
+              value={eventTime}
+              onChange={(eventInput) => onEventTimeChange(eventInput.target.value)}
+              className="cx-builder-input"
             />
           </div>
+        ) : null}
+        {event?.triggerType === 'manual_event' ? (
+          <p className="cx-builder-hint">{t('automations.builder.manualTriggerNote')}</p>
+        ) : null}
+        {eventSupportsPersistence && eventPersistenceSeconds > 0 ? (
+          <SequenceTimerPill
+            label={t('automations.builder.timerForAtLeast')}
+            value={eventPersistenceSeconds}
+            onChange={onEventPersistenceSecondsChange}
+            onClear={() => onEventPersistenceSecondsChange(0)}
+          />
+        ) : null}
+        {eventSupportsPersistence && eventPersistenceSeconds === 0 ? (
+          <AddLink onClick={() => onEventPersistenceSecondsChange(30)}>
+            {t('automations.builder.addForAtLeast')}
+          </AddLink>
+        ) : null}
+      </section>
 
-          <div className="rounded-2xl border border-emerald-300/15 bg-emerald-400/10 p-4">
-            <div className="flex items-center gap-2">
-              <p className="text-xs uppercase tracking-[0.16em] text-[color:var(--ui-success)]">
-                {t('automations.builder.sentenceTitle')}
-              </p>
-              <span
-                title={
-                  connected
-                    ? t('automations.builder.saveHintConnected')
-                    : t('automations.builder.saveHintDisconnected')
-                }
-                className="inline-flex h-5 w-5 items-center justify-center rounded-full border border-emerald-300/25 bg-emerald-400/12 text-[color:var(--ui-success)]"
-                aria-label={t('automations.builder.saveHintLabel')}
-              >
-                <Info size={12} />
-              </span>
+      <section className="cx-builder-step">
+        {!showCondition ? (
+          <AddLink onClick={onShowCondition}>{t('automations.builder.addOnlyIf')}</AddLink>
+        ) : (
+          <>
+            <div className="cx-builder-step__head">
+              <h3 className="cx-builder-step__title">{t('automations.builder.onlyIf')}</h3>
+              <button type="button" onClick={onClearConditions} className="cx-builder-text-button">
+                {t('automations.builder.removeBlock')}
+              </button>
             </div>
-            <p className="mt-2 text-sm leading-relaxed text-[color:var(--ui-text-primary)]">
-              {narrativePreview}
-            </p>
-          </div>
-          {writeBlockedReason ? (
-            <p className="rounded-xl border border-amber-300/30 bg-amber-400/12 px-4 py-3 text-sm text-[color:var(--ui-warning)]">
-              {writeBlockedReason}
-            </p>
-          ) : null}
-          {saveError ? (
-            <p className="rounded-xl border border-rose-300/30 bg-rose-500/12 px-4 py-3 text-sm text-[color:var(--ui-danger)]">
-              {saveError}
-            </p>
-          ) : null}
-        </div>
-
-        <motion.div
-          layout
-          className="relative z-10 flex w-full flex-col gap-4 text-xl font-medium tracking-tight lg:text-3xl"
-        >
-          <motion.div layout className="flex flex-wrap items-center gap-4">
-            <span className="text-xl font-bold uppercase tracking-widest text-[color:var(--ui-text-tertiary)]">{t('automations.builder.when')}</span>
-            <NarrativePill
-              value={event}
-              placeholder={t('automations.builder.eventPlaceholder')}
-              onClick={onOpenEventMenu}
+            <SegmentedControl
+              label={t('automations.builder.conditionLogicLabel')}
+              options={[
+                { value: 'and', label: t('automations.logic.and') },
+                { value: 'or', label: t('automations.logic.or') },
+              ]}
+              value={conditionLogic}
+              onChange={onConditionLogicChange}
             />
-            {eventSupportsPersistence && eventPersistenceSeconds > 0 ? (
-              <SequenceTimerPill
-                label={t('automations.builder.timerForAtLeast')}
-                value={eventPersistenceSeconds}
-                onChange={onEventPersistenceSecondsChange}
-                onClear={() => onEventPersistenceSecondsChange(0)}
-              />
-            ) : null}
-          </motion.div>
-          {eventSupportsPersistence && eventPersistenceSeconds === 0 ? (
-            <motion.button
-              layout
-              type="button"
-              onClick={() => onEventPersistenceSecondsChange(30)}
-              className="inline-flex items-center gap-1 text-sm text-[color:var(--ui-text-tertiary)] transition-colors hover:text-[color:var(--ui-text-primary)]"
-            >
-              <Plus size={14} />
-              {t('automations.builder.addForAtLeast')}
-            </motion.button>
-          ) : null}
-          {event?.triggerType === 'time' ? (
-            <motion.div layout className="ml-2 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-3">
-              <label className="block text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                {t('automations.builder.timeLabel')}
-              </label>
-              <input
-                type="time"
-                value={eventTime}
-                onChange={(eventInput) => onEventTimeChange(eventInput.target.value)}
-                className="mt-2 w-full rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-2 text-base text-[color:var(--ui-text-primary)] focus:border-emerald-300/45 focus:outline-none"
-              />
-            </motion.div>
-          ) : null}
-          {event?.triggerType === 'manual_event' ? (
-            <motion.p layout className="ml-2 text-sm text-[color:var(--ui-text-secondary)]">
-              {t('automations.builder.manualTriggerNote')}
-            </motion.p>
-          ) : null}
-
-          <AnimatePresence initial={false} mode="popLayout">
-            {!showCondition ? (
-              <motion.button
-                key="show-condition"
-                layout
-                type="button"
-                onClick={onShowCondition}
-                className="mt-2 mb-2 inline-flex items-center gap-1 text-sm text-[color:var(--ui-text-tertiary)] transition-colors hover:text-[color:var(--ui-text-primary)]"
-              >
-                <Plus size={16} />
-                {t('automations.builder.addOnlyIf')}
-              </motion.button>
-            ) : (
-              <motion.div key="condition" layout className="flex w-full flex-col gap-3">
-                <div className="flex flex-wrap items-center gap-3">
-                  <GlassSegmentSelect
-                    ariaLabel={t('automations.builder.conditionLogicLabel')}
-                    className="min-w-[9rem] flex-1"
-                    options={[
-                      { value: 'and', label: t('automations.logic.and') },
-                      { value: 'or', label: t('automations.logic.or') },
-                    ]}
-                    value={conditionLogic}
-                    onChange={onConditionLogicChange}
-                    optionClassName="h-auto py-1 uppercase tracking-[0.14em]"
+            {safeConditions.map((conditionItem, index) => (
+              <div key={`${conditionItem.id}-${index}`} className="cx-builder-condition">
+                {index > 0 ? (
+                  <span className="cx-builder-condition__joint">
+                    {conditionLogic === 'and'
+                      ? t('automations.builder.andAlsoIf')
+                      : t('automations.builder.orIf')}
+                  </span>
+                ) : null}
+                <div className="cx-builder-condition__row">
+                  <NarrativePill
+                    value={conditionItem}
+                    placeholder={t('automations.builder.conditionPlaceholder')}
+                    onClick={() => onOpenConditionMenuAt(index)}
                   />
                   <button
                     type="button"
-                    onClick={onClearConditions}
-                    className="rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-2 text-xs uppercase tracking-[0.14em] text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
+                    onClick={() => onRemoveCondition(index)}
+                    className="cx-builder-icon-button"
+                    aria-label={t('automations.builder.removeCondition')}
                   >
-                    {t('automations.builder.removeBlock')}
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
                   </button>
                 </div>
-
-                <div className="flex flex-wrap items-center gap-3">
-                  {safeConditions.map((conditionItem, index) => (
-                    <React.Fragment key={`${conditionItem.id}-${index}`}>
-                      <span className="text-sm font-bold uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                        {index === 0
-                          ? t('automations.builder.onlyIf')
-                          : conditionLogic === 'and'
-                            ? t('automations.builder.andAlsoIf')
-                            : t('automations.builder.orIf')}
-                      </span>
-                      <div className="flex items-center gap-2">
-                        <NarrativePill
-                          value={conditionItem}
-                          placeholder={t('automations.builder.conditionPlaceholder')}
-                          onClick={() => onOpenConditionMenuAt(index)}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onRemoveCondition(index)}
-                          className="inline-flex h-9 w-9 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
-                          aria-label={t('automations.builder.removeCondition')}
-                        >
-                          <X size={14} />
-                        </button>
-                      </div>
-                    </React.Fragment>
-                  ))}
-                  {safeConditions.length > 0 && conditionPersistenceSeconds > 0 ? (
-                    <SequenceTimerPill
-                      label={t('automations.builder.timerValidFor')}
-                      value={conditionPersistenceSeconds}
-                      onChange={onConditionPersistenceSecondsChange}
-                      onClear={() => onConditionPersistenceSecondsChange(0)}
-                    />
-                  ) : null}
-                  <button
-                    type="button"
-                    onClick={onAddCondition}
-                    className="inline-flex items-center gap-1 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-4 py-2 text-sm text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
-                  >
-                    <Plus size={14} />
-                    {t('automations.builder.addOnlyIf')}
-                  </button>
-                </div>
-                {safeConditions.length > 0 && conditionPersistenceSeconds === 0 ? (
-                  <button
-                    type="button"
-                    onClick={() => onConditionPersistenceSecondsChange(30)}
-                    className="inline-flex items-center gap-1 text-sm text-[color:var(--ui-text-tertiary)] transition-colors hover:text-[color:var(--ui-text-primary)]"
-                  >
-                    <Plus size={14} />
-                    {t('automations.builder.addValidFor')}
-                  </button>
-                ) : null}
-              </motion.div>
-            )}
-          </AnimatePresence>
-
-          <motion.div layout className="flex flex-wrap items-center gap-4">
-            <span className="text-xl font-bold uppercase tracking-widest text-[color:var(--ui-text-tertiary)]">{t('automations.builder.then')}</span>
-            <NarrativePill
-              value={action}
-              placeholder={t('automations.builder.actionPlaceholder')}
-              onClick={onOpenActionMenu}
-            />
-            {actionDelaySeconds > 0 ? (
+              </div>
+            ))}
+            {safeConditions.length > 0 && conditionPersistenceSeconds > 0 ? (
               <SequenceTimerPill
-                label={t('automations.builder.timerAfter')}
-                value={actionDelaySeconds}
-                onChange={onActionDelaySecondsChange}
-                onClear={() => onActionDelaySecondsChange(0)}
+                label={t('automations.builder.timerValidFor')}
+                value={conditionPersistenceSeconds}
+                onChange={onConditionPersistenceSecondsChange}
+                onClear={() => onConditionPersistenceSecondsChange(0)}
               />
             ) : null}
-          </motion.div>
-          {actionDelaySeconds === 0 ? (
-            <motion.button
-              layout
-              type="button"
-              onClick={() => onActionDelaySecondsChange(10)}
-              className="inline-flex items-center gap-1 text-sm text-[color:var(--ui-text-tertiary)] transition-colors hover:text-[color:var(--ui-text-primary)]"
-            >
-              <Plus size={14} />
-              {t('automations.builder.addAfter')}
-            </motion.button>
-          ) : null}
-        </motion.div>
+            <AddLink onClick={onAddCondition}>{t('automations.builder.addOnlyIf')}</AddLink>
+            {safeConditions.length > 0 && conditionPersistenceSeconds === 0 ? (
+              <AddLink onClick={() => onConditionPersistenceSecondsChange(30)}>
+                {t('automations.builder.addValidFor')}
+              </AddLink>
+            ) : null}
+          </>
+        )}
       </section>
 
-      <div className="flex flex-wrap items-center gap-3">
+      <section className="cx-builder-step">
+        <h3 className="cx-builder-step__title">{t('automations.builder.then')}</h3>
+        <NarrativePill
+          value={action}
+          placeholder={t('automations.builder.actionPlaceholder')}
+          onClick={onOpenActionMenu}
+        />
+        {actionDelaySeconds > 0 ? (
+          <SequenceTimerPill
+            label={t('automations.builder.timerAfter')}
+            value={actionDelaySeconds}
+            onChange={onActionDelaySecondsChange}
+            onClear={() => onActionDelaySecondsChange(0)}
+          />
+        ) : (
+          <AddLink onClick={() => onActionDelaySecondsChange(10)}>{t('automations.builder.addAfter')}</AddLink>
+        )}
+      </section>
+
+      <div className="cx-builder-preview">
+        <p className="cx-builder-label">{t('automations.builder.sentenceTitle')}</p>
+        <p className="cx-builder-preview__sentence">{narrativePreview}</p>
+        {!connected ? <p className="cx-builder-hint">{t('automations.builder.saveHintDisconnected')}</p> : null}
+      </div>
+
+      {saveError ? (
+        <p className="cx-builder-notice" data-tone="danger" role="alert">{saveError}</p>
+      ) : null}
+
+      <div className="cx-builder-footer">
         <button
           type="button"
           disabled={!canSave}
           onClick={onSave}
-          className={mainActionButtonClass}
+          className="cx-automations-action"
+          data-tone="primary"
         >
           {isSaving
             ? t('automations.builder.saving')
@@ -347,23 +264,15 @@ export function BuilderPanel({
               ? t('automations.builder.update')
               : t('automations.builder.save')}
         </button>
-        <button
-          type="button"
-          disabled={isSaving}
-          onClick={onReset}
-          className={mainActionButtonClass}
-        >
-          {t('automations.builder.reset')}
-        </button>
         {editingId ? (
-          <button
-            type="button"
-            onClick={onCancelEdit}
-            className="rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-6 py-3 text-sm text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
-          >
+          <button type="button" onClick={onCancelEdit} className="cx-automations-action">
             {t('automations.builder.cancelEdit')}
           </button>
-        ) : null}
+        ) : (
+          <button type="button" disabled={isSaving} onClick={onReset} className="cx-automations-action">
+            {t('automations.builder.reset')}
+          </button>
+        )}
       </div>
     </div>
   );

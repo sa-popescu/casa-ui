@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Loader2, RotateCw, VideoOff } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { ChevronRight, Loader2, RotateCw, VideoOff } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 import {
   buildBebeLiveCardConfig,
   buildLiveCameraStreamConfig,
@@ -44,6 +45,28 @@ export function resolveLiveCameraStatus(input: StatusInput): LiveCameraSurfaceSt
   if (input.player === undefined) return 'loading-player';
   if (input.player === null) return 'player-missing';
   return 'playing';
+}
+
+// What a parent reads, in plain words, and the technical cause for whoever
+// looks after Home Assistant, kept behind "Details".
+const STATUS_COPY: Record<Exclude<LiveCameraSurfaceStatus, 'playing'>, { message: TranslationKey; detail?: TranslationKey }> = {
+  'not-in-panel': { message: 'babyMonitor.status.notInPanel', detail: 'babyMonitor.status.notInPanelDetail' },
+  'waiting-bridge': { message: 'babyMonitor.status.waitingBridge' },
+  'bridge-outdated': { message: 'babyMonitor.status.bridgeOutdated', detail: 'babyMonitor.status.bridgeOutdatedDetail' },
+  'loading-player': { message: 'babyMonitor.status.loadingPlayer' },
+  'player-missing': { message: 'babyMonitor.status.playerMissing', detail: 'babyMonitor.status.playerMissingDetail' },
+};
+
+function TechnicalDetails({ summary, children }: { summary: string; children: ReactNode }) {
+  return (
+    <details className="group text-xs text-white/70">
+      <summary className="inline-flex min-h-11 cursor-pointer list-none items-center gap-1 rounded-lg px-2 font-medium text-white/80 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white [&::-webkit-details-marker]:hidden">
+        <ChevronRight className="h-3.5 w-3.5 transition-transform group-open:rotate-90" aria-hidden="true" />
+        {summary}
+      </summary>
+      <p className="px-2 pb-1 leading-relaxed">{children}</p>
+    </details>
+  );
 }
 
 type LiveCameraSurfaceProps = {
@@ -129,18 +152,25 @@ export function LiveCameraSurface({
   }, [bridgeConnected, hass]);
 
   const status = resolveLiveCameraStatus({ inPanel, bridgeConnected, supportsWebrtcSigning, player, started });
+  const copy = status === 'playing' ? null : STATUS_COPY[status];
 
   return (
     <div className="relative h-full w-full bg-black" data-testid="live-camera-surface" data-status={status}>
       <div ref={hostRef} role="region" aria-label={label} className="absolute inset-0" />
 
       {status === 'playing' && player && player !== BEBE_LIVE_CARD_TAG ? (
-        <p className="pointer-events-none absolute bottom-3 left-3 z-10 rounded-lg bg-black/60 px-3 py-1.5 text-xs text-white/85">
-          {t('babyMonitor.status.basicPlayer')}
-        </p>
+        // Only "Details" takes input; the rest of the picture stays the player's.
+        <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-xl bg-black/65 px-3 py-1.5 text-xs text-white/85 sm:max-w-md">
+          <p className="py-1 leading-relaxed">{t('babyMonitor.status.basicPlayer')}</p>
+          <div className="pointer-events-auto -ml-2">
+            <TechnicalDetails summary={t('babyMonitor.details')}>
+              {t('babyMonitor.status.basicPlayerDetail')}
+            </TechnicalDetails>
+          </div>
+        </div>
       ) : null}
 
-      {status !== 'playing' ? (
+      {copy ? (
         <div
           role="status"
           className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 px-8 text-center text-sm text-white/80"
@@ -150,18 +180,17 @@ export function LiveCameraSurface({
           ) : (
             <VideoOff className="h-7 w-7 text-white/60" aria-hidden="true" />
           )}
-          <p className="max-w-md leading-relaxed">
-            {status === 'not-in-panel' && t('babyMonitor.status.notInPanel')}
-            {status === 'waiting-bridge' && t('babyMonitor.status.waitingBridge')}
-            {status === 'bridge-outdated' && t('babyMonitor.status.bridgeOutdated')}
-            {status === 'loading-player' && t('babyMonitor.status.loadingPlayer')}
-            {status === 'player-missing' && t('babyMonitor.status.playerMissing')}
-          </p>
+          <p className="max-w-md text-base leading-relaxed text-white/90">{t(copy.message)}</p>
+          {copy.detail ? (
+            <div className="max-w-md">
+              <TechnicalDetails summary={t('babyMonitor.details')}>{t(copy.detail)}</TechnicalDetails>
+            </div>
+          ) : null}
           {status === 'player-missing' ? (
             <button
               type="button"
               onClick={() => setLoadAttempt((attempt) => attempt + 1)}
-              className="mt-1 inline-flex h-11 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-medium text-white hover:bg-white/25"
+              className="mt-1 inline-flex h-11 items-center gap-2 rounded-xl bg-white/15 px-4 text-sm font-medium text-white hover:bg-white/25 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
             >
               <RotateCw className="h-4 w-4" aria-hidden="true" />
               {t('babyMonitor.retry')}

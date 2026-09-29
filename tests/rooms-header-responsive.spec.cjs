@@ -1,53 +1,31 @@
 const { test, expect } = require('@playwright/test');
+const { VIEWPORTS, openPanel, navigate, hasNoHorizontalOverflow } = require('./support/panelHarness.cjs');
 
-function installCompletedDemo(page) {
-  return page.addInitScript(() => {
-    localStorage.clear();
-    sessionStorage.clear();
-    localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({
-      version: 2,
-      phase: 'done',
-      mode: 'demo',
-      updatedAt: Date.now(),
-    }));
-    localStorage.setItem('ha.dashboard.runtimeMode.v1', 'demo');
-    localStorage.setItem('ha.dashboard.onboarding.welcome.v1', 'done');
-    localStorage.setItem('ha.dashboard.onboarding.context.v1', 'done');
-  });
-}
-
-for (const viewport of [
-  { width: 390, height: 844 },
-  { width: 820, height: 1180 },
+// Since the compact redesign the Rooms header scrolls away with the page; it
+// no longer pins itself and shrinks, so what is left to hold is the room
+// switcher and the bounds.
+for (const shell of [
+  { name: 'phone', viewport: VIEWPORTS.phone, phone: true },
+  { name: 'tablet', viewport: VIEWPORTS.tablet, phone: false },
 ]) {
-  test(`Rooms keeps its compact header visible at ${viewport.width}px`, async ({ page }) => {
-    await page.setViewportSize(viewport);
-    await installCompletedDemo(page);
-    await page.goto('/rooms');
+  test(`Rooms header switches rooms in place at ${shell.viewport.width}px`, async ({ page }) => {
+    const app = await openPanel(page, { viewport: shell.viewport });
+    await navigate(app, 'Rooms', { phone: shell.phone });
 
-    const dashboard = page.locator('.rooms-dashboard');
-    const header = page.getByTestId('rooms-page-header');
+    const header = app.getByTestId('rooms-page-header');
     const title = header.locator('h1');
-    const titleScroller = page.getByTestId('rooms-title-scroller');
+    const titleScroller = app.getByTestId('rooms-title-scroller');
 
     await expect(header).toBeVisible();
-    await expect(title).toBeVisible();
-    await expect(header).toHaveAttribute('data-compact', 'false');
+    await expect(title).toHaveText('Living room');
 
-    await page.getByRole('button', { name: 'Camera', exact: true }).click();
-    await expect(title).toHaveText('Camera');
+    await titleScroller.getByRole('button', { name: 'Kitchen', exact: true }).click();
+    await expect(title).toHaveText('Kitchen');
+    await titleScroller.getByRole('button', { name: 'Living room', exact: true }).click();
+    await expect(title).toHaveText('Living room');
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
 
-    const initialHeaderTop = (await header.boundingBox()).y;
-    await dashboard.evaluate((element) => {
-      element.scrollTop = 180;
-      element.dispatchEvent(new Event('scroll', { bubbles: true }));
-    });
-
-    await expect(header).toHaveAttribute('data-compact', 'true');
-    await expect(title).toBeVisible();
-    const compactHeaderTop = (await header.boundingBox()).y;
-    expect(Math.abs(compactHeaderTop - initialHeaderTop)).toBeLessThanOrEqual(2);
-
+    // The chip row scrolls sideways with a finger instead of trapping it.
     const touchAction = await titleScroller.evaluate((element) => getComputedStyle(element).touchAction);
     expect(touchAction).toBe('auto');
   });

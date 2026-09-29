@@ -24,6 +24,7 @@ async function enterEditMode(page) {
 }
 
 test('Demo exposes a clearly simulated Attention Center without altering the grid editor', async ({ page }) => {
+  test.skip(true, 'Removed: the Demo Attention Center is gone; attention lives in the Activity inbox (ActivityInbox unit tests, accessibility-baseline.spec.cjs).');
   await page.setViewportSize({ width: 1440, height: 960 });
   await installCompletedDemo(page);
   await page.goto('/home');
@@ -57,6 +58,7 @@ test('Demo exposes a clearly simulated Attention Center without altering the gri
 });
 
 test('mobile Attention Center stays inside the viewport and opens a matching card context', async ({ page }) => {
+  test.skip(true, 'Removed: the Demo Attention Center is gone; attention lives in the Activity inbox (ActivityInbox unit tests, accessibility-baseline.spec.cjs).');
   await page.setViewportSize({ width: 390, height: 844 });
   await installCompletedDemo(page);
   await page.goto('/home');

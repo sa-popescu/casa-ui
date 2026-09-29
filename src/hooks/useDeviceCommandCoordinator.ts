@@ -30,10 +30,16 @@ export type DeviceCommandStatus = {
   // Past the usual wait and still watched: the device may simply be slow
   // (a cloud integration), so the interface says "still waiting", not "failed".
   slow?: boolean;
+  // Confirmed after the command had already been reported as unconfirmed: the
+  // device got there in the end, and the earlier failure no longer holds.
+  late?: boolean;
 };
 
 // How much longer a slow command is watched before it counts as failed.
 export const DEFAULT_SLOW_COMMAND_GRACE_MS = 30_000;
+// How long an unconfirmed command is still watched afterwards, so that a device
+// that reports its new state very late clears the failure it was given.
+export const DEFAULT_LATE_CONFIRMATION_WINDOW_MS = 120_000;
 
 export type DeviceCommandRequest = {
   key?: string;
@@ -60,6 +66,13 @@ type RuntimeCommand = {
   graceTimeoutId?: ReturnType<typeof globalThis.setTimeout>;
 };
 
+// A command that timed out, still compared against the entity for a while.
+type LateWatch = {
+  status: DeviceCommandStatus;
+  confirm: NonNullable<DeviceCommandRequest['confirm']>;
+  until: number;
+};
+
 function commandKey(request: DeviceCommandRequest) {
   return request.key?.trim() || `${request.domain}.${request.service}:${request.entityId}`;
 }
@@ -81,12 +94,14 @@ export function useDeviceCommandCoordinator({
   isReliable,
   defaultTimeoutMs = 8000,
   slowGraceMs = DEFAULT_SLOW_COMMAND_GRACE_MS,
+  lateConfirmationWindowMs = DEFAULT_LATE_CONFIRMATION_WINDOW_MS,
   minimumTimeoutForEntity,
 }: {
   entities: MockEntityStateMap;
   isReliable: boolean;
   defaultTimeoutMs?: number;
   slowGraceMs?: number;
+  lateConfirmationWindowMs?: number;
   // A longer first wait for some devices, e.g. those behind a cloud service.
   minimumTimeoutForEntity?: (entityId: string) => number | undefined;
 }) {
@@ -94,6 +109,7 @@ export function useDeviceCommandCoordinator({
   minimumTimeoutRef.current = minimumTimeoutForEntity;
   const [statuses, setStatuses] = useState<Record<string, DeviceCommandStatus>>({});
   const runtimeRef = useRef<Map<string, RuntimeCommand>>(new Map());
+  const lateWatchRef = useRef<Map<string, LateWatch>>(new Map());
   const entitiesRef = useRef(entities);
   const reliableRef = useRef(isReliable);
   const sequenceRef = useRef(0);
@@ -155,14 +171,53 @@ export function useDeviceCommandCoordinator({
       errorMessage: message,
     };
     runtimeRef.current.delete(key);
+    if (reason === 'confirmation_timeout' && runtime.confirm && lateConfirmationWindowMs > 0) {
+      lateWatchRef.current.set(key, {
+        status: runtime.status,
+        confirm: runtime.confirm,
+        until: Date.now() + lateConfirmationWindowMs,
+      });
+    }
     publish(runtime.status);
     runtime.onRollback?.(reason, entity);
     return true;
-  }, [clearRuntimeTimer, publish]);
+  }, [clearRuntimeTimer, lateConfirmationWindowMs, publish]);
+
+  // Only the status changes: the command's own callbacks already ran their
+  // rollback, and replaying onConfirmed this late could undo newer work.
+  const settleLateConfirmations = useCallback((currentEntities: MockEntityStateMap) => {
+    const now = Date.now();
+    lateWatchRef.current.forEach((watch, key) => {
+      if (now > watch.until) {
+        lateWatchRef.current.delete(key);
+        return;
+      }
+      if (!watch.confirm(currentEntities[watch.status.entityId])) return;
+      lateWatchRef.current.delete(key);
+      publish({
+        ...watch.status,
+        phase: 'confirmed',
+        updatedAt: now,
+        rollbackReason: undefined,
+        errorMessage: undefined,
+        slow: undefined,
+        late: true,
+      });
+    });
+  }, [publish]);
+
+  // A new command on an entity makes any older one on it moot: its state can
+  // no longer be told apart from what the new command does.
+  const dropLateWatchesFor = useCallback((entityId: string) => {
+    lateWatchRef.current.forEach((watch, key) => {
+      if (watch.status.entityId === entityId) lateWatchRef.current.delete(key);
+    });
+  }, []);
 
   const run = useCallback(async (request: DeviceCommandRequest) => {
     const key = commandKey(request);
     const now = Date.now();
+    dropLateWatchesFor(request.entityId);
     if (!reliableRef.current) {
       const status: DeviceCommandStatus = {
         key,
@@ -259,7 +314,7 @@ export function useDeviceCommandCoordinator({
       }, slowGraceMs);
     }, timeoutMs);
     return true;
-  }, [defaultTimeoutMs, publish, settleConfirmed, settleRollback, slowGraceMs]);
+  }, [defaultTimeoutMs, dropLateWatchesFor, publish, settleConfirmed, settleRollback, slowGraceMs]);
 
   const cancelAll = useCallback((reason: DeviceCommandRollbackReason = 'cancelled') => {
     [...runtimeRef.current.keys()].forEach((key) => settleRollback(key, reason));
@@ -289,7 +344,8 @@ export function useDeviceCommandCoordinator({
       const entity = entities[runtime.status.entityId];
       if (runtime.confirm?.(entity)) settleConfirmed(key, runtime.id);
     });
-  }, [cancelAll, entities, isReliable, settleConfirmed]);
+    settleLateConfirmations(entities);
+  }, [cancelAll, entities, isReliable, settleConfirmed, settleLateConfirmations]);
 
   useEffect(() => {
     // Re-arm on mount. React StrictMode mounts, unmounts and mounts again in
@@ -301,6 +357,7 @@ export function useDeviceCommandCoordinator({
       mountedRef.current = false;
       runtimeRef.current.forEach(clearRuntimeTimer);
       runtimeRef.current.clear();
+      lateWatchRef.current.clear();
     };
   }, [clearRuntimeTimer]);
 

@@ -33,6 +33,7 @@ from .frontend_files import (
     static_path_configs,
 )
 from .radio import async_register_radio
+from .tv import async_register_tv
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -188,6 +189,9 @@ async def async_setup_entry(
     if not domain_data.get("radio_registered"):
         async_register_radio(hass)
         domain_data["radio_registered"] = True
+    if not domain_data.get("tv_registered"):
+        async_register_tv(hass)
+        domain_data["tv_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(

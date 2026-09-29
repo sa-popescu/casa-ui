@@ -79,6 +79,36 @@ describe('panel bridge camera signing', () => {
     }
   });
 
+  it('passes a radio favourite for one library station, and only that', () => {
+    expect(bridge.isValidWsMessage({ type: 'casaui/radio/favorite', uri: 'library://radio/51', favorite: true })).toBe(true);
+    expect(bridge.isValidWsMessage({ type: 'casaui/radio/favorite', uri: 'library://radio/51', favorite: false })).toBe(true);
+    for (const message of [
+      { type: 'casaui/radio/favorite', uri: 'library://track/51', favorite: true },
+      { type: 'casaui/radio/favorite', uri: 'library://radio/51/../1', favorite: true },
+      { type: 'casaui/radio/favorite', uri: 'radiobrowser://radio/abc', favorite: true },
+      { type: 'casaui/radio/favorite', uri: 'library://radio/51', favorite: 'true' },
+      { type: 'casaui/radio/favorite', uri: 'library://radio/51' },
+      { type: 'casaui/radio/favorite', uri: 'library://radio/51', favorite: true, media_type: 'track' },
+    ]) {
+      expect(bridge.isValidWsMessage(message)).toBe(false);
+    }
+  });
+
+  it('passes a TV relay session request, new or renewed, and nothing more', () => {
+    const session = 'aB3_-'.repeat(8) + 'xyz';
+    expect(bridge.isValidWsMessage({ type: 'casaui/tv/session' })).toBe(true);
+    expect(bridge.isValidWsMessage({ type: 'casaui/tv/session', session })).toBe(true);
+    for (const message of [
+      { type: 'casaui/tv/session', session: `${session}x` },
+      { type: 'casaui/tv/session', session: 'short' },
+      { type: 'casaui/tv/session', session: 42 },
+      { type: 'casaui/tv/session', session, user_id: 'someone' },
+      { type: 'casaui/tv/sessions' },
+    ]) {
+      expect(bridge.isValidWsMessage(message)).toBe(false);
+    }
+  });
+
   it('refuses a custom expiry or any extra field', () => {
     expect(bridge.isValidWsMessage({ type: 'auth/sign_path', path: '/api/webrtc/ws', expires: 86400 })).toBe(false);
     expect(bridge.isValidWsMessage({ type: 'auth/sign_path', path: '/api/webrtc/ws', id: 7 })).toBe(false);

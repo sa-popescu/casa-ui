@@ -40,3 +40,36 @@ export function buildDashboardLocation() {
   const search = params.toString();
   return { pathname: entryPath, search: search ? `?${search}` : '' };
 }
+
+// Marks the history entry the app pushes when it opens a standalone view from
+// its own navigation. Only such an entry has the app's previous page right
+// behind it; a view reached by a deep link or a fresh load does not.
+const OPENED_IN_APP_KEY = 'casaui.standaloneOpenedInApp';
+
+export function buildStandaloneNavigationState() {
+  return { [OPENED_IN_APP_KEY]: true };
+}
+
+export function wasOpenedInApp(state: unknown) {
+  return (
+    Boolean(state) &&
+    typeof state === 'object' &&
+    (state as Record<string, unknown>)[OPENED_IN_APP_KEY] === true
+  );
+}
+
+type StandaloneNavigate = {
+  (delta: number): void | Promise<void>;
+  (to: { pathname: string; search: string }, options: { replace: boolean }): void | Promise<void>;
+};
+
+// Leaves a standalone view: a step back in history when the app opened it, so
+// the user lands where they were (and the browser's Back agrees); otherwise
+// the dashboard's Home, replacing the view's entry.
+export function leaveStandaloneRoute(navigate: StandaloneNavigate, state: unknown) {
+  if (wasOpenedInApp(state)) {
+    void navigate(-1);
+    return;
+  }
+  void navigate(buildDashboardLocation(), { replace: true });
+}

@@ -1,3 +1,4 @@
+import type { DashboardSection } from '../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 import { isEntityUnavailable } from './entityAvailability';
 
@@ -41,6 +42,20 @@ export function scoreWeatherEntity(entityId: string, entity: MockEntityState | u
     return value !== undefined && value !== null && value !== '';
   }).length;
   return forecast + readings;
+}
+
+/**
+ * The one section that configures the weather for the whole dashboard, read
+ * by both the Home chip and the weather detail so they cannot disagree: a
+ * section that names an entity wins over one that does not, and the greeting
+ * with weather over a weather section.
+ */
+export function pickWeatherSection(sections: DashboardSection[]): DashboardSection | null {
+  const candidates = [
+    ...sections.filter((section) => section.kind === 'greeting' && (section.showWeather ?? false)),
+    ...sections.filter((section) => section.kind === 'weather'),
+  ];
+  return candidates.find((section) => section.weatherEntityId?.trim()) ?? candidates[0] ?? null;
 }
 
 /**

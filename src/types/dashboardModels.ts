@@ -1,3 +1,10 @@
+// Kinds only the compact Home draws: a tile and a compact detail, no card on
+// the old canvas. `action` covers scenes, scripts and buttons (one tap runs
+// them); `number` and `select` cover the helpers and device settings of the
+// same name.
+export const COMPACT_ONLY_WIDGET_KINDS = ['action', 'number', 'select', 'humidifier', 'water_heater', 'valve', 'siren'] as const;
+export type CompactOnlyWidgetKind = (typeof COMPACT_ONLY_WIDGET_KINDS)[number];
+
 export type WidgetKind =
   | 'light'
   | 'switch'
@@ -10,7 +17,8 @@ export type WidgetKind =
   | 'lock'
   | 'cover'
   | 'fan'
-  | 'members';
+  | 'members'
+  | CompactOnlyWidgetKind;
 export type SectionKind = 'greeting' | 'weather' | 'scenes' | 'stack-vertical' | 'stack-horizontal' | 'stack-grid';
 export type WidgetCatalogDestination =
   | { type: 'canvas' }

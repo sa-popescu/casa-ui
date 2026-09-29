@@ -1,70 +1,41 @@
 import React from 'react';
-import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import {
+  ArrowDown,
+  ArrowUp,
+  Blinds,
   Building2,
-  Car,
   Check,
   ChevronDown,
   ChevronLeft,
-  CircleHelp,
-  CirclePlus,
   ChevronRight,
+  CirclePlus,
   Fan,
+  Gauge,
   House,
-  HousePlus,
   Layers,
-  Leaf,
   Lightbulb,
+  ListChecks,
   Lock,
-  MapPinHouse,
-  Minus,
-  MinusCircle,
   Move,
   Music2,
-  Pause,
   Pencil,
   Play,
   Plus,
-  Repeat2,
-  Rows2,
-  Rows3,
+  Power,
   Save,
   Search,
-  Shuffle,
-  SkipBack,
-  SkipForward,
-  Snowflake,
-  Speaker,
   Thermometer,
   Trash2,
-  Tv,
-  Unlock,
   Video,
-  Warehouse,
-  Wind,
   X,
   type LucideIcon,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { GRID_ENGINE_BREAKPOINTS, GRID_ENGINE_GAP_PX, GRID_ENGINE_ROW_UNIT_PX } from '../components/dashboard/DashboardGrid';
-import {
-  resolveWidgetTypeLayoutSpan,
-  STACK_GRID_COLS_BY_BREAKPOINT,
-  type GridEngineBreakpoint,
-} from '../components/dashboard/dashboardBreakpointConfig';
+import { GRID_ENGINE_BREAKPOINTS } from '../components/dashboard/DashboardGrid';
+import type { GridEngineBreakpoint } from '../components/dashboard/dashboardBreakpointConfig';
 import { RoomSensorStrip, type RoomSensorStripItem } from '../components/rooms/RoomSensorStrip';
-import {
-  disambiguateEntityLabels,
-  hasRecordedHistory,
-  resolveEntityReading,
-} from '../services/roomReadings';
-import {
-  DENSE_TILE_ROW_SPAN,
-  ROOM_SECTION_DENSE_MAX_TILES,
-  resolveDenseGridCols,
-  resolveRoomSectionDensity,
-} from '../services/roomSectionDensity';
+import { disambiguateEntityLabels, resolveEntityReading } from '../services/roomReadings';
 import {
   formatLockoutRemaining,
   LOCKOUT_HOLD_DOMAINS,
@@ -76,27 +47,34 @@ import {
   type LockoutBinding,
 } from '../services/lightLockouts';
 import { useLightLockouts } from '../hooks/useLightLockouts';
-import { RoomClimateCard } from '../components/settings/ClimateControls';
 import GlassDropdown, { type GlassDropdownOption } from '../components/ui/GlassDropdown';
 import GlassLoader from '../components/ui/GlassLoader';
-import GlassSlider from '../components/ui/GlassSlider';
 import GlassModal from '../components/ui/GlassModal';
 import GlassBottomSheet from '../components/ui/GlassBottomSheet';
-import RoomSectionInteractionGuide from '../components/rooms/RoomSectionInteractionGuide';
-import { SectionCardRenderer, WidgetCardRenderer } from '../components/widgets/CardRenderer';
+import { DetailSheet, SectionHeader, StatusChip, Switch, Tile, TileGrid } from '../components/compact';
+import { TileFor, type TileActions } from '../compact/home/CompactHome';
+import type { HomeTile } from '../compact/home/homeViewModel';
+import { describeTile, type TileConnection } from '../compact/home/tileModel';
+import { getFloorIcon } from '../compact/rooms/floorIcon';
+import {
+  buildRoomTileWidget,
+  isRoomTileWide,
+  resolveRoomTileKind,
+  selectRoomOtherEntityIds,
+  type RoomRegistryEntity,
+} from '../compact/rooms/roomTileModel';
 import { buildCameraCardModel } from '../components/widgets/cameraCardModel';
 import CameraViewer from '../components/camera/CameraViewer';
+import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { CameraPtzDirection } from '../components/camera/CameraPtzJoystick';
-import { useDashboardState } from '../hooks/useDashboardState';
 import { useRoomProperties } from '../hooks/useRoomProperties';
 import type { RoomProperty } from '../services/roomProperties';
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
 import type { HaArea } from '../hooks/useHaLiveConnection';
-import type { DashboardSection, SceneKey, Widget, WidgetKind } from '../types/dashboardModels';
+import type { Widget } from '../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
 import { useRoomsTranslations, type RoomsTranslator } from '../i18n/roomsTranslations';
-import { fanSpeedToPercentage, resolveFanSpeedCount } from '../utils/fanUtils';
 import { isEntityUnavailable } from '../services/entityAvailability';
 import { isPhoneAppSensor, pickOneEntityPerDevice } from '../services/roomEntityPolicy';
 import { useSharedPresentationSetting } from '../hooks/useSharedPresentationSetting';
@@ -109,6 +87,7 @@ import {
   toSharedSettingPublishResult,
 } from '../services/sharedPresentationSettings';
 import { useI18n } from '../i18n/I18nProvider';
+import '../compact/rooms/rooms.css';
 
 const CUSTOM_ROOMS_STORAGE_KEY = 'ha.dashboard.rooms.customRooms.v1';
 const ACTIVE_ROOM_STORAGE_KEY = 'ha.dashboard.rooms.activeRoomId.v1';
@@ -117,51 +96,20 @@ const ROOM_ENTITY_VISIBILITY_STORAGE_KEY = 'ha.dashboard.rooms.hiddenEntitiesByR
 const ROOM_ID_CUSTOM_PREFIX = 'custom:';
 /** Sentinel option in the "move this floor" dropdown; never a property id. */
 const NEW_PROPERTY_OPTION_ID = '__new_property__';
-const ROOM_TITLE_TRANSITION = { duration: 0.2, ease: [0.22, 1, 0.36, 1] } as const;
-// Collapsing the header removes the details row, which shortens the page. With
-// one threshold that shortening can pull the scroll position back above the
-// line, expanding the header again, forever. Entering and leaving at different
-// offsets breaks the loop, and the reserve below refuses to collapse at all
-// unless the page has more slack than the details row is tall.
-const ROOM_HEADER_COMPACT_ENTER_PX = 64;
-const ROOM_HEADER_COMPACT_EXIT_PX = 24;
-const ROOM_HEADER_COMPACT_MIN_SLACK_PX = 160;
-// The glass has to be there as soon as anything scrolls under it, not only once
-// the header collapses, or the cards show through a transparent bar.
-const ROOM_HEADER_GLASS_SCROLL_PX = 4;
 const ROOM_MODAL_INPUT_CLASS =
   'ui-input min-h-10 w-full rounded-xl px-4 py-2.5 text-sm transition-all focus:outline-none';
-const ROOM_MODAL_PRIMARY_BUTTON_CLASS =
-  'glass-button glass-button-primary min-h-11 rounded-full px-5 text-xs font-semibold active:scale-95 disabled:cursor-wait disabled:opacity-60';
 const ROOM_MODAL_SECONDARY_BUTTON_CLASS =
   'glass-button min-h-11 rounded-full px-5 text-xs font-semibold active:scale-95 disabled:cursor-wait disabled:opacity-60';
-const ROOM_MODAL_ROW_CLASS =
-  'flex items-center justify-between gap-3 border-b border-[color:var(--ui-separator)] p-3.5 transition-all last:border-0 hover:bg-[color:var(--ui-fill-tertiary)]';
-const FLOOR_LAYER_BACKGROUND_OPEN_CLASS =
-  'scale-95 blur-xl opacity-40 pointer-events-none transition-all duration-500 ease-out';
-const FLOOR_LAYER_BACKGROUND_CLOSED_CLASS =
-  'scale-100 blur-none opacity-100 transition-all duration-500 ease-out';
-const FLOOR_CARD_CLASS =
-  'dashboard-content-surface snap-center flex h-80 w-64 flex-shrink-0 cursor-pointer flex-col justify-between rounded-xl p-6 shadow-[0_25px_50px_-12px_var(--ui-shadow)] transition-all duration-200 hover:scale-[1.02] active:scale-[0.98]';
-const FLOOR_ADD_CARD_CLASS =
-  'snap-center flex h-80 w-64 flex-shrink-0 flex-col items-center justify-center gap-3 rounded-xl border border-dashed border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-6 transition-all duration-200 hover:bg-[color:var(--ui-fill-secondary)] active:scale-[0.98]';
-const FLOOR_CAROUSEL_DRAG_THRESHOLD_PX = 6;
+const ROOM_FORM_INPUT_CLASS = 'ui-input cx-rooms-input';
 const ROOM_TITLE_DRAG_THRESHOLD_PX = 8;
-const ROOM_SWIPER_ANIMATION_MS = 280;
-const ROOM_SWIPER_FLICK_VELOCITY_PX_PER_MS = 0.42;
-const ROOM_SWIPER_MIN_SWIPE_DISTANCE_PX = 44;
-const ROOM_SWIPER_MAX_SWIPE_DISTANCE_PX = 96;
-const ROOM_SWIPER_WHEEL_LOCK_MS = 360;
-const ROOM_SWIPER_SCROLLER_CLASS =
-  'flex cursor-grab snap-x snap-mandatory select-none overflow-x-auto overscroll-x-contain [scrollbar-width:none] [touch-action:pan-y] active:cursor-grabbing [&::-webkit-scrollbar]:hidden';
-const ROOM_SECTION_PREVIEW_LIMIT = 4;
 /**
- * How many sensor rows the strip shows before it says so.
- *
- * The tile grid stopped at three on a phone with nothing on screen to admit it.
- * A strip row is a fraction of a tile's height, so the cap can be four times
- * higher and still cost less; past it the header says "n of m shown" and the
- * section opens in full.
+ * How many tiles a section shows before it offers the rest. Four rows on a
+ * phone; the section says how many it holds and opens in place.
+ */
+const ROOM_TILE_PREVIEW_LIMIT = 8;
+/**
+ * How many sensor rows the strip shows before it offers the rest. A strip row
+ * is a fraction of a tile's height, so the cap can be higher than the tiles'.
  */
 const ROOM_SENSOR_STRIP_LIMIT_BY_BREAKPOINT: Record<GridEngineBreakpoint, number> = {
   '2xl': 24,
@@ -171,25 +119,8 @@ const ROOM_SENSOR_STRIP_LIMIT_BY_BREAKPOINT: Record<GridEngineBreakpoint, number
   sm: 12,
   xs: 12,
 };
-const ROOM_ACCESSORY_PREVIEW_LIMIT = 8;
 /** How many candidates a lockout picker lists, best name overlap first. */
 const LOCKOUT_PICKER_LIMIT = 40;
-const ROOM_LIGHT_OPTIMISTIC_TTL_MS = 5000;
-const ROOM_QUICK_SLIDER_DRAFT_TTL_MS = 2500;
-const ROOM_SECTION_TARGET_LONG_PRESS_MS = 460;
-const ROOM_SECTION_TARGET_LONG_PRESS_CANCEL_PX = 10;
-const LIGHT_TOGGLE_PENDING_ATTRIBUTE_KEY = '__dashboard_pending_light_toggle';
-const SWITCH_TOGGLE_PENDING_ATTRIBUTE_KEY = '__dashboard_pending_switch_toggle';
-const ROOM_WIDGET_CLUSTER_HEADER_HEIGHT_PX = 18;
-const ROOM_WIDGET_CLUSTER_CONTENT_GAP_PX = 12;
-const ROOM_WIDGET_CLUSTER_PADDING_Y_BY_BREAKPOINT: Record<GridEngineBreakpoint, number> = {
-  '2xl': 32,
-  xl: 32,
-  lg: 32,
-  md: 32,
-  sm: 32,
-  xs: 24,
-};
 const EMPTY_FLOOR_DRAFT: FloorDraft = {
   name: '',
   aliases: '',
@@ -230,53 +161,6 @@ export type RoomEntityBuckets = {
   others: string[];
 };
 
-type RoomQuickTile = {
-  id: string;
-  title: string;
-  domain: string;
-  entityId?: string;
-  isOn: boolean;
-  icon: React.ReactNode;
-  isLive: boolean;
-  isToggleSupported: boolean;
-};
-
-type RoomDoorTile = {
-  id: string;
-  title: string;
-  subtitle: string;
-  entityId?: string;
-  isClosed: boolean;
-  icon: React.ReactNode;
-  isLive: boolean;
-};
-
-type RoomLightRow = {
-  id: string;
-  title: string;
-  domain: string;
-  entityId?: string;
-  isLive: boolean;
-  isOn: boolean;
-  brightnessPct?: number;
-};
-
-type RoomWidgetCluster = {
-  id: string;
-  label: string;
-  widgets: Widget[];
-};
-
-type RoomAccessoryCard = {
-  id: string;
-  title: string;
-  status: string;
-  entityId: string;
-  domain: string;
-  icon: React.ReactNode;
-  isOn: boolean;
-};
-
 type HaAreaCreateResult = {
   area_id?: unknown;
   name?: unknown;
@@ -304,51 +188,11 @@ type FloorDraft = {
 
 type FloorAction = 'saving' | 'deleting' | 'reordering';
 
-type FloorCarouselDragState = {
+type PointerDragState = {
   pointerId: number;
   startX: number;
   scrollLeft: number;
   didMove: boolean;
-};
-
-type RoomSwiperDragState = FloorCarouselDragState & {
-  startY: number;
-  startIndex: number;
-  startTime: number;
-  slideCount: number;
-  slideWidth: number;
-};
-
-type RoomSwiperAnimationState = {
-  frame: number;
-  targetLeft: number;
-};
-
-type RoomSectionTargetLongPressState = {
-  timerId: number;
-  pointerId: number;
-  targetId: string;
-  startX: number;
-  startY: number;
-};
-
-type RoomStatusChip = {
-  id: string;
-  label: string;
-  status: string;
-  icon: React.ReactNode;
-  className: string;
-};
-
-type RoomOptimisticToggleState = {
-  isOn: boolean;
-  brightnessPct?: number;
-  expiresAt: number;
-};
-
-type RoomQuickSliderDraftState = {
-  value: number;
-  expiresAt: number;
 };
 
 type AreaCreationDraft = {
@@ -373,6 +217,7 @@ type HaRegistryEntityEntry = {
   disabledBy: string | null;
   hiddenBy: string | null;
   platform: string | null;
+  entityCategory: string | null;
 };
 
 type HaRegistryDeviceEntry = {
@@ -396,7 +241,6 @@ type RoomEditTarget = {
 };
 
 type RoomSectionEditTarget = {
-  kind: 'widgets' | 'accessories';
   id: string;
   label: string;
   entityIds: string[];
@@ -423,13 +267,39 @@ type RoomSectionDeviceEntityTarget = {
   isVisible: boolean;
 };
 
-type SectionDeviceSheetMode = 'add' | 'move' | null;
+// What the section editor shows: its devices, the devices it can add, or the
+// rooms the selected devices can move to.
+type SectionEditorPane = 'list' | 'add' | 'move';
+
+// A room section as the page draws it: its tiles, what its editor lists, and
+// what it holds back.
+type RoomSectionView = {
+  id: string;
+  label: string;
+  tiles: HomeTile[];
+  editEntityIds: string[];
+  unavailableCount: number;
+  hiddenCount: number;
+  emptyTitle: string;
+  emptyDescription: string;
+};
+
+type RoomDeleteCandidate = {
+  id: string;
+  name: string;
+  source: 'custom' | 'ha';
+};
 
 type HiddenRoomEntitiesByRoom = Record<string, string[]>;
 
 type RoomsDashboardProps = {
   // Opens a device's full detail (the lock panel asks for its code there).
   onOpenEntity?: (entityId: string) => void;
+  // The tile's icon: the same command path Home's tiles use.
+  onToggleTile?: (widget: Widget) => void;
+  onClimateStep?: (widget: Widget, nextSetpoint: number) => void;
+  // Locks an unlocked lock from its tile. Unlocking always goes through the detail.
+  onLockTile?: (widget: Widget) => void;
   isEditMode?: boolean;
   suppressBrowserNavigation?: boolean;
   navigationRoute?: string;
@@ -463,112 +333,10 @@ type RoomsDashboardProps = {
   ) => Promise<unknown>;
 };
 
-const ENERGY_WEEK_DAYS = ['Mon', 'Tue', 'Wed', 'Thr', 'Fri', 'Sat', 'Sun'];
-const GLASS_CARD_CLASS =
-  'rooms-surface';
-const PRIMARY_ROOM_ACCENT = '#85adff';
-const MEMBER_AVATARS = [
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuB-mNJxOHxly3Q071LyRvp9Kl9hZabgRQbjWPCGM9H7ocE8nLsQg6_xfYzqpMJYTr7YKJbfQAfgpbrb_AQvEFCvSJPpnO80jM3xXAu-X4oEZIIwT2cjRyeLtlScEMcOA_MMZmaT1VHbpX-VPyTNW7qVKcPxbm1KuQJVMAYYCB2whOlw64hicBkgdBQBLWrDQxbkGdekS413TCNdaBCqHEa1yuzcy3TOhKYQ6wJsACXSlx1Da4dMOsh8xPU7Z-hfn7Do7XrDkl9jhggz',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCH2V_uPYZzhEeaLDS2_4G9ntniUsznFiwhJHTIDr5Z91pD1Ae6GuE6qoPnnfOapCScKIXvKOzpRffdsoRRKmHUvkJkSXHJLoyfRrSTvZ9yBCHerBZe7xGhl8RqNN7vvHpMVKK-D7sZlhFdCw8x3P44sKw-Nlzar91chZwY9Q_81kbGu57GpPqSH5AmoUNmAaDejaMh1SL8XrLiu0EVdkwDUSv64ecOuwRgQCBRAIwUnjRBXZ8jGzNs9DqPc-tV4W0oMGCmdIjfZMnl',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuDPzvdESWYczmLzqODUOkNeG96SWE3I7n3RRs6zaH41q1fIN8Pf6psFiKykX7Sst2jK_MhHVh8vAFDjxGhQjxO8_rPg_83ZBqiiUpjcKxla6R6NHD6KuLDIj3ZQ19DjHbBVnHpa402ECPXNq-1WDq6L9CfXowizaqqzTmgfWQq8Tb2jFUuTFKhwSQuBppwVMmHkmYx8QSRgZOZY-k3bujMbmtZJ8KQsWvYap7lPVuhGzOAB6Fb-GYgTj7kXux2J6dbTPHbXSmANrvna',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCBcTH8Gh_K4Y9XRLhjd0RvTczp3EdoJye6ETr6cAcfJQjBI-L7fF1dQBsA6cU_muOuFMES_B4L9o0a3kuD3O5E3FeQ4ihtWtMQP_T8Z1kTnP8i_8TPAPS0df4PE4nfbuB5pvmOLgATmLmJLFS9x7j7nogKnXYIHOzKu162Xm3yYnxbOFQkgac6y4MoYstM_msQEzAiCOND8A9DoBZXEPcwUEu0dswXd1MnZXsBA1d4EwFL7DjKF4krTq-YpZdq9nb35iu35u-JbQuQ',
-] as const;
-const PROFILE_AVATAR_URL =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuAKyvWwmLTA1d83p-wC8M6-9lx9PHqqktW2cLX5-2TI-QiN3bbOayAz5pjdLZ7n5HMbeNc2RV0y_bI-IUL8j6toqelHQs0eySS9pavCTjYQAgys5whO8K2sknc3esMIBB1UzWCEtQQ8kGc1uoa_DmE9QZgX1ktoqRVssJ2j_v4tCZQK-s4bq7KR6wCNgaRtMZKkEBQ0X6Y69gnXo0VPi05WkN1vxCk-LE1o9mjvwebTw7nEeFog4ji-UPo4jWnU3R5y2eaUREZg6eEO';
-const ALBUM_ART_URL =
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuCcsZDwpOuyEMTarB8QL142IvkDu9o7TR6xnM-RMGFvLtZyoo8scbL-HKnms9Jh8kcxUFIm87ouD_9-kua9YWupnYaM7-kcDb549PaHvjcsagrQyfIR-IQo6M_lXWhCW2vrNSyES2AQbSj8jrExMyMLOU1lh_8AdXNTHuCsrd1Tyuf5h2M_mmW05Le6ejzRVU3a77s9ZWLTxQAx7Zm2r2BoLpHpo7XIRq7TTmxGkmSOZDtMvQsszH37AzJfgejPDNdOMVo9BemVBcJ4';
-const SMART_LOCK_IMAGES = [
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuC67r3TZJE_brjPiKrTTZg4LFtHmtw24g1Vc49wN4R3tcgBEsX1Ypty2_2F2RwK4Y1d-uuZGAvfGRq6KjXj5eg8QVYZxzmwMszUrT9iJZVPERD2Rl5z-lIZGNqODGhhK7s5np5AgJI1qIUBLhO3BiaxncRfJzjaVcW7mRDBC0kVnZDhI2gjDWsvD0jzWDvYm5G2_xFhPXRBl_w6nOinuq6Y3gXkjh7DwQjgDbkUTYjw3pBJPPcriUw8GmVic1SDDTkSSlT_tMT8vmpv',
-  'https://lh3.googleusercontent.com/aida-public/AB6AXuD-XR0sbBGDPqBShmOdnRG3jEVg9ZgwoqHEujtb0hB0hWcZEZgcJOQ-omIkNqK-pyK9Tp7wHO7XFgp9hfmIH-YyIgYVlshJqgTrDr--bXF4PeNZ23ohNTjxf8E4C9y3QWR_t3H65t8Z0mVsJfWu9cbzrWyeXpS8Mtp9v90FpAL_bGjfNuetjEfDwfbK0ob2qaOHqXOu7eR7bfVFf98OVfAmMPvtfdvKfmG-iNaE6E2Hix4RyupD9Ly3qbrgylsL-LTxlF8e6IUxl29g',
-] as const;
 const GRID_BREAKPOINT_ORDER: GridEngineBreakpoint[] = ['2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
 
 function cn(...values: Array<string | false | null | undefined>) {
   return twMerge(clsx(values));
-}
-
-const roomSwiperAnimations = new WeakMap<HTMLDivElement, RoomSwiperAnimationState>();
-const roomSwiperWheelLocks = new WeakMap<HTMLDivElement, number>();
-
-function clampNumber(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
-
-function easeOutCubic(value: number) {
-  return 1 - Math.pow(1 - value, 3);
-}
-
-function getRoomSwiperSlideCount(scroller: HTMLDivElement) {
-  return Math.max(1, scroller.children.length);
-}
-
-function setRoomSwiperSnap(scroller: HTMLDivElement, enabled: boolean) {
-  if (enabled) {
-    scroller.classList.remove('snap-none');
-    scroller.classList.add('snap-x', 'snap-mandatory');
-    return;
-  }
-  scroller.classList.remove('snap-x', 'snap-mandatory');
-  scroller.classList.add('snap-none');
-}
-
-function cancelRoomSwiperAnimation(scroller: HTMLDivElement, restoreSnap = true) {
-  const animation = roomSwiperAnimations.get(scroller);
-  if (!animation) {
-    return;
-  }
-  window.cancelAnimationFrame(animation.frame);
-  roomSwiperAnimations.delete(scroller);
-  if (restoreSnap) {
-    setRoomSwiperSnap(scroller, true);
-  }
-}
-
-function animateRoomSwiperToLeft(scroller: HTMLDivElement, targetLeft: number, prefersReducedMotion: boolean) {
-  const currentAnimation = roomSwiperAnimations.get(scroller);
-  if (currentAnimation && Math.abs(currentAnimation.targetLeft - targetLeft) < 1) {
-    return;
-  }
-  cancelRoomSwiperAnimation(scroller, false);
-  setRoomSwiperSnap(scroller, false);
-
-  if (prefersReducedMotion) {
-    scroller.scrollLeft = targetLeft;
-    setRoomSwiperSnap(scroller, true);
-    return;
-  }
-
-  const startLeft = scroller.scrollLeft;
-  const delta = targetLeft - startLeft;
-  if (Math.abs(delta) < 1) {
-    scroller.scrollLeft = targetLeft;
-    setRoomSwiperSnap(scroller, true);
-    return;
-  }
-
-  const startedAt = window.performance.now();
-  const step = (now: number) => {
-    const progress = clampNumber((now - startedAt) / ROOM_SWIPER_ANIMATION_MS, 0, 1);
-    scroller.scrollLeft = startLeft + delta * easeOutCubic(progress);
-    if (progress < 1) {
-      const frame = window.requestAnimationFrame(step);
-      roomSwiperAnimations.set(scroller, { frame, targetLeft });
-      return;
-    }
-    roomSwiperAnimations.delete(scroller);
-    scroller.scrollLeft = targetLeft;
-    setRoomSwiperSnap(scroller, true);
-  };
-
-  const frame = window.requestAnimationFrame(step);
-  roomSwiperAnimations.set(scroller, { frame, targetLeft });
-}
-
-function scrollRoomSwiperToSlide(scroller: HTMLDivElement, index: number, prefersReducedMotion: boolean) {
-  const slideWidth = Math.max(1, scroller.clientWidth);
-  const maxIndex = getRoomSwiperSlideCount(scroller) - 1;
-  const targetIndex = clampNumber(index, 0, maxIndex);
-  animateRoomSwiperToLeft(scroller, targetIndex * slideWidth, prefersReducedMotion);
 }
 
 function parseDelimitedList(value: string) {
@@ -642,16 +410,6 @@ function toNumber(value: unknown): number | undefined {
   return undefined;
 }
 
-function toStringArray(value: unknown): string[] {
-  if (!Array.isArray(value)) {
-    return [];
-  }
-  return value
-    .filter((entry): entry is string => typeof entry === 'string')
-    .map((entry) => entry.trim())
-    .filter(Boolean);
-}
-
 function toTitleCase(value: string) {
   return value
     .split('_')
@@ -683,114 +441,42 @@ function buildFloorDraft(floor: HaFloorEntry): FloorDraft {
   };
 }
 
-function formatFloorTabLabel(floor: HaFloorEntry | undefined, rt: RoomsTranslator) {
-  if (!floor) {
-    return rt('allFloors');
-  }
-  if (typeof floor.level === 'number') {
-    if (floor.level === 0) {
-      return 'PT';
-    }
-    if (floor.level < 0) {
-      return `S${Math.abs(floor.level)}`;
-    }
-    return `P${floor.level}`;
-  }
-  const alias = floor.aliases?.find((entry) => entry.trim().length > 0);
-  return alias?.trim() || floor.name;
-}
-
-function normalizeFloorIconText(value: string) {
-  return value
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, ' ')
-    .trim();
-}
-
-function floorTextIncludesAny(text: string, keywords: string[]) {
-  return keywords.some((keyword) => text.includes(keyword));
-}
-
-function floorTextHasAnyToken(text: string, tokens: string[]) {
-  const paddedText = ` ${text} `;
-  return tokens.some((token) => paddedText.includes(` ${token} `));
-}
-
-function isFloorCarouselInteractiveTarget(target: EventTarget | null) {
-  return target instanceof Element && Boolean(target.closest('button, input, textarea, select, a, [data-no-floor-drag="true"]'));
-}
-
 const ROOMS_GRID_GAP_PX = 24;
 
 /*
- * On a wide screen the sections stack inside three columns (comfort | sensors
- * and lights | security and media), each one a plain vertical stack, so a tall
- * section never leaves a hole beside a short one the way shared grid rows did.
- * Below 1280px the comfort and security columns share the left side.
- * On a phone the column wrappers step aside (display: contents) and every
- * section takes its own row in the single-column order below.
+ * On a wide screen the sections stack inside three columns (comfort | sensors,
+ * lights and switches | security and media), each one a plain vertical stack,
+ * so a tall section never leaves a hole beside a short one. Below 1280px the
+ * comfort and security columns share the left side. A phone renders the
+ * sections one after the other instead (see `mobileSectionOrder`).
  */
-function getRoomsGridStructure(
-  isMobile: boolean,
-  isMediaActive: boolean,
-  isSecurityAlert: boolean,
-  hideMediaArea = false,
-  visibleMobileAreas?: string[],
-  isWide = true,
-): React.CSSProperties {
-  if (!isMobile) {
-    return isWide
-      ? {
-          display: 'grid',
-          gridTemplateColumns: 'minmax(16rem,1fr) minmax(0,1.7fr) minmax(16rem,1fr)',
-          gridTemplateRows: 'auto auto',
-          alignItems: 'start',
-          gap: `${ROOMS_GRID_GAP_PX}px`,
-          gridTemplateAreas: `
-            "header header header"
-            "col_a  col_b  col_c"
-          `,
-        }
-      : {
-          display: 'grid',
-          gridTemplateColumns: 'minmax(17rem,1fr) minmax(0,1.6fr)',
-          // The last row is flexible, so the tall middle column stretches it
-          // and the comfort column keeps its natural height with no hole.
-          gridTemplateRows: 'auto auto 1fr',
-          alignItems: 'start',
-          gap: `${ROOMS_GRID_GAP_PX}px`,
-          gridTemplateAreas: `
-            "header header"
-            "col_a  col_b"
-            "col_c  col_b"
-          `,
-        };
-  }
-
-  let mobileAreas = ['header', 'clima', 'lights_switches', 'sensors', 'media', 'security_cams'];
-
-  if (isSecurityAlert) {
-    mobileAreas = ['header', 'security_cams', 'clima', 'lights_switches', 'sensors', 'media'];
-  } else if (isMediaActive) {
-    mobileAreas = ['header', 'media', 'clima', 'lights_switches', 'sensors', 'security_cams'];
-  }
-
-  if (hideMediaArea) {
-    mobileAreas = mobileAreas.filter((area) => area !== 'media');
-  }
-  if (visibleMobileAreas?.length) {
-    const visibleAreaSet = new Set(['header', ...visibleMobileAreas]);
-    mobileAreas = mobileAreas.filter((area) => visibleAreaSet.has(area));
-  }
-
-  return {
-    display: 'grid',
-    gridTemplateColumns: 'minmax(0, 1fr)',
-    gap: '16px',
-    gridTemplateAreas: mobileAreas.map((area) => `"${area}"`).join(' '),
-  };
+function getRoomsGridStructure(isWide: boolean): React.CSSProperties {
+  return isWide
+    ? {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(16rem,1fr) minmax(0,1.7fr) minmax(16rem,1fr)',
+        gridTemplateRows: 'auto auto',
+        alignItems: 'start',
+        gap: `${ROOMS_GRID_GAP_PX}px`,
+        gridTemplateAreas: `
+          "header header header"
+          "col_a  col_b  col_c"
+        `,
+      }
+    : {
+        display: 'grid',
+        gridTemplateColumns: 'minmax(17rem,1fr) minmax(0,1.6fr)',
+        // The last row is flexible, so the tall middle column stretches it
+        // and the comfort column keeps its natural height with no hole.
+        gridTemplateRows: 'auto auto 1fr',
+        alignItems: 'start',
+        gap: `${ROOMS_GRID_GAP_PX}px`,
+        gridTemplateAreas: `
+          "header header"
+          "col_a  col_b"
+          "col_c  col_b"
+        `,
+      };
 }
 
 function isSecurityAlertEntity(entityId: string, entity?: MockEntityState) {
@@ -807,69 +493,6 @@ function isSecurityAlertEntity(entityId: string, entity?: MockEntityState) {
     return false;
   }
   return ['on', 'open', 'detected', 'active', 'triggered', 'problem', 'unlocked'].includes(state);
-}
-
-function getFloorIconByLevel(level: number): LucideIcon {
-  if (level < 0) {
-    return Warehouse;
-  }
-  if (level === 0) {
-    return House;
-  }
-  if (level === 1) {
-    return Rows2;
-  }
-  if (level === 2) {
-    return Rows3;
-  }
-  return Building2;
-}
-
-function getFloorIcon(floor: HaFloorEntry | undefined): LucideIcon {
-  if (!floor) {
-    return Layers;
-  }
-
-  const floorText = normalizeFloorIconText([floor.name, ...(floor.aliases ?? [])].join(' '));
-
-  if (floorTextIncludesAny(floorText, ['garage', 'box', 'parcheggio', 'autorimessa'])) {
-    return Car;
-  }
-  if (floorTextIncludesAny(floorText, ['seminterrato', 'cantina', 'taverna', 'interrato', 'sotterraneo'])) {
-    return Warehouse;
-  }
-  if (floorTextIncludesAny(floorText, ['giardino', 'esterno', 'terrazzo', 'terrazza', 'outdoor'])) {
-    return MapPinHouse;
-  }
-  if (floorTextIncludesAny(floorText, ['mansarda', 'attico', 'soffitta'])) {
-    return HousePlus;
-  }
-
-  if (typeof floor.level === 'number') {
-    return getFloorIconByLevel(floor.level);
-  }
-
-  if (floorTextHasAnyToken(floorText, ['pt', 'p0']) || floorTextIncludesAny(floorText, ['piano terra', 'terra', 'ground floor', 'livello 0'])) {
-    return House;
-  }
-  if (floorTextHasAnyToken(floorText, ['p1', 'primo', 'first']) || floorTextIncludesAny(floorText, ['piano primo', 'primo piano', 'livello 1'])) {
-    return Rows2;
-  }
-  if (floorTextHasAnyToken(floorText, ['p2', 'secondo', 'second']) || floorTextIncludesAny(floorText, ['piano secondo', 'secondo piano', 'livello 2'])) {
-    return Rows3;
-  }
-  if (
-    floorTextHasAnyToken(floorText, ['p3', 'p4', 'p5', 'p6', 'p7', 'p8', 'p9', 'terzo', 'quarto', 'quinto', 'sesto']) ||
-    floorTextIncludesAny(floorText, ['terzo piano', 'quarto piano', 'quinto piano', 'livello 3', 'livello 4'])
-  ) {
-    return Building2;
-  }
-
-  return House;
-}
-
-function buildRandomId() {
-  return `${Date.now()}-${Math.round(Math.random() * 1_000_000)}`;
 }
 
 function getEntityFriendlyName(entityId: string, state?: MockEntityState) {
@@ -890,24 +513,25 @@ function isAreaSensorEntityCandidate(entityId: string, state: MockEntityState | 
   const unit = `${state?.unit ?? state?.rawAttributes?.unit_of_measurement ?? ''}`.trim().toLowerCase();
   const normalizedEntityId = entityId.toLowerCase();
   if (kind === 'temperature') {
-    return deviceClass === 'temperature' || ['c', 'f', '\u00b0c', '\u00b0f'].includes(unit) || normalizedEntityId.includes('temperature');
+    return deviceClass === 'temperature' || ['c', 'f', '°c', '°f'].includes(unit) || normalizedEntityId.includes('temperature');
   }
   return deviceClass === 'humidity' || unit === '%' || normalizedEntityId.includes('humidity');
 }
 
-function resolveWidgetKindFromEntityId(entityId: string): WidgetKind | null {
-  const domain = entityId.split('.')[0];
-  if (domain === 'light') return 'light';
-  if (domain === 'climate') return 'climate';
-  if (domain === 'camera') return 'camera';
-  if (domain === 'media_player') return 'media';
-  if (domain === 'lock') return 'lock';
-  if (domain === 'cover') return 'cover';
-  if (domain === 'fan') return 'fan';
-  if (domain === 'switch' || domain === 'input_boolean') return 'switch';
-  if (domain === 'sensor' || domain === 'binary_sensor') return 'sensor';
-  return null;
-}
+// Domains the main sections draw; everything else with a tile goes to the
+// room's other devices.
+const MAIN_SECTION_DOMAINS = new Set([
+  'light',
+  'switch',
+  'input_boolean',
+  'climate',
+  'fan',
+  'media_player',
+  'sensor',
+  'binary_sensor',
+  'lock',
+  'camera',
+]);
 
 function formatDomainLabel(domain: string, rt: RoomsTranslator) {
   if (domain === 'media_player') return rt('domainMedia');
@@ -922,6 +546,20 @@ function formatDomainLabel(domain: string, rt: RoomsTranslator) {
   if (domain === 'weather') return rt('domainWeather');
   if (domain === 'scene') return rt('domainScene');
   return toTitleCase(domain);
+}
+
+function iconForDomain(domain: string): LucideIcon {
+  if (domain === 'light') return Lightbulb;
+  if (domain === 'climate') return Thermometer;
+  if (domain === 'media_player') return Music2;
+  if (domain === 'switch' || domain === 'input_boolean') return Power;
+  if (domain === 'fan') return Fan;
+  if (domain === 'sensor' || domain === 'binary_sensor') return Gauge;
+  if (domain === 'lock') return Lock;
+  if (domain === 'camera') return Video;
+  if (domain === 'cover') return Blinds;
+  if (domain === 'scene' || domain === 'script') return Play;
+  return Layers;
 }
 
 function translateEntityStateValue(domain: string, value: string, rt: RoomsTranslator) {
@@ -1034,9 +672,6 @@ function doesEntityMatchRoomSection(entityId: string, sectionId: string) {
   if (sectionId === 'switches') {
     return domain === 'switch' || domain === 'input_boolean';
   }
-  if (sectionId === 'lights_switches') {
-    return domain === 'light' || domain === 'switch' || domain === 'input_boolean';
-  }
   // A fan is a comfort device, which is where Home Assistant's own area cards
   // put it, so it belongs to the climate section rather than the switch one.
   if (sectionId === 'clima') {
@@ -1052,255 +687,13 @@ function doesEntityMatchRoomSection(entityId: string, sectionId: string) {
     return domain === 'lock' || domain === 'camera';
   }
   if (sectionId === 'accessories') {
-    return (
-      domain === 'cover' ||
-      domain === 'weather' ||
-      domain === 'scene' ||
-      domain === 'script' ||
-      domain === 'automation' ||
-      !resolveWidgetKindFromEntityId(entityId)
-    );
+    return !MAIN_SECTION_DOMAINS.has(domain) && resolveRoomTileKind(entityId) !== null;
   }
   return true;
 }
 
-function buildRoomWidget(entityId: string, kind: WidgetKind, state: MockEntityState | undefined, layout: Widget['layout']): Widget {
-  const isOn = isEntityOn(entityId, state);
-  const value =
-    kind === 'light'
-      ? resolveLightBrightnessPercent(state)
-      : toNumber(state?.numericValue) ??
-        toNumber(state?.currentValue) ??
-        toNumber(state?.targetValue) ??
-        toNumber(state?.state) ??
-        0;
-  return {
-    id: entityId,
-    kind,
-    title: getEntityFriendlyName(entityId, state),
-    entityId,
-    status: state?.stateLabel ?? state?.state ?? 'Pronto',
-    isOn,
-    value,
-    unit: state?.unit,
-    layout,
-  };
-}
-
-function resolveRoomWidgetSpan(widget: Widget, breakpoint: GridEngineBreakpoint) {
-  if (widget.kind === 'light') {
-    const span = resolveWidgetTypeLayoutSpan('light', breakpoint, {});
-    const configuredHeight = Math.max(1, Math.round(widget.isOn ? span.hOn ?? span.h : span.hOff ?? span.h));
-    return { w: span.w, h: widget.isOn ? Math.max(2, configuredHeight) : configuredHeight };
-  }
-  if (widget.kind === 'sensor') {
-    return resolveWidgetTypeLayoutSpan('sensor', breakpoint, {});
-  }
-  if (widget.kind === 'switch') {
-    return resolveWidgetTypeLayoutSpan('switch', breakpoint, {});
-  }
-  if (widget.kind === 'lock') {
-    return resolveWidgetTypeLayoutSpan('lock', breakpoint, {});
-  }
-  if (widget.kind === 'camera') {
-    return resolveWidgetTypeLayoutSpan('camera', breakpoint, {});
-  }
-  if (widget.kind === 'media') {
-    return resolveWidgetTypeLayoutSpan('media', breakpoint, {});
-  }
-  if (widget.kind === 'cover') {
-    return resolveWidgetTypeLayoutSpan('cover', breakpoint, {});
-  }
-  if (widget.kind === 'fan') {
-    return resolveWidgetTypeLayoutSpan('fan', breakpoint, {});
-  }
-  return {
-    w: Math.max(1, Math.round(widget.layout.w)),
-    h: Math.max(1, Math.round(widget.layout.h)),
-  };
-}
-
-type RoomWidgetGridSpan = { w: number; h: number };
-type RoomWidgetGridOptions = {
-  widgetWidth?: number;
-  resolveSpan?: (widget: Widget, span: RoomWidgetGridSpan, breakpoint: GridEngineBreakpoint) => RoomWidgetGridSpan;
-};
-
-function resolveRoomSectionGridCols(sectionId: string | undefined, breakpoint: GridEngineBreakpoint, fallbackCols: number) {
-  if (sectionId === 'sensors') {
-    if (breakpoint === 'xs' || breakpoint === 'sm') {
-      return 2;
-    }
-    if (breakpoint === 'md' || breakpoint === 'lg') {
-      return 4;
-    }
-    return 6;
-  }
-
-  if (sectionId === 'lights' || sectionId === 'switches') {
-    if (breakpoint === 'xs' || breakpoint === 'sm') {
-      return 2;
-    }
-    if (breakpoint === 'md' || breakpoint === 'lg') {
-      return 4;
-    }
-    return 6;
-  }
-
-  if (sectionId === 'security') {
-    return breakpoint === 'xs' || breakpoint === 'sm' || breakpoint === 'md' || breakpoint === 'lg' ? 2 : 4;
-  }
-
-  return fallbackCols;
-}
-
-function resolveRoomSectionGridOptions(sectionId: string | undefined, breakpoint: GridEngineBreakpoint): RoomWidgetGridOptions | undefined {
-  if (sectionId === 'sensors') {
-    return {
-      resolveSpan: (widget, span) =>
-        widget.kind === 'sensor'
-          ? {
-              ...span,
-              w: breakpoint === 'xs' || breakpoint === 'sm' ? 1 : 2,
-              h: 2,
-            }
-          : span,
-    };
-  }
-
-  if (sectionId === 'switches' && (breakpoint === 'xs' || breakpoint === 'sm')) {
-    return {
-      resolveSpan: (widget, span) => (widget.kind === 'switch' ? { ...span, w: 1 } : span),
-    };
-  }
-
-  if (
-    sectionId === 'security' &&
-    (breakpoint === 'xs' || breakpoint === 'sm' || breakpoint === 'md' || breakpoint === 'lg')
-  ) {
-    return {
-      resolveSpan: (widget, span) => (widget.kind === 'camera' ? { ...span, w: 1 } : span),
-    };
-  }
-
-  return undefined;
-}
-
-/**
- * A fan gets the full width of its section and four rows. That is the size at
- * which its card shows speeds, presets and direction; at its catalog span of
- * two columns out of six it fell back to the compact variant, a toggle.
- */
-const FAN_SECTION_GRID_OPTIONS: RoomWidgetGridOptions = {
-  resolveSpan: (widget, span) => (widget.kind === 'fan' ? { ...span, w: 1, h: 4 } : span),
-};
-
 function resolveRoomSensorStripLimit(breakpoint: GridEngineBreakpoint) {
-  return ROOM_SENSOR_STRIP_LIMIT_BY_BREAKPOINT[breakpoint] ?? ROOM_SECTION_PREVIEW_LIMIT;
-}
-
-function resolveRoomWidgetGridSpan(
-  widget: Widget,
-  breakpoint: GridEngineBreakpoint,
-  options?: RoomWidgetGridOptions,
-) {
-  const resolvedSpan = resolveRoomWidgetSpan(widget, breakpoint);
-  const widthAdjustedSpan = options?.widgetWidth ? { ...resolvedSpan, w: options.widgetWidth } : resolvedSpan;
-  return options?.resolveSpan?.(widget, widthAdjustedSpan, breakpoint) ?? widthAdjustedSpan;
-}
-
-function resolveRoomWidgetGridRowCount(
-  widgets: Widget[],
-  breakpoint: GridEngineBreakpoint,
-  gridCols: number,
-  options?: RoomWidgetGridOptions,
-) {
-  const safeCols = Math.max(1, Math.round(gridCols));
-  const occupiedRows: boolean[][] = [];
-  const ensureRows = (rowCount: number) => {
-    while (occupiedRows.length < rowCount) {
-      occupiedRows.push(Array.from({ length: safeCols }, () => false));
-    }
-  };
-
-  widgets.forEach((widget) => {
-    const span = resolveRoomWidgetGridSpan(widget, breakpoint, options);
-    const safeW = Math.min(safeCols, Math.max(1, Math.round(span.w)));
-    const safeH = Math.max(1, Math.round(span.h));
-    let placed = false;
-
-    for (let row = 0; !placed; row += 1) {
-      ensureRows(row + safeH);
-
-      for (let col = 0; col <= safeCols - safeW; col += 1) {
-        let fits = true;
-        for (let nextRow = row; nextRow < row + safeH && fits; nextRow += 1) {
-          for (let nextCol = col; nextCol < col + safeW; nextCol += 1) {
-            if (occupiedRows[nextRow]?.[nextCol]) {
-              fits = false;
-              break;
-            }
-          }
-        }
-
-        if (!fits) {
-          continue;
-        }
-
-        for (let nextRow = row; nextRow < row + safeH; nextRow += 1) {
-          for (let nextCol = col; nextCol < col + safeW; nextCol += 1) {
-            occupiedRows[nextRow][nextCol] = true;
-          }
-        }
-        placed = true;
-        break;
-      }
-    }
-  });
-
-  let lastOccupiedRow = -1;
-  occupiedRows.forEach((row, index) => {
-    if (row.some(Boolean)) {
-      lastOccupiedRow = index;
-    }
-  });
-  return lastOccupiedRow + 1;
-}
-
-function resolveRoomWidgetGridHeightPx(rowCount: number) {
-  if (rowCount <= 0) {
-    return 0;
-  }
-  return rowCount * GRID_ENGINE_ROW_UNIT_PX + Math.max(0, rowCount - 1) * GRID_ENGINE_GAP_PX;
-}
-
-function resolveRoomWidgetClusterMinHeightPx(
-  rowCount: number,
-  breakpoint: GridEngineBreakpoint,
-  hasControls = false,
-) {
-  const gridHeight = resolveRoomWidgetGridHeightPx(rowCount);
-  if (gridHeight <= 0) {
-    return 0;
-  }
-  const contentBlocks = hasControls ? 3 : 2;
-  const contentGaps = Math.max(0, contentBlocks - 1) * ROOM_WIDGET_CLUSTER_CONTENT_GAP_PX;
-  return (
-    (ROOM_WIDGET_CLUSTER_PADDING_Y_BY_BREAKPOINT[breakpoint] ?? 32) +
-    ROOM_WIDGET_CLUSTER_HEADER_HEIGHT_PX +
-    contentGaps +
-    gridHeight
-  );
-}
-
-function RoomCardSlot({
-  children,
-  className,
-}: {
-  children: React.ReactNode;
-  className?: string;
-}) {
-  return <div className={cn('min-h-[236px] min-w-0', className)}>{children}</div>;
+  return ROOM_SENSOR_STRIP_LIMIT_BY_BREAKPOINT[breakpoint] ?? ROOM_TILE_PREVIEW_LIMIT;
 }
 
 function parseCustomRooms(raw: string | null): CustomRoomRecord[] {
@@ -1478,9 +871,6 @@ function getRoomSectionEntityIds(sectionId: string, buckets: RoomEntityBuckets) 
   if (sectionId === 'switches') {
     return buckets.switches;
   }
-  if (sectionId === 'lights_switches') {
-    return [...buckets.lights, ...buckets.switches];
-  }
   if (sectionId === 'clima') {
     return [...buckets.climates, ...buckets.fans];
   }
@@ -1496,8 +886,7 @@ function getRoomSectionEntityIds(sectionId: string, buckets: RoomEntityBuckets) 
   if (sectionId === 'accessories') {
     return uniqueStrings([
       ...buckets.covers,
-      ...buckets.weathers,
-      ...buckets.others.filter((entityId) => !entityId.startsWith('automation.') && !entityId.startsWith('script.')),
+      ...buckets.others.filter((entityId) => !entityId.startsWith('automation.')),
     ]);
   }
   return [];
@@ -1512,21 +901,10 @@ function isEntityOn(entityId: string, entity?: MockEntityState) {
   if (domain === 'lock') {
     return state === 'unlocked' || state === 'open';
   }
+  if (typeof entity?.toggleOn === 'boolean') {
+    return entity.toggleOn;
+  }
   return ['on', 'open', 'unlocked', 'playing', 'heat', 'cool'].includes(state);
-}
-
-function resolveLightBrightnessPercent(entity?: MockEntityState) {
-  const directBrightness = toNumber(entity?.brightness);
-  if (directBrightness !== undefined) {
-    return Math.max(0, Math.min(100, Math.round(directBrightness > 100 ? (directBrightness / 255) * 100 : directBrightness)));
-  }
-
-  const rawBrightness = toNumber(entity?.rawAttributes?.brightness);
-  if (rawBrightness !== undefined) {
-    return Math.max(0, Math.min(100, Math.round(rawBrightness > 100 ? (rawBrightness / 255) * 100 : rawBrightness)));
-  }
-
-  return undefined;
 }
 
 function isMediaEntityPlaying(entity?: MockEntityState) {
@@ -1542,23 +920,6 @@ function getEntityNumericValue(entity?: MockEntityState) {
     toNumber(entity?.targetValue) ??
     toNumber(entity?.state)
   );
-}
-
-function formatAmbientTemperature(value: number) {
-  return `${value.toFixed(1)}\u00b0C`;
-}
-
-function formatAmbientHumidity(value: number) {
-  return `${Math.round(value)}%`;
-}
-
-function buildEnergyBars(referenceValue: number | undefined) {
-  const base = Number.isFinite(referenceValue ?? Number.NaN) ? Math.max(3, referenceValue ?? 0) : 23;
-  return ENERGY_WEEK_DAYS.map((label, index) => {
-    const delta = [0.15, 0.22, -0.05, 0.12, -0.1, 0.2, 0.08][index] ?? 0;
-    const value = Math.max(2.8, Number((base * (1 + delta)).toFixed(1)));
-    return { label, value };
-  });
 }
 
 function readTrimmedRecordString(record: Record<string, unknown>, key: string) {
@@ -1606,6 +967,7 @@ function parseRegistryEntityEntries(payload: unknown): HaRegistryEntityEntry[] {
       const disabledBy = readTrimmedRecordString(record, 'disabled_by');
       const hiddenBy = readTrimmedRecordString(record, 'hidden_by');
       const platform = readTrimmedRecordString(record, 'platform');
+      const entityCategory = readTrimmedRecordString(record, 'entity_category');
       return {
         entityId,
         deviceId: deviceId || null,
@@ -1615,6 +977,7 @@ function parseRegistryEntityEntries(payload: unknown): HaRegistryEntityEntry[] {
         disabledBy: disabledBy || null,
         hiddenBy: hiddenBy || null,
         platform: platform || null,
+        entityCategory: entityCategory || null,
       };
     })
     .filter((entry): entry is HaRegistryEntityEntry => entry !== null);
@@ -1681,14 +1044,6 @@ function buildEntityAreaMap(
     }
   });
   return result;
-}
-
-function parseEntityAreaMap(payload: unknown, deviceAreaByDeviceId: Record<string, string>) {
-  return buildEntityAreaMap(parseRegistryEntityEntries(payload), deviceAreaByDeviceId);
-}
-
-function parseDeviceAreaMap(payload: unknown) {
-  return buildDeviceAreaMap(parseRegistryDeviceEntries(payload));
 }
 
 function parseHaAreaEntry(payload: unknown): HaArea | null {
@@ -1812,83 +1167,17 @@ function RoomsTopTab({
     >
       <span className="truncate">{tab.name}</span>
       {tab.source === 'custom' ? (
-        <span className="ml-2 inline-flex h-1.5 w-1.5 rounded-full bg-sky-300/85" />
+        <span className="ml-2 inline-flex h-1.5 w-1.5 rounded-full bg-[color:var(--ui-accent)]" />
       ) : null}
-    </button>
-  );
-}
-
-function RoomIconButton({
-  children,
-  onClick,
-  label,
-  className,
-}: {
-  children: React.ReactNode;
-  onClick?: () => void;
-  label: string;
-  className?: string;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      aria-label={label}
-      className={cn(
-        'flex h-12 w-12 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] transition hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
-        className ?? GLASS_CARD_CLASS,
-      )}
-    >
-      {children}
-    </button>
-  );
-}
-
-function MiniToggle({ isOn }: { isOn: boolean }) {
-  return (
-    <span
-      className={cn(
-        'flex h-5 w-10 rounded-full p-1 transition-all',
-        isOn ? 'justify-end bg-[#85adff]' : 'justify-start bg-white/20',
-      )}
-    >
-      <span className="h-3 w-3 rounded-full bg-white shadow-lg" />
-    </span>
-  );
-}
-
-function ClimateAction({
-  icon,
-  label,
-  active = false,
-}: {
-  icon: React.ReactNode;
-  label: string;
-  active?: boolean;
-}) {
-  return (
-    <button
-      type="button"
-      className={cn(
-        'flex min-w-0 flex-col items-center gap-1 text-[10px] transition-colors',
-        active ? 'text-[#85adff]' : 'text-white/42 hover:text-white',
-      )}
-    >
-      <span
-        className={cn(
-          'flex h-10 w-10 items-center justify-center rounded-xl',
-          active ? 'bg-white/10' : GLASS_CARD_CLASS,
-        )}
-      >
-        {icon}
-      </span>
-      <span className="truncate">{label}</span>
     </button>
   );
 }
 
 export function RoomsDashboard({
   onOpenEntity,
+  onToggleTile,
+  onClimateStep,
+  onLockTile,
   isEditMode = false,
   isLoading = false,
   haConnected,
@@ -1905,27 +1194,11 @@ export function RoomsDashboard({
   onPublishHiddenEntitiesByRoom = undefined,
 }: RoomsDashboardProps) {
   const rt = useRoomsTranslations();
-  const { formatDate, t } = useI18n();
-  const prefersReducedMotion = useReducedMotion();
+  const { formatNumber, t } = useI18n();
   const roomTitleScrollerRef = React.useRef<HTMLDivElement | null>(null);
-  const roomTitleDragRef = React.useRef<FloorCarouselDragState | null>(null);
+  const roomTitleDragRef = React.useRef<PointerDragState | null>(null);
   const roomTitleSuppressClickRef = React.useRef(false);
-  const floorCarouselRef = React.useRef<HTMLDivElement | null>(null);
-  const floorCarouselDragRef = React.useRef<FloorCarouselDragState | null>(null);
-  const floorCarouselSuppressClickRef = React.useRef(false);
-  const mobileClimateSwiperRef = React.useRef<HTMLDivElement | null>(null);
-  const climateSwiperDragRef = React.useRef<RoomSwiperDragState | null>(null);
-  const climateSwiperSuppressClickRef = React.useRef(false);
-  const mediaSwiperRef = React.useRef<HTMLDivElement | null>(null);
-  const mediaSwiperDragRef = React.useRef<RoomSwiperDragState | null>(null);
-  const mediaSwiperSuppressClickRef = React.useRef(false);
-  const sectionTargetLongPressRef = React.useRef<RoomSectionTargetLongPressState | null>(null);
-  const suppressNextSectionTargetClickRef = React.useRef<string | null>(null);
   const [customRooms, setCustomRooms] = React.useState<CustomRoomRecord[]>(readStoredCustomRooms);
-  // The header scrolls away with the page, as the compact redesign's pages
-  // do; it no longer pins itself and shrinks into a box over the content.
-  const isRoomsHeaderCompact = false;
-  const isRoomsHeaderScrolled = false;
   const [roomTitleScrollEdges, setRoomTitleScrollEdges] = React.useState({
     start: false,
     end: false,
@@ -1956,8 +1229,6 @@ export function RoomsDashboard({
   const [activeRoomId, setActiveRoomId] = React.useState<string>(readStoredActiveRoomId);
   const [activeCameraViewerEntityId, setActiveCameraViewerEntityId] = React.useState<string | null>(null);
   const [selectedFloorId, setSelectedFloorId] = React.useState<string>('all');
-  const [selectedClimateEntityId, setSelectedClimateEntityId] = React.useState('');
-  const [selectedMediaEntityId, setSelectedMediaEntityId] = React.useState('');
   const [isFloorLayerOpen, setIsFloorLayerOpen] = React.useState(false);
   const [isPropertyLayerOpen, setIsPropertyLayerOpen] = React.useState(false);
   const [propertyNameDrafts, setPropertyNameDrafts] = React.useState<Record<string, string>>({});
@@ -1968,6 +1239,7 @@ export function RoomsDashboard({
   const [newRoomName, setNewRoomName] = React.useState('');
   const [areaCreationDraft, setAreaCreationDraft] = React.useState<AreaCreationDraft>(EMPTY_AREA_CREATION_DRAFT);
   const [roomCreateError, setRoomCreateError] = React.useState<string | null>(null);
+  const [roomDeleteCandidate, setRoomDeleteCandidate] = React.useState<RoomDeleteCandidate | null>(null);
   const [areaActionById, setAreaActionById] = React.useState<Record<string, 'saving' | 'deleting'>>({});
   const [areaErrorById, setAreaErrorById] = React.useState<Record<string, string>>({});
   const [haFloors, setHaFloors] = React.useState<HaFloorEntry[]>([]);
@@ -1988,26 +1260,17 @@ export function RoomsDashboard({
   const [entityAreaByEntityId, setEntityAreaByEntityId] = React.useState<Record<string, string>>({});
   const [registryEntityEntries, setRegistryEntityEntries] = React.useState<HaRegistryEntityEntry[]>([]);
   const [registryDeviceEntries, setRegistryDeviceEntries] = React.useState<HaRegistryDeviceEntry[]>([]);
-  const [registryLoadAt, setRegistryLoadAt] = React.useState<number>(0);
   const [editingRoomSection, setEditingRoomSection] = React.useState<RoomSectionEditTarget | null>(null);
+  const [sectionEditorPane, setSectionEditorPane] = React.useState<SectionEditorPane>('list');
   const [isSectionTargetSelectionMode, setIsSectionTargetSelectionMode] = React.useState(false);
-  const [isSectionInteractionGuideOpen, setIsSectionInteractionGuideOpen] = React.useState(true);
   const [selectedSectionTargetIds, setSelectedSectionTargetIds] = React.useState<Record<string, boolean>>({});
   const [selectedSectionAddTargetIds, setSelectedSectionAddTargetIds] = React.useState<Record<string, boolean>>({});
-  const [sectionDeviceSheetMode, setSectionDeviceSheetMode] = React.useState<SectionDeviceSheetMode>(null);
   const [sectionDeviceSearch, setSectionDeviceSearch] = React.useState('');
   const [sectionMoveTargetAreaId, setSectionMoveTargetAreaId] = React.useState('');
   const [sectionActionBusy, setSectionActionBusy] = React.useState(false);
   const [sectionActionError, setSectionActionError] = React.useState<string | null>(null);
-  const [optimisticRoomToggleByEntityId, setOptimisticRoomToggleByEntityId] = React.useState<
-    Record<string, RoomOptimisticToggleState>
-  >({});
-  const [quickSliderDraftByEntityId, setQuickSliderDraftByEntityId] = React.useState<
-    Record<string, RoomQuickSliderDraftState>
-  >({});
-  // Optimistic toggle state for tiles whose service call cannot be issued.
-  const [optimisticToggleById, setOptimisticToggleById] = React.useState<Record<string, boolean>>({});
-  const [sceneByRoomId, setSceneByRoomId] = React.useState<Record<string, string>>({});
+  // Sections showing every tile rather than the first few.
+  const [expandedSectionIds, setExpandedSectionIds] = React.useState<Record<string, boolean>>({});
 
   React.useEffect(() => {
     if (canManageRooms) {
@@ -2017,71 +1280,15 @@ export function RoomsDashboard({
     setIsAddingFloor(false);
     setEditingFloorId(null);
     setFloorDeleteCandidate(null);
+    setRoomDeleteCandidate(null);
     setEditingRoom(null);
     setEditingRoomSection(null);
     setIsSectionTargetSelectionMode(false);
     setSelectedSectionTargetIds({});
     setSelectedSectionAddTargetIds({});
-    setSectionDeviceSheetMode(null);
+    setSectionEditorPane('list');
     setSectionActionError(null);
   }, [canManageRooms]);
-
-  React.useEffect(() => {
-    const entries = Object.entries(optimisticRoomToggleByEntityId);
-    if (entries.length === 0) {
-      return undefined;
-    }
-
-    const cleanup = () => {
-      const now = Date.now();
-      setOptimisticRoomToggleByEntityId((current) => {
-        let changed = false;
-        const next = { ...current };
-        Object.entries(current).forEach(([entityId, optimisticState]) => {
-          const liveEntity = haStates[entityId];
-          const liveIsOn = isEntityOn(entityId, liveEntity);
-          if (optimisticState.expiresAt <= now || liveIsOn === optimisticState.isOn) {
-            delete next[entityId];
-            changed = true;
-          }
-        });
-        return changed ? next : current;
-      });
-    };
-
-    cleanup();
-    const nextExpiry = Math.min(...entries.map(([, optimisticState]) => optimisticState.expiresAt));
-    const cleanupDelay = Math.max(250, nextExpiry - Date.now());
-    const cleanupTimer = window.setTimeout(cleanup, cleanupDelay);
-    return () => window.clearTimeout(cleanupTimer);
-  }, [haStates, optimisticRoomToggleByEntityId]);
-
-  React.useEffect(() => {
-    const entries = Object.entries(quickSliderDraftByEntityId);
-    if (entries.length === 0) {
-      return undefined;
-    }
-
-    const cleanup = () => {
-      const now = Date.now();
-      setQuickSliderDraftByEntityId((current) => {
-        let changed = false;
-        const next = { ...current };
-        Object.entries(current).forEach(([entityId, draftState]) => {
-          if (draftState.expiresAt <= now) {
-            delete next[entityId];
-            changed = true;
-          }
-        });
-        return changed ? next : current;
-      });
-    };
-
-    const nextExpiry = Math.min(...entries.map(([, draftState]) => draftState.expiresAt));
-    const cleanupDelay = Math.max(250, nextExpiry - Date.now());
-    const cleanupTimer = window.setTimeout(cleanup, cleanupDelay);
-    return () => window.clearTimeout(cleanupTimer);
-  }, [quickSliderDraftByEntityId]);
 
   const resetRoomForm = React.useCallback(() => {
     setEditingRoom(null);
@@ -2196,7 +1403,6 @@ export function RoomsDashboard({
   );
   const currentFloor = selectedFloorId === 'all' ? undefined : floorById.get(selectedFloorId);
   const currentFloorLabel = selectedFloorId === 'all' ? rt('allFloors') : currentFloor?.name ?? rt('allFloors');
-  const currentFloorTabLabel = formatFloorTabLabel(currentFloor, rt);
   const CurrentFloorIcon = getFloorIcon(currentFloor);
   const roomCountByFloorId = React.useMemo<Record<string, number>>(() => {
     return effectiveHaAreas.reduce<Record<string, number>>((acc, area) => {
@@ -2260,10 +1466,6 @@ export function RoomsDashboard({
       return area?.floor_id === selectedFloorId;
     });
   }, [allRoomTabs, effectiveHaAreas, hasMultipleProperties, propertyFloorIds, selectedFloorId]);
-  const persistedCustomRoomIds = React.useMemo(
-    () => new Set(customRooms.map((room) => room.id)),
-    [customRooms],
-  );
 
   const roomIds = React.useMemo(() => new Set(roomTabs.map((tab) => tab.id)), [roomTabs]);
   const activeRoomTab = React.useMemo(
@@ -2402,10 +1604,11 @@ export function RoomsDashboard({
     setEditingRoomSection(null);
     setSelectedSectionTargetIds({});
     setSelectedSectionAddTargetIds({});
-    setSectionDeviceSheetMode(null);
+    setSectionEditorPane('list');
     setSectionDeviceSearch('');
     setSectionMoveTargetAreaId('');
     setSectionActionError(null);
+    setExpandedSectionIds({});
   }, [activeRoomId]);
 
   React.useEffect(() => {
@@ -2428,7 +1631,6 @@ export function RoomsDashboard({
         setEntityAreaByEntityId(snapshot.entityAreaByEntityId);
         setRegistryEntityEntries(snapshot.registryEntities);
         setRegistryDeviceEntries(snapshot.registryDevices);
-        setRegistryLoadAt(Date.now());
       } catch {
         if (cancelled) {
           return;
@@ -2496,74 +1698,62 @@ export function RoomsDashboard({
     };
   }, [haConnected, onCallApi]);
 
-  const addCustomRoom = async () => {
-    if (!canManageRooms) {
+  const canUseHaAreaForm = Boolean(canManageRooms && haConnected && onCallApi);
+
+  // Rooms are Home Assistant areas. A room made while Home Assistant is out of
+  // reach would only live in this browser, so new rooms wait for the connection.
+  const addHaArea = async () => {
+    if (!canUseHaAreaForm || !onCallApi) {
       return;
     }
     const normalized = normalizeRoomName(newRoomName);
     if (!normalized) {
+      setRoomCreateError(rt('roomNameRequired'));
       return;
     }
 
     setRoomCreateError(null);
-
-    if (haConnected && onCallApi) {
-      setIsCreatingRoom(true);
-      try {
-        const aliases = uniqueStrings(parseDelimitedList(areaCreationDraft.aliases));
-        const areaCreatePayload: Record<string, unknown> = {
-          type: 'config/area_registry/create',
-          name: normalized,
-        };
-        if (areaCreationDraft.floorId.trim()) {
-          areaCreatePayload.floor_id = areaCreationDraft.floorId.trim();
-        }
-        if (areaCreationDraft.icon.trim()) {
-          areaCreatePayload.icon = areaCreationDraft.icon.trim();
-        }
-        if (aliases.length > 0) {
-          areaCreatePayload.aliases = aliases;
-        }
-        if (areaCreationDraft.picture.trim()) {
-          areaCreatePayload.picture = areaCreationDraft.picture.trim();
-        }
-        if (areaCreationDraft.temperatureEntityId.trim()) {
-          areaCreatePayload.temperature_entity_id = areaCreationDraft.temperatureEntityId.trim();
-        }
-        if (areaCreationDraft.humidityEntityId.trim()) {
-          areaCreatePayload.humidity_entity_id = areaCreationDraft.humidityEntityId.trim();
-        }
-        const createdArea = parseHaAreaEntry(
-          await onCallApi(areaCreatePayload),
-        );
-        if (!createdArea) {
-          setRoomCreateError(rt('areaCreateFailed'));
-          return;
-        }
-        setCreatedHaAreas((current) => {
-          const withoutDuplicate = current.filter((area) => area.area_id !== createdArea.area_id);
-          return [...withoutDuplicate, createdArea];
-        });
-        setActiveRoomId(createdArea.area_id);
-        resetRoomForm();
-        return;
-      } catch {
+    setIsCreatingRoom(true);
+    try {
+      const aliases = uniqueStrings(parseDelimitedList(areaCreationDraft.aliases));
+      const areaCreatePayload: Record<string, unknown> = {
+        type: 'config/area_registry/create',
+        name: normalized,
+      };
+      if (areaCreationDraft.floorId.trim()) {
+        areaCreatePayload.floor_id = areaCreationDraft.floorId.trim();
+      }
+      if (areaCreationDraft.icon.trim()) {
+        areaCreatePayload.icon = areaCreationDraft.icon.trim();
+      }
+      if (aliases.length > 0) {
+        areaCreatePayload.aliases = aliases;
+      }
+      if (areaCreationDraft.picture.trim()) {
+        areaCreatePayload.picture = areaCreationDraft.picture.trim();
+      }
+      if (areaCreationDraft.temperatureEntityId.trim()) {
+        areaCreatePayload.temperature_entity_id = areaCreationDraft.temperatureEntityId.trim();
+      }
+      if (areaCreationDraft.humidityEntityId.trim()) {
+        areaCreatePayload.humidity_entity_id = areaCreationDraft.humidityEntityId.trim();
+      }
+      const createdArea = parseHaAreaEntry(await onCallApi(areaCreatePayload));
+      if (!createdArea) {
         setRoomCreateError(rt('areaCreateFailed'));
         return;
-      } finally {
-        setIsCreatingRoom(false);
       }
+      setCreatedHaAreas((current) => {
+        const withoutDuplicate = current.filter((area) => area.area_id !== createdArea.area_id);
+        return [...withoutDuplicate, createdArea];
+      });
+      setActiveRoomId(createdArea.area_id);
+      resetRoomForm();
+    } catch {
+      setRoomCreateError(rt('areaCreateFailed'));
+    } finally {
+      setIsCreatingRoom(false);
     }
-
-    const id = `${ROOM_ID_CUSTOM_PREFIX}${buildRandomId()}`;
-    const nextRoom: CustomRoomRecord = {
-      id,
-      name: normalized,
-      createdAt: Date.now(),
-    };
-    setCustomRooms((current) => [...current, nextRoom]);
-    setActiveRoomId(id);
-    resetRoomForm();
   };
 
   const startEditRoom = (tab: RoomTab, haArea?: HaArea | null) => {
@@ -2672,17 +1862,12 @@ export function RoomsDashboard({
       await saveRoomEdit();
       return;
     }
-    await addCustomRoom();
+    await addHaArea();
   };
 
-  const removeCustomRoom = (roomId: string, roomName: string) => {
+  // A room made in this browser before rooms required Home Assistant.
+  const removeCustomRoom = (roomId: string) => {
     if (!canManageRooms) {
-      return;
-    }
-    const confirmed =
-      typeof window === 'undefined' ||
-      window.confirm(rt('roomDeleteConfirm', { name: roomName }));
-    if (!confirmed) {
       return;
     }
     setCustomRooms((current) => current.filter((room) => room.id !== roomId));
@@ -2693,16 +1878,11 @@ export function RoomsDashboard({
       const nextRoom = roomTabs.find((tab) => tab.id !== roomId);
       setActiveRoomId(nextRoom?.id ?? '');
     }
+    setRoomDeleteCandidate(null);
   };
 
-  const removeHaArea = async (areaId: string, areaName: string) => {
+  const removeHaArea = async (areaId: string) => {
     if (!canManageRooms || !onCallApi) {
-      return;
-    }
-    const confirmed =
-      typeof window === 'undefined' ||
-      window.confirm(rt('areaDeleteConfirm', { name: areaName }));
-    if (!confirmed) {
       return;
     }
 
@@ -2734,6 +1914,7 @@ export function RoomsDashboard({
         const nextRoom = roomTabs.find((tab) => tab.id !== areaId);
         setActiveRoomId(nextRoom?.id ?? '');
       }
+      setRoomDeleteCandidate(null);
     } catch {
       setAreaErrorById((current) => ({
         ...current,
@@ -2868,7 +2049,6 @@ export function RoomsDashboard({
         return [...withoutDuplicate, updatedFloor];
       });
       setEditingFloorId(null);
-      setSelectedFloorId(updatedFloor.floor_id);
     } catch {
       setFloorErrorById((current) => ({
         ...current,
@@ -2887,10 +2067,10 @@ export function RoomsDashboard({
     if (!canManageRooms || !onCallApi) {
       return;
     }
-    // The carousel shows one property, so "left" and "right" mean the previous
-    // and next floor of that property. Home Assistant stores one flat order,
-    // so the move is applied there as a swap of the two floors' positions,
-    // which leaves the other property's floors exactly where they were.
+    // The list shows one property, so "up" and "down" mean the previous and
+    // next floor of that property. Home Assistant stores one flat order, so
+    // the move is applied there as a swap of the two floors' positions, which
+    // leaves the other property's floors exactly where they were.
     const propertyIndex = propertyFloors.findIndex((floor) => floor.floor_id === floorId);
     const neighbourFloor = propertyIndex < 0 ? undefined : propertyFloors[propertyIndex + direction];
     if (!neighbourFloor) {
@@ -3106,13 +2286,14 @@ export function RoomsDashboard({
   );
 
   /**
-   * The badge for a light an automation is deliberately holding off, or null.
+   * What a light an automation is deliberately holding off adds to its tile's
+   * status, or null.
    *
-   * Without it the card shows an ordinary "off" and tapping it appears to do
-   * nothing, because the automation turns the light straight back off. The
+   * Without it the tile shows an ordinary "off" and switching it on appears to
+   * do nothing, because the automation turns the light straight back off. The
    * remaining time is shown only when a timer entity actually reported one.
    */
-  const resolveLightLockoutBadge = React.useCallback(
+  const resolveLightLockoutLabel = React.useCallback(
     (entityId: string) => {
       const entry = lockoutByLightEntityId[entityId];
       if (!entry || !entry.isHeld) {
@@ -3121,13 +2302,9 @@ export function RoomsDashboard({
       const remainingMs = entry.binding.timerEntityId
         ? resolveLockoutRemainingMs(haStates[entry.binding.timerEntityId], lockoutClockMs)
         : null;
-      return {
-        label:
-          remainingMs === null
-            ? rt('lockoutHeld')
-            : rt('lockoutRemaining', { time: formatLockoutRemaining(remainingMs) }),
-        hint: rt('lockoutHeldHint'),
-      };
+      return remainingMs === null
+        ? rt('lockoutHeld')
+        : rt('lockoutRemaining', { time: formatLockoutRemaining(remainingMs) });
     },
     [haStates, lockoutByLightEntityId, lockoutClockMs, rt],
   );
@@ -3139,112 +2316,25 @@ export function RoomsDashboard({
     () => new Map(registryDeviceEntries.map((entry) => [entry.id, entry])),
     [registryDeviceEntries],
   );
+  const roomRegistryByEntityId = React.useMemo(
+    () =>
+      new Map<string, RoomRegistryEntity>(
+        registryEntityEntries.map((entry) => [
+          entry.entityId,
+          {
+            entityId: entry.entityId,
+            deviceId: entry.deviceId,
+            entityCategory: entry.entityCategory,
+            hiddenBy: entry.hiddenBy,
+          },
+        ]),
+      ),
+    [registryEntityEntries],
+  );
   const canOpenActiveHaRoomSection = Boolean(
     canManageRooms && activeRoomTab?.source === 'ha' && haConnected && onCallApi,
   );
   const canEditActiveHaRoom = Boolean(canOpenActiveHaRoomSection && canManageRooms);
-  const weatherEntityId = React.useMemo(() => {
-    if (visibleActiveBuckets.weathers.length > 0) {
-      return visibleActiveBuckets.weathers[0];
-    }
-    return null;
-  }, [visibleActiveBuckets.weathers]);
-
-  const climateEntityIds = React.useMemo(
-    () => visibleActiveBuckets.climates,
-    [visibleActiveBuckets.climates],
-  );
-
-  React.useEffect(() => {
-    if (climateEntityIds.length === 0) {
-      setSelectedClimateEntityId('');
-      return;
-    }
-    setSelectedClimateEntityId((current) => (current && climateEntityIds.includes(current) ? current : climateEntityIds[0]));
-  }, [climateEntityIds]);
-
-  const climateEntityId = selectedClimateEntityId || climateEntityIds[0] || null;
-  const climateEntity = climateEntityId ? haStates[climateEntityId] : undefined;
-  const climateCurrentTemp =
-    toNumber(climateEntity?.currentValue) ??
-    toNumber(climateEntity?.rawAttributes?.current_temperature) ??
-    24;
-  const climateTargetTemp =
-    toNumber(climateEntity?.targetValue) ??
-    toNumber(climateEntity?.rawAttributes?.temperature) ??
-    22;
-  const climateMode =
-    `${climateEntity?.hvacMode ?? climateEntity?.rawAttributes?.hvac_mode ?? 'auto'}`
-      .trim()
-      .toUpperCase();
-
-  const doorTiles = React.useMemo<RoomDoorTile[]>(() => {
-    const lockIds = visibleActiveBuckets.locks.slice(0, 2);
-    if (lockIds.length === 0) {
-      return [];
-    }
-    return lockIds.map((entityId) => {
-      const state = haStates[entityId];
-      const normalized = `${state?.state ?? ''}`.trim().toLowerCase();
-      const isClosed = normalized === 'locked' || normalized === 'closed';
-      return {
-        id: entityId,
-        title: getEntityFriendlyName(entityId, state),
-        subtitle: isClosed ? 'Chiusa' : 'Aperta',
-        entityId,
-        isClosed,
-        icon: isClosed ? <Lock size={16} /> : <Unlock size={16} />,
-        isLive: true,
-      };
-    });
-  }, [haStates, visibleActiveBuckets.locks]);
-
-  const quickTiles = React.useMemo<RoomQuickTile[]>(() => {
-    const liveCandidates = [
-      ...visibleActiveBuckets.lights,
-      ...visibleActiveBuckets.switches,
-      ...visibleActiveBuckets.fans,
-      ...visibleActiveBuckets.medias,
-    ]
-      .slice(0, 4)
-      .map((entityId) => {
-        const domain = entityId.split('.')[0];
-        const state = haStates[entityId];
-        const icon =
-          domain === 'media_player' ? (
-            <Speaker size={18} />
-          ) : domain === 'fan' ? (
-            <Fan size={18} />
-          ) : domain === 'switch' || domain === 'input_boolean' ? (
-            <Tv size={18} />
-          ) : (
-            <Lightbulb size={18} />
-          );
-        const supportsToggle = ['light', 'switch', 'input_boolean', 'fan', 'media_player'].includes(domain);
-        return {
-          id: entityId,
-          title: getEntityFriendlyName(entityId, state),
-          domain,
-          entityId,
-          isOn: isEntityOn(entityId, state),
-          icon,
-          isLive: true,
-          isToggleSupported: supportsToggle,
-        } satisfies RoomQuickTile;
-      });
-
-    if (liveCandidates.length > 0) {
-      return liveCandidates;
-    }
-    return [];
-  }, [
-    haStates,
-    visibleActiveBuckets.fans,
-    visibleActiveBuckets.lights,
-    visibleActiveBuckets.medias,
-    visibleActiveBuckets.switches,
-    rt,
-  ]);
 
   const mediaEntityIds = React.useMemo(
     () => {
@@ -3260,98 +2350,23 @@ export function RoomsDashboard({
     },
     [haStates, visibleActiveBuckets.medias],
   );
-  const primaryPlayingMediaEntityId = React.useMemo(
-    () => mediaEntityIds.find((entityId) => isMediaEntityPlaying(haStates[entityId])) ?? '',
-    [haStates, mediaEntityIds],
-  );
-
-  React.useEffect(() => {
-    if (mediaEntityIds.length === 0) {
-      setSelectedMediaEntityId('');
-      return;
-    }
-    setSelectedMediaEntityId((current) => {
-      if (primaryPlayingMediaEntityId && !isMediaEntityPlaying(haStates[current])) {
-        return primaryPlayingMediaEntityId;
-      }
-      return current && mediaEntityIds.includes(current) ? current : mediaEntityIds[0];
-    });
-  }, [haStates, mediaEntityIds, primaryPlayingMediaEntityId]);
-
-  const mediaEntityId = selectedMediaEntityId || mediaEntityIds[0] || null;
-  const mediaEntity = mediaEntityId ? haStates[mediaEntityId] : undefined;
-  const mediaTitle = mediaEntity?.mediaTitle ?? mediaEntity?.nowPlaying ?? rt('mediaPlayer');
-  const mediaArtist = mediaEntity?.mediaArtist ?? rt('paused');
-  const mediaDuration = toNumber(mediaEntity?.mediaDuration) ?? 1;
-  const mediaPosition = toNumber(mediaEntity?.mediaPosition) ?? 0;
-  const mediaProgress = Math.min(1, Math.max(0, mediaDuration > 0 ? mediaPosition / mediaDuration : 0.4));
-  const mediaIsPlaying = mediaEntity ? isEntityOn(mediaEntityId ?? '', mediaEntity) : false;
   const isAnyMediaActive = React.useMemo(
     () => mediaEntityIds.some((entityId) => isMediaEntityPlaying(haStates[entityId])),
     [haStates, mediaEntityIds],
   );
 
-  const energyReferenceValue = React.useMemo(() => {
-    const sensorEntityId = visibleActiveBuckets.sensors.find((entityId) =>
-      /energy|power|consum|watt|kw|kwh/i.test(entityId),
-    );
-    if (!sensorEntityId) {
-      return undefined;
-    }
-    const entity = haStates[sensorEntityId];
-    return toNumber(entity?.numericValue) ?? toNumber(entity?.state);
-  }, [haStates, visibleActiveBuckets.sensors]);
-  const hasEnergyCard = energyReferenceValue !== undefined;
-  const energyBars = React.useMemo(() => buildEnergyBars(energyReferenceValue), [energyReferenceValue]);
-  const maxEnergyValue = React.useMemo(
-    () => Math.max(...energyBars.map((entry) => entry.value), 1),
-    [energyBars],
+  const formatTemperature = React.useCallback(
+    (value: number) => `${formatNumber(value, { maximumFractionDigits: 1 })}°`,
+    [formatNumber],
   );
-  const highlightedEnergyIndex = Math.min(2, energyBars.length - 1);
-
-  const callEntityToggle = async (tile: RoomQuickTile) => {
-    if (!tile.isToggleSupported) {
-      return;
-    }
-    if (!tile.isLive || !tile.entityId || !onCallService) {
-      setOptimisticToggleById((current) => ({
-        ...current,
-        [tile.id]: !tile.isOn,
-      }));
-      return;
-    }
-
-    const domain = tile.domain;
-    const entityId = tile.entityId;
-
-    if (domain === 'media_player') {
-      await onCallService('media_player', 'media_play_pause', { entity_id: entityId });
-      return;
-    }
-
-    const nextService = tile.isOn ? 'turn_off' : 'turn_on';
-    await onCallService(domain, nextService, { entity_id: entityId });
-  };
-
-  const handleMediaAction = async (service: 'media_previous_track' | 'media_play_pause' | 'media_next_track') => {
-    if (!mediaEntityId || !onCallService) {
-      return;
-    }
-    await onCallService('media_player', service, { entity_id: mediaEntityId });
-  };
-
-  const registryUpdatedLabel =
-    registryLoadAt > 0
-      ? rt('registryUpdated', { time: formatDate(registryLoadAt, { hour: '2-digit', minute: '2-digit' }) })
-      : rt('registryWaiting');
 
   const roomAmbientSubtitle = React.useMemo(() => {
     const temperatureEntityId = activeRoomArea?.temperature_entity_id ?? null;
     const humidityEntityId = activeRoomArea?.humidity_entity_id ?? null;
     const temperatureValue = temperatureEntityId ? getEntityNumericValue(haStates[temperatureEntityId]) : undefined;
     const humidityValue = humidityEntityId ? getEntityNumericValue(haStates[humidityEntityId]) : undefined;
-    const temperatureLabel = typeof temperatureValue === 'number' ? formatAmbientTemperature(temperatureValue) : null;
-    const humidityLabel = typeof humidityValue === 'number' ? formatAmbientHumidity(humidityValue) : null;
+    const temperatureLabel = typeof temperatureValue === 'number' ? formatTemperature(temperatureValue) : null;
+    const humidityLabel = typeof humidityValue === 'number' ? `${formatNumber(humidityValue, { maximumFractionDigits: 0 })}%` : null;
 
     if (temperatureLabel && humidityLabel) {
       return rt('ambientBoth', { temperature: temperatureLabel, humidity: humidityLabel });
@@ -3363,638 +2378,51 @@ export function RoomsDashboard({
       return rt('ambientHumidity', { humidity: humidityLabel });
     }
     return rt('noSensor');
-  }, [activeRoomArea, haStates, rt]);
-  const resolveOptimisticEntityIsOn = React.useCallback(
-    (entityId: string, entity?: MockEntityState) => {
-      const optimisticState = optimisticRoomToggleByEntityId[entityId];
-      if (optimisticState && optimisticState.expiresAt > Date.now()) {
-        return optimisticState.isOn;
-      }
-      return isEntityOn(entityId, entity);
-    },
-    [optimisticRoomToggleByEntityId],
-  );
-  const resolveOptimisticRoomToggleState = React.useCallback(
-    (entityId: string) => {
-      const optimisticState = optimisticRoomToggleByEntityId[entityId];
-      return optimisticState && optimisticState.expiresAt > Date.now() ? optimisticState : undefined;
-    },
-    [optimisticRoomToggleByEntityId],
-  );
-  const resolveRoomWidgetLiveEntity = React.useCallback(
-    (widget: Widget): MockEntityState | undefined => {
-      const liveEntity = haStates[widget.entityId];
-      const optimisticState = resolveOptimisticRoomToggleState(widget.entityId);
-      if (!optimisticState || (widget.kind !== 'light' && widget.kind !== 'switch')) {
-        return liveEntity;
-      }
+  }, [activeRoomArea, formatNumber, formatTemperature, haStates, rt]);
 
-      const nextState = optimisticState.isOn ? 'on' : 'off';
-      const rawAttributes = { ...(liveEntity?.rawAttributes ?? {}) };
-      if (widget.kind === 'light') {
-        rawAttributes[LIGHT_TOGGLE_PENDING_ATTRIBUTE_KEY] = optimisticState.isOn;
-        if (optimisticState.isOn) {
-          const brightnessPct = optimisticState.brightnessPct ?? resolveLightBrightnessPercent(liveEntity);
-          if (brightnessPct !== undefined) {
-            rawAttributes.brightness = Math.round((Math.max(1, Math.min(100, brightnessPct)) / 100) * 255);
-          }
-        }
-      } else {
-        rawAttributes[SWITCH_TOGGLE_PENDING_ATTRIBUTE_KEY] = optimisticState.isOn;
-      }
-
-      return {
-        ...(liveEntity ?? { state: nextState }),
-        state: nextState,
-        stateLabel: nextState,
-        toggleOn: optimisticState.isOn,
-        brightness:
-          widget.kind === 'light'
-            ? optimisticState.brightnessPct ?? resolveLightBrightnessPercent(liveEntity)
-            : liveEntity?.brightness,
-        rawAttributes,
-      };
-    },
-    [haStates, resolveOptimisticRoomToggleState],
-  );
-  const lightRows = React.useMemo<RoomLightRow[]>(() => {
-    const liveIds = [...visibleActiveBuckets.lights, ...visibleActiveBuckets.switches].slice(0, 4);
-    if (liveIds.length > 0) {
-      return liveIds.map((entityId) => {
-        const state = haStates[entityId];
-        const isOn = resolveOptimisticEntityIsOn(entityId, state);
-        const brightnessPct = resolveLightBrightnessPercent(state);
-        return {
-          id: entityId,
-          title: getEntityFriendlyName(entityId, state),
-          domain: entityId.split('.')[0],
-          entityId,
-          isLive: true,
-          isOn,
-          brightnessPct,
-        };
-      });
-    }
-    return [];
-  }, [haStates, resolveOptimisticEntityIsOn, visibleActiveBuckets.lights, visibleActiveBuckets.switches]);
-  const activeLightCount = React.useMemo(
-    () =>
-      visibleActiveBuckets.lights.length > 0
-        ? visibleActiveBuckets.lights.reduce(
-            (total, entityId) => total + (resolveOptimisticEntityIsOn(entityId, haStates[entityId]) ? 1 : 0),
-            0,
-          )
-        : quickTiles.filter((tile) => tile.domain === 'light' && tile.isOn).length,
-    [haStates, quickTiles, resolveOptimisticEntityIsOn, visibleActiveBuckets.lights],
-  );
-  const primaryLightPct = React.useMemo(() => {
-    const firstLight = lightRows[0];
-    if (firstLight?.brightnessPct !== undefined) {
-      return firstLight.brightnessPct;
-    }
-    return undefined;
-  }, [lightRows]);
-  const sceneEntityIds = React.useMemo(
-    () => visibleActiveBuckets.others.filter((entityId) => entityId.startsWith('scene.')).slice(0, 4),
-    [visibleActiveBuckets.others],
-  );
-  const sceneOptions = React.useMemo(() => {
-    if (sceneEntityIds.length > 0) {
-      return sceneEntityIds.map((entityId) => {
-        const state = haStates[entityId];
-        return {
-          id: entityId,
-          label: getEntityFriendlyName(entityId, state),
-          entityId,
-          isLive: true,
-        };
-      });
-    }
-    return [];
-  }, [haStates, sceneEntityIds]);
-  const activeRoomKey = activeRoomTab?.id ?? 'default-room';
-  const activeSceneName =
-    sceneByRoomId[activeRoomKey] && sceneOptions.some((scene) => scene.label === sceneByRoomId[activeRoomKey])
-      ? sceneByRoomId[activeRoomKey]
-      : sceneOptions[0]?.label ?? '';
-  const hasClimateCard = Boolean(climateEntityId);
-  const hasLightsCard = lightRows.length > 0;
-  const hasSecurityCard = doorTiles.length > 0;
-  const hasMediaCard = Boolean(mediaEntityId);
-  const hasScenesCard = sceneOptions.length > 0;
-  const roomHasCards =
-    hasClimateCard ||
-    hasLightsCard ||
-    hasSecurityCard ||
-    hasMediaCard ||
-    hasEnergyCard ||
-    hasScenesCard;
-
-  const accessoryCards = React.useMemo<RoomAccessoryCard[]>(() => {
-    const entityIds = uniqueStrings([
-      ...visibleActiveBuckets.covers,
-      ...visibleActiveBuckets.weathers,
-      ...visibleActiveBuckets.others.filter((entityId) => !entityId.startsWith('automation.') && !entityId.startsWith('script.')),
-    ]);
-
-    return entityIds.map((entityId) => {
-      const domain = entityId.split('.')[0];
-      const state = haStates[entityId];
-      const isOn = isEntityOn(entityId, state);
-      const icon =
-        domain === 'cover' ? (
-          <ChevronRight size={18} />
-        ) : domain === 'scene' ? (
-          <Play size={18} />
-        ) : domain === 'weather' ? (
-          <Leaf size={18} />
-        ) : domain === 'camera' ? (
-          <Video size={18} />
-        ) : (
-          <Layers size={18} />
-        );
-
-      return {
-        id: entityId,
-        title: getEntityFriendlyName(entityId, state),
-        status: formatEntityStateLabel(entityId, state, rt) || rt('ready'),
-        entityId,
-        domain,
-        icon,
-        isOn,
-      };
-    });
-  }, [haStates, rt, visibleActiveBuckets.covers, visibleActiveBuckets.others, visibleActiveBuckets.weathers]);
-  const ambientSummaryParts = React.useMemo(() => {
-    const parts: string[] = [];
-    if (hasLightsCard) {
-      parts.push(primaryLightPct !== undefined ? rt('lightPercentage', { value: primaryLightPct }) : rt('lightOn'));
-    }
-    if (hasClimateCard) {
-      parts.push(rt('climateSummary', { value: Math.round(climateCurrentTemp) }));
-    }
-    if (activeSceneName) {
-      parts.push(rt('sceneSummary', { name: activeSceneName }));
-    }
-    return parts;
-  }, [activeSceneName, climateCurrentTemp, hasClimateCard, hasLightsCard, primaryLightPct, rt]);
-  const setRoomScene = async (sceneLabel: string, entityId?: string) => {
-    if (entityId && onCallService) {
-      await onCallService('scene', 'turn_on', { entity_id: entityId });
-    }
-    setSceneByRoomId((current) => ({ ...current, [activeRoomKey]: sceneLabel }));
-  };
-  const toggleRoomLight = async (light: RoomLightRow) => {
-    if (light.isLive && light.entityId && onCallService) {
-      const nextService = light.isOn ? 'turn_off' : 'turn_on';
-      await onCallService(light.domain, nextService, { entity_id: light.entityId });
-      return;
-    }
-    setOptimisticToggleById((current) => ({
-      ...current,
-      [light.id]: !light.isOn,
-    }));
-  };
-
-  const callHaApiForDashboard = React.useCallback(
-    async <TResponse = unknown,>(
-      message: Record<string, unknown>,
-      options?: { reportError?: boolean },
-    ): Promise<TResponse | null> => {
-      if (!onCallApi) {
-        return null;
-      }
-      return (await onCallApi(message, options)) as TResponse | null;
-    },
-    [onCallApi],
-  );
-
-  const { state: roomDashboardState } = useDashboardState({
-    haStates,
-    haStatus: haConnected ? 'connected' : 'disconnected',
-    weatherEntityId: weatherEntityId ?? undefined,
-    weatherForecastType: 'hourly',
-    haCallApi: callHaApiForDashboard,
-  });
   const roomsGridBreakpoint = useGridEngineBreakpoint();
   const isSecurityAlert = React.useMemo(
     () =>
-      doorTiles.some((tile) => !tile.isClosed) ||
+      visibleActiveBuckets.locks.some((entityId) => isEntityOn(entityId, haStates[entityId])) ||
       visibleActiveBuckets.covers.some((entityId) => isEntityOn(entityId, haStates[entityId])) ||
       visibleActiveBuckets.sensors.some((entityId) => isSecurityAlertEntity(entityId, haStates[entityId])),
-    [doorTiles, haStates, visibleActiveBuckets.covers, visibleActiveBuckets.sensors],
+    [haStates, visibleActiveBuckets.covers, visibleActiveBuckets.locks, visibleActiveBuckets.sensors],
   );
   const isMobileRoomsGrid =
     roomsGridBreakpoint === 'xs' || roomsGridBreakpoint === 'sm' || roomsGridBreakpoint === 'md';
-  const useMediaBottomBar = roomsGridBreakpoint === 'xs' || roomsGridBreakpoint === 'sm';
-  const showMediaBottomBar = useMediaBottomBar && mediaEntityIds.length > 0 && isAnyMediaActive;
-  const isCompactClimateControls = roomsGridBreakpoint === 'xs' || roomsGridBreakpoint === 'sm';
 
-  const buildClimateControlModel = React.useCallback((entityId: string | null) => {
-    if (!entityId) {
-      return null;
-    }
-    const resolvedEntityId = entityId;
-    const entity = haStates[resolvedEntityId];
-    const rawAttributes = entity?.rawAttributes ?? {};
-    const currentTemp =
-      toNumber(entity?.currentValue) ??
-      toNumber(rawAttributes.current_temperature) ??
-      24;
-    const targetTemp =
-      toNumber(entity?.targetValue) ??
-      toNumber(rawAttributes.temperature) ??
-      22;
-    const mode = `${entity?.hvacMode ?? rawAttributes.hvac_mode ?? entity?.state ?? 'auto'}`
-      .trim()
-      .toLowerCase();
-    const hvacModesFromEntity = toStringArray(entity?.hvacModes);
-    const hvacModesFromAttributes = toStringArray(rawAttributes.hvac_modes);
-    const fanModesFromEntity = toStringArray(entity?.fanModes);
-    const fanModesFromAttributes = toStringArray(rawAttributes.fan_modes);
-    const presetModeFromEntity =
-      typeof (entity as { presetMode?: unknown } | undefined)?.presetMode === 'string'
-        ? (entity as { presetMode?: string }).presetMode
-        : undefined;
-    const presetModesFromEntity = toStringArray((entity as { presetModes?: unknown } | undefined)?.presetModes);
-    const presetModesFromAttributes = toStringArray(rawAttributes.preset_modes);
-    const temperatureUnit =
-      typeof rawAttributes.temperature_unit === 'string'
-        ? rawAttributes.temperature_unit
-        : entity?.unit;
-
-    return {
-      name: resolvedEntityId ? getEntityFriendlyName(resolvedEntityId, entity) : rt('roomClimate'),
-      mode,
-      isOn: !['off', 'unavailable', 'unknown'].includes(mode),
-      status:
-        typeof entity?.stateLabel === 'string'
-          ? entity.stateLabel
-          : mode === 'off'
-            ? rt('stateOffMasculine')
-            : rt('climateActive'),
-      currentTemp,
-      targetTemp,
-      minTemp: toNumber(entity?.minTemp) ?? toNumber(rawAttributes.min_temp) ?? 16,
-      maxTemp: toNumber(entity?.maxTemp) ?? toNumber(rawAttributes.max_temp) ?? 30,
-      targetTempLow: toNumber(entity?.targetTempLow) ?? toNumber(rawAttributes.target_temp_low),
-      targetTempHigh: toNumber(entity?.targetTempHigh) ?? toNumber(rawAttributes.target_temp_high),
-      targetTempStep: toNumber(entity?.targetTempStep) ?? toNumber(rawAttributes.target_temp_step) ?? 0.5,
-      hvacModes:
-        hvacModesFromEntity.length > 0
-          ? hvacModesFromEntity
-          : hvacModesFromAttributes.length > 0
-            ? hvacModesFromAttributes
-            : undefined,
-      hvacAction:
-        typeof entity?.hvacAction === 'string'
-          ? entity.hvacAction
-          : typeof rawAttributes.hvac_action === 'string'
-            ? rawAttributes.hvac_action
-            : undefined,
-      fanMode:
-        typeof entity?.fanMode === 'string'
-          ? entity.fanMode
-          : typeof rawAttributes.fan_mode === 'string'
-            ? rawAttributes.fan_mode
-            : undefined,
-      fanModes:
-        fanModesFromEntity.length > 0
-          ? fanModesFromEntity
-          : fanModesFromAttributes.length > 0
-            ? fanModesFromAttributes
-            : undefined,
-      presetMode:
-        presetModeFromEntity ?? (typeof rawAttributes.preset_mode === 'string' ? rawAttributes.preset_mode : undefined),
-      presetModes:
-        presetModesFromEntity.length > 0
-          ? presetModesFromEntity
-          : presetModesFromAttributes.length > 0
-            ? presetModesFromAttributes
-            : undefined,
-      temperatureUnit,
-      rawAttributes,
-    };
-  }, [haStates, rt]);
-  const climateControlModel = React.useMemo(
-    () => buildClimateControlModel(climateEntityId),
-    [buildClimateControlModel, climateEntityId],
-  );
-  const climatePanelModels = React.useMemo(
-    () =>
-      climateEntityIds
-        .map((entityId) => {
-          const model = buildClimateControlModel(entityId);
-          return model ? { entityId, model } : null;
-        })
-        .filter((entry): entry is { entityId: string; model: NonNullable<ReturnType<typeof buildClimateControlModel>> } => Boolean(entry)),
-    [buildClimateControlModel, climateEntityIds],
-  );
-  const mobileClimateWidgets = React.useMemo<Widget[]>(() => {
-    if (!climateControlModel) {
-      return [];
-    }
-    const entityIds = climateEntityIds.length > 0 ? climateEntityIds : [climateEntityId ?? 'climate.air_conditioner'];
-    return entityIds.map((entityId) => {
-      const entity = haStates[entityId];
-      const widget = buildRoomWidget(entityId, 'climate', entity, {
-        i: `rooms-mobile-climate-${entityId}`,
-        x: 0,
-        y: 0,
-        w: 2,
-        h: 3,
-      });
-      const isSelectedClimate = entityId === climateEntityId;
-      return {
-        ...widget,
-        title: isSelectedClimate ? climateControlModel.name : getEntityFriendlyName(entityId, entity),
-        status: isSelectedClimate ? (climateControlModel.status ?? widget.status) : widget.status,
-        isOn: isSelectedClimate ? climateControlModel.isOn : widget.isOn,
-        value: isSelectedClimate ? climateControlModel.targetTemp : widget.value,
-        unit: isSelectedClimate ? (climateControlModel.temperatureUnit ?? widget.unit) : widget.unit,
-      };
+  // What the header says about the room at a glance. Facts, not controls: the
+  // tiles below are what switches things.
+  const roomStatusChips = React.useMemo(() => {
+    const chips: Array<{ id: string; icon: LucideIcon; value: string; label: string }> = [];
+    const activeClimateId = visibleActiveBuckets.climates.find((entityId) => {
+      const state = `${haStates[entityId]?.state ?? ''}`.trim().toLowerCase();
+      return state !== '' && state !== 'off';
     });
-  }, [climateControlModel, climateEntityId, climateEntityIds, haStates]);
-  const climateSwiperEntityIds = React.useMemo(
-    () =>
-      isCompactClimateControls
-        ? mobileClimateWidgets.map((widget) => widget.entityId)
-        : climatePanelModels.map((entry) => entry.entityId),
-    [climatePanelModels, isCompactClimateControls, mobileClimateWidgets],
-  );
-  const selectedMobileClimateIndex = Math.max(
-    0,
-    climateSwiperEntityIds.findIndex((entityId) => entityId === climateEntityId),
-  );
-  const scrollToMobileClimateSlide = React.useCallback(
-    (index: number) => {
-      const scroller = mobileClimateSwiperRef.current;
-      if (!scroller) {
-        return;
-      }
-      scrollRoomSwiperToSlide(scroller, index, Boolean(prefersReducedMotion));
-    },
-    [prefersReducedMotion],
-  );
-  const handleMobileClimateScroll = React.useCallback(() => {
-    const scroller = mobileClimateSwiperRef.current;
-    if (!scroller || scroller.clientWidth <= 0 || climateSwiperEntityIds.length <= 1) {
-      return;
-    }
-    const index = Math.max(
-      0,
-      Math.min(climateSwiperEntityIds.length - 1, Math.round(scroller.scrollLeft / scroller.clientWidth)),
-    );
-    const nextEntityId = climateSwiperEntityIds[index];
-    if (nextEntityId && nextEntityId !== climateEntityId) {
-      setSelectedClimateEntityId(nextEntityId);
-    }
-  }, [climateEntityId, climateSwiperEntityIds]);
-
-  React.useEffect(() => {
-    if (climateSwiperEntityIds.length <= 1) {
-      return;
-    }
-    scrollToMobileClimateSlide(selectedMobileClimateIndex);
-  }, [climateSwiperEntityIds.length, scrollToMobileClimateSlide, selectedMobileClimateIndex]);
-  const roomStatusChips = React.useMemo<RoomStatusChip[]>(() => {
-    const chips: RoomStatusChip[] = [];
-
-    if (climateControlModel?.isOn) {
+    if (activeClimateId) {
+      const entity = haStates[activeClimateId];
+      const current = toNumber(entity?.currentValue) ?? toNumber(entity?.rawAttributes?.current_temperature);
       chips.push({
         id: 'climate',
+        icon: Thermometer,
+        value: current !== undefined ? formatTemperature(current) : rt('stateOnMasculine'),
         label: rt('climate'),
-        status: formatAmbientTemperature(climateControlModel.currentTemp),
-        icon: <Thermometer size={14} className="text-[#FF9F0A]" />,
-        className: '',
       });
     }
-
     if (isAnyMediaActive) {
-      chips.push({
-        id: 'media',
-        label: rt('domainMedia'),
-        status: rt('statePlaying'),
-        icon: <Music2 size={14} className="text-[#0A84FF]" />,
-        className: '',
-      });
+      chips.push({ id: 'media', icon: Music2, value: rt('statePlaying'), label: rt('domainMedia') });
     }
-
+    const activeLightCount = visibleActiveBuckets.lights.filter((entityId) => isEntityOn(entityId, haStates[entityId])).length;
     if (activeLightCount > 0) {
       chips.push({
         id: 'lights',
+        icon: Lightbulb,
+        value: activeLightCount === 1 ? rt('lightsOnOne') : rt('lightsOnMany', { count: activeLightCount }),
         label: rt('lights'),
-        status: activeLightCount === 1 ? rt('lightsOnOne') : rt('lightsOnMany', { count: activeLightCount }),
-        icon: <Lightbulb size={14} className="text-[#FFD60A]" />,
-        className: '',
       });
     }
-
     return chips;
-  }, [activeLightCount, climateControlModel?.currentTemp, climateControlModel?.isOn, isAnyMediaActive, rt]);
-
-  const buildWidgetsForEntities = React.useCallback(
-    (entityIds: string[], layout: Widget['layout']): Widget[] =>
-      entityIds.flatMap((entityId) => {
-        const kind = resolveWidgetKindFromEntityId(entityId);
-        if (!kind) {
-          return [];
-        }
-        return [buildRoomWidget(entityId, kind, haStates[entityId], { ...layout, i: entityId })];
-      }),
-    [haStates],
-  );
-
-  const applyOptimisticRoomWidgetState = React.useCallback(
-    (widget: Widget) => {
-      if (widget.kind !== 'light' && widget.kind !== 'switch') {
-        return widget;
-      }
-      const optimisticState = resolveOptimisticRoomToggleState(widget.entityId);
-      if (!optimisticState) {
-        return widget;
-      }
-      const nextIsOn = optimisticState.isOn;
-      const nextValue =
-        widget.kind === 'light'
-          ? nextIsOn
-            ? optimisticState.brightnessPct ?? resolveLightBrightnessPercent(haStates[widget.entityId])
-            : widget.value
-          : widget.value;
-      return {
-        ...widget,
-        isOn: nextIsOn,
-        status: nextIsOn ? (widget.kind === 'light' ? 'Accesa' : 'Acceso') : 'Spento',
-        value: nextValue,
-      };
-    },
-    [haStates, resolveOptimisticRoomToggleState],
-  );
-
-  const roomWidgetClusters = React.useMemo<RoomWidgetCluster[]>(() => {
-    const clusters: RoomWidgetCluster[] = [];
-    const lightWidgets =
-      visibleActiveBuckets.lights.length > 0
-        ? buildWidgetsForEntities(visibleActiveBuckets.lights, { i: 'lights', x: 0, y: 0, w: 2, h: 2 })
-        : [];
-    const switchWidgets =
-      visibleActiveBuckets.switches.length > 0
-        ? visibleActiveBuckets.switches.map((entityId) =>
-            buildRoomWidget(entityId, 'switch', haStates[entityId], {
-              i: entityId,
-              x: 0,
-              y: 0,
-              w: 2,
-              h: 1,
-            }),
-          )
-        : [];
-    const resolvedLightWidgets = lightWidgets.map(applyOptimisticRoomWidgetState);
-    const resolvedSwitchWidgets = switchWidgets.map(applyOptimisticRoomWidgetState);
-    const fanWidgets =
-      visibleActiveBuckets.fans.length > 0
-        ? visibleActiveBuckets.fans.map((entityId) =>
-            buildRoomWidget(entityId, 'fan', haStates[entityId], {
-              i: entityId,
-              x: 0,
-              y: 0,
-              w: 2,
-              h: 3,
-            }),
-          )
-        : [];
-    const sensorWidgets =
-      visibleActiveBuckets.sensors.length > 0
-        ? buildWidgetsForEntities(visibleActiveBuckets.sensors, { i: 'sensors', x: 0, y: 0, w: 2, h: 2 })
-        : [];
-    const securityWidgets =
-      visibleActiveBuckets.locks.length > 0 || visibleActiveBuckets.cameras.length > 0
-        ? buildWidgetsForEntities([...visibleActiveBuckets.locks, ...visibleActiveBuckets.cameras], {
-            i: 'security',
-            x: 0,
-            y: 0,
-            w: 2,
-            h: 2,
-          })
-        : [];
-    if (resolvedLightWidgets.length > 0) clusters.push({ id: 'lights', label: rt('lights'), widgets: resolvedLightWidgets });
-    if (resolvedSwitchWidgets.length > 0) clusters.push({ id: 'switches', label: rt('switches'), widgets: resolvedSwitchWidgets });
-    if (fanWidgets.length > 0) clusters.push({ id: 'fans', label: rt('fans'), widgets: fanWidgets });
-    if (sensorWidgets.length > 0) clusters.push({ id: 'sensors', label: rt('sensors'), widgets: sensorWidgets });
-    if (securityWidgets.length > 0) clusters.push({ id: 'security', label: rt('security'), widgets: securityWidgets });
-    return clusters;
-  }, [
-    applyOptimisticRoomWidgetState,
-    buildWidgetsForEntities,
-    haStates,
-    visibleActiveBuckets.cameras,
-    visibleActiveBuckets.fans,
-    visibleActiveBuckets.lights,
-    visibleActiveBuckets.locks,
-    visibleActiveBuckets.sensors,
-    visibleActiveBuckets.switches,
-    rt,
-  ]);
-
-  const mediaRoomWidget = React.useMemo<Widget | null>(() => {
-    const widgets = mediaEntityId
-      ? buildWidgetsForEntities([mediaEntityId], { i: 'media', x: 0, y: 0, w: 4, h: 3 })
-      : [];
-    return widgets[0] ?? null;
-  }, [buildWidgetsForEntities, mediaEntityId]);
-  const mediaRoomWidgets = React.useMemo<Widget[]>(() => {
-    const entityIds = mediaEntityIds.length > 0 ? mediaEntityIds : mediaEntityId ? [mediaEntityId] : [];
-    const widgets = entityIds.length > 0
-      ? buildWidgetsForEntities(entityIds, { i: 'media', x: 0, y: 0, w: 4, h: 3 })
-      : [];
-    return widgets.map((widget) => ({
-      ...widget,
-      layout: {
-        ...widget.layout,
-        w: 4,
-        h: 3,
-      },
-    }));
-  }, [buildWidgetsForEntities, mediaEntityId, mediaEntityIds]);
-  const selectedMediaSlideIndex = Math.max(
-    0,
-    mediaRoomWidgets.findIndex((widget) => widget.entityId === mediaEntityId),
-  );
-  const scrollToMediaSlide = React.useCallback(
-    (index: number) => {
-      const scroller = mediaSwiperRef.current;
-      if (!scroller) {
-        return;
-      }
-      scrollRoomSwiperToSlide(scroller, index, Boolean(prefersReducedMotion));
-    },
-    [prefersReducedMotion],
-  );
-  const handleMediaSwiperScroll = React.useCallback(() => {
-    const scroller = mediaSwiperRef.current;
-    if (!scroller || scroller.clientWidth <= 0 || mediaRoomWidgets.length <= 1) {
-      return;
-    }
-    const index = Math.max(
-      0,
-      Math.min(mediaRoomWidgets.length - 1, Math.round(scroller.scrollLeft / scroller.clientWidth)),
-    );
-    const nextEntityId = mediaRoomWidgets[index]?.entityId;
-    if (nextEntityId && nextEntityId !== mediaEntityId) {
-      setSelectedMediaEntityId(nextEntityId);
-    }
-  }, [mediaEntityId, mediaRoomWidgets]);
-
-  React.useEffect(() => {
-    if (mediaRoomWidgets.length <= 1 || showMediaBottomBar) {
-      return;
-    }
-    scrollToMediaSlide(selectedMediaSlideIndex);
-  }, [mediaRoomWidgets.length, scrollToMediaSlide, selectedMediaSlideIndex, showMediaBottomBar]);
-
-  const sceneKeys = React.useMemo<SceneKey[]>(() => ['music', 'movie', 'night', 'morning'], []);
-  const roomSceneEntityByKey = React.useMemo(() => {
-    const result: Partial<Record<SceneKey, string>> = {};
-    sceneEntityIds.slice(0, sceneKeys.length).forEach((entityId, index) => {
-      result[sceneKeys[index]] = entityId;
-    });
-    return result;
-  }, [sceneEntityIds, sceneKeys]);
-  const roomSceneSection = React.useMemo<DashboardSection | null>(() => {
-    if (sceneEntityIds.length === 0) {
-      return null;
-    }
-    const scenes = sceneEntityIds.length > 0 ? sceneKeys.slice(0, sceneEntityIds.length) : sceneKeys.slice(0, 4);
-    const sceneLabels = scenes.reduce<NonNullable<DashboardSection['sceneLabels']>>((acc, sceneKey) => {
-      const entityId = roomSceneEntityByKey[sceneKey];
-      if (entityId) {
-        acc[sceneKey] = getEntityFriendlyName(entityId, haStates[entityId]);
-      }
-      return acc;
-    }, {});
-    return {
-      id: 'rooms-scenes',
-      kind: 'scenes',
-      title: 'Scene',
-      scenes,
-      sceneLabels,
-      layout: { i: 'rooms-scenes', x: 0, y: 0, w: 4, h: 2 },
-    };
-  }, [haStates, roomSceneEntityByKey, sceneEntityIds.length, sceneKeys]);
-  const weatherSection = React.useMemo<DashboardSection>(
-    () => ({
-      id: 'rooms-weather',
-      kind: 'weather',
-      layout: { i: 'rooms-weather', x: 0, y: 0, w: 4, h: 2 },
-      weatherLayout: 'card',
-      weatherForecastType: 'hourly',
-      weatherForecastDays: 5,
-      weatherForecastDensity: 'compact',
-      weatherSecondaryInfo: 'wind',
-    }),
-    [],
-  );
-  const hasWeatherCard = Boolean(weatherEntityId);
+  }, [formatTemperature, haStates, isAnyMediaActive, rt, visibleActiveBuckets.climates, visibleActiveBuckets.lights]);
 
   const buildSectionDeviceTargets = React.useCallback(
     (entityIds: string[]): RoomSectionDeviceTarget[] => {
@@ -4081,8 +2509,194 @@ export function RoomsDashboard({
     [entityAreaByEntityId, haStates, hiddenActiveRoomEntityIds, registryDeviceById, registryEntityByEntityId, rt],
   );
 
+  // ── Tiles ────────────────────────────────────────────────────────────────
+
+  const tileConnection: TileConnection = haConnected ? 'connected' : isLoading ? 'loading' : 'offline';
+  const formatTileNumber = React.useCallback(
+    (value: number, options?: Intl.NumberFormatOptions) => formatNumber(value, options),
+    [formatNumber],
+  );
+
+  const buildRoomTiles = React.useCallback(
+    (entityIds: readonly string[]): HomeTile[] => {
+      // Several entities of one device share a long name; the tiles keep the
+      // part that tells them apart rather than the same truncated beginning.
+      const labelByEntityId = new Map(
+        disambiguateEntityLabels(
+          entityIds.map((entityId) => ({ entityId, name: getEntityFriendlyName(entityId, haStates[entityId]) })),
+        ).map((entry) => [entry.entityId, entry.label]),
+      );
+      return entityIds.flatMap((entityId) => {
+        const kind = resolveRoomTileKind(entityId);
+        if (!kind) return [];
+        const widget = buildRoomTileWidget(entityId, kind, labelByEntityId.get(entityId) ?? entityId);
+        const presentation = describeTile(widget, haStates[entityId], t, formatTileNumber, tileConnection);
+        const lockout = kind === 'light' ? resolveLightLockoutLabel(entityId) : null;
+        return [
+          {
+            widget,
+            presentation: lockout ? { ...presentation, status: `${presentation.status} · ${lockout}` } : presentation,
+            wide: isRoomTileWide(kind) && !presentation.unavailable,
+          },
+        ];
+      });
+    },
+    [formatTileNumber, haStates, resolveLightLockoutLabel, t, tileConnection],
+  );
+
+  const roomEntityIds = React.useMemo(() => Object.values(activeBuckets).flat(), [activeBuckets]);
+
+  const roomSections = React.useMemo(() => {
+    const isShown = (entityId: string) =>
+      !hiddenActiveRoomEntityIds.has(entityId) && !unavailableActiveRoomEntityIds.has(entityId);
+    const otherEntityIds = selectRoomOtherEntityIds(
+      getRoomSectionEntityIds('accessories', activeBuckets),
+      roomEntityIds,
+      roomRegistryByEntityId,
+    );
+    const definitions: Array<Omit<RoomSectionView, 'tiles' | 'unavailableCount' | 'hiddenCount'> & { shown: string[] }> = [
+      {
+        id: 'clima',
+        label: rt('climate'),
+        shown: [...visibleActiveBuckets.climates, ...visibleActiveBuckets.fans],
+        editEntityIds: getRoomSectionEntityIds('clima', activeBuckets),
+        emptyTitle: rt('noClimate'),
+        emptyDescription: rt('climateEmptyDescription'),
+      },
+      {
+        id: 'lights',
+        label: rt('lights'),
+        shown: visibleActiveBuckets.lights,
+        editEntityIds: getRoomSectionEntityIds('lights', activeBuckets),
+        emptyTitle: rt('noLights'),
+        emptyDescription: rt('lightsEmptyDescription'),
+      },
+      {
+        id: 'switches',
+        label: rt('switches'),
+        shown: visibleActiveBuckets.switches,
+        editEntityIds: getRoomSectionEntityIds('switches', activeBuckets),
+        emptyTitle: rt('noSwitches'),
+        emptyDescription: rt('switchesEmptyDescription'),
+      },
+      {
+        id: 'security',
+        label: rt('security'),
+        shown: [...visibleActiveBuckets.locks, ...visibleActiveBuckets.cameras],
+        editEntityIds: getRoomSectionEntityIds('security', activeBuckets),
+        emptyTitle: rt('noSecurity'),
+        emptyDescription: rt('securityEmptyDescription'),
+      },
+      {
+        id: 'media',
+        label: rt('domainMedia'),
+        shown: mediaEntityIds,
+        editEntityIds: getRoomSectionEntityIds('media', activeBuckets),
+        emptyTitle: rt('noMedia'),
+        emptyDescription: rt('mediaEmptyDescription'),
+      },
+      {
+        id: 'accessories',
+        label: rt('otherDevices'),
+        shown: otherEntityIds.filter(isShown),
+        editEntityIds: otherEntityIds,
+        emptyTitle: rt('noOtherDevices'),
+        emptyDescription: rt('otherDevicesDescription'),
+      },
+    ];
+    return new Map<string, RoomSectionView>(
+      definitions.map(({ shown, ...definition }) => [
+        definition.id,
+        {
+          ...definition,
+          editEntityIds: uniqueStrings(definition.editEntityIds),
+          tiles: buildRoomTiles(shown),
+          unavailableCount: definition.editEntityIds.filter(
+            (entityId) => unavailableActiveRoomEntityIds.has(entityId) && !hiddenActiveRoomEntityIds.has(entityId),
+          ).length,
+          hiddenCount: definition.editEntityIds.filter(
+            (entityId) => hiddenActiveRoomEntityIds.has(entityId) && !unavailableActiveRoomEntityIds.has(entityId),
+          ).length,
+        },
+      ]),
+    );
+  }, [
+    activeBuckets,
+    buildRoomTiles,
+    hiddenActiveRoomEntityIds,
+    mediaEntityIds,
+    roomEntityIds,
+    roomRegistryByEntityId,
+    rt,
+    unavailableActiveRoomEntityIds,
+    visibleActiveBuckets,
+  ]);
+
+  const openRoomTile = (widget: Widget) => {
+    // A camera's detail is the room's camera viewer; everything else opens the
+    // app's device detail, which is where a lock asks for its code.
+    if (widget.kind === 'camera') {
+      setActiveCameraViewerEntityId(widget.entityId);
+      return;
+    }
+    onOpenEntity?.(widget.entityId);
+  };
+
+  const tileActions: TileActions = {
+    // Without a command path from the host the icons stay what they show.
+    connection: onToggleTile ? tileConnection : 'offline',
+    onToggleTile: (widget) => onToggleTile?.(widget),
+    onOpenTile: openRoomTile,
+    onClimateStep: (widget, nextSetpoint) => onClimateStep?.(widget, nextSetpoint),
+  };
+
+  const lockFromTile = (widget: Widget) => {
+    if (onLockTile) {
+      onLockTile(widget);
+      return;
+    }
+    void onCallService?.('lock', 'lock', { entity_id: widget.entityId });
+  };
+
+  // Locking is harmless, so an unlocked lock locks from its icon in one tap.
+  // Unlocking, and any lock that wants a code, goes through its detail.
+  const canLockFromTile = (tile: HomeTile) => {
+    const entity = haStates[tile.widget.entityId];
+    const state = `${entity?.state ?? ''}`.trim().toLowerCase();
+    return (
+      tileConnection === 'connected' &&
+      Boolean(onLockTile || onCallService) &&
+      !tile.presentation.unavailable &&
+      !tile.presentation.command &&
+      (state === 'unlocked' || state === 'open') &&
+      !entity?.rawAttributes?.code_format
+    );
+  };
+
+  const renderRoomTile = (tile: HomeTile) => {
+    const { widget, presentation } = tile;
+    if (widget.kind === 'lock' && canLockFromTile(tile)) {
+      return (
+        <Tile
+          key={widget.id}
+          name={presentation.name}
+          status={presentation.status}
+          icon={presentation.icon}
+          tone={presentation.tone}
+          onToggle={() => lockFromTile(widget)}
+          toggleLabel={rt('lockNamed', { name: presentation.name })}
+          onOpen={() => openRoomTile(widget)}
+          openLabel={t('compact.home.openDetail', { name: presentation.name, status: presentation.status })}
+        />
+      );
+    }
+    return <TileFor key={widget.id} tile={tile} props={tileActions} />;
+  };
+
+  // ── Section editor ───────────────────────────────────────────────────────
+
   const startEditRoomSection = React.useCallback(
-    (target: RoomSectionEditTarget) => {
+    (target: RoomSectionEditTarget, pane: SectionEditorPane = 'list') => {
       if (!canOpenActiveHaRoomSection) {
         return;
       }
@@ -4093,13 +2707,24 @@ export function RoomsDashboard({
       setSelectedSectionTargetIds({});
       setSelectedSectionAddTargetIds({});
       setIsSectionTargetSelectionMode(false);
-      setSectionDeviceSheetMode(null);
+      setSectionEditorPane(pane);
       setSectionDeviceSearch('');
       setSectionMoveTargetAreaId('');
       setSectionActionError(null);
     },
     [canOpenActiveHaRoomSection],
   );
+
+  const closeSectionEditor = () => {
+    if (sectionActionBusy) {
+      return;
+    }
+    setSelectedSectionTargetIds({});
+    setSelectedSectionAddTargetIds({});
+    setIsSectionTargetSelectionMode(false);
+    setSectionEditorPane('list');
+    setEditingRoomSection(null);
+  };
 
   const sectionEditTargets = React.useMemo(
     () => (editingRoomSection ? buildSectionDeviceTargets(editingRoomSection.entityIds) : []),
@@ -4116,6 +2741,10 @@ export function RoomsDashboard({
     const candidateEntityIds = registryEntityEntries
       .filter((entry) => {
         if (!Object.prototype.hasOwnProperty.call(haStates, entry.entityId)) {
+          return false;
+        }
+        // Configuration and diagnostic entities describe the installation.
+        if (entry.entityCategory) {
           return false;
         }
         if (!doesEntityMatchRoomSection(entry.entityId, editingRoomSection.id)) {
@@ -4171,7 +2800,6 @@ export function RoomsDashboard({
     setEntityAreaByEntityId(snapshot.entityAreaByEntityId);
     setRegistryEntityEntries(snapshot.registryEntities);
     setRegistryDeviceEntries(snapshot.registryDevices);
-    setRegistryLoadAt(Date.now());
   }, []);
 
   const refreshRegistrySnapshot = React.useCallback(async () => {
@@ -4219,7 +2847,6 @@ export function RoomsDashboard({
         });
         return next;
       });
-      setRegistryLoadAt(Date.now());
     },
     [registryEntityEntries],
   );
@@ -4317,6 +2944,8 @@ export function RoomsDashboard({
       onCallApi,
       refreshRegistrySnapshot,
       registryEntityByEntityId,
+      rt,
+      setHiddenRoomEntitiesByRoom,
     ],
   );
 
@@ -4340,42 +2969,24 @@ export function RoomsDashboard({
       return next;
     });
     setSectionActionError(null);
-  }, [activeRoomTab, canManageRooms]);
+  }, [activeRoomTab, canManageRooms, setHiddenRoomEntitiesByRoom]);
 
-  const clearSectionTargetLongPress = React.useCallback(() => {
-    const longPress = sectionTargetLongPressRef.current;
-    if (!longPress) {
-      return;
-    }
-    window.clearTimeout(longPress.timerId);
-    sectionTargetLongPressRef.current = null;
-  }, []);
-
-  const enterSectionActionMode = React.useCallback(() => {
+  const enterSectionSelectionMode = () => {
     if (!canEditActiveHaRoom) {
       return;
     }
-    setIsSectionInteractionGuideOpen(false);
     setIsSectionTargetSelectionMode(true);
+    setSelectedSectionTargetIds({});
     setSectionActionError(null);
-  }, [canEditActiveHaRoom]);
+  };
 
-  const startSectionTargetSelection = React.useCallback((targetId: string) => {
-    if (!canEditActiveHaRoom) {
-      return;
-    }
-    enterSectionActionMode();
-    setSelectedSectionTargetIds((current) => (current[targetId] ? current : { ...current, [targetId]: true }));
-  }, [canEditActiveHaRoom, enterSectionActionMode]);
-
-  const cancelSectionTargetSelection = React.useCallback(() => {
-    clearSectionTargetLongPress();
+  const cancelSectionTargetSelection = () => {
     setIsSectionTargetSelectionMode(false);
     setSelectedSectionTargetIds({});
     setSectionActionError(null);
-  }, [clearSectionTargetLongPress]);
+  };
 
-  const toggleSectionTargetSelection = React.useCallback((targetId: string) => {
+  const toggleSectionTargetSelection = (targetId: string) => {
     if (!canManageRooms) {
       return;
     }
@@ -4389,9 +3000,9 @@ export function RoomsDashboard({
       return next;
     });
     setSectionActionError(null);
-  }, [canManageRooms]);
+  };
 
-  const toggleSectionAddTargetSelection = React.useCallback((targetId: string) => {
+  const toggleSectionAddTargetSelection = (targetId: string) => {
     if (!canManageRooms) {
       return;
     }
@@ -4405,1993 +3016,292 @@ export function RoomsDashboard({
       return next;
     });
     setSectionActionError(null);
-  }, [canManageRooms]);
+  };
 
-  const beginSectionTargetLongPress = React.useCallback(
-    (targetId: string, event: React.PointerEvent<HTMLDivElement>) => {
-      if (!canEditActiveHaRoom) {
-        return;
-      }
-      const targetElement = event.target as HTMLElement | null;
-      const quickControl = targetElement?.closest('button, input, [data-quick-control="true"]') as HTMLElement | null;
-      if (quickControl && quickControl.dataset.quickSlider !== 'true') {
-        return;
-      }
-      clearSectionTargetLongPress();
-      const pointerId = event.pointerId;
-      const startX = event.clientX;
-      const startY = event.clientY;
-      const timerId = window.setTimeout(() => {
-        sectionTargetLongPressRef.current = null;
-        suppressNextSectionTargetClickRef.current = targetId;
-        startSectionTargetSelection(targetId);
-        window.setTimeout(() => {
-          if (suppressNextSectionTargetClickRef.current === targetId) {
-            suppressNextSectionTargetClickRef.current = null;
-          }
-        }, 500);
-      }, ROOM_SECTION_TARGET_LONG_PRESS_MS);
-      sectionTargetLongPressRef.current = { timerId, pointerId, targetId, startX, startY };
-    },
-    [canEditActiveHaRoom, clearSectionTargetLongPress, startSectionTargetSelection],
-  );
+  const openSectionEditor = (section: { id: string; label: string; editEntityIds: string[] }, pane: SectionEditorPane = 'list') =>
+    startEditRoomSection({ id: section.id, label: section.label, entityIds: section.editEntityIds }, pane);
 
-  const beginSectionActionLongPress = React.useCallback(
-    (event: React.PointerEvent<HTMLDivElement>) => {
-      if (!canEditActiveHaRoom) {
-        return;
-      }
-      const targetElement = event.target as HTMLElement | null;
-      const quickControl = targetElement?.closest('button, input, [data-quick-control="true"]') as HTMLElement | null;
-      if (quickControl && quickControl.dataset.quickSlider !== 'true') {
-        return;
-      }
-      clearSectionTargetLongPress();
-      const timerId = window.setTimeout(() => {
-        sectionTargetLongPressRef.current = null;
-        enterSectionActionMode();
-      }, ROOM_SECTION_TARGET_LONG_PRESS_MS);
-      sectionTargetLongPressRef.current = {
-        timerId,
-        pointerId: event.pointerId,
-        targetId: '',
-        startX: event.clientX,
-        startY: event.clientY,
-      };
-    },
-    [canEditActiveHaRoom, clearSectionTargetLongPress, enterSectionActionMode],
-  );
+  // ── Room sections ────────────────────────────────────────────────────────
 
-  const updateSectionTargetLongPress = React.useCallback((event: React.PointerEvent<HTMLDivElement>) => {
-    const longPress = sectionTargetLongPressRef.current;
-    if (!longPress || longPress.pointerId !== event.pointerId) {
-      return;
+  const renderSectionEditButton = (section: { id: string; label: string; editEntityIds: string[] }) =>
+    canOpenActiveHaRoomSection ? (
+      <button
+        type="button"
+        className="cx-rooms-icon-button"
+        onClick={() => openSectionEditor(section)}
+        aria-label={rt('editSection', { section: section.label })}
+        title={rt('editSection', { section: section.label })}
+      >
+        <Pencil size={16} aria-hidden="true" />
+      </button>
+    ) : undefined;
+
+  // How many tiles or rows the section holds, as Home counts its groups: a
+  // bare number, since one device can bring several entities.
+  const formatSectionMeta = (count: number, unavailableCount: number, shown?: number) =>
+    [
+      count > 0
+        ? shown !== undefined && shown < count
+          ? rt('shownOfTotal', { shown, total: count })
+          : formatNumber(count)
+        : null,
+      unavailableCount > 0
+        ? rt(unavailableCount === 1 ? 'unavailableHiddenOne' : 'unavailableHiddenMany', { count: unavailableCount })
+        : null,
+    ]
+      .filter(Boolean)
+      .join(' · ') || undefined;
+
+  // A section with nothing on screen says which of three things is true: its
+  // devices are unavailable, the owner hid them, or the room has none.
+  const renderSectionEmpty = (section: Pick<RoomSectionView, 'id' | 'label' | 'editEntityIds' | 'unavailableCount' | 'hiddenCount' | 'emptyTitle' | 'emptyDescription'>) => {
+    if (section.unavailableCount > 0 && section.hiddenCount === 0) {
+      return <p className="cx-rooms-note">{rt('sectionUnavailableDescription')}</p>;
     }
-    const deltaX = event.clientX - longPress.startX;
-    const deltaY = event.clientY - longPress.startY;
-    if (Math.hypot(deltaX, deltaY) > ROOM_SECTION_TARGET_LONG_PRESS_CANCEL_PX) {
-      window.clearTimeout(longPress.timerId);
-      sectionTargetLongPressRef.current = null;
-    }
-  }, []);
-
-  React.useEffect(() => () => clearSectionTargetLongPress(), [clearSectionTargetLongPress]);
-
-  const renderRoomWidget = (widget: Widget) => (
-    <WidgetCardRenderer
-      key={widget.id}
-      widget={widget}
-      dashboardState={roomDashboardState}
-      isEditMode={false}
-      isSelected={false}
-      gridBreakpoint={roomsGridBreakpoint}
-      value={
-        widget.kind === 'sensor'
-          ? resolveRoomWidgetLiveEntity(widget)?.numericValue
-          : widget.value
-      }
-      onClick={() => {
-        const domain = widget.entityId.split('.')[0];
-        if (domain === 'camera') {
-          setActiveCameraViewerEntityId(widget.entityId);
-          return;
-        }
-        if (domain === 'media_player') {
-          void onCallService?.('media_player', 'media_play_pause', { entity_id: widget.entityId });
-          return;
-        }
-        // A fan is deliberately not in this list, for the same reason a
-        // climate device is not: its card carries its own toggle, speed and
-        // preset controls, so a tap on the surface must not also flip the whole
-        // device on or off underneath the control the user was reaching for.
-        if (['light', 'switch', 'input_boolean'].includes(domain)) {
-          const nextIsOn = !widget.isOn;
-          const nextBrightnessPct =
-            domain === 'light' && nextIsOn
-              ? (() => {
-                  const realBrightnessPct =
-                    typeof widget.value === 'number' && widget.value > 0
-                      ? widget.value
-                      : resolveLightBrightnessPercent(haStates[widget.entityId]);
-                  return realBrightnessPct !== undefined
-                    ? Math.max(1, Math.min(100, Math.round(realBrightnessPct)))
-                    : undefined;
-                })()
-              : undefined;
-          setOptimisticRoomToggleByEntityId((current) => ({
-            ...current,
-            [widget.entityId]: {
-              isOn: nextIsOn,
-              brightnessPct: nextBrightnessPct,
-              expiresAt: Date.now() + ROOM_LIGHT_OPTIMISTIC_TTL_MS,
-            },
-          }));
-          if (!onCallService) {
-            return;
-          }
-          void onCallService(domain, nextIsOn ? 'turn_on' : 'turn_off', { entity_id: widget.entityId }).then((success) => {
-            if (success !== false) {
-              return;
-            }
-            setOptimisticRoomToggleByEntityId((current) => {
-              if (!current[widget.entityId]) {
-                return current;
-              }
-              const next = { ...current };
-              delete next[widget.entityId];
-              return next;
-            });
-          });
-        }
-      }}
-      liveEntity={resolveRoomWidgetLiveEntity(widget)}
-      switchConsumptionEntity={
-        widget.kind === 'switch' && widget.switchConsumptionEntityId
-          ? haStates[widget.switchConsumptionEntityId] ?? haStates[widget.switchConsumptionEntityId.toLowerCase()]
-          : undefined
-      }
-      onLightBrightnessChange={(nextWidget, value) => {
-        void onCallService?.('light', 'turn_on', {
-          entity_id: nextWidget.entityId,
-          brightness_pct: Math.max(1, Math.min(100, Math.round(value))),
-        });
-      }}
-      onClimateTargetTempChange={(nextWidget, value) => {
-        void onCallService?.('climate', 'set_temperature', {
-          entity_id: nextWidget.entityId,
-          temperature: Math.round(value),
-        });
-      }}
-      onClimateModeChange={(nextWidget, mode) => {
-        void onCallService?.('climate', 'set_hvac_mode', {
-          entity_id: nextWidget.entityId,
-          hvac_mode: mode,
-        });
-      }}
-      onClimateFanModeChange={(nextWidget, mode) => {
-        void onCallService?.('climate', 'set_fan_mode', {
-          entity_id: nextWidget.entityId,
-          fan_mode: mode,
-        });
-      }}
-      onFanToggle={(nextWidget) => {
-        // No optimistic write: the card keeps showing the state the fan
-        // reported until the fan reports a new one.
-        void onCallService?.('fan', nextWidget.isOn ? 'turn_off' : 'turn_on', {
-          entity_id: nextWidget.entityId,
-        });
-      }}
-      onFanSpeedChange={(nextWidget, speed) => {
-        const speedCount = resolveFanSpeedCount(haStates[nextWidget.entityId]?.rawAttributes);
-        if (speedCount === undefined) {
-          return;
-        }
-        void onCallService?.('fan', 'set_percentage', {
-          entity_id: nextWidget.entityId,
-          // The percentage Home Assistant itself would report for this detent,
-          // so the fan lands on the speed the user picked and not the next one.
-          percentage: fanSpeedToPercentage(speed, speedCount),
-        });
-      }}
-      onFanPresetModeChange={(nextWidget, presetMode) => {
-        void onCallService?.('fan', 'set_preset_mode', {
-          entity_id: nextWidget.entityId,
-          preset_mode: presetMode,
-        });
-      }}
-      onMediaToggle={(nextWidget) => {
-        void onCallService?.('media_player', 'media_play_pause', { entity_id: nextWidget.entityId });
-      }}
-      onMediaPrevious={(nextWidget) => {
-        void onCallService?.('media_player', 'media_previous_track', { entity_id: nextWidget.entityId });
-      }}
-      onMediaNext={(nextWidget) => {
-        void onCallService?.('media_player', 'media_next_track', { entity_id: nextWidget.entityId });
-      }}
-      onMediaSeek={(nextWidget, position) => {
-        void onCallService?.('media_player', 'media_seek', {
-          entity_id: nextWidget.entityId,
-          seek_position: position,
-        });
-      }}
-      onMediaShuffle={(nextWidget) => {
-        const currentEntity = haStates[nextWidget.entityId];
-        const currentShuffle =
-          currentEntity?.shuffleEnabled ??
-          (typeof currentEntity?.rawAttributes?.shuffle === 'boolean'
-            ? currentEntity.rawAttributes.shuffle
-            : typeof currentEntity?.rawAttributes?.shuffle_enabled === 'boolean'
-              ? currentEntity.rawAttributes.shuffle_enabled
-              : false);
-        void onCallService?.('media_player', 'shuffle_set', {
-          entity_id: nextWidget.entityId,
-          shuffle: !currentShuffle,
-        });
-      }}
-      onMediaRepeat={(nextWidget) => {
-        const currentEntity = haStates[nextWidget.entityId];
-        const currentRepeat = `${
-          currentEntity?.repeatMode ??
-          currentEntity?.rawAttributes?.repeat ??
-          currentEntity?.rawAttributes?.repeat_mode ??
-          'off'
-        }`.trim().toLowerCase();
-        const nextRepeat = currentRepeat === 'off' || currentRepeat === 'none' || currentRepeat === ''
-          ? 'all'
-          : currentRepeat === 'all'
-            ? 'one'
-            : 'off';
-        void onCallService?.('media_player', 'repeat_set', {
-          entity_id: nextWidget.entityId,
-          repeat: nextRepeat,
-        });
-      }}
-      onMediaSelectSource={(nextWidget, source) => {
-        void onCallService?.('media_player', 'select_source', {
-          entity_id: nextWidget.entityId,
-          source,
-        });
-      }}
-      mediaHideHeader={widget.kind === 'media'}
-      onLockToggle={(nextWidget) => {
-        // Locking is harmless from the card; unlocking goes through the lock's
-        // panel, where a code or a confirmation is asked, never one tap.
-        if (nextWidget.isOn) {
-          void onCallService?.('lock', 'lock', { entity_id: nextWidget.entityId });
-          return;
-        }
-        onOpenEntity?.(nextWidget.entityId);
-      }}
-      onLockOpen={(nextWidget) => {
-        onOpenEntity?.(nextWidget.entityId);
-      }}
-    />
-  );
-
-  const roomWidgetGridCols = Math.max(1, Math.round(STACK_GRID_COLS_BY_BREAKPOINT[roomsGridBreakpoint] ?? 1));
-
-  const ROOM_TILE_BADGE_CLASS =
-    'pointer-events-none absolute right-1.5 top-1.5 z-20 inline-flex max-w-[calc(100%-0.75rem)] items-center gap-1 rounded-full border border-white/12 bg-black/48 px-1.5 py-[0.09rem] text-[9px] font-semibold leading-[1.35] text-white/88 shadow-sm backdrop-blur-md';
-
-  /**
-   * The one thing a tile cannot say for itself.
-   *
-   * Two states are invisible on an ordinary card: a light an automation is
-   * deliberately holding off, which looks exactly like a light someone switched
-   * off, and an entity that is unavailable or has not arrived yet, which the
-   * cards render as an em dash or as a plain off. Both get a badge naming which
-   * one it is, with the full explanation on the accessible name.
-   */
-  const renderRoomTileStatusBadge = (widget: Widget) => {
-    const lockout = widget.kind === 'light' ? resolveLightLockoutBadge(widget.entityId) : null;
-    if (lockout) {
+    if (section.hiddenCount > 0) {
       return (
-        <span className={ROOM_TILE_BADGE_CLASS} title={lockout.hint} aria-label={`${lockout.label}. ${lockout.hint}`}>
-          <Lock size={9} aria-hidden="true" className="shrink-0" />
-          <span className="truncate">{lockout.label}</span>
-        </span>
+        <p className="cx-rooms-note">
+          {rt(section.hiddenCount === 1 ? 'hiddenDeviceOne' : 'hiddenDeviceMany', { count: section.hiddenCount })}
+        </p>
       );
     }
-    const reading = resolveEntityReading(widget.entityId, haStates[widget.entityId]);
-    if (reading.status === 'measured') {
-      return null;
-    }
-    const label =
-      reading.status === 'unavailable'
-        ? rt('readingUnavailable')
-        : reading.status === 'loading'
-          ? rt('readingLoading')
-          : rt('readingNoValue');
-    const hint =
-      reading.status === 'unavailable'
-        ? rt('readingUnavailableHint')
-        : reading.status === 'loading'
-          ? rt('readingLoadingHint')
-          : rt('readingNoValueHint');
     return (
-      <span className={ROOM_TILE_BADGE_CLASS} title={hint} aria-label={hint}>
-        <span className="truncate">{label}</span>
-      </span>
-    );
-  };
-
-  const renderWidgetGrid = (
-    widgets: Widget[],
-    gridCols = roomWidgetGridCols,
-    resolvedRowCount?: number,
-    options?: RoomWidgetGridOptions,
-  ) => {
-    const rowCount = resolvedRowCount ?? resolveRoomWidgetGridRowCount(widgets, roomsGridBreakpoint, gridCols, options);
-    const gridMinHeight = resolveRoomWidgetGridHeightPx(rowCount);
-    return (
-      <div
-        className="grid min-h-0 min-w-0 transition-[min-height] duration-300 ease-out"
-        style={{
-          gridTemplateColumns: `repeat(${gridCols}, minmax(0, 1fr))`,
-          gridAutoRows: `${GRID_ENGINE_ROW_UNIT_PX}px`,
-          columnGap: `${GRID_ENGINE_GAP_PX}px`,
-          rowGap: `${GRID_ENGINE_GAP_PX}px`,
-          gridAutoFlow: 'row dense',
-          minHeight: gridMinHeight > 0 ? gridMinHeight : undefined,
-        }}
-      >
-        {widgets.map((widget) => {
-          const span = resolveRoomWidgetGridSpan(widget, roomsGridBreakpoint, options);
-          const safeW = Math.min(gridCols, Math.max(1, Math.round(span.w)));
-          const safeH = Math.max(1, Math.round(span.h));
-          const sizedWidget: Widget = {
-            ...widget,
-            layout: {
-              ...widget.layout,
-              w: safeW,
-              h: safeH,
-            },
-          };
-          return (
-            <div
-              key={widget.id}
-              className="relative h-full w-full min-h-0 min-w-0 overflow-hidden"
-              style={{
-                gridColumn: `span ${safeW}`,
-                gridRow: `span ${safeH}`,
-              }}
-            >
-              {renderRoomWidget(sizedWidget)}
-              {renderRoomTileStatusBadge(sizedWidget)}
-            </div>
-          );
-        })}
+      <div className="cx-rooms-empty">
+        <p className="cx-rooms-empty__text">
+          <span className="cx-rooms-empty__title">{section.emptyTitle}</span>
+          {section.emptyDescription}
+        </p>
+        {canOpenActiveHaRoomSection ? (
+          <button type="button" className="cx-header-button" onClick={() => openSectionEditor(section, 'add')}>
+            <Plus size={16} aria-hidden="true" />
+            {rt('addDevices')}
+          </button>
+        ) : null}
       </div>
     );
   };
 
-  const renderEntitySegmentControl = (
-    entityIds: string[],
-    selectedEntityId: string | null,
-    onSelect: (entityId: string) => void,
-    options?: { fillOnDesktop?: boolean },
-  ) => {
-    if (entityIds.length <= 1) {
-      return null;
-    }
-    return (
-      <div
-        className={cn(
-          'scrollbar-none flex max-w-full items-center gap-1 overflow-x-auto rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-0.5',
-          options?.fillOnDesktop && 'lg:w-full lg:overflow-visible lg:p-1',
-        )}
-      >
-        {entityIds.map((entityId, index) => {
-          const state = haStates[entityId];
-          const label = getEntityFriendlyName(entityId, state) || rt('entityFallback', { count: index + 1 });
-          const isSelected = selectedEntityId === entityId;
-          return (
-            <button
-              key={entityId}
-              type="button"
-              onClick={() => onSelect(entityId)}
-              className={cn(
-                'max-w-[10rem] shrink-0 truncate rounded-full px-3 py-1.5 text-center text-[11px] font-semibold transition-all active:scale-95',
-                options?.fillOnDesktop && 'lg:min-w-0 lg:flex-1 lg:basis-0 lg:px-4 lg:py-2 lg:max-w-none',
-                isSelected
-                  ? 'bg-[color:var(--ui-segment-active)] text-[color:var(--ui-text-primary)] shadow-sm'
-                  : 'text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]',
-              )}
-              title={label}
-            >
-              {label}
-            </button>
-          );
-        })}
-      </div>
-    );
-  };
+  const toggleSectionExpanded = (sectionId: string) =>
+    setExpandedSectionIds((current) => ({ ...current, [sectionId]: !current[sectionId] }));
 
-  /** Devices a section holds back because Home Assistant reports them unavailable. */
-  const countUnavailableSectionDevices = (entityIds: readonly string[]) =>
-    buildSectionDeviceTargets(
-      entityIds.filter(
-        (entityId) => unavailableActiveRoomEntityIds.has(entityId) && !hiddenActiveRoomEntityIds.has(entityId),
-      ),
-    ).length;
-
-  const formatUnavailableHidden = (count?: number) =>
-    count ? ` · ${rt(count === 1 ? 'unavailableHiddenOne' : 'unavailableHiddenMany', { count })}` : '';
-
-  const renderRoomSectionHeader = (
-    label: string,
-    count: number,
-    options?: {
-      onOpen?: () => void;
-      onEdit?: () => void;
-      editDisabled?: boolean;
-      /**
-       * Replaces the device count. Used when the section renders fewer tiles
-       * than it holds, where "2 devices" above four tiles reads as a bug.
-       */
-      subtitle?: string;
-      /** Rendered at the end of the header row, for a one-device group. */
-      trailing?: React.ReactNode;
-      /** Devices held back because they are unavailable, appended to the subtitle. */
-      unavailableHidden?: number;
-    },
-  ) => (
-    <div className="flex items-start justify-between gap-3">
-      {options?.onOpen ? (
-        <button
-          type="button"
-          onClick={options.onOpen}
-          className="group min-w-0 text-left transition-all active:scale-[0.99]"
-          aria-label={rt('showAllInSection', { section: label })}
-        >
-          <span className="flex min-w-0 items-center gap-1.5">
-            <span className="truncate text-sm font-semibold leading-tight tracking-normal text-[color:var(--ui-text-primary)]">{label}</span>
-            <ChevronRight size={14} className="shrink-0 text-[color:var(--ui-text-tertiary)] transition-transform group-hover:translate-x-0.5 group-hover:text-[color:var(--ui-text-primary)]" />
-          </span>
-          <span className="mt-0.5 block text-[0.72rem] font-medium leading-tight text-[color:var(--ui-text-tertiary)]">
-            {options?.subtitle ?? rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
-            {formatUnavailableHidden(options?.unavailableHidden)}
-          </span>
-        </button>
-      ) : (
-        <div className="min-w-0">
-          <h2 className="truncate text-sm font-semibold leading-tight tracking-normal text-[color:var(--ui-text-primary)]">{label}</h2>
-          <p className="mt-0.5 text-[0.72rem] font-medium leading-tight text-[color:var(--ui-text-tertiary)]">
-            {options?.subtitle ?? rt(count === 1 ? 'deviceCountOne' : 'deviceCountMany', { count })}
-            {formatUnavailableHidden(options?.unavailableHidden)}
-          </p>
-        </div>
-      )}
-      {options?.trailing ?? null}
-      {options?.onEdit && !options.editDisabled ? (
-        <button
-          type="button"
-          onClick={options.onEdit}
-          disabled={options.editDisabled}
-          className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-tertiary)] transition-all hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)] active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
-          aria-label={rt('editSection', { section: label })}
-          title={options.editDisabled ? rt('connectedRoomRequired') : rt('editSectionShort', { section: label })}
-        >
-          <Pencil size={13} />
-        </button>
-      ) : null}
-    </div>
-  );
-
-  const renderFloatingSectionEditButton = (target: RoomSectionEditTarget, className?: string) => {
-    if (!canEditActiveHaRoom) {
-      return null;
-    }
+  const renderMoreButton = (sectionId: string, total: number, limit: number) => {
+    if (total <= limit) return null;
+    const isExpanded = Boolean(expandedSectionIds[sectionId]);
     return (
       <button
         type="button"
-        onClick={() => startEditRoomSection(target)}
-        className={cn(
-          'absolute right-2 top-2 z-20 inline-flex h-7 w-7 items-center justify-center rounded-full bg-black/22 text-white/56 shadow-sm backdrop-blur-md transition-all hover:bg-white/[0.08] hover:text-white active:scale-95',
-          className,
-        )}
-        aria-label={rt('editSection', { section: target.label })}
-        title={rt('editSectionShort', { section: target.label })}
+        className="cx-link-button cx-rooms-more"
+        aria-expanded={isExpanded}
+        onClick={() => toggleSectionExpanded(sectionId)}
       >
-        <Pencil size={13} />
+        {isExpanded ? rt('showFewer') : rt('showAllCount', { count: total })}
       </button>
     );
   };
 
-  const openSectionDeviceAddSheet = (target: RoomSectionEditTarget) => {
-    if (!canOpenActiveHaRoomSection) {
-      return;
-    }
-    startEditRoomSection(target);
-    setSectionDeviceSheetMode('add');
-    setSectionDeviceSearch('');
-    setSelectedSectionAddTargetIds({});
-    setSectionActionError(null);
-  };
-
-  const renderEmptyRoomArea = (
-    gridArea: string,
-    title: string,
-    description = rt('emptySectionDescription'),
-    className?: string,
-    editTarget?: RoomSectionEditTarget,
-    options?: { mobileOutsideGrid?: boolean },
-  ) => {
-    const isMobileOutsideGrid = Boolean(isMobileRoomsGrid && options?.mobileOutsideGrid);
-    if (isMobileRoomsGrid && !isMobileOutsideGrid) {
-      return null;
-    }
-    const canOpenEmptySection = Boolean(editTarget && canOpenActiveHaRoomSection);
+  const renderTileSection = (section: RoomSectionView | undefined) => {
+    if (!section) return null;
+    const headingId = `rooms-section-${section.id}`;
+    const isExpanded = Boolean(expandedSectionIds[section.id]);
+    const shownTiles = isExpanded ? section.tiles : section.tiles.slice(0, ROOM_TILE_PREVIEW_LIMIT);
     return (
       <section
-        key={gridArea}
-        className={cn(
-          'rooms-surface flex min-w-0 flex-col p-3 sm:p-4',
-          isMobileOutsideGrid && 'gap-4',
-          className,
-        )}
-        style={isMobileOutsideGrid ? undefined : { gridArea, alignSelf: 'start' }}
+        key={section.id}
+        data-room-section={section.id}
+        aria-labelledby={headingId}
+        className="rooms-surface cx-rooms-section"
       >
-        {editTarget ? (
-          <div className="mb-3">
-            {renderRoomSectionHeader(editTarget.label, 0, {
-              onOpen: canOpenActiveHaRoomSection ? () => startEditRoomSection(editTarget) : undefined,
-            })}
-          </div>
+        <SectionHeader
+          id={headingId}
+          title={section.label}
+          meta={formatSectionMeta(section.tiles.length, section.unavailableCount)}
+          action={renderSectionEditButton(section)}
+        />
+        {section.tiles.length > 0 ? (
+          <>
+            <TileGrid label={section.label}>{shownTiles.map(renderRoomTile)}</TileGrid>
+            {renderMoreButton(section.id, section.tiles.length, ROOM_TILE_PREVIEW_LIMIT)}
+          </>
         ) : (
-          <p className="mb-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[color:var(--ui-text-tertiary)]">{rt('sectionNotConfigured')}</p>
+          renderSectionEmpty(section)
         )}
-        <div
-          className={cn(
-            'flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-dashed border-[color:var(--ui-border-strong)]',
-            isMobileOutsideGrid ? 'px-4 py-3' : 'px-3 py-2',
-          )}
-        >
-          {/* In the wide layout an empty section is one line; the longer
-              explanation stays as the tooltip. */}
-          <div className="min-w-[10rem] flex-1" title={isMobileOutsideGrid ? undefined : description}>
-            <h2
-              className={cn(
-                'leading-snug',
-                isMobileOutsideGrid
-                  ? 'text-sm font-semibold text-[color:var(--ui-text-primary)]'
-                  : 'text-xs font-medium text-[color:var(--ui-text-secondary)]',
-              )}
-            >
-              {title}
-            </h2>
-            {isMobileOutsideGrid ? (
-              <p className="mt-0.5 text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">{description}</p>
-            ) : null}
-          </div>
-          {editTarget && canOpenEmptySection ? (
-            <button
-              type="button"
-              onClick={() => openSectionDeviceAddSheet(editTarget)}
-              className="inline-flex shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] px-3.5 py-2 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)]"
-              title={rt('addDevices')}
-            >
-              {rt('addDevices')}
-            </button>
-          ) : null}
-        </div>
       </section>
     );
   };
-
-  const callAccessoryAction = (accessory: RoomAccessoryCard) => {
-    if (!onCallService) {
-      return;
-    }
-    if (accessory.domain === 'scene') {
-      void onCallService('scene', 'turn_on', { entity_id: accessory.entityId });
-      return;
-    }
-    if (accessory.domain === 'cover') {
-      void onCallService('cover', accessory.isOn ? 'close_cover' : 'open_cover', { entity_id: accessory.entityId });
-    }
-  };
-
-  const renderAccessoryCards = (accessories: RoomAccessoryCard[], variant: 'preview' | 'expanded' = 'preview') => (
-    <div className={cn(variant === 'expanded' ? 'grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-3' : 'flex flex-wrap gap-2')}>
-      {accessories.map((accessory) => (
-        <button
-          key={accessory.id}
-          type="button"
-          onClick={() => callAccessoryAction(accessory)}
-          className={cn(
-            'flex flex-col items-center justify-center gap-1 rounded-2xl border border-white/[0.06] bg-white/[0.04] text-[10px] text-white/50 backdrop-blur-md transition-all hover:bg-white/[0.08] hover:text-white/75 active:scale-95',
-            variant === 'expanded' ? 'aspect-square min-h-24 w-full' : 'h-20 w-20',
-          )}
-          title={`${accessory.title}: ${accessory.status}`}
-        >
-          <span className={cn('text-white/42', accessory.isOn && 'text-white/80')}>{accessory.icon}</span>
-          <span className="max-w-[4.25rem] truncate font-semibold">{accessory.title}</span>
-          <span className="max-w-[4.25rem] truncate text-white/34">{accessory.status}</span>
-        </button>
-      ))}
-    </div>
-  );
-
-  const renderAccessoriesArea = () => {
-    if (accessoryCards.length === 0) {
-      const allAccessoryEntityIds = getRoomSectionEntityIds('accessories', activeBuckets);
-      return renderEmptyRoomArea(
-        'accessories',
-        rt('noAccessories'),
-        rt('accessoriesDescription'),
-        undefined,
-        { kind: 'accessories', id: 'accessories', label: rt('accessories'), entityIds: allAccessoryEntityIds },
-      );
-    }
-    const visibleAccessories = accessoryCards.slice(0, ROOM_ACCESSORY_PREVIEW_LIMIT);
-    const accessoryEntityIds = accessoryCards.map((accessory) => accessory.entityId);
-    const allAccessoryEntityIds = getRoomSectionEntityIds('accessories', activeBuckets);
-    const accessoryDeviceCount = buildSectionDeviceTargets(accessoryEntityIds).length;
-    const accessoryEditTarget = {
-      kind: 'accessories' as const,
-      id: 'accessories',
-      label: rt('accessories'),
-      entityIds: allAccessoryEntityIds,
-    };
-    return (
-      <section
-        className="rooms-surface min-w-0 p-3 sm:p-4"
-        style={{ gridArea: 'accessories' }}
-      >
-        <div className="mb-3">
-          {renderRoomSectionHeader(
-            rt('accessories'),
-            accessoryDeviceCount,
-            {
-              onOpen: canOpenActiveHaRoomSection ? () => startEditRoomSection(accessoryEditTarget) : undefined,
-            },
-          )}
-        </div>
-        {renderAccessoryCards(visibleAccessories)}
-      </section>
-    );
-  };
-
-  const lightsCluster = roomWidgetClusters.find((cluster) => cluster.id === 'lights');
-  const fansCluster = roomWidgetClusters.find((cluster) => cluster.id === 'fans');
-  const switchesCluster = roomWidgetClusters.find((cluster) => cluster.id === 'switches');
-  const sensorsCluster = roomWidgetClusters.find((cluster) => cluster.id === 'sensors');
-  const securityCluster = roomWidgetClusters.find((cluster) => cluster.id === 'security');
-  const roomCameraViewerItems = React.useMemo(
-    () => visibleActiveBuckets.cameras.map((entityId) => {
-      const liveEntity = haStates[entityId];
-      const widget = buildRoomWidget(entityId, 'camera', liveEntity, { i: entityId, x: 0, y: 0, w: 2, h: 2 });
-      const model = buildCameraCardModel(widget, liveEntity, t);
-      return {
-        entityId,
-        name: model.title,
-        statusLabel: model.statusLabel,
-        subtitle: model.subtitle,
-        streamUrl: model.streamUrl,
-        snapshotUrl: model.imageUrl,
-        isOffline: !model.isAvailable,
-        supportsPtz: cameraPtzEntityIds.includes(entityId),
-      };
-    }),
-    [cameraPtzEntityIds, haStates, visibleActiveBuckets.cameras],
-  );
-  const [expandedSensorEntityId, setExpandedSensorEntityId] = React.useState<string | null>(null);
 
   /**
-   * The sensor strip's model.
-   *
-   * Names are disambiguated across the whole group first: the three readings of
-   * one plug arrive as "Socket - OzonePurifier Power/Current/Voltage", whose
-   * shared half is the half a narrow column keeps, so all three tiles read the
-   * same truncated string and none of them is usable. The shared run is dropped
-   * and the differing tail becomes the label, with the full name kept for the
-   * tooltip and the accessible name.
+   * Sensors are read-only numbers, so they get rows rather than tiles, and a
+   * row opens the sensor's detail the way a tile's body does.
    */
-  const sensorStripItems = React.useMemo<RoomSensorStripItem[]>(() => {
-    const entityIds = (sensorsCluster?.widgets ?? []).map((widget) => widget.entityId);
-    return disambiguateEntityLabels(
-      entityIds.map((entityId) => ({
+  const sensorSection = React.useMemo(() => {
+    const allEntityIds = getRoomSectionEntityIds('sensors', activeBuckets);
+    const items = disambiguateEntityLabels(
+      visibleActiveBuckets.sensors.map((entityId) => ({
         entityId,
         name: getEntityFriendlyName(entityId, haStates[entityId]),
       })),
-    ).map((entry) => ({
+    ).map<RoomSensorStripItem>((entry) => ({
       entityId: entry.entityId,
       label: entry.label,
       fullName: entry.fullName,
       reading: resolveEntityReading(entry.entityId, haStates[entry.entityId]),
-      canExpand: hasRecordedHistory(haStates[entry.entityId]),
     }));
-  }, [haStates, sensorsCluster]);
-
-  /**
-   * Sensors are read-only numbers, so they get rows rather than tiles: eight of
-   * them now cost about what two tiles used to, and all eight are shown where
-   * the tile grid quietly stopped at three.
-   */
-  const renderSensorSection = () => {
-    const sectionEntityIds = getRoomSectionEntityIds('sensors', activeBuckets);
-    if (sensorStripItems.length === 0) {
-      // No sensors is still the existing empty state, mobile handling included.
-      return renderWidgetCluster(undefined, {
-        sectionId: 'sensors',
-        label: rt('sensors'),
-        allEntityIds: sectionEntityIds,
-        gridArea: 'sensors',
-        emptyTitle: rt('noSensors'),
-        emptyDescription: rt('sensorsEmptyDescription'),
-      });
-    }
-    const stripLimit = resolveRoomSensorStripLimit(roomsGridBreakpoint);
-    const visibleItems = sensorStripItems.slice(0, stripLimit);
-    const editTarget: RoomSectionEditTarget = {
-      kind: 'widgets',
+    return {
       id: 'sensors',
       label: rt('sensors'),
-      entityIds: uniqueStrings(sectionEntityIds),
+      items,
+      editEntityIds: uniqueStrings(allEntityIds),
+      unavailableCount: allEntityIds.filter(
+        (entityId) => unavailableActiveRoomEntityIds.has(entityId) && !hiddenActiveRoomEntityIds.has(entityId),
+      ).length,
+      hiddenCount: allEntityIds.filter(
+        (entityId) => hiddenActiveRoomEntityIds.has(entityId) && !unavailableActiveRoomEntityIds.has(entityId),
+      ).length,
+      emptyTitle: rt('noSensors'),
+      emptyDescription: rt('sensorsEmptyDescription'),
     };
-    const deviceCount = buildSectionDeviceTargets(
-      sensorStripItems.map((item) => item.entityId),
-    ).length;
+  }, [activeBuckets, haStates, hiddenActiveRoomEntityIds, rt, unavailableActiveRoomEntityIds, visibleActiveBuckets.sensors]);
+
+  const renderSensorSection = () => {
+    const limit = resolveRoomSensorStripLimit(roomsGridBreakpoint);
+    const isExpanded = Boolean(expandedSectionIds.sensors);
+    const shownItems = isExpanded ? sensorSection.items : sensorSection.items.slice(0, limit);
     return (
       <section
+        key="sensors"
         data-room-section="sensors"
         data-room-section-density="strip"
-        className="rooms-surface min-w-0 space-y-2 p-3 transition-[min-height] duration-300 ease-out sm:p-4"
-        style={{ gridArea: 'sensors' }}
+        aria-labelledby="rooms-section-sensors"
+        className="rooms-surface cx-rooms-section"
       >
-        {renderRoomSectionHeader(rt('sensors'), deviceCount, {
-          onOpen: canOpenActiveHaRoomSection ? () => startEditRoomSection(editTarget) : undefined,
-          unavailableHidden: countUnavailableSectionDevices(sectionEntityIds),
-          subtitle:
-            visibleItems.length < sensorStripItems.length
-              ? rt('shownOfTotal', { shown: visibleItems.length, total: sensorStripItems.length })
-              : undefined,
-        })}
-        <RoomSensorStrip
-          items={visibleItems}
-          rt={rt}
-          expandedEntityId={expandedSensorEntityId}
-          onToggleExpanded={(entityId) =>
-            setExpandedSensorEntityId((current) => (current === entityId ? null : entityId))
-          }
-          renderExpanded={(entityId) => {
-            const widget = sensorsCluster?.widgets.find((entry) => entry.entityId === entityId);
-            if (!widget) return null;
-            return renderRoomWidget({ ...widget, layout: { ...widget.layout, w: 4, h: 3 } });
-          }}
+        <SectionHeader
+          id="rooms-section-sensors"
+          title={sensorSection.label}
+          meta={formatSectionMeta(sensorSection.items.length, sensorSection.unavailableCount, shownItems.length)}
+          action={renderSectionEditButton(sensorSection)}
         />
-      </section>
-    );
-  };
-
-  const renderWidgetCluster = (
-    cluster: RoomWidgetCluster | undefined,
-    options?: {
-      sectionId?: string;
-      label?: string;
-      allEntityIds?: string[];
-      gridArea?: string;
-      controls?: React.ReactNode;
-      count?: number;
-      className?: string;
-      emptyTitle?: string;
-      emptyDescription?: string;
-      emptyClassName?: string;
-      previewLimit?: number;
-      gridCols?: number;
-      widgetWidth?: number;
-      gridOptions?: RoomWidgetGridOptions;
-      suppressMobileEmpty?: boolean;
-      /**
-       * Cards whose controls are the point, a fan's speeds or a camera's
-       * picture, stay on the standard tier: never folded into the header row,
-       * never shrunk to dense tiles.
-       */
-      keepFullCards?: boolean;
-    },
-  ) => {
-    if (!cluster) {
-      const sectionEntityIds = options?.allEntityIds ?? [];
-      // Everything the section holds is unavailable. Saying the room has
-      // nothing of this kind configured would be false, so the empty state
-      // says what is actually true.
-      const allUnavailable =
-        sectionEntityIds.some((entityId) => unavailableActiveRoomEntityIds.has(entityId)) &&
-        sectionEntityIds.every(
-          (entityId) => unavailableActiveRoomEntityIds.has(entityId) || hiddenActiveRoomEntityIds.has(entityId),
-        );
-      const emptyTitle =
-        allUnavailable && options?.label ? rt('sectionUnavailableTitle', { section: options.label }) : options?.emptyTitle;
-      const emptyDescription = allUnavailable ? rt('sectionUnavailableDescription') : options?.emptyDescription;
-      if (isMobileRoomsGrid && !options?.suppressMobileEmpty && options?.label && options.sectionId) {
-        return renderEmptyRoomArea(
-          options.gridArea ?? options.sectionId,
-          emptyTitle ?? rt('noDevicesInSection', { section: options.label }),
-          emptyDescription,
-          options.emptyClassName,
-          { kind: 'widgets', id: options.sectionId, label: options.label, entityIds: uniqueStrings(options.allEntityIds ?? []) },
-        );
-      }
-      if (options?.gridArea && emptyTitle) {
-        const emptyEditTarget =
-          options.sectionId && options.label
-            ? { kind: 'widgets' as const, id: options.sectionId, label: options.label, entityIds: uniqueStrings(options.allEntityIds ?? []) }
-            : undefined;
-        return renderEmptyRoomArea(
-          options.gridArea,
-          emptyTitle,
-          emptyDescription,
-          options.emptyClassName,
-          emptyEditTarget,
-        );
-      }
-      // Devices the owner hid by hand are announced here. Unavailable ones are
-      // not: they simply come back when the device does.
-      const manuallyHiddenEntityIds = sectionEntityIds.filter(
-        (entityId) => !unavailableActiveRoomEntityIds.has(entityId),
-      );
-      if (options?.label && options.sectionId && manuallyHiddenEntityIds.length > 0) {
-        const hiddenDeviceCount = buildSectionDeviceTargets(manuallyHiddenEntityIds).length;
-        return (
-          <section className="rooms-surface min-w-0 space-y-3 p-3 transition-[min-height] duration-300 ease-out sm:p-4">
-            {renderRoomSectionHeader(options.label, 0, {
-              onOpen: canOpenActiveHaRoomSection
-                ? () =>
-                    startEditRoomSection({
-                      kind: 'widgets',
-                      id: options.sectionId ?? '',
-                      label: options.label ?? '',
-                      entityIds: uniqueStrings(options.allEntityIds ?? []),
-                    })
-                : undefined,
-            })}
-            <p className="text-xs font-medium text-[color:var(--ui-text-tertiary)]">
-              {rt(hiddenDeviceCount === 1 ? 'hiddenDeviceOne' : 'hiddenDeviceMany', { count: hiddenDeviceCount })}
-            </p>
-          </section>
-        );
-      }
-      return null;
-    }
-    const clusterEntityIds = cluster.widgets.map((widget) => widget.entityId);
-    const editableEntityIds = uniqueStrings(options?.allEntityIds ?? clusterEntityIds);
-    const clusterDeviceCount = buildSectionDeviceTargets(clusterEntityIds).length;
-    const unavailableHidden = countUnavailableSectionDevices(options?.allEntityIds ?? []);
-    const previewLimit = options?.previewLimit ?? ROOM_SECTION_PREVIEW_LIMIT;
-    // The same rule the sensor strip uses: when several entities of one device
-    // share a long name, the tiles keep the half that differs rather than three
-    // identical truncations of the half that does not. Computed across the whole
-    // cluster so the labels do not change when the preview limit does.
-    const labelByEntityId = new Map(
-      disambiguateEntityLabels(
-        cluster.widgets.map((widget) => ({ entityId: widget.entityId, name: widget.title })),
-      ).map((entry) => [entry.entityId, entry.label]),
-    );
-    const visibleWidgets = cluster.widgets
-      .slice(0, previewLimit)
-      .map((widget) => ({ ...widget, title: labelByEntityId.get(widget.entityId) ?? widget.title }));
-    // The header counted devices while the grid rendered entities, so a plug
-    // with four channels read as "1 device" above four tiles, and a preview
-    // limit silently dropped the rest with nothing on screen to say so.
-    const sectionSubtitle =
-      visibleWidgets.length < cluster.widgets.length
-        ? rt('shownOfTotal', { shown: visibleWidgets.length, total: cluster.widgets.length })
-        : undefined;
-    const openSection = canOpenActiveHaRoomSection
-      ? () =>
-          startEditRoomSection({
-            kind: 'widgets',
-            id: cluster.id,
-            label: cluster.label,
-            entityIds: editableEntityIds,
-          })
-      : undefined;
-
-    // Fans and cameras keep their full cards whatever their count: a header row
-    // only fits a toggle and a dense tile only fits a name, and neither is why
-    // anyone opens a fan or a camera.
-    const naturalDensity = resolveRoomSectionDensity(visibleWidgets.length);
-    const density = options?.keepFullCards ? 'standard' : naturalDensity;
-
-    // One device does not earn a card inside a card. The section keeps its
-    // glass surface and its header and drops the grid entirely; the control
-    // rides in the header row at full touch size.
-    if (density === 'inline' && !options?.controls) {
-      const soleWidget = visibleWidgets[0];
-      const inlineWidget: Widget = {
-        ...soleWidget,
-        layout: { ...soleWidget.layout, w: 1, h: 1 },
-      };
-      return (
-        <section
-          data-room-section={options?.sectionId ?? cluster.id}
-          data-room-section-density="inline"
-          className={cn('rooms-surface min-w-0 p-3 transition-[min-height] duration-300 ease-out sm:p-4', options?.className)}
-          style={options?.gridArea ? { gridArea: options.gridArea } : undefined}
-        >
-          {renderRoomSectionHeader(cluster.label, options?.count ?? clusterDeviceCount, {
-            onOpen: openSection,
-            subtitle: sectionSubtitle,
-            unavailableHidden,
-            trailing: (
-              <div className="relative h-11 w-[8.75rem] shrink-0 self-center overflow-hidden sm:w-[11rem]">
-                {renderRoomWidget(inlineWidget)}
-                {renderRoomTileStatusBadge(inlineWidget)}
-              </div>
-            ),
-          })}
-        </section>
-      );
-    }
-
-    const sectionGridCols = resolveRoomSectionGridCols(options?.sectionId ?? cluster.id, roomsGridBreakpoint, roomWidgetGridCols);
-    const denseGridCols = resolveDenseGridCols(density, roomsGridBreakpoint);
-    const clusterGridCols = Math.max(1, Math.round(options?.gridCols ?? denseGridCols ?? sectionGridCols));
-    const responsiveGridOptions = resolveRoomSectionGridOptions(options?.sectionId ?? cluster.id, roomsGridBreakpoint);
-    const baseGridOptions =
-      options?.gridOptions ?? (options?.widgetWidth ? { ...responsiveGridOptions, widgetWidth: options.widgetWidth } : responsiveGridOptions);
-    // Two or three devices pay the section's fixed chrome between them, so
-    // their tiles are capped at one grid row and at a third of the row: the
-    // group then fits on a single row instead of two, and a light that is on no
-    // longer spends a second row on a slider inside what is only a launcher.
-    // A third, not one column: a wide screen gives the dense grid six columns,
-    // and one of them left a device name two letters long.
-    const denseTileWidth = Math.max(1, Math.floor(clusterGridCols / ROOM_SECTION_DENSE_MAX_TILES));
-    const widgetGridOptions =
-      density === 'dense'
-        ? {
-            ...baseGridOptions,
-            resolveSpan: (widget: Widget, span: RoomWidgetGridSpan, breakpoint: GridEngineBreakpoint) => {
-              const resolved = baseGridOptions?.resolveSpan?.(widget, span, breakpoint) ?? span;
-              return { ...resolved, w: denseTileWidth, h: DENSE_TILE_ROW_SPAN };
-            },
-          }
-        : baseGridOptions;
-    const gridRowCount = resolveRoomWidgetGridRowCount(visibleWidgets, roomsGridBreakpoint, clusterGridCols, widgetGridOptions);
-    const clusterMinHeight = resolveRoomWidgetClusterMinHeightPx(
-      gridRowCount,
-      roomsGridBreakpoint,
-      Boolean(options?.controls),
-    );
-    return (
-      <section
-        data-room-section={options?.sectionId ?? cluster.id}
-        data-room-section-density={density}
-        className={cn('rooms-surface min-w-0 space-y-3 p-3 transition-[min-height] duration-300 ease-out sm:p-4', options?.className)}
-        style={{
-          ...(options?.gridArea ? { gridArea: options.gridArea } : null),
-          minHeight: clusterMinHeight > 0 ? clusterMinHeight : undefined,
-        }}
-      >
-        {renderRoomSectionHeader(cluster.label, options?.count ?? clusterDeviceCount, {
-          onOpen: openSection,
-          subtitle: sectionSubtitle,
-          unavailableHidden,
-        })}
-        {options?.controls ? <div>{options.controls}</div> : null}
-        {renderWidgetGrid(visibleWidgets, clusterGridCols, gridRowCount, widgetGridOptions)}
-      </section>
-    );
-  };
-
-  const mediaShuffleEnabled =
-    mediaEntity?.shuffleEnabled ??
-    (typeof mediaEntity?.rawAttributes?.shuffle === 'boolean'
-      ? mediaEntity.rawAttributes.shuffle
-      : typeof mediaEntity?.rawAttributes?.shuffle_enabled === 'boolean'
-        ? mediaEntity.rawAttributes.shuffle_enabled
-        : false);
-  const mediaRepeatMode = `${
-    mediaEntity?.repeatMode ??
-    mediaEntity?.rawAttributes?.repeat ??
-    mediaEntity?.rawAttributes?.repeat_mode ??
-    'off'
-  }`.trim().toLowerCase();
-  const mediaRepeatActive = mediaRepeatMode !== '' && mediaRepeatMode !== 'off' && mediaRepeatMode !== 'none';
-  const mediaCoverUrl = mediaEntity?.imageUrl;
-  const toggleSelectedMediaPlayback = () => {
-    if (!mediaEntityId) return;
-    void onCallService?.('media_player', 'media_play_pause', { entity_id: mediaEntityId });
-  };
-  const skipSelectedMediaPrevious = () => {
-    if (!mediaEntityId) return;
-    void onCallService?.('media_player', 'media_previous_track', { entity_id: mediaEntityId });
-  };
-  const skipSelectedMediaNext = () => {
-    if (!mediaEntityId) return;
-    void onCallService?.('media_player', 'media_next_track', { entity_id: mediaEntityId });
-  };
-  const toggleSelectedMediaShuffle = () => {
-    if (!mediaEntityId) return;
-    void onCallService?.('media_player', 'shuffle_set', {
-      entity_id: mediaEntityId,
-      shuffle: !mediaShuffleEnabled,
-    });
-  };
-  const toggleSelectedMediaRepeat = () => {
-    if (!mediaEntityId) return;
-    const nextRepeat = mediaRepeatMode === 'off' || mediaRepeatMode === 'none' || mediaRepeatMode === ''
-      ? 'all'
-      : mediaRepeatMode === 'all'
-        ? 'one'
-        : 'off';
-    void onCallService?.('media_player', 'repeat_set', {
-      entity_id: mediaEntityId,
-      repeat: nextRepeat,
-    });
-  };
-
-  const renderMediaPlayerArea = () => {
-    const mediaEditTarget: RoomSectionEditTarget = {
-      kind: 'widgets',
-      id: 'media',
-      label: 'Media',
-      entityIds: getRoomSectionEntityIds('media', activeBuckets),
-    };
-    if (showMediaBottomBar) {
-      return null;
-    }
-    if (!mediaRoomWidget || mediaRoomWidgets.length === 0) {
-      return renderEmptyRoomArea(
-        'media',
-        rt('noMedia'),
-        rt('mediaEmptyDescription'),
-        undefined,
-        mediaEditTarget,
-      );
-    }
-    if (useMediaBottomBar) {
-      return (
-        <section
-          className="relative flex min-w-0 flex-col gap-3 overflow-visible p-0"
-          style={{ gridArea: 'media' }}
-        >
-          {renderFloatingSectionEditButton(mediaEditTarget)}
-          <div className="-mx-1.5">
-            <div
-              ref={mediaSwiperRef}
-              className={ROOM_SWIPER_SCROLLER_CLASS}
-              onScroll={handleMediaSwiperScroll}
-              {...mediaSwiperPointerHandlers}
-            >
-              {mediaRoomWidgets.map((widget) => {
-                const entity = haStates[widget.entityId];
-                const coverUrl = entity?.imageUrl;
-                const playerLabel = getEntityFriendlyName(widget.entityId, entity);
-                return (
-                  <div key={widget.id} className="min-w-0 basis-full snap-center shrink-0 px-1.5">
-                    <div className="flex min-w-0 items-center gap-3 rounded-xl border border-white/[0.08] bg-white/[0.045] p-2.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08)] backdrop-blur-xl">
-                      <div className="h-12 w-12 shrink-0 overflow-hidden rounded-xl bg-white/10">
-                        {coverUrl ? (
-                          <img src={coverUrl} alt="" className="h-full w-full object-cover" />
-                        ) : (
-                          <div className="flex h-full w-full items-center justify-center text-white/70">
-                            <Music2 size={19} />
-                          </div>
-                        )}
-                      </div>
-                      <div className="min-w-0 flex-1">
-                        <p className="truncate text-sm font-semibold leading-tight text-white">{playerLabel}</p>
-                        <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-white/52">
-                          {rt('noPlayback')}
-                        </p>
-                      </div>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          setSelectedMediaEntityId(widget.entityId);
-                          void onCallService?.('media_player', 'media_play_pause', { entity_id: widget.entityId });
-                        }}
-                        className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white text-zinc-950 shadow-[0_8px_20px_rgba(255,255,255,0.18)] transition-transform active:scale-95"
-                        aria-label={`Avvia ${playerLabel}`}
-                      >
-                        <Play size={17} />
-                      </button>
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-            {mediaRoomWidgets.length > 1 ? (
-              <div className="mt-3 flex items-center justify-center gap-1.5">
-                {mediaRoomWidgets.map((widget, index) => {
-                  const active = widget.entityId === mediaEntityId;
-                  return (
-                    <button
-                      key={widget.entityId}
-                      type="button"
-                      className={cn(
-                        'h-1.5 rounded-full transition-all duration-200 active:scale-95',
-                        active ? 'w-5 bg-white shadow-[0_0_10px_rgba(255,255,255,0.28)]' : 'w-1.5 bg-white/28 hover:bg-white/48',
-                      )}
-                      onClick={() => {
-                        setSelectedMediaEntityId(widget.entityId);
-                        scrollToMediaSlide(index);
-                      }}
-                      aria-label={rt('showItem', { name: widget.title })}
-                    />
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-        </section>
-      );
-    }
-    return (
-      <section
-        className="relative flex min-h-[16rem] min-w-0 flex-col overflow-visible p-0"
-        style={{ gridArea: 'media' }}
-      >
-        {renderFloatingSectionEditButton(mediaEditTarget)}
-        <div className="min-h-0 flex-1">
-          <div className="-mx-1.5 h-full min-h-[16rem]">
-            <div
-              ref={mediaSwiperRef}
-              className={cn(ROOM_SWIPER_SCROLLER_CLASS, 'h-full')}
-              onScroll={handleMediaSwiperScroll}
-              {...mediaSwiperPointerHandlers}
-            >
-              {mediaRoomWidgets.map((widget) => (
-                <div key={widget.id} className="min-w-0 basis-full snap-center shrink-0 px-1.5">
-                  <div className="h-full min-h-[16rem] min-w-0 overflow-hidden">
-                    {renderRoomWidget(widget)}
-                  </div>
-                </div>
-              ))}
-            </div>
-            {mediaRoomWidgets.length > 1 ? (
-              <div className="mt-3 flex items-center justify-center gap-1.5">
-                {mediaRoomWidgets.map((widget, index) => {
-                  const active = widget.entityId === mediaEntityId;
-                  return (
-                    <button
-                      key={widget.entityId}
-                      type="button"
-                      className={cn(
-                        'h-1.5 rounded-full transition-all duration-200 active:scale-95',
-                        active ? 'w-5 bg-white shadow-[0_0_10px_rgba(255,255,255,0.28)]' : 'w-1.5 bg-white/28 hover:bg-white/48',
-                      )}
-                      onClick={() => {
-                        setSelectedMediaEntityId(widget.entityId);
-                        scrollToMediaSlide(index);
-                      }}
-                      aria-label={rt('showItem', { name: widget.title })}
-                    />
-                  );
-                })}
-              </div>
-            ) : null}
-          </div>
-        </div>
-      </section>
-    );
-  };
-
-  const renderMobileBottomEmptySections = () => {
-    if (!isMobileRoomsGrid) {
-      return null;
-    }
-
-    const emptySections = [
-      !climateControlModel && !fansCluster
-        ? renderEmptyRoomArea(
-            'clima-empty',
-            rt('noClimate'),
-            rt('climateEmptyDescription'),
-            undefined,
-            {
-              kind: 'widgets',
-              id: 'clima',
-              label: rt('climate'),
-              entityIds: getRoomSectionEntityIds('clima', activeBuckets),
-            },
-            { mobileOutsideGrid: true },
-          )
-        : null,
-      !lightsCluster
-        ? renderEmptyRoomArea(
-            'lights-empty',
-            rt('noLights'),
-            rt('lightsEmptyDescription'),
-            undefined,
-            {
-              kind: 'widgets',
-              id: 'lights',
-              label: rt('lights'),
-              entityIds: getRoomSectionEntityIds('lights', activeBuckets),
-            },
-            { mobileOutsideGrid: true },
-          )
-        : null,
-      !switchesCluster
-        ? renderEmptyRoomArea(
-            'switches-empty',
-            rt('noSwitches'),
-            rt('switchesEmptyDescription'),
-            undefined,
-            {
-              kind: 'widgets',
-              id: 'switches',
-              label: rt('switches'),
-              entityIds: getRoomSectionEntityIds('switches', activeBuckets),
-            },
-            { mobileOutsideGrid: true },
-          )
-        : null,
-      !sensorsCluster
-        ? renderEmptyRoomArea(
-            'sensors-empty',
-            rt('noSensors'),
-            rt('sensorsEmptyDescription'),
-            undefined,
-            {
-              kind: 'widgets',
-              id: 'sensors',
-              label: rt('sensors'),
-              entityIds: getRoomSectionEntityIds('sensors', activeBuckets),
-            },
-            { mobileOutsideGrid: true },
-          )
-        : null,
-      !securityCluster
-        ? renderEmptyRoomArea(
-            'security-empty',
-            rt('noSecurity'),
-            rt('securityEmptyDescription'),
-            undefined,
-            {
-              kind: 'widgets',
-              id: 'security',
-              label: rt('security'),
-              entityIds: getRoomSectionEntityIds('security', activeBuckets),
-            },
-            { mobileOutsideGrid: true },
-          )
-        : null,
-      !mediaRoomWidget || mediaRoomWidgets.length === 0
-        ? renderEmptyRoomArea(
-            'media-empty',
-            rt('noMedia'),
-            rt('mediaEmptyDescription'),
-            undefined,
-            {
-              kind: 'widgets',
-              id: 'media',
-              label: rt('domainMedia'),
-              entityIds: getRoomSectionEntityIds('media', activeBuckets),
-            },
-            { mobileOutsideGrid: true },
-          )
-        : null,
-      accessoryCards.length === 0
-        ? renderEmptyRoomArea(
-            'accessories-empty',
-            rt('noAccessories'),
-            rt('accessoriesDescription'),
-            undefined,
-            {
-              kind: 'accessories',
-              id: 'accessories',
-              label: rt('accessories'),
-              entityIds: getRoomSectionEntityIds('accessories', activeBuckets),
-            },
-            { mobileOutsideGrid: true },
-          )
-        : null,
-    ].filter(Boolean);
-
-    if (emptySections.length === 0) {
-      return null;
-    }
-
-    return <div className="relative z-10 mt-4 grid min-w-0 gap-4">{emptySections}</div>;
-  };
-
-  const renderMediaBottomBar = () => {
-    if (!showMediaBottomBar || !mediaRoomWidget || !mediaEntityId) {
-      return null;
-    }
-    return (
-      <div className="fixed inset-x-0 bottom-[calc(var(--app-safe-bottom)+4.9rem)] z-[160] px-2 md:hidden">
-        <div className="relative mx-auto max-w-xl overflow-hidden rounded-xl border border-white/12 bg-[#16171d]/88 shadow-[0_18px_48px_rgba(0,0,0,0.38)] backdrop-blur-2xl">
-          {mediaCoverUrl ? (
-            <div
-              aria-hidden="true"
-              className="absolute inset-0 scale-110 bg-cover bg-center opacity-70 blur-2xl"
-              style={{ backgroundImage: `url("${mediaCoverUrl}")` }}
-            />
-          ) : null}
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-[linear-gradient(90deg,rgba(6,8,12,0.82),rgba(6,8,12,0.68)_46%,rgba(6,8,12,0.78)),linear-gradient(180deg,rgba(255,255,255,0.12),rgba(255,255,255,0.02)_40%,rgba(0,0,0,0.18))]"
-          />
-          <div
-            className="relative h-0.5 bg-white/22"
-            aria-hidden="true"
-          >
-            <div className="h-full bg-white" style={{ width: `${Math.round(mediaProgress * 100)}%` }} />
-          </div>
-          <div className="relative flex min-w-0 items-center gap-2.5 px-2.5 py-2.5">
-            <div className="h-11 w-11 shrink-0 overflow-hidden rounded-xl bg-white/10">
-              {mediaCoverUrl ? (
-                <img src={mediaCoverUrl} alt="" className="h-full w-full object-cover" />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-white/70">
-                  <Music2 size={18} />
-                </div>
-              )}
-            </div>
-            <button
-              type="button"
-              onClick={toggleSelectedMediaPlayback}
-              className="min-w-0 flex-1 text-left"
-              aria-label={rt('playPause')}
-            >
-              <p className="truncate text-sm font-semibold leading-tight text-white">{mediaTitle}</p>
-              <p className="mt-0.5 truncate text-[11px] font-medium leading-tight text-white/58">{mediaArtist}</p>
-            </button>
-            <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={toggleSelectedMediaShuffle}
-                className={cn('inline-flex h-8 w-8 items-center justify-center rounded-full text-white/72 transition-colors active:scale-95', mediaShuffleEnabled && 'bg-white text-zinc-950')}
-                aria-label="Shuffle"
-                aria-pressed={mediaShuffleEnabled}
-              >
-                <Shuffle size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={skipSelectedMediaPrevious}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/72 transition-colors active:scale-95"
-                aria-label={rt('previousTrack')}
-              >
-                <SkipBack size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={toggleSelectedMediaPlayback}
-                className="inline-flex h-9 w-9 items-center justify-center rounded-full bg-white text-zinc-950 shadow-[0_8px_20px_rgba(255,255,255,0.18)] transition-transform active:scale-95"
-                aria-label={mediaIsPlaying ? rt('pause') : rt('play')}
-              >
-                {mediaIsPlaying ? <Pause size={16} /> : <Play size={16} />}
-              </button>
-              <button
-                type="button"
-                onClick={skipSelectedMediaNext}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/72 transition-colors active:scale-95"
-                aria-label={rt('nextTrack')}
-              >
-                <SkipForward size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={toggleSelectedMediaRepeat}
-                className={cn('inline-flex h-8 w-8 items-center justify-center rounded-full text-white/72 transition-colors active:scale-95', mediaRepeatActive && 'bg-white text-zinc-950')}
-                aria-label="Repeat"
-                aria-pressed={mediaRepeatActive}
-              >
-                <Repeat2 size={15} />
-              </button>
-            </div>
-          </div>
-        </div>
-      </div>
-    );
-  };
-
-  const renderSectionDeviceIcon = (target: RoomSectionDeviceTarget) => {
-    const domain = target.domains[0] ?? '';
-    if (domain === 'light') return <Lightbulb size={18} />;
-    if (domain === 'climate') return <Thermometer size={18} />;
-    if (domain === 'media_player') return <Speaker size={18} />;
-    if (domain === 'switch' || domain === 'input_boolean') return <Tv size={18} />;
-    if (domain === 'fan') return <Fan size={18} />;
-    if (domain === 'sensor' || domain === 'binary_sensor') return <Thermometer size={18} />;
-    if (domain === 'lock') return <Lock size={18} />;
-    if (domain === 'camera') return <Video size={18} />;
-    if (domain === 'cover') return <ChevronRight size={18} />;
-    if (domain === 'weather') return <Leaf size={18} />;
-    if (domain === 'scene') return <Play size={18} />;
-    return <Layers size={18} />;
-  };
-
-  const renderQuickEntityIcon = (domain: string, size = 28) => {
-    if (domain === 'light') return <Lightbulb size={size} />;
-    if (domain === 'climate') return <Thermometer size={size} />;
-    if (domain === 'media_player') return <Speaker size={size} />;
-    if (domain === 'switch' || domain === 'input_boolean') return <Tv size={size} />;
-    if (domain === 'fan') return <Fan size={size} />;
-    if (domain === 'sensor' || domain === 'binary_sensor') return <Thermometer size={size} />;
-    if (domain === 'lock') return <Lock size={size} />;
-    if (domain === 'camera') return <Video size={size} />;
-    if (domain === 'cover') return <ChevronRight size={size} />;
-    if (domain === 'weather') return <Leaf size={size} />;
-    if (domain === 'scene') return <Play size={size} />;
-    return <Layers size={size} />;
-  };
-
-  const resolveQuickEntitySlider = (entity: RoomSectionDeviceEntityTarget) => {
-    const state = haStates[entity.entityId];
-    if (entity.domain === 'light') {
-      return {
-        value: resolveLightBrightnessPercent(state) ?? (isEntityOn(entity.entityId, state) ? 100 : 0),
-        min: 0,
-        max: 100,
-        step: 1,
-        accent: 'rgb(250 204 21 / 0.24)',
-        label: rt('brightness'),
-        onChange: (value: number) => {
-          const nextBrightness = Math.round(value);
-          if (nextBrightness <= 0) {
-            return onCallService?.('light', 'turn_off', { entity_id: entity.entityId });
-          }
-          return onCallService?.('light', 'turn_on', {
-            entity_id: entity.entityId,
-            brightness_pct: Math.max(1, Math.min(100, nextBrightness)),
-          });
-        },
-      };
-    }
-    if (entity.domain === 'media_player') {
-      const volume = toNumber(state?.volumeLevel) ?? toNumber(state?.rawAttributes?.volume_level);
-      if (volume === undefined) {
-        return null;
-      }
-      return {
-        value: Math.max(0, Math.min(100, Math.round(volume * 100))),
-        min: 0,
-        max: 100,
-        step: 1,
-        accent: 'rgb(133 173 255 / 0.24)',
-        label: 'Volume',
-        onChange: (value: number) => {
-          return onCallService?.('media_player', 'volume_set', {
-            entity_id: entity.entityId,
-            volume_level: Math.max(0, Math.min(1, value / 100)),
-          });
-        },
-      };
-    }
-    if (entity.domain === 'cover') {
-      const position =
-        toNumber(state?.currentValue) ??
-        toNumber(state?.numericValue) ??
-        toNumber(state?.rawAttributes?.current_position) ??
-        toNumber(state?.rawAttributes?.position);
-      if (position === undefined) {
-        return null;
-      }
-      return {
-        value: Math.max(0, Math.min(100, Math.round(position))),
-        min: 0,
-        max: 100,
-        step: 1,
-        accent: 'rgb(148 163 184 / 0.22)',
-        label: 'Posizione',
-        onChange: (value: number) => {
-          return onCallService?.('cover', 'set_cover_position', {
-            entity_id: entity.entityId,
-            position: Math.round(value),
-          });
-        },
-      };
-    }
-    return null;
-  };
-
-  const canQuickToggleEntity = (entity: RoomSectionDeviceEntityTarget) =>
-    Boolean(
-      onCallService &&
-        ['light', 'switch', 'input_boolean', 'fan', 'media_player', 'cover', 'scene'].includes(entity.domain),
-    );
-
-  const markQuickEntityTogglePending = (entityId: string, isOn: boolean, brightnessPct?: number) => {
-    setOptimisticRoomToggleByEntityId((current) => ({
-      ...current,
-      [entityId]: {
-        isOn,
-        brightnessPct,
-        expiresAt: Date.now() + ROOM_LIGHT_OPTIMISTIC_TTL_MS,
-      },
-    }));
-  };
-
-  const clearQuickEntityTogglePending = (entityId: string) => {
-    setOptimisticRoomToggleByEntityId((current) => {
-      if (!current[entityId]) {
-        return current;
-      }
-      const next = { ...current };
-      delete next[entityId];
-      return next;
-    });
-  };
-
-  const clearQuickSliderDraft = (entityId: string) => {
-    setQuickSliderDraftByEntityId((current) => {
-      if (!current[entityId]) {
-        return current;
-      }
-      const next = { ...current };
-      delete next[entityId];
-      return next;
-    });
-  };
-
-  const handleQuickEntitySliderChange = (
-    entityId: string,
-    slider: NonNullable<ReturnType<typeof resolveQuickEntitySlider>>,
-    value: number,
-  ) => {
-    const clampedValue = Math.max(slider.min, Math.min(slider.max, value));
-    const steppedValue =
-      slider.step > 0
-        ? Math.max(slider.min, Math.min(slider.max, Math.round((clampedValue - slider.min) / slider.step) * slider.step + slider.min))
-        : clampedValue;
-
-    setQuickSliderDraftByEntityId((current) => ({
-      ...current,
-      [entityId]: {
-        value: steppedValue,
-        expiresAt: Date.now() + ROOM_QUICK_SLIDER_DRAFT_TTL_MS,
-      },
-    }));
-
-    const result = slider.onChange(steppedValue);
-    if (result) {
-      void result.then((success) => {
-        if (success === false) {
-          clearQuickSliderDraft(entityId);
-        }
-      });
-    }
-  };
-
-  const toggleQuickEntity = (entity: RoomSectionDeviceEntityTarget) => {
-    if (!onCallService) {
-      return;
-    }
-    const state = haStates[entity.entityId];
-    const isOn = optimisticRoomToggleByEntityId[entity.entityId]?.isOn ?? isEntityOn(entity.entityId, state);
-    if (entity.domain === 'light') {
-      const nextIsOn = !isOn;
-      const nextBrightnessPct = nextIsOn ? resolveLightBrightnessPercent(state) ?? 100 : undefined;
-      markQuickEntityTogglePending(entity.entityId, nextIsOn, nextBrightnessPct);
-      void onCallService('light', nextIsOn ? 'turn_on' : 'turn_off', { entity_id: entity.entityId }).then((success) => {
-        if (success === false) {
-          clearQuickEntityTogglePending(entity.entityId);
-        }
-      });
-      return;
-    }
-    if (entity.domain === 'switch' || entity.domain === 'input_boolean' || entity.domain === 'fan') {
-      // fan.turn_on and fan.turn_off take the same shape as the switch call,
-      // so the branch is shared; entity.domain is what is actually sent.
-      const nextIsOn = !isOn;
-      markQuickEntityTogglePending(entity.entityId, nextIsOn);
-      void onCallService(entity.domain, nextIsOn ? 'turn_on' : 'turn_off', { entity_id: entity.entityId }).then((success) => {
-        if (success === false) {
-          clearQuickEntityTogglePending(entity.entityId);
-        }
-      });
-      return;
-    }
-    if (entity.domain === 'media_player') {
-      void onCallService('media_player', 'media_play_pause', { entity_id: entity.entityId });
-      return;
-    }
-    if (entity.domain === 'cover') {
-      void onCallService('cover', isOn ? 'close_cover' : 'open_cover', { entity_id: entity.entityId });
-      return;
-    }
-    if (entity.domain === 'scene') {
-      void onCallService('scene', 'turn_on', { entity_id: entity.entityId });
-    }
-  };
-
-  const renderQuickEntityCard = (
-    entity: RoomSectionDeviceEntityTarget,
-    target: RoomSectionDeviceTarget,
-    options?: { compact?: boolean },
-  ) => {
-    const state = haStates[entity.entityId];
-    const pendingToggle = optimisticRoomToggleByEntityId[entity.entityId];
-    const isHidden = !entity.isVisible;
-    const baseIsOn = pendingToggle?.isOn ?? isEntityOn(entity.entityId, state);
-    const resolvedSlider = !isSectionTargetSelectionMode ? resolveQuickEntitySlider(entity) : null;
-    const slider = resolvedSlider && (entity.domain !== 'light' || baseIsOn) ? resolvedSlider : null;
-    const sliderDraft = slider ? quickSliderDraftByEntityId[entity.entityId] : undefined;
-    const sliderValue = slider
-      ? Math.max(slider.min, Math.min(slider.max, sliderDraft?.value ?? slider.value))
-      : 0;
-    const isOn = entity.domain === 'light' && sliderDraft ? sliderValue > 0 : baseIsOn;
-    const isPoweringOn = Boolean(pendingToggle?.isOn && !isSectionTargetSelectionMode);
-    const sliderPct = slider
-      ? ((sliderValue - slider.min) / Math.max(1, slider.max - slider.min)) * 100
-      : 0;
-    const showToggle = canQuickToggleEntity(entity) || isSectionTargetSelectionMode;
-    const isSwitchQuickCard = entity.domain === 'switch' || entity.domain === 'input_boolean';
-    const secondaryLabel = target.kind === 'device' && hasDistinctDeviceName(target) ? target.name : formatDomainLabel(entity.domain, rt);
-    const iconSize = options?.compact ? 24 : 30;
-    const toggleSizeClass = options?.compact ? 'h-9 w-9' : 'h-11 w-11';
-
-    return (
-      <div
-        key={entity.entityId}
-        className={cn(
-          'relative isolate aspect-square min-w-0 overflow-hidden rounded-xl border text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_14px_34px_rgba(0,0,0,0.16)] transition-all',
-          options?.compact ? 'p-2.5' : 'p-3.5',
-          isHidden
-            ? 'border-white/[0.055] bg-black/12 text-white/42'
-            : isSwitchQuickCard
-              ? isOn
-                ? 'border-emerald-300/24 bg-emerald-500/34 text-white'
-                : 'border-white/[0.07] bg-white/[0.045] text-white'
-              : isOn
-                ? 'border-[#facc15]/18 bg-[rgb(72_59_24_/_0.74)] text-white'
-                : 'border-white/[0.07] bg-white/[0.045] text-white',
-        )}
-      >
-        {slider ? (
+        {sensorSection.items.length > 0 ? (
           <>
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute inset-y-0 left-0 z-0 transition-[width]"
-              style={{ width: `${sliderPct}%`, background: slider.accent }}
+            <RoomSensorStrip
+              items={shownItems}
+              rt={rt}
+              onOpen={(entityId) => onOpenEntity?.(entityId)}
+              formatNumber={(value) => formatNumber(value, { maximumFractionDigits: 1 })}
             />
-            <GlassSlider
-              variant="overlay"
-              data-quick-control="true"
-              data-quick-slider="true"
-              min={slider.min}
-              max={slider.max}
-              step={slider.step}
-              value={sliderValue}
-              onClick={(event) => event.stopPropagation()}
-              onChange={(event) => handleQuickEntitySliderChange(entity.entityId, slider, Number(event.currentTarget.value))}
-              className="absolute inset-0 z-10 h-full w-full cursor-ew-resize opacity-0 [touch-action:pan-y]"
-              aria-label={`${slider.label} ${entity.name}`}
-            />
+            {renderMoreButton('sensors', sensorSection.items.length, limit)}
           </>
-        ) : null}
-        <div className="pointer-events-none relative z-20 flex h-full flex-col">
-          <div className="flex items-start justify-between gap-2">
-            <span
-              className={cn(
-                'text-white/72',
-                isOn && (isSwitchQuickCard ? 'text-emerald-200' : 'text-[#facc15]'),
-                isHidden && 'text-white/32',
-              )}
-            >
-              {renderQuickEntityIcon(entity.domain, iconSize)}
-            </span>
-            {showToggle ? (
-              <button
-                type="button"
-                data-quick-control="true"
-                onPointerDown={(event) => event.stopPropagation()}
-                onClick={(event) => {
-                  event.stopPropagation();
-                  if (isSectionTargetSelectionMode) {
-                    toggleRoomEntityVisibility(entity.entityId);
-                    return;
-                  }
-                  toggleQuickEntity(entity);
-                }}
-                className={cn(
-                  'pointer-events-auto relative z-30 inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full p-[2px] text-white shadow-sm transition-all active:scale-95',
-                  toggleSizeClass,
-                  isHidden && 'text-white/45',
-                )}
-                aria-label={
-                  isSectionTargetSelectionMode
-                    ? rt(entity.isVisible ? 'hideItem' : 'showNamedItem', { name: entity.name })
-                    : rt(isOn ? 'turnOff' : 'turnOn', { name: entity.name })
-                }
-              >
-                {isPoweringOn ? (
-                  <span
-                    aria-hidden="true"
-                    className="absolute inset-0 animate-spin rounded-full bg-[conic-gradient(from_0deg,rgba(255,255,255,0),rgba(255,255,255,0.95),rgba(255,255,255,0))] motion-reduce:animate-none"
-                  />
-                ) : null}
-                <span
-                  aria-hidden="true"
-                  className={cn(
-                    'absolute inset-[2px] rounded-full backdrop-blur-md transition-colors',
-                    isOn && !isSectionTargetSelectionMode
-                      ? isSwitchQuickCard
-                        ? 'bg-emerald-500/68'
-                        : 'bg-[rgb(72_59_24_/_0.92)]'
-                      : isHidden
-                        ? 'bg-white/14'
-                        : 'bg-white/28',
-                  )}
-                />
-                <span
-                  className={cn(
-                    'relative z-10 h-4 w-4 rounded-full border-[3px]',
-                    isSectionTargetSelectionMode
-                      ? entity.isVisible
-                        ? 'border-white bg-white'
-                        : 'border-white/70'
-                      : isOn
-                        ? 'border-white bg-white'
-                        : 'border-white/80',
-                  )}
-                />
-              </button>
-            ) : null}
-          </div>
-          <div className="mt-auto min-w-0 pt-3">
-            <p className={cn('line-clamp-2 font-bold leading-tight', options?.compact ? 'text-[13px]' : 'text-[15px]', isHidden ? 'text-white/44' : 'text-white/90')}>
-              {entity.name}
-            </p>
-            <p
-              className={cn(
-                'mt-1 truncate font-semibold leading-tight',
-                options?.compact ? 'text-[11px]' : 'text-[12px]',
-                isOn ? (isSwitchQuickCard ? 'text-emerald-100' : 'text-[#fde68a]') : isHidden ? 'text-white/34' : 'text-white/62',
-              )}
-            >
-              {entity.status}
-            </p>
-            <p className={cn('mt-1 truncate text-[10px] font-semibold uppercase tracking-[0.08em]', isHidden ? 'text-white/24' : 'text-white/30')}>
-              {secondaryLabel}
-            </p>
-          </div>
-        </div>
-      </div>
+        ) : (
+          renderSectionEmpty(sensorSection)
+        )}
+      </section>
     );
   };
 
-  const renderSectionDeviceSheet = () => {
-    if (!canManageRooms || !editingRoomSection || !sectionDeviceSheetMode) {
-      return null;
+  const hasSectionContent = (sectionId: string) =>
+    sectionId === 'sensors'
+      ? sensorSection.items.length > 0
+      : (roomSections.get(sectionId)?.tiles.length ?? 0) > 0;
+
+  // The catch-all section only takes room when it shows something, or when the
+  // owner hid something in it and may want it back.
+  const isSectionWorthShowing = (sectionId: string) =>
+    sectionId !== 'accessories' ||
+    hasSectionContent('accessories') ||
+    (roomSections.get('accessories')?.hiddenCount ?? 0) > 0;
+
+  const renderSectionById = (sectionId: string) =>
+    sectionId === 'sensors' ? renderSensorSection() : renderTileSection(roomSections.get(sectionId));
+
+  // A phone reads the room top to bottom: what needs attention first (an
+  // unlocked door, something playing), then comfort, lights and the rest.
+  // Sections with nothing to show wait at the end.
+  const mobileSectionOrder = isSecurityAlert
+    ? ['security', 'clima', 'lights', 'switches', 'sensors', 'media', 'accessories']
+    : isAnyMediaActive
+      ? ['media', 'clima', 'lights', 'switches', 'sensors', 'security', 'accessories']
+      : ['clima', 'lights', 'switches', 'sensors', 'media', 'security', 'accessories'];
+
+  // ── Section editor sheet ─────────────────────────────────────────────────
+
+  const renderTargetText = (target: RoomSectionDeviceTarget, extra?: string) => (
+    <span className="cx-rooms-row__text">
+      <span className="cx-rooms-row__name">{formatGroupTitle(target.name)}</span>
+      <span className="cx-rooms-row__meta">
+        {[hasDistinctDeviceName(target) ? target.deviceName : null, extra ?? target.subtitle].filter(Boolean).join(' · ')}
+      </span>
+    </span>
+  );
+
+  const renderTargetIcon = (domain: string) => {
+    const Icon = iconForDomain(domain);
+    return (
+      <span className="cx-edit-row__icon" aria-hidden="true">
+        <Icon size={18} strokeWidth={2} />
+      </span>
+    );
+  };
+
+  const renderEntityVisibilityRow = (entity: RoomSectionDeviceEntityTarget) => (
+    <li key={entity.entityId} className="cx-edit-row">
+      {renderTargetIcon(entity.domain)}
+      <span className="cx-rooms-row__text">
+        <span className="cx-rooms-row__name">{entity.name}</span>
+        <span className="cx-rooms-row__meta">{entity.status}</span>
+      </span>
+      <Switch
+        checked={entity.isVisible}
+        onChange={() => toggleRoomEntityVisibility(entity.entityId)}
+        label={rt('showInRoom', { name: entity.name })}
+        disabled={sectionActionBusy}
+      />
+    </li>
+  );
+
+  const renderSectionTarget = (target: RoomSectionDeviceTarget) => {
+    const isSelected = Boolean(selectedSectionTargetIds[target.id]);
+    const visibleCount = target.entities.filter((entity) => entity.isVisible).length;
+    const countLabel =
+      target.entities.length > 1
+        ? `${rt('visibleCount', { visible: visibleCount, total: target.entities.length })} · ${target.domains
+            .map((domain) => formatDomainLabel(domain, rt))
+            .join(' / ')}`
+        : undefined;
+
+    // Selecting: the whole row is one button and holds no other control.
+    if (isSectionTargetSelectionMode) {
+      return (
+        <li key={target.id}>
+          <button
+            type="button"
+            className="cx-rooms-select-row"
+            aria-pressed={isSelected}
+            onClick={() => toggleSectionTargetSelection(target.id)}
+            disabled={sectionActionBusy}
+          >
+            <span className="cx-rooms-check" aria-hidden="true">
+              {isSelected ? <Check size={14} strokeWidth={3} /> : null}
+            </span>
+            {renderTargetIcon(target.domains[0] ?? '')}
+            {renderTargetText(target, countLabel)}
+          </button>
+        </li>
+      );
     }
-    const selectedCount = selectedSectionTargets.length;
-    const selectedAddCount = selectedSectionAddTargets.length;
-    const canMove = selectedCount > 0 && Boolean(sectionMoveTargetAreaId) && sectionMoveTargetAreaId !== activeRoomTab?.id;
-    const canAddSelectedTargets = activeRoomTab?.source === 'ha' && selectedAddCount > 0;
-    const moveLabel = rt(selectedCount === 1 ? 'moveDeviceOne' : 'moveDevices');
-    const addLabel =
-      selectedAddCount === 0
-        ? rt('selectDevices')
-        : selectedAddCount === 1
-          ? rt('addDeviceOne')
-          : rt('addDeviceMany', { count: selectedAddCount });
+
+    if (target.entities.length === 1) {
+      return renderEntityVisibilityRow(target.entities[0]);
+    }
 
     return (
-      <GlassBottomSheet
-        isOpen
-        onClose={() => {
-          if (!sectionActionBusy) {
-            setSectionDeviceSheetMode(null);
-            setSelectedSectionAddTargetIds({});
-          }
-        }}
-        title={sectionDeviceSheetMode === 'add' ? rt('addDevice') : rt('moveDevices')}
-        position="container"
-        usePortal={false}
-        dismissible={!sectionActionBusy}
-        showHeader={false}
-        zIndex={30}
-      >
-          {sectionDeviceSheetMode === 'add' ? (
-            <>
-              <div className="text-center">
-                <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-primary)] shadow-[0_12px_24px_var(--ui-shadow-soft)]">
-                  <Plus size={22} />
-                </span>
-                <h3 className="mt-3 text-lg font-bold tracking-normal text-[color:var(--ui-text-primary)]">{rt('addDevice')}</h3>
-                <p className="mt-0.5 text-sm font-medium text-[color:var(--ui-text-secondary)]">{editingRoomSection.label}</p>
-              </div>
-              <label className="mt-5 flex items-center gap-2 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3.5 py-2 text-sm shadow-[inset_0_1px_0_rgba(255,255,255,0.14)]">
-                <Search size={15} className="text-[color:var(--ui-text-secondary)]" />
-                <input
-                  value={sectionDeviceSearch}
-                  onChange={(event) => setSectionDeviceSearch(event.target.value)}
-                  className="min-w-0 flex-1 bg-transparent text-sm font-medium text-[color:var(--ui-text-primary)] outline-none placeholder:text-[color:var(--ui-text-secondary)]"
-                  placeholder={rt('searchDevice')}
-                />
-              </label>
-              {selectedAddCount > 0 ? (
-                <div className="mt-3 flex items-center justify-between gap-3 px-1">
-                  <p className="truncate text-xs font-semibold text-[color:rgb(var(--ui-accent-rgb)/0.96)]">
-                    {rt(selectedAddCount === 1 ? 'selectedOne' : 'selectedMany', { count: selectedAddCount })}
-                  </p>
-                  <button
-                    type="button"
-                    onClick={() => {
-                      setSelectedSectionAddTargetIds({});
-                      setSectionActionError(null);
-                    }}
-                    disabled={sectionActionBusy}
-                    className="shrink-0 text-xs font-semibold text-[color:var(--ui-text-secondary)] transition-colors hover:text-[color:var(--ui-text-primary)] disabled:cursor-wait disabled:opacity-55"
-                  >
-                    {rt('clear')}
-                  </button>
-                </div>
-              ) : null}
-              <div className="mt-4 max-h-[42dvh] overflow-y-auto pr-1 glass-scrollbar">
-                {visibleSectionAddCandidates.length > 0 ? (
-                  <div className="grid gap-2">
-                    {visibleSectionAddCandidates.map((target) => {
-                      const areaLabel = target.areaId ? areaById.get(target.areaId)?.name ?? rt('otherRoom') : rt('noRoom');
-                      const isSelected = Boolean(selectedSectionAddTargetIds[target.id]);
-                      return (
-                        <button
-                          key={target.id}
-                          type="button"
-                          onClick={() => toggleSectionAddTargetSelection(target.id)}
-                          disabled={sectionActionBusy}
-                          aria-pressed={isSelected}
-                          className={cn(
-                            'flex min-w-0 items-center gap-3 rounded-2xl border p-3 text-left shadow-sm transition-all active:scale-[0.99] disabled:cursor-wait disabled:opacity-60',
-                            isSelected
-                              ? 'border-[color:rgb(var(--ui-accent-rgb)/0.6)] bg-[linear-gradient(135deg,rgb(var(--ui-accent-rgb)/0.22)_0%,rgb(var(--ui-accent-secondary-rgb)/0.14)_100%)] shadow-[0_12px_24px_var(--ui-shadow-soft)]'
-                              : 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] hover:bg-[color:var(--ui-surface-glass-strong)]',
-                          )}
-                        >
-                          <span
-                            className={cn(
-                              'flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border transition-colors',
-                              isSelected
-                                ? 'border-[color:rgb(var(--ui-accent-rgb)/0.54)] bg-[color:rgb(var(--ui-accent-rgb)/0.2)] text-[color:rgb(var(--ui-accent-rgb)/0.98)]'
-                                : 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-secondary)]',
-                            )}
-                          >
-                            {renderSectionDeviceIcon(target)}
-                          </span>
-                          <span className="min-w-0 flex-1">
-                            <span className="block truncate text-sm font-bold text-[color:var(--ui-text-primary)]">{target.name}</span>
-                            {hasDistinctDeviceName(target) ? (
-                              <span className="mt-0.5 block truncate text-xs font-semibold text-[color:var(--ui-text-primary)]">{target.deviceName}</span>
-                            ) : null}
-                            <span className="mt-0.5 block truncate text-[11px] font-semibold text-[color:var(--ui-text-secondary)]">
-                              {areaLabel} - {target.subtitle}
-                            </span>
-                          </span>
-                          <span
-                            className={cn(
-                              'inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors',
-                              isSelected
-                                ? 'bg-[color:rgb(var(--ui-accent-rgb)/0.9)] text-slate-950'
-                                : 'bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-secondary)]',
-                            )}
-                          >
-                            {isSelected ? <Check size={14} strokeWidth={3} /> : <Plus size={16} />}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                ) : (
-                  <div className="px-4 py-8 text-center">
-                    <p className="text-sm font-bold text-[color:var(--ui-text-primary)]">{rt('noDevicesAvailable')}</p>
-                    <p className="mt-1 text-xs font-semibold text-[color:var(--ui-text-secondary)]">
-                      {rt('noDevicesSearchDescription')}
-                    </p>
-                  </div>
-                )}
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!canAddSelectedTargets || !activeRoomTab) {
-                    return;
-                  }
-                  const hiddenTargets = selectedSectionAddTargets.filter(
-                    (target) => target.areaId === activeRoomTab.id,
-                  );
-                  hiddenTargets.forEach((target) => {
-                    target.entityIds.forEach((entityId) => {
-                      if (hiddenActiveRoomEntityIds.has(entityId)) {
-                        toggleRoomEntityVisibility(entityId);
-                      }
-                    });
-                  });
-                  const targetsToAssign = selectedSectionAddTargets.filter(
-                    (target) => target.areaId !== activeRoomTab.id,
-                  );
-                  const success =
-                    targetsToAssign.length === 0
-                      ? true
-                      : await assignSectionTargetsToArea(targetsToAssign, activeRoomTab.id);
-                  if (success) {
-                    setSelectedSectionAddTargetIds({});
-                    setSectionDeviceSheetMode(null);
-                  }
-                }}
-                disabled={!canAddSelectedTargets || sectionActionBusy}
-                className="mt-4 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[color:rgb(var(--ui-accent-rgb)/0.45)] bg-[linear-gradient(135deg,rgb(var(--ui-accent-rgb)/0.88)_0%,rgb(var(--ui-accent-secondary-rgb)/0.72)_100%)] px-5 py-3 text-sm font-bold text-slate-950 shadow-[0_14px_30px_var(--ui-shadow-soft)] transition-all hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:border-[color:var(--ui-border)] disabled:bg-[color:var(--ui-surface-glass)] disabled:text-[color:var(--ui-text-secondary)] disabled:shadow-none disabled:brightness-100 disabled:opacity-60"
-              >
-                <Plus size={16} />
-                {sectionActionBusy ? rt('adding') : addLabel}
-              </button>
-            </>
-          ) : (
-            <>
-              <div className="text-center">
-                <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-primary)] shadow-[0_12px_24px_var(--ui-shadow-soft)]">
-                  <Move size={22} />
-                </span>
-                <h3 className="mt-3 text-lg font-bold tracking-normal text-[color:var(--ui-text-primary)]">{rt('move')}</h3>
-                <p className="mt-0.5 text-sm font-medium text-[color:var(--ui-text-secondary)]">{rt(selectedCount === 1 ? 'selectedOne' : 'selectedMany', { count: selectedCount })}</p>
-              </div>
-              {selectedSectionTargets.length > 0 ? (
-                <div className="mt-5 flex justify-center gap-2 overflow-hidden">
-                  {selectedSectionTargets.slice(0, 3).map((target) => (
-                    <div
-                      key={target.id}
-                      className="flex w-20 flex-col items-center gap-2 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3 text-center shadow-sm"
-                      title={hasDistinctDeviceName(target) ? `${target.name} - ${target.deviceName}` : target.name}
-                    >
-                      <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-secondary)]">
-                        {renderSectionDeviceIcon(target)}
-                      </span>
-                      <span className="max-w-full truncate text-[11px] font-bold text-[color:var(--ui-text-primary)]">{target.name}</span>
-                      {hasDistinctDeviceName(target) ? (
-                        <span className="max-w-full truncate text-[10px] font-semibold text-[color:var(--ui-text-secondary)]">{target.deviceName}</span>
-                      ) : null}
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              <div className="mt-5 grid gap-2">
-                {effectiveHaAreas.map((area) => {
-                  const isCurrentRoom = area.area_id === activeRoomTab?.id;
-                  const isSelectedArea = sectionMoveTargetAreaId === area.area_id;
-                  return (
-                    <button
-                      key={area.area_id}
-                      type="button"
-                      onClick={() => {
-                        if (!isCurrentRoom) {
-                          setSectionMoveTargetAreaId(area.area_id);
-                          setSectionActionError(null);
-                        }
-                      }}
-                      disabled={isCurrentRoom || sectionActionBusy}
-                      className={cn(
-                        'rounded-full border px-4 py-2.5 text-sm font-bold transition-all active:scale-[0.99] disabled:cursor-not-allowed',
-                        isSelectedArea
-                          ? 'border-[color:rgb(var(--ui-accent-rgb)/0.55)] bg-[linear-gradient(135deg,rgb(var(--ui-accent-rgb)/0.24)_0%,rgb(var(--ui-accent-secondary-rgb)/0.16)_100%)] text-[color:var(--ui-text-primary)]'
-                          : 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-surface-glass-strong)] hover:text-[color:var(--ui-text-primary)]',
-                        isCurrentRoom && 'opacity-45',
-                      )}
-                    >
-                      {area.name}
-                    </button>
-                  );
-                })}
-              </div>
-              <button
-                type="button"
-                onClick={async () => {
-                  if (!canMove) {
-                    setSectionActionError(rt('destinationRequired'));
-                    return;
-                  }
-                  const success = await assignSectionTargetsToArea(selectedSectionTargets, sectionMoveTargetAreaId);
-                  if (success) {
-                    setSectionDeviceSheetMode(null);
-                    setSectionMoveTargetAreaId('');
-                  }
-                }}
-                disabled={!canMove || sectionActionBusy}
-                className="mt-5 inline-flex w-full items-center justify-center gap-2 rounded-full border border-[color:rgb(var(--ui-accent-rgb)/0.45)] bg-[linear-gradient(135deg,rgb(var(--ui-accent-rgb)/0.88)_0%,rgb(var(--ui-accent-secondary-rgb)/0.72)_100%)] px-5 py-3 text-sm font-bold text-slate-950 shadow-[0_14px_30px_var(--ui-shadow-soft)] transition-all hover:brightness-105 active:scale-[0.99] disabled:cursor-not-allowed disabled:border-[color:var(--ui-border)] disabled:bg-[color:var(--ui-surface-glass)] disabled:text-[color:var(--ui-text-secondary)] disabled:shadow-none disabled:brightness-100 disabled:opacity-60"
-              >
-                <Move size={16} />
-                {sectionActionBusy ? rt('moving') : moveLabel}
-              </button>
-            </>
-          )}
-          {sectionActionError ? <p className="mt-3 text-center text-xs font-semibold text-rose-400">{sectionActionError}</p> : null}
-      </GlassBottomSheet>
+      <li key={target.id} className="cx-rooms-device">
+        <div className="cx-rooms-device__header">
+          <span className="cx-rooms-row__name">{formatGroupTitle(target.name)}</span>
+          <span className="cx-rooms-row__meta">
+            {[hasDistinctDeviceName(target) ? target.deviceName : null, countLabel].filter(Boolean).join(' · ')}
+          </span>
+        </div>
+        <ul className="cx-rooms-device__entities">{target.entities.map(renderEntityVisibilityRow)}</ul>
+      </li>
     );
   };
 
@@ -6441,12 +3351,12 @@ export function RoomsDashboard({
       const holdSelected = holdOptions.find((option) => option.id === (binding?.holdEntityId ?? '')) ?? holdOptions[0];
       const timerSelected = timerOptions.find((option) => option.id === (binding?.timerEntityId ?? '')) ?? timerOptions[0];
       return (
-        <div key={key} className="min-w-0 rounded-xl border border-white/[0.08] bg-white/[0.04] p-3">
-          <p className="truncate text-xs font-semibold text-white/82">{title}</p>
+        <div key={key} className="min-w-0 border-b border-[color:var(--ui-separator)] pb-3 last:border-0 last:pb-0">
+          <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">{title}</p>
           {inheritedFromRoom ? (
-            <p className="mt-0.5 truncate text-[10px] font-medium text-white/38">{rt('lockoutInherited')}</p>
+            <p className="mt-0.5 truncate text-xs text-[color:var(--ui-text-secondary)]">{rt('lockoutInherited')}</p>
           ) : null}
-          <div className="mt-2.5 grid min-w-0 gap-2 sm:grid-cols-2">
+          <div className="mt-2 grid min-w-0 gap-2">
             <GlassDropdown
               size="compact"
               portalZIndex={280}
@@ -6481,383 +3391,956 @@ export function RoomsDashboard({
     const roomBinding = lightLockoutConfig.byRoom[activeRoomAreaId];
 
     return (
-      <section className="mb-5 min-w-0 rounded-xl border border-white/[0.08] bg-white/[0.03] p-3.5">
-        <h3 className="text-sm font-semibold text-white/88">{rt('lockoutTitle')}</h3>
-        <p className="mt-1.5 max-w-3xl text-[11px] leading-relaxed text-white/42">{rt('lockoutDescription')}</p>
-        {lightLockoutSaveState === 'error' ? (
-          <p className="mt-2 text-[11px] font-semibold text-rose-200/82">{rt('lockoutSaveFailed')}</p>
-        ) : null}
-        {lightLockoutSaveState === 'readonly' ? (
-          <p className="mt-2 text-[11px] font-semibold text-amber-200/78">{rt('lockoutReadOnly')}</p>
-        ) : null}
-        <div className="mt-3 grid min-w-0 gap-2.5">
-          {renderBindingRow(
-            'room',
-            rt('lockoutRoomScope'),
-            lightEntityIds[0] ?? activeRoomAreaId,
-            roomBinding,
-            false,
-            (next) => void setRoomLockoutBinding(activeRoomAreaId, next),
-          )}
-          {lightEntityIds.map((entityId) => {
-            const perLight = lightLockoutConfig.byLight[entityId];
-            return renderBindingRow(
-              entityId,
-              getEntityFriendlyName(entityId, haStates[entityId]),
-              entityId,
-              perLight ?? roomBinding,
-              !perLight && Boolean(roomBinding?.holdEntityId),
-              (next) => void setLightLockoutBinding(entityId, next),
-            );
-          })}
-        </div>
+      <section className="cx-rooms-form" aria-labelledby="rooms-lockout-title">
+        <h3 id="rooms-lockout-title" className="cx-rooms-subheading">{rt('lockoutTitle')}</h3>
+        <p className="cx-rooms-hint">{rt('lockoutDescription')}</p>
+        {lightLockoutSaveState === 'error' ? <p className="cx-rooms-error">{rt('lockoutSaveFailed')}</p> : null}
+        {lightLockoutSaveState === 'readonly' ? <p className="cx-rooms-hint">{rt('lockoutReadOnly')}</p> : null}
+        {renderBindingRow(
+          'room',
+          rt('lockoutRoomScope'),
+          lightEntityIds[0] ?? activeRoomAreaId,
+          roomBinding,
+          false,
+          (next) => void setRoomLockoutBinding(activeRoomAreaId, next),
+        )}
+        {lightEntityIds.map((entityId) => {
+          const perLight = lightLockoutConfig.byLight[entityId];
+          return renderBindingRow(
+            entityId,
+            getEntityFriendlyName(entityId, haStates[entityId]),
+            entityId,
+            perLight ?? roomBinding,
+            !perLight && Boolean(roomBinding?.holdEntityId),
+            (next) => void setLightLockoutBinding(entityId, next),
+          );
+        })}
         {/* The ordering is a sorting aid, never a decision: nothing here is
             pre-selected on the strength of a name. */}
-        <p className="mt-2.5 text-[10px] font-medium text-white/32">{rt('lockoutSuggested')}</p>
+        <p className="cx-rooms-hint">{rt('lockoutSuggested')}</p>
       </section>
     );
   };
 
-  const renderSectionEditOverlay = () => {
+  const renderSectionBackButton = () => (
+    <button
+      type="button"
+      className="cx-link-button cx-rooms-back"
+      onClick={() => {
+        setSectionEditorPane('list');
+        setSectionActionError(null);
+      }}
+      disabled={sectionActionBusy}
+    >
+      <ChevronLeft size={16} aria-hidden="true" />
+      {rt('backTo', { section: editingRoomSection?.label ?? '' })}
+    </button>
+  );
+
+  const renderSectionListPane = () => {
+    const selectedCount = selectedSectionTargets.length;
+    const hasSelection = selectedCount > 0;
+    const defaultMoveAreaId =
+      effectiveHaAreas.find((area) => area.area_id !== activeRoomTab?.id)?.area_id ?? '';
+    return (
+      <>
+        <div className="cx-rooms-toolbar" role="toolbar" aria-label={rt('editSection', { section: editingRoomSection?.label ?? '' })}>
+          {isSectionTargetSelectionMode ? (
+            <>
+              <span className="cx-rooms-toolbar__status" aria-live="polite">
+                {hasSelection ? rt(selectedCount === 1 ? 'selectedOne' : 'selectedMany', { count: selectedCount }) : rt('selectDevices')}
+              </span>
+              <button
+                type="button"
+                className="cx-header-button"
+                onClick={() => {
+                  setSectionEditorPane('move');
+                  setSectionMoveTargetAreaId((current) => current || defaultMoveAreaId);
+                  setSectionActionError(null);
+                }}
+                disabled={!hasSelection || sectionActionBusy || effectiveHaAreas.length <= 1}
+              >
+                <Move size={16} aria-hidden="true" />
+                {rt('move')}
+              </button>
+              <button
+                type="button"
+                className="cx-rooms-danger-button"
+                onClick={() => void assignSectionTargetsToArea(selectedSectionTargets, null)}
+                disabled={!hasSelection || sectionActionBusy}
+              >
+                <Trash2 size={16} aria-hidden="true" />
+                {rt('removeFromRoom')}
+              </button>
+              <button
+                type="button"
+                className="cx-primary-button"
+                onClick={cancelSectionTargetSelection}
+                disabled={sectionActionBusy}
+              >
+                {rt('done')}
+              </button>
+            </>
+          ) : (
+            <>
+              <button
+                type="button"
+                className="cx-header-button"
+                onClick={() => {
+                  setSectionEditorPane('add');
+                  setSectionDeviceSearch('');
+                  setSelectedSectionAddTargetIds({});
+                  setSectionActionError(null);
+                }}
+                disabled={sectionActionBusy}
+              >
+                <Plus size={16} aria-hidden="true" />
+                {rt('addDevices')}
+              </button>
+              <button
+                type="button"
+                className="cx-header-button"
+                onClick={enterSectionSelectionMode}
+                disabled={sectionActionBusy || sectionEditTargets.length === 0}
+              >
+                <ListChecks size={16} aria-hidden="true" />
+                {rt('select')}
+              </button>
+            </>
+          )}
+        </div>
+        {sectionActionError ? <p className="cx-rooms-error" role="alert">{sectionActionError}</p> : null}
+        {sectionEditTargets.length > 0 ? (
+          <p className="cx-rooms-hint">{isSectionTargetSelectionMode ? rt('selectHint') : rt('editorHint')}</p>
+        ) : null}
+        {renderLightLockoutEditor()}
+        {sectionEditTargets.length > 0 ? (
+          <ul className="cx-rooms-list">{sectionEditTargets.map(renderSectionTarget)}</ul>
+        ) : (
+          <div className="cx-rooms-empty">
+            <p className="cx-rooms-empty__text">
+              <span className="cx-rooms-empty__title">{rt('emptySection')}</span>
+              {rt('emptySectionAction')}
+            </p>
+          </div>
+        )}
+      </>
+    );
+  };
+
+  const renderSectionAddPane = () => {
+    const selectedAddCount = selectedSectionAddTargets.length;
+    const canAddSelectedTargets = activeRoomTab?.source === 'ha' && selectedAddCount > 0;
+    const addLabel =
+      selectedAddCount === 0
+        ? rt('selectDevices')
+        : selectedAddCount === 1
+          ? rt('addDeviceOne')
+          : rt('addDeviceMany', { count: selectedAddCount });
+    return (
+      <>
+        {renderSectionBackButton()}
+        <h3 className="cx-rooms-subheading">{rt('addDevice')}</h3>
+        <label className="cx-rooms-field">
+          <span className="sr-only">{rt('searchDevice')}</span>
+          <span className="relative block">
+            <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-[color:var(--ui-text-secondary)]" />
+            <input
+              type="search"
+              value={sectionDeviceSearch}
+              onChange={(event) => setSectionDeviceSearch(event.target.value)}
+              className={`${ROOM_FORM_INPUT_CLASS} cx-rooms-input--search`}
+              placeholder={rt('searchDevice')}
+            />
+          </span>
+        </label>
+        {selectedAddCount > 0 ? (
+          <div className="cx-rooms-toolbar">
+            <span className="cx-rooms-toolbar__status" aria-live="polite">
+              {rt(selectedAddCount === 1 ? 'selectedOne' : 'selectedMany', { count: selectedAddCount })}
+            </span>
+            <button
+              type="button"
+              className="cx-link-button"
+              onClick={() => {
+                setSelectedSectionAddTargetIds({});
+                setSectionActionError(null);
+              }}
+              disabled={sectionActionBusy}
+            >
+              {rt('clear')}
+            </button>
+          </div>
+        ) : null}
+        {visibleSectionAddCandidates.length > 0 ? (
+          <ul className="cx-rooms-list">
+            {visibleSectionAddCandidates.map((target) => {
+              const areaLabel = target.areaId ? areaById.get(target.areaId)?.name ?? rt('otherRoom') : rt('noRoom');
+              const isSelected = Boolean(selectedSectionAddTargetIds[target.id]);
+              return (
+                <li key={target.id}>
+                  <button
+                    type="button"
+                    className="cx-rooms-select-row"
+                    onClick={() => toggleSectionAddTargetSelection(target.id)}
+                    disabled={sectionActionBusy}
+                    aria-pressed={isSelected}
+                  >
+                    <span className="cx-rooms-check" aria-hidden="true">
+                      {isSelected ? <Check size={14} strokeWidth={3} /> : null}
+                    </span>
+                    {renderTargetIcon(target.domains[0] ?? '')}
+                    {renderTargetText(target, `${areaLabel} · ${target.subtitle}`)}
+                  </button>
+                </li>
+              );
+            })}
+          </ul>
+        ) : (
+          <div className="cx-rooms-empty">
+            <p className="cx-rooms-empty__text">
+              <span className="cx-rooms-empty__title">{rt('noDevicesAvailable')}</span>
+              {rt('noDevicesSearchDescription')}
+            </p>
+          </div>
+        )}
+        {sectionActionError ? <p className="cx-rooms-error" role="alert">{sectionActionError}</p> : null}
+        <button
+          type="button"
+          className="cx-primary-button"
+          onClick={async () => {
+            if (!canAddSelectedTargets || !activeRoomTab) {
+              return;
+            }
+            // A device already in this room was only hidden: showing it again
+            // is all adding it means.
+            selectedSectionAddTargets
+              .filter((target) => target.areaId === activeRoomTab.id)
+              .forEach((target) => {
+                target.entityIds.forEach((entityId) => {
+                  if (hiddenActiveRoomEntityIds.has(entityId)) {
+                    toggleRoomEntityVisibility(entityId);
+                  }
+                });
+              });
+            const targetsToAssign = selectedSectionAddTargets.filter((target) => target.areaId !== activeRoomTab.id);
+            const success =
+              targetsToAssign.length === 0 ? true : await assignSectionTargetsToArea(targetsToAssign, activeRoomTab.id);
+            if (success) {
+              setSelectedSectionAddTargetIds({});
+              setSectionEditorPane('list');
+            }
+          }}
+          disabled={!canAddSelectedTargets || sectionActionBusy}
+        >
+          <Plus size={16} aria-hidden="true" />
+          {sectionActionBusy ? rt('adding') : addLabel}
+        </button>
+      </>
+    );
+  };
+
+  const renderSectionMovePane = () => {
+    const selectedCount = selectedSectionTargets.length;
+    const canMove = selectedCount > 0 && Boolean(sectionMoveTargetAreaId) && sectionMoveTargetAreaId !== activeRoomTab?.id;
+    return (
+      <>
+        {renderSectionBackButton()}
+        <h3 className="cx-rooms-subheading">{rt('moveDevices')}</h3>
+        <p className="cx-rooms-hint">
+          {selectedSectionTargets.map((target) => formatGroupTitle(target.name)).join(', ')}
+        </p>
+        <ul className="cx-rooms-list" aria-label={rt('destinationRoom')}>
+          {effectiveHaAreas.map((area) => {
+            const isCurrentRoom = area.area_id === activeRoomTab?.id;
+            const isSelectedArea = sectionMoveTargetAreaId === area.area_id;
+            return (
+              <li key={area.area_id}>
+                <button
+                  type="button"
+                  className="cx-rooms-select-row"
+                  aria-pressed={isSelectedArea}
+                  onClick={() => {
+                    setSectionMoveTargetAreaId(area.area_id);
+                    setSectionActionError(null);
+                  }}
+                  disabled={isCurrentRoom || sectionActionBusy}
+                >
+                  <span className="cx-rooms-check" aria-hidden="true">
+                    {isSelectedArea ? <Check size={14} strokeWidth={3} /> : null}
+                  </span>
+                  <span className="cx-rooms-row__text">
+                    <span className="cx-rooms-row__name">{area.name}</span>
+                  </span>
+                </button>
+              </li>
+            );
+          })}
+        </ul>
+        {sectionActionError ? <p className="cx-rooms-error" role="alert">{sectionActionError}</p> : null}
+        <button
+          type="button"
+          className="cx-primary-button"
+          onClick={async () => {
+            if (!canMove) {
+              setSectionActionError(rt('destinationRequired'));
+              return;
+            }
+            const success = await assignSectionTargetsToArea(selectedSectionTargets, sectionMoveTargetAreaId);
+            if (success) {
+              setSectionEditorPane('list');
+              setSectionMoveTargetAreaId('');
+            }
+          }}
+          disabled={!canMove || sectionActionBusy}
+        >
+          <Move size={16} aria-hidden="true" />
+          {sectionActionBusy ? rt('moving') : rt(selectedCount === 1 ? 'moveDeviceOne' : 'moveDevices')}
+        </button>
+      </>
+    );
+  };
+
+  const renderSectionEditor = () => {
     if (!canManageRooms || !editingRoomSection) {
       return null;
     }
-    const selectedCount = selectedSectionTargets.length;
-    const hasSelectedSectionTargets = selectedCount > 0;
-    const sectionDeviceCount = sectionEditTargets.length;
-    const defaultMoveAreaId =
-      effectiveHaAreas.find((area) => area.area_id !== activeRoomTab?.id)?.area_id ?? '';
-    const groupedSectionTargets = sectionEditTargets.filter((target) => target.entities.length > 1);
-    const singleSectionTargets = sectionEditTargets.filter((target) => target.entities.length === 1);
-    const hasGroupedAndSingleTargets = groupedSectionTargets.length > 0 && singleSectionTargets.length > 0;
-
-    const renderSectionTargetEntry = (target: RoomSectionDeviceTarget) => {
-      const isSelected = Boolean(selectedSectionTargetIds[target.id]);
-      const isActionSelected = isSectionTargetSelectionMode && isSelected;
-      const singleEntity = target.entities.length === 1 ? target.entities[0] : null;
-      const targetVisibleCount = target.entities.filter((entity) => entity.isVisible).length;
-
-      const sharedTargetHandlers = {
-        role: 'button',
-        tabIndex: 0,
-        'aria-pressed': isSectionTargetSelectionMode ? isSelected : undefined,
-        onPointerDown: (event: React.PointerEvent<HTMLDivElement>) => beginSectionTargetLongPress(target.id, event),
-        onPointerMove: updateSectionTargetLongPress,
-        onPointerUp: clearSectionTargetLongPress,
-        onPointerCancel: clearSectionTargetLongPress,
-        onPointerLeave: clearSectionTargetLongPress,
-        onContextMenu: (event: React.MouseEvent<HTMLDivElement>) => {
-          event.preventDefault();
-          clearSectionTargetLongPress();
-          startSectionTargetSelection(target.id);
-        },
-        onClick: () => {
-          if (suppressNextSectionTargetClickRef.current === target.id) {
-            suppressNextSectionTargetClickRef.current = null;
-            return;
-          }
-          if (isSectionTargetSelectionMode) {
-            toggleSectionTargetSelection(target.id);
-          }
-        },
-        onKeyDown: (event: React.KeyboardEvent<HTMLDivElement>) => {
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            if (isSectionTargetSelectionMode) {
-              toggleSectionTargetSelection(target.id);
-            } else {
-              startSectionTargetSelection(target.id);
-            }
-          }
-        },
-      };
-
-      if (singleEntity) {
-        return (
-          <div
-            key={target.id}
-            {...sharedTargetHandlers}
-            className={cn(
-              'relative min-w-0 cursor-pointer overflow-hidden rounded-xl text-left transition-all active:scale-[0.99]',
-              isActionSelected && 'ring-2 ring-[#85adff]/70 ring-offset-2 ring-offset-[#05070d]',
-            )}
-          >
-            {renderQuickEntityCard(singleEntity, target)}
-          </div>
-        );
-      }
-
-      return (
-        <div
-          key={target.id}
-          {...sharedTargetHandlers}
-          className={cn(
-            'relative flex h-full min-w-0 cursor-pointer flex-col rounded-xl border border-white/[0.075] bg-white/[0.025] p-3 text-left shadow-[inset_0_1px_0_rgba(255,255,255,0.06),0_18px_42px_rgba(0,0,0,0.14)] transition-all active:scale-[0.99]',
-            isActionSelected && 'ring-2 ring-[#85adff]/70 ring-offset-2 ring-offset-[#05070d]',
-          )}
-        >
-          <div className="min-w-0 pr-8">
-            <p className={cn('truncate text-base font-bold leading-tight text-white', isActionSelected && 'text-[#dfe6ff]')}>
-              {formatGroupTitle(target.name)}
-            </p>
-            <p className="mt-1 truncate text-[11px] font-semibold leading-tight text-white/38">
-              {hasDistinctDeviceName(target) ? `${target.deviceName} - ` : ''}
-              {rt('visibleCount', { visible: targetVisibleCount, total: target.entities.length })} - {target.domains.map((domain) => formatDomainLabel(domain, rt)).join(' / ')}
-            </p>
-          </div>
-          <div className="mt-3 min-w-0 border-t border-white/[0.08] pt-3">
-            <div className="grid min-w-0 grid-cols-2 gap-2">
-              {target.entities.map((entity) => renderQuickEntityCard(entity, target, { compact: true }))}
-            </div>
-          </div>
-          {isSectionTargetSelectionMode && isSelected ? (
-            <span
-              className={cn(
-                'absolute right-3 top-3 inline-flex h-5 w-5 items-center justify-center rounded-full border transition-all',
-                'border-white bg-white text-[#3d5afe]',
-              )}
-            >
-              <Check size={13} strokeWidth={3} />
-            </span>
-          ) : null}
-        </div>
-      );
-    };
-
+    const deviceCount = sectionEditTargets.length;
     return (
-      <div className="dashboard-theme-dark fixed inset-0 z-[260] overflow-hidden bg-[#05070d]/86 text-white backdrop-blur-3xl">
-        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02)_28%,rgba(0,0,0,0.18))]" />
-        <div className="relative z-10 flex h-full min-h-0 w-full flex-col p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] sm:p-6 lg:p-8">
-          <header className="relative flex shrink-0 items-start justify-center">
-            {!isSectionTargetSelectionMode ? (
-              <button
-                type="button"
-                onClick={() => setIsSectionInteractionGuideOpen((current) => !current)}
-                aria-label={rt(isSectionInteractionGuideOpen ? 'hideGuide' : 'showGuide')}
-                aria-expanded={isSectionInteractionGuideOpen}
-                className="absolute left-0 top-0 inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/5 text-white/58 transition-all hover:bg-white/10 hover:text-white active:scale-95"
-              >
-                <CircleHelp size={17} />
-              </button>
-            ) : null}
-            <div className="min-w-0 text-center">
-              <span className="mx-auto inline-flex h-14 w-14 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] text-white/82 shadow-sm backdrop-blur-xl">
-                {isSectionTargetSelectionMode ? <Pencil size={20} /> : <Layers size={20} />}
-              </span>
-              <h2 className="mt-3 text-lg font-bold tracking-normal">
-                {isSectionTargetSelectionMode ? rt('edit') : editingRoomSection.label}
-              </h2>
-              <p className="mt-0.5 text-sm font-medium text-white/38">
-                {isSectionTargetSelectionMode
-                  ? rt(selectedCount === 1 ? 'selectedOne' : 'selectedMany', { count: selectedCount })
-                  : rt(sectionDeviceCount === 1 ? 'deviceCountOne' : 'deviceCountMany', { count: sectionDeviceCount })}
-              </p>
-            </div>
-            <button
-              type="button"
-              onClick={() => {
-                clearSectionTargetLongPress();
-                setSelectedSectionTargetIds({});
-                setSelectedSectionAddTargetIds({});
-                setIsSectionTargetSelectionMode(false);
-                setEditingRoomSection(null);
-              }}
-              disabled={sectionActionBusy}
-              className="absolute right-0 top-0 rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:bg-white/10 active:scale-95 disabled:cursor-wait disabled:opacity-55"
-            >
-              {rt('done')}
-            </button>
-          </header>
-
-          <AnimatePresence initial={false}>
-            {!isSectionTargetSelectionMode && isSectionInteractionGuideOpen ? (
-              <motion.div
-                key="room-section-interaction-guide"
-                initial={prefersReducedMotion ? false : { opacity: 0, y: -8, height: 0 }}
-                animate={{ opacity: 1, y: 0, height: 'auto' }}
-                exit={prefersReducedMotion ? { opacity: 0 } : { opacity: 0, y: -6, height: 0 }}
-                transition={{ duration: prefersReducedMotion ? 0.01 : 0.24, ease: [0.22, 1, 0.36, 1] }}
-                className="mt-5 shrink-0 overflow-hidden"
-              >
-                <RoomSectionInteractionGuide onDismiss={() => setIsSectionInteractionGuideOpen(false)} />
-              </motion.div>
-            ) : null}
-          </AnimatePresence>
-
-          {isSectionTargetSelectionMode ? (
-            <div className="mt-8 flex shrink-0 items-start justify-center gap-3 sm:gap-4">
-              <div className="flex flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => {
-                    setSectionDeviceSheetMode('add');
-                    setSectionDeviceSearch('');
-                    setSelectedSectionAddTargetIds({});
-                    setSectionActionError(null);
-                  }}
-                  disabled={sectionActionBusy}
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.07] text-white/78 transition-all hover:bg-white/[0.12] hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-55"
-                  aria-label={rt('addDevice')}
-                  title={rt('addDevice')}
-                >
-                  <Plus size={20} />
-                </button>
-                <span className="text-[10px] font-semibold leading-none text-white/48">{rt('add')}</span>
-              </div>
-              <span aria-hidden="true" className="mt-1 h-12 w-px bg-white/[0.08]" />
-              <div className="flex flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={async () => {
-                    if (!hasSelectedSectionTargets) {
-                      setSectionActionError(rt('selectionRequired'));
-                      return;
-                    }
-                    await assignSectionTargetsToArea(selectedSectionTargets, null);
-                  }}
-                  disabled={!hasSelectedSectionTargets || sectionActionBusy}
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-red-400/10 bg-red-500/12 text-red-200 transition-all hover:bg-red-500/18 hover:text-red-100 active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
-                  aria-label={rt('removeFromRoom')}
-                  title={rt('removeFromRoom')}
-                >
-                  <Trash2 size={18} />
-                </button>
-                <span className={cn('text-[10px] font-semibold leading-none', hasSelectedSectionTargets ? 'text-red-100/58' : 'text-white/24')}>
-                  {rt('remove')}
-                </span>
-              </div>
-              <div className="flex flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={() => {
-                    if (!hasSelectedSectionTargets) {
-                      setSectionActionError(rt('selectionRequired'));
-                      return;
-                    }
-                    setSectionDeviceSheetMode('move');
-                    setSectionMoveTargetAreaId((current) => current || defaultMoveAreaId);
-                    setSectionActionError(null);
-                  }}
-                  disabled={!hasSelectedSectionTargets || sectionActionBusy || effectiveHaAreas.length <= 1}
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.07] text-white/78 transition-all hover:bg-white/[0.12] hover:text-white active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
-                  aria-label={rt('moveDevice')}
-                  title={rt('moveDevice')}
-                >
-                  <Move size={18} />
-                </button>
-                <span className={cn('text-[10px] font-semibold leading-none', hasSelectedSectionTargets ? 'text-white/48' : 'text-white/24')}>
-                  {rt('move')}
-                </span>
-              </div>
-              <span aria-hidden="true" className="mt-1 h-12 w-px bg-white/[0.08]" />
-              <div className="flex flex-col items-center gap-1.5">
-                <button
-                  type="button"
-                  onClick={cancelSectionTargetSelection}
-                  disabled={sectionActionBusy}
-                  className="inline-flex h-12 w-12 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.07] text-white/78 transition-all hover:bg-white/[0.12] hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-55"
-                  aria-label={rt('cancelSelection')}
-                  title={rt('cancelSelection')}
-                >
-                  <X size={18} />
-                </button>
-                <span className="text-[10px] font-semibold leading-none text-white/48">{rt('cancel')}</span>
-              </div>
-            </div>
-          ) : null}
-          {sectionActionError && !sectionDeviceSheetMode ? (
-            <p className="mt-3 text-center text-xs font-semibold text-rose-200/82">{sectionActionError}</p>
-          ) : null}
-
-          <section
-            className={cn(
-              'mt-8 min-h-0 flex-1 overflow-y-auto overscroll-contain glass-scrollbar',
-              isSectionTargetSelectionMode ? 'px-2 pb-2 sm:px-3' : 'pr-1',
-            )}
-          >
-            <div className="mb-4 min-w-0">
-              <p className="truncate text-[11px] font-semibold uppercase tracking-[0.22em] text-white/36">
-                {isSectionTargetSelectionMode ? `${activeRoomTitle} - ${editingRoomSection.label}` : activeRoomTitle}
-              </p>
-            </div>
-            {renderLightLockoutEditor()}
-            {sectionEditTargets.length > 0 ? (
-              <div className="space-y-4">
-                {groupedSectionTargets.length > 0 ? (
-                  <div className="grid grid-cols-1 gap-3 lg:grid-cols-[repeat(auto-fill,minmax(24rem,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(27rem,1fr))]">
-                    {groupedSectionTargets.map(renderSectionTargetEntry)}
-                  </div>
-                ) : null}
-                {singleSectionTargets.length > 0 ? (
-                  <div className={cn(hasGroupedAndSingleTargets && 'border-t border-white/[0.08] pt-4')}>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] lg:grid-cols-[repeat(auto-fill,minmax(15rem,1fr))] 2xl:grid-cols-[repeat(auto-fill,minmax(17rem,1fr))]">
-                      {singleSectionTargets.map(renderSectionTargetEntry)}
-                    </div>
-                  </div>
-                ) : null}
-              </div>
-            ) : (
-              <div
-                className="flex min-h-[12rem] flex-col items-center justify-center px-4 py-8 text-center"
-                onPointerDown={beginSectionActionLongPress}
-                onPointerMove={updateSectionTargetLongPress}
-                onPointerUp={clearSectionTargetLongPress}
-                onPointerCancel={clearSectionTargetLongPress}
-                onPointerLeave={clearSectionTargetLongPress}
-              >
-                <p className="text-sm font-semibold text-white/72">{rt('emptySection')}</p>
-                <p className="mt-2 max-w-sm text-xs leading-relaxed text-white/38">
-                  {rt('emptySectionAction')}
-                </p>
-                <button
-                  type="button"
-                  onPointerDown={(event) => event.stopPropagation()}
-                  onClick={() => {
-                    setSectionDeviceSheetMode('add');
-                    setSectionDeviceSearch('');
-                    setSelectedSectionAddTargetIds({});
-                    setSectionActionError(null);
-                  }}
-                  disabled={sectionActionBusy}
-                  className="mt-5 inline-flex items-center justify-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.06] px-4 py-2 text-xs font-semibold text-white/78 shadow-sm transition-all hover:bg-white/[0.1] hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-55"
-                >
-                  <Plus size={15} />
-                  {rt('addDevice')}
-                </button>
-              </div>
-            )}
-          </section>
-        </div>
-        {renderSectionDeviceSheet()}
-      </div>
+      <DetailSheet
+        open
+        onClose={closeSectionEditor}
+        title={editingRoomSection.label}
+        subtitle={`${activeRoomTitle} · ${rt(deviceCount === 1 ? 'deviceCountOne' : 'deviceCountMany', { count: deviceCount })}`}
+        icon={Layers}
+        closeLabel={rt('close')}
+      >
+        {sectionEditorPane === 'add'
+          ? renderSectionAddPane()
+          : sectionEditorPane === 'move'
+            ? renderSectionMovePane()
+            : renderSectionListPane()}
+      </DetailSheet>
     );
   };
+
+  // ── Room manager ─────────────────────────────────────────────────────────
 
   const isEditingRoom = editingRoom !== null;
   const isEditingHaRoom = editingRoom?.source === 'ha';
   const isRoomFormBusy = editingRoom?.source === 'ha'
     ? areaActionById[editingRoom.id] === 'saving'
     : isCreatingRoom;
-  const canUseHaAreaForm = Boolean(canManageRooms && haConnected && onCallApi);
+  // Offline, nothing new can be made; renaming or deleting a room this browser
+  // already keeps still works.
+  const isRoomFormDisabled = !isEditingRoom && !canUseHaAreaForm;
   const showAreaDetailsControl = canUseHaAreaForm && (!isEditingRoom || isEditingHaRoom);
   const roomFormTitle = isEditingRoom ? rt('editRoom') : rt('newRoom');
-  const roomFormBadge = isEditingRoom
-    ? isEditingHaRoom
-      ? rt('areaHa')
-      : rt('local')
-    : canUseHaAreaForm
-      ? rt('areaHa')
-      : rt('local');
+  const roomFormBadge = isEditingRoom && !isEditingHaRoom ? rt('local') : rt('areaHa');
   const roomFormPrimaryLabel = isEditingRoom
     ? isRoomFormBusy
       ? rt('saving')
       : rt('save')
     : isRoomFormBusy
       ? rt('creating')
-      : canUseHaAreaForm
-      ? rt('create')
-      : rt('add');
+      : rt('create');
+
+  const renderRoomManager = () => (
+    <DetailSheet
+      open={isManageOpen && canManageRooms}
+      onClose={() => setIsManageOpen(false)}
+      title={rt('manageRooms')}
+      icon={House}
+      closeLabel={rt('close')}
+    >
+      <form
+        className="cx-rooms-form"
+        aria-labelledby="rooms-room-form-title"
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitRoomForm();
+        }}
+      >
+        <div className="cx-rooms-form__head">
+          <h3 id="rooms-room-form-title" className="cx-rooms-subheading">{roomFormTitle}</h3>
+          <span className="cx-rooms-badge">{roomFormBadge}</span>
+        </div>
+        <label className="cx-rooms-field">
+          {rt('roomName')}
+          <input
+            value={newRoomName}
+            onChange={(event) => {
+              setNewRoomName(event.target.value);
+              setRoomCreateError(null);
+            }}
+            placeholder={rt('roomExample')}
+            className={ROOM_FORM_INPUT_CLASS}
+            disabled={isRoomFormDisabled}
+          />
+        </label>
+        {showAreaDetailsControl ? (
+          <>
+            <button
+              type="button"
+              className="cx-rooms-disclosure"
+              onClick={() => setIsAreaCreateDetailsOpen((current) => !current)}
+              aria-expanded={isAreaCreateDetailsOpen}
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+              {rt('areaDetails')}
+            </button>
+            {isAreaCreateDetailsOpen ? (
+              <div className="cx-rooms-fields">
+                <div className="cx-rooms-field">
+                  <span>{rt('floor')}</span>
+                  <GlassDropdown
+                    ariaLabel={rt('floor')}
+                    portalZIndex={280}
+                    options={[
+                      { id: '', name: rt('noFloor') },
+                      ...effectiveHaFloors.map<GlassDropdownOption>((floor) => ({ id: floor.floor_id, name: floor.name })),
+                    ]}
+                    selected={
+                      areaCreationDraft.floorId
+                        ? { id: areaCreationDraft.floorId, name: effectiveHaFloors.find((floor) => floor.floor_id === areaCreationDraft.floorId)?.name ?? areaCreationDraft.floorId }
+                        : { id: '', name: rt('noFloor') }
+                    }
+                    onChange={(option) =>
+                      setAreaCreationDraft((current) => ({ ...current, floorId: option.id }))
+                    }
+                  />
+                </div>
+                <label className="cx-rooms-field">
+                  {rt('icon')}
+                  <input
+                    value={areaCreationDraft.icon}
+                    onChange={(event) =>
+                      setAreaCreationDraft((current) => ({ ...current, icon: event.target.value }))
+                    }
+                    placeholder="mdi:sofa"
+                    className={ROOM_FORM_INPUT_CLASS}
+                  />
+                </label>
+                <label className="cx-rooms-field">
+                  {rt('aliases')}
+                  <input
+                    value={areaCreationDraft.aliases}
+                    onChange={(event) =>
+                      setAreaCreationDraft((current) => ({ ...current, aliases: event.target.value }))
+                    }
+                    placeholder={rt('aliasesExample')}
+                    className={ROOM_FORM_INPUT_CLASS}
+                  />
+                  <span className="cx-rooms-hint">{rt('aliasesDescription')}</span>
+                </label>
+                <label className="cx-rooms-field">
+                  {rt('image')}
+                  <input
+                    value={areaCreationDraft.picture}
+                    onChange={(event) =>
+                      setAreaCreationDraft((current) => ({ ...current, picture: event.target.value }))
+                    }
+                    placeholder="/local/rooms/studio.jpg"
+                    className={ROOM_FORM_INPUT_CLASS}
+                  />
+                </label>
+                <label className="cx-rooms-field">
+                  {rt('temperatureEntity')}
+                  <input
+                    list="room-temperature-entities"
+                    value={areaCreationDraft.temperatureEntityId}
+                    onChange={(event) =>
+                      setAreaCreationDraft((current) => ({
+                        ...current,
+                        temperatureEntityId: event.target.value,
+                      }))
+                    }
+                    placeholder="sensor.studio_temperature"
+                    className={ROOM_FORM_INPUT_CLASS}
+                  />
+                </label>
+                <label className="cx-rooms-field">
+                  {rt('humidityEntity')}
+                  <input
+                    list="room-humidity-entities"
+                    value={areaCreationDraft.humidityEntityId}
+                    onChange={(event) =>
+                      setAreaCreationDraft((current) => ({
+                        ...current,
+                        humidityEntityId: event.target.value,
+                      }))
+                    }
+                    placeholder="sensor.studio_humidity"
+                    className={ROOM_FORM_INPUT_CLASS}
+                  />
+                </label>
+              </div>
+            ) : null}
+          </>
+        ) : null}
+        {roomCreateError ? (
+          <p className="cx-rooms-error" role="alert">{roomCreateError}</p>
+        ) : (
+          <p className="cx-rooms-hint">
+            {isEditingRoom
+              ? isEditingHaRoom
+                ? rt('currentHaArea')
+                : rt('browserEditStorage')
+              : !canUseHaAreaForm
+                ? rt('addRoomOffline')
+                : isLoadingAreaMetadata
+                  ? rt('loadingFloors')
+                  : rt('roomSavedToHa')}
+          </p>
+        )}
+        <div className="cx-rooms-actions">
+          <button type="submit" className="cx-primary-button" disabled={isRoomFormBusy || isRoomFormDisabled}>
+            {isEditingRoom ? <Save size={16} aria-hidden="true" /> : <CirclePlus size={16} aria-hidden="true" />}
+            {roomFormPrimaryLabel}
+          </button>
+          {isEditingRoom ? (
+            <button type="button" className="cx-header-button" onClick={resetRoomForm} disabled={isRoomFormBusy}>
+              <X size={16} aria-hidden="true" />
+              {rt('cancel')}
+            </button>
+          ) : null}
+        </div>
+      </form>
+
+      {canUseHaAreaForm ? (
+        <>
+          <datalist id="room-temperature-entities">
+            {temperatureEntityOptions.map((entity) => (
+              <option key={entity.entityId} value={entity.entityId}>
+                {entity.name}
+              </option>
+            ))}
+          </datalist>
+          <datalist id="room-humidity-entities">
+            {humidityEntityOptions.map((entity) => (
+              <option key={entity.entityId} value={entity.entityId}>
+                {entity.name}
+              </option>
+            ))}
+          </datalist>
+        </>
+      ) : null}
+
+      {/*
+        The header switch only appears for a home that already has more than
+        one property. This is the way in for a home whose floor names give the
+        derivation nothing to work with, so a wrong grouping stays correctable
+        without a new control on the page.
+      */}
+      {effectiveHaFloors.length > 0 ? (
+        <button type="button" className="cx-header-button" onClick={() => setIsPropertyLayerOpen(true)}>
+          <Building2 size={16} aria-hidden="true" />
+          {rt('manageProperties')}
+        </button>
+      ) : null}
+
+      <section className="flex flex-col gap-2.5" aria-labelledby="rooms-existing-title">
+        <SectionHeader id="rooms-existing-title" as="h3" title={rt('existingRooms')} meta={String(allRoomTabs.length)} />
+        <ul className="cx-rooms-list">
+          {allRoomTabs.map((tab) => {
+            const haArea = tab.source === 'ha' ? effectiveHaAreas.find((area) => area.area_id === tab.id) ?? null : null;
+            const areaAction = areaActionById[tab.id];
+            const areaError = areaErrorById[tab.id];
+            const isBusy = Boolean(areaAction);
+            return (
+              <li key={`manager-${tab.id}`} className="cx-edit-row">
+                <span className="cx-rooms-row__text">
+                  <span className="cx-rooms-row__name">{tab.name}</span>
+                  <span className="cx-rooms-row__meta">
+                    {areaAction
+                      ? areaAction === 'saving'
+                        ? rt('savingArea')
+                        : rt('deletingArea')
+                      : areaError ?? (tab.source === 'ha' ? rt('haAreaShort') : rt('local'))}
+                  </span>
+                </span>
+                <span className="cx-edit-row__controls">
+                  <button
+                    type="button"
+                    className="cx-rooms-icon-button"
+                    onClick={() => startEditRoom(tab, haArea)}
+                    disabled={isBusy || (tab.source === 'ha' && !haArea)}
+                    aria-label={`${tab.source === 'ha' ? rt('editHaArea') : rt('editRoom')}: ${tab.name}`}
+                    aria-pressed={editingRoom?.id === tab.id}
+                  >
+                    <Pencil size={16} aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    className="cx-rooms-icon-button"
+                    data-danger
+                    onClick={() => setRoomDeleteCandidate({ id: tab.id, name: haArea?.name || tab.name, source: tab.source })}
+                    disabled={isBusy || (tab.source === 'ha' && !onCallApi)}
+                    aria-label={`${tab.source === 'ha' ? rt('deleteHaArea') : rt('deleteRoom')}: ${tab.name}`}
+                  >
+                    <Trash2 size={16} aria-hidden="true" />
+                  </button>
+                </span>
+              </li>
+            );
+          })}
+        </ul>
+        <p className="cx-rooms-hint">{rt('roomStorageDescription')}</p>
+      </section>
+    </DetailSheet>
+  );
+
+  const renderRoomDeleteDialog = () => {
+    const candidate = roomDeleteCandidate;
+    const isDeleting = candidate ? areaActionById[candidate.id] === 'deleting' : false;
+    return (
+      <GlassModal
+        isOpen={Boolean(candidate)}
+        onClose={() => setRoomDeleteCandidate(null)}
+        eyebrow={candidate?.source === 'ha' ? rt('deleteHaArea') : rt('deleteRoom')}
+        title={candidate?.name ?? ''}
+        description={
+          candidate
+            ? candidate.source === 'ha'
+              ? rt('areaDeleteConfirm', { name: candidate.name })
+              : rt('roomDeleteConfirm', { name: candidate.name })
+            : undefined
+        }
+        size="sm"
+        closeLabel={rt('cancel')}
+        dismissible={!isDeleting}
+        footerClassName="grid grid-cols-2"
+        footer={
+          <>
+            <button type="button" className="cx-header-button" onClick={() => setRoomDeleteCandidate(null)} disabled={isDeleting}>
+              {rt('cancel')}
+            </button>
+            <button
+              type="button"
+              className="cx-rooms-danger-button"
+              onClick={() => {
+                if (!candidate) return;
+                if (candidate.source === 'ha') {
+                  void removeHaArea(candidate.id);
+                } else {
+                  removeCustomRoom(candidate.id);
+                }
+              }}
+              disabled={isDeleting}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              {isDeleting ? rt('deleting') : rt('delete')}
+            </button>
+          </>
+        }
+      >
+        {candidate && areaErrorById[candidate.id] ? (
+          <p className="cx-rooms-error" role="alert">{areaErrorById[candidate.id]}</p>
+        ) : null}
+      </GlassModal>
+    );
+  };
+
+  // ── Floors ───────────────────────────────────────────────────────────────
+
+  const chooseFloor = (floorId: string) => {
+    setSelectedFloorId(floorId);
+    setIsFloorLayerOpen(false);
+  };
+
+  const renderFloorForm = ({
+    draft,
+    onChange,
+    onSubmit,
+    onCancel,
+    busy,
+    submitLabel,
+    error,
+    extraActions,
+    title,
+  }: {
+    draft: FloorDraft;
+    onChange: (next: FloorDraft) => void;
+    onSubmit: () => void;
+    onCancel: () => void;
+    busy: boolean;
+    submitLabel: string;
+    error?: string | null;
+    extraActions?: React.ReactNode;
+    title: string;
+  }) => (
+    <form
+      className="cx-rooms-form"
+      aria-label={title}
+      onSubmit={(event) => {
+        event.preventDefault();
+        onSubmit();
+      }}
+    >
+      <label className="cx-rooms-field">
+        {rt('floorName')}
+        <input
+          value={draft.name}
+          onChange={(event) => onChange({ ...draft, name: event.target.value })}
+          className={ROOM_FORM_INPUT_CLASS}
+          placeholder={rt('floorExample')}
+          autoFocus
+        />
+      </label>
+      <div className="cx-rooms-fields">
+        <label className="cx-rooms-field">
+          {rt('voiceAliases')}
+          <input
+            value={draft.aliases}
+            onChange={(event) => onChange({ ...draft, aliases: event.target.value })}
+            className={ROOM_FORM_INPUT_CLASS}
+          />
+        </label>
+        <label className="cx-rooms-field">
+          {rt('floorLevelLabel')}
+          <input
+            value={draft.level}
+            inputMode="numeric"
+            onChange={(event) => onChange({ ...draft, level: event.target.value })}
+            className={ROOM_FORM_INPUT_CLASS}
+            placeholder={rt('floorLevel')}
+          />
+        </label>
+      </div>
+      {error ? <p className="cx-rooms-error" role="alert">{error}</p> : null}
+      <div className="cx-rooms-actions">
+        <button type="submit" className="cx-primary-button" disabled={busy}>
+          <Save size={16} aria-hidden="true" />
+          {submitLabel}
+        </button>
+        <button type="button" className="cx-header-button" onClick={onCancel} disabled={busy}>
+          <X size={16} aria-hidden="true" />
+          {rt('cancel')}
+        </button>
+      </div>
+      {extraActions}
+    </form>
+  );
+
+  const renderFloorRow = (floor: HaFloorEntry, index: number) => {
+    const isSelected = selectedFloorId === floor.floor_id;
+    const isEditingFloor = editingFloorId === floor.floor_id;
+    const floorAction = floorActionById[floor.floor_id];
+    const floorError = floorErrorById[floor.floor_id];
+    const floorRoomCount = roomCountByFloorId[floor.floor_id] ?? 0;
+    const FloorIcon = getFloorIcon(floor);
+    const details = [
+      typeof floor.level === 'number' ? rt('floorLevelValue', { level: floor.level }) : null,
+      floor.aliases && floor.aliases.length > 0 ? floor.aliases.join(', ') : null,
+      `${floorRoomCount} ${rt(floorRoomCount === 1 ? 'roomOne' : 'roomMany')}`,
+    ].filter(Boolean).join(' · ');
+
+    return (
+      <li key={floor.floor_id} className="cx-rooms-floor-row">
+        {isEditingFloor ? (
+          renderFloorForm({
+            draft: floorDraftById[floor.floor_id] ?? buildFloorDraft(floor),
+            onChange: (next) => setFloorDraftById((current) => ({ ...current, [floor.floor_id]: next })),
+            onSubmit: () => void saveHaFloor(floor.floor_id),
+            onCancel: () => setEditingFloorId(null),
+            busy: floorAction === 'saving',
+            submitLabel: rt('save'),
+            error: floorError,
+            title: rt('editFloor'),
+            extraActions: (
+              <div className="cx-rooms-toolbar">
+                <button
+                  type="button"
+                  className="cx-rooms-icon-button"
+                  onClick={() => void reorderHaFloor(floor.floor_id, -1)}
+                  disabled={index === 0 || Boolean(floorAction)}
+                  aria-label={rt('moveFloorUp')}
+                  title={rt('moveFloorUp')}
+                >
+                  <ArrowUp size={16} aria-hidden="true" />
+                </button>
+                <button
+                  type="button"
+                  className="cx-rooms-icon-button"
+                  onClick={() => void reorderHaFloor(floor.floor_id, 1)}
+                  disabled={index === propertyFloors.length - 1 || Boolean(floorAction)}
+                  aria-label={rt('moveFloorDown')}
+                  title={rt('moveFloorDown')}
+                >
+                  <ArrowDown size={16} aria-hidden="true" />
+                </button>
+                <span className="flex-1" />
+                <button
+                  type="button"
+                  className="cx-rooms-danger-button"
+                  onClick={() => setFloorDeleteCandidate(floor)}
+                  disabled={Boolean(floorAction)}
+                >
+                  <Trash2 size={16} aria-hidden="true" />
+                  {rt('deleteFloor')}
+                </button>
+              </div>
+            ),
+          })
+        ) : (
+          <>
+            <button
+              type="button"
+              className="cx-rooms-floor-option"
+              aria-pressed={isSelected}
+              onClick={() => chooseFloor(floor.floor_id)}
+            >
+              <span className="cx-rooms-floor-option__icon" aria-hidden="true">
+                <FloorIcon size={18} />
+              </span>
+              <span className="cx-rooms-row__text">
+                <span className="cx-rooms-row__name">{floor.name}</span>
+                <span className="cx-rooms-row__meta">{details}</span>
+              </span>
+              {isSelected ? <Check size={18} aria-hidden="true" className="cx-rooms-floor-option__current" /> : null}
+            </button>
+            {canManageRooms ? (
+              <button
+                type="button"
+                className="cx-rooms-icon-button"
+                onClick={() => startEditFloor(floor)}
+                disabled={Boolean(floorAction)}
+                aria-label={`${rt('editFloor')}: ${floor.name}`}
+              >
+                <Pencil size={16} aria-hidden="true" />
+              </button>
+            ) : null}
+            {floorError ? <p className="cx-rooms-floor-row__error" role="alert">{floorError}</p> : null}
+          </>
+        )}
+      </li>
+    );
+  };
+
+  // The rooms "all floors" shows: every room with one property, this
+  // property's rooms (and the floorless ones) with several.
+  const allFloorsRoomCount = hasMultipleProperties
+    ? allRoomTabs.filter((tab) => {
+        if (tab.source !== 'ha') return true;
+        const floorId = areaById.get(tab.id)?.floor_id;
+        return !floorId || propertyFloorIds.has(floorId);
+      }).length
+    : allRoomTabs.length;
+
+  const renderFloorSheet = () => (
+    <DetailSheet
+      open={isFloorLayerOpen}
+      onClose={() => setIsFloorLayerOpen(false)}
+      title={rt('chooseFloor')}
+      subtitle={hasMultipleProperties ? propertyLabel(selectedProperty) : undefined}
+      icon={Layers}
+      closeLabel={rt('close')}
+    >
+      <ul className="cx-rooms-list" aria-label={rt('floors')}>
+        <li className="cx-rooms-floor-row">
+          <button
+            type="button"
+            className="cx-rooms-floor-option"
+            aria-pressed={selectedFloorId === 'all'}
+            onClick={() => chooseFloor('all')}
+          >
+            <span className="cx-rooms-floor-option__icon" aria-hidden="true">
+              <Layers size={18} />
+            </span>
+            <span className="cx-rooms-row__text">
+              <span className="cx-rooms-row__name">
+                {hasMultipleProperties
+                  ? rt('allFloorsInProperty', { property: propertyLabel(selectedProperty) })
+                  : rt('allFloors')}
+              </span>
+              <span className="cx-rooms-row__meta">
+                {`${allFloorsRoomCount} ${rt(allFloorsRoomCount === 1 ? 'roomOne' : 'roomMany')}`}
+              </span>
+            </span>
+            {selectedFloorId === 'all' ? <Check size={18} aria-hidden="true" className="cx-rooms-floor-option__current" /> : null}
+          </button>
+        </li>
+        {propertyFloors.map(renderFloorRow)}
+      </ul>
+      {canManageRooms ? (
+        isAddingFloor ? (
+          renderFloorForm({
+            draft: newFloorDraft,
+            onChange: (next) => {
+              setNewFloorDraft(next);
+              setFloorCreateError(null);
+            },
+            onSubmit: () => void createHaFloor(),
+            onCancel: resetFloorCreateForm,
+            busy: isCreatingFloor,
+            submitLabel: isCreatingFloor ? rt('creating') : rt('create'),
+            error: floorCreateError,
+            title: rt('newFloor'),
+          })
+        ) : (
+          <div className="cx-rooms-actions">
+            <button type="button" className="cx-header-button" onClick={() => setIsAddingFloor(true)}>
+              <Plus size={16} aria-hidden="true" />
+              {rt('addFloor')}
+            </button>
+            <button
+              type="button"
+              className="cx-header-button"
+              onClick={() => {
+                setIsFloorLayerOpen(false);
+                setIsManageOpen(true);
+              }}
+            >
+              <House size={16} aria-hidden="true" />
+              {rt('manageRoomsAction')}
+            </button>
+          </div>
+        )
+      ) : null}
+    </DetailSheet>
+  );
+
+  const renderFloorDeleteDialog = () => {
+    const candidate = floorDeleteCandidate;
+    const isDeleting = candidate ? floorActionById[candidate.floor_id] === 'deleting' : false;
+    return (
+      <GlassModal
+        isOpen={Boolean(candidate)}
+        onClose={() => setFloorDeleteCandidate(null)}
+        eyebrow={rt('deleteFloorTitle')}
+        title={candidate?.name ?? ''}
+        description={rt('deleteFloorDescription')}
+        size="sm"
+        closeLabel={rt('cancel')}
+        dismissible={!isDeleting}
+        footerClassName="grid grid-cols-2"
+        footer={
+          <>
+            <button type="button" className="cx-header-button" onClick={() => setFloorDeleteCandidate(null)} disabled={isDeleting}>
+              {rt('cancel')}
+            </button>
+            <button
+              type="button"
+              className="cx-rooms-danger-button"
+              onClick={() => {
+                if (candidate) void removeHaFloor(candidate);
+              }}
+              disabled={isDeleting}
+            >
+              <Trash2 size={16} aria-hidden="true" />
+              {isDeleting ? rt('deleting') : rt('delete')}
+            </button>
+          </>
+        }
+      >
+        {candidate && floorErrorById[candidate.floor_id] ? (
+          <p className="cx-rooms-error" role="alert">{floorErrorById[candidate.floor_id]}</p>
+        ) : null}
+      </GlassModal>
+    );
+  };
+
+  // ── Header and page ──────────────────────────────────────────────────────
 
   const handleRoomTitlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
     const scroller = roomTitleScrollerRef.current;
@@ -6926,269 +4409,34 @@ export function RoomsDashboard({
     roomTitleSuppressClickRef.current = false;
   };
 
-  const createRoomSwiperPointerHandlers = (
-    scrollerRef: React.RefObject<HTMLDivElement | null>,
-    dragRef: React.MutableRefObject<RoomSwiperDragState | null>,
-    suppressClickRef: React.MutableRefObject<boolean>,
-  ) => {
-    const handlePointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-      const scroller = scrollerRef.current;
-      const target = event.target as Element | null;
-      if (
-        !scroller ||
-        target?.closest('button, a, input, textarea, select, [role="button"]') ||
-        (event.pointerType === 'mouse' && event.button !== 0) ||
-        scroller.scrollWidth <= scroller.clientWidth + 1
-      ) {
-        return;
-      }
-      cancelRoomSwiperAnimation(scroller);
-      const slideWidth = Math.max(1, scroller.clientWidth);
-      const slideCount = getRoomSwiperSlideCount(scroller);
-      dragRef.current = {
-        pointerId: event.pointerId,
-        startX: event.clientX,
-        startY: event.clientY,
-        scrollLeft: scroller.scrollLeft,
-        didMove: false,
-        startIndex: clampNumber(Math.round(scroller.scrollLeft / slideWidth), 0, slideCount - 1),
-        startTime: event.timeStamp,
-        slideCount,
-        slideWidth,
-      };
-      suppressClickRef.current = false;
-      if (!scroller.hasPointerCapture(event.pointerId)) {
-        scroller.setPointerCapture(event.pointerId);
-      }
-    };
-
-    const handlePointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-      const scroller = scrollerRef.current;
-      const dragState = dragRef.current;
-      if (!scroller || !dragState || dragState.pointerId !== event.pointerId) {
-        return;
-      }
-      if (!dragState.didMove) {
-        const dragOffsetY = event.clientY - dragState.startY;
-        const dragOffsetX = event.clientX - dragState.startX;
-        if (Math.abs(dragOffsetX) < FLOOR_CAROUSEL_DRAG_THRESHOLD_PX) {
-          return;
-        }
-        if (Math.abs(dragOffsetY) > Math.abs(dragOffsetX)) {
-          dragRef.current = null;
-          if (scroller.hasPointerCapture(event.pointerId)) {
-            scroller.releasePointerCapture(event.pointerId);
-          }
-          return;
-        }
-        dragState.didMove = true;
-        setRoomSwiperSnap(scroller, false);
-      }
-      event.preventDefault();
-      const dragOffset = event.clientX - dragState.startX;
-      const slideWidth = Math.max(1, scroller.clientWidth || dragState.slideWidth);
-      const slideCount = getRoomSwiperSlideCount(scroller);
-      const minIndex = Math.max(0, dragState.startIndex - 1);
-      const maxIndex = Math.min(slideCount - 1, dragState.startIndex + 1);
-      scroller.scrollLeft = clampNumber(
-        dragState.scrollLeft - dragOffset,
-        minIndex * slideWidth,
-        maxIndex * slideWidth,
-      );
-    };
-
-    const handlePointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
-      const scroller = scrollerRef.current;
-      const dragState = dragRef.current;
-      if (!scroller || !dragState || dragState.pointerId !== event.pointerId) {
-        return;
-      }
-      dragRef.current = null;
-      suppressClickRef.current = dragState.didMove;
-      if (scroller.hasPointerCapture(event.pointerId)) {
-        scroller.releasePointerCapture(event.pointerId);
-      }
-      if (dragState.didMove) {
-        const slideWidth = Math.max(1, scroller.clientWidth || dragState.slideWidth);
-        const slideCount = getRoomSwiperSlideCount(scroller);
-        const dragOffset = event.clientX - dragState.startX;
-        const dragDuration = Math.max(1, event.timeStamp - dragState.startTime);
-        const dragVelocity = dragOffset / dragDuration;
-        const visualDelta = scroller.scrollLeft - dragState.scrollLeft;
-        const distanceThreshold = clampNumber(
-          slideWidth * 0.18,
-          ROOM_SWIPER_MIN_SWIPE_DISTANCE_PX,
-          ROOM_SWIPER_MAX_SWIPE_DISTANCE_PX,
-        );
-        const shouldChangeSlide =
-          Math.abs(dragOffset) >= distanceThreshold ||
-          Math.abs(dragVelocity) >= ROOM_SWIPER_FLICK_VELOCITY_PX_PER_MS ||
-          Math.abs(visualDelta) >= slideWidth * 0.32;
-        const direction = dragOffset < 0 || visualDelta > 0 ? 1 : -1;
-        const slideIndex = shouldChangeSlide
-          ? clampNumber(dragState.startIndex + direction, 0, slideCount - 1)
-          : dragState.startIndex;
-        scrollRoomSwiperToSlide(scroller, slideIndex, Boolean(prefersReducedMotion));
-        window.setTimeout(() => {
-          suppressClickRef.current = false;
-        }, 0);
-      } else {
-        setRoomSwiperSnap(scroller, true);
-      }
-    };
-
-    const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {
-      const scroller = scrollerRef.current;
-      if (!scroller || scroller.scrollWidth <= scroller.clientWidth + 1) {
-        return;
-      }
-      const absDeltaX = Math.abs(event.deltaX);
-      const absDeltaY = Math.abs(event.deltaY);
-      const horizontalDelta = absDeltaX >= absDeltaY ? event.deltaX : event.shiftKey ? event.deltaY : 0;
-      if (Math.abs(horizontalDelta) < 1 || (!event.shiftKey && absDeltaX < absDeltaY * 0.9)) {
-        return;
-      }
-      event.preventDefault();
-      const lockedUntil = roomSwiperWheelLocks.get(scroller) ?? 0;
-      if (event.timeStamp < lockedUntil) {
-        return;
-      }
-      const slideWidth = Math.max(1, scroller.clientWidth);
-      const slideCount = getRoomSwiperSlideCount(scroller);
-      const currentIndex = clampNumber(Math.round(scroller.scrollLeft / slideWidth), 0, slideCount - 1);
-      const direction = horizontalDelta > 0 ? 1 : -1;
-      const slideIndex = clampNumber(currentIndex + direction, 0, slideCount - 1);
-      roomSwiperWheelLocks.set(scroller, event.timeStamp + ROOM_SWIPER_WHEEL_LOCK_MS);
-      scrollRoomSwiperToSlide(scroller, slideIndex, Boolean(prefersReducedMotion));
-    };
-
-    const handleClickCapture = (event: React.MouseEvent<HTMLDivElement>) => {
-      if (!suppressClickRef.current) {
-        return;
-      }
-      event.preventDefault();
-      event.stopPropagation();
-      suppressClickRef.current = false;
-    };
-
-    return {
-      onPointerDown: handlePointerDown,
-      onPointerMove: handlePointerMove,
-      onPointerUp: handlePointerEnd,
-      onPointerCancel: handlePointerEnd,
-      onWheel: handleWheel,
-      onClickCapture: handleClickCapture,
-    };
-  };
-
-  const climateSwiperPointerHandlers = createRoomSwiperPointerHandlers(
-    mobileClimateSwiperRef,
-    climateSwiperDragRef,
-    climateSwiperSuppressClickRef,
-  );
-  const mediaSwiperPointerHandlers = createRoomSwiperPointerHandlers(
-    mediaSwiperRef,
-    mediaSwiperDragRef,
-    mediaSwiperSuppressClickRef,
-  );
-
-  const handleFloorCarouselPointerDown = (event: React.PointerEvent<HTMLDivElement>) => {
-    const carousel = floorCarouselRef.current;
-    if (!carousel || event.button !== 0 || isFloorCarouselInteractiveTarget(event.target)) {
-      return;
-    }
-    floorCarouselDragRef.current = {
-      pointerId: event.pointerId,
-      startX: event.clientX,
-      scrollLeft: carousel.scrollLeft,
-      didMove: false,
-    };
-  };
-
-  const handleFloorCarouselPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const carousel = floorCarouselRef.current;
-    const dragState = floorCarouselDragRef.current;
-    if (!carousel || !dragState || dragState.pointerId !== event.pointerId) {
-      return;
-    }
-    const dragOffset = event.clientX - dragState.startX;
-    if (!dragState.didMove && Math.abs(dragOffset) < FLOOR_CAROUSEL_DRAG_THRESHOLD_PX) {
-      return;
-    }
-    if (!dragState.didMove && !carousel.hasPointerCapture(event.pointerId)) {
-      carousel.setPointerCapture(event.pointerId);
-    }
-    dragState.didMove = true;
-    carousel.scrollLeft = dragState.scrollLeft - dragOffset;
-  };
-
-  const handleFloorCarouselPointerEnd = (event: React.PointerEvent<HTMLDivElement>) => {
-    const carousel = floorCarouselRef.current;
-    const dragState = floorCarouselDragRef.current;
-    if (!carousel || !dragState || dragState.pointerId !== event.pointerId) {
-      return;
-    }
-    floorCarouselDragRef.current = null;
-    floorCarouselSuppressClickRef.current = dragState.didMove;
-    if (carousel.hasPointerCapture(event.pointerId)) {
-      carousel.releasePointerCapture(event.pointerId);
-    }
-    if (dragState.didMove) {
-      window.setTimeout(() => {
-        floorCarouselSuppressClickRef.current = false;
-      }, 0);
-    }
-  };
-
-  const mobileVisibleGridAreas = React.useMemo(() => {
-    const areas: string[] = [];
-    if (climateControlModel || fansCluster) {
-      areas.push('clima');
-    }
-    if (lightsCluster || switchesCluster) {
-      areas.push('lights_switches');
-    }
-    if (sensorsCluster) {
-      areas.push('sensors');
-    }
-    if (mediaRoomWidget && mediaRoomWidgets.length > 0 && !showMediaBottomBar) {
-      areas.push('media');
-    }
-    if (securityCluster) {
-      areas.push('security_cams');
-    }
-    return areas;
-  }, [
-    climateControlModel,
-    fansCluster,
-    lightsCluster,
-    mediaRoomWidget,
-    mediaRoomWidgets.length,
-    securityCluster,
-    sensorsCluster,
-    showMediaBottomBar,
-    switchesCluster,
-  ]);
-
   const isWideRoomsGrid = roomsGridBreakpoint === 'xl' || roomsGridBreakpoint === '2xl';
-  const roomsGridStyle = React.useMemo(
-    () =>
-      getRoomsGridStructure(
-        isMobileRoomsGrid,
-        isAnyMediaActive,
-        isSecurityAlert,
-        showMediaBottomBar,
-        mobileVisibleGridAreas,
-        isWideRoomsGrid,
-      ),
-    [isAnyMediaActive, isMobileRoomsGrid, isSecurityAlert, isWideRoomsGrid, mobileVisibleGridAreas, showMediaBottomBar],
+  const roomsGridStyle = React.useMemo(() => getRoomsGridStructure(isWideRoomsGrid), [isWideRoomsGrid]);
+  const roomsGridColumnStyle = (area: 'col_a' | 'col_b' | 'col_c'): React.CSSProperties => ({
+    gridArea: area,
+    display: 'flex',
+    flexDirection: 'column',
+    gap: `${ROOMS_GRID_GAP_PX}px`,
+    minWidth: 0,
+  });
+
+  const roomCameraViewerItems = React.useMemo(
+    () => visibleActiveBuckets.cameras.map((entityId) => {
+      const liveEntity = haStates[entityId];
+      const widget = buildRoomTileWidget(entityId, 'camera', getEntityFriendlyName(entityId, liveEntity));
+      const model = buildCameraCardModel(widget, liveEntity, t);
+      return {
+        entityId,
+        name: model.title,
+        statusLabel: model.statusLabel,
+        subtitle: model.subtitle,
+        streamUrl: model.streamUrl,
+        snapshotUrl: model.imageUrl,
+        isOffline: !model.isAvailable,
+        supportsPtz: cameraPtzEntityIds.includes(entityId),
+      };
+    }),
+    [cameraPtzEntityIds, haStates, t, visibleActiveBuckets.cameras],
   );
-  // A column of the wide layout; on a phone it steps aside so its sections
-  // land in the single-column grid by their own area names.
-  const roomsGridColumnStyle = (area: 'col_a' | 'col_b' | 'col_c'): React.CSSProperties =>
-    isMobileRoomsGrid
-      ? { display: 'contents' }
-      : { gridArea: area, display: 'flex', flexDirection: 'column', gap: `${ROOMS_GRID_GAP_PX}px`, minWidth: 0 };
 
   /**
    * The property sheet: pick a home, name it, and move a floor that was grouped
@@ -7362,201 +4610,6 @@ export function RoomsDashboard({
     );
   };
 
-  const renderFloorCard = (floor: HaFloorEntry) => {
-    const isSelected = selectedFloorId === floor.floor_id;
-    const isEditingFloor = editingFloorId === floor.floor_id;
-    const floorAction = floorActionById[floor.floor_id];
-    const floorError = floorErrorById[floor.floor_id];
-    const floorRoomCount = roomCountByFloorId[floor.floor_id] ?? 0;
-    const floorDraft = floorDraftById[floor.floor_id] ?? buildFloorDraft(floor);
-    const floorIndex = propertyFloors.findIndex((entry) => entry.floor_id === floor.floor_id);
-    const canMoveFloorLeft = floorIndex > 0;
-    const canMoveFloorRight = floorIndex >= 0 && floorIndex < propertyFloors.length - 1;
-    const FloorIcon = getFloorIcon(floor);
-
-    return (
-      <div
-        key={floor.floor_id}
-        role="button"
-        tabIndex={0}
-        onClick={() => {
-          if (floorCarouselSuppressClickRef.current) {
-            return;
-          }
-          if (isEditingFloor) {
-            return;
-          }
-          setSelectedFloorId(floor.floor_id);
-          setIsFloorLayerOpen(false);
-        }}
-        onKeyDown={(event) => {
-          if (isEditingFloor) {
-            return;
-          }
-          if (event.key === 'Enter' || event.key === ' ') {
-            event.preventDefault();
-            setSelectedFloorId(floor.floor_id);
-            setIsFloorLayerOpen(false);
-          }
-        }}
-        className={cn(FLOOR_CARD_CLASS, isSelected && 'border-white/20 bg-white/[0.08]')}
-      >
-        <div>
-          <div className="flex items-start justify-between gap-4">
-            <div className="min-w-0">
-              <div className="flex items-center gap-2 text-white/36">
-                <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.035]">
-                  <FloorIcon size={14} />
-                </span>
-                <p className="text-[11px] uppercase tracking-[0.22em]">{rt('floor')}</p>
-              </div>
-              {isEditingFloor ? (
-                <div
-                  className="mt-3 space-y-2"
-                  onClick={(event) => event.stopPropagation()}
-                >
-                  <input
-                    value={floorDraft.name}
-                    onChange={(event) =>
-                      setFloorDraftById((current) => ({
-                        ...current,
-                        [floor.floor_id]: { ...floorDraft, name: event.target.value },
-                      }))
-                    }
-                    className={ROOM_MODAL_INPUT_CLASS}
-                    placeholder={rt('floorName')}
-                    autoFocus
-                  />
-                  <input
-                    value={floorDraft.aliases}
-                    onChange={(event) =>
-                      setFloorDraftById((current) => ({
-                        ...current,
-                        [floor.floor_id]: { ...floorDraft, aliases: event.target.value },
-                      }))
-                    }
-                    className={ROOM_MODAL_INPUT_CLASS}
-                    placeholder={rt('voiceAliases')}
-                  />
-                  <input
-                    value={floorDraft.level}
-                    inputMode="numeric"
-                    onChange={(event) =>
-                      setFloorDraftById((current) => ({
-                        ...current,
-                        [floor.floor_id]: { ...floorDraft, level: event.target.value },
-                      }))
-                    }
-                    className={ROOM_MODAL_INPUT_CLASS}
-                    placeholder={rt('floorLevel')}
-                  />
-                  <div className="mt-3 flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => {
-                        void saveHaFloor(floor.floor_id);
-                      }}
-                      disabled={floorAction === 'saving'}
-                      className={ROOM_MODAL_PRIMARY_BUTTON_CLASS}
-                    >
-                      <Save size={14} />
-                    {rt('save')}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setEditingFloorId(null)}
-                      disabled={floorAction === 'saving'}
-                      className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white/35 transition-all hover:bg-white/[0.06] hover:text-white active:scale-95"
-                      aria-label={rt('cancelFloorEdit')}
-                    >
-                      <X size={15} />
-                    </button>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  <h3 className="mt-3 truncate text-2xl font-semibold tracking-normal text-white">{floor.name}</h3>
-                  <div className="mt-3 flex flex-wrap items-center gap-2">
-                    {typeof floor.level === 'number' ? (
-                      <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-semibold text-white/46">
-                        Livello {floor.level}
-                      </span>
-                    ) : null}
-                    {floor.aliases && floor.aliases.length > 0 ? (
-                      <span className="max-w-full truncate rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-semibold text-white/46">
-                        {floor.aliases.join(', ')}
-                      </span>
-                    ) : null}
-                  </div>
-                </>
-              )}
-            </div>
-            {canManageRooms ? <div className="flex shrink-0 items-center gap-1">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  startEditFloor(floor);
-                }}
-                disabled={Boolean(floorAction)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/30 transition-all hover:text-white/70 active:scale-95 disabled:cursor-wait disabled:opacity-45"
-                aria-label={rt('editFloor')}
-              >
-                <Pencil size={15} />
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  setFloorDeleteCandidate(floor);
-                }}
-                disabled={Boolean(floorAction)}
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full text-red-500/35 transition-all hover:text-red-500 active:scale-95 disabled:cursor-wait disabled:opacity-45"
-                aria-label={rt('deleteFloor')}
-              >
-                <MinusCircle size={16} />
-              </button>
-            </div> : null}
-          </div>
-          {floorError ? <p className="mt-3 text-xs leading-relaxed text-rose-200/80">{floorError}</p> : null}
-        </div>
-
-        <div className="flex items-end justify-between gap-4">
-          <div>
-            <p className="text-4xl font-semibold leading-none text-white/90">{floorRoomCount}</p>
-            <p className="mt-1 text-xs font-medium text-white/36">{rt(floorRoomCount === 1 ? 'roomOne' : 'roomMany')}</p>
-          </div>
-          {canManageRooms ? <div className="flex items-center gap-2">
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void reorderHaFloor(floor.floor_id, -1);
-                }}
-                disabled={!canMoveFloorLeft || Boolean(floorAction)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.025] text-white/34 transition-all hover:bg-white/[0.06] hover:text-white/78 active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
-                aria-label={rt('moveFloorLeft')}
-              >
-                <ChevronLeft size={20} />
-              </button>
-              <button
-                type="button"
-                onClick={(event) => {
-                  event.stopPropagation();
-                  void reorderHaFloor(floor.floor_id, 1);
-                }}
-                disabled={!canMoveFloorRight || Boolean(floorAction)}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.06] bg-white/[0.025] text-white/34 transition-all hover:bg-white/[0.06] hover:text-white/78 active:scale-95 disabled:cursor-not-allowed disabled:opacity-25"
-                aria-label={rt('moveFloorRight')}
-              >
-                <ChevronRight size={20} />
-              </button>
-          </div> : null}
-        </div>
-      </div>
-    );
-  };
-
   const isRoomsInitialLoading =
     isLoading || (haConnected && Boolean(onCallApi) && (!hasLoadedRegistryMetadata || !hasLoadedFloorMetadata));
 
@@ -7597,952 +4650,158 @@ export function RoomsDashboard({
     );
   }
 
-  return (
-    <div
-      className={cn(
-        'rooms-dashboard dashboard-page-scroll',
-        // Without this the now-playing bar clips the last section of the room.
-        showMediaBottomBar && 'rooms-dashboard-with-media-bar',
-      )}
+  const header = (
+    <header
+      data-testid="rooms-page-header"
+      className="rooms-page-header w-full"
+      style={isMobileRoomsGrid ? undefined : { gridArea: 'header' }}
     >
-      <div
-        className={cn(
-          'dashboard-page-content dashboard-page-content-wide min-w-0 max-w-full transform-gpu',
-          isFloorLayerOpen ? FLOOR_LAYER_BACKGROUND_OPEN_CLASS : FLOOR_LAYER_BACKGROUND_CLOSED_CLASS,
-        )}
-      >
-        <main className="relative z-10 min-w-0 max-w-full" style={roomsGridStyle}>
-          <header
-            data-testid="rooms-page-header"
-            data-compact={isRoomsHeaderCompact ? 'true' : 'false'}
-            data-scrolled={isRoomsHeaderScrolled ? 'true' : 'false'}
-            className={cn('rooms-page-header w-full', isRoomsHeaderCompact && 'rooms-page-header-compact')}
-            style={{ gridArea: 'header' }}
-          >
-            <div className="rooms-page-header-surface">
-            {/*
-              The property switch sits above the floor selector because a
-              property contains floors, not the other way round. It renders only
-              when more than one property was detected, so a single-home
-              installation sees no extra control and no extra header height.
-              It is an ordinary block inside the sticky header, which keeps its
-              `top: 0` and the scroll container's safe-area padding untouched.
-            */}
-            {hasMultipleProperties ? (
-              <div
-                className={cn(
-                  'flex min-w-0 items-center gap-2 transition-all',
-                  isRoomsHeaderCompact ? 'mb-1' : 'mb-2',
-                )}
-              >
-                <nav
-                  aria-label={rt('selectProperty')}
-                  className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain hide-scrollbar"
-                >
-                  {roomProperties.map((property) => {
-                    const isActiveProperty = property.id === selectedProperty?.id;
-                    const label = propertyLabel(property);
-                    return (
-                      <button
-                        key={property.id}
-                        type="button"
-                        onClick={() => selectProperty(property.id)}
-                        aria-pressed={isActiveProperty}
-                        aria-label={rt('switchToProperty', { property: label })}
-                        title={label}
-                        className={cn(
-                          'liquid-glass-control touch-target-44 inline-flex shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-all active:scale-95',
-                          isRoomsHeaderCompact ? 'h-8' : 'h-9',
-                          isActiveProperty
-                            ? 'text-[color:var(--ui-text-primary)]'
-                            : 'text-[color:var(--ui-text-tertiary)] opacity-60',
-                        )}
-                      >
-                        <Building2 className="h-3.5 w-3.5 shrink-0" />
-                        <span className="max-w-[11rem] truncate">{label}</span>
-                      </button>
-                    );
-                  })}
-                </nav>
-                {canManageRooms ? (
+      <div className="rooms-page-header-surface">
+        {/*
+          The property switch sits above the floor selector because a property
+          contains floors, not the other way round. It renders only when more
+          than one property was detected, so a single-home installation sees no
+          extra control and no extra header height.
+        */}
+        {hasMultipleProperties ? (
+          <div className="mb-2 flex min-w-0 items-center gap-2">
+            <nav
+              aria-label={rt('selectProperty')}
+              className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto overscroll-x-contain hide-scrollbar"
+            >
+              {roomProperties.map((property) => {
+                const isActiveProperty = property.id === selectedProperty?.id;
+                const label = propertyLabel(property);
+                return (
                   <button
+                    key={property.id}
                     type="button"
-                    onClick={() => setIsPropertyLayerOpen(true)}
+                    onClick={() => selectProperty(property.id)}
+                    aria-pressed={isActiveProperty}
+                    aria-label={rt('switchToProperty', { property: label })}
+                    title={label}
                     className={cn(
-                      'liquid-glass-control touch-target-44 inline-flex shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all active:scale-95',
-                      isRoomsHeaderCompact ? 'h-8 w-8' : 'h-9 w-9',
+                      'liquid-glass-control touch-target-44 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-all active:scale-95',
+                      isActiveProperty
+                        ? 'text-[color:var(--ui-text-primary)]'
+                        : 'text-[color:var(--ui-text-tertiary)] opacity-60',
                     )}
-                    aria-label={rt('manageProperties')}
-                    title={rt('manageProperties')}
                   >
-                    <Pencil className="h-3.5 w-3.5" />
+                    <Building2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="max-w-[11rem] truncate">{label}</span>
                   </button>
-                ) : null}
-              </div>
-            ) : null}
-            <div className="flex min-w-0 items-center gap-3">
-              <div
-                ref={roomTitleScrollerRef}
-                onPointerDown={handleRoomTitlePointerDown}
-                onPointerMove={handleRoomTitlePointerMove}
-                onPointerUp={handleRoomTitlePointerEnd}
-                onPointerCancel={handleRoomTitlePointerEnd}
-                onClickCapture={handleRoomTitleClickCapture}
-                onScroll={updateRoomTitleScrollEdges}
-                data-testid="rooms-title-scroller"
-                style={roomTitleMaskStyle}
-                className="flex min-w-0 flex-1 cursor-default touch-auto select-none items-center overflow-x-auto overscroll-x-contain pr-4 hide-scrollbar"
-              >
-                <nav aria-label={rt('selectRoom')} className="flex min-w-max items-center gap-1.5">
-                  {roomTabs.map((tab) => (
-                    <RoomsTopTab
-                      key={tab.id}
-                      tab={tab}
-                      isActive={tab.id === activeRoomTab?.id}
-                      onClick={() => setActiveRoomId(tab.id)}
-                    />
-                  ))}
-                </nav>
-              </div>
+                );
+              })}
+            </nav>
+            {canManageRooms ? (
               <button
                 type="button"
-                onClick={() => setIsFloorLayerOpen(true)}
-                className={cn(
-                  // `touch-target-44` keeps the painted size while guaranteeing a
-                  // 44px pointer target in the compact state (36px painted).
-                  // `mr-1` pulls the control off the rounded screen corner on
-                  // phones, where the page gutter alone leaves it hard to reach.
-                  'liquid-glass-control touch-target-44 mr-1 inline-flex shrink-0 cursor-pointer items-center justify-center p-0 text-xs font-semibold tracking-tight transition-all active:scale-95 sm:mr-0 sm:w-auto sm:gap-1 sm:px-4',
-                  isRoomsHeaderCompact ? 'h-9 w-9' : 'h-11 w-11',
-                )}
-                aria-label={rt('openFloors', { floor: currentFloorLabel })}
-                title={currentFloorLabel}
+                onClick={() => setIsPropertyLayerOpen(true)}
+                className="liquid-glass-control touch-target-44 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all active:scale-95"
+                aria-label={rt('manageProperties')}
+                title={rt('manageProperties')}
               >
-                <CurrentFloorIcon className="h-3.5 w-3.5 shrink-0 sm:h-3 sm:w-3" />
-                <span className="hidden max-w-[12rem] truncate sm:inline lg:max-w-none">{currentFloorLabel}</span>
-                <ChevronDown className="hidden h-3 w-3 text-[color:var(--ui-text-tertiary)] sm:block" />
+                <Pencil className="h-3.5 w-3.5" />
               </button>
-            </div>
-            <h1
-              className="rooms-page-title dashboard-page-title mt-4 truncate"
-              aria-live="polite"
-              title={activeRoomTitle}
-            >
-              {activeRoomTitle}
-            </h1>
-            <div className="rooms-page-header-details" aria-hidden={isRoomsHeaderCompact}>
-              <div className="min-h-0 overflow-hidden">
-                <p className="mt-0.5 pl-1 text-xs font-medium text-[color:var(--ui-text-secondary)] sm:pl-0">
-                  {roomAmbientSubtitle}
-                </p>
-                {roomStatusChips.length > 0 ? (
-                  <div className="mt-3 flex flex-wrap gap-1.5 pl-1 sm:pl-0">
-                    {roomStatusChips.map((chip) => (
-                      <span
-                        key={chip.id}
-                        className={cn(
-                          'rooms-chip inline-flex cursor-pointer items-center gap-2 rounded-full border border-[color:var(--ui-border)] px-3.5 py-1.5 shadow-sm transition-all duration-200 active:scale-95',
-                          chip.className,
-                        )}
-                      >
-                        {chip.icon}
-                        <span className="flex select-none flex-col leading-none">
-                          <span className="text-xs font-semibold tracking-tight text-[color:var(--ui-text-primary)]">{chip.label}</span>
-                          <span className="mt-0.5 text-[10px] font-semibold tracking-tight text-[color:var(--ui-text-tertiary)]">{chip.status}</span>
-                        </span>
-                      </span>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-            </div>
-            </div>
-          </header>
-
-          <div className="rooms-grid-column" style={roomsGridColumnStyle('col_a')}>
-          {/*
-            The comfort area. A fan is a climate device, so it rides here with
-            the thermostats instead of in the switch grid, and the area is
-            rendered whenever either one exists.
-          */}
-          {climateControlModel || fansCluster ? (
-            <div className="flex min-w-0 flex-col gap-4 xl:gap-5" style={{ gridArea: 'clima' }}>
-            {climateControlModel ? (
-            <section
-              className={cn(
-                'relative min-h-0 min-w-0 max-w-full p-0',
-                isCompactClimateControls
-                  ? 'overflow-visible'
-                  : 'overflow-visible lg:min-h-[min(540px,calc(100dvh-13rem))] xl:min-h-[min(600px,calc(100dvh-12rem))]',
-              )}
-            >
-              {renderFloatingSectionEditButton({
-                kind: 'widgets',
-                id: 'clima',
-                label: 'Clima',
-                entityIds: getRoomSectionEntityIds('clima', activeBuckets),
-              })}
-              {isCompactClimateControls ? (
-                <div className="-mx-1.5">
-                  <div
-                    ref={mobileClimateSwiperRef}
-                    className={ROOM_SWIPER_SCROLLER_CLASS}
-                    onScroll={handleMobileClimateScroll}
-                    {...climateSwiperPointerHandlers}
-                  >
-                    {mobileClimateWidgets.map((widget) => (
-                      <div key={widget.id} className="min-w-0 basis-full snap-center shrink-0 px-1.5">
-                        <div className="h-[min(15rem,42dvh)] min-h-[13rem] min-w-0">
-                          {renderRoomWidget(widget)}
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  {mobileClimateWidgets.length > 1 ? (
-                    <div className="mt-3 flex items-center justify-center gap-1.5">
-                      {mobileClimateWidgets.map((widget, index) => {
-                        const active = widget.entityId === climateEntityId;
-                        return (
-                          <button
-                            key={widget.entityId}
-                            type="button"
-                            className={cn(
-                              'h-1.5 rounded-full transition-all duration-200 active:scale-95',
-                              active ? 'w-5 bg-white shadow-[0_0_10px_rgba(255,255,255,0.28)]' : 'w-1.5 bg-white/28 hover:bg-white/48',
-                            )}
-                            onClick={() => {
-                              setSelectedClimateEntityId(widget.entityId);
-                              scrollToMobileClimateSlide(index);
-                            }}
-                            aria-label={rt('showItem', { name: widget.title })}
-                          />
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              ) : (
-                <div className="-mx-1.5 h-full min-h-[min(540px,calc(100dvh-13rem))] min-w-0 overflow-visible xl:min-h-[min(600px,calc(100dvh-12rem))]">
-                  <div
-                    ref={mobileClimateSwiperRef}
-                    className={cn(ROOM_SWIPER_SCROLLER_CLASS, 'h-full')}
-                    onScroll={handleMobileClimateScroll}
-                    {...climateSwiperPointerHandlers}
-                  >
-                    {climatePanelModels.map(({ entityId, model }) => (
-                      <div key={entityId} className="min-w-0 basis-full snap-center shrink-0 px-1.5">
-                        <div className="rooms-surface h-full min-h-[min(540px,calc(100dvh-13rem))] min-w-0 overflow-hidden xl:min-h-[min(600px,calc(100dvh-12rem))]">
-                          <RoomClimateCard
-                            climate={model}
-                            onTogglePower={() => {
-                              const nextMode =
-                                model.isOn
-                                  ? 'off'
-                                  : model.hvacModes?.find((mode) => mode !== 'off') ?? 'heat';
-                              void onCallService?.('climate', 'set_hvac_mode', {
-                                entity_id: entityId,
-                                hvac_mode: nextMode,
-                              });
-                            }}
-                            onDecreaseTarget={() => {
-                              void onCallService?.('climate', 'set_temperature', {
-                                entity_id: entityId,
-                                temperature: Math.max(
-                                  model.minTemp,
-                                  model.targetTemp - (model.targetTempStep ?? 0.5),
-                                ),
-                              });
-                            }}
-                            onIncreaseTarget={() => {
-                              void onCallService?.('climate', 'set_temperature', {
-                                entity_id: entityId,
-                                temperature: Math.min(
-                                  model.maxTemp,
-                                  model.targetTemp + (model.targetTempStep ?? 0.5),
-                                ),
-                              });
-                            }}
-                            onAutoAdjust={() => {
-                              void onCallService?.('climate', 'set_temperature', {
-                                entity_id: entityId,
-                                temperature: Math.round(model.currentTemp),
-                              });
-                            }}
-                            onRefreshCurrent={() => undefined}
-                            onSetTargetTemp={(value) => {
-                              void onCallService?.('climate', 'set_temperature', {
-                                entity_id: entityId,
-                                temperature: value,
-                              });
-                            }}
-                            onSetTargetRange={(low, high) => {
-                              void onCallService?.('climate', 'set_temperature', {
-                                entity_id: entityId,
-                                target_temp_low: low,
-                                target_temp_high: high,
-                              });
-                            }}
-                            onSetMode={(mode) => {
-                              void onCallService?.('climate', 'set_hvac_mode', {
-                                entity_id: entityId,
-                                hvac_mode: mode,
-                              });
-                            }}
-                            onSetFanMode={(mode) => {
-                              void onCallService?.('climate', 'set_fan_mode', {
-                                entity_id: entityId,
-                                fan_mode: mode,
-                              });
-                            }}
-                            onSetPresetMode={(mode) => {
-                              void onCallService?.('climate', 'set_preset_mode', {
-                                entity_id: entityId,
-                                preset_mode: mode,
-                              });
-                            }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </div>
-                  {climatePanelModels.length > 1 ? (
-                    <div className="mt-3 flex items-center justify-center gap-1.5">
-                      {climatePanelModels.map(({ entityId, model }, index) => {
-                        const active = entityId === climateEntityId;
-                        return (
-                          <button
-                            key={entityId}
-                            type="button"
-                            className={cn(
-                              'h-1.5 rounded-full transition-all duration-200 active:scale-95',
-                              active ? 'w-5 bg-white shadow-[0_0_10px_rgba(255,255,255,0.28)]' : 'w-1.5 bg-white/28 hover:bg-white/48',
-                            )}
-                            onClick={() => {
-                              setSelectedClimateEntityId(entityId);
-                              scrollToMobileClimateSlide(index);
-                            }}
-                            aria-label={rt('showItem', { name: model.name })}
-                          />
-                        );
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              )}
-            </section>
             ) : null}
-            {renderWidgetCluster(fansCluster, {
-              sectionId: 'fans',
-              label: rt('fans'),
-              allEntityIds: activeBuckets.fans,
-              suppressMobileEmpty: true,
-              keepFullCards: true,
-              gridCols: 1,
-              gridOptions: FAN_SECTION_GRID_OPTIONS,
-            })}
-            </div>
-          ) : (
-            renderEmptyRoomArea(
-              'clima',
-              rt('noClimate'),
-              rt('climateEmptyDescription'),
-              undefined,
-              {
-                kind: 'widgets',
-                id: 'clima',
-                label: rt('climate'),
-                entityIds: getRoomSectionEntityIds('clima', activeBuckets),
-              },
-            )
-          )}
           </div>
-
-        <div className="rooms-grid-column" style={roomsGridColumnStyle('col_b')}>
-        {renderSensorSection()}
-
-        {lightsCluster || switchesCluster ? (
-          <section
-            className="flex min-w-0 flex-col gap-4 overflow-visible transition-[min-height] duration-300 ease-out xl:gap-5"
-            style={{ gridArea: 'lights_switches', alignSelf: 'start' }}
-          >
-            {renderWidgetCluster(lightsCluster, {
-              sectionId: 'lights',
-              label: rt('lights'),
-              allEntityIds: getRoomSectionEntityIds('lights', activeBuckets),
-              suppressMobileEmpty: true,
-            })}
-            {renderWidgetCluster(switchesCluster, {
-              sectionId: 'switches',
-              label: rt('switches'),
-              allEntityIds: getRoomSectionEntityIds('switches', activeBuckets),
-              suppressMobileEmpty: true,
-            })}
-          </section>
-        ) : !isMobileRoomsGrid ? (
-          renderEmptyRoomArea(
-            'lights_switches',
-            rt('noLightsSwitches'),
-            rt('lightsSwitchesDescription'),
-            undefined,
-            {
-              kind: 'widgets',
-              id: 'lights_switches',
-              label: rt('lightsAndSwitches'),
-              entityIds: getRoomSectionEntityIds('lights_switches', activeBuckets),
-            },
-          )
         ) : null}
-        </div>
-
-        <div className="rooms-grid-column" style={roomsGridColumnStyle('col_c')}>
-        {renderWidgetCluster(securityCluster, {
-          sectionId: 'security',
-          label: rt('security'),
-          allEntityIds: getRoomSectionEntityIds('security', activeBuckets),
-          keepFullCards: true,
-          gridArea: 'security_cams',
-          emptyTitle: rt('noSecurity'),
-          emptyDescription: rt('securityEmptyDescription'),
-        })}
-
-        {renderMediaPlayerArea()}
-        </div>
-        </main>
-        {renderMobileBottomEmptySections()}
-      </div>
-      {renderSectionEditOverlay()}
-      {renderMediaBottomBar()}
-      {renderPropertySheet()}
-      {isFloorLayerOpen ? (
-        <div className="dashboard-theme-dark fixed inset-0 z-[240] flex flex-col items-center justify-center bg-[rgb(14_15_17_/_0.94)] p-6">
-          <button
-            type="button"
-            onClick={() => setIsFloorLayerOpen(false)}
-            className="fixed right-6 top-8 z-[241] rounded-full border border-white/10 bg-white/5 px-4 py-1.5 text-xs font-semibold text-white transition-all hover:bg-white/10 active:scale-95"
-          >
-            Fine
-          </button>
-
-          <div className="mb-2 w-full max-w-5xl px-12">
-            <p className="text-[11px] uppercase tracking-[0.24em] text-white/40">{rt('floors')}</p>
-            <h2 className="mt-2 text-3xl font-semibold tracking-normal text-white">{rt('chooseFloor')}</h2>
-          </div>
-
+        <div className="flex min-w-0 items-center gap-3">
           <div
-            ref={floorCarouselRef}
-            onPointerDown={handleFloorCarouselPointerDown}
-            onPointerMove={handleFloorCarouselPointerMove}
-            onPointerUp={handleFloorCarouselPointerEnd}
-            onPointerCancel={handleFloorCarouselPointerEnd}
-            className="scrollbar-none w-full select-none overflow-x-auto overscroll-x-contain px-6 py-8 scroll-smooth hide-scrollbar [scrollbar-width:none] [touch-action:pan-x] sm:px-10 lg:px-[max(3rem,calc((100vw-80rem)/2))]"
+            ref={roomTitleScrollerRef}
+            onPointerDown={handleRoomTitlePointerDown}
+            onPointerMove={handleRoomTitlePointerMove}
+            onPointerUp={handleRoomTitlePointerEnd}
+            onPointerCancel={handleRoomTitlePointerEnd}
+            onClickCapture={handleRoomTitleClickCapture}
+            onScroll={updateRoomTitleScrollEdges}
+            data-testid="rooms-title-scroller"
+            style={roomTitleMaskStyle}
+            className="flex min-w-0 flex-1 cursor-default touch-auto select-none items-center overflow-x-auto overscroll-x-contain pr-4 hide-scrollbar"
           >
-            <div className="mx-auto flex w-max snap-x snap-mandatory items-center gap-6">
-              <div
-                role="button"
-                tabIndex={0}
-                onClick={() => {
-                  if (floorCarouselSuppressClickRef.current) {
-                    return;
-                  }
-                  setSelectedFloorId('all');
-                  setIsFloorLayerOpen(false);
-                }}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter' || event.key === ' ') {
-                    event.preventDefault();
-                    setSelectedFloorId('all');
-                    setIsFloorLayerOpen(false);
-                  }
-                }}
-                className={cn(FLOOR_CARD_CLASS, selectedFloorId === 'all' && 'border-white/20 bg-white/[0.08]')}
-              >
-                <div>
-                  <div className="flex items-center gap-2 text-white/36">
-                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.035]">
-                      <Layers size={14} />
-                    </span>
-                    <p className="text-[11px] uppercase tracking-[0.22em]">{rt('view')}</p>
-                  </div>
-                  <h3 className="mt-3 text-2xl font-semibold tracking-normal text-white">
-                    {hasMultipleProperties
-                      ? rt('allFloorsInProperty', { property: propertyLabel(selectedProperty) })
-                      : rt('allFloors')}
-                  </h3>
-                  <p className="mt-3 text-sm leading-relaxed text-white/42">
-                    {hasMultipleProperties
-                      ? rt('allFloorsPropertyDescription', {
-                          property: propertyLabel(selectedProperty),
-                        })
-                      : rt('allFloorsDescription')}
-                  </p>
-                </div>
-                <div>
-                  <p className="text-4xl font-semibold leading-none text-white/90">{allRoomTabs.length}</p>
-                  <p className="mt-1 text-xs font-medium text-white/36">{rt(allRoomTabs.length === 1 ? 'roomOne' : 'roomMany')}</p>
-                </div>
-              </div>
-
-              {propertyFloors.map((floor) => renderFloorCard(floor))}
-
-              {canManageRooms ? <div className={FLOOR_ADD_CARD_CLASS}>
-                {isAddingFloor ? (
-                  <div className="w-full" onClick={(event) => event.stopPropagation()}>
-                    <p className="text-[11px] uppercase tracking-[0.22em] text-white/36">{rt('newFloor')}</p>
-                    <input
-                      value={newFloorDraft.name}
-                      onChange={(event) => {
-                        setNewFloorDraft((current) => ({ ...current, name: event.target.value }));
-                        setFloorCreateError(null);
-                      }}
-                      placeholder={rt('floorExample')}
-                      className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-3')}
-                      autoFocus
-                    />
-                    <input
-                      value={newFloorDraft.aliases}
-                      onChange={(event) => {
-                        setNewFloorDraft((current) => ({ ...current, aliases: event.target.value }));
-                        setFloorCreateError(null);
-                      }}
-                      placeholder={rt('voiceAliases')}
-                      className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-2')}
-                    />
-                    <input
-                      value={newFloorDraft.level}
-                      inputMode="numeric"
-                      onChange={(event) => {
-                        setNewFloorDraft((current) => ({ ...current, level: event.target.value }));
-                        setFloorCreateError(null);
-                      }}
-                      placeholder={rt('floorLevel')}
-                      className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-2')}
-                    />
-                    {floorCreateError ? (
-                      <p className="mt-3 text-xs leading-relaxed text-rose-200/80">{floorCreateError}</p>
-                    ) : null}
-                    <div className="mt-4 flex items-center gap-2">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          void createHaFloor();
-                        }}
-                        disabled={isCreatingFloor}
-                        className={ROOM_MODAL_PRIMARY_BUTTON_CLASS}
-                      >
-                        <Save size={14} />
-                        {isCreatingFloor ? 'Creo...' : 'Crea'}
-                      </button>
-                      <button
-                        type="button"
-                        onClick={resetFloorCreateForm}
-                        disabled={isCreatingFloor}
-                        className="inline-flex h-9 w-9 items-center justify-center rounded-full text-white/35 transition-all hover:bg-white/[0.06] hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-45"
-                        aria-label={rt('cancel')}
-                      >
-                        <X size={15} />
-                      </button>
-                    </div>
-                  </div>
-                ) : (
-                  <button
-                    type="button"
-                    onClick={() => setIsAddingFloor(true)}
-                    className="flex h-full w-full flex-col items-center justify-center gap-3 text-center"
-                  >
-                    <Plus size={42} className="text-white/20 transition-all group-hover:scale-110 group-hover:text-white/60" />
-                    <span className="text-xs font-medium text-white/30 transition-colors group-hover:text-white/60">
-                      {rt('addFloor')}
-                    </span>
-                  </button>
-                )}
-              </div> : null}
-            </div>
+            <nav aria-label={rt('selectRoom')} className="flex min-w-max items-center gap-1.5">
+              {roomTabs.map((tab) => (
+                <RoomsTopTab
+                  key={tab.id}
+                  tab={tab}
+                  isActive={tab.id === activeRoomTab?.id}
+                  onClick={() => setActiveRoomId(tab.id)}
+                />
+              ))}
+            </nav>
           </div>
-          {canManageRooms ? (
-            <button
-              type="button"
-              onClick={() => {
-                setIsFloorLayerOpen(false);
-                setIsManageOpen(true);
-              }}
-              className="mt-1 inline-flex items-center gap-2 rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-xs font-semibold text-white/70 shadow-sm backdrop-blur-md transition-all hover:bg-white/[0.08] hover:text-white active:scale-95"
-            >
-              <Plus size={14} />
-                {rt('manageRoomsAction')}
-            </button>
-          ) : null}
-          {floorDeleteCandidate ? (
-            <GlassModal
-              isOpen
-              onClose={() => setFloorDeleteCandidate(null)}
-              eyebrow={rt('deleteFloorTitle')}
-              title={floorDeleteCandidate.name}
-              description={rt('deleteFloorDescription')}
-              size="sm"
-              zIndex={70}
-              usePortal={false}
-              showCloseButton={false}
-              dismissible={floorActionById[floorDeleteCandidate.floor_id] !== 'deleting'}
-              backdropClassName="bg-black/45 backdrop-blur-md"
-              panelClassName="bg-[#1C1C1E]/70 shadow-[0_24px_70px_rgba(0,0,0,0.45)]"
-              bodyClassName="mt-3 overflow-visible"
-              footerClassName="grid grid-cols-2"
-              footer={
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setFloorDeleteCandidate(null)}
-                    disabled={floorActionById[floorDeleteCandidate.floor_id] === 'deleting'}
-                    className="inline-flex min-w-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] px-4 py-2.5 text-xs font-semibold text-white/70 transition-all hover:bg-white/[0.08] hover:text-white active:scale-95 disabled:cursor-wait disabled:opacity-50"
-                  >
-                  {rt('cancel')}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => { void removeHaFloor(floorDeleteCandidate); }}
-                    disabled={floorActionById[floorDeleteCandidate.floor_id] === 'deleting'}
-                    className="inline-flex min-w-0 items-center justify-center gap-2 rounded-full border border-red-400/20 bg-red-500/10 px-4 py-2.5 text-xs font-bold text-red-200 transition-all hover:bg-red-500/15 hover:text-red-100 active:scale-95 disabled:cursor-wait disabled:opacity-55"
-                  >
-                    <MinusCircle size={14} />
-                  {floorActionById[floorDeleteCandidate.floor_id] === 'deleting' ? rt('deleting') : rt('delete')}
-                  </button>
-                </>
-              }
-            >
-              {floorErrorById[floorDeleteCandidate.floor_id] ? (
-                <p className="text-xs leading-relaxed text-rose-200/80">{floorErrorById[floorDeleteCandidate.floor_id]}</p>
-              ) : null}
-            </GlassModal>
-          ) : null}
-        </div>
-      ) : null}
-      {isManageOpen && canManageRooms ? (
-        <div className="dashboard-theme-dark fixed inset-0 z-[280] flex items-stretch justify-stretch p-0 md:items-center md:justify-center md:p-8">
           <button
             type="button"
-            className="absolute inset-0 bg-black/70 backdrop-blur-xl"
-            onClick={() => setIsManageOpen(false)}
-            aria-label={rt('closeRoomManagement')}
-          />
-          <section className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full flex-col overflow-hidden rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-[calc(100dvh-4rem)] md:max-h-[46rem] md:max-w-3xl md:rounded-xl md:border md:p-6">
-            <button
-              type="button"
-              onClick={() => setIsManageOpen(false)}
-              className="absolute right-4 top-4 inline-flex h-8 w-8 items-center justify-center rounded-full text-white/45 transition-all hover:bg-white/[0.06] hover:text-white active:scale-95"
-              aria-label={rt('close')}
-            >
-              <X size={16} />
-            </button>
-
-            <div className="flex shrink-0 items-start justify-between gap-3 pr-10">
-              <div className="min-w-0">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-white/58">{rt('manageRooms')}</p>
-                <h2 className="mt-2 text-2xl font-semibold text-white">{rt('roomCards')}</h2>
-              </div>
-              {/*
-                The header switch only appears for a home that already has more
-                than one property. This is the way in for a home whose floor
-                names give the derivation nothing to work with, so a wrong
-                grouping stays correctable without a new control on the page.
-              */}
-              {effectiveHaFloors.length > 0 ? (
-                <button
-                  type="button"
-                  onClick={() => setIsPropertyLayerOpen(true)}
-                  className={cn(ROOM_MODAL_SECONDARY_BUTTON_CLASS, 'shrink-0')}
-                >
-                  {rt('manageProperties')}
-                </button>
-              ) : null}
-            </div>
-
-            <div className="mt-4 max-h-[45dvh] shrink-0 overflow-y-auto overscroll-contain rounded-xl border border-white/[0.06] bg-white/[0.025] p-3.5 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_18px_48px_rgba(0,0,0,0.16)] backdrop-blur-2xl glass-scrollbar md:max-h-[min(42dvh,28rem)]">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold text-white/72">{roomFormTitle}</p>
-                <span className="rounded-full border border-white/[0.08] bg-white/[0.03] px-2.5 py-1 text-[11px] font-medium text-white/50 backdrop-blur-md">
-                  {roomFormBadge}
-                </span>
-              </div>
-              <div className="mt-3 flex flex-col gap-2 sm:flex-row">
-                <input
-                  value={newRoomName}
-                  onChange={(event) => {
-                    setNewRoomName(event.target.value);
-                    setRoomCreateError(null);
-                  }}
-                  placeholder={rt('roomExample')}
-                  className={cn(ROOM_MODAL_INPUT_CLASS, 'flex-1')}
-                />
-                <div className={cn('flex gap-2', isEditingRoom ? 'flex-row' : 'flex-col sm:flex-row')}>
-                <button
-                  type="button"
-                  onClick={() => {
-                    void submitRoomForm();
-                  }}
-                  disabled={isRoomFormBusy}
-                  className={cn(ROOM_MODAL_PRIMARY_BUTTON_CLASS, isEditingRoom && 'flex-1')}
-                >
-                  {isEditingRoom ? <Save size={15} /> : <CirclePlus size={15} />}
-                  {roomFormPrimaryLabel}
-                </button>
-                {isEditingRoom ? (
-                  <button
-                    type="button"
-                    onClick={resetRoomForm}
-                    disabled={isRoomFormBusy}
-                    className={cn(ROOM_MODAL_SECONDARY_BUTTON_CLASS, 'flex-1')}
-                  >
-                    <X size={15} />
-                    {rt('cancel')}
-                  </button>
-                ) : null}
-                </div>
-              </div>
-              {showAreaDetailsControl ? (
-                <>
-                  <button
-                    type="button"
-                    onClick={() => setIsAreaCreateDetailsOpen((current) => !current)}
-                    aria-expanded={isAreaCreateDetailsOpen}
-                    className="mt-3 inline-flex items-center gap-2 rounded-full border border-white/[0.08] bg-white/[0.025] px-3.5 py-2 text-xs font-semibold text-white/62 backdrop-blur-md transition-all duration-200 hover:bg-white/[0.06] hover:text-white active:scale-95"
-                  >
-                    <ChevronRight
-                      size={15}
-                      className={cn('transition-transform', isAreaCreateDetailsOpen && 'rotate-90')}
-                    />
-                    {rt('areaDetails')}
-                  </button>
-                  {isAreaCreateDetailsOpen ? (
-                    <div className="mt-3 grid gap-3">
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <div className="block min-w-0">
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-white/45">{rt('floor')}</span>
-                          <GlassDropdown
-                            ariaLabel={rt('floor')}
-                            options={[
-                              { id: '', name: rt('noFloor') },
-                              ...effectiveHaFloors.map<GlassDropdownOption>((floor) => ({ id: floor.floor_id, name: floor.name })),
-                            ]}
-                            selected={
-                              areaCreationDraft.floorId
-                                ? { id: areaCreationDraft.floorId, name: effectiveHaFloors.find((floor) => floor.floor_id === areaCreationDraft.floorId)?.name ?? areaCreationDraft.floorId }
-                                : { id: '', name: rt('noFloor') }
-                            }
-                            onChange={(option) =>
-                              setAreaCreationDraft((current) => ({ ...current, floorId: option.id }))
-                            }
-                            className="mt-1"
-                          />
-                        </div>
-                        <label className="block min-w-0">
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-white/45">{rt('icon')}</span>
-                          <input
-                            value={areaCreationDraft.icon}
-                            onChange={(event) =>
-                              setAreaCreationDraft((current) => ({ ...current, icon: event.target.value }))
-                            }
-                            placeholder="mdi:sofa"
-                            className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-1')}
-                          />
-                        </label>
-                      </div>
-
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <label className="block min-w-0">
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-white/45">{rt('aliases')}</span>
-                          <input
-                            value={areaCreationDraft.aliases}
-                            onChange={(event) =>
-                              setAreaCreationDraft((current) => ({ ...current, aliases: event.target.value }))
-                            }
-                            placeholder="studio, ufficio"
-                            className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-1')}
-                          />
-                          <span className="mt-1 block text-xs leading-relaxed text-white/42">
-                            {rt('aliasesDescription')}
-                          </span>
-                        </label>
-                        <label className="block min-w-0">
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-white/45">{rt('image')}</span>
-                          <input
-                            value={areaCreationDraft.picture}
-                            onChange={(event) =>
-                              setAreaCreationDraft((current) => ({ ...current, picture: event.target.value }))
-                            }
-                            placeholder="/local/rooms/studio.jpg"
-                            className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-1')}
-                          />
-                        </label>
-                      </div>
-
-                      <div className="grid gap-2 sm:grid-cols-2">
-                        <label className="block min-w-0">
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-white/45">{rt('temperatureEntity')}</span>
-                          <input
-                            list="room-temperature-entities"
-                            value={areaCreationDraft.temperatureEntityId}
-                            onChange={(event) =>
-                              setAreaCreationDraft((current) => ({
-                                ...current,
-                                temperatureEntityId: event.target.value,
-                              }))
-                            }
-                            placeholder="sensor.studio_temperature"
-                            className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-1')}
-                          />
-                        </label>
-                        <label className="block min-w-0">
-                          <span className="text-[11px] uppercase tracking-[0.14em] text-white/45">{rt('humidityEntity')}</span>
-                          <input
-                            list="room-humidity-entities"
-                            value={areaCreationDraft.humidityEntityId}
-                            onChange={(event) =>
-                              setAreaCreationDraft((current) => ({
-                                ...current,
-                                humidityEntityId: event.target.value,
-                              }))
-                            }
-                            placeholder="sensor.studio_humidity"
-                            className={cn(ROOM_MODAL_INPUT_CLASS, 'mt-1')}
-                          />
-                        </label>
-                      </div>
-                    </div>
-                  ) : null}
-                </>
-              ) : null}
-              {roomCreateError ? (
-                <p className="mt-2 text-xs text-rose-100/80">{roomCreateError}</p>
-              ) : (
-                <p className="mt-2 text-xs text-white/42">
-                  {isEditingRoom
-                    ? isEditingHaRoom
-                      ? rt('currentHaArea')
-                      : rt('browserEditStorage')
-                    : canUseHaAreaForm
-                      ? isLoadingAreaMetadata
-                              ? rt('loadingFloors')
-                              : rt('roomSavedToHa')
-                            : rt('roomSavedOffline')}
-                </p>
-              )}
-            </div>
-
-            {canUseHaAreaForm ? (
-              <>
-                <datalist id="room-temperature-entities">
-                  {temperatureEntityOptions.map((entity) => (
-                    <option key={entity.entityId} value={entity.entityId}>
-                      {entity.name}
-                    </option>
-                  ))}
-                </datalist>
-                <datalist id="room-humidity-entities">
-                  {humidityEntityOptions.map((entity) => (
-                    <option key={entity.entityId} value={entity.entityId}>
-                      {entity.name}
-                    </option>
-                  ))}
-                </datalist>
-              </>
-            ) : null}
-
-            <div className="mt-4 flex min-h-[11rem] flex-1 flex-col overflow-hidden sm:min-h-[14rem]">
-              <div className="flex shrink-0 items-center justify-between gap-3">
-                <p className="text-[11px] uppercase tracking-[0.2em] text-white/50">{rt('existingRooms')}</p>
-                <span className="text-xs text-white/40">{allRoomTabs.length}</span>
-              </div>
-              <div className="mt-2 min-h-0 flex-1 overflow-hidden rounded-2xl border border-white/[0.06] bg-white/[0.02] p-1 backdrop-blur-md">
-                <div className="h-full min-h-0 overflow-y-auto glass-scrollbar">
-                  {allRoomTabs.map((tab) => {
-                    const isHaTab = tab.source === 'ha';
-                    const haArea = isHaTab ? effectiveHaAreas.find((area) => area.area_id === tab.id) : null;
-                    const areaAction = areaActionById[tab.id];
-                    const areaError = areaErrorById[tab.id];
-                    const isEditingThisRoom = editingRoom?.id === tab.id;
-                    const rowClassName = cn(ROOM_MODAL_ROW_CLASS, isEditingThisRoom && 'bg-white/[0.035]');
-                    if (isHaTab && haArea) {
-                      return (
-                        <div key={`manager-${tab.id}`} className={rowClassName}>
-                          <div className="min-w-0 flex-1">
-                            <p className="text-[11px] uppercase tracking-[0.14em] text-white/42">{rt('haAreaShort')}</p>
-                            <p className="truncate text-sm font-semibold text-white/92">{tab.name}</p>
-                            {areaAction ? (
-                              <p className="mt-1 text-xs text-white/38">
-                            {areaAction === 'saving' ? rt('savingArea') : rt('deletingArea')}
-                              </p>
-                            ) : null}
-                            {areaError ? <p className="mt-1 text-xs text-rose-200/80">{areaError}</p> : null}
-                          </div>
-                          <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => startEditRoom(tab, haArea)}
-                              disabled={Boolean(areaAction)}
-                              className={cn(
-                                'inline-flex h-8 w-8 items-center justify-center rounded-full text-white/40 transition-all hover:text-white/80 active:scale-95 disabled:cursor-wait disabled:opacity-45',
-                                isEditingThisRoom && 'text-white/85',
-                              )}
-                              aria-label={rt('editHaArea')}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => {
-                                void removeHaArea(tab.id, haArea.name || tab.name);
-                              }}
-                              disabled={Boolean(areaAction)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/30 transition-all hover:text-red-400 active:scale-95 disabled:cursor-wait disabled:opacity-45"
-                              aria-label={rt('deleteHaArea')}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                          </div>
-                        </div>
-                      );
-                    }
-                    return (
-                      <div key={`manager-${tab.id}`} className={rowClassName}>
-                        <div className="min-w-0 flex-1">
-                          <p className="text-[11px] uppercase tracking-[0.14em] text-white/42">
-                            {isHaTab ? rt('haAreaShort') : rt('local')}
-                          </p>
-                          <p className="truncate text-sm font-semibold text-white/92">{tab.name}</p>
-                        </div>
-                        <div className="flex shrink-0 items-center gap-1.5">
-                            <button
-                              type="button"
-                              onClick={() => startEditRoom(tab)}
-                              className={cn(
-                                'inline-flex h-8 w-8 items-center justify-center rounded-full text-white/40 transition-all hover:text-white/80 active:scale-95',
-                                isEditingThisRoom && 'text-white/85',
-                              )}
-                              aria-label={rt('editRoom')}
-                            >
-                              <Pencil size={15} />
-                            </button>
-                            <button
-                              type="button"
-                              onClick={() => removeCustomRoom(tab.id, tab.name)}
-                              className="inline-flex h-8 w-8 items-center justify-center rounded-full text-white/30 transition-all hover:text-red-400 active:scale-95"
-                              aria-label={rt('deleteRoom')}
-                            >
-                              <Trash2 size={15} />
-                            </button>
-                        </div>
-                      </div>
-                    );
-                  })}
-                </div>
-              </div>
-              <p className="mt-4 hidden shrink-0 text-xs text-white/50 sm:block">
-                {rt('roomStorageDescription')}
-              </p>
-            </div>
-          </section>
+            onClick={() => setIsFloorLayerOpen(true)}
+            className={cn(
+              // `mr-1` pulls the control off the rounded screen corner on
+              // phones, where the page gutter alone leaves it hard to reach.
+              'liquid-glass-control touch-target-44 mr-1 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center p-0 text-xs font-semibold tracking-tight transition-all active:scale-95 sm:mr-0 sm:w-auto sm:gap-1 sm:px-4',
+            )}
+            aria-label={rt('openFloors', { floor: currentFloorLabel })}
+            aria-haspopup="dialog"
+            title={currentFloorLabel}
+          >
+            <CurrentFloorIcon className="h-3.5 w-3.5 shrink-0 sm:h-3 sm:w-3" />
+            <span className="hidden max-w-[12rem] truncate sm:inline lg:max-w-none">{currentFloorLabel}</span>
+            <ChevronDown className="hidden h-3 w-3 text-[color:var(--ui-text-tertiary)] sm:block" />
+          </button>
+          {/* Activity, one tap away on phones. */}
+          <PageActivityButton className="mr-1" />
         </div>
-      ) : null}
+        <h1
+          className="rooms-page-title dashboard-page-title mt-4 truncate"
+          aria-live="polite"
+          title={activeRoomTitle}
+        >
+          {activeRoomTitle}
+        </h1>
+        <p className="mt-0.5 pl-1 text-xs font-medium text-[color:var(--ui-text-secondary)] sm:pl-0">
+          {roomAmbientSubtitle}
+        </p>
+        {roomStatusChips.length > 0 ? (
+          <div className="cx-chip-row mt-3">
+            {roomStatusChips.map((chip) => (
+              <StatusChip key={chip.id} icon={chip.icon} value={chip.value} label={chip.label} />
+            ))}
+          </div>
+        ) : null}
+      </div>
+    </header>
+  );
+
+  const renderWideColumn = (area: 'col_a' | 'col_b' | 'col_c', sectionIds: string[]) => (
+    <div className="rooms-grid-column" style={roomsGridColumnStyle(area)}>
+      {sectionIds.filter(isSectionWorthShowing).map(renderSectionById)}
+    </div>
+  );
+
+  const mobileSections = mobileSectionOrder.filter(isSectionWorthShowing);
+
+  return (
+    <div className="rooms-dashboard dashboard-page-scroll">
+      <div className="dashboard-page-content dashboard-page-content-wide min-w-0 max-w-full">
+        {isMobileRoomsGrid ? (
+          <main className="relative z-10 flex min-w-0 max-w-full flex-col gap-4">
+            {header}
+            {mobileSections.filter(hasSectionContent).map(renderSectionById)}
+            {mobileSections.filter((sectionId) => !hasSectionContent(sectionId)).map(renderSectionById)}
+          </main>
+        ) : (
+          <main className="relative z-10 min-w-0 max-w-full" style={roomsGridStyle}>
+            {header}
+            {renderWideColumn('col_a', ['clima', 'accessories'])}
+            {renderWideColumn('col_b', ['sensors', 'lights', 'switches'])}
+            {renderWideColumn('col_c', ['security', 'media'])}
+          </main>
+        )}
+      </div>
+      {renderSectionEditor()}
+      {renderPropertySheet()}
+      {renderFloorSheet()}
+      {renderRoomManager()}
+      {renderRoomDeleteDialog()}
+      {renderFloorDeleteDialog()}
 
       <CameraViewer
         isOpen={Boolean(activeCameraViewerEntityId)}
@@ -8559,4 +4818,3 @@ export function RoomsDashboard({
 }
 
 export default RoomsDashboard;
-

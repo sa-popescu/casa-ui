@@ -98,3 +98,66 @@ describe('SecurityAuthModal safety messaging', () => {
     expect(await findByRole('button', { name: 'Riprova' })).toBeTruthy();
   });
 });
+
+describe('SecurityAuthModal as a dialog', () => {
+  afterEach(cleanup);
+  beforeEach(() => window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en'));
+
+  it('is a labelled modal dialog that takes the focus and gives it back', () => {
+    const opener = document.createElement('button');
+    document.body.appendChild(opener);
+    opener.focus();
+    const { getByRole, rerender } = render(withI18n(<SecurityAuthModal {...baseProps} title="Confirm unlocking" description="Enter the lock code." />));
+    const dialog = getByRole('dialog', { name: 'Confirm unlocking' });
+    expect(dialog.getAttribute('aria-modal')).toBe('true');
+    expect(dialog.getAttribute('aria-describedby')).toBeTruthy();
+    expect(document.getElementById(dialog.getAttribute('aria-describedby') ?? '')?.textContent).toBe('Enter the lock code.');
+    expect(document.activeElement).toBe(dialog);
+
+    rerender(withI18n(<SecurityAuthModal {...baseProps} isOpen={false} />));
+    expect(document.activeElement).toBe(opener);
+    opener.remove();
+  });
+
+  it('closes on Escape and keeps Tab inside', () => {
+    const onClose = vi.fn();
+    const { getByRole } = render(withI18n(<SecurityAuthModal {...baseProps} onClose={onClose} />));
+    const dialog = getByRole('dialog');
+    const close = getByRole('button', { name: 'Close' });
+    const confirm = getByRole('button', { name: 'Confirm' });
+
+    confirm.focus();
+    fireEvent.keyDown(document, { key: 'Tab' });
+    expect(document.activeElement).toBe(close);
+    fireEvent.keyDown(document, { key: 'Tab', shiftKey: true });
+    expect(document.activeElement).toBe(confirm);
+
+    fireEvent.keyDown(dialog, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalledOnce();
+  });
+
+  it('draws the keypad as buttons that push, clear and delete digits', () => {
+    const onPushPinDigit = vi.fn();
+    const onPopPinDigit = vi.fn();
+    const onClearPin = vi.fn();
+    const { getByRole } = render(withI18n(
+      <SecurityAuthModal {...baseProps} onPushPinDigit={onPushPinDigit} onPopPinDigit={onPopPinDigit} onClearPin={onClearPin} />,
+    ));
+    fireEvent.click(getByRole('button', { name: '7' }));
+    fireEvent.click(getByRole('button', { name: '0' }));
+    fireEvent.click(getByRole('button', { name: 'Delete last digit' }));
+    fireEvent.click(getByRole('button', { name: 'Clear' }));
+    expect(onPushPinDigit.mock.calls).toEqual([['7'], ['0']]);
+    expect(onPopPinDigit).toHaveBeenCalledOnce();
+    expect(onClearPin).toHaveBeenCalledOnce();
+  });
+
+  it('speaks to one person in Romanian', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'ro');
+    const { getByRole, getByPlaceholderText } = render(withI18n(
+      <SecurityAuthModal {...baseProps} isAlarmCodeNumeric={false} />,
+    ));
+    expect(getByRole('button', { name: 'Confirmă' })).toBeTruthy();
+    expect(getByPlaceholderText('Introdu codul')).toBeTruthy();
+  });
+});

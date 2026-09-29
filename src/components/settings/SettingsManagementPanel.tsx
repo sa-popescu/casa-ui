@@ -39,9 +39,12 @@ export type SettingsManagementPanelProps = {
   userEmail?: string;
   userRoleLabel?: string;
   houseMembers?: ProfileHouseMember[];
-  appearance: DashboardAppearance;
-  developerMode: boolean;
-  onDeveloperModeChange: (value: boolean) => void;
+  /** @deprecated The sections take their colours from the theme tokens. */
+  appearance?: DashboardAppearance;
+  /** @deprecated Developer mode is switched on Settings › Advanced only. */
+  developerMode?: boolean;
+  /** @deprecated See developerMode. */
+  onDeveloperModeChange?: (value: boolean) => void;
   haUrl: string;
   onUrlChange: (value: string) => void;
   haToken: string;
@@ -70,7 +73,6 @@ const DEFAULT_SETTINGS_AVATAR_URL = '/icons/icon-192.png';
 
 function resolveMembersTitle(view: HouseAccessView, t: ReturnType<typeof useI18n>['t']) {
   if (view === 'members') return t('settings.management.members');
-  if (view === 'guest') return t('settings.management.guests');
   if (view === 'share') return t('settings.management.sharing');
   return '';
 }
@@ -85,9 +87,6 @@ export function SettingsManagementPanel({
   userEmail,
   userRoleLabel,
   houseMembers = [],
-  appearance,
-  developerMode,
-  onDeveloperModeChange,
   haUrl,
   onUrlChange,
   haToken,
@@ -117,7 +116,7 @@ export function SettingsManagementPanel({
           ? 'Home Assistant'
           : section.id === 'panel'
             ? t('settings.panel.title')
-            : t('settings.data.title'),
+            : t('settings.config.title'),
     hint:
       section.id === 'members'
         ? t('settings.management.homeAccessHint')
@@ -274,7 +273,6 @@ export function SettingsManagementPanel({
           }
         >
           <SettingsHomeAssistantSection
-            appearance={appearance}
             haUrl={haUrl}
             onUrlChange={onUrlChange}
             haToken={haToken}
@@ -321,9 +319,6 @@ export function SettingsManagementPanel({
           }
         >
           <SettingsDataBackupSection
-            appearance={appearance}
-            developerMode={developerMode}
-            onDeveloperModeChange={onDeveloperModeChange}
             onDownloadBackup={onDownloadBackup}
             onRestoreBackup={onRestoreBackup}
             onResetAll={onResetAll}

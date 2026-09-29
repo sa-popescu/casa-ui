@@ -59,18 +59,18 @@ const STATUS_META: Record<
   { className: string; dotClassName: string; icon: LucideIcon }
 > = {
   operational: {
-    className: 'bg-emerald-500/10 text-emerald-500',
-    dotClassName: 'bg-emerald-500',
+    className: 'bg-[color:color-mix(in_srgb,var(--ui-success)_12%,transparent)] text-[color:var(--ui-success)]',
+    dotClassName: 'bg-[color:var(--ui-success)]',
     icon: ShieldCheck,
   },
   warning: {
-    className: 'bg-amber-500/10 text-amber-500',
-    dotClassName: 'bg-amber-500',
+    className: 'bg-[color:color-mix(in_srgb,var(--ui-warning)_12%,transparent)] text-[color:var(--ui-warning)]',
+    dotClassName: 'bg-[color:var(--ui-warning)]',
     icon: CircleAlert,
   },
   offline: {
-    className: 'bg-rose-500/10 text-rose-500',
-    dotClassName: 'bg-rose-500',
+    className: 'bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)]',
+    dotClassName: 'bg-[color:var(--ui-danger)]',
     icon: WifiOff,
   },
   unknown: {
@@ -177,13 +177,13 @@ function DeviceSummary({
   const { t } = useI18n();
   const summary = summarizeDeviceHealth(devices);
   const items = [
-    { label: t('settings.devices.operational'), value: summary.operational, tone: 'text-emerald-500' },
+    { label: t('settings.devices.operational'), value: summary.operational, tone: 'text-[color:var(--ui-success)]' },
     {
       label: t('settings.devices.needsAttention'),
       value: summary.warning,
-      tone: 'text-amber-500',
+      tone: 'text-[color:var(--ui-warning)]',
     },
-    { label: t('settings.filters.unavailable'), value: summary.offline, tone: 'text-rose-500' },
+    { label: t('settings.filters.unavailable'), value: summary.offline, tone: 'text-[color:var(--ui-danger)]' },
     {
       label: t('settings.devices.noData'),
       value: summary.unknown,
@@ -624,7 +624,7 @@ export function SettingsDeviceDetail({
                 <span
                   className={`max-w-[38%] truncate text-xs font-semibold ${
                     entity.unavailable
-                      ? 'text-rose-500'
+                      ? 'text-[color:var(--ui-danger)]'
                       : 'text-[color:var(--ui-text-secondary)]'
                   }`}
                 >

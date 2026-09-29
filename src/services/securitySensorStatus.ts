@@ -9,7 +9,16 @@ import { isEntityUnavailable } from './entityAvailability';
  * that is the one reading a person trusts without looking twice.
  */
 
-export type SecuritySensorKind = 'door' | 'window' | 'motion' | 'hazard' | 'moisture' | 'generic';
+export type SecuritySensorKind =
+  | 'door'
+  | 'window'
+  | 'motion'
+  | 'smoke'
+  | 'gas'
+  | 'carbonMonoxide'
+  | 'heat'
+  | 'moisture'
+  | 'generic';
 
 export type SecuritySensorCondition = 'unavailable' | 'active' | 'inactive';
 
@@ -21,8 +30,11 @@ export type SecuritySensorLabelKey =
   | 'security.sensors.closed'
   | 'security.sensors.motion'
   | 'security.sensors.still'
-  | 'security.sensors.alarm'
-  | 'security.sensors.normal'
+  | 'security.sensors.smoke'
+  | 'security.sensors.gas'
+  | 'security.sensors.carbonMonoxide'
+  | 'security.sensors.heat'
+  | 'security.sensors.clear'
   | 'security.sensors.wet'
   | 'security.sensors.dry'
   | 'security.sensors.active'
@@ -52,11 +64,11 @@ const KIND_BY_DEVICE_CLASS: Readonly<Record<string, SecuritySensorKind>> = {
   motion: 'motion',
   occupancy: 'motion',
   presence: 'motion',
-  smoke: 'hazard',
-  gas: 'hazard',
-  carbon_monoxide: 'hazard',
-  co: 'hazard',
-  heat: 'hazard',
+  smoke: 'smoke',
+  gas: 'gas',
+  carbon_monoxide: 'carbonMonoxide',
+  co: 'carbonMonoxide',
+  heat: 'heat',
   moisture: 'moisture',
 };
 
@@ -66,15 +78,21 @@ const KIND_NAME_KEYWORDS: ReadonlyArray<readonly [SecuritySensorKind, readonly s
   ['door', ['door', 'porta', 'garage', 'gate', 'cancello']],
   ['window', ['window', 'finestra']],
   ['motion', ['motion', 'pir', 'presence', 'occupancy', 'movimento', 'presenza']],
-  ['hazard', ['smoke', 'gas', 'fumo']],
+  ['smoke', ['smoke', 'fumo']],
+  ['gas', ['gas']],
   ['moisture', ['moisture', 'leak', 'flood', 'allagamento']],
 ];
 
+// Each detector names what it found; a quiet one reads "OK" rather than a
+// "closed" that means nothing for smoke or water.
 const LABEL_KEYS: Readonly<Record<SecuritySensorKind, { active: SecuritySensorLabelKey; inactive: SecuritySensorLabelKey }>> = {
   door: { active: 'security.sensors.open', inactive: 'security.sensors.closed' },
   window: { active: 'security.sensors.open', inactive: 'security.sensors.closed' },
   motion: { active: 'security.sensors.motion', inactive: 'security.sensors.still' },
-  hazard: { active: 'security.sensors.alarm', inactive: 'security.sensors.normal' },
+  smoke: { active: 'security.sensors.smoke', inactive: 'security.sensors.clear' },
+  gas: { active: 'security.sensors.gas', inactive: 'security.sensors.clear' },
+  carbonMonoxide: { active: 'security.sensors.carbonMonoxide', inactive: 'security.sensors.clear' },
+  heat: { active: 'security.sensors.heat', inactive: 'security.sensors.clear' },
   moisture: { active: 'security.sensors.wet', inactive: 'security.sensors.dry' },
   generic: { active: 'security.sensors.active', inactive: 'security.sensors.inactive' },
 };

@@ -15,14 +15,17 @@ import {
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import { TvChannelLogo } from './TvChannelLogo';
-import type { TvChannel, TvConfig, TvOnAir } from './tvModel';
+import type { TvChannel, TvOnAir } from './tvModel';
+import type { TvRelay } from './tvRelay';
 import { useModalDialog } from './useModalDialog';
 import { useTvPlayback, type TvPlaybackFailure } from './useTvPlayback';
 import { useVideoPresentation } from './useVideoPresentation';
 
 const FAILURE_MESSAGES: Record<TvPlaybackFailure, TranslationKey> = {
+  offline: 'compact.tv.player.errorOffline',
+  not_installed: 'compact.tv.notInstalled',
+  stopped: 'compact.tv.stopped',
   unreachable: 'compact.tv.unreachable',
-  unauthorized: 'compact.tv.unauthorized',
   channel: 'compact.tv.player.errorChannel',
   drm: 'compact.tv.player.errorDrm',
   'drm-unsupported': 'compact.tv.player.errorDrmUnsupported',
@@ -32,7 +35,7 @@ const FAILURE_MESSAGES: Record<TvPlaybackFailure, TranslationKey> = {
 
 type TvPlayerSheetProps = {
   channel: TvChannel;
-  config: TvConfig;
+  relay: TvRelay;
   onAir: TvOnAir;
   canStep: boolean;
   onStep: (step: 1 | -1) => void;
@@ -45,13 +48,13 @@ type TvPlayerSheetProps = {
  * up and down. Full screen on phones, a centred window from 768 px. Closing it
  * stops the stream.
  */
-export function TvPlayerSheet({ channel, config, onAir, canStep, onStep, onClose, onStarted }: TvPlayerSheetProps) {
+export function TvPlayerSheet({ channel, relay, onAir, canStep, onStep, onClose, onStarted }: TvPlayerSheetProps) {
   const { t, formatDate } = useI18n();
   const titleId = useId();
   const dialogRef = useRef<HTMLElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const playback = useTvPlayback({ videoRef, config, slug: channel.slug, onStarted });
+  const playback = useTvPlayback({ videoRef, relay, slug: channel.slug, onStarted });
   const presentation = useVideoPresentation(frameRef, videoRef);
 
   useModalDialog(dialogRef, {

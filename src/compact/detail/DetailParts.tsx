@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Minus, Plus, Power, type LucideIcon } from 'lucide-react';
 import { Switch } from '../../components/compact';
 import './detail.css';
@@ -141,8 +141,17 @@ export function ChoiceRow({
   );
 }
 
+// Keyboard and screen-reader changes arrive without a pointer. They are sent
+// after this pause, so holding an arrow key sends one command, not twenty.
+export const RANGE_KEYBOARD_COMMIT_MS = 400;
+// After a release the slider stays where it was left until Home Assistant
+// reports a new value, or until this long passes without one (then the
+// device's own value shows again, which is the honest answer to a refusal).
+export const RANGE_HOLD_AFTER_COMMIT_MS = 10_000;
+
 // A slider that follows the finger locally and sends one command on release,
-// so dragging does not flood Home Assistant.
+// so dragging does not flood Home Assistant and does not jump back while the
+// device catches up.
 export function RangeField({
   label,
   value,
@@ -165,38 +174,104 @@ export function RangeField({
   disabled?: boolean;
 }) {
   const [draft, setDraft] = useState(value);
-  const [isDragging, setIsDragging] = useState(false);
+  const [isInteracting, setIsInteracting] = useState(false);
+  const [held, setHeldState] = useState<number | null>(null);
+  const heldRef = useRef<number | null>(null);
+  const setHeld = (next: number | null) => {
+    heldRef.current = next;
+    setHeldState(next);
+  };
+  const draftRef = useRef(value);
+  const valueRef = useRef(value);
+  const pointerDownRef = useRef(false);
+  const commitTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const holdTimerRef = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const onCommitRef = useRef(onCommit);
+  onCommitRef.current = onCommit;
 
+  // A new value from Home Assistant replaces whatever the slider was holding.
   useEffect(() => {
-    if (!isDragging) setDraft(value);
-  }, [isDragging, value]);
+    valueRef.current = value;
+    setHeld(null);
+  }, [value]);
 
   const commit = () => {
-    setIsDragging(false);
-    if (draft !== value) onCommit(draft);
+    if (commitTimerRef.current !== undefined) {
+      clearTimeout(commitTimerRef.current);
+      commitTimerRef.current = undefined;
+    }
+    setIsInteracting(false);
+    const next = draftRef.current;
+    if (next === valueRef.current) {
+      setHeld(null);
+      return;
+    }
+    // Already sent and still waiting for Home Assistant: not sent twice.
+    if (next === heldRef.current) return;
+    setHeld(next);
+    if (holdTimerRef.current !== undefined) clearTimeout(holdTimerRef.current);
+    holdTimerRef.current = setTimeout(() => setHeld(null), RANGE_HOLD_AFTER_COMMIT_MS);
+    onCommitRef.current(next);
   };
+  const commitRef = useRef(commit);
+  commitRef.current = commit;
+
+  useEffect(
+    () => () => {
+      // A keyboard change still waiting for its pause is sent, not lost, when
+      // the sheet closes.
+      if (commitTimerRef.current !== undefined) commitRef.current();
+      if (holdTimerRef.current !== undefined) clearTimeout(holdTimerRef.current);
+    },
+    [],
+  );
+
+  // The release can land outside the slider; the window still hears it.
+  const watchRelease = () => {
+    const release = () => {
+      window.removeEventListener('pointerup', release);
+      window.removeEventListener('pointercancel', release);
+      if (!pointerDownRef.current) return;
+      pointerDownRef.current = false;
+      commitRef.current();
+    };
+    window.addEventListener('pointerup', release);
+    window.addEventListener('pointercancel', release);
+  };
+
+  const shown = isInteracting ? draft : held ?? value;
 
   return (
     <label className="cx-range">
       <span className="cx-range__head">
         {label}
-        <span className="cx-range__value">{format(draft)}</span>
+        <span className="cx-range__value">{format(shown)}</span>
       </span>
       <input
         type="range"
         min={min}
         max={max}
         step={step}
-        value={draft}
+        value={shown}
         disabled={disabled}
-        onChange={(event) => {
-          setIsDragging(true);
-          setDraft(Number(event.target.value));
+        onPointerDown={() => {
+          pointerDownRef.current = true;
+          draftRef.current = shown;
+          setDraft(shown);
+          setIsInteracting(true);
+          watchRelease();
         }}
-        onPointerUp={commit}
-        onKeyUp={commit}
+        onChange={(event) => {
+          const next = Number(event.target.value);
+          draftRef.current = next;
+          setDraft(next);
+          setIsInteracting(true);
+          if (pointerDownRef.current) return;
+          if (commitTimerRef.current !== undefined) clearTimeout(commitTimerRef.current);
+          commitTimerRef.current = setTimeout(() => commitRef.current(), RANGE_KEYBOARD_COMMIT_MS);
+        }}
         onBlur={() => {
-          if (isDragging) commit();
+          if (commitTimerRef.current !== undefined) commit();
         }}
       />
       {ends ? (
@@ -240,11 +315,7 @@ export function ReadingList({ items }: { items: DetailReading[] }) {
   );
 }
 
-// Home Assistant's raw option names ("fan_only", "quiet") as words.
-export function humanizeOption(value: string) {
-  const words = value.replace(/[_-]+/g, ' ').trim();
-  return words ? words.charAt(0).toUpperCase() + words.slice(1) : value;
-}
+export { humanizeOption, optionLabel } from './optionLabels';
 
 export function stringList(value: unknown): string[] {
   return Array.isArray(value) ? value.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [];

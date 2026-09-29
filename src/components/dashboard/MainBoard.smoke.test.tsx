@@ -1,0 +1,145 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import { NotificationProvider } from '../../context/NotificationProvider';
+import {
+  getRecordedServiceCalls,
+  resetFakeHomeAssistant,
+  setFakeConnectionStatus,
+} from './MainBoard.smoke.fixture';
+import { MainBoard } from './MainBoard';
+
+// The safety net for splitting MainBoard into hooks: the whole board, rendered
+// against a fake Home Assistant behind the panel bridge. Only the transport is
+// replaced; registries, generation, persistence and commands run for real.
+vi.mock('../../hooks/useHaPanelBridgeConnection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../hooks/useHaPanelBridgeConnection')>();
+  const fixture = await import('./MainBoard.smoke.fixture');
+  return { ...actual, useHaPanelBridgeConnection: fixture.useFakePanelBridgeConnection, default: fixture.useFakePanelBridgeConnection };
+});
+
+vi.mock('../../hooks/useHaLiveConnection', async (importOriginal) => {
+  const actual = await importOriginal<typeof import('../../hooks/useHaLiveConnection')>();
+  const fixture = await import('./MainBoard.smoke.fixture');
+  return { ...actual, useHaLiveConnection: fixture.useIdleLiveConnection, default: fixture.useIdleLiveConnection };
+});
+
+// Generous: the first render transforms MainBoard and its lazy pages.
+const LOAD_TIMEOUT = 20_000;
+
+function renderBoard() {
+  return render(
+    <I18nProvider>
+      <NotificationProvider>
+        <MemoryRouter initialEntries={['/home']}>
+          <MainBoard />
+        </MemoryRouter>
+      </NotificationProvider>
+    </I18nProvider>,
+  );
+}
+
+async function findRoom(name: string) {
+  return screen.findByRole('region', { name }, { timeout: LOAD_TIMEOUT });
+}
+
+function sidebarButton(name: string) {
+  return within(screen.getByTestId('compact-sidebar')).getByRole('button', { name });
+}
+
+beforeEach(() => {
+  // Vite defines this at build time; Settings shows it.
+  vi.stubGlobal('__APP_VERSION__', 'smoke-test');
+  // The persistence layer narrates every read and save at info level; warnings
+  // and errors still reach the output.
+  vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+  resetFakeHomeAssistant();
+});
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+  document.body.style.overflow = '';
+});
+
+describe('MainBoard smoke', () => {
+  it('builds Home from the areas and devices Home Assistant reports', async () => {
+    renderBoard();
+
+    const living = await findRoom('Living room');
+    expect(within(living).getByRole('button', { name: 'Turn off Ceiling lamp' })).toBeTruthy();
+    expect(within(await findRoom('Kitchen')).getByRole('button', { name: 'Turn on Kettle' })).toBeTruthy();
+    expect(within(await findRoom('Bedroom')).getByRole('button', { name: /^Air conditioner,/ })).toBeTruthy();
+  }, 30_000);
+
+  it('navigates to Rooms, Media, Security and Settings', async () => {
+    renderBoard();
+    await findRoom('Living room');
+
+    fireEvent.click(sidebarButton('Rooms'));
+    expect(await screen.findByTestId('rooms-page-header', {}, { timeout: LOAD_TIMEOUT })).toBeTruthy();
+
+    fireEvent.click(sidebarButton('Media'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Media' }, { timeout: LOAD_TIMEOUT })).toBeTruthy();
+
+    fireEvent.click(sidebarButton('Security'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Security' }, { timeout: LOAD_TIMEOUT })).toBeTruthy();
+
+    fireEvent.click(sidebarButton('Settings'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'Settings' }, { timeout: LOAD_TIMEOUT })).toBeTruthy();
+
+    fireEvent.click(sidebarButton('Home'));
+    expect(await findRoom('Living room')).toBeTruthy();
+  }, 60_000);
+
+  it('switches a device from the tile icon through Home Assistant', async () => {
+    renderBoard();
+    const kitchen = await findRoom('Kitchen');
+
+    fireEvent.click(within(kitchen).getByRole('button', { name: 'Turn on Kettle' }));
+
+    await waitFor(() =>
+      expect(getRecordedServiceCalls()).toContainEqual({
+        domain: 'switch',
+        service: 'turn_on',
+        data: { entity_id: 'switch.kettle' },
+      }),
+    );
+    // The state Home Assistant sends back flips the tile.
+    expect(await within(kitchen).findByRole('button', { name: 'Turn off Kettle' })).toBeTruthy();
+  }, 30_000);
+
+  it('opens the compact detail sheet from the tile body and closes it', async () => {
+    renderBoard();
+    const living = await findRoom('Living room');
+
+    fireEvent.click(within(living).getByRole('button', { name: /^Ceiling lamp,/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Ceiling lamp' });
+    expect(sheet).toBeTruthy();
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close device panel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ceiling lamp' })).toBeNull());
+  }, 30_000);
+
+  it('keeps the tiles but takes their toggles away while offline', async () => {
+    renderBoard();
+    const kitchen = await findRoom('Kitchen');
+    expect(within(kitchen).getByRole('button', { name: 'Turn on Kettle' })).toBeTruthy();
+
+    act(() => setFakeConnectionStatus('offline'));
+
+    await waitFor(() => expect(within(kitchen).queryByRole('button', { name: 'Turn on Kettle' })).toBeNull());
+    // The tile is still there and still opens its detail.
+    expect(within(kitchen).getByRole('button', { name: /^Kettle,/ })).toBeTruthy();
+    expect(getRecordedServiceCalls()).toEqual([]);
+  }, 30_000);
+});

@@ -1943,7 +1943,13 @@ export function RightSidebarManager({
         ? ['alarm_control_panel.']
         : selectedWidget.kind === 'switch'
           ? ['switch.', 'input_boolean.', 'fan.']
-          : [`${selectedWidget.kind}.`]
+          : selectedWidget.kind === 'action'
+            ? ['scene.', 'script.', 'button.', 'input_button.']
+            : selectedWidget.kind === 'number'
+              ? ['number.', 'input_number.']
+              : selectedWidget.kind === 'select'
+                ? ['select.', 'input_select.']
+                : [`${selectedWidget.kind}.`]
     : [];
   const liveEntitySuggestions = haConnected
     ? haEntityIds.filter((entityId) =>

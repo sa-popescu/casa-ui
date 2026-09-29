@@ -22,6 +22,17 @@ describe('Home Assistant panel bridge schema', () => {
     expect(validatePanelApiMessage({ type: 'config/area_registry/list' })).toBe(true);
     expect(validatePanelApiMessage({ type: 'config/area_registry/update', area_id: 'living' })).toBe(true);
     expect(validatePanelApiMessage({ type: 'unknown/admin_command' })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/radio/stations' })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'casaui/radio/favorite', uri: 'library://radio/51', favorite: true })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'casaui/radio/favorite', uri: 'library://track/51', favorite: true })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/radio/favorite', uri: 'library://radio/51', favorite: 1 })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/radio/favorite', uri: 'library://radio/51', favorite: true, extra: 1 })).toBe(false);
+    const tvSession = 'aB3_-'.repeat(8) + 'xyz';
+    expect(validatePanelApiMessage({ type: 'casaui/tv/session' })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'casaui/tv/session', session: tvSession })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'casaui/tv/session', session: `${tvSession}x` })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/tv/session', session: 'x/../y' })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/tv/session', user_id: 'someone' })).toBe(false);
     expect(validatePanelApiMessage({
       type: 'frontend/get_system_data',
       key: 'premium-home.shared-house.v1',

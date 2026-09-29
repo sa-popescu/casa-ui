@@ -8,11 +8,12 @@ import {
   DetailSection,
   OptionGrid,
   PowerButton,
-  humanizeOption,
   numberAttribute,
+  optionLabel,
   stringAttribute,
   stringList,
 } from './DetailParts';
+import { RangeStepper, StatusLine } from './DeviceParts';
 
 export type ClimateCommands = {
   onSetpoint: (value: number) => void;
@@ -21,6 +22,8 @@ export type ClimateCommands = {
   onFanMode: (mode: string) => void;
   onPreset: (preset: string) => void;
   onSwing: (swing: string) => void;
+  // Heat-cool mode: the low and the high set point together.
+  onRange?: (low: number, high: number) => void;
 };
 
 const MODE_ICONS: Record<string, LucideIcon> = {
@@ -31,63 +34,82 @@ const MODE_ICONS: Record<string, LucideIcon> = {
   heat_cool: Sun,
 };
 
-// Home Assistant's option values mapped to the labels the climate panel
-// already translates. Anything else is shown as Home Assistant names it.
-const OPTION_LABEL_KEYS: Record<string, TranslationKey> = {
-  off: 'controls.climate.label.off',
-  heat: 'controls.climate.label.heat',
-  cool: 'controls.climate.label.cool',
-  auto: 'controls.climate.label.auto',
-  heat_cool: 'controls.climate.label.automatic',
-  dry: 'controls.climate.label.dry',
-  fan_only: 'controls.climate.label.ventilation',
-  low: 'controls.climate.label.low',
-  medium: 'controls.climate.label.medium',
-  mid: 'controls.climate.label.medium',
-  high: 'controls.climate.label.high',
-  turbo: 'controls.climate.label.turbo',
-  quiet: 'controls.climate.label.quiet',
-  silent: 'controls.climate.label.quiet',
-  none: 'controls.climate.label.none',
-  eco: 'controls.climate.label.eco',
-  comfort: 'controls.climate.label.comfort',
-  away: 'controls.climate.label.away',
-  sleep: 'controls.climate.label.night',
-  boost: 'controls.climate.label.boost',
-  home: 'controls.climate.label.home',
-  activity: 'controls.climate.label.activity',
-  vertical: 'controls.climate.label.vertical',
-  horizontal: 'controls.climate.label.horizontal',
-  both: 'controls.climate.label.both',
-  on: 'controls.common.on',
+// What the unit is doing right now, which can differ from its mode: a
+// thermostat in "heat" sits idle once the room is warm.
+const ACTION_LABELS: Record<string, TranslationKey> = {
+  heating: 'compact.state.heating',
+  cooling: 'compact.state.cooling',
+  drying: 'compact.state.drying',
+  fan: 'compact.state.fanOnly',
+  idle: 'compact.state.idle',
+  off: 'compact.state.off',
+  preheating: 'detailDevices.state.preheating',
+  defrosting: 'detailDevices.state.defrosting',
 };
 
 export function ClimateDetail({ entity, commands }: { entity: MockEntityState; commands: ClimateCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
-  const label = (value: string) => {
-    const key = OPTION_LABEL_KEYS[value.toLowerCase()];
-    return key ? t(key) : humanizeOption(value);
-  };
+  const label = (value: string) => optionLabel(value, t);
+  const degrees = (value: number) => `${formatNumber(value, { maximumFractionDigits: 1 })}°`;
 
   const isOn = entity.state !== 'off';
   const setpoint = numberAttribute(attributes, 'temperature') ?? entity.targetValue;
+  const low = numberAttribute(attributes, 'target_temp_low');
+  const high = numberAttribute(attributes, 'target_temp_high');
   const step = numberAttribute(attributes, 'target_temp_step') ?? 0.5;
   const min = numberAttribute(attributes, 'min_temp') ?? 7;
   const max = numberAttribute(attributes, 'max_temp') ?? 35;
+  const current = numberAttribute(attributes, 'current_temperature');
+  const action = stringAttribute(attributes, 'hvac_action');
   // Off is the power button's job, so it is not repeated among the modes.
   const modes = stringList(attributes?.hvac_modes).filter((mode) => mode !== 'off');
   const fanModes = stringList(attributes?.fan_modes);
   const presets = stringList(attributes?.preset_modes);
   const swings = stringList(attributes?.swing_modes);
+  const onRange = commands.onRange;
+  // In heat-cool the unit keeps the room between two set points and reports
+  // no single one.
+  const rangeMode = low !== undefined && high !== undefined && Boolean(onRange) &&
+    (entity.state === 'heat_cool' || numberAttribute(attributes, 'temperature') === undefined);
 
   const round = (value: number) => Math.round(value / step) * step;
+  const now = [
+    current !== undefined ? t('detailDevices.detail.now', { value: degrees(current) }) : null,
+    isOn && action && ACTION_LABELS[action] ? t(ACTION_LABELS[action]) : null,
+  ].filter(Boolean).join(' · ');
 
   return (
     <>
-      {typeof setpoint === 'number' ? (
+      {rangeMode && onRange && low !== undefined && high !== undefined ? (
+        <RangeStepper
+          format={degrees}
+          sides={[
+            {
+              caption: t('detailDevices.detail.heatTo'),
+              value: low,
+              decreaseLabel: t('detailDevices.detail.heatDown'),
+              increaseLabel: t('detailDevices.detail.heatUp'),
+              canDecrease: low - step >= min,
+              canIncrease: low + step <= high,
+              onDecrease: () => onRange(round(low - step), high),
+              onIncrease: () => onRange(round(low + step), high),
+            },
+            {
+              caption: t('detailDevices.detail.coolTo'),
+              value: high,
+              decreaseLabel: t('detailDevices.detail.coolDown'),
+              increaseLabel: t('detailDevices.detail.coolUp'),
+              canDecrease: high - step >= low,
+              canIncrease: high + step <= max,
+              onDecrease: () => onRange(low, round(high - step)),
+              onIncrease: () => onRange(low, round(high + step)),
+            },
+          ]}
+        />
+      ) : typeof setpoint === 'number' ? (
         <BigStepper
-          value={`${formatNumber(setpoint, { maximumFractionDigits: 1 })}°`}
+          value={degrees(setpoint)}
           caption={t('compact.detail.setpoint')}
           decreaseLabel={t('controls.climate.decreaseTemperature')}
           increaseLabel={t('controls.climate.increaseTemperature')}
@@ -97,6 +119,7 @@ export function ClimateDetail({ entity, commands }: { entity: MockEntityState; c
           onIncrease={() => commands.onSetpoint(round(setpoint + step))}
         />
       ) : null}
+      {now ? <StatusLine>{now}</StatusLine> : null}
 
       <PowerButton isOn={isOn} onLabel={t('compact.detail.turnOn')} offLabel={t('compact.detail.turnOff')} onClick={commands.onPower} />
 

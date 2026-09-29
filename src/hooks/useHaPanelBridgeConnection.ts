@@ -183,9 +183,19 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // which is the object Home Assistant keeps `default_panel` in.
   'frontend/get_user_data',
   'frontend/set_user_data',
-  // The Casa UI integration's radio station list.
+  // The Casa UI integration's radio station list, and a station's favourite
+  // in Music Assistant (one library station only, see validatePanelApiMessage).
   'casaui/radio/stations',
+  'casaui/radio/favorite',
+  // A session with the Casa UI TV relay, new or renewed (see validatePanelApiMessage).
+  'casaui/tv/session',
 ]);
+
+// The one kind of item a radio favourite may name. Mirrors LIBRARY_RADIO_URI
+// in the bridge doc.
+const HA_PANEL_LIBRARY_RADIO_URI = /^library:\/\/radio\/\d{1,9}$/;
+// A TV relay session id, sent back to renew it. Mirrors TV_SESSION_ID in the bridge doc.
+const HA_PANEL_TV_SESSION_ID = /^[A-Za-z0-9_-]{43}$/;
 
 // The REST channel mirrors the allow-list in docs/home-assistant-panel-bridge.md.
 // Automation CRUD has no websocket command in Home Assistant: the only writer is
@@ -310,6 +320,23 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
       typeof message.path === 'string' &&
       (message.path === HA_PANEL_WEBRTC_SIGNALING_PATH || HA_PANEL_RADIO_STREAM_PATH.test(message.path)) &&
       Object.keys(message).every((key) => key === 'type' || key === 'path')
+    );
+  }
+  if (message.type === 'casaui/radio/favorite') {
+    // Exactly { type, uri, favorite }: one library station, on or off.
+    return (
+      typeof message.uri === 'string' &&
+      HA_PANEL_LIBRARY_RADIO_URI.test(message.uri) &&
+      typeof message.favorite === 'boolean' &&
+      Object.keys(message).every((key) => key === 'type' || key === 'uri' || key === 'favorite')
+    );
+  }
+  if (message.type === 'casaui/tv/session') {
+    // Exactly { type } or { type, session }: a new relay session or a renewal.
+    return (
+      (message.session === undefined ||
+        (typeof message.session === 'string' && HA_PANEL_TV_SESSION_ID.test(message.session))) &&
+      Object.keys(message).every((key) => key === 'type' || key === 'session')
     );
   }
   if (message.type === 'frontend/set_user_data') {

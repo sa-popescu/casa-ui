@@ -77,17 +77,59 @@ describe('SettingsHomeAssistantSection', () => {
     expect(onRememberTokenChange).toHaveBeenCalledWith(false);
   });
 
-  it('locks manual controls when the panel bridge manages the connection', () => {
-    render(<SettingsHomeAssistantSection {...baseProps} haManagedByParent />);
-
-    expect(screen.getByPlaceholderText('http://homeassistant.local:8123').hasAttribute('disabled')).toBe(
-      true,
+  it('shows only the status in words and a reconnect button inside the Home Assistant panel', () => {
+    const onConnect = vi.fn();
+    render(
+      <SettingsHomeAssistantSection
+        {...baseProps}
+        haManagedByParent
+        haStatus="reauth_required"
+        onConnect={onConnect}
+      />,
     );
-    expect(screen.queryByRole('button', { name: 'Connetti' })).toBeNull();
+
+    // No address, token, remember or clear control: the panel owns the session.
+    expect(screen.queryByPlaceholderText('http://homeassistant.local:8123')).toBeNull();
+    expect(screen.queryByDisplayValue('secret-token')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Cancella' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Accedi con OAuth' })).toBeNull();
-    expect(
-      screen.getByText(/Connessione live gestita automaticamente dal pannello Home Assistant/),
-    ).toBeTruthy();
+    // The status reads as words, never as the raw code.
+    expect(screen.queryByText(/reauth_required/)).toBeNull();
+    expect(screen.getByRole('status').textContent).toMatch(/Home Assistant chiede di accedere di nuovo/);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Riconnetti' }));
+    expect(onConnect).toHaveBeenCalledTimes(1);
+  });
+
+  it('explains a refused address by its reason, in the chosen language', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'ro');
+    const { rerender } = render(
+      <SettingsHomeAssistantSection {...baseProps} haUrl="ftp://home.example.test" />,
+    );
+    expect(screen.getByText('Sunt permise doar adresele http și https.')).toBeTruthy();
+
+    // It used to match Italian phrases, so every other language fell through
+    // to the HTTPS message whatever the reason.
+    rerender(<SettingsHomeAssistantSection {...baseProps} haUrl="https://user:pass@home.example.test" />);
+    expect(screen.queryByText('Gazdele publice necesită HTTPS.')).toBeNull();
+
+    rerender(<SettingsHomeAssistantSection {...baseProps} haUrl="http://home.example.test" />);
+    expect(screen.getByText('Gazdele publice necesită HTTPS.')).toBeTruthy();
+  });
+
+  it('shows a connection error in every language, not only in Italian', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    render(
+      <SettingsHomeAssistantSection
+        {...baseProps}
+        haStatus="error"
+        haError="Home Assistant refused the token."
+      />,
+    );
+
+    expect(screen.getByText('Home Assistant refused the token.')).toBeTruthy();
+    expect(screen.getByRole('status').textContent).toMatch(/The connection to Home Assistant failed/);
   });
 
   it('reports an OAuth failure without changing the connection authority', async () => {

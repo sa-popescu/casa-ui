@@ -58,13 +58,13 @@ function StatusPill({ status, revision }: { status: ConfigurationStatus; revisio
     : status === 'saving'
       ? { label: t('irrigation.config.status.saving'), icon: LoaderCircle, className: 'text-[color:var(--ui-accent)]' }
       : status === 'saved'
-        ? { label: t('irrigation.config.status.saved'), icon: CheckCircle2, className: 'text-emerald-600 dark:text-emerald-300' }
+        ? { label: t('irrigation.config.status.saved'), icon: CheckCircle2, className: 'text-[color:var(--ui-success)]' }
         : status === 'offline'
-          ? { label: t('irrigation.config.status.offline'), icon: TriangleAlert, className: 'text-amber-600 dark:text-amber-300' }
+          ? { label: t('irrigation.config.status.offline'), icon: TriangleAlert, className: 'text-[color:var(--ui-warning)]' }
           : status === 'conflict'
-            ? { label: t('irrigation.config.status.conflict'), icon: TriangleAlert, className: 'text-amber-600 dark:text-amber-300' }
+            ? { label: t('irrigation.config.status.conflict'), icon: TriangleAlert, className: 'text-[color:var(--ui-warning)]' }
             : status === 'error' || status === 'unsupported'
-              ? { label: t('irrigation.config.status.unavailable'), icon: TriangleAlert, className: 'text-rose-600 dark:text-rose-300' }
+              ? { label: t('irrigation.config.status.unavailable'), icon: TriangleAlert, className: 'text-[color:var(--ui-danger)]' }
               : { label: revision ? t('irrigation.config.status.version', { revision }) : t('irrigation.config.status.pending'), icon: CheckCircle2, className: 'text-[color:var(--ui-text-secondary)]' };
   const Icon = content.icon;
   return <span className={clsx('inline-flex items-center gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-[10px] font-semibold', content.className)}><Icon className={clsx('h-3.5 w-3.5', (status === 'loading' || status === 'saving') && 'animate-spin')} />{content.label}</span>;
@@ -105,30 +105,30 @@ export function IrrigationConfigurationPage({
   return (
     <div className="mx-auto w-full max-w-[76rem] px-3 pb-[calc(var(--app-safe-bottom)+6rem)] pt-[calc(var(--app-safe-top)+1rem)] sm:px-6 sm:pb-[calc(var(--app-safe-bottom)+6rem)] sm:pt-[calc(var(--app-safe-top)+1.5rem)] md:pb-6 md:pt-6 lg:px-8">
       {onBack ? (
-        <button type="button" onClick={onBack} className="liquid-glass-control mb-4 inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-xs font-semibold md:hidden">
+        <button type="button" onClick={onBack} className="liquid-glass-control mb-4 inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-xs font-semibold md:hidden">
           <ChevronLeft className="h-4 w-4" /> {t('irrigation.config.back')}
         </button>
       ) : null}
       <header className="flex items-start justify-between gap-4 px-1">
         <div>
           <p className="text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.config.eyebrow')}</p>
-          <h1 className="mt-1 text-2xl font-semibold tracking-[-0.04em] sm:text-3xl">{t('irrigation.config.title')}</h1>
+          <h1 className="dashboard-page-title mt-1">{t('irrigation.config.title')}</h1>
           <p className="mt-1 max-w-2xl text-sm text-[color:var(--ui-text-secondary)]">{t('irrigation.config.description')}</p>
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <StatusPill status={status} revision={revision} />
-          <button type="button" onClick={handleSave} disabled={saveDisabled} className="liquid-glass-control hidden min-h-10 items-center gap-2 rounded-full px-4 text-xs font-semibold disabled:opacity-40 md:inline-flex">
+          <button type="button" onClick={handleSave} disabled={saveDisabled} className="liquid-glass-control hidden min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold disabled:opacity-40 md:inline-flex">
             {status === 'saving' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {t('irrigation.config.save')}
           </button>
         </div>
       </header>
 
       {!canConfigure ? (
-        <div className="mt-5 flex items-start gap-3 rounded-xl border border-amber-500/20 bg-amber-500/10 p-4 text-sm text-[color:var(--ui-text-secondary)]"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />{t('irrigation.config.readOnly')}</div>
+        <div className="mt-5 flex items-start gap-3 rounded-xl border border-[color:var(--ui-tone-warning-border)] bg-[color:var(--ui-tone-warning-bg)] p-4 text-sm text-[color:var(--ui-text-secondary)]"><TriangleAlert className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--ui-warning)]" aria-hidden="true" />{t('irrigation.config.readOnly')}</div>
       ) : (
         <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[color:rgb(var(--ui-accent-rgb)/0.2)] bg-[color:rgb(var(--ui-accent-rgb)/0.08)] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-3"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--ui-accent)]" /><div><p className="text-sm font-semibold">{t('irrigation.config.suggestions')}</p><p className="mt-0.5 text-xs leading-4 text-[color:var(--ui-text-secondary)]">{t('irrigation.config.suggestionsDescription')}</p></div></div>
-          <button type="button" onClick={handleApplySuggestions} className="liquid-glass-control inline-flex min-h-10 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold"><Sparkles className="h-4 w-4" />{t('irrigation.config.completeSources')}</button>
+          <button type="button" onClick={handleApplySuggestions} className="liquid-glass-control inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold"><Sparkles className="h-4 w-4" />{t('irrigation.config.completeSources')}</button>
         </div>
       )}
 
@@ -161,7 +161,7 @@ export function IrrigationConfigurationPage({
       </section>
 
       <section className="mt-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5" aria-live="polite">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--app-workspace-accent)]" /><div><h2 className="text-lg font-semibold tracking-[-0.025em]">{t('irrigation.config.verify')}</h2><p className="mt-0.5 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.config.verifyDescription')}</p></div></div><button type="button" onClick={() => setShowVerification(true)} className="liquid-glass-control min-h-10 rounded-full px-4 text-xs font-semibold">{t('irrigation.config.verifyNow')}</button></div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--app-workspace-accent)]" /><div><h2 className="text-lg font-semibold tracking-[-0.025em]">{t('irrigation.config.verify')}</h2><p className="mt-0.5 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.config.verifyDescription')}</p></div></div><button type="button" onClick={() => setShowVerification(true)} className="liquid-glass-control min-h-11 rounded-full px-4 text-xs font-semibold">{t('irrigation.config.verifyNow')}</button></div>
         {showVerification ? <VerificationResults issues={validationIssues} errorCount={errorCount} warningCount={warningCount} /> : null}
       </section>
 
@@ -174,11 +174,11 @@ function EntitySelectionStatus({ entityId, states, compact = false, optional = f
   const { t } = useI18n();
   if (!entityId.trim()) return <p className="mt-2 text-[10px] text-[color:var(--ui-text-tertiary)]">{optional ? t('irrigation.config.optionalMissing') : t('irrigation.config.missing')}</p>;
   const metadata = getIrrigationEntityMetadata(entityId, states);
-  return <p className={clsx('mt-2 flex min-w-0 items-center gap-1.5 text-[10px]', metadata.available ? 'text-emerald-600 dark:text-emerald-300' : 'text-amber-600 dark:text-amber-300', compact && 'mt-1.5')}><span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', metadata.available ? 'bg-emerald-500' : 'bg-amber-400')} /><span className="truncate">{metadata.available ? `${metadata.stateLabel}${metadata.unit ? ` ${metadata.unit}` : ''}` : metadata.exists ? t('irrigation.config.unavailable') : t('irrigation.config.notDetected')}</span></p>;
+  return <p className={clsx('mt-2 flex min-w-0 items-center gap-1.5 text-[10px]', metadata.available ? 'text-[color:var(--ui-success)]' : 'text-[color:var(--ui-warning)]', compact && 'mt-1.5')}><span className={clsx('h-1.5 w-1.5 shrink-0 rounded-full', metadata.available ? 'bg-[color:var(--ui-success)]' : 'bg-[color:var(--ui-warning)]')} /><span className="truncate">{metadata.available ? `${metadata.stateLabel}${metadata.unit ? ` ${metadata.unit}` : ''}` : metadata.exists ? t('irrigation.config.unavailable') : t('irrigation.config.notDetected')}</span></p>;
 }
 
 function ProtectionToggle({ title, description, checked, disabled, onChange }: { title: string; description: string; checked: boolean; disabled: boolean; onChange: (checked: boolean) => void }) {
-  return <div className="flex items-center gap-3 rounded-xl bg-[color:var(--ui-fill-tertiary)] p-4"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{title}</p><p className="mt-0.5 text-xs leading-4 text-[color:var(--ui-text-secondary)]">{description}</p></div><GlassToggle checked={checked} onChange={onChange} disabled={disabled} label={title} size="compact" /></div>;
+  return <div className="flex items-center gap-3 rounded-xl bg-[color:var(--ui-fill-tertiary)] p-4"><div className="min-w-0 flex-1"><p className="text-sm font-semibold">{title}</p><p className="mt-0.5 text-xs leading-4 text-[color:var(--ui-text-secondary)]">{description}</p></div><GlassToggle checked={checked} onChange={onChange} disabled={disabled} label={title} size="compact" className="touch-target-44" /></div>;
 }
 
 function VerificationResults({ issues, errorCount, warningCount }: { issues: IrrigationConfigurationIssue[]; errorCount: number; warningCount: number }) {
@@ -193,12 +193,12 @@ function VerificationResults({ issues, errorCount, warningCount }: { issues: Irr
     entity_missing: 'irrigation.validation.entity_missing',
     entity_unavailable: 'irrigation.validation.entity_unavailable',
   } as const;
-  if (issues.length === 0) return <div className="mt-4 flex items-center gap-2 rounded-xl bg-emerald-500/10 px-3.5 py-3 text-xs font-medium text-emerald-700 dark:text-emerald-300"><CheckCircle2 className="h-4 w-4" />{t('irrigation.config.complete')}</div>;
-  return <div className="mt-4 rounded-xl bg-[color:var(--ui-fill-tertiary)] p-3.5"><p className="text-xs font-semibold">{errorCount ? t('irrigation.config.errors', { count: errorCount }) : t('irrigation.config.noBlocking')}{warningCount ? ` · ${t('irrigation.config.warnings', { count: warningCount })}` : ''}</p><ul className="mt-2 space-y-1.5">{issues.map((issue, index) => <li key={`${issue.code}-${issue.zoneId ?? issue.field ?? index}`} className={clsx('flex items-start gap-2 text-[11px] leading-4', issue.severity === 'error' ? 'text-rose-600 dark:text-rose-300' : 'text-amber-600 dark:text-amber-300')}><TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />{t(issueKeys[issue.code as keyof typeof issueKeys] ?? (issue.severity === 'error' ? 'irrigation.config.errors' : 'irrigation.config.warnings'), issue.params ?? { count: 1 })}</li>)}</ul></div>;
+  if (issues.length === 0) return <div className="mt-4 flex items-center gap-2 rounded-xl bg-[color:var(--ui-tone-power-bg)] px-3.5 py-3 text-xs font-medium text-[color:var(--ui-tone-power-text)]"><CheckCircle2 className="h-4 w-4" />{t('irrigation.config.complete')}</div>;
+  return <div className="mt-4 rounded-xl bg-[color:var(--ui-fill-tertiary)] p-3.5"><p className="text-xs font-semibold">{errorCount ? t('irrigation.config.errors', { count: errorCount }) : t('irrigation.config.noBlocking')}{warningCount ? ` · ${t('irrigation.config.warnings', { count: warningCount })}` : ''}</p><ul className="mt-2 space-y-1.5">{issues.map((issue, index) => <li key={`${issue.code}-${issue.zoneId ?? issue.field ?? index}`} className={clsx('flex items-start gap-2 text-[11px] leading-4', issue.severity === 'error' ? 'text-[color:var(--ui-danger)]' : 'text-[color:var(--ui-warning)]')}><TriangleAlert className="mt-0.5 h-3.5 w-3.5 shrink-0" />{t(issueKeys[issue.code as keyof typeof issueKeys] ?? (issue.severity === 'error' ? 'irrigation.config.errors' : 'irrigation.config.warnings'), issue.params ?? { count: 1 })}</li>)}</ul></div>;
 }
 
 function ConfigurationSummary({ value, label, icon: Icon, complete }: { value: string; label: string; icon: typeof Save; complete: boolean }) {
-  return <div className="min-w-0 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3 shadow-[var(--ui-shadow-control)] sm:p-4"><div className="flex items-center justify-between gap-2"><Icon className="h-4 w-4 text-[color:var(--app-workspace-accent)]" /><span className={clsx('h-2 w-2 rounded-full', complete ? 'bg-emerald-500' : 'bg-amber-400')} /></div><p className="mt-3 truncate text-lg font-semibold tracking-[-0.03em] sm:text-xl">{value}</p><p className="truncate text-[9px] text-[color:var(--ui-text-secondary)] sm:text-[11px]">{label}</p></div>;
+  return <div className="min-w-0 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3 shadow-[var(--ui-shadow-control)] sm:p-4"><div className="flex items-center justify-between gap-2"><Icon className="h-4 w-4 text-[color:var(--app-workspace-accent)]" /><span className={clsx('h-2 w-2 rounded-full', complete ? 'bg-[color:var(--ui-success)]' : 'bg-[color:var(--ui-warning)]')} /></div><p className="mt-3 truncate text-lg font-semibold tracking-[-0.03em] sm:text-xl">{value}</p><p className="truncate text-[9px] text-[color:var(--ui-text-secondary)] sm:text-[11px]">{label}</p></div>;
 }
 
 export default IrrigationConfigurationPage;

@@ -99,10 +99,12 @@ export type DashboardGeneratorPlan = {
  * card the device contributes; everything else it exposes is an accessory of
  * that thing rather than a thing of its own.
  *
- * `humidifier` and `water_heater` are in the ranking but have no card kind. A
- * device that wins on one of them contributes nothing rather than falling
- * through to its `switch` accessories — a humidifier represented by its
- * "Display" toggle would be a worse answer than no card at all.
+ * A humidifier and a water heater rank above their `switch` accessories: one
+ * represented by its "Display" toggle would be a worse answer than its own
+ * card. A valve and a siren rank above `switch` for the same reason, below
+ * everything that already had a card, so no existing device changes card.
+ * Buttons, selects and numbers come last: they are a device's card only when
+ * the device has nothing else (a pet feeder's "Feed").
  */
 const DEVICE_PRIMARY_DOMAIN_RANKING: readonly string[] = [
   'alarm_control_panel',
@@ -113,10 +115,21 @@ const DEVICE_PRIMARY_DOMAIN_RANKING: readonly string[] = [
   'camera',
   'media_player',
   'cover',
+  'valve',
   'lock',
   'fan',
   'light',
+  'siren',
   'switch',
+  'input_boolean',
+  'button',
+  'input_button',
+  'select',
+  'input_select',
+  'number',
+  'input_number',
+  'scene',
+  'script',
 ];
 
 /**
@@ -141,6 +154,20 @@ const CONTROL_DOMAIN_TO_KIND: Readonly<Record<string, WidgetKind>> = {
   lock: 'lock',
   cover: 'cover',
   fan: 'fan',
+  input_boolean: 'switch',
+  humidifier: 'humidifier',
+  water_heater: 'water_heater',
+  valve: 'valve',
+  siren: 'siren',
+  input_number: 'number',
+  number: 'number',
+  input_select: 'select',
+  select: 'select',
+  // One tap runs them.
+  scene: 'action',
+  script: 'action',
+  button: 'action',
+  input_button: 'action',
 };
 
 /**
@@ -214,20 +241,28 @@ const READING_DEVICE_CLASS_PRIORITY: readonly string[] = [
 /**
  * Card order inside a room. Lighting first because it is what a hand reaches
  * for on entering; cameras last among the controls because they are the tallest
- * card and would otherwise push everything below the fold; readings after all
- * of them.
+ * card and would otherwise push everything below the fold; settings and
+ * scenes after the devices, so they never crowd one out of a full room;
+ * readings after all of them.
  */
 const CARD_KIND_ORDER: readonly WidgetKind[] = [
   'light',
   'switch',
   'climate',
+  'humidifier',
+  'water_heater',
   'fan',
   'cover',
+  'valve',
   'lock',
   'media',
   'vacuum',
   'alarm',
+  'siren',
   'camera',
+  'select',
+  'number',
+  'action',
   'sensor',
 ];
 
@@ -245,12 +280,24 @@ const CARD_SIZE_BY_KIND: Readonly<Record<WidgetKind, { w: number; h: number }>> 
   cover: { w: 2, h: 1 },
   fan: { w: 2, h: 3 },
   members: { w: 3, h: 2 },
+  action: { w: 2, h: 1 },
+  number: { w: 2, h: 1 },
+  select: { w: 2, h: 1 },
+  humidifier: { w: 2, h: 2 },
+  water_heater: { w: 2, h: 2 },
+  valve: { w: 2, h: 1 },
+  siren: { w: 2, h: 1 },
 };
 
 /** A room is a glance, not an inventory. Beyond this the user curates. */
 export const MAX_CARDS_PER_ROOM = 8;
 /** Controls are the point; readings ride along. */
 export const MAX_READING_CARDS_PER_ROOM = 2;
+/**
+ * Scenes, scripts and buttons a room shows at most. A room with a dozen
+ * scripts assigned to it is a list for the automations page, not for Home.
+ */
+export const MAX_ACTION_CARDS_PER_ROOM = 4;
 
 /** Every section the generator writes carries this prefix; it is how a later run finds its own work. */
 export const GENERATED_SECTION_ID_PREFIX = 'section-generated-';
@@ -491,6 +538,16 @@ function keepOneMediaCard(controls: Candidate[], states: DashboardGeneratorInput
   return controls.filter((candidate) => candidate.kind !== 'media' || candidate === chosen);
 }
 
+/** The first few run tiles in the order the controls were sorted; see MAX_ACTION_CARDS_PER_ROOM. */
+function keepFewActions(controls: Candidate[]): Candidate[] {
+  let kept = 0;
+  return controls.filter((candidate) => {
+    if (candidate.kind !== 'action') return true;
+    kept += 1;
+    return kept <= MAX_ACTION_CARDS_PER_ROOM;
+  });
+}
+
 function collectAreaCandidates(
   areaId: string,
   entitiesByArea: Map<string, HaEntityRegistryEntry[]>,
@@ -604,7 +661,7 @@ function collectAreaCandidates(
     return left.entity.entityId.localeCompare(right.entity.entityId);
   });
   const areaEntityIds = new Set(entities.map((entity) => entity.entityId));
-  const controls = keepOneMediaCard(dropMembersCoveredByGroups(sortedControls, areaEntityIds, states), states);
+  const controls = keepFewActions(keepOneMediaCard(dropMembersCoveredByGroups(sortedControls, areaEntityIds, states), states));
 
   const readings = [...readingByKey.values()].sort((left, right) => {
     const classDelta =

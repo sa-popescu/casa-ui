@@ -12,6 +12,9 @@ type DetailSheetProps = {
   icon?: LucideIcon;
   tone?: TileTone;
   closeLabel: string;
+  // `full` takes the whole height on phones, for a sheet that types (search):
+  // the field stays at the top, clear of the on-screen keyboard.
+  size?: 'default' | 'full';
   children: ReactNode;
 };
 
@@ -28,7 +31,7 @@ const FOCUSABLE = [
 // the right from 768 px (the layout is CSS, see compact.css). Nothing of it is
 // on screen while closed. Escape and the scrim close it, focus stays inside
 // while it is open and returns to whatever opened it.
-export function DetailSheet({ open, onClose, title, subtitle, icon: Icon, tone = 'off', closeLabel, children }: DetailSheetProps) {
+export function DetailSheet({ open, onClose, title, subtitle, icon: Icon, tone = 'off', closeLabel, size = 'default', children }: DetailSheetProps) {
   const titleId = useId();
   const sheetRef = useRef<HTMLElement | null>(null);
   const onCloseRef = useRef(onClose);
@@ -90,6 +93,7 @@ export function DetailSheet({ open, onClose, title, subtitle, icon: Icon, tone =
       <section
         ref={sheetRef}
         className="cx-sheet"
+        data-size={size === 'full' ? 'full' : undefined}
         role="dialog"
         aria-modal="true"
         aria-labelledby={titleId}

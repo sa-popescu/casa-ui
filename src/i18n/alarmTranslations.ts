@@ -191,7 +191,7 @@ export const alarmTranslations = {
     'alarm.timeline.armed': '{actor} a armat {mode} la {time}',
     'alarm.auth.pin': 'PIN alarmă',
     'alarm.auth.combinedPin': 'PIN alarmă + suplimentar',
-    'alarm.auth.enterCode': 'Introduceți {label} pentru confirmare.',
+    'alarm.auth.enterCode': 'Introdu {label} ca să confirmi.',
     'alarm.auth.unauthorized': 'Comanda nu a fost autorizată sau finalizată.',
     'alarm.auth.failed': 'Comanda nu a putut fi autorizată.',
     'alarm.auth.deviceVerify': 'Verifică dispozitivul',

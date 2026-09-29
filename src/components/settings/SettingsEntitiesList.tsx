@@ -26,6 +26,7 @@ import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
+import { resolveStateLabelKey } from '../activity/activityPresentation';
 import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,
@@ -112,19 +113,50 @@ function formatEntityName(
   );
 }
 
-function formatEntityValue(entity: MockEntityState | undefined, registryEntry?: HaEntityRegistryEntry) {
+const PLAIN_NUMBER = /^-?\d+(?:\.(\d+))?$/;
+
+// The state as a reader should see it. Home Assistant's own "unavailable" and
+// "unknown" are worded before the label and the unit are looked at, so
+// "unknown °C" can no longer reach the screen; the common states ("on",
+// "open", "home") read in the reader's language. A plain number keeps its
+// decimals but takes the reader's separator: "21,5 °C".
+function formatEntityValue(
+  entity: MockEntityState | undefined,
+  registryEntry: HaEntityRegistryEntry | undefined,
+  formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
+  t: ReturnType<typeof useI18n>['t'],
+) {
   if (registryEntry?.disabledBy) {
-    return 'disabled';
+    return t('settings.entities.disabled');
   }
   if (!entity) {
-    return 'unavailable';
+    return t('settings.entities.stateUnavailable');
+  }
+  const state = normalizeText(entity.state);
+  const lowered = state.toLowerCase();
+  if (lowered === 'unavailable') {
+    return t('settings.entities.stateUnavailable');
+  }
+  if (lowered === 'unknown' || !state) {
+    return t('settings.common.unknown');
   }
   const label = normalizeText(entity.stateLabel);
-  if (label) {
+  // A label that only repeats the raw state is no better than the state.
+  if (label && label.toLowerCase() !== lowered) {
     return label;
   }
-  const state = normalizeText(entity.state) || 'unknown';
-  return entity.unit ? `${state} ${entity.unit}` : state;
+  const genericKey = entity.unit ? null : resolveStateLabelKey(lowered);
+  if (genericKey) {
+    return t(genericKey);
+  }
+  const number = PLAIN_NUMBER.exec(state);
+  const shown = number
+    ? formatNumber(Number(state), {
+        minimumFractionDigits: number[1]?.length ?? 0,
+        maximumFractionDigits: number[1]?.length ?? 0,
+      })
+    : state;
+  return entity.unit ? `${shown} ${entity.unit}` : shown;
 }
 
 function isEntityUnavailable(entity: MockEntityState | undefined, registryEntry?: HaEntityRegistryEntry) {
@@ -151,7 +183,7 @@ function EntityRow({ entry }: { entry: EntityListEntry }) {
             {entry.name}
           </p>
           {entry.unavailable ? (
-            <span className="shrink-0 rounded-full bg-rose-500/10 px-2 py-0.5 text-[10px] font-semibold text-rose-500">
+            <span className="shrink-0 rounded-full bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)] px-2 py-0.5 text-[10px] font-semibold">
               {t('settings.common.unavailable')}
             </span>
           ) : null}
@@ -183,7 +215,7 @@ export function SettingsEntitiesList({
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HaArea[];
 }) {
-  const { locale, t } = useI18n();
+  const { locale, t, formatNumber } = useI18n();
   const [query, setQuery] = useState('');
   const [domain, setDomain] = useState('all');
   const [availability, setAvailability] = useState<AvailabilityFilter>('all');
@@ -218,13 +250,7 @@ export function SettingsEntitiesList({
             domain: entityDomain,
             domainLabel: formatDomain(entityDomain, t),
             name: formatEntityName(id, entity, registryEntry),
-            value: (() => {
-              const value = formatEntityValue(entity, registryEntry);
-              if (value === 'disabled') return t('settings.entities.disabled');
-              if (value === 'unavailable') return t('settings.entities.stateUnavailable');
-              if (value === 'unknown') return t('settings.common.unknown');
-              return value;
-            })(),
+            value: formatEntityValue(entity, registryEntry, formatNumber, t),
             unavailable: isEntityUnavailable(entity, registryEntry),
             areaId,
             areaLabel: areaId ? areaNameById.get(areaId) ?? areaId : '',
@@ -234,7 +260,7 @@ export function SettingsEntitiesList({
           left.name.localeCompare(right.name, locale, { sensitivity: 'base' }),
         );
     },
-    [areas, deviceRegistry, entityRegistry, haStates, locale, t],
+    [areas, deviceRegistry, entityRegistry, formatNumber, haStates, locale, t],
   );
 
   const domainOptions = useMemo<GlassSearchFilterOption[]>(() => {

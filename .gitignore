@@ -4,6 +4,7 @@ dist/
 release-artifacts/
 coverage/
 test-results/
+playwright-report/
 tmp/
 .tmp_behance/
 .DS_Store

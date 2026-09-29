@@ -1,4 +1,4 @@
-export type HouseAccessView = 'overview' | 'members' | 'guest' | 'share';
+export type HouseAccessView = 'overview' | 'members' | 'share';
 
 export type ProfileHouseMember = {
   id: string;

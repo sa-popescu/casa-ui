@@ -1,6 +1,6 @@
 # Casa UI roadmap
 
-Updated: 2026-08-31
+Updated: 2026-09-30
 
 ## Goal
 
@@ -67,8 +67,8 @@ The three red unit tests concern:
 ### Verified technical gate
 
 - `npm run check`: passed;
-- unit tests: `612/612` across 152 files;
-- Playwright E2E tests: `50/50`;
+- unit tests: `612/612` across 152 files (July 2026; current figures under "Automated gate" below);
+- Playwright E2E tests: `50/50` (July 2026; the suite was rewritten for the compact redesign, see "Automated gate");
 - production build: passed;
 - bundle budget: passed with warnings on CSS and overall size;
 - `MainBoard.tsx`: 408,101 bytes and 11,020 lines, compared with the initial 554,089 bytes and 15,043 lines;
@@ -1098,6 +1098,31 @@ Still open:
   their tests;
 - rewrite the welcome tour, which pointed at the canvas builder;
 - move the older pages from the skin to the compact primitives one by one.
+
+### Automated gate
+
+State: first part of phase 2 done on 2026-09-30.
+
+- `.github/workflows/verify.yml` runs on every push and pull request with the
+  Node version from `.nvmrc`: one job runs `npm run verify`, a second one
+  installs Chromium and runs `npm run test:e2e`; `hassfest.yml` is unchanged;
+- the Playwright suite runs Casa UI inside `dev-harness.html` against a small,
+  invented home committed as `tests/fixtures/sample-home.json`, so it needs no
+  Home Assistant and no personal data; a unit contract fails early when the
+  layout storage version moves past the fixture;
+- `MainBoard.tsx` has a smoke test (fake Home Assistant behind the panel
+  bridge) covering Home from the registries, navigation to Rooms, Media,
+  Security and Settings, a tile command, the detail sheet and the offline state,
+  as the safety net for splitting it into hooks.
+
+Verified on 2026-09-30:
+
+- unit tests: `1603/1603` across 243 files;
+- Playwright: `48` passed, `13` skipped, none failed; the skipped ones test
+  removed features (Demo mode, the canvas Builder, the Attention Center, the
+  coming-soon apps) or are quarantined with a reason, and are candidates for
+  deletion;
+- ESLint is not in the gate yet.
 
 ## Gate for the sellable beta
 

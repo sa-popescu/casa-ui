@@ -99,6 +99,44 @@ describe('Irrigation dashboard cards', () => {
     expect(onManualToggle).toHaveBeenCalledTimes(1);
   });
 
+  it('titles the soil card by the reading, so dry soil is never called optimal', () => {
+    const { rerender } = render(<IrrigationMoistureCard value={20} description="Below 35%: time to water." />);
+    expect(screen.getByRole('heading', { name: 'Dry soil' })).toBeTruthy();
+    rerender(<IrrigationMoistureCard value={50} description="Between 35% and 70%, the ideal range." />);
+    expect(screen.getByRole('heading', { name: 'Optimal moisture' })).toBeTruthy();
+    rerender(<IrrigationMoistureCard value={85} description="Above 70%: you can skip the next watering." />);
+    expect(screen.getByRole('heading', { name: 'Very wet soil' })).toBeTruthy();
+    rerender(<IrrigationMoistureCard value={null} description="" />);
+    expect(screen.getByRole('heading', { name: 'No soil sensor' })).toBeTruthy();
+  });
+
+  it('speaks the zone status in words and keeps every zone control 44 px', () => {
+    render(
+      <IrrigationZoneCard
+        zone={{
+          id: 'north',
+          name: 'Prato Nord',
+          detail: 'Entity unavailable',
+          status: 'alert',
+          progress: 0,
+          icon: Sprout,
+          manualDurationMin: 15,
+          manualRemainingSeconds: 0,
+          isManualActive: false,
+          entityId: 'switch.prato_nord',
+        }}
+        onProgram={vi.fn()}
+        onDurationChange={vi.fn()}
+        onManualToggle={vi.fn()}
+      />,
+    );
+    expect(screen.getByRole('img', { name: 'Attention' })).toBeTruthy();
+    expect(screen.queryByLabelText('alert')).toBeNull();
+    for (const name of ['Schedule Prato Nord', 'Decrease Prato Nord timer', 'Increase Prato Nord timer', 'Start Prato Nord']) {
+      expect(screen.getByRole('button', { name }).className).toMatch(/(^|\s)h-11(\s|$)/);
+    }
+  });
+
   it('summarizes zones and consumption and opens their detailed routes', () => {
     const onOpenZones = vi.fn();
     const onOpenConsumption = vi.fn();

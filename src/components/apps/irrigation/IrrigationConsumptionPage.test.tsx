@@ -66,4 +66,21 @@ describe('IrrigationConsumptionPage', () => {
     expect(screen.getAllByLabelText('Loading value')).toHaveLength(3);
     expect(screen.getByLabelText('Loading usage chart')).toBeTruthy();
   });
+
+  it('shows a dash with words for a screen reader, never an abbreviation, when a figure is missing', () => {
+    const { container } = render(
+      <IrrigationConsumptionPage {...baseProps} totalLiters={null} comparisonPct={null} />,
+    );
+    expect(container.textContent).not.toContain('N/D');
+    expect(screen.getAllByText('No data').length).toBeGreaterThanOrEqual(2);
+  });
+
+  it('shows a bar value on tap, not only on hover', () => {
+    render(<IrrigationConsumptionPage {...baseProps} />);
+    // The latest bar is read out first.
+    expect(screen.getByRole('button', { name: 'Ma: 80 L' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(screen.getByRole('button', { name: 'Lu: 45 L' }));
+    expect(screen.getByRole('button', { name: 'Lu: 45 L' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('45 L')).toBeTruthy();
+  });
 });

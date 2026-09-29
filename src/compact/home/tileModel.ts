@@ -6,20 +6,30 @@ import {
   Camera,
   DoorOpen,
   Droplet,
+  Droplets,
   Fan,
+  Flame,
   Gauge,
   Lightbulb,
+  ListChecks,
   Lock,
   LockOpen,
+  MousePointerClick,
   Music2,
   Plug,
   Power,
+  ScrollText,
+  ShowerHead,
   Shield,
+  Siren,
+  SlidersHorizontal,
   Snowflake,
+  Sparkles,
   Sun,
   Thermometer,
   Tv,
   Video,
+  Waves,
   Zap,
   type LucideIcon,
 } from 'lucide-react';
@@ -29,15 +39,41 @@ import type { MockEntityState } from '../../types/ha';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import type { TranslationKey } from '../../i18n/translations';
 import { readCommandFeedback } from '../../components/dashboard/mainboard/commandFeedbackModel';
+import { humanizeOption, optionLabel } from '../detail/optionLabels';
+import { binarySensorLabel } from '../detail/sensorFormat';
+import { alarmStateKey } from '../detail/alarmModel';
+import { lockStateKey, resolveLockState } from '../detail/lockModel';
 
 // Covers that are entrances rather than blinds.
 const GUARDED_COVER_CLASSES = new Set(['garage', 'gate', 'door']);
 
 export type Translate = (key: TranslationKey, params?: Record<string, string | number>) => string;
 
+// A gas valve opens only from its detail, never from a stray tap.
+const GUARDED_VALVE_CLASSES = new Set(['gas']);
+
+// Home Assistant's water heater feature bit for on and off.
+const WATER_HEATER_ON_OFF = 8;
+
 // What the icon well does for this kind of device. `null` means the tile only
-// opens the detail (cameras, sensors, the alarm).
-export type TileToggle = 'light' | 'switch' | 'fan' | 'climate' | 'media' | 'cover' | 'lock' | 'vacuum' | null;
+// opens the detail (cameras, sensors, the alarm, settings). `run` fires a
+// scene, a script or a button; it is an action, not a state. `siren` only
+// silences a siren that is sounding.
+export type TileToggle =
+  | 'light'
+  | 'switch'
+  | 'fan'
+  | 'climate'
+  | 'media'
+  | 'cover'
+  | 'lock'
+  | 'vacuum'
+  | 'humidifier'
+  | 'water_heater'
+  | 'valve'
+  | 'siren'
+  | 'run'
+  | null;
 
 export type TilePresentation = {
   name: string;
@@ -50,6 +86,11 @@ export type TilePresentation = {
   // Climate shows its set point next to the name and gets a stepper.
   setpoint?: number;
   setpointStep?: number;
+  // The unit's limits, so the stepper stops at them.
+  setpointMin?: number;
+  setpointMax?: number;
+  // A cover or valve on its way: a tap stops it rather than reversing it.
+  moving?: boolean;
   // A short value for the right edge of a wide tile, e.g. "35%".
   value?: string;
   // What happened to the last tap: sent and waiting, slow to answer, failed.
@@ -106,7 +147,6 @@ const SENSOR_ICONS: Record<string, LucideIcon> = {
 // Binary sensors whose "on" is something to look at.
 const ALERTING_BINARY_CLASSES = new Set(['smoke', 'gas', 'carbon_monoxide', 'moisture', 'problem', 'safety']);
 const OPENING_BINARY_CLASSES = new Set(['door', 'window', 'opening', 'garage_door']);
-const MOTION_BINARY_CLASSES = new Set(['motion', 'occupancy', 'presence']);
 
 function onOff(entity: MockEntityState | undefined): boolean {
   if (typeof entity?.toggleOn === 'boolean') return entity.toggleOn;
@@ -252,6 +292,8 @@ function describeEntityTile(
         setpoint: typeof setpoint === 'number' && Number.isFinite(setpoint) ? setpoint : undefined,
         // Home Assistant's own step for this unit; half a degree is its default.
         setpointStep: numberAttribute(entity, 'target_temp_step') ?? 0.5,
+        setpointMin: numberAttribute(entity, 'min_temp'),
+        setpointMax: numberAttribute(entity, 'max_temp'),
       };
     }
     case 'media': {
@@ -288,17 +330,110 @@ function describeEntityTile(
         // A garage door, gate or door opens only from its detail, never from
         // a stray tap on the icon; blinds keep the quick toggle.
         toggle: GUARDED_COVER_CLASSES.has(String(entity?.rawAttributes?.device_class ?? '')) ? null : 'cover',
+        moving: state === 'opening' || state === 'closing',
+      };
+    }
+    case 'valve': {
+      const position = numberAttribute(entity, 'current_position');
+      const open = state === 'open' || state === 'opening';
+      const gas = GUARDED_VALVE_CLASSES.has(stringAttribute(entity, 'device_class') ?? '');
+      const stateLabel = state === 'opening'
+        ? t('compact.state.opening')
+        : state === 'closing'
+          ? t('compact.state.closing')
+          : open ? t('compact.state.open') : t('compact.state.closed');
+      return {
+        ...base,
+        isOn: open,
+        status: position !== undefined && state !== 'closed' ? `${stateLabel} · ${Math.round(position)}%` : stateLabel,
+        tone: open ? 'cool' : 'off',
+        icon: gas ? Flame : Waves,
+        toggle: gas ? null : 'valve',
+        moving: state === 'opening' || state === 'closing',
+      };
+    }
+    case 'action': {
+      const domain = widget.entityId.split('.')[0];
+      const running = domain === 'script' && state === 'on';
+      return {
+        ...base,
+        isOn: running,
+        status: running
+          ? t('detailDevices.tile.running')
+          : domain === 'scene'
+            ? t('detailDevices.tile.scene')
+            : domain === 'script' ? t('detailDevices.tile.script') : t('detailDevices.tile.button'),
+        tone: running ? 'power' : 'off',
+        icon: iconForWidget(widget, entity),
+        toggle: 'run',
+      };
+    }
+    case 'number': {
+      const numeric = typeof entity?.numericValue === 'number' ? entity.numericValue : Number(state);
+      const unit = stringAttribute(entity, 'unit_of_measurement');
+      const value = Number.isFinite(numeric)
+        ? `${format(numeric, { maximumFractionDigits: 2 })}${unit ? (unit === '%' ? '%' : ` ${unit}`) : ''}`
+        : state;
+      return { ...base, status: value, value, tone: 'off', icon: SlidersHorizontal, toggle: null };
+    }
+    case 'select': {
+      // An integration's option is a key; a helper's is the owner's own words.
+      const value = widget.entityId.startsWith('select.') ? optionLabel(state, t) : state;
+      return { ...base, status: value, value, tone: 'off', icon: ListChecks, toggle: null };
+    }
+    case 'humidifier': {
+      const on = state === 'on';
+      const target = numberAttribute(entity, 'humidity');
+      return {
+        ...base,
+        isOn: on,
+        status: on
+          ? target !== undefined ? t('compact.state.onWithLevel', { level: `${Math.round(target)}%` }) : t('compact.state.on')
+          : t('compact.state.off'),
+        tone: on ? 'cool' : 'off',
+        icon: Droplets,
+        toggle: 'humidifier',
+      };
+    }
+    case 'water_heater': {
+      const on = state !== 'off';
+      const target = temperature(numberAttribute(entity, 'temperature'), format);
+      const mode = stringAttribute(entity, 'operation_mode') ?? state;
+      const features = entity?.supportedFeatures ?? numberAttribute(entity, 'supported_features') ?? 0;
+      return {
+        ...base,
+        isOn: on,
+        status: on ? [optionLabel(mode, t), target].filter(Boolean).join(' · ') : t('compact.state.off'),
+        tone: on ? 'heat' : 'off',
+        icon: ShowerHead,
+        // Only a heater Home Assistant can switch gets the quick toggle.
+        toggle: (features & WATER_HEATER_ON_OFF) !== 0 ? 'water_heater' : null,
+      };
+    }
+    case 'siren': {
+      const on = state === 'on';
+      return {
+        ...base,
+        isOn: on,
+        status: on ? t('detailDevices.state.sounding') : t('compact.state.off'),
+        tone: on ? 'warning' : 'off',
+        icon: Siren,
+        // Silencing a siren that sounds is one tap; sounding it is never one
+        // stray tap away, the detail does it.
+        toggle: on ? 'siren' : null,
       };
     }
     case 'lock': {
-      const locked = state === 'locked';
+      // A command on its way reads as the movement ("Locking…"), never as its
+      // result: a door must not say "Locked" before the lock does.
+      const lockState = resolveLockState(entity).state;
+      const locked = lockState === 'locked';
+      const moving = lockState === 'locking' || lockState === 'unlocking' || lockState === 'opening';
       return {
         ...base,
         isOn: locked,
-        status: locked
-          ? t('compact.state.locked')
-          : state === 'jammed' ? t('compact.state.jammed') : t('compact.state.unlocked'),
-        tone: locked ? 'off' : 'warning',
+        status: t(lockStateKey(lockState)),
+        tone: locked ? 'off' : moving ? 'cool' : 'warning',
         icon: locked ? Lock : LockOpen,
         // No icon toggle: unlocking goes through the lock's panel (code or
         // confirmation), so the whole tile opens it.
@@ -321,11 +456,18 @@ function describeEntityTile(
     case 'alarm': {
       const triggered = state === 'triggered';
       const armed = state.startsWith('armed');
+      // Exit delay, entry delay or a command on its way: said as such, not
+      // as "Disarmed".
+      const transitioning = state === 'arming' || state === 'pending' || state === 'disarming';
       return {
         ...base,
         isOn: armed,
-        status: triggered ? t('compact.state.triggered') : armed ? t('compact.state.armed') : t('compact.state.disarmed'),
-        tone: triggered ? 'warning' : armed ? 'power' : 'off',
+        status: triggered
+          ? t('compact.state.triggered')
+          : transitioning
+            ? t(alarmStateKey(state))
+            : armed ? t('compact.state.armed') : t('compact.state.disarmed'),
+        tone: triggered ? 'warning' : transitioning ? 'cool' : armed ? 'power' : 'off',
         icon: Shield,
         toggle: null,
       };
@@ -357,23 +499,19 @@ function describeSensor(
 
   if (widget.entityId.startsWith('binary_sensor.')) {
     const on = entity?.state === 'on';
-    if (ALERTING_BINARY_CLASSES.has(deviceClass)) {
-      return { ...base, isOn: on, status: on ? t('compact.state.detected') : t('compact.state.clear'), tone: on ? 'warning' : 'off', icon, toggle: null };
-    }
-    if (OPENING_BINARY_CLASSES.has(deviceClass)) {
-      return { ...base, isOn: on, status: on ? t('compact.state.open') : t('compact.state.closed'), tone: on ? 'warning' : 'off', icon, toggle: null };
-    }
-    if (MOTION_BINARY_CLASSES.has(deviceClass)) {
-      return { ...base, isOn: on, status: on ? t('compact.state.motion') : t('compact.state.noMotion'), tone: 'off', icon, toggle: null };
-    }
-    return { ...base, isOn: on, status: on ? t('compact.state.on') : t('compact.state.off'), tone: 'off', icon, toggle: null };
+    // "Open", "Detected", "Motion", "Connected": what "on" means for the class.
+    const status = binarySensorLabel(deviceClass || undefined, on, t);
+    const alerting = ALERTING_BINARY_CLASSES.has(deviceClass) || OPENING_BINARY_CLASSES.has(deviceClass);
+    return { ...base, isOn: on, status, tone: on && alerting ? 'warning' : 'off', icon, toggle: null };
   }
 
   const numeric = typeof entity?.numericValue === 'number' && Number.isFinite(entity.numericValue) ? entity.numericValue : undefined;
   const unit = entity?.unit ?? stringAttribute(entity, 'unit_of_measurement') ?? '';
   const value = numeric !== undefined
     ? `${format(numeric, { maximumFractionDigits: 1 })}${unit ? (unit === '%' ? '%' : ` ${unit}`) : ''}`
-    : entity?.stateLabel ?? entity?.state ?? '';
+    : deviceClass === 'enum' && entity?.state
+      ? humanizeOption(entity.state)
+      : entity?.stateLabel ?? entity?.state ?? '';
   return { ...base, status: value, tone: 'off', icon, toggle: null, value };
 }
 
@@ -401,6 +539,22 @@ function iconForWidget(widget: Widget, entity: MockEntityState | undefined): Luc
       return Camera;
     case 'sensor':
       return SENSOR_ICONS[stringAttribute(entity, 'device_class') ?? ''] ?? Gauge;
+    case 'action': {
+      const domain = widget.entityId.split('.')[0];
+      return domain === 'scene' ? Sparkles : domain === 'script' ? ScrollText : MousePointerClick;
+    }
+    case 'number':
+      return SlidersHorizontal;
+    case 'select':
+      return ListChecks;
+    case 'humidifier':
+      return Droplets;
+    case 'water_heater':
+      return ShowerHead;
+    case 'valve':
+      return stringAttribute(entity, 'device_class') === 'gas' ? Flame : Waves;
+    case 'siren':
+      return Siren;
     default:
       return Gauge;
   }

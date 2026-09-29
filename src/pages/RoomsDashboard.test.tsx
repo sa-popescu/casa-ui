@@ -21,35 +21,14 @@ function renderRooms(canManageRooms: boolean) {
 }
 
 describe('RoomsDashboard permissions', () => {
-  it('keeps the room header whole while the page scrolls, with native touch scrolling', () => {
-    const { container } = renderRooms(false);
-    const dashboard = container.querySelector<HTMLElement>('.rooms-dashboard');
+  it('keeps the room header in the page flow, with native touch scrolling', () => {
+    renderRooms(false);
     const header = screen.getByTestId('rooms-page-header');
     const titleScroller = screen.getByTestId('rooms-title-scroller');
 
     expect(titleScroller.className).toContain('touch-auto');
-
-    // The header scrolls away with the page; it no longer pins and shrinks.
-    Object.defineProperty(dashboard!, 'scrollHeight', { configurable: true, value: 2000 });
-    Object.defineProperty(dashboard!, 'clientHeight', { configurable: true, value: 800 });
-    dashboard!.scrollTop = 400;
-    fireEvent.scroll(dashboard!);
-    expect(header.getAttribute('data-compact')).toBe('false');
-  });
-
-  it('does not collapse when the page has too little to scroll', () => {
-    const { container } = renderRooms(false);
-    const dashboard = container.querySelector<HTMLElement>('.rooms-dashboard');
-    const header = screen.getByTestId('rooms-page-header');
-
-    // A page barely taller than the viewport: collapsing would remove more
-    // height than there is slack, bouncing the header open and shut.
-    Object.defineProperty(dashboard!, 'scrollHeight', { configurable: true, value: 880 });
-    Object.defineProperty(dashboard!, 'clientHeight', { configurable: true, value: 800 });
-
-    dashboard!.scrollTop = 70;
-    fireEvent.scroll(dashboard!);
-    expect(header.getAttribute('data-compact')).toBe('false');
+    // The header scrolls away with the page; it has no pinned, compact state.
+    expect(header.hasAttribute('data-compact')).toBe(false);
   });
 
   it('does not invent rooms when the Home Assistant registry is empty', () => {

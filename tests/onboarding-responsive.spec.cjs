@@ -17,18 +17,16 @@ for (const viewport of viewports) {
     });
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { name: /Tutta la casa\.\s*Un solo gesto\./ })).toBeVisible();
+    await expect(page.getByRole('heading', { name: /Your whole home\.\s*One simple gesture\./ })).toBeVisible();
     await expect(page.locator('.onboarding-brand')).toHaveCount(0);
     await expect(page.locator('main[data-appearance-source="device"].onboarding-accent-neutral')).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
-    await page.getByRole('button', { name: 'Inizia ora' }).click();
-    await expect(page.getByRole('button', { name: 'Indietro' })).toBeVisible();
+    // Since Demo mode was removed, Get started leads straight to the connection.
+    await page.getByRole('button', { name: 'Get started' }).click();
+    await expect(page.getByRole('button', { name: 'Back' })).toBeVisible();
     await expect(page.locator('.onboarding-brand')).toHaveCount(0);
-    await page.getByRole('button', { name: /Collega la tua casa/ }).click();
-    await expect(page.getByRole('heading', { name: 'Cerchiamo la tua casa' })).toBeVisible();
-    await expect(page.getByLabel('Rilevamento della casa')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Collega Home Assistant' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Connect Home Assistant' })).toBeVisible();
     await expect.poll(() => page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     const desktopRail = page.locator('.onboarding-step-rail');
@@ -44,7 +42,7 @@ for (const viewport of viewports) {
     if (viewport.name === 'mobile') {
       const setupWindow = page.locator('.onboarding-window');
       const actions = page.locator('.onboarding-actions');
-      const continueButton = page.getByRole('button', { name: 'Continua su Home Assistant' });
+      const continueButton = page.getByRole('button', { name: 'Continue to Home Assistant' });
       await expect(setupWindow).toHaveCSS('border-radius', '0px');
       await expect(actions).toHaveCSS('position', 'fixed');
       await expect(continueButton).toBeVisible();
@@ -114,7 +112,7 @@ test('summary groups scroll without pushing the continue action below the viewpo
 
   await page.goto('/setup');
   const groups = page.locator('.onboarding-summary-groups');
-  const continueButton = page.getByRole('button', { name: 'Continua' });
+  const continueButton = page.getByRole('button', { name: 'Continue' });
   await expect(groups).toBeVisible();
   await expect(continueButton).toBeVisible();
   await expect.poll(() => groups.evaluate((element) => element.scrollHeight > element.clientHeight)).toBe(true);
@@ -162,7 +160,7 @@ test('mobile summary keeps the continue action fixed to the device viewport', as
 
   await page.goto('/setup');
   const actions = page.locator('.onboarding-actions');
-  const continueButton = page.getByRole('button', { name: 'Continua' });
+  const continueButton = page.getByRole('button', { name: 'Continue' });
   await expect(page.locator('.onboarding-summary-groups')).toBeVisible();
   await expect(actions).toHaveCSS('position', 'fixed');
   await expect(continueButton).toBeVisible();

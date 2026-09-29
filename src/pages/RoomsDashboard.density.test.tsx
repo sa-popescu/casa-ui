@@ -1,7 +1,9 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { ComponentProps } from 'react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomsDashboard } from './RoomsDashboard';
 import type { MockEntityStateMap } from '../types/ha';
+import type { Widget } from '../types/dashboardModels';
 import { HA_APP_CONFIGURATIONS_KEY } from '../services/haAppConfigurationsRepository';
 
 afterEach(cleanup);
@@ -11,8 +13,7 @@ const AREA_ID = 'debara';
 const HA_AREAS = [{ area_id: AREA_ID, name: 'Debara' }];
 
 /**
- * The room from the bug report, plus the two sensors it hid: one light that is
- * on, four switch entities behind two devices, and eight sensors of which three
+ * One light that is on, four switch entities, and eight sensors of which three
  * have nothing to report.
  */
 const HA_STATES: MockEntityStateMap = {
@@ -72,7 +73,7 @@ const REGISTRY_ENTITIES = Object.keys(HA_STATES).map((entityId) => ({
 
 type LockoutDocument = Record<string, unknown> | null;
 
-function buildCallApi(lockouts: LockoutDocument, registryEntities = REGISTRY_ENTITIES) {
+function buildCallApi(lockouts: LockoutDocument, registryEntities: Array<Record<string, unknown>> = REGISTRY_ENTITIES) {
   return async (message: Record<string, unknown>) => {
     if (message.type === 'config/entity_registry/list') return { entities: registryEntities };
     if (message.type === 'config/device_registry/list') {
@@ -97,7 +98,9 @@ function buildCallApi(lockouts: LockoutDocument, registryEntities = REGISTRY_ENT
   };
 }
 
-function renderRoom(lockouts: LockoutDocument = null) {
+type RoomProps = Partial<ComponentProps<typeof RoomsDashboard>>;
+
+function renderRoom(props: RoomProps = {}, lockouts: LockoutDocument = null) {
   return render(
     <RoomsDashboard
       haConnected
@@ -105,101 +108,158 @@ function renderRoom(lockouts: LockoutDocument = null) {
       haAreas={HA_AREAS}
       haStates={HA_STATES}
       onCallApi={buildCallApi(lockouts)}
+      {...props}
     />,
   );
 }
 
-describe('Rooms density', () => {
-  it('collapses a one-device group instead of nesting a card in a card', async () => {
+async function findSection(container: HTMLElement, sectionId: string) {
+  await waitFor(() => {
+    expect(container.querySelector(`[data-room-section="${sectionId}"]`)).not.toBeNull();
+  });
+  return container.querySelector(`[data-room-section="${sectionId}"]`) as HTMLElement;
+}
+
+describe('Rooms tiles', () => {
+  it('draws devices as the compact tiles Home uses', async () => {
     const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="lights"]')).not.toBeNull();
-    });
-    const lights = container.querySelector('[data-room-section="lights"]');
-    expect(lights?.getAttribute('data-room-section-density')).toBe('inline');
-    // The collapsed group renders no grid of its own.
-    expect(lights?.querySelector('[style*="grid-template-columns"]')).toBeNull();
+    const switches = await findSection(container, 'switches');
+    // Socket D is unavailable and held back; the hold boolean is a switch too.
+    expect(switches.querySelectorAll('.cx-tile')).toHaveLength(4);
+    const lights = await findSection(container, 'lights');
+    const light = lights.querySelector('.cx-tile') as HTMLElement;
+    expect(light.getAttribute('data-tone')).toBe('light');
+    expect(light.textContent).toContain('Bec Debara');
   });
 
-  it('keeps a group of four or more on the standard tier', async () => {
-    const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="switches"]')).not.toBeNull();
-    });
-    expect(
-      container.querySelector('[data-room-section="switches"]')?.getAttribute('data-room-section-density'),
-    ).toBe('standard');
+  it('switches a device from its icon through the host command path', async () => {
+    const onToggleTile = vi.fn<(widget: Widget) => void>();
+    const onCallService = vi.fn(async () => true);
+    const { container } = renderRoom({ onToggleTile, onCallService });
+    const lights = await findSection(container, 'lights');
+    fireEvent.click(within(lights).getByRole('button', { name: 'Turn off Bec Debara' }));
+    expect(onToggleTile).toHaveBeenCalledOnce();
+    expect(onToggleTile.mock.calls[0][0]).toMatchObject({ kind: 'light', entityId: 'light.debara_bec' });
+    // The page never calls the service itself: feedback and toasts come from the host.
+    expect(onCallService).not.toHaveBeenCalled();
   });
 
-  it('tightens a group of two or three, which pay the section chrome between them', async () => {
-    // Same room, two sockets short. The hold boolean is bucketed as a switch
-    // too, so what is left is socket A, socket B and the input_boolean: three.
-    const states = { ...HA_STATES };
-    delete states['switch.socket_c'];
-    delete states['switch.socket_d'];
-    const { container } = render(
-      <RoomsDashboard
-        haConnected
-        canManageRooms
-        haAreas={HA_AREAS}
-        haStates={states}
-        onCallApi={buildCallApi(null)}
-      />,
-    );
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="switches"]')).not.toBeNull();
-    });
-    expect(
-      container.querySelector('[data-room-section="switches"]')?.getAttribute('data-room-section-density'),
-    ).toBe('dense');
+  it('opens the detail from the tile body instead of switching the device', async () => {
+    const onToggleTile = vi.fn();
+    const onOpenEntity = vi.fn();
+    const { container } = renderRoom({ onToggleTile, onOpenEntity });
+    const lights = await findSection(container, 'lights');
+    fireEvent.click(within(lights).getByRole('button', { name: /^Bec Debara, .*Open details$/ }));
+    expect(onOpenEntity).toHaveBeenCalledWith('light.debara_bec');
+    expect(onToggleTile).not.toHaveBeenCalled();
   });
 
-  it('renders sensors as a strip rather than a grid of tiles', async () => {
+  it('leaves the icon inert without a command path from the host', async () => {
     const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="sensors"]')).not.toBeNull();
+    const lights = await findSection(container, 'lights');
+    expect(within(lights).queryByRole('button', { name: 'Turn off Bec Debara' })).toBeNull();
+  });
+
+  it('draws a fan as a tile of the comfort section', async () => {
+    const states: MockEntityStateMap = {
+      ...HA_STATES,
+      'fan.ceiling_fan': { state: 'off', rawAttributes: { friendly_name: 'Ceiling fan', percentage: 16 } },
+    };
+    const registry = [...REGISTRY_ENTITIES, { entity_id: 'fan.ceiling_fan', area_id: AREA_ID, device_id: null }];
+    const { container } = renderRoom({ haStates: states, onCallApi: buildCallApi(null, registry) });
+    const comfort = await findSection(container, 'clima');
+    expect(comfort.querySelectorAll('.cx-tile')).toHaveLength(1);
+    expect(comfort.textContent).toContain('Ceiling fan');
+  });
+
+  it('locks an unlocked lock from its icon and leaves unlocking to the detail', async () => {
+    const states: MockEntityStateMap = {
+      ...HA_STATES,
+      'lock.front_door': { state: 'unlocked', rawAttributes: { friendly_name: 'Front door' } },
+      'lock.back_door': { state: 'locked', rawAttributes: { friendly_name: 'Back door' } },
+    };
+    const registry = [
+      ...REGISTRY_ENTITIES,
+      { entity_id: 'lock.front_door', area_id: AREA_ID, device_id: null },
+      { entity_id: 'lock.back_door', area_id: AREA_ID, device_id: null },
+    ];
+    const onLockTile = vi.fn<(widget: Widget) => void>();
+    const onOpenEntity = vi.fn();
+    const { container } = renderRoom({
+      haStates: states,
+      onCallApi: buildCallApi(null, registry),
+      onLockTile,
+      onOpenEntity,
+      onToggleTile: vi.fn(),
     });
-    const sensors = container.querySelector('[data-room-section="sensors"]');
-    expect(sensors?.getAttribute('data-room-section-density')).toBe('strip');
-    // Every sensor that answers is on screen, where the tile grid stopped at
-    // three. The two Home Assistant reports as unavailable and unknown are held
-    // back, and the header says how many.
-    expect(sensors?.querySelectorAll('[role="listitem"]').length).toBe(6);
-    expect(sensors?.textContent).toContain('2 unavailable hidden');
+    const security = await findSection(container, 'security');
+    fireEvent.click(within(security).getByRole('button', { name: 'Lock Front door' }));
+    expect(onLockTile.mock.calls[0][0]).toMatchObject({ entityId: 'lock.front_door' });
+    // A locked door has no icon action at all: its body opens the lock panel.
+    expect(within(security).queryByRole('button', { name: 'Lock Back door' })).toBeNull();
+    expect(within(security).queryByRole('button', { name: /^(Unlock|Turn off|Turn on) / })).toBeNull();
+    fireEvent.click(within(security).getByRole('button', { name: /^Back door, / }));
+    expect(onOpenEntity).toHaveBeenCalledWith('lock.back_door');
+  });
+
+  it('shows the room’s other devices, and leaves out configuration entities', async () => {
+    const states: MockEntityStateMap = {
+      ...HA_STATES,
+      'cover.debara_blind': { state: 'open', rawAttributes: { friendly_name: 'Debara blind', current_position: 40 } },
+      'button.debara_restart': { state: 'unknown', rawAttributes: { friendly_name: 'Debara restart' } },
+    };
+    const registry = [
+      ...REGISTRY_ENTITIES,
+      { entity_id: 'cover.debara_blind', area_id: AREA_ID, device_id: null },
+      { entity_id: 'button.debara_restart', area_id: AREA_ID, device_id: null, entity_category: 'config' },
+    ];
+    const { container } = renderRoom({ haStates: states, onCallApi: buildCallApi(null, registry) });
+    const others = await findSection(container, 'accessories');
+    expect(others.textContent).toContain('Debara blind');
+    expect(others.textContent).not.toContain('Debara restart');
   });
 });
 
-describe('Rooms honest empty states', () => {
+describe('Rooms sensors', () => {
+  it('renders sensors as a strip rather than a grid of tiles', async () => {
+    const { container } = renderRoom();
+    const sensors = await findSection(container, 'sensors');
+    expect(sensors.getAttribute('data-room-section-density')).toBe('strip');
+    // Every sensor that answers is on screen. The two Home Assistant reports as
+    // unavailable and unknown are held back, and the header says how many.
+    expect(sensors.querySelectorAll('li')).toHaveLength(6);
+    expect(sensors.textContent).toContain('2 unavailable hidden');
+  });
+
+  it('opens a sensor’s detail from its row, at a full touch target', async () => {
+    const onOpenEntity = vi.fn();
+    const { container } = renderRoom({ onOpenEntity });
+    const sensors = await findSection(container, 'sensors');
+    const row = within(sensors).getByRole('button', { name: /^Socket - OzonePurifier Power, 12\.4 W/ });
+    expect(row.className).toContain('min-h-11');
+    fireEvent.click(row);
+    expect(onOpenEntity).toHaveBeenCalledWith('sensor.socket_ozone_power');
+  });
+
   it('says which situation an empty reading is in, never a bare em dash', async () => {
     const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="sensors"]')).not.toBeNull();
-    });
-    const sensors = container.querySelector('[data-room-section="sensors"]') as HTMLElement;
-    // An entity that answers with nothing is its own situation and says so.
+    const sensors = await findSection(container, 'sensors');
     expect(sensors.textContent).toContain('No reading');
     expect(sensors.textContent).not.toContain('—');
     // Unavailable and unknown readings are not drawn at all.
-    expect(sensors.textContent).not.toContain('Unavailable');
     expect(sensors.querySelector('[title="Debara Temperature"]')).toBeNull();
   });
 
   it('renders the unit the entity published', async () => {
     const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="sensors"]')).not.toBeNull();
-    });
-    const sensors = container.querySelector('[data-room-section="sensors"]') as HTMLElement;
+    const sensors = await findSection(container, 'sensors');
     expect(sensors.textContent).toContain('W');
     expect(sensors.textContent).toContain('%');
   });
 
   it('keeps three readings of one plug distinguishable', async () => {
     const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="sensors"]')).not.toBeNull();
-    });
-    const sensors = container.querySelector('[data-room-section="sensors"]') as HTMLElement;
+    const sensors = await findSection(container, 'sensors');
     const labels = [...sensors.querySelectorAll('[title]')].map((node) => node.textContent?.trim());
     expect(labels).toContain('Power');
     expect(labels).toContain('Current');
@@ -209,39 +269,15 @@ describe('Rooms honest empty states', () => {
   });
 });
 
-describe('Rooms sensor history', () => {
-  it('offers an expander only where the entity declares a recorded series', async () => {
-    const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="sensors"]')).not.toBeNull();
-    });
-    const sensors = container.querySelector('[data-room-section="sensors"]') as HTMLElement;
-    const expanders = sensors.querySelectorAll('button[aria-expanded]');
-    // Only the three plug readings carry `state_class`.
-    expect(expanders.length).toBe(3);
-
-    const first = expanders[0] as HTMLButtonElement;
-    expect(first.getAttribute('aria-expanded')).toBe('false');
-    fireEvent.click(first);
-    await waitFor(() => {
-      expect(
-        (sensors.querySelectorAll('button[aria-expanded]')[0] as HTMLElement).getAttribute('aria-expanded'),
-      ).toBe('true');
-    });
-  });
-});
-
 describe('Rooms lockouts', () => {
   it('shows nothing when no lockout is configured', async () => {
     const { container } = renderRoom();
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="lights"]')).not.toBeNull();
-    });
+    await findSection(container, 'lights');
     expect(screen.queryByText(/Held off/)).toBeNull();
   });
 
-  it('says a light is held, with the time the timer published', async () => {
-    renderRoom({
+  it('says on the tile that a light is held, with the time the timer published', async () => {
+    renderRoom({}, {
       byRoom: {
         [AREA_ID]: {
           holdEntityId: 'input_boolean.debara_lumini_blocate',
@@ -250,8 +286,6 @@ describe('Rooms lockouts', () => {
       },
       byLight: {},
     });
-    // The badge carries the remaining time, so it matches m:ss rather than the
-    // plain "Held off" label.
     await waitFor(() => {
       expect(screen.getByText(/\d+:\d{2} left/)).not.toBeNull();
     });
@@ -259,57 +293,15 @@ describe('Rooms lockouts', () => {
 });
 
 describe('Rooms unavailable entities', () => {
-  it('drops a section whose every device is unavailable', async () => {
+  it('says a section’s devices are unavailable instead of drawing them', async () => {
     const states: MockEntityStateMap = {
       ...HA_STATES,
       'light.debara_bec': { state: 'unavailable', rawAttributes: { friendly_name: 'Bec Debara' } },
     };
-    const { container } = render(
-      <RoomsDashboard
-        haConnected
-        canManageRooms
-        haAreas={HA_AREAS}
-        haStates={states}
-        onCallApi={buildCallApi(null)}
-      />,
-    );
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="switches"]')).not.toBeNull();
-    });
-    expect(container.querySelector('[data-room-section="lights"]')).toBeNull();
-  });
-
-  it('gives a lone fan its whole card instead of folding it into the header', async () => {
-    const states: MockEntityStateMap = {
-      ...HA_STATES,
-      'fan.ceiling_fan': {
-        state: 'off',
-        rawAttributes: {
-          friendly_name: 'Ceiling fan',
-          supported_features: 61,
-          percentage: 16,
-          percentage_step: 100 / 6,
-          preset_modes: ['normal', 'sleep', 'nature'],
-          preset_mode: 'normal',
-          direction: 'forward',
-        },
-      },
-    };
-    const registry = [...REGISTRY_ENTITIES, { entity_id: 'fan.ceiling_fan', area_id: AREA_ID, device_id: null }];
-    const { container } = render(
-      <RoomsDashboard
-        haConnected
-        canManageRooms
-        haAreas={HA_AREAS}
-        haStates={states}
-        onCallApi={buildCallApi(null, registry)}
-      />,
-    );
-    await waitFor(() => {
-      expect(container.querySelector('[data-room-section="fans"]')).not.toBeNull();
-    });
-    expect(container.querySelector('[data-room-section="fans"]')?.getAttribute('data-room-section-density')).toBe(
-      'standard',
-    );
+    const { container } = renderRoom({ haStates: states });
+    const lights = await findSection(container, 'lights');
+    expect(lights.querySelector('.cx-tile')).toBeNull();
+    expect(lights.textContent).toContain('1 unavailable hidden');
+    expect(lights.textContent).toContain('They come back here');
   });
 });

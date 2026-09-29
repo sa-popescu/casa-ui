@@ -39,6 +39,7 @@ import GlassDropdown, { type GlassDropdownOption } from '../components/ui/GlassD
 import GlassSlider from '../components/ui/GlassSlider';
 import { useMediaEntityCommands } from '../components/dashboard/mainboard/useMediaCommands';
 import { RadioSection } from '../compact/radio/RadioSection';
+import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { HaCoordinatedCommandArgs } from '../components/dashboard/mainboard/useMediaCommands';
 import { useI18n } from '../i18n/I18nProvider';
 import type { HaArea } from '../hooks/useHaLiveConnection';
@@ -792,13 +793,17 @@ export function MediaDashboard({
           data-compact={isHeaderCompact ? 'true' : 'false'}
           className={cn('media-page-header w-full', isHeaderCompact && 'media-page-header-compact')}
         >
-          <div className="media-page-header-surface">
-            <h1 className="media-page-title dashboard-page-title truncate pl-1 sm:pl-0">
-              {t('media.page.title')}
-            </h1>
-            <p className="mt-0.5 pl-1 text-xs font-medium text-[color:var(--ui-text-secondary)] sm:pl-0">
-              {playerLabel} · {activeLabel}
-            </p>
+          <div className="media-page-header-surface flex items-start gap-3">
+            <div className="min-w-0 flex-1">
+              <h1 className="media-page-title dashboard-page-title truncate pl-1 sm:pl-0">
+                {t('media.page.title')}
+              </h1>
+              <p className="mt-0.5 pl-1 text-xs font-medium text-[color:var(--ui-text-secondary)] sm:pl-0">
+                {playerLabel} · {activeLabel}
+              </p>
+            </div>
+            {/* Activity, one tap away on phones. */}
+            <PageActivityButton />
           </div>
         </header>
 

@@ -19,6 +19,11 @@ import IrrigationCalendarPage from '../components/apps/irrigation/IrrigationCale
 import IrrigationConsumptionPage from '../components/apps/irrigation/IrrigationConsumptionPage';
 import IrrigationZonesManagementPage from '../components/apps/irrigation/IrrigationZonesManagementPage';
 import {
+  resolveSoilMoistureLevel,
+  SOIL_MOISTURE_COPY,
+  SOIL_MOISTURE_COPY_PARAMS,
+} from '../components/apps/irrigation/irrigationSoilMoisture';
+import {
   buildIrrigationConsumptionSeries,
   irrigationConsumptionPeriodDays,
   irrigationConsumptionPeriodStart,
@@ -817,20 +822,20 @@ function ZoneConfigModal({
       size="lg"
       zIndex={170}
       closeLabel={t('irrigation.program.close')}
-      backdropClassName="bg-black/70 backdrop-blur-sm"
+      backdropClassName="bg-[color:var(--ui-scrim)]"
       footer={
         <>
           <button
             type="button"
             onClick={onClose}
-            className="rounded-xl border border-white/12 bg-white/[0.03] px-4 py-2 text-sm text-white/75 transition-colors hover:bg-white/[0.08] hover:text-white"
+            className="min-h-11 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-tertiary)] px-4 text-sm font-semibold"
           >
             {t('irrigation.program.cancel')}
           </button>
           <button
             type="button"
             onClick={onSave}
-            className="rounded-xl border border-cyan-300/40 bg-cyan-500/25 px-5 py-2 text-sm font-semibold text-cyan-50 shadow-[0_0_18px_rgba(34,211,238,0.28)] transition-colors hover:bg-cyan-500/35"
+            className="min-h-11 rounded-xl bg-[color:var(--ui-accent)] px-5 text-sm font-semibold text-[color:var(--ui-accent-contrast)] transition-colors hover:bg-[color:var(--ui-accent-strong)]"
           >
             {t('irrigation.program.save')}
           </button>
@@ -839,7 +844,7 @@ function ZoneConfigModal({
     >
       <div className="space-y-4">
               <div>
-                <p className="text-xs uppercase tracking-[0.16em] text-white/55">{t('irrigation.program.activeDays')}</p>
+                <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">{t('irrigation.program.activeDays')}</p>
                 <div className="mt-2 flex flex-wrap gap-2">
                   {IRRIGATION_WEEKDAY_TOKENS.map((day) => {
                     const active = zoneConfig.days.includes(day);
@@ -848,10 +853,11 @@ function ZoneConfigModal({
                         key={`day-${zoneConfig.id}-${day}`}
                         type="button"
                         onClick={() => onToggleDay(day)}
-                        className={`inline-flex h-9 min-w-[2.2rem] items-center justify-center rounded-lg border px-2 text-sm font-semibold transition-colors ${
+                        aria-pressed={active}
+                        className={`inline-flex h-11 min-w-11 items-center justify-center rounded-xl border px-2 text-sm font-semibold transition-colors ${
                           active
-                            ? 'bg-cyan-500/20 text-cyan-400 border-cyan-500/50'
-                            : 'border-white/12 bg-white/[0.03] text-white/65 hover:text-white'
+                            ? 'border-[color:var(--ui-accent)] bg-[color:var(--ui-tone-cool-bg)] text-[color:var(--ui-accent-text)]'
+                            : 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] text-[color:var(--ui-text-secondary)] hover:text-[color:var(--ui-text-primary)]'
                         }`}
                       >
                         {t(`irrigation.weekday.${day}`)}
@@ -863,11 +869,11 @@ function ZoneConfigModal({
 
               <div>
                 <div className="flex items-center justify-between gap-3">
-                  <p className="text-xs uppercase tracking-[0.16em] text-white/55">{t('irrigation.program.startTimes')}</p>
+                  <p className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">{t('irrigation.program.startTimes')}</p>
                   <button
                     type="button"
                     onClick={onAddStartTime}
-                    className="inline-flex items-center gap-1 rounded-lg border border-cyan-300/35 bg-cyan-400/15 px-2.5 py-1 text-xs font-semibold uppercase tracking-[0.12em] text-cyan-100 transition-colors hover:bg-cyan-400/25"
+                    className="inline-flex min-h-11 items-center gap-1 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-tertiary)] px-3 text-xs font-semibold"
                   >
                     <Plus className="h-3.5 w-3.5" />
                     <span>{t('irrigation.program.add')}</span>
@@ -881,12 +887,12 @@ function ZoneConfigModal({
                         type="time"
                         value={time}
                         onChange={(event) => onStartTimeChange(index, event.target.value)}
-                        className="w-full rounded-xl border border-white/12 bg-white/[0.04] px-3 py-2.5 text-sm text-white outline-none focus:border-cyan-300/40"
+                        className="min-h-11 w-full rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] px-3 text-sm text-[color:var(--ui-text-primary)] outline-none focus-visible:border-[color:var(--ui-accent)]"
                       />
                       <button
                         type="button"
                         onClick={() => onRemoveStartTime(index)}
-                        className="inline-flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.03] text-white/65 transition-colors hover:text-white"
+                        className="inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-surface-tertiary)]"
                         aria-label={t('irrigation.program.removeTime', { count: index + 1 })}
                       >
                         <X className="h-4 w-4" />
@@ -897,7 +903,7 @@ function ZoneConfigModal({
               </div>
 
               <label className="block">
-                <span className="text-xs uppercase tracking-[0.16em] text-white/55">{t('irrigation.program.duration')}</span>
+                <span className="text-xs font-semibold uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)]">{t('irrigation.program.duration')}</span>
                 <GlassSlider
                   min={1}
                   max={IRRIGATION_ABSOLUTE_MAX_DURATION_MIN}
@@ -907,7 +913,7 @@ function ZoneConfigModal({
                   tone="cyan"
                   aria-label={t('irrigation.program.durationA11y')}
                 />
-                <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-white/12 bg-black/30 px-3 py-1 text-sm font-semibold text-cyan-100">
+                <div className="mt-2 inline-flex items-center gap-2 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] px-3 py-1 text-sm font-semibold text-[color:var(--ui-text-primary)]">
                   <Clock3 className="h-4 w-4" />
                   <span>{zoneConfig.baseDuration} min</span>
                 </div>
@@ -923,7 +929,7 @@ function IrrigationRouteHeader({ eyebrow, title, description, action }) {
       <div className="flex items-start justify-between gap-4">
         <div className="min-w-0">
           <p className="text-[10px] font-semibold uppercase tracking-[0.17em] text-[color:var(--ui-text-tertiary)]">{eyebrow}</p>
-          <h1 className="mt-1 text-[1.9rem] font-semibold leading-none tracking-[-0.045em] text-[color:var(--ui-text-primary)] sm:text-[2.35rem]">{title}</h1>
+          <h1 className="dashboard-page-title mt-1">{title}</h1>
           <p className="mt-2 max-w-2xl text-xs leading-5 text-[color:var(--ui-text-secondary)] sm:text-sm">{description}</p>
         </div>
         {action ? <div className="shrink-0">{action}</div> : null}
@@ -1414,14 +1420,10 @@ function IrrigationDashboardView({
   const moisturePct = clampOptionalPercent(
     resolveOptionalNumericEntityValue(haStates, irrigationConfig.soilMoistureEntityId),
   );
-  const moistureText =
-    moisturePct === null
-      ? t('irrigation.soil.noSensorDescription')
-      : moisturePct < 35
-        ? t('irrigation.moisture.dry')
-        : moisturePct > 70
-          ? t('irrigation.moisture.wet')
-          : t('irrigation.moisture.ideal');
+  const moistureText = t(
+    SOIL_MOISTURE_COPY[resolveSoilMoistureLevel(moisturePct)].descriptionKey,
+    SOIL_MOISTURE_COPY_PARAMS,
+  );
   // No configured meter means the reading is unknown. Inventing one produced a
   // confident saving percentage measured against nothing.
   const rawWaterUsage = resolveNumericEntityValue(haStates, irrigationConfig.waterUsageEntityId, null);
@@ -2285,7 +2287,8 @@ function IrrigationDashboardView({
       appName={t('irrigation.appName')}
       appSubtitle={t('irrigation.appSubtitle')}
       appIcon={Sprout}
-      accentColor="#34d399"
+      // Green from the theme: the fixed mint read at 1.9:1 on the light canvas.
+      accentColor="var(--ui-tone-power-icon-bg)"
       navigationItems={workspaceNavigationItems}
       activeNavigationId={activeWorkspaceSection === 'zonesManagement' ? 'zones' : activeWorkspaceSection}
       onNavigationChange={handleWorkspaceNavigation}
@@ -2374,12 +2377,12 @@ function IrrigationDashboardView({
         <div
           data-testid="irrigation-progressive-sheet"
           className={activeWorkspaceSection === 'overview'
-            ? 'sticky top-[calc(var(--app-safe-top)+0.5rem)] z-10 isolate -mt-28 min-h-[calc(100svh-var(--app-safe-top)-7.75rem)] rounded-t-[2rem] pb-4 pt-4 shadow-[0_-12px_34px_rgba(2,6,23,0.12)] md:contents md:min-h-0 md:rounded-none md:pb-0 md:pt-0 md:shadow-none'
+            ? 'sticky top-[calc(var(--app-safe-top)+0.5rem)] z-10 isolate -mt-5 min-h-[calc(100svh-var(--app-safe-top)-7.75rem)] rounded-t-[var(--ui-radius-sheet)] pb-4 pt-4 md:contents md:min-h-0 md:rounded-none md:pb-0 md:pt-0'
             : 'contents'}
         >
           {activeWorkspaceSection === 'overview' ? <div
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-20 overflow-hidden rounded-t-[2rem] md:hidden"
+            className="pointer-events-none absolute inset-0 -z-20 overflow-hidden rounded-t-[var(--ui-radius-sheet)] md:hidden"
             style={{
               background: 'linear-gradient(180deg, transparent 0%, color-mix(in srgb, var(--ui-bg-grouped) 62%, transparent) 8rem, var(--ui-bg-grouped) 15rem)',
             }}
@@ -2387,7 +2390,7 @@ function IrrigationDashboardView({
           {activeWorkspaceSection === 'overview' ? <div
             data-testid="irrigation-progressive-sheet-backdrop"
             aria-hidden="true"
-            className="pointer-events-none absolute inset-0 -z-10 rounded-t-[2rem] bg-[color:var(--ui-bg-grouped)] motion-reduce:!opacity-100 md:hidden"
+            className="pointer-events-none absolute inset-0 -z-10 rounded-t-[var(--ui-radius-sheet)] bg-[color:var(--ui-bg-grouped)] motion-reduce:!opacity-100 md:hidden"
             style={{ opacity: 'calc(var(--irrigation-scroll-progress) * 0.96)' }}
           /> : null}
 
@@ -2516,7 +2519,7 @@ function IrrigationDashboardView({
               </span>
             </div>
             {zones.length ? (
-              <div className="grid grid-cols-2 gap-2.5 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
+              <div className="grid grid-cols-1 gap-2 sm:grid-cols-2 lg:grid-cols-3 lg:gap-3 xl:grid-cols-4">
                 {zones.map((zone) => (
                   <IrrigationZoneCard
                     key={`mobile-${zone.id}`}

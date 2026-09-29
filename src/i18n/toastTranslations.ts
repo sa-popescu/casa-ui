@@ -1,0 +1,63 @@
+/**
+ * Copy for the compact toasts: command outcomes worth a heads-up and the
+ * connection to Home Assistant going and coming back. The inbox keeps its own
+ * wording; these are short on purpose, a title and at most one line.
+ */
+export const toastTranslations = {
+  it: {
+    'toast.region': 'Notifiche',
+    'toast.close': 'Chiudi la notifica',
+    'toast.action.open': 'Apri',
+    'toast.command.failed': 'Comando non riuscito: {name}',
+    'toast.command.failedHint': 'Home Assistant ha rifiutato il comando.',
+    'toast.command.unconfirmed': '{name} non ha confermato',
+    'toast.command.unconfirmedHint': 'Non si sa se ha eseguito il comando. Controlla il dispositivo.',
+    'toast.command.confirmedLate': '{name} ha confermato in ritardo',
+    'toast.command.confirmedLateHint': 'Il comando è andato a buon fine.',
+    'toast.connection.lost': 'Connessione a Home Assistant persa',
+    'toast.connection.lostHint': 'Riconnessione in corso. Finché non torna, i comandi non partono.',
+    'toast.connection.back': 'Connessione a Home Assistant ripristinata',
+  },
+  en: {
+    'toast.region': 'Notifications',
+    'toast.close': 'Close notification',
+    'toast.action.open': 'Open',
+    'toast.command.failed': 'Command failed: {name}',
+    'toast.command.failedHint': 'Home Assistant refused the command.',
+    'toast.command.unconfirmed': '{name} did not confirm',
+    'toast.command.unconfirmedHint': 'It is not known whether it carried out the command. Check the device.',
+    'toast.command.confirmedLate': '{name} confirmed late',
+    'toast.command.confirmedLateHint': 'The command went through after all.',
+    'toast.connection.lost': 'Lost the connection to Home Assistant',
+    'toast.connection.lostHint': 'Reconnecting. Commands will not go through until it is back.',
+    'toast.connection.back': 'Connected to Home Assistant again',
+  },
+  fr: {
+    'toast.region': 'Notifications',
+    'toast.close': 'Fermer la notification',
+    'toast.action.open': 'Ouvrir',
+    'toast.command.failed': 'Échec de la commande : {name}',
+    'toast.command.failedHint': 'Home Assistant a refusé la commande.',
+    'toast.command.unconfirmed': '{name} n’a pas confirmé',
+    'toast.command.unconfirmedHint': 'On ne sait pas si la commande a été exécutée. Vérifiez l’appareil.',
+    'toast.command.confirmedLate': '{name} a confirmé en retard',
+    'toast.command.confirmedLateHint': 'La commande est finalement passée.',
+    'toast.connection.lost': 'Connexion à Home Assistant perdue',
+    'toast.connection.lostHint': 'Reconnexion en cours. Les commandes ne partent pas avant son retour.',
+    'toast.connection.back': 'Connexion à Home Assistant rétablie',
+  },
+  ro: {
+    'toast.region': 'Notificări',
+    'toast.close': 'Închide notificarea',
+    'toast.action.open': 'Deschide',
+    'toast.command.failed': 'Comanda pentru {name} a eșuat',
+    'toast.command.failedHint': 'Home Assistant a refuzat comanda.',
+    'toast.command.unconfirmed': '{name} nu a confirmat comanda',
+    'toast.command.unconfirmedHint': 'Nu se știe dacă a executat-o. Verifică dispozitivul.',
+    'toast.command.confirmedLate': '{name} a confirmat cu întârziere',
+    'toast.command.confirmedLateHint': 'Comanda a ajuns până la urmă.',
+    'toast.connection.lost': 'Legătura cu Home Assistant s-a întrerupt',
+    'toast.connection.lostHint': 'Se reconectează. Până atunci, comenzile nu ajung.',
+    'toast.connection.back': 'Legătura cu Home Assistant a revenit',
+  },
+} as const;

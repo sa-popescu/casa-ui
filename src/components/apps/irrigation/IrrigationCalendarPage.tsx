@@ -107,16 +107,16 @@ export function IrrigationCalendarPage({
     <div className="space-y-4">
       <section className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3.5 shadow-[var(--ui-shadow-card)] sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => changeWeek(weekOffset - 1)} className="liquid-glass-control flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.previousWeek')}>
+          <button type="button" onClick={() => changeWeek(weekOffset - 1)} className="liquid-glass-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.previousWeek')}>
             <ChevronLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0 text-center">
             <p className="truncate text-sm font-semibold capitalize">{formatWeekRange(weekDays, locale)}</p>
-            <button type="button" onClick={() => changeWeek(0)} className="mt-0.5 text-[10px] font-semibold text-[color:var(--app-workspace-accent)] disabled:text-[color:var(--ui-text-tertiary)]" disabled={isCurrentWeek}>
+            <button type="button" onClick={() => changeWeek(0)} className="-mb-2.5 inline-flex min-h-11 items-center px-3 text-[11px] font-semibold text-[color:var(--app-workspace-accent)] disabled:text-[color:var(--ui-text-tertiary)]" disabled={isCurrentWeek}>
               {isCurrentWeek ? t('irrigation.calendar.currentWeek') : t('irrigation.calendar.today')}
             </button>
           </div>
-          <button type="button" onClick={() => changeWeek(weekOffset + 1)} className="liquid-glass-control flex h-10 w-10 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.nextWeek')}>
+          <button type="button" onClick={() => changeWeek(weekOffset + 1)} className="liquid-glass-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.nextWeek')}>
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>
@@ -134,7 +134,7 @@ export function IrrigationCalendarPage({
                 role="tab"
                 aria-selected={selected}
                 onClick={() => setSelectedDate(key)}
-                className={`relative flex min-w-0 flex-col items-center rounded-[1rem] px-1 py-2.5 transition-colors ${selected ? 'bg-[color:var(--app-workspace-accent)] text-[#06281b] shadow-[var(--ui-shadow-control)]' : 'bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]'}`}
+                className={`relative flex min-w-0 flex-col items-center rounded-xl px-1 py-2.5 transition-colors ${selected ? 'bg-[color:var(--app-workspace-accent)] text-[#06281b] shadow-[var(--ui-shadow-control)]' : 'bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]'}`}
               >
                 <span className="text-[9px] font-semibold uppercase">{day.toLocaleDateString(locale, { weekday: 'narrow' })}</span>
                 <span className="mt-1 text-sm font-semibold tabular-nums">{day.getDate()}</span>
@@ -158,8 +158,8 @@ export function IrrigationCalendarPage({
         </div>
 
         {rainProtectionActive && rainDetected ? (
-          <div className="mt-4 flex shrink-0 items-start gap-3 rounded-xl border border-sky-400/20 bg-sky-400/10 p-3.5">
-            <CloudRain className="mt-0.5 h-4 w-4 shrink-0 text-sky-500" />
+          <div className="mt-4 flex shrink-0 items-start gap-3 rounded-xl border border-[color:var(--ui-tone-cool-border)] bg-[color:var(--ui-tone-cool-bg)] p-3.5">
+            <CloudRain className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--ui-tone-cool-text)]" aria-hidden="true" />
             <div><p className="text-xs font-semibold">{t('irrigation.calendar.rainTitle')}</p><p className="mt-0.5 text-[10px] leading-4 text-[color:var(--ui-text-secondary)]">{t('irrigation.calendar.rainDescription')}</p></div>
           </div>
         ) : null}
@@ -179,7 +179,7 @@ export function IrrigationCalendarPage({
                   onClick={() => onOpenProgram(event.id)}
                   className="flex w-full items-center gap-3 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] p-3 text-left transition-transform active:scale-[0.99] sm:p-3.5"
                 >
-                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime-500/12 text-lime-700 dark:text-lime-300"><Icon className="h-[1.1rem] w-[1.1rem]" /></span>
+                  <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-[color:var(--ui-tone-power-bg)] text-[color:var(--ui-tone-power-text)]"><Icon className="h-[1.1rem] w-[1.1rem]" /></span>
                   <span className="min-w-0 flex-1">
                     <span className="block truncate text-sm font-semibold">{event.name}</span>
                     <span className="mt-0.5 block truncate text-[10px] text-[color:var(--ui-text-secondary)]">{status}</span>
@@ -208,7 +208,7 @@ export function IrrigationCalendarPage({
           <p className="mt-0.5 text-[10px] text-[color:var(--ui-text-secondary)]">{t('irrigation.calendar.cyclesWeek')}</p>
         </div>
         <button type="button" onClick={onOpenSettings} disabled={!onOpenSettings} className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 text-left shadow-[var(--ui-shadow-control)] disabled:opacity-55">
-          {onOpenSettings ? <Settings2 className="h-4 w-4 text-[color:var(--app-workspace-accent)]" /> : <TriangleAlert className="h-4 w-4 text-amber-500" />}
+          {onOpenSettings ? <Settings2 className="h-4 w-4 text-[color:var(--app-workspace-accent)]" /> : <TriangleAlert className="h-4 w-4 text-[color:var(--ui-warning)]" aria-hidden="true" />}
           <p className="mt-3 text-sm font-semibold">{t('irrigation.calendar.manage')}</p>
           <p className="mt-0.5 text-[10px] text-[color:var(--ui-text-secondary)]">{onOpenSettings ? t('irrigation.calendar.editHint') : t('irrigation.calendar.permission')}</p>
         </button>

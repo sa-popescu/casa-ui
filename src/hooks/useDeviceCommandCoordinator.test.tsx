@@ -1,6 +1,10 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { DEFAULT_SLOW_COMMAND_GRACE_MS, useDeviceCommandCoordinator } from './useDeviceCommandCoordinator';
+import {
+  DEFAULT_LATE_CONFIRMATION_WINDOW_MS,
+  DEFAULT_SLOW_COMMAND_GRACE_MS,
+  useDeviceCommandCoordinator,
+} from './useDeviceCommandCoordinator';
 
 describe('useDeviceCommandCoordinator', () => {
   afterEach(() => {
@@ -245,5 +249,79 @@ describe('useDeviceCommandCoordinator', () => {
       rollbackReason: 'connection_lost',
     });
     expect(rollback).toHaveBeenCalledTimes(1);
+  });
+  describe('late confirmation', () => {
+    async function timeOut(entities: Record<string, { state: string }>) {
+      const rollback = vi.fn();
+      const confirmed = vi.fn();
+      const hook = renderHook(
+        ({ current }) => useDeviceCommandCoordinator({ entities: current, isReliable: true }),
+        { initialProps: { current: entities } },
+      );
+      await act(async () => {
+        await hook.result.current.run({
+          entityId: 'climate.lg',
+          domain: 'climate',
+          service: 'turn_on',
+          timeoutMs: 1000,
+          send: async () => true,
+          confirm: (entity) => entity?.state === 'cool',
+          onConfirmed: confirmed,
+          onRollback: rollback,
+        });
+      });
+      act(() => vi.advanceTimersByTime(1000 + DEFAULT_SLOW_COMMAND_GRACE_MS + 1));
+      expect(hook.result.current.statuses['climate.turn_on:climate.lg']).toMatchObject({
+        phase: 'rollback',
+        rollbackReason: 'confirmation_timeout',
+      });
+      return { ...hook, rollback, confirmed };
+    }
+
+    it('clears the failure when the device reports the state after the timeout', async () => {
+      vi.useFakeTimers();
+      const { result, rerender, rollback, confirmed } = await timeOut({ 'climate.lg': { state: 'off' } });
+
+      act(() => vi.advanceTimersByTime(20_000));
+      rerender({ current: { 'climate.lg': { state: 'cool' } } });
+
+      expect(result.current.statuses['climate.turn_on:climate.lg']).toMatchObject({
+        phase: 'confirmed',
+        late: true,
+        rollbackReason: undefined,
+      });
+      // The rollback already ran; the late news changes only the status.
+      expect(rollback).toHaveBeenCalledTimes(1);
+      expect(confirmed).not.toHaveBeenCalled();
+    });
+
+    it('stops watching once the window has passed', async () => {
+      vi.useFakeTimers();
+      const { result, rerender } = await timeOut({ 'climate.lg': { state: 'off' } });
+
+      act(() => vi.advanceTimersByTime(DEFAULT_LATE_CONFIRMATION_WINDOW_MS + 1));
+      rerender({ current: { 'climate.lg': { state: 'cool' } } });
+
+      expect(result.current.statuses['climate.turn_on:climate.lg']?.phase).toBe('rollback');
+    });
+
+    it('forgets the old command when a new one is sent to the same device', async () => {
+      vi.useFakeTimers();
+      const { result, rerender } = await timeOut({ 'climate.lg': { state: 'off' } });
+
+      await act(async () => {
+        await result.current.run({
+          key: 'climate-temperature:climate.lg',
+          entityId: 'climate.lg',
+          domain: 'climate',
+          service: 'set_temperature',
+          send: async () => true,
+          confirm: () => false,
+        });
+      });
+      rerender({ current: { 'climate.lg': { state: 'cool' } } });
+
+      expect(result.current.statuses['climate.turn_on:climate.lg']?.phase).toBe('rollback');
+    });
   });
 });

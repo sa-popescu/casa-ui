@@ -1,13 +1,13 @@
 import { useCallback, useMemo, useState, type ReactNode } from 'react';
-import { CloudOff, KeyRound, Play, RotateCcw, Search, Settings2, Tv, WifiOff } from 'lucide-react';
+import { CloudOff, PackageX, Play, PowerOff, RotateCcw, Search, ServerOff } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
+import { PageActivityButton } from '../shell/ShellActivity';
 import { TvChannelGrid, useTvChannelCount } from './TvChannelGrid';
 import { TvChannelLogo } from './TvChannelLogo';
 import { TvNotice } from './TvNotice';
 import { TvPlayerSheet } from './TvPlayerSheet';
-import { TvSetupSheet } from './TvSetupSheet';
 import {
   adjacentTvChannel,
   arrangeTvChannels,
@@ -16,6 +16,7 @@ import {
   toggleTvFavourite,
   type TvChannel,
 } from './tvModel';
+import { useTvRelay } from './tvRelay';
 import { readLastTvChannel, writeLastTvChannel } from './tvStorage';
 import { useTvCatalog, useTvClock } from './useTvCatalog';
 import { useTvConfiguration } from './useTvConfiguration';
@@ -24,7 +25,7 @@ import './tv.css';
 export type TvPageProps = {
   connected: boolean;
   callApi: DashboardHaApiCaller;
-  // A Home Assistant administrator: may set up the service for the household.
+  // A Home Assistant administrator: keeps the household's favourites.
   canConfigure: boolean;
   userId: string;
 };
@@ -32,23 +33,22 @@ export type TvPageProps = {
 const NO_CHANNELS: TvChannel[] = [];
 
 /**
- * TV: the channels of the owner's DigiTV service, what is on each, favourites,
- * and a player. The service answers on the home network only, and the page
- * says so plainly when it cannot be reached.
+ * TV: the channels of the owner's DigiTV add-on, what is on each, favourites,
+ * and a player. Everything goes through Home Assistant's relay, so it works
+ * wherever Home Assistant does; when it cannot, the page says why plainly.
  */
 export default function TvPage({ connected, callApi, canConfigure, userId }: TvPageProps) {
   const { t } = useI18n();
   const channelCount = useTvChannelCount();
+  const relay = useTvRelay({ connected, callApi });
   const settings = useTvConfiguration({ connected, callApi, canConfigure, userId });
-  const { config, favourites, setFavourites } = settings;
-  const { catalog, guide, reload } = useTvCatalog(config);
+  const { favourites, setFavourites } = settings;
+  const { catalog, guide, reload } = useTvCatalog(relay, connected);
   const now = useTvClock();
   const radio = useRadioPlayer();
   const [query, setQuery] = useState('');
   const [playing, setPlaying] = useState<TvChannel | null>(null);
   const [lastSlug, setLastSlug] = useState<string | null>(readLastTvChannel);
-  const [setupOpen, setSetupOpen] = useState(false);
-  const [setupDismissed, setSetupDismissed] = useState(false);
 
   const channels = catalog.status === 'ready' ? catalog.channels : NO_CHANNELS;
   const lineup = useMemo(() => arrangeTvChannels(channels, favourites), [channels, favourites]);
@@ -59,9 +59,6 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
     [guide, lineup.ordered, now, query, searching],
   );
   const lastChannel = channels.find((channel) => channel.slug === lastSlug) ?? null;
-
-  // An administrator opening an unconfigured TV lands on the setup sheet once.
-  const showSetup = setupOpen || (settings.status === 'ready' && !config && canConfigure && !setupDismissed);
 
   const play = useCallback((channel: TvChannel) => {
     setPlaying(channel);
@@ -85,29 +82,20 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
       {t('compact.tv.retry')}
     </button>
   );
-  const setupButton = (label: string) => (
-    <button type="button" className="cx-tv-button cx-tv-button--primary" onClick={() => setSetupOpen(true)}>
-      {label}
-    </button>
-  );
 
   let body: ReactNode;
-  if (!config) {
-    if (settings.status === 'loading') body = <p className="cx-tv-note" role="status">{t('compact.tv.loadingSettings')}</p>;
-    else if (settings.status === 'offline') body = <TvNotice icon={CloudOff} text={t('compact.tv.offlineHa')} />;
-    else if (settings.status === 'unavailable') body = <TvNotice icon={CloudOff} tone="warning" text={t('compact.tv.settingsUnavailable')} />;
-    else if (canConfigure) body = <TvNotice icon={Tv} text={t('compact.tv.notConfiguredAdmin')} action={setupButton(t('compact.tv.configure'))} />;
-    else body = <TvNotice icon={Tv} text={t('compact.tv.notConfiguredMember')} />;
+  if (catalog.status === 'loading') {
+    body = <p className="cx-tv-note" role="status">{t('compact.tv.loadingChannels')}</p>;
+  } else if (catalog.status === 'offline') {
+    body = <TvNotice icon={CloudOff} text={t('compact.tv.offlineHa')} action={retryButton} />;
+  } else if (catalog.status === 'not_installed') {
+    body = <TvNotice icon={PackageX} tone="warning" text={t('compact.tv.notInstalled')} action={retryButton} />;
+  } else if (catalog.status === 'stopped') {
+    body = <TvNotice icon={PowerOff} tone="warning" text={t('compact.tv.stopped')} action={retryButton} />;
   } else if (catalog.status === 'unreachable') {
-    body = <TvNotice icon={WifiOff} text={t('compact.tv.unreachable')} action={retryButton} />;
-  } else if (catalog.status === 'unauthorized') {
-    body = canConfigure
-      ? <TvNotice icon={KeyRound} tone="warning" text={t('compact.tv.unauthorized')} action={setupButton(t('compact.tv.setup.changeToken'))} />
-      : <TvNotice icon={KeyRound} tone="warning" text={t('compact.tv.unauthorizedMember')} />;
+    body = <TvNotice icon={ServerOff} text={t('compact.tv.unreachable')} action={retryButton} />;
   } else if (catalog.status === 'error') {
     body = <TvNotice icon={CloudOff} tone="warning" text={t('compact.tv.serviceError')} action={retryButton} />;
-  } else if (catalog.status !== 'ready') {
-    body = <p className="cx-tv-note" role="status">{t('compact.tv.loadingChannels')}</p>;
   } else {
     const gridProps = { guide, now, favourites: favouriteSet, lastSlug, onPlay: play, onToggleFavourite: (channel: TvChannel) => setFavourites(toggleTvFavourite(favourites, channel.slug)) };
     body = (
@@ -169,37 +157,15 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
             <span className="cx-page__subtitle">{channelCount(channels.length)}</span>
           ) : null}
         </div>
-        {canConfigure && config ? (
-          <button
-            type="button"
-            className="cx-header-button"
-            onClick={() => setSetupOpen(true)}
-            aria-label={t('compact.tv.configure')}
-          >
-            <Settings2 size={18} aria-hidden="true" />
-            <span className="cx-tv-hide-narrow">{t('compact.tv.configure')}</span>
-          </button>
-        ) : null}
+        <PageActivityButton />
       </header>
 
       {body}
 
-      {canConfigure ? (
-        <TvSetupSheet
-          open={showSetup}
-          config={config}
-          onSave={settings.saveService}
-          onClose={() => {
-            setSetupOpen(false);
-            setSetupDismissed(true);
-          }}
-        />
-      ) : null}
-
-      {playing && config ? (
+      {playing ? (
         <TvPlayerSheet
           channel={playing}
-          config={config}
+          relay={relay}
           onAir={resolveOnAir(guide.get(playing.slug), now)}
           canStep={lineup.ordered.length > 1}
           onStep={step}

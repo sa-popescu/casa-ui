@@ -1,5 +1,5 @@
 import React from 'react';
-import { cleanup, fireEvent, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SecurityDashboard } from './SecurityDashboard';
 
@@ -42,6 +42,7 @@ function renderSecurity({
   sensorEntityOptions = [],
   cameraEntityOptions = [],
   canManageSecurity = false,
+  onCallApi = undefined,
 } = {}) {
   const props = {
     runtimeMode: 'real',
@@ -53,6 +54,7 @@ function renderSecurity({
     cameraEntityOptions,
     canManageSecurity,
     onCallService,
+    onCallApi,
   };
   return { ...render(<SecurityDashboard {...props} />), props, onCallService };
 }
@@ -74,11 +76,45 @@ describe('/security alarm authorization', () => {
   afterEach(cleanup);
 
   it('does not present invented security events', async () => {
-    const view = renderSecurity();
+    const view = renderSecurity({ onCallApi: vi.fn(async () => []) });
 
-    await view.findByText('No event recorded in this session.');
+    await view.findByText('No security events in the last 24 hours.');
     expect(view.queryByText('Motion detected')).toBeNull();
     expect(view.queryByText('Alarm armed')).toBeNull();
+  });
+
+  it('lists the last day of alarm, lock and sensor changes from the Home Assistant logbook', async () => {
+    const nowSeconds = Date.now() / 1000;
+    const onCallApi = vi.fn(async (message) => (message.type === 'logbook/get_events'
+      ? [
+        { when: nowSeconds - 60, entity_id: 'binary_sensor.front_door', state: 'on' },
+        { when: nowSeconds - 120, entity_id: 'binary_sensor.kitchen_smoke', state: 'off' },
+        { when: nowSeconds - 180, entity_id: 'lock.front', state: 'unlocked' },
+        { when: nowSeconds - 240, entity_id: alarmEntityId, state: 'armed_home', context_user_id: 'user-1' },
+      ]
+      : null));
+    const view = renderSecurity({
+      onCallApi,
+      sensorEntityOptions: ['binary_sensor.front_door', 'binary_sensor.kitchen_smoke'],
+      extraStates: {
+        'binary_sensor.front_door': { state: 'on', rawAttributes: { friendly_name: 'Front door', device_class: 'door' } },
+        'binary_sensor.kitchen_smoke': { state: 'off', rawAttributes: { friendly_name: 'Kitchen smoke', device_class: 'smoke' } },
+        'lock.front': { state: 'unlocked', rawAttributes: { friendly_name: 'Front lock' } },
+        'person.andrei': { state: 'home', rawAttributes: { friendly_name: 'Andrei', user_id: 'user-1' } },
+      },
+    });
+
+    const events = await view.findByRole('region', { name: 'Recent events' });
+    await within(events).findByText('Front lock');
+    expect(within(events).getByText('Front door')).toBeTruthy();
+    expect(within(events).getByText('Open')).toBeTruthy();
+    // A quiet smoke detector reads OK, never "Closed".
+    expect(within(events).getByText('OK')).toBeTruthy();
+    expect(within(events).getByText('Unlocked')).toBeTruthy();
+    expect(within(events).getByText(/by Andrei/)).toBeTruthy();
+
+    const [request] = onCallApi.mock.calls.find(([message]) => message.type === 'logbook/get_events');
+    expect(request.entity_ids).toEqual([alarmEntityId, 'lock.front', 'binary_sensor.front_door', 'binary_sensor.kitchen_smoke']);
   });
 
   it('validates the combined local credential and sends only the HA PIN', async () => {
