@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-beta.23 - 2026-09-29
+
+### Changed
+
+- The Casa UI panel is registered with `embed_iframe`, like the baby
+  monitor's: Home Assistant no longer drops it after five minutes with the
+  page hidden, so radio on this device keeps playing on a locked phone or in
+  a background tab.
+
 ## 0.1.0-beta.22 - 2026-09-29
 
 ### Fixed

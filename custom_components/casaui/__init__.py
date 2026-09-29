@@ -184,6 +184,9 @@ async def async_setup_entry(
             "panel_custom entry before setting up the HACS integration."
         )
 
+    # Embedded for the same reason as the baby monitor: Home Assistant drops an
+    # ordinary custom panel after five minutes with the page hidden (a locked
+    # phone, another tab), which would stop the radio playing on this device.
     panel_options = _panel_options(
         PANEL_URL_PATH,
         PANEL_TITLE,
@@ -193,6 +196,7 @@ async def async_setup_entry(
             "integration_domain": DOMAIN,
             "version": VERSION,
         },
+        embed_iframe=True,
     )
 
     try:
