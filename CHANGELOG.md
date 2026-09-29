@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.1.0-beta.20 - 2026-09-29
+
+### Added
+
+- The weather detail lists the sensors named after the weather entity
+  (for MotoMeteo: riding score, air quality, PM2.5 and PM10, pollen, road
+  temperature, frost risk, alerts).
+
+### Changed
+
+- Ozone counts as a reading when Casa UI picks the weather entity, so the
+  richer MotoMeteo entity wins over Apple Weather.
+
 ## 0.1.0-beta.19 - 2026-09-29
 
 ### Fixed

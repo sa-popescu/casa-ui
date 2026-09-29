@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MockEntityStateMap } from '../types/ha';
-import { pickWeatherEntityId } from './weatherEntityRanking';
+import { findWeatherCompanions, pickWeatherEntityId } from './weatherEntityRanking';
 
 const states: MockEntityStateMap = {
   'weather.openweathermap': {
@@ -48,5 +48,44 @@ describe('pickWeatherEntityId', () => {
 
   it('returns null without weather entities', () => {
     expect(pickWeatherEntityId({ 'sensor.x': { state: '1' } })).toBeNull();
+  });
+
+  it('prefers the entity that also reports ozone when the rest ties', () => {
+    const readings = {
+      supported_features: 3,
+      humidity: 1, pressure: 1, wind_speed: 1, wind_bearing: 1, wind_gust_speed: 1,
+      visibility: 1, uv_index: 1, dew_point: 1, cloud_coverage: 1, apparent_temperature: 1,
+    };
+    expect(pickWeatherEntityId({
+      'weather.appleweather': { state: 'cloudy', rawAttributes: readings },
+      'weather.motometeo': { state: 'cloudy', rawAttributes: { ...readings, ozone: 55 } },
+    })).toBe('weather.motometeo');
+  });
+});
+
+describe('findWeatherCompanions', () => {
+  const companionStates: MockEntityStateMap = {
+    'weather.motometeo': { state: 'cloudy', rawAttributes: { friendly_name: 'MotoMeteo' } },
+    'sensor.motometeo_scor_moto': { state: '100', rawAttributes: { friendly_name: 'MotoMeteo scor moto' } },
+    'sensor.motometeo_pm2_5': {
+      state: '9.3',
+      rawAttributes: { friendly_name: 'MotoMeteo PM2.5', unit_of_measurement: 'µg/m³' },
+    },
+    'binary_sensor.motometeo_risc_inghet': { state: 'off', rawAttributes: { friendly_name: 'MotoMeteo risc de îngheț' } },
+    'sensor.motometeo_polen': { state: 'unavailable', rawAttributes: { friendly_name: 'MotoMeteo polen' } },
+    'sensor.motometeorology': { state: '1', rawAttributes: { friendly_name: 'Other' } },
+  };
+
+  it('lists the sensors named after the weather entity, without its name', () => {
+    expect(findWeatherCompanions('weather.motometeo', companionStates)).toEqual([
+      { entityId: 'sensor.motometeo_scor_moto', label: 'Scor moto', state: '100', numericValue: 100, isBinary: false },
+      { entityId: 'sensor.motometeo_pm2_5', label: 'PM2.5', state: '9.3', numericValue: 9.3, unit: 'µg/m³', isBinary: false },
+      { entityId: 'binary_sensor.motometeo_risc_inghet', label: 'Risc de îngheț', state: 'off', isBinary: true },
+    ]);
+  });
+
+  it('finds nothing for a weather entity without companions', () => {
+    expect(findWeatherCompanions('weather.appleweather', companionStates)).toEqual([]);
+    expect(findWeatherCompanions(undefined, companionStates)).toEqual([]);
   });
 });

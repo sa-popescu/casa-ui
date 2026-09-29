@@ -14,6 +14,7 @@ import {
   Wind,
 } from 'lucide-react';
 import type { DashboardStateShape } from '../../hooks/useDashboardState';
+import type { WeatherCompanionReading } from '../../services/weatherEntityRanking';
 import { getWeatherVisual } from '../../utils/weatherVisual';
 import { AnimatedWeatherIcon } from '../widgets/AnimatedWeatherIcon';
 import { CONTEXT_PANEL_LAYOUT } from './layoutClasses';
@@ -318,6 +319,16 @@ export function WeatherControlsPanel({
     return `${Math.round(converted)}${tempUnit}`;
   };
 
+  const companions = weather.companions ?? [];
+  const numberFormat = new Intl.NumberFormat(locale, { maximumFractionDigits: 1 });
+  const formatCompanion = (reading: WeatherCompanionReading) => {
+    if (reading.isBinary) {
+      return reading.state === 'on' ? t('compact.weather.yes') : t('compact.weather.no');
+    }
+    const value = reading.numericValue === undefined ? reading.state : numberFormat.format(reading.numericValue);
+    return reading.unit ? `${value} ${reading.unit}` : value;
+  };
+
   const forecastTitle =
     forecast.length === 0
       ? t('controls.weather.forecastUnavailable')
@@ -455,6 +466,20 @@ export function WeatherControlsPanel({
           subtext={t('controls.weather.metric.direction', { value: windBearingValue })}
         />
       </div>
+
+      {companions.length > 0 ? (
+        <div className={`${CONTEXT_PANEL_LAYOUT.sectionCompact} mb-1`}>
+          <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">{t('compact.weather.more')}</p>
+          <ul className="divide-y divide-[color:var(--ui-separator)]">
+            {companions.map((reading) => (
+              <li key={reading.entityId} className="flex min-h-10 items-center justify-between gap-3 py-2 text-sm">
+                <span className="min-w-0 truncate text-[color:var(--ui-text-secondary)]">{reading.label}</span>
+                <span className="shrink-0 font-semibold text-[color:var(--ui-text-primary)]">{formatCompanion(reading)}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
 
       <div className={`${CONTEXT_PANEL_LAYOUT.sectionCompact} mb-1`}>
         <p className="mb-3 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">{t('controls.weather.slotDetails')}</p>

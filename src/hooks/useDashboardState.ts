@@ -4,7 +4,12 @@ import { formatForecastLabel } from '../i18n/forecastLabels';
 import type { MockEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
 import type { HaConnectionStatus } from './useHaLiveConnection';
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
-import { pickWeatherEntityId, scoreWeatherEntity } from '../services/weatherEntityRanking';
+import {
+  findWeatherCompanions,
+  pickWeatherEntityId,
+  scoreWeatherEntity,
+  type WeatherCompanionReading,
+} from '../services/weatherEntityRanking';
 
 export interface FavoriteDevice {
   id: string;
@@ -65,6 +70,8 @@ export interface DashboardStateShape {
       windSpeed?: number;
     }>;
     rawAttributes?: Record<string, unknown>;
+    // Sensors named after the weather entity (air quality, pollen, riding score).
+    companions?: WeatherCompanionReading[];
   };
   lamp: {
     name: string;
@@ -1291,6 +1298,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
         windSpeedUnit: weatherWindSpeedUnit,
         forecast: weatherForecast,
         rawAttributes: liveWeather?.rawAttributes,
+        companions: hasLiveWeather ? findWeatherCompanions(resolvedWeatherEntityId, haStates) : [],
       },
       lamp: {
         name:

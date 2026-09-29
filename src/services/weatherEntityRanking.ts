@@ -16,7 +16,11 @@ const WEATHER_DETAIL_ATTRIBUTES = [
   'uv_index',
   'dew_point',
   'cloud_coverage',
+  'ozone',
 ] as const;
+
+// Sensors shown under a weather entity at most, beyond its fixed set.
+const MAX_COMPANIONS = 12;
 
 function supportedFeatures(entity: MockEntityState) {
   const raw = entity.rawAttributes?.supported_features;
@@ -62,4 +66,59 @@ export function pickWeatherEntityId(states: MockEntityStateMap, preferredEntityI
       }
     });
   return best;
+}
+
+export type WeatherCompanionReading = {
+  entityId: string;
+  label: string;
+  state: string;
+  numericValue?: number;
+  unit?: string;
+  isBinary: boolean;
+};
+
+function friendlyName(entity: MockEntityState | undefined) {
+  const name = entity?.rawAttributes?.friendly_name;
+  return typeof name === 'string' ? name.trim() : '';
+}
+
+/**
+ * Sensors named after a weather entity (weather.motometeo → sensor.motometeo_*,
+ * binary_sensor.motometeo_*): what a weather package measures beyond the fixed
+ * set a weather entity carries, such as air quality, pollen or a riding score.
+ * The weather's own name is dropped from each label, since the panel already
+ * says it. Unavailable ones are left out.
+ */
+export function findWeatherCompanions(
+  weatherEntityId: string | null | undefined,
+  states: MockEntityStateMap,
+): WeatherCompanionReading[] {
+  const objectId = weatherEntityId?.startsWith('weather.') ? weatherEntityId.slice('weather.'.length) : '';
+  if (!objectId) return [];
+  const weatherName = friendlyName(states[weatherEntityId as string]);
+  const prefixes = [`sensor.${objectId}_`, `binary_sensor.${objectId}_`];
+
+  const companions: WeatherCompanionReading[] = [];
+  for (const [entityId, entity] of Object.entries(states)) {
+    if (companions.length >= MAX_COMPANIONS) break;
+    if (!prefixes.some((prefix) => entityId.startsWith(prefix))) continue;
+    if (!entity || isEntityUnavailable(entityId, entity.state) || entity.state === 'unknown') continue;
+    const fullName = friendlyName(entity) || entityId;
+    const shortName =
+      weatherName && fullName.toLowerCase().startsWith(weatherName.toLowerCase())
+        ? fullName.slice(weatherName.length).trim()
+        : fullName;
+    const label = shortName ? shortName.charAt(0).toUpperCase() + shortName.slice(1) : fullName;
+    const numeric = Number(entity.state);
+    const unit = entity.rawAttributes?.unit_of_measurement;
+    companions.push({
+      entityId,
+      label,
+      state: entity.state,
+      ...(entity.state.trim() !== '' && Number.isFinite(numeric) ? { numericValue: numeric } : {}),
+      ...(typeof unit === 'string' && unit ? { unit } : {}),
+      isBinary: entityId.startsWith('binary_sensor.'),
+    });
+  }
+  return companions;
 }
