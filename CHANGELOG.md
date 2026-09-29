@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.1.0-beta.22 - 2026-09-29
+
+### Fixed
+
+- Radio on this device: when the address Music Assistant has for a station
+  is dead or HLS, the relay tries the station's other Radio Browser entries
+  (Europa FM, Radio ZU), keeps the one that worked first, and looks them up
+  again only when all fail.
+
 ## 0.1.0-beta.21 - 2026-09-29
 
 ### Added

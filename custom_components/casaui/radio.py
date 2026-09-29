@@ -24,7 +24,7 @@ import re
 import time
 from dataclasses import dataclass
 from typing import Any
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 import aiohttp
 from aiohttp import web
@@ -45,6 +45,9 @@ MUSIC_ASSISTANT_DOMAIN = "music_assistant"
 STREAM_URL_PATH = "/api/casaui/radio/stream"
 LIBRARY_RADIO_URI = re.compile(r"library://radio/\d{1,9}")
 RADIO_BROWSER_STATION_URL = "https://all.api.radio-browser.info/json/stations/byuuid/{uuid}"
+RADIO_BROWSER_BY_NAME_URL = "https://all.api.radio-browser.info/json/stations/byname/{name}"
+# Other Radio Browser entries of the same station tried after the first.
+MAX_ALTERNATE_STREAMS = 4
 SOMAFM_STREAM_URL = "https://ice1.somafm.com/{channel}-128-mp3"
 USER_AGENT = f"CasaUI/{VERSION} (Home Assistant)"
 # Resolved stream addresses are kept for a while: a reconnect after a dropped
@@ -70,8 +73,8 @@ class RadioUnavailableError(Exception):
 
 
 @dataclass
-class _CachedStream:
-    url: str
+class _CachedStreams:
+    urls: list[str]
     expires: float
 
 
@@ -129,20 +132,36 @@ async def async_list_stations(hass: HomeAssistant) -> list[dict[str, Any]]:
 
 
 class RadioStreamResolver:
-    """Turns a Music Assistant library radio into the station's stream URL."""
+    """Turns a Music Assistant library radio into stream URLs to try in order.
+
+    First the address Music Assistant itself would play. Radio Browser often
+    lists a station several times, and the entry Music Assistant picked can be
+    dead (Europa FM answered 404) or HLS (Radio ZU), which an <audio> element
+    in most browsers cannot play; so other entries with the same name follow.
+    """
 
     def __init__(self, hass: HomeAssistant) -> None:
         self._hass = hass
-        self._cache: dict[str, _CachedStream] = {}
+        self._cache: dict[str, _CachedStreams] = {}
+        # Country of each Radio Browser station looked up, to keep alternates
+        # to the same station and not a namesake abroad.
+        self._countries: dict[str, str] = {}
 
     def forget(self, uri: str) -> None:
-        """Drop a cached address that stopped working."""
+        """Drop the cached addresses, so the next attempt looks them up again."""
         self._cache.pop(uri, None)
 
-    async def async_resolve(self, uri: str) -> str:
+    def prefer(self, uri: str, url: str) -> None:
+        """Put the address that just worked first for the next connection."""
+        cached = self._cache.get(uri)
+        if cached and url in cached.urls:
+            cached.urls.remove(url)
+            cached.urls.insert(0, url)
+
+    async def async_candidates(self, uri: str) -> list[str]:
         cached = self._cache.get(uri)
         if cached and cached.expires > time.monotonic():
-            return cached.url
+            return list(cached.urls)
 
         mass = _music_assistant_client(self._hass)
         try:
@@ -154,16 +173,75 @@ class RadioStreamResolver:
             getattr(item, "provider_mappings", None) or [],
             key=lambda mapping: not getattr(mapping, "available", True),
         )
+        urls: list[str] = []
+        country: str | None = None
         for mapping in mappings:
             url = await self._url_for_mapping(mapping.provider_domain, mapping.item_id)
-            if url:
-                self._cache[uri] = _CachedStream(url, time.monotonic() + RESOLVE_CACHE_SECONDS)
-                return url
-        providers = ", ".join(sorted({mapping.provider_domain for mapping in mappings})) or "none"
-        raise RadioUnavailableError(
-            f"This station cannot play in the browser (its source: {providers}); "
-            "choose a Music Assistant player instead."
-        )
+            if url and url not in urls:
+                urls.append(url)
+            country = country or self._countries.get(mapping.item_id)
+        name = getattr(item, "name", None)
+        if isinstance(name, str) and name.strip():
+            for url in await self._radio_browser_alternates(name.strip(), country):
+                if url not in urls:
+                    urls.append(url)
+        if not urls:
+            providers = ", ".join(sorted({mapping.provider_domain for mapping in mappings})) or "none"
+            raise RadioUnavailableError(
+                f"This station cannot play in the browser (its source: {providers}); "
+                "choose a Music Assistant player instead."
+            )
+        self._cache[uri] = _CachedStreams(urls, time.monotonic() + RESOLVE_CACHE_SECONDS)
+        return list(urls)
+
+    async def _radio_browser_alternates(self, name: str, country: str | None) -> list[str]:
+        """Working, non-HLS Radio Browser entries of the same station.
+
+        First under its exact name, then, within its own country, under the
+        name without its last word: "Europa FM Romania" has one entry, which is
+        dead, while "Europa FM" has working ones.
+        """
+        searches: list[tuple[str, str | None]] = [(name, None)]
+        words = name.split()
+        if country and len(words) > 2:
+            searches.append((" ".join(words[:-1]), country))
+        urls: list[str] = []
+        for query, required_country in searches:
+            for station in await self._radio_browser_search(query):
+                if str(station.get("name", "")).strip().casefold() != query.casefold():
+                    continue
+                if required_country and station.get("countrycode") != required_country:
+                    continue
+                url = station.get("url_resolved") or station.get("url")
+                if (
+                    station.get("hls") in (0, "0", False)
+                    and station.get("lastcheckok") in (1, "1", True)
+                    and isinstance(url, str)
+                    and url.startswith(("http://", "https://"))
+                    and ".m3u8" not in url
+                    and url not in urls
+                ):
+                    urls.append(url)
+                if len(urls) >= MAX_ALTERNATE_STREAMS:
+                    return urls
+        return urls
+
+    async def _radio_browser_search(self, name: str) -> list[dict[str, Any]]:
+        session = async_get_clientsession(self._hass)
+        try:
+            async with session.get(
+                RADIO_BROWSER_BY_NAME_URL.format(name=quote(name, safe="")),
+                params={"hidebroken": "true", "order": "clickcount", "reverse": "true", "limit": "30"},
+                headers={"User-Agent": USER_AGENT},
+                timeout=aiohttp.ClientTimeout(total=15),
+            ) as response:
+                if response.status != 200:
+                    return []
+                stations = await response.json(content_type=None)
+        except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+            _LOGGER.warning("Radio Browser search for %s failed: %s", name, error)
+            return []
+        return [station for station in stations if isinstance(station, dict)] if isinstance(stations, list) else []
 
     async def _url_for_mapping(self, provider: str, item_id: str) -> str | None:
         if provider == "radiobrowser":
@@ -193,6 +271,8 @@ class RadioStreamResolver:
         if not stations:
             return None
         station = stations[0]
+        if isinstance(station.get("countrycode"), str) and station["countrycode"]:
+            self._countries[uuid] = station["countrycode"]
         url = station.get("url_resolved") or station.get("url")
         return url if isinstance(url, str) and url.startswith(("http://", "https://")) else None
 
@@ -212,7 +292,9 @@ def _stream_response(content_type: str) -> web.StreamResponse:
     return response
 
 
-async def _relay_with_aiohttp(hass: HomeAssistant, request: web.Request, url: str) -> web.StreamResponse:
+async def _relay_with_aiohttp(
+    hass: HomeAssistant, request: web.Request, url: str, *, on_start: Any, uri: str
+) -> web.StreamResponse:
     session = async_get_clientsession(hass)
     async with session.get(
         url,
@@ -226,6 +308,7 @@ async def _relay_with_aiohttp(hass: HomeAssistant, request: web.Request, url: st
             raise RadioUnavailableError("This station streams HLS, which the relay does not carry.")
         response = _stream_response(_browser_content_type(announced))
         await response.prepare(request)
+        on_start(uri, url)
         try:
             async for chunk in upstream.content.iter_chunked(CHUNK_BYTES):
                 await response.write(chunk)
@@ -236,7 +319,7 @@ async def _relay_with_aiohttp(hass: HomeAssistant, request: web.Request, url: st
         return response
 
 
-async def _relay_raw(request: web.Request, url: str) -> web.StreamResponse:
+async def _relay_raw(request: web.Request, url: str, *, on_start: Any, uri: str) -> web.StreamResponse:
     """For Shoutcast servers whose "ICY 200 OK" status line aiohttp rejects."""
     parts = urlsplit(url)
     secure = parts.scheme == "https"
@@ -268,6 +351,7 @@ async def _relay_raw(request: web.Request, url: str) -> web.StreamResponse:
                 content_type = _browser_content_type(value.strip())
         response = _stream_response(content_type)
         await response.prepare(request)
+        on_start(uri, url)
         try:
             while True:
                 chunk = await asyncio.wait_for(reader.read(CHUNK_BYTES), timeout=30)
@@ -302,23 +386,32 @@ class RadioStreamView(HomeAssistantView):
         hass: HomeAssistant = request.app[KEY_HASS]
         self._active += 1
         try:
-            url = await self._resolver.async_resolve(uri)
             try:
-                return await _relay_with_aiohttp(hass, request, url)
-            except (aiohttp.ClientResponseError, aiohttp.ServerDisconnectedError) as error:
-                # llhttp refuses the "ICY 200 OK" status line of old Shoutcast
-                # servers (a parse error, reported as a response error or a
-                # dropped connection); speak HTTP/1.0 to them directly instead.
-                _LOGGER.debug("Radio %s: falling back to a raw request (%s)", uri, error)
-                return await _relay_raw(request, url)
-        except RadioUnavailableError as error:
+                candidates = await self._resolver.async_candidates(uri)
+            except RadioUnavailableError as error:
+                return web.json_response({"message": str(error)}, status=502)
+            reasons: list[str] = []
+            # The relays raise before they start answering the browser, so a
+            # failed address simply moves on to the next one.
+            for url in candidates:
+                try:
+                    try:
+                        response = await _relay_with_aiohttp(hass, request, url, on_start=self._resolver.prefer, uri=uri)
+                    except (aiohttp.ClientResponseError, aiohttp.ServerDisconnectedError) as error:
+                        # llhttp refuses the "ICY 200 OK" status line of old
+                        # Shoutcast servers (a parse error, reported as a
+                        # response error or a dropped connection); speak
+                        # HTTP/1.0 to them directly instead.
+                        _LOGGER.debug("Radio %s: raw request to %s (%s)", uri, url, error)
+                        response = await _relay_raw(request, url, on_start=self._resolver.prefer, uri=uri)
+                    return response
+                except RadioUnavailableError as error:
+                    reasons.append(str(error))
+                except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as error:
+                    reasons.append(f"{type(error).__name__}")
+            # Every address failed: look them up afresh next time.
             self._resolver.forget(uri)
-            return web.json_response({"message": str(error)}, status=502)
-        except (aiohttp.ClientError, asyncio.TimeoutError, OSError) as error:
-            # Includes the browser going away mid-stream (ConnectionResetError).
-            self._resolver.forget(uri)
-            _LOGGER.debug("Radio stream %s ended: %s", uri, error)
-            return web.Response(status=502)
+            return web.json_response({"message": "; ".join(reasons) or "No stream."}, status=502)
         finally:
             self._active -= 1
 
