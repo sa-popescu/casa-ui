@@ -1,7 +1,7 @@
 {
   "name": "casaui",
   "private": true,
-  "version": "0.1.0-beta.24",
+  "version": "0.1.0-beta.25",
   "description": "Casa UI - responsive dashboard and visual builder for Home Assistant",
   "type": "module",
   "engines": {

@@ -218,7 +218,16 @@ class RadioLogoCache:
                 content_type = response.headers.get("Content-Type", "").lower()
                 if content_type and not content_type.startswith(("image/", "application/octet-stream")):
                     return None
-                raw = await response.content.read(MAX_LOGO_BYTES + 1)
+                # read(n) returns whatever has arrived, not n bytes: a larger
+                # logo came back cut after its first chunk and Pillow refused it.
+                chunks: list[bytes] = []
+                size = 0
+                async for chunk in response.content.iter_chunked(64 * 1024):
+                    size += len(chunk)
+                    if size > MAX_LOGO_BYTES:
+                        return None
+                    chunks.append(chunk)
         except (aiohttp.ClientError, asyncio.TimeoutError):
             return None
-        return raw if 0 < len(raw) <= MAX_LOGO_BYTES else None
+        raw = b"".join(chunks)
+        return raw if raw else None

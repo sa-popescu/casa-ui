@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.1.0-beta.25 - 2026-09-29
+
+### Fixed
+
+- Most radio logos were missing: a logo larger than one network chunk was
+  read cut short and could not be decoded. Downloads are now read whole
+  (55 of the 60 stations have a logo; the rest show a monogram).
+
 ## 0.1.0-beta.24 - 2026-09-29
 
 ### Fixed
