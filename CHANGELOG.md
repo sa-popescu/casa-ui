@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.1.0-beta.19 - 2026-09-29
+
+### Fixed
+
+- The weather forecast is asked only in the kinds the entity serves; the
+  others failed in Home Assistant and filled its log every ten minutes.
+
 ## 0.1.0-beta.18 - 2026-09-29
 
 ### Added

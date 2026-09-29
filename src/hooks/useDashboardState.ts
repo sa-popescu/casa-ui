@@ -795,8 +795,28 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
     };
   }, [lampTimerEnd]);
 
+  // Forecast kinds the entity serves (WeatherEntityFeature bits). Asking for
+  // one it does not serve fails in Home Assistant and fills its log with
+  // errors every ten minutes.
+  const resolvedWeatherFeatures = resolvedWeatherEntityId
+    ? Number(haStates[resolvedWeatherEntityId]?.rawAttributes?.supported_features ?? 0) || 0
+    : 0;
+  const supportedForecastTypes = useMemo(
+    () =>
+      (
+        [
+          ['daily', 1],
+          ['hourly', 2],
+          ['twice_daily', 4],
+        ] as const
+      )
+        .filter(([, bit]) => (resolvedWeatherFeatures & bit) !== 0)
+        .map(([forecastType]) => forecastType),
+    [resolvedWeatherFeatures],
+  );
+
   useEffect(() => {
-    if (!haConnected || !resolvedWeatherEntityId || !callHaApi) {
+    if (!haConnected || !resolvedWeatherEntityId || !callHaApi || supportedForecastTypes.length === 0) {
       setLiveWeatherForecast(EMPTY_LIVE_WEATHER_FORECAST);
       return;
     }
@@ -874,7 +894,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
       };
 
       await Promise.all(
-        (['daily', 'hourly', 'twice_daily'] as const).map(async (forecastType) => {
+        supportedForecastTypes.map(async (forecastType) => {
           const parsedEntries = await fetchForecastEntriesForType(forecastType);
           if (cancelled) {
             return;
@@ -898,7 +918,7 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
         window.clearInterval(refreshTimer);
       }
     };
-  }, [callHaApi, haConnected, resolvedWeatherEntityId]);
+  }, [callHaApi, haConnected, resolvedWeatherEntityId, supportedForecastTypes]);
 
   const toggleFavoritePower = (deviceId: string) => {
     setFavorites((current) =>
