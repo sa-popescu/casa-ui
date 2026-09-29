@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.1.0-beta.21 - 2026-09-29
+
+### Added
+
+- Radio on the Media page: the stations of the Music Assistant library,
+  played on this device or on a Music Assistant player. On this device the
+  stream goes through a relay in the Casa UI integration (plain http and
+  Shoutcast stations play inside the https dashboard), reconnects by itself
+  when it drops, keeps playing across pages and shows on the lock screen.
+  A mini player shows what plays, where, and stops it.
+- Every Media player opens its detail sheet, and the detail sheet can move
+  a device to another room (administrators).
+- System status shows the real CPU temperature, ping latency, public IP,
+  internet status, load average, swap, host traffic, speed test, power
+  supply, Zigbee coordinator and Home Assistant versions.
+
+### Changed
+
+- The panel bridge is at protocol 5 (`radio_stream`): it may sign the radio
+  relay of one library station and list the stations.
+- Idle Media players no longer say "no title reported" or "no controls";
+  a player that is off gets a power button.
+
+### Fixed
+
+- System status took add-on sensors for the host (RAM 6%), the router's
+  public IP for the local one, the speed test's failure value as latency
+  (1 800 000 ms) and the backup manager's state as the last backup.
+- The critical zone buttons were unreadable in the light theme.
+
 ## 0.1.0-beta.20 - 2026-09-29
 
 ### Added

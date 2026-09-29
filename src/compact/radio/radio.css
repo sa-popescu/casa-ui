@@ -1,0 +1,243 @@
+/* Radio: the station shelf on the Media page and the mini player that stays
+   on screen while a station plays. Media tone (violet) marks what plays. */
+
+.cx-radio {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3, 0.75rem);
+}
+
+.cx-radio__targets {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 2px;
+  scrollbar-width: none;
+}
+
+.cx-radio__targets::-webkit-scrollbar {
+  display: none;
+}
+
+.cx-radio-chip {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cx-radio-chip:not([aria-pressed="true"]):hover {
+  border-color: var(--ui-border-strong);
+  color: var(--ui-text-primary);
+}
+
+.cx-radio-chip[aria-pressed="true"] {
+  border-color: var(--ui-text-primary);
+  background: var(--ui-text-primary);
+  color: var(--ui-bg-canvas);
+  font-weight: 600;
+}
+
+.cx-radio-chip:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cx-radio__shelf-title {
+  margin: 0.25rem 0 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-radio__grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(10.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.cx-station {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  height: 3.5rem;
+  padding: 0 0.75rem 0 0.5rem;
+  border: 1px solid var(--ui-tone-off-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-off-bg);
+  color: var(--ui-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-station:hover {
+  border-color: var(--ui-border-strong);
+}
+
+.cx-station[aria-pressed="true"] {
+  border-color: var(--ui-tone-media-border);
+  background: var(--ui-tone-media-bg);
+}
+
+.cx-station__logo {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: 0.625rem;
+  background: var(--ui-tone-off-icon-bg);
+  color: var(--ui-tone-off-icon);
+}
+
+.cx-station__logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cx-station[aria-pressed="true"] .cx-station__logo {
+  background: var(--ui-tone-media-icon-bg);
+  color: var(--ui-tone-media-icon);
+}
+
+.cx-station__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1.25;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+}
+
+.cx-station[aria-pressed="true"] .cx-station__name {
+  color: var(--ui-tone-media-text);
+  font-weight: 600;
+}
+
+.cx-radio__more {
+  align-self: flex-start;
+}
+
+.cx-radio__note {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-radio__note--error {
+  color: var(--ui-danger);
+}
+
+/* ── Mini player ───────────────────────────────────────────────────────── */
+
+.cx-radio-mini {
+  position: fixed;
+  z-index: 120;
+  right: 1rem;
+  bottom: calc(var(--app-safe-bottom, 0px) + 1rem);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: min(22rem, calc(100vw - 2rem));
+  min-height: 3.5rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.625rem;
+  border: 1px solid var(--ui-tone-media-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  box-shadow: 0 8px 24px var(--ui-shadow);
+  color: var(--ui-text-primary);
+}
+
+/* Phones: above the tab bar, full width. */
+.cx-app[data-tabbar] .cx-radio-mini {
+  right: 0.75rem;
+  left: 0.75rem;
+  width: auto;
+  bottom: calc(var(--cx-tabbar-height) + var(--app-safe-bottom, 0px) + 0.5rem);
+}
+
+.cx-radio-mini__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cx-radio-mini__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cx-radio-mini__status {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.75rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-radio-mini__status[data-status="error"] {
+  color: var(--ui-danger);
+}
+
+.cx-radio-mini__button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 999px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.cx-radio-mini__button:hover {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-radio-mini__volume {
+  width: 5.5rem;
+  accent-color: var(--ui-accent);
+}
+
+.cx-radio-chip:focus-visible,
+.cx-station:focus-visible,
+.cx-radio-mini__button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 420px) {
+  .cx-radio-mini__volume {
+    display: none;
+  }
+}

@@ -16,9 +16,16 @@ import DashboardEditDraftRecoveryModal from './DashboardEditDraftRecoveryModal';
 import type { HomeAttentionItem } from '../homeAttention/homeAttentionEngine';
 import { useVisibleHomeAttention } from '../homeAttention/useVisibleHomeAttention';
 import { CompactSidebar, CompactTabBar, type CompactNavItem } from '../../compact/shell/CompactNavigation';
+import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
+import { RadioPlayerProvider } from '../../compact/radio/RadioPlayerContext';
 import { CompactHome } from '../../compact/home/CompactHome';
 import { describeTile } from '../../compact/home/tileModel';
-import { CompactDeviceSheet, hasCompactDetail, type CompactDeviceCommands } from '../../compact/detail/CompactDeviceSheet';
+import {
+  CompactDeviceSheet,
+  compactKindForEntity,
+  hasCompactDetail,
+  type CompactDeviceCommands,
+} from '../../compact/detail/CompactDeviceSheet';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { ActivityInbox } from '../../compact/activity/ActivityInbox';
 import { BABY_MONITOR_ROUTE, buildStandaloneLocation } from '../../navigation/standaloneRoutes';
@@ -2346,6 +2353,9 @@ export function MainBoard() {
   const [canvasGridBreakpoint, setCanvasGridBreakpoint] = useState<DashboardGridBreakpoint>(resolveGridBreakpointNow);
   const [viewportPreviewMode, setViewportPreviewMode] = useState<DashboardViewportPreviewMode>('auto');
   const [selectedWidgetId, setSelectedWidgetId] = useState<string | null>(null);
+  // A card made up for a device that has none on Home (a player with no room),
+  // so its detail can open from the Media page.
+  const [transientDetailWidget, setTransientDetailWidget] = useState<Widget | null>(null);
   const [selectedWidgetDisplayMetrics, setSelectedWidgetDisplayMetrics] = useState<WidgetDisplayMetrics | null>(null);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
   const [selectedSidebarPathId, setSelectedSidebarPathId] = useState<string | null>(null);
@@ -2606,8 +2616,10 @@ export function MainBoard() {
   }, [sections, widgets]);
 
   const selectedWidget = useMemo(
-    () => widgets.find((widget) => widget.id === selectedWidgetId) ?? null,
-    [widgets, selectedWidgetId],
+    () =>
+      widgets.find((widget) => widget.id === selectedWidgetId) ??
+      (transientDetailWidget && transientDetailWidget.id === selectedWidgetId ? transientDetailWidget : null),
+    [widgets, selectedWidgetId, transientDetailWidget],
   );
   const selectedWidgetActiveLayout = useMemo(() => {
     if (!selectedWidget) {
@@ -9057,6 +9069,7 @@ export function MainBoard() {
   const clearContextSelection = () => {
     setActiveDevice(null);
     setSelectedWidgetId(null);
+    setTransientDetailWidget(null);
     setSelectedSectionId(null);
     setSelectedSidebarPathId(null);
   };
@@ -9304,6 +9317,70 @@ export function MainBoard() {
     setSelectedSectionId(null);
     setSelectedSidebarPathId(null);
     openLiveControls(widget, { toggleLight: false });
+  };
+
+  // Opens a device's detail from outside Home: its Home card when it has one,
+  // otherwise a card made up for the moment.
+  const openEntityDetail = (entityId: string) => {
+    const existing = widgets.find((widget) => widget.entityId === entityId && hasCompactDetail(widget));
+    if (existing) {
+      setTransientDetailWidget(null);
+      openWidgetDetail(existing);
+      return;
+    }
+    const kind = compactKindForEntity(entityId);
+    if (!kind) return;
+    const entity = haStatesForUi[entityId];
+    const friendlyName = entity?.rawAttributes?.friendly_name;
+    const id = `transient:${entityId}`;
+    const transient: Widget = {
+      id,
+      kind,
+      title: typeof friendlyName === 'string' && friendlyName.trim() ? friendlyName.trim() : entityId,
+      entityId,
+      status: entity?.state ?? '',
+      isOn: entity?.state === 'on',
+      layout: { i: id, x: 0, y: 0, w: 1, h: 1 },
+    };
+    setTransientDetailWidget(transient);
+    openWidgetDetail(transient);
+  };
+
+  // The room a device is in, as Home Assistant resolves it: the entity's own
+  // area, otherwise its device's.
+  const resolveEntityAreaId = (entityId: string) => {
+    const entry = haEntityRegistry.find((candidate) => candidate.entityId === entityId);
+    if (entry?.areaId) return entry.areaId;
+    const device = entry?.deviceId ? haDeviceRegistry.find((candidate) => candidate.id === entry.deviceId) : undefined;
+    return device?.areaId ?? null;
+  };
+
+  // Moves a device to a room the way the Rooms page does: the whole device
+  // when there is one, and the entity itself when it had its own room or has
+  // no device. The registries are updated in place once Home Assistant agrees.
+  const assignEntityArea = async (entityId: string, areaId: string | null) => {
+    const entry = haEntityRegistry.find((candidate) => candidate.entityId === entityId);
+    if (!entry) return false;
+    try {
+      if (entry.deviceId) {
+        const deviceResult = await callHaApi({ type: 'config/device_registry/update', device_id: entry.deviceId, area_id: areaId });
+        if (deviceResult === null) return false;
+        setHaDeviceRegistry((current) =>
+          current.map((device) => (device.id === entry.deviceId ? { ...device, areaId: areaId ?? undefined } : device)),
+        );
+      }
+      if (!entry.deviceId || entry.areaId) {
+        const entityResult = await callHaApi({ type: 'config/entity_registry/update', entity_id: entityId, area_id: areaId });
+        if (entityResult === null) return false;
+        setHaEntityRegistry((current) =>
+          current.map((candidate) => (candidate.entityId === entityId ? { ...candidate, areaId: areaId ?? undefined } : candidate)),
+        );
+      }
+      return true;
+    } catch (error) {
+      console.warn('[CasaUI:detail] room change failed', error);
+      return false;
+    }
   };
 
   // Compact Home: the tile's icon well switches the device, whatever its kind.
@@ -10550,6 +10627,16 @@ export function MainBoard() {
   return (
     <DashboardSecurityProvider value={dashboardSecurity}>
     <SensitiveActionGateProvider user={deviceAuthUser}>
+    <RadioPlayerProvider
+      connected={isHaConnected}
+      callApi={callHaApi}
+      callService={callHaService}
+      states={haStatesForUi}
+      entityRegistry={haEntityRegistry}
+      deviceRegistry={haDeviceRegistry}
+      areas={haAreas}
+      supportsRadioStream={panelHaBridgeConnection.supportsRadioStream}
+    >
     <div
       className={`cx-app ${appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'}`}
       data-tabbar={shouldShowCompactTabBar ? '' : undefined}
@@ -10714,6 +10801,7 @@ export function MainBoard() {
               haEntityRegistry={haEntityRegistry}
               haDeviceRegistry={haDeviceRegistry}
               runHaCoordinatedCommand={runHaCoordinatedCommand}
+              onOpenPlayer={openEntityDetail}
             />
           </div>
         ) : isRoomsView ? (
@@ -10894,6 +10982,17 @@ export function MainBoard() {
                 commands={compactDeviceCommands}
                 onClose={clearContextSelection}
                 onShowAllControls={() => setShowAllDetailControls(true)}
+                room={
+                  canManageRooms && haEntityRegistry.some((entry) => entry.entityId === selectedWidget.entityId)
+                    ? {
+                        areaId: resolveEntityAreaId(selectedWidget.entityId),
+                        options: [...haAreas]
+                          .sort((first, second) => first.name.localeCompare(second.name, locale))
+                          .map((area) => ({ id: area.area_id, name: area.name })),
+                        onChange: (areaId) => assignEntityArea(selectedWidget.entityId, areaId),
+                      }
+                    : undefined
+                }
               />
             ) : null}
 
@@ -11374,7 +11473,9 @@ export function MainBoard() {
         onResume={resumePendingDashboardEditDraft}
         onDiscard={discardPendingDashboardEditDraft}
       />
+      <RadioMiniPlayer />
     </div>
+    </RadioPlayerProvider>
     </SensitiveActionGateProvider>
     </DashboardSecurityProvider>
   );

@@ -92,6 +92,16 @@
       case 'history/history_during_period': return {};
       case 'logbook/get_events': return [];
       case 'weather/get_forecasts': return snapshot['weather/get_forecasts:daily']?.response ?? {};
+      // The Casa UI integration's radio list, from the snapshot when it has one.
+      case 'casaui/radio/stations': return snapshot['casaui/radio/stations'] ?? {
+        stations: [
+          { uri: 'library://radio/51', name: 'Radio ZU', image: null, favorite: false },
+          { uri: 'library://radio/58', name: 'Europa FM Romania', image: null, favorite: false },
+          { uri: 'library://radio/53', name: 'Radio Guerilla', image: null, favorite: true },
+          { uri: 'library://radio/47', name: 'Radio România Actualități', image: null, favorite: false },
+          { uri: 'library://radio/15', name: 'SomaFM: Groove Salad', image: null, favorite: false },
+        ],
+      };
       case 'call_service': {
         if (message.domain === 'weather' && message.service === 'get_forecasts') {
           return snapshot['weather/get_forecasts:daily'];

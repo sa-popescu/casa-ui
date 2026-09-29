@@ -37,9 +37,10 @@ const bridge = loadBridgeInternals();
 
 describe('panel bridge camera signing', () => {
   it('advertises the new channels with a higher protocol version', () => {
-    expect(bridge.PANEL_BRIDGE_PROTOCOL_VERSION).toBe(4);
+    expect(bridge.PANEL_BRIDGE_PROTOCOL_VERSION).toBe(5);
     expect(bridge.PANEL_BRIDGE_CAPABILITIES).toContain('webrtc_signing');
     expect(bridge.PANEL_BRIDGE_CAPABILITIES).toContain('panel_route');
+    expect(bridge.PANEL_BRIDGE_CAPABILITIES).toContain('radio_stream');
   });
 
   it('signs the WebRTC signaling socket', () => {
@@ -59,6 +60,20 @@ describe('panel bridge camera signing', () => {
       '',
       null,
       42,
+    ]) {
+      expect(bridge.isValidWsMessage({ type: 'auth/sign_path', path })).toBe(false);
+    }
+  });
+
+  it('signs the radio relay of one library station, and only that', () => {
+    expect(bridge.isValidWsMessage({ type: 'auth/sign_path', path: '/api/casaui/radio/stream?uri=library%3A%2F%2Fradio%2F51' })).toBe(true);
+    expect(bridge.isValidWsMessage({ type: 'casaui/radio/stations' })).toBe(true);
+    for (const path of [
+      '/api/casaui/radio/stream',
+      '/api/casaui/radio/stream?uri=library%3A%2F%2Fradio%2F51&next=1',
+      '/api/casaui/radio/stream?uri=http%3A%2F%2Fexample.com',
+      '/api/casaui/radio/stream?uri=library%3A%2F%2Ftrack%2F51',
+      '/api/casaui/radio/stream/../../auth/token?uri=library%3A%2F%2Fradio%2F51',
     ]) {
       expect(bridge.isValidWsMessage({ type: 'auth/sign_path', path })).toBe(false);
     }

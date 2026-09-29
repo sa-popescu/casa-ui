@@ -7,7 +7,7 @@ The `name` value in `configuration.yaml` must be exactly `ha-dashboard-builder-p
 ## Updated panel JS
 
 ```js
-const PANEL_BRIDGE_PROTOCOL_VERSION = 4;
+const PANEL_BRIDGE_PROTOCOL_VERSION = 5;
 const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "shared_configuration",
   "app_configurations",
@@ -16,6 +16,7 @@ const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "automation_config",
   "webrtc_signing",
   "panel_route",
+  "radio_stream",
 ]);
 const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "auth/sign_path", "config/auth/list", "get_services",
@@ -32,6 +33,7 @@ const ALLOWED_WS_TYPES = new Set([
   "config/floor_registry/list", "config/floor_registry/create",
   "config/floor_registry/update", "config/floor_registry/reorder",
   "config/floor_registry/delete",
+  "casaui/radio/stations",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -52,6 +54,8 @@ const CORE_FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
 // The only path the dashboard may have signed: the signaling socket of the
 // WebRTC Camera integration, which the live camera player connects to.
 const WEBRTC_SIGNALING_PATH = "/api/webrtc/ws";
+// The Casa UI radio relay, for one Music Assistant library station only.
+const RADIO_STREAM_PATH = /^\/api\/casaui\/radio\/stream\?uri=library%3A%2F%2Fradio%2F\d{1,9}$/;
 // A deep link below the panel, e.g. /casaui/bebe. One lower-case segment.
 const PANEL_ROUTE_PATH = /^\/[a-z0-9-]{1,32}$/;
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -141,9 +145,10 @@ const isValidWsMessage = (message) => {
     return message.key === FRONTEND_CORE_USER_DATA_KEY && isValidCoreUserData(message.value);
   }
   if (message.type === "auth/sign_path") {
-    // Exactly { type, path } with the signaling path: no other path can be
-    // signed and no custom expiry can be requested.
-    return message.path === WEBRTC_SIGNALING_PATH &&
+    // Exactly { type, path } with the signaling path or one radio station's
+    // relay: no other path can be signed and no custom expiry can be requested.
+    return typeof message.path === "string" &&
+      (message.path === WEBRTC_SIGNALING_PATH || RADIO_STREAM_PATH.test(message.path)) &&
       Object.keys(message).every((key) => key === "type" || key === "path");
   }
   return message.type !== "call_service" ||
@@ -485,6 +490,15 @@ The live camera view plays the baby monitor through the same player as the Lovel
 `auth/sign_path` is therefore on the websocket allow-list with one rule: the message must be exactly `{ type: "auth/sign_path", path: "/api/webrtc/ws" }`. Any other path, and any extra key such as a custom `expires`, is refused, so the dashboard cannot obtain a signed link to anything else in Home Assistant. The signature Home Assistant returns is short-lived and bound to the current user, as it is for every Lovelace camera card.
 
 The parent advertises `webrtc_signing` and raises `bridgeProtocolVersion` to 4. With an older panel file the camera view says the bridge needs updating instead of waiting on a socket that will never be signed.
+
+## Radio
+
+The Radio section of the Media page plays the stations of the Music Assistant library. On a Music Assistant player it calls `music_assistant.play_media` through `call_service`, which needs nothing new. On the device showing the dashboard it plays the station in an `<audio>` element through the Casa UI integration, which adds two things:
+
+- `casaui/radio/stations`, a websocket command that lists the library radios (name, `library://radio/<id>`, logo);
+- `/api/casaui/radio/stream?uri=library%3A%2F%2Fradio%2F<id>`, which relays that one station's stream. It resolves the address itself from Music Assistant (Radio Browser, SomaFM or a manual URL) and never fetches a URL given by the browser. Most Romanian stations stream over plain http, which a browser will not play inside the https dashboard; the relay also accepts the "ICY 200 OK" answer of old Shoutcast servers.
+
+An `<audio>` element cannot send the Home Assistant token, so the relay is opened with a signed path, as the camera socket is. `auth/sign_path` therefore also accepts exactly that path shape (`^/api/casaui/radio/stream\?uri=library%3A%2F%2Fradio%2F\d{1,9}$`) and nothing else. The parent advertises `radio_stream` and raises `bridgeProtocolVersion` to 5; with an older panel file the dashboard offers only the Music Assistant players.
 
 ## Deep links
 

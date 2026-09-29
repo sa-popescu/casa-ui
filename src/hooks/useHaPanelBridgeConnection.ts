@@ -102,12 +102,16 @@ const PANEL_BRIDGE_CAPABILITIES = new Set([
   'automation_config',
   'webrtc_signing',
   'panel_route',
+  'radio_stream',
 ]);
 
 // The single path the dashboard may ask Home Assistant to sign: the signaling
 // socket of the WebRTC Camera integration. Mirrors WEBRTC_SIGNALING_PATH in
 // docs/home-assistant-panel-bridge.md.
 export const HA_PANEL_WEBRTC_SIGNALING_PATH = '/api/webrtc/ws';
+// The Casa UI radio relay of one Music Assistant library station, the other
+// path that may be signed. Mirrors RADIO_STREAM_PATH in the bridge doc.
+export const HA_PANEL_RADIO_STREAM_PATH = /^\/api\/casaui\/radio\/stream\?uri=library%3A%2F%2Fradio%2F\d{1,9}$/;
 
 export function parsePanelBridgeCapabilities(value: unknown) {
   if (!Array.isArray(value)) return [];
@@ -134,7 +138,8 @@ export function parsePanelLocale(value: unknown): string | null {
 export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'auth/current_user',
   'auth/list',
-  // Only for HA_PANEL_WEBRTC_SIGNALING_PATH, see validatePanelApiMessage.
+  // Only for HA_PANEL_WEBRTC_SIGNALING_PATH and HA_PANEL_RADIO_STREAM_PATH,
+  // see validatePanelApiMessage.
   'auth/sign_path',
   'config/auth/list',
   'get_services',
@@ -165,6 +170,8 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // which is the object Home Assistant keeps `default_panel` in.
   'frontend/get_user_data',
   'frontend/set_user_data',
+  // The Casa UI integration's radio station list.
+  'casaui/radio/stations',
 ]);
 
 // The REST channel mirrors the allow-list in docs/home-assistant-panel-bridge.md.
@@ -287,7 +294,8 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === 'auth/sign_path') {
     // Exactly { type, path }: no other path, and no custom expiry.
     return (
-      message.path === HA_PANEL_WEBRTC_SIGNALING_PATH &&
+      typeof message.path === 'string' &&
+      (message.path === HA_PANEL_WEBRTC_SIGNALING_PATH || HA_PANEL_RADIO_STREAM_PATH.test(message.path)) &&
       Object.keys(message).every((key) => key === 'type' || key === 'path')
     );
   }
@@ -810,6 +818,7 @@ export function useHaPanelBridgeConnection() {
     supportsAppConfigurations: bridgeCapabilities.includes('app_configurations'),
     supportsAutomationConfig: bridgeCapabilities.includes('automation_config'),
     supportsWebrtcSigning: bridgeCapabilities.includes('webrtc_signing'),
+    supportsRadioStream: bridgeCapabilities.includes('radio_stream'),
     hassUrl: hassUrlRef.current,
     status,
     error,

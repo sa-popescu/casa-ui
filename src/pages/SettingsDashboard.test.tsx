@@ -292,6 +292,74 @@ describe('SettingsDashboard', () => {
     ).toBeTruthy();
   });
 
+  it('shows the host readings from System Monitor and the network sensors, not add-on or sentinel values', async () => {
+    const sensor = (state: string, unit?: string, attributes: Record<string, unknown> = {}) => ({
+      state,
+      unit,
+      rawAttributes: { ...(unit ? { unit_of_measurement: unit } : {}), ...attributes },
+    });
+    const onCallHaApi = vi.fn(async () => ({
+      'sensor.8_8_8_8_round_trip_time_average': [
+        { s: '6.1', lu: 1 },
+        { s: '7.4', lu: 2 },
+      ],
+    }));
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard
+          {...baseProps}
+          navigationRoute="/settings/system"
+          onCallHaApi={onCallHaApi}
+          haStates={{
+            // Listed first on purpose: the old first-match picker showed 6% RAM.
+            'sensor.music_assistant_server_beta_memory_percent': sensor('5.79', '%'),
+            'sensor.music_assistant_server_beta_cpu_percent': sensor('0.04', '%'),
+            'sensor.system_monitor_processor_use': sensor('2', '%'),
+            'sensor.cpu_temp': sensor('43', '°C', { friendly_name: 'CPU Temp' }),
+            'sensor.system_monitor_memory_usage': sensor('32.5', '%'),
+            'sensor.system_monitor_memory_use': sensor('2585.7', 'MiB'),
+            'sensor.system_monitor_memory_free': sensor('5366.7', 'MiB'),
+            'sensor.system_monitor_load_1m': sensor('0.34'),
+            'sensor.speedtest_ping': sensor('1800000', 'ms', { friendly_name: 'SpeedTest Ping' }),
+            'sensor.speedtest_descarcare': sensor('47.74', 'Mbit/s', { friendly_name: 'SpeedTest Descărcare' }),
+            'sensor.8_8_8_8_round_trip_time_average': sensor('6.178', 'ms'),
+            'sensor.tp_link_router_external_ip': sensor('188.26.38.33'),
+            'sensor.local_ip': sensor('192.168.0.50', undefined, { friendly_name: 'Local IP' }),
+            'binary_sensor.rpi_power_status': sensor('off', undefined, { device_class: 'problem' }),
+            'binary_sensor.zigbee_coordonator_oprit': sensor('off', undefined, { device_class: 'problem' }),
+            'sensor.backup_backup_manager_state': sensor('idle', undefined, { device_class: 'enum' }),
+          }}
+        />
+      </DashboardSecurityProvider>,
+    );
+
+    expect(screen.getByText('33%')).toBeTruthy();
+    expect(screen.queryByText('6%')).toBeNull();
+    expect(screen.getByText('43°')).toBeTruthy();
+    expect(screen.getByText('2.5 GiB / 7.8 GiB')).toBeTruthy();
+    expect(screen.getByText('0.34')).toBeTruthy();
+    expect(screen.getByText('192.168.0.50')).toBeTruthy();
+    expect(screen.getByText('IP pubblico')).toBeTruthy();
+    expect(screen.getByText('188.26.38.33')).toBeTruthy();
+    expect(screen.getByText('6.2 ms')).toBeTruthy();
+    expect(screen.getByText('47.7 Mbit/s')).toBeTruthy();
+    expect(screen.queryByText(/1800000/)).toBeNull();
+    expect(screen.queryByText('idle')).toBeNull();
+    expect(screen.getByText('Tensione regolare')).toBeTruthy();
+    expect(screen.getByText('Coordinatore Zigbee')).toBeTruthy();
+    expect(onCallHaApi).toHaveBeenCalledWith(
+      expect.objectContaining({
+        type: 'history/history_during_period',
+        entity_ids: ['sensor.8_8_8_8_round_trip_time_average'],
+      }),
+      { reportError: false },
+    );
+    // The power buttons use the theme's danger token, readable on both themes.
+    const restartHost = await screen.findByRole('button', { name: /Riavvia hardware/ });
+    expect(restartHost.className).toContain('var(--ui-danger)');
+    expect(restartHost.innerHTML).not.toContain('text-rose-100');
+  });
+
   it('renders the routed support center with separate public and private channels', () => {
     const onNavigate = vi.fn();
     const createObjectURL = vi.fn(() => 'blob:support-diagnostics');

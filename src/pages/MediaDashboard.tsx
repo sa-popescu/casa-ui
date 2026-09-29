@@ -17,6 +17,7 @@ import {
   Music2,
   Pause,
   Play,
+  Power,
   Radio,
   Repeat,
   Repeat1,
@@ -24,6 +25,7 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  SlidersHorizontal,
   Speaker,
   Tv,
   Unlink,
@@ -36,6 +38,7 @@ import { twMerge } from 'tailwind-merge';
 import GlassDropdown, { type GlassDropdownOption } from '../components/ui/GlassDropdown';
 import GlassSlider from '../components/ui/GlassSlider';
 import { useMediaEntityCommands } from '../components/dashboard/mainboard/useMediaCommands';
+import { RadioSection } from '../compact/radio/RadioSection';
 import type { HaCoordinatedCommandArgs } from '../components/dashboard/mainboard/useMediaCommands';
 import { useI18n } from '../i18n/I18nProvider';
 import type { HaArea } from '../hooks/useHaLiveConnection';
@@ -56,6 +59,8 @@ type MediaDashboardProps = {
   haDeviceRegistry?: HaDeviceRegistryEntry[];
   /** The coordinated command transport owned by the dashboard shell. */
   runHaCoordinatedCommand?: (args: HaCoordinatedCommandArgs) => Promise<boolean>;
+  /** Opens a player's detail sheet, where its room can be changed too. */
+  onOpenPlayer?: (entityId: string) => void;
 };
 
 type MediaCommands = ReturnType<typeof useMediaEntityCommands>;
@@ -160,7 +165,25 @@ function TransportControls({
   const iconSize = size === 'hero' ? 20 : 17;
 
   if (!targets.playback && !targets.previous && !targets.next) {
-    return <MissingValue label={t('media.control.none')} />;
+    // A player that is off can often only be switched on; say nothing more
+    // about an idle one, whose missing controls are not news.
+    if (targets.power) {
+      return (
+        <div className="flex items-center gap-2">
+          <button
+            type="button"
+            className={CONTROL_BUTTON_CLASS}
+            disabled={disabled}
+            aria-label={t('compact.detail.turnOn')}
+            title={t('compact.detail.turnOn')}
+            onClick={() => commands.toggleEntityPower(targets.power as string)}
+          >
+            <Power size={iconSize} />
+          </button>
+        </div>
+      );
+    }
+    return group.isActive ? <MissingValue label={t('media.control.none')} /> : null;
   }
 
   return (
@@ -270,8 +293,9 @@ function VolumeControl({
   }
 
   // A slider parked at zero would read as a measured volume. When the player
-  // reports none, the row says so instead.
+  // reports none, the row says so instead, but only while it plays.
   if (volumeLevel === undefined) {
+    if (!group.isActive) return null;
     return (
       <div className="flex items-center gap-3">
         <Volume2 size={16} className="shrink-0 text-[color:var(--ui-text-tertiary)]" />
@@ -541,36 +565,73 @@ function PlayerCard({
   commands,
   transferTargets,
   disabled,
+  onOpen,
 }: {
   group: MediaSurfaceGroup;
   variant: 'hero' | 'compact';
   commands: MediaCommands;
   transferTargets: ReturnType<typeof resolveTransferTargets>;
   disabled: boolean;
+  onOpen?: (entityId: string) => void;
 }) {
   const { t } = useI18n();
   const { metadata } = group.primary;
   const isHero = variant === 'hero';
+  const openDetail = onOpen ? () => onOpen(group.primary.entityId) : undefined;
+  // What is playing matters only while something plays; an idle player
+  // saying "no title reported" was only noise.
+  const showMissingTitle = group.isActive;
+
+  const identity = (
+    <>
+      <MediaArtwork group={group} size={variant} />
+      {!isHero ? (
+        <span className="flex min-w-0 flex-1 flex-col gap-0.5 text-left">
+          <span className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
+            {group.name}
+          </span>
+          <span className="truncate text-xs font-medium text-[color:var(--ui-text-secondary)]">
+            {group.primary.displayStateLabel}
+          </span>
+        </span>
+      ) : null}
+    </>
+  );
 
   return (
     <article
-      className={cn(CARD_CLASS, isHero && 'sm:flex-row sm:items-start sm:gap-6')}
+      className={cn(CARD_CLASS, 'relative', isHero && 'sm:flex-row sm:items-start sm:gap-6')}
       data-testid={`media-card-${group.id}`}
       aria-label={group.name}
     >
-      <div className={cn('flex min-w-0 gap-4', isHero ? 'sm:flex-col sm:items-center' : 'items-center')}>
-        <MediaArtwork group={group} size={variant} />
-        {!isHero ? (
-          <div className="flex min-w-0 flex-1 flex-col gap-0.5">
-            <h3 className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
-              {group.name}
-            </h3>
-            <span className="truncate text-xs font-medium text-[color:var(--ui-text-secondary)]">
-              {group.primary.displayStateLabel}
-            </span>
-          </div>
-        ) : null}
-      </div>
+      {openDetail ? (
+        <button
+          type="button"
+          onClick={openDetail}
+          className={cn(
+            'flex min-w-0 gap-4 rounded-xl text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-2 focus-visible:outline-[color:var(--ui-focus-ring)]',
+            isHero ? 'sm:flex-col sm:items-center' : 'items-center pr-10',
+          )}
+          aria-label={t('compact.media.openPlayer', { name: group.name })}
+        >
+          {identity}
+        </button>
+      ) : (
+        <div className={cn('flex min-w-0 gap-4', isHero ? 'sm:flex-col sm:items-center' : 'items-center')}>
+          {identity}
+        </div>
+      )}
+      {openDetail ? (
+        <button
+          type="button"
+          onClick={openDetail}
+          className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
+          aria-label={t('compact.media.playerSettings')}
+          title={t('compact.media.playerSettings')}
+        >
+          <SlidersHorizontal size={16} />
+        </button>
+      ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {isHero ? (
@@ -581,7 +642,7 @@ function PlayerCard({
             <h2 className="truncate text-xl font-semibold text-[color:var(--ui-text-primary)] sm:text-2xl">
               {metadata.title ?? group.name}
             </h2>
-            {metadata.title ? null : <MissingValue label={t('media.card.titleMissing')} />}
+            {metadata.title || !showMissingTitle ? null : <MissingValue label={t('media.card.titleMissing')} />}
             {metadata.artist ? (
               <p className="truncate text-sm font-medium text-[color:var(--ui-text-secondary)]">
                 {metadata.artist}
@@ -599,9 +660,9 @@ function PlayerCard({
               <p className="truncate text-sm font-medium text-[color:var(--ui-text-primary)]">
                 {metadata.title}
               </p>
-            ) : (
+            ) : showMissingTitle ? (
               <MissingValue label={t('media.card.titleMissing')} />
-            )}
+            ) : null}
             {metadata.artist ? (
               <p className="truncate text-xs font-medium text-[color:var(--ui-text-secondary)]">
                 {metadata.artist}
@@ -622,6 +683,15 @@ function PlayerCard({
           commands={commands}
           disabled={disabled}
         />
+        {openDetail && !group.areaId ? (
+          <button
+            type="button"
+            onClick={openDetail}
+            className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full border border-[color:var(--ui-border-strong)] px-3.5 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)]"
+          >
+            {t('compact.media.chooseRoom')}
+          </button>
+        ) : null}
       </div>
     </article>
   );
@@ -634,6 +704,7 @@ export function MediaDashboard({
   haEntityRegistry = [],
   haDeviceRegistry = [],
   runHaCoordinatedCommand,
+  onOpenPlayer,
 }: MediaDashboardProps) {
   const { t, locale } = useI18n();
   // The header scrolls away with the page instead of pinning and shrinking.
@@ -742,6 +813,8 @@ export function MediaDashboard({
           </section>
         ) : null}
 
+        <RadioSection />
+
         <section className="mt-6 flex flex-col gap-3" aria-label={t('media.section.nowPlaying')}>
           <h2 className="pl-1 text-sm font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)] sm:pl-0">
             {t('media.section.nowPlaying')}
@@ -755,6 +828,7 @@ export function MediaDashboard({
                 commands={commands}
                 transferTargets={resolveTransferTargets(model, headline.id)}
                 disabled={controlsDisabled}
+                onOpen={onOpenPlayer}
               />
               {otherActive.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
@@ -766,6 +840,7 @@ export function MediaDashboard({
                       commands={commands}
                       transferTargets={resolveTransferTargets(model, group.id)}
                       disabled={controlsDisabled}
+                      onOpen={onOpenPlayer}
                     />
                   ))}
                 </div>
@@ -816,6 +891,7 @@ export function MediaDashboard({
                       commands={commands}
                       transferTargets={resolveTransferTargets(model, group.id)}
                       disabled={controlsDisabled}
+                      onOpen={onOpenPlayer}
                     />
                   ))}
                 </div>
@@ -835,14 +911,18 @@ export function MediaDashboard({
               </p>
               <ul className="flex flex-wrap gap-2">
                 {model.offlineGroups.map((group) => (
-                  <li
-                    key={group.id}
-                    className="inline-flex min-w-0 max-w-full items-baseline gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-1 text-xs"
-                  >
-                    <span className="truncate font-medium text-[color:var(--ui-text-primary)]">{group.name}</span>
-                    {group.areaName ? (
-                      <span className="shrink-0 text-[color:var(--ui-text-tertiary)]">{group.areaName}</span>
-                    ) : null}
+                  <li key={group.id} className="min-w-0 max-w-full">
+                    <button
+                      type="button"
+                      disabled={!onOpenPlayer}
+                      onClick={() => onOpenPlayer?.(group.primary.entityId)}
+                      className="inline-flex min-h-8 min-w-0 max-w-full items-baseline gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-1 text-xs transition-colors hover:border-[color:var(--ui-border-strong)] disabled:cursor-default"
+                    >
+                      <span className="truncate font-medium text-[color:var(--ui-text-primary)]">{group.name}</span>
+                      {group.areaName ? (
+                        <span className="shrink-0 text-[color:var(--ui-text-tertiary)]">{group.areaName}</span>
+                      ) : null}
+                    </button>
                   </li>
                 ))}
               </ul>

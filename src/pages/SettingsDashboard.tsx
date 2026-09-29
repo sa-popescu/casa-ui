@@ -2,8 +2,11 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   AlertTriangle,
+  ArrowDown,
+  ArrowUp,
   BellRing,
   Box,
+  CalendarClock,
   ChevronRight,
   Clock,
   Cpu,
@@ -11,6 +14,7 @@ import {
   Download,
   DownloadCloud,
   Gauge,
+  Globe,
   HardDrive,
   FileJson,
   House,
@@ -21,9 +25,11 @@ import {
   LifeBuoy,
   LockKeyhole,
   MapPin,
+  MonitorCog,
   Network,
   PanelLeftClose,
   Power,
+  Radio,
   RefreshCw,
   Router,
   RotateCcw,
@@ -31,10 +37,12 @@ import {
   Settings2,
   ShieldCheck,
   Thermometer,
+  Timer,
   Upload,
   UserRoundCog,
   Wifi,
   Wrench,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import type { HaArea, HaConnectionStatus } from '../hooks/useHaLiveConnection';
@@ -85,6 +93,29 @@ import type {
 } from '../services/dashboardRevisionHistory';
 import type { DashboardLayoutSaveResult } from '../services/dashboardStorage';
 import { useI18n } from '../i18n/I18nProvider';
+import {
+  extractSensorHistoryValues,
+  SENSOR_HISTORY_MAX_POINTS,
+  SENSOR_HISTORY_WINDOW_HOURS,
+} from '../components/dashboard/mainboard/mainBoardSensorModel';
+import {
+  binaryHealth,
+  entityUnit,
+  findHomeAssistantVersions,
+  formatDataRate,
+  formatDataSize,
+  isUsableState,
+  normalizeLatencyMs,
+  parseNumericState,
+  pickLatencySensor,
+  pickPreferredSensor,
+  pickSystemSensors,
+  REFRESHABLE_SYSTEM_KINDS,
+  resolveTimestampMs,
+  type BinaryHealth,
+  type SystemSensorKind,
+  type SystemSensorMatch,
+} from './settings/systemSensors';
 
 type SettingsDashboardProps = {
   developerMode: boolean;
@@ -129,29 +160,6 @@ type SettingsDashboardProps = {
   };
 };
 
-type SystemSensorKind =
-  | 'diskUsage'
-  | 'diskFree'
-  | 'diskUse'
-  | 'memoryUsage'
-  | 'memoryUse'
-  | 'memoryFree'
-  | 'processorUse'
-  | 'processorTemperature'
-  | 'uptime'
-  | 'ipAddress'
-  | 'latency'
-  | 'backupTimestamp'
-  | 'backupSize'
-  | 'networkIn'
-  | 'networkOut';
-
-type SystemSensorMatch = {
-  entityId: string;
-  entity: MockEntityState;
-  kind: SystemSensorKind;
-};
-
 type UpdateEntityMatch = {
   entityId: string;
   entity: MockEntityState;
@@ -167,10 +175,11 @@ type UpdateEntityMatch = {
 
 type MetricTone = 'ok' | 'warn' | 'danger';
 
+// Theme tokens, so a bar keeps its contrast on the light theme as well.
 const TONE: Record<MetricTone, { barColor: string }> = {
-  ok: { barColor: 'rgb(34,197,94)' },
-  warn: { barColor: 'rgb(251,146,60)' },
-  danger: { barColor: 'rgb(239,68,68)' },
+  ok: { barColor: 'var(--ui-success, rgb(34,197,94))' },
+  warn: { barColor: 'var(--ui-warning, rgb(251,146,60))' },
+  danger: { barColor: 'var(--ui-danger, rgb(239,68,68))' },
 };
 
 function clamp(value: number, min: number, max: number) {
@@ -209,14 +218,6 @@ function entityName(entityId: string, entity: MockEntityState) {
     .replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function parseNumericState(entity: MockEntityState) {
-  if (typeof entity.numericValue === 'number' && Number.isFinite(entity.numericValue)) {
-    return entity.numericValue;
-  }
-  const parsed = Number(String(entity.state).replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : null;
-}
-
 function formatEntityValue(entity: MockEntityState) {
   const value = parseNumericState(entity);
   if (value === null) {
@@ -233,16 +234,6 @@ function formatDateTime(value: Date, locale: string) {
     hour: '2-digit',
     minute: '2-digit',
   }).format(value);
-}
-
-function formatEntityTimestamp(entity: MockEntityState, locale: string): string | null {
-  const rawState = normalizeText(entity.state);
-  const rawDeviceClass = normalizeLower(entity.rawAttributes?.device_class);
-  const parsedDate = Date.parse(rawState);
-  if ((rawDeviceClass === 'timestamp' || rawState.includes('T')) && Number.isFinite(parsedDate)) {
-    return formatDateTime(new Date(parsedDate), locale);
-  }
-  return null;
 }
 
 function formatDurationFromMs(deltaMs: number, t: ReturnType<typeof useI18n>['t']) {
@@ -296,81 +287,56 @@ function resolveHistoryForEntity(historyMap: Record<string, number[]> | undefine
   return (direct ?? lower ?? []).filter((value) => Number.isFinite(value));
 }
 
-function classifySystemSensor(entityId: string, entity: MockEntityState): SystemSensorKind | null {
-  const id = entityId.toLowerCase();
-  const unit = normalizeLower(entity.unit);
-  const name = `${id} ${normalizeLower(entity.rawAttributes?.friendly_name)} ${normalizeLower(entity.rawAttributes?.device_class)}`;
-  if (!entityId.startsWith('sensor.')) {
+function formatPercent(value: number) {
+  return `${value < 10 ? Math.round(value * 10) / 10 : Math.round(value)}%`;
+}
+
+// A single-digit round trip loses its meaning when rounded to whole ms.
+function formatLatency(ms: number) {
+  return `${ms < 10 ? (Math.round(ms * 10) / 10).toString() : Math.round(ms)} ms`;
+}
+
+function sizeLabel(match: SystemSensorMatch | null): string | null {
+  const value = match ? parseNumericState(match.entity) : null;
+  return match && value !== null ? formatDataSize(value, entityUnit(match.entity)) : null;
+}
+
+function rateLabel(match: SystemSensorMatch | null): string | null {
+  const value = match ? parseNumericState(match.entity) : null;
+  return match && value !== null ? formatDataRate(value, entityUnit(match.entity)) : null;
+}
+
+// Used plus free only adds up when both sensors speak the same unit; System
+// Monitor reports GiB while the Supervisor's host sensors report GB.
+function derivedUsagePercent(
+  used: SystemSensorMatch | null,
+  free: SystemSensorMatch | null,
+  total: SystemSensorMatch | null,
+): number | null {
+  const usedValue = used ? parseNumericState(used.entity) : null;
+  if (!used || usedValue === null) {
     return null;
   }
-  if (name.includes('ip address') || name.includes('indirizzo ip') || id.endsWith('_ip') || name.includes('ip_address')) {
-    return 'ipAddress';
-  }
-  if (name.includes('latency') || name.includes('latenza') || name.includes('ping') || name.includes('round trip')) {
-    return 'latency';
-  }
-  if (name.includes('backup') || name.includes('snapshot')) {
-    if (name.includes('size') || name.includes('dimension') || ['gb', 'mb', 'gib', 'mib', 'tb'].includes(unit)) {
-      return 'backupSize';
-    }
-    return 'backupTimestamp';
-  }
-  if (name.includes('disk') || name.includes('disco')) {
-    if (name.includes('usage') || name.includes('percent') || name.includes('percentuale') || unit === '%') {
-      return 'diskUsage';
-    }
-    if (name.includes('free') || name.includes('liber')) {
-      return 'diskFree';
-    }
-    if (name.includes('use') || name.includes('used') || name.includes('usato')) {
-      return 'diskUse';
-    }
-  }
-  if (name.includes('memory') || name.includes('memoria')) {
-    if (name.includes('free') || name.includes('liber')) {
-      return 'memoryFree';
-    }
-    if (name.includes('percent') || unit === '%') {
-      return 'memoryUsage';
-    }
-    if (name.includes('use') || name.includes('used') || name.includes('usata') || name.includes('usato')) {
-      return 'memoryUse';
-    }
-    return 'memoryUsage';
-  }
-  if (name.includes('processor temperature') || name.includes('cpu temperature') || name.includes('temperatura processore')) {
-    return 'processorTemperature';
-  }
-  if (name.includes('processor') || name.includes('cpu')) {
-    return 'processorUse';
-  }
-  // Matched against entity names supplied by Home Assistant, so the Italian
-  // and English wordings both belong here.
-  if (name.includes('uptime') || name.includes('ultimo avvio') || name.includes('last boot')) { // i18n-audit-ignore
-    return 'uptime';
-  }
-  if (name.includes('throughput in') || name.includes('network in') || name.includes('rete in')) {
-    return 'networkIn';
-  }
-  if (name.includes('throughput out') || name.includes('network out') || name.includes('rete out')) {
-    return 'networkOut';
-  }
-  return null;
+  const unit = entityUnit(used.entity);
+  const sameUnitValue = (other: SystemSensorMatch | null) =>
+    other && entityUnit(other.entity) === unit ? parseNumericState(other.entity) : null;
+  const totalValue = sameUnitValue(total);
+  const freeValue = sameUnitValue(free);
+  const denominator = totalValue ?? (freeValue === null ? null : usedValue + freeValue);
+  return denominator && denominator > 0 ? clamp((usedValue / denominator) * 100, 0, 100) : null;
 }
 
-function pickSystemSensors(haStates: MockEntityStateMap) {
-  const matches: SystemSensorMatch[] = [];
-  Object.entries(haStates).forEach(([entityId, entity]) => {
-    const kind = classifySystemSensor(entityId, entity);
-    if (kind) {
-      matches.push({ entityId, entity, kind });
-    }
-  });
-  return matches;
-}
-
-function pickPreferredSensor(matches: SystemSensorMatch[], kind: SystemSensorKind) {
-  return matches.find((match) => match.kind === kind) ?? null;
+function usageHint(used: SystemSensorMatch | null, free: SystemSensorMatch | null): string | undefined {
+  const usedValue = used ? parseNumericState(used.entity) : null;
+  const freeValue = free ? parseNumericState(free.entity) : null;
+  if (!used || !free || usedValue === null || freeValue === null) {
+    return undefined;
+  }
+  const unit = entityUnit(used.entity);
+  if (entityUnit(free.entity) !== unit) {
+    return undefined;
+  }
+  return `${formatDataSize(usedValue, unit)} / ${formatDataSize(usedValue + freeValue, unit)}`;
 }
 
 function collectUpdateEntities(haStates: MockEntityStateMap): UpdateEntityMatch[] {
@@ -429,13 +395,13 @@ function statusLabel(status: HaConnectionStatus, t: ReturnType<typeof useI18n>['
 
 function statusToneClass(status: HaConnectionStatus) {
   if (status === 'connected') {
-    return 'border-emerald-400/25 bg-emerald-400/12 text-emerald-200';
+    return 'border-[color:color-mix(in_srgb,var(--ui-success)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-success)_12%,transparent)] text-[color:var(--ui-success)]';
   }
   if (status === 'connecting' || status === 'reconnecting') {
-    return 'border-amber-300/30 bg-amber-300/10 text-amber-100';
+    return 'border-[color:color-mix(in_srgb,var(--ui-warning)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-warning)_12%,transparent)] text-[color:var(--ui-warning)]';
   }
   if (status === 'error' || status === 'reauth_required') {
-    return 'border-rose-400/30 bg-rose-400/10 text-rose-100';
+    return 'border-[color:color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)]';
   }
   return 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] text-[color:var(--ui-text-secondary)]';
 }
@@ -467,7 +433,7 @@ function BentoCard({
   return (
     <section
       className={`dashboard-content-surface flex h-full min-w-0 flex-col overflow-hidden rounded-xl p-5 sm:p-6 ${
-        danger ? 'border-rose-400/20' : ''
+        danger ? 'border-[color:color-mix(in_srgb,var(--ui-danger)_28%,transparent)]' : ''
       } ${className}`}
     >
       <header className="relative flex items-start justify-between gap-3">
@@ -479,7 +445,7 @@ function BentoCard({
           <span
             className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.85rem] ${
               danger
-                ? 'bg-[color:rgb(239,68,68,0.12)] text-[color:rgb(239,68,68)]'
+                ? 'bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)]'
                 : 'bg-[color:rgb(var(--ui-accent-rgb)/0.12)] text-[color:rgb(var(--ui-accent-rgb)/0.90)]'
             }`}
           >
@@ -489,7 +455,7 @@ function BentoCard({
             <span className="flex items-center gap-1.5">
               <span
                 className={`truncate text-[0.95rem] font-semibold tracking-[-0.01em] ${
-                  danger ? 'text-rose-200' : 'text-[color:var(--ui-text-primary)]'
+                  danger ? 'text-[color:var(--ui-danger)]' : 'text-[color:var(--ui-text-primary)]'
                 }`}
               >
                 {title}
@@ -706,25 +672,29 @@ function DangerButton({
       disabled={disabled}
       className={`group relative flex min-h-[4.25rem] w-full flex-col justify-center overflow-hidden rounded-lg border px-4 py-3 text-left transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40 ${
         armed
-          ? 'border-rose-400/40 bg-rose-500/[0.12]'
-          : 'border-rose-400/20 bg-rose-500/[0.06] hover:bg-rose-500/[0.10]'
+          ? 'border-[color:color-mix(in_srgb,var(--ui-danger)_55%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_16%,transparent)]'
+          : 'border-[color:color-mix(in_srgb,var(--ui-danger)_32%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_7%,transparent)] hover:bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)]'
       }`}
     >
       <span className="flex items-center gap-2.5">
-        <Icon size={16} className="shrink-0 text-rose-300" />
+        <Icon size={16} className="shrink-0 text-[color:var(--ui-danger)]" />
         <span className="min-w-0">
-          <span className="block truncate text-sm font-semibold text-rose-100">
+          <span
+            className={`block truncate text-sm font-semibold ${
+              armed ? 'text-[color:var(--ui-danger)]' : 'text-[color:var(--ui-text-primary)]'
+            }`}
+          >
             {armed ? t('common.confirmCountdown', { seconds: Math.ceil(remaining) }) : label}
           </span>
-          <span className="mt-0.5 block truncate text-[11px] font-medium text-rose-200/60">
+          <span className="mt-0.5 block truncate text-[11px] font-medium text-[color:var(--ui-text-secondary)]">
             {armed ? t('common.tapAgainToRun') : hint}
           </span>
         </span>
       </span>
       {armed ? (
-        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-rose-400/30">
+        <span className="pointer-events-none absolute inset-x-0 bottom-0 h-0.5 bg-[color:color-mix(in_srgb,var(--ui-danger)_25%,transparent)]">
           <span
-            className="block h-full bg-rose-400"
+            className="block h-full bg-[color:var(--ui-danger)]"
             style={{ width: `${progress}%`, transition: 'width 80ms linear' }}
           />
         </span>
@@ -757,6 +727,96 @@ function InfoRow({ icon: Icon, title, subtitle }: { icon: LucideIcon; title: str
       </div>
     </div>
   );
+}
+
+type StatusTone = 'ok' | 'warn' | 'danger' | 'neutral';
+
+// Theme tokens only: the light theme darkens them for contrast on white.
+const STATUS_DOT: Record<StatusTone, string> = {
+  ok: 'bg-[color:var(--ui-success)]',
+  warn: 'bg-[color:var(--ui-warning)]',
+  danger: 'bg-[color:var(--ui-danger)]',
+  neutral: 'bg-[color:var(--ui-text-tertiary)]',
+};
+
+const STATUS_CHIP: Record<StatusTone, string> = {
+  ok: 'border-[color:color-mix(in_srgb,var(--ui-success)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-success)_10%,transparent)] text-[color:var(--ui-success)]',
+  warn: 'border-[color:color-mix(in_srgb,var(--ui-warning)_32%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-warning)_10%,transparent)] text-[color:var(--ui-warning)]',
+  danger: 'border-[color:color-mix(in_srgb,var(--ui-danger)_32%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_10%,transparent)] text-[color:var(--ui-danger)]',
+  neutral: 'border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] text-[color:var(--ui-text-secondary)]',
+};
+
+function healthTone(health: BinaryHealth, problemTone: StatusTone = 'danger'): StatusTone {
+  return health === 'ok' ? 'ok' : health === 'problem' ? problemTone : 'neutral';
+}
+
+function StatusChip({ tone, children }: { tone: StatusTone; children: React.ReactNode }) {
+  return (
+    <span
+      className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-semibold ${STATUS_CHIP[tone]}`}
+    >
+      <span aria-hidden="true" className={`h-1.5 w-1.5 rounded-full ${STATUS_DOT[tone]}`} />
+      {children}
+    </span>
+  );
+}
+
+// One reading on the Network and Hardware cards. A tone adds a status dot,
+// and a problem tone also colours the value so it reads without the dot.
+function ReadingTile({
+  icon: Icon,
+  label,
+  value,
+  hint,
+  tone,
+  className = '',
+}: {
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: StatusTone;
+  className?: string;
+}) {
+  const valueColor =
+    tone === 'danger'
+      ? 'text-[color:var(--ui-danger)]'
+      : tone === 'warn'
+        ? 'text-[color:var(--ui-warning)]'
+        : 'text-[color:var(--ui-text-primary)]';
+  return (
+    <div className={`min-w-0 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3 ${className}`}>
+      <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
+        <Icon size={13} className="shrink-0" />
+        <span className="truncate">{label}</span>
+      </p>
+      <p className={`mt-1.5 flex min-w-0 items-center gap-2 text-lg font-semibold tracking-[-0.02em] ${valueColor}`}>
+        {tone ? <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[tone]}`} /> : null}
+        <span className="truncate">{value}</span>
+      </p>
+      {hint ? (
+        <p className="mt-0.5 truncate text-[11px] font-medium text-[color:var(--ui-text-secondary)]">{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+type ReadingTileEntry = {
+  key: string;
+  icon: LucideIcon;
+  label: string;
+  value: string;
+  hint?: string;
+  tone?: StatusTone;
+};
+
+// Static class names, so Tailwind can see every one of them at build time.
+const SPEED_GRID_COLUMNS: Record<number, string> = { 1: 'grid-cols-1', 2: 'grid-cols-2', 3: 'grid-cols-3' };
+const HARDWARE_GRID_COLUMNS: Record<number, string> = { 2: 'lg:grid-cols-2', 3: 'lg:grid-cols-3', 4: 'lg:grid-cols-4' };
+
+/** Makes the last of an odd number of tiles fill its row instead of leaving a hole. */
+function oddLastSpan(index: number, count: number, span: string) {
+  return count > 1 && count % 2 === 1 && index === count - 1 ? span : '';
 }
 
 function SettingsDestination({
@@ -1012,63 +1072,114 @@ export default function SettingsDashboard({
     />
   );
 
-  const systemSensors = useMemo(() => pickSystemSensors(haStates), [haStates]);
+  // The registry is passed so a renamed System Monitor or ping entity is still
+  // recognised by the integration that owns it.
+  const systemSensors = useMemo(
+    () => pickSystemSensors(haStates, haEntityRegistry),
+    [haEntityRegistry, haStates],
+  );
   const updateEntities = useMemo(() => collectUpdateEntities(haStates), [haStates]);
   const availableUpdates = updateEntities.filter((entry) => entry.available);
+  const haVersions = useMemo(() => findHomeAssistantVersions(haStates), [haStates]);
+  const sensorOf = (kind: SystemSensorKind) => pickPreferredSensor(systemSensors, kind);
+  const numberOf = (match: SystemSensorMatch | null) => (match ? parseNumericState(match.entity) : null);
 
-  const diskUsage = pickPreferredSensor(systemSensors, 'diskUsage');
-  const diskFree = pickPreferredSensor(systemSensors, 'diskFree');
-  const diskUse = pickPreferredSensor(systemSensors, 'diskUse');
-  const memoryUsage = pickPreferredSensor(systemSensors, 'memoryUsage');
-  const memoryUse = pickPreferredSensor(systemSensors, 'memoryUse');
-  const memoryFree = pickPreferredSensor(systemSensors, 'memoryFree');
-  const processorUse = pickPreferredSensor(systemSensors, 'processorUse');
-  const processorTemperature = pickPreferredSensor(systemSensors, 'processorTemperature');
-  const uptime = pickPreferredSensor(systemSensors, 'uptime');
-  const ipAddress = pickPreferredSensor(systemSensors, 'ipAddress');
-  const latency = pickPreferredSensor(systemSensors, 'latency');
-  const backupTimestamp = pickPreferredSensor(systemSensors, 'backupTimestamp');
-  const backupSize = pickPreferredSensor(systemSensors, 'backupSize');
+  const diskUsage = sensorOf('diskUsage');
+  const diskFree = sensorOf('diskFree');
+  const diskUse = sensorOf('diskUse');
+  const diskTotal = sensorOf('diskTotal');
+  const memoryUsage = sensorOf('memoryUsage');
+  const memoryUse = sensorOf('memoryUse');
+  const memoryFree = sensorOf('memoryFree');
+  const processorUse = sensorOf('processorUse');
+  const processorTemperature = sensorOf('processorTemperature');
+  const swapUsage = sensorOf('swapUsage');
+  const swapUse = sensorOf('swapUse');
+  const uptime = sensorOf('uptime');
+  const ipAddress = sensorOf('ipAddress');
+  const publicIp = sensorOf('publicIp');
+  const networkIn = sensorOf('networkIn');
+  const networkOut = sensorOf('networkOut');
+  // The router's WAN link is the next best answer to "is the internet up".
+  const internetSensor = sensorOf('internetConnection') ?? sensorOf('wanStatus');
+  const speedDownload = sensorOf('speedDownload');
+  const speedUpload = sensorOf('speedUpload');
+  const speedPing = sensorOf('speedPing');
+  const backupTimestamp = sensorOf('backupTimestamp');
+  const backupNext = sensorOf('backupNext');
+  const backupSize = sensorOf('backupSize');
+  const backupsStale = sensorOf('backupsStale');
+  const powerSupply = sensorOf('powerSupply');
+  const zigbeeCoordinator = sensorOf('zigbeeCoordinator');
+  const zigbeeLastReset = sensorOf('zigbeeLastReset');
+  const coreCpu = sensorOf('coreCpu');
+  const coreMemory = sensorOf('coreMemory');
+  const osVersionSensor = sensorOf('osVersion');
+  const latencyPick = pickLatencySensor(systemSensors);
+  const latency = latencyPick?.match ?? null;
 
-  const systemEntityIds = systemSensors.map((entry) => entry.entityId);
+  // Only what "Refresh sensors" may poll without side effects: polling a
+  // speed test would run a whole test, see REFRESHABLE_SYSTEM_KINDS.
+  const systemEntityIds = systemSensors
+    .filter((entry) => REFRESHABLE_SYSTEM_KINDS.has(entry.kind))
+    .map((entry) => entry.entityId);
   const processorUseHistory = resolveHistoryForEntity(sensorHistoryByEntity, processorUse?.entityId);
-  const latencyHistory = resolveHistoryForEntity(sensorHistoryByEntity, latency?.entityId);
 
   // --- Telemetry values + conditional tones ---
-  const cpuValue = processorUse ? parseNumericState(processorUse.entity) : null;
-  const tempValue = processorTemperature ? parseNumericState(processorTemperature.entity) : null;
-  const diskPercent = diskUsage ? parseNumericState(diskUsage.entity) : null;
+  const cpuValue = numberOf(processorUse);
+  const tempValue = numberOf(processorTemperature);
+  const diskPercent = numberOf(diskUsage) ?? derivedUsagePercent(diskUse, diskFree, diskTotal);
+  const ramPercent = numberOf(memoryUsage) ?? derivedUsagePercent(memoryUse, memoryFree, null);
+  const swapPercent = numberOf(swapUsage);
+  const swapUseValue = numberOf(swapUse);
+  const hasSwap = swapPercent !== null || swapUseValue !== null;
 
-  const memoryUseValue = memoryUse ? parseNumericState(memoryUse.entity) : null;
-  const memoryFreeValue = memoryFree ? parseNumericState(memoryFree.entity) : null;
-  const memoryTotalValue =
-    memoryUseValue !== null && memoryFreeValue !== null ? memoryUseValue + memoryFreeValue : null;
-  const ramPercent =
-    memoryUsage !== null && memoryUsage
-      ? parseNumericState(memoryUsage.entity)
-      : memoryTotalValue && memoryTotalValue > 0 && memoryUseValue !== null
-        ? (memoryUseValue / memoryTotalValue) * 100
-        : null;
+  const powerHealth: BinaryHealth | null = powerSupply ? binaryHealth(powerSupply) : null;
+  const zigbeeHealth: BinaryHealth | null = zigbeeCoordinator ? binaryHealth(zigbeeCoordinator) : null;
+  const internetHealth: BinaryHealth | null = internetSensor ? binaryHealth(internetSensor) : null;
+  const backupsStaleHealth: BinaryHealth | null = backupsStale ? binaryHealth(backupsStale) : null;
 
   const cpuTone = metricTone(cpuValue, 60, 80);
   const ramTone = metricTone(ramPercent, 75, 90);
   const tempTone = metricTone(tempValue, 70, 82);
   const diskTone = metricTone(diskPercent, 75, 90);
-  const worstTone: MetricTone = [cpuTone, ramTone, tempTone, diskTone].includes('danger')
+  const swapTone = metricTone(swapPercent, 50, 80);
+  // Low voltage and a stopped Zigbee coordinator break the house as surely as
+  // a full disk, so they count towards the overall health as well.
+  const healthTones: MetricTone[] = [
+    cpuTone,
+    ramTone,
+    tempTone,
+    diskTone,
+    powerHealth === 'problem' ? 'danger' : 'ok',
+    zigbeeHealth === 'problem' ? 'danger' : 'ok',
+    internetHealth === 'problem' ? 'warn' : 'ok',
+    backupsStaleHealth === 'problem' ? 'warn' : 'ok',
+  ];
+  const worstTone: MetricTone = healthTones.includes('danger')
     ? 'danger'
-    : [cpuTone, ramTone, tempTone, diskTone].includes('warn')
+    : healthTones.includes('warn')
       ? 'warn'
       : 'ok';
 
-  const ramMemHint =
-    memoryUseValue !== null && memoryTotalValue !== null
-      ? `${Math.round(memoryUseValue)} / ${Math.round(memoryTotalValue)} ${memoryUse?.entity.unit ?? 'MB'}`
-      : undefined;
+  const ramMemHint = usageHint(memoryUse, memoryFree);
   const diskHint = diskUse
-    ? t('settings.system.diskUsed', { used: formatEntityValue(diskUse.entity), free: diskFree ? formatEntityValue(diskFree.entity) : '—' })
+    ? t('settings.system.diskUsed', { used: sizeLabel(diskUse) ?? '—', free: sizeLabel(diskFree) ?? '—' })
     : diskFree
-      ? t('settings.system.diskFree', { free: formatEntityValue(diskFree.entity) })
+      ? t('settings.system.diskFree', { free: sizeLabel(diskFree) ?? '—' })
       : undefined;
+  const swapValueLabel =
+    swapPercent !== null ? `${Math.round(swapPercent)}%` : (sizeLabel(swapUse) ?? '--');
+  const swapHint = swapPercent !== null ? sizeLabel(swapUse) ?? undefined : undefined;
+  const loadAverages = (
+    [
+      ['load1m', 1],
+      ['load5m', 5],
+      ['load15m', 15],
+    ] as const
+  )
+    .map(([kind, minutes]) => ({ minutes, value: numberOf(sensorOf(kind)) }))
+    .filter((entry): entry is { minutes: 1 | 5 | 15; value: number } => entry.value !== null);
 
   // --- Network & uptime ---
   const bootTimeMs = resolveBootTimeMs(uptime);
@@ -1076,14 +1187,39 @@ export default function SettingsDashboard({
   const uptimeSince = bootTimeMs === null ? t('settings.common.unavailable') : t('settings.system.since', { date: formatDateTime(new Date(bootTimeMs), locale) });
   const lastRestartLabel =
     bootTimeMs === null ? t('settings.system.restartUnavailable') : t('settings.system.lastRestart', { date: formatDateTime(new Date(bootTimeMs), locale) });
-  const ipLabel = ipAddress ? normalizeText(ipAddress.entity.state) || '—' : '—';
-  const latencyValue = latency ? parseNumericState(latency.entity) : null;
+  const ipLabel = ipAddress && isUsableState(ipAddress.entity) ? normalizeText(ipAddress.entity.state) : '';
+  const publicIpLabel = publicIp && isUsableState(publicIp.entity) ? normalizeText(publicIp.entity.state) : '';
+  const networkInLabel = rateLabel(networkIn);
+  const networkOutLabel = rateLabel(networkOut);
+  const speedDownloadLabel = rateLabel(speedDownload);
+  const speedUploadLabel = rateLabel(speedUpload);
+  // speedtest.net reports 1 800 000 ms when its ping failed; show nothing then.
+  const speedPingMs = speedPing
+    ? normalizeLatencyMs(parseNumericState(speedPing.entity), entityUnit(speedPing.entity))
+    : null;
+  const hasSpeedTest = speedDownloadLabel !== null || speedUploadLabel !== null;
 
   // --- Backup ---
-  const lastBackupLabel = backupTimestamp
-    ? formatEntityTimestamp(backupTimestamp.entity, locale) ?? formatEntityValue(backupTimestamp.entity)
-    : null;
+  const lastBackupMs = backupTimestamp ? resolveTimestampMs(backupTimestamp.entity) : null;
+  const lastBackupLabel = lastBackupMs === null ? null : formatDateTime(new Date(lastBackupMs), locale);
+  const nextBackupMs = backupNext ? resolveTimestampMs(backupNext.entity) : null;
+  const nextBackupLabel = nextBackupMs === null ? null : formatDateTime(new Date(nextBackupMs), locale);
   const backupSizeLabel = backupSize ? formatEntityValue(backupSize.entity) : null;
+
+  // --- Hardware and services ---
+  const zigbeeResetMs = zigbeeLastReset ? resolveTimestampMs(zigbeeLastReset.entity) : null;
+  const coreCpuValue = numberOf(coreCpu);
+  const coreMemoryValue = numberOf(coreMemory);
+  const coreUsageLabel = [
+    coreCpuValue === null ? null : `CPU ${formatPercent(coreCpuValue)}`,
+    coreMemoryValue === null ? null : `RAM ${formatPercent(coreMemoryValue)}`,
+  ]
+    .filter(Boolean)
+    .join(' · ');
+  const osVersionLabel =
+    (osVersionSensor && isUsableState(osVersionSensor.entity) ? normalizeText(osVersionSensor.entity.state) : '') ||
+    haVersions.os ||
+    '';
 
   const runQuickAction = async (action: () => Promise<void>, successText: string) => {
     setActionFeedback('');
@@ -1202,6 +1338,61 @@ export default function SettingsDashboard({
   const hasSystemTelemetry = [cpuValue, ramPercent, tempValue, diskPercent].some(
     (value) => value !== null,
   );
+
+  // The dashboard preloads history only for its widgets and the processor
+  // sensors, so the latency sensor's last day is fetched here, once per
+  // entity, and only while the System page is open.
+  const latencyEntityId = latency?.entityId ?? '';
+  const latencyUnit = latency ? entityUnit(latency.entity) : '';
+  const sharedLatencyHistory = resolveHistoryForEntity(sensorHistoryByEntity, latencyEntityId);
+  const needsOwnLatencyHistory = Boolean(latencyEntityId) && sharedLatencyHistory.length < 2;
+  const [ownLatencyHistory, setOwnLatencyHistory] = useState<Record<string, number[]>>({});
+  const requestedLatencyHistoryRef = useRef(new Set<string>());
+  useEffect(() => {
+    if (
+      settingsPath !== '/settings/system' ||
+      !needsOwnLatencyHistory ||
+      !isConnected ||
+      !onCallHaApi ||
+      requestedLatencyHistoryRef.current.has(latencyEntityId)
+    ) {
+      return;
+    }
+    requestedLatencyHistoryRef.current.add(latencyEntityId);
+    const endTime = new Date();
+    const startTime = new Date(endTime.getTime() - SENSOR_HISTORY_WINDOW_HOURS * 60 * 60 * 1000);
+    onCallHaApi(
+      {
+        type: 'history/history_during_period',
+        start_time: startTime.toISOString(),
+        end_time: endTime.toISOString(),
+        entity_ids: [latencyEntityId],
+        include_start_time_state: true,
+        significant_changes_only: false,
+        minimal_response: true,
+        no_attributes: true,
+      },
+      { reportError: false },
+    )
+      .then((payload) => {
+        if (payload === null || payload === undefined) {
+          // Home Assistant refused the request: let a later visit try again.
+          requestedLatencyHistoryRef.current.delete(latencyEntityId);
+          return;
+        }
+        const values = extractSensorHistoryValues(payload, latencyEntityId, SENSOR_HISTORY_MAX_POINTS);
+        setOwnLatencyHistory((current) => ({ ...current, [latencyEntityId]: values }));
+      })
+      .catch((error: unknown) => {
+        // The sparkline falls back to "insufficient data"; nothing else depends on it.
+        requestedLatencyHistoryRef.current.delete(latencyEntityId);
+        console.warn('[CasaUI:settings] latency history unavailable', error);
+      });
+  }, [isConnected, latencyEntityId, needsOwnLatencyHistory, onCallHaApi, settingsPath]);
+  // Samples are filtered like the live value, so one failed ping cannot flatten the chart.
+  const latencyHistory = (needsOwnLatencyHistory ? ownLatencyHistory[latencyEntityId] ?? [] : sharedLatencyHistory)
+    .map((value) => normalizeLatencyMs(value, latencyUnit))
+    .filter((value): value is number => value !== null);
   const healthLabel = !hasSystemTelemetry
     ? t('settings.system.telemetryUnavailable')
     : worstTone === 'danger'
@@ -1900,6 +2091,85 @@ export default function SettingsDashboard({
     );
   }
 
+  // Each reading appears only when its sensor exists, so an install without a
+  // public IP or a ping sensor shows fewer tiles instead of placeholders.
+  const networkTiles: ReadingTileEntry[] = [];
+  if (ipLabel) {
+    networkTiles.push({ key: 'local-ip', icon: Wifi, label: t('settings.system.localIp'), value: ipLabel });
+  }
+  if (publicIpLabel) {
+    networkTiles.push({ key: 'public-ip', icon: Globe, label: t('settings.system.publicIp'), value: publicIpLabel });
+  }
+  if (internetHealth) {
+    networkTiles.push({
+      key: 'internet',
+      icon: Router,
+      label: t('settings.system.internet'),
+      value:
+        internetHealth === 'ok'
+          ? t('settings.system.connected')
+          : internetHealth === 'problem'
+            ? t('settings.system.disconnected')
+            : t('settings.common.unknown'),
+      tone: healthTone(internetHealth),
+    });
+  }
+  if (bootTimeMs !== null) {
+    networkTiles.push({ key: 'uptime', icon: Clock, label: t('settings.system.uptime'), value: uptimeLabel, hint: uptimeSince });
+  }
+
+  const speedFigures = [
+    speedDownloadLabel ? { key: 'down', icon: ArrowDown, label: t('settings.system.download'), value: speedDownloadLabel } : null,
+    speedUploadLabel ? { key: 'up', icon: ArrowUp, label: t('settings.system.upload'), value: speedUploadLabel } : null,
+    speedPingMs !== null ? { key: 'ping', icon: Timer, label: t('settings.system.ping'), value: formatLatency(speedPingMs) } : null,
+  ].filter((figure): figure is { key: string; icon: LucideIcon; label: string; value: string } => figure !== null);
+
+  const hardwareTiles: ReadingTileEntry[] = [];
+  if (powerHealth) {
+    hardwareTiles.push({
+      key: 'power',
+      icon: Zap,
+      label: t('settings.system.powerSupply'),
+      value:
+        powerHealth === 'ok'
+          ? t('settings.system.powerSupplyOk')
+          : powerHealth === 'problem'
+            ? t('settings.system.powerSupplyLow')
+            : t('settings.common.unknown'),
+      tone: healthTone(powerHealth),
+    });
+  }
+  if (zigbeeHealth) {
+    hardwareTiles.push({
+      key: 'zigbee',
+      icon: Radio,
+      label: t('settings.system.zigbee'),
+      value:
+        zigbeeHealth === 'ok'
+          ? t('settings.system.zigbeeRunning')
+          : zigbeeHealth === 'problem'
+            ? t('settings.system.zigbeeDown')
+            : t('settings.common.unknown'),
+      hint:
+        zigbeeResetMs === null
+          ? undefined
+          : t('settings.system.zigbeeLastReset', { date: formatDateTime(new Date(zigbeeResetMs), locale) }),
+      tone: healthTone(zigbeeHealth),
+    });
+  }
+  if (coreUsageLabel || haVersions.core) {
+    hardwareTiles.push({
+      key: 'core',
+      icon: Server,
+      label: 'Home Assistant Core',
+      value: coreUsageLabel || haVersions.core || '',
+      hint: coreUsageLabel && haVersions.core ? t('settings.system.version', { version: haVersions.core }) : undefined,
+    });
+  }
+  if (osVersionLabel) {
+    hardwareTiles.push({ key: 'os', icon: MonitorCog, label: t('settings.system.operatingSystem'), value: osVersionLabel });
+  }
+
   return (
     <div key={settingsPath} className="dashboard-page-scroll text-[color:var(--ui-text-primary)]">
       <header className="dashboard-page-content-wide">
@@ -1954,46 +2224,98 @@ export default function SettingsDashboard({
             className="sm:col-span-2 lg:col-span-4"
           >
             <div className="flex flex-1 flex-col gap-5">
-              <div className="grid grid-cols-2 gap-4 sm:gap-5">
-                <SimpleMeterDisplay
-                  value={cpuValue === null ? '--' : `${Math.round(cpuValue)}%`}
-                  percent={cpuValue}
-                  label="CPU"
-                  tone={cpuTone}
-                />
-                <SimpleMeterDisplay
-                  value={tempValue === null ? '--' : `${Math.round(tempValue)}°`}
-                  percent={tempValue === null ? null : (tempValue / 90) * 100}
-                    label={t('settings.system.temperature')}
-                  tone={tempTone}
-                />
-              </div>
-
-              <div className="space-y-2.5">
-                <VitalMeter
-                  icon={Database}
-                  label="RAM"
-                  value={ramPercent === null ? '--' : `${Math.round(ramPercent)}%`}
-                  hint={ramMemHint}
-                  percent={ramPercent}
-                  tone={ramTone}
-                />
-                <VitalMeter
-                  icon={HardDrive}
-                    label={t('settings.system.disk')}
-                  value={diskPercent === null ? '--' : `${Math.round(diskPercent)}%`}
-                  hint={diskHint}
-                  percent={diskPercent}
-                  tone={diskTone}
-                />
-              </div>
-
-              <div className="mt-auto">
-                  <p className="text-xs font-medium text-[color:var(--ui-text-secondary)]">{t('settings.system.cpuTrend')}</p>
-                <div className="mt-2 h-14 min-w-0">
-                  <MiniSparkline id="settings-cpu-trend" data={processorUseHistory} />
+              {cpuValue !== null || tempValue !== null ? (
+                <div className={`grid gap-4 sm:gap-5 ${cpuValue !== null && tempValue !== null ? 'grid-cols-2' : 'grid-cols-1'}`}>
+                  {cpuValue !== null ? (
+                    <SimpleMeterDisplay
+                      value={`${Math.round(cpuValue)}%`}
+                      percent={cpuValue}
+                      label="CPU"
+                      tone={cpuTone}
+                    />
+                  ) : null}
+                  {tempValue !== null ? (
+                    <SimpleMeterDisplay
+                      value={`${Math.round(tempValue)}°`}
+                      percent={(tempValue / 90) * 100}
+                      label={t('settings.system.temperature')}
+                      tone={tempTone}
+                    />
+                  ) : null}
                 </div>
-              </div>
+              ) : null}
+
+              {ramPercent !== null || ramMemHint || diskPercent !== null || diskHint || hasSwap ? (
+                <div className="space-y-2.5">
+                  {ramPercent !== null || ramMemHint ? (
+                    <VitalMeter
+                      icon={Database}
+                      label="RAM"
+                      value={ramPercent === null ? '--' : `${Math.round(ramPercent)}%`}
+                      hint={ramMemHint}
+                      percent={ramPercent}
+                      tone={ramTone}
+                    />
+                  ) : null}
+                  {diskPercent !== null || diskHint ? (
+                    <VitalMeter
+                      icon={HardDrive}
+                      label={t('settings.system.disk')}
+                      value={diskPercent === null ? '--' : `${Math.round(diskPercent)}%`}
+                      hint={diskHint}
+                      percent={diskPercent}
+                      tone={diskTone}
+                    />
+                  ) : null}
+                  {hasSwap ? (
+                    <VitalMeter
+                      icon={Layers3}
+                      label={t('settings.system.swap')}
+                      value={swapValueLabel}
+                      hint={swapHint}
+                      percent={swapPercent}
+                      tone={swapTone}
+                    />
+                  ) : null}
+                </div>
+              ) : null}
+
+              {loadAverages.length > 0 ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+                  <span className="flex min-w-0 items-center gap-2 text-[11px] font-medium uppercase tracking-[0.1em] text-[color:var(--ui-text-secondary)]">
+                    <Cpu size={13} className="shrink-0" />
+                    <span className="truncate">{t('settings.system.loadAverage')}</span>
+                  </span>
+                  <span className="flex items-baseline gap-3">
+                    {loadAverages.map(({ minutes, value }) => (
+                      <span
+                        key={minutes}
+                        className="inline-flex items-baseline gap-1 text-sm font-semibold text-[color:var(--ui-text-primary)]"
+                      >
+                        {value.toFixed(2)}
+                        <span className="text-[10px] font-medium text-[color:var(--ui-text-secondary)]">
+                          {t('settings.system.loadWindow', { minutes })}
+                        </span>
+                      </span>
+                    ))}
+                  </span>
+                </div>
+              ) : null}
+
+              {!hasSystemTelemetry && loadAverages.length === 0 && !hasSwap ? (
+                <p className="rounded-xl bg-[color:var(--ui-surface-glass)] px-3 py-6 text-center text-xs font-medium text-[color:var(--ui-text-secondary)]">
+                  {t('settings.system.telemetryUnavailable')}
+                </p>
+              ) : null}
+
+              {processorUse ? (
+                <div className="mt-auto">
+                  <p className="text-xs font-medium text-[color:var(--ui-text-secondary)]">{t('settings.system.cpuTrend')}</p>
+                  <div className="mt-2 h-14 min-w-0">
+                    <MiniSparkline id="settings-cpu-trend" data={processorUseHistory} />
+                  </div>
+                </div>
+              ) : null}
             </div>
           </BentoCard>
 
@@ -2001,16 +2323,11 @@ export default function SettingsDashboard({
           <BentoCard
             icon={DownloadCloud}
             title={t('settings.system.updates')}
-              subtitle={updateEntities.length > 0 ? t('settings.system.monitoredComponents', { count: updateEntities.length }) : t('settings.system.noUpdateEntities')}
+            subtitle={updateEntities.length > 0 ? t('settings.system.monitoredComponents', { count: updateEntities.length }) : t('settings.system.noUpdateEntities')}
             className="sm:col-span-2 lg:col-span-2"
             onTitleClick={updateEntities.length > 0 ? () => setUpdatesPageOpen(true) : undefined}
             headerRight={
-              availableUpdates.length > 0 ? (
-                <span className="inline-flex items-center gap-1.5 rounded-full border border-orange-400/25 bg-orange-400/[0.08] px-2.5 py-1 text-[11px] font-semibold text-orange-200">
-                  <span className="h-1.5 w-1.5 rounded-full bg-orange-400" />
-                  {availableUpdates.length}
-                </span>
-              ) : null
+              availableUpdates.length > 0 ? <StatusChip tone="warn">{availableUpdates.length}</StatusChip> : null
             }
           >
             <div className="flex min-h-0 flex-1 flex-col">
@@ -2025,11 +2342,10 @@ export default function SettingsDashboard({
                       key={update.entityId}
                       className="flex items-center gap-2.5 rounded-lg border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2"
                     >
-                      {update.available ? (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-orange-400" />
-                      ) : (
-                        <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
-                      )}
+                      <span
+                        aria-hidden="true"
+                        className={`h-1.5 w-1.5 shrink-0 rounded-full ${STATUS_DOT[update.available ? 'warn' : 'ok']}`}
+                      />
                       <div className="min-w-0 flex-1">
                         <p className="truncate text-sm font-medium text-[color:var(--ui-text-primary)]">{update.title}</p>
                         <p className="truncate text-[10px] text-[color:var(--ui-text-secondary)]">
@@ -2062,32 +2378,74 @@ export default function SettingsDashboard({
             className="sm:col-span-1 lg:col-span-3"
           >
             <div className="flex flex-1 flex-col gap-3">
-              <div className="grid grid-cols-2 gap-3">
-                <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
-                    <Wifi size={13} /> {t('settings.system.localIp')}
-                  </p>
-                  <p className="mt-1.5 truncate text-lg font-semibold tracking-[-0.02em] text-[color:var(--ui-text-primary)]">{ipLabel}</p>
+              {networkTiles.length > 0 ? (
+                <div className="grid grid-cols-2 gap-3">
+                  {networkTiles.map(({ key, ...tile }, index) => (
+                    <ReadingTile key={key} {...tile} className={oddLastSpan(index, networkTiles.length, 'col-span-2')} />
+                  ))}
                 </div>
-                <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
-                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
-                    <Clock size={13} /> {t('settings.system.uptime')}
+              ) : null}
+
+              {networkInLabel || networkOutLabel ? (
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] px-3 py-2.5">
+                  <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
+                    {t('settings.system.hostTraffic')}
                   </p>
-                  <p className="mt-1.5 truncate text-lg font-semibold tracking-[-0.02em] text-[color:var(--ui-text-primary)]">{uptimeLabel}</p>
-                  <p className="mt-0.5 truncate text-[11px] font-medium text-[color:var(--ui-text-secondary)]">{uptimeSince}</p>
+                  <p className="flex items-center gap-3 text-sm font-semibold text-[color:var(--ui-text-primary)]">
+                    {networkInLabel ? (
+                      <span className="inline-flex items-center gap-1">
+                        <ArrowDown size={13} aria-hidden="true" className="text-[color:var(--ui-text-secondary)]" />
+                        <span className="sr-only">{t('settings.system.inbound')}</span>
+                        {networkInLabel}
+                      </span>
+                    ) : null}
+                    {networkOutLabel ? (
+                      <span className="inline-flex items-center gap-1">
+                        <ArrowUp size={13} aria-hidden="true" className="text-[color:var(--ui-text-secondary)]" />
+                        <span className="sr-only">{t('settings.system.outbound')}</span>
+                        {networkOutLabel}
+                      </span>
+                    ) : null}
+                  </p>
                 </div>
-              </div>
-              <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
-                <div className="flex items-center justify-between">
+              ) : null}
+
+              {latencyPick ? (
+                <div className="flex min-h-0 flex-1 flex-col rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+                  <div className="flex items-center justify-between gap-3">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">{t('settings.system.latency')}</p>
-                  <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
-                    {latencyValue === null ? '—' : `${Math.round(latencyValue)}${latency?.entity.unit ? ` ${latency.entity.unit}` : ' ms'}`}
+                    <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{formatLatency(latencyPick.ms)}</p>
+                  </div>
+                  <div className="mt-2 h-12 min-w-0 flex-1">
+                    <MiniSparkline id="settings-latency-trend" data={latencyHistory} />
+                  </div>
+                </div>
+              ) : null}
+
+              {hasSpeedTest ? (
+                <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+                  <p className="flex items-center gap-1.5 text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
+                    <Gauge size={13} className="shrink-0" /> {t('settings.system.speedTest')}
                   </p>
+                  <div className={`mt-2 grid gap-2 ${SPEED_GRID_COLUMNS[speedFigures.length] ?? 'grid-cols-3'}`}>
+                    {speedFigures.map(({ key, icon: FigureIcon, label, value }) => (
+                      <div key={key} className="min-w-0">
+                        <p className="flex items-center gap-1 truncate text-[10px] font-semibold uppercase tracking-[0.1em] text-[color:var(--ui-text-secondary)]">
+                          <FigureIcon size={11} aria-hidden="true" className="shrink-0" />
+                          <span className="truncate">{label}</span>
+                        </p>
+                        <p className="mt-0.5 truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">{value}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
-                <div className="mt-2 h-12 min-w-0 flex-1">
-                  <MiniSparkline id="settings-latency-trend" data={latencyHistory} />
-                </div>
-              </div>
+              ) : null}
+
+              {networkTiles.length === 0 && !latencyPick && !hasSpeedTest && !networkInLabel && !networkOutLabel ? (
+                <p className="rounded-xl bg-[color:var(--ui-surface-glass)] px-3 py-6 text-center text-xs font-medium text-[color:var(--ui-text-secondary)]">
+                  {t('settings.system.telemetryUnavailable')}
+                </p>
+              ) : null}
             </div>
           </BentoCard>
 
@@ -2097,17 +2455,30 @@ export default function SettingsDashboard({
             title={t('settings.system.backup')}
             subtitle={t('settings.system.backupSubtitle')}
             className="sm:col-span-1 lg:col-span-3"
+            headerRight={
+              backupsStaleHealth && backupsStaleHealth !== 'unknown' ? (
+                <StatusChip tone={healthTone(backupsStaleHealth, 'warn')}>
+                  {backupsStaleHealth === 'ok' ? t('settings.system.backupsFresh') : t('settings.system.backupsStale')}
+                </StatusChip>
+              ) : null
+            }
           >
             <div className="flex flex-1 flex-col gap-3">
               <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3.5">
                 <div className="flex items-center justify-between gap-3">
                   <div className="min-w-0">
                     <p className="text-[11px] font-semibold uppercase tracking-[0.12em] text-[color:var(--ui-text-secondary)]">
-                  {t('settings.system.lastSnapshot')}
+                      {t('settings.system.lastBackup')}
                     </p>
                     <p className="mt-1 truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
-                    {lastBackupLabel ?? t('settings.system.noBackupDetected')}
+                      {lastBackupLabel ?? t('settings.system.noBackupDetected')}
                     </p>
+                    {nextBackupLabel ? (
+                      <p className="mt-1 flex min-w-0 items-center gap-1.5 text-[11px] font-medium text-[color:var(--ui-text-secondary)]">
+                        <CalendarClock size={12} aria-hidden="true" className="shrink-0" />
+                        <span className="truncate">{t('settings.system.nextBackup', { date: nextBackupLabel })}</span>
+                      </p>
+                    ) : null}
                   </div>
                   {backupSizeLabel ? (
                     <span className="shrink-0 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-strong)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--ui-text-secondary)]">
@@ -2156,7 +2527,31 @@ export default function SettingsDashboard({
             </div>
           </BentoCard>
 
-          {/* 5 — Danger Zone / Power */}
+          {/* 5 — Hardware and services, only with at least one sensor to show */}
+          {hardwareTiles.length > 0 ? (
+            <BentoCard
+              icon={MonitorCog}
+              title={t('settings.system.hardware')}
+              subtitle={t('settings.system.hardwareSubtitle')}
+              className="sm:col-span-2 lg:col-span-6"
+            >
+              <div
+                className={`grid grid-cols-1 gap-3 ${hardwareTiles.length > 1 ? 'sm:grid-cols-2' : ''} ${
+                  HARDWARE_GRID_COLUMNS[Math.min(hardwareTiles.length, 4)] ?? ''
+                }`}
+              >
+                {hardwareTiles.map(({ key, ...tile }, index) => (
+                  <ReadingTile
+                    key={key}
+                    {...tile}
+                    className={oddLastSpan(index, hardwareTiles.length, 'sm:col-span-2 lg:col-span-1')}
+                  />
+                ))}
+              </div>
+            </BentoCard>
+          ) : null}
+
+          {/* 6 — Danger Zone / Power */}
           <BentoCard
             icon={AlertTriangle}
             title={t('settings.system.power')}
@@ -2217,7 +2612,7 @@ export default function SettingsDashboard({
               </p>
             ) : null}
             {haError ? (
-              <p className="inline-flex items-center gap-2 rounded-full border border-rose-400/25 bg-rose-500/[0.07] px-3.5 py-2 text-xs font-semibold text-rose-200">
+              <p className="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_8%,transparent)] px-3.5 py-2 text-xs font-semibold text-[color:var(--ui-danger)]">
                 <AlertTriangle size={13} /> {haError}
               </p>
             ) : null}

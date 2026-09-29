@@ -29,6 +29,8 @@ from .const import (
     VERSION,
 )
 
+from .radio import async_register_radio
+
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
@@ -169,6 +171,12 @@ async def async_setup_entry(
             ]
         )
         domain_data["static_registered"] = True
+
+    # Views and websocket commands cannot be unregistered, so they are added
+    # once per Home Assistant start, not on every reload of the entry.
+    if not domain_data.get("radio_registered"):
+        async_register_radio(hass)
+        domain_data["radio_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(

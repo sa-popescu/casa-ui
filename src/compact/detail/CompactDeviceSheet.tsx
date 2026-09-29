@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 import { SlidersHorizontal } from 'lucide-react';
 import { DetailSheet } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -22,6 +22,31 @@ export function hasCompactDetail(widget: Widget | null | undefined): widget is W
   return Boolean(widget && COMPACT_KINDS.has(widget.kind));
 }
 
+const COMPACT_KIND_BY_DOMAIN: Record<string, Widget['kind']> = {
+  media_player: 'media',
+  light: 'light',
+  switch: 'switch',
+  input_boolean: 'switch',
+  fan: 'fan',
+  climate: 'climate',
+  cover: 'cover',
+};
+
+// The compact detail kind for an entity that has no card on Home (a player
+// with no room, say), or undefined when it has none.
+export function compactKindForEntity(entityId: string): Widget['kind'] | undefined {
+  return COMPACT_KIND_BY_DOMAIN[entityId.split('.')[0]];
+}
+
+export type DetailRoomOption = { id: string; name: string };
+
+export type DetailRoomControl = {
+  areaId: string | null;
+  options: DetailRoomOption[];
+  // Resolves false when Home Assistant refused the change.
+  onChange: (areaId: string | null) => Promise<boolean>;
+};
+
 export type CompactDeviceCommands = {
   climate: ClimateCommands;
   light: LightCommands;
@@ -41,6 +66,8 @@ type CompactDeviceSheetProps = {
   commands: CompactDeviceCommands;
   onClose: () => void;
   onShowAllControls: () => void;
+  // Present for administrators: moves the device to another room.
+  room?: DetailRoomControl;
 };
 
 // A device's detail as the redesign draws it: the controls people use every
@@ -55,6 +82,7 @@ export function CompactDeviceSheet({
   commands,
   onClose,
   onShowAllControls,
+  room,
 }: CompactDeviceSheetProps) {
   const { t, formatNumber } = useI18n();
   const entity = states[widget.entityId];
@@ -121,11 +149,51 @@ export function CompactDeviceSheet({
             <ReadingList items={related.readings} />
           </DetailSection>
         ) : null}
+        {room ? <RoomPicker room={room} /> : null}
         <button type="button" className="cx-secondary-button cx-detail-more" onClick={onShowAllControls}>
           <SlidersHorizontal size={16} aria-hidden="true" />
           {t('compact.detail.allControls')}
         </button>
       </div>
     </DetailSheet>
+  );
+}
+
+// Which room the device is in, changeable in place. Home Assistant is the
+// authority: the choice shows as saved only once it accepted it.
+function RoomPicker({ room }: { room: DetailRoomControl }) {
+  const { t } = useI18n();
+  const [pending, setPending] = useState<string | null | undefined>(undefined);
+  const [failed, setFailed] = useState(false);
+  const value = pending !== undefined ? pending : room.areaId;
+
+  const choose = async (next: string | null) => {
+    setPending(next);
+    setFailed(false);
+    const saved = await room.onChange(next);
+    setPending(undefined);
+    setFailed(!saved);
+  };
+
+  return (
+    <DetailSection title={t('compact.detail.room')}>
+      <div className="cx-room-row">
+        <select
+          className="cx-room-select"
+          value={value ?? ''}
+          disabled={pending !== undefined}
+          aria-label={t('compact.detail.room')}
+          onChange={(event) => void choose(event.target.value || null)}
+        >
+          <option value="">{t('compact.detail.noRoom')}</option>
+          {room.options.map((option) => (
+            <option key={option.id} value={option.id}>
+              {option.name}
+            </option>
+          ))}
+        </select>
+      </div>
+      {failed ? <p className="cx-room-note cx-room-note--error">{t('compact.detail.roomFailed')}</p> : null}
+    </DetailSection>
   );
 }
