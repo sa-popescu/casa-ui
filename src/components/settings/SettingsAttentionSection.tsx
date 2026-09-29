@@ -1,3 +1,4 @@
+import type { HomeAttentionSuppression } from '../homeAttention/homeAttentionSuppressions';
 import {
   BatteryLow,
   BellRing,
@@ -26,6 +27,9 @@ type SettingsAttentionSectionProps = {
   onReset: () => void;
   suppressedCount?: number;
   onClearSuppressions?: () => void;
+  // Each ignored or snoozed alert, to turn back on one at a time.
+  suppressions?: HomeAttentionSuppression[];
+  onReleaseSuppression?: (itemId: string) => void;
 };
 
 type CategoryOption = {
@@ -146,8 +150,10 @@ export function SettingsAttentionSection({
   onReset,
   suppressedCount = 0,
   onClearSuppressions,
+  suppressions = [],
+  onReleaseSuppression,
 }: SettingsAttentionSectionProps) {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
   const categoryOptions = CATEGORY_OPTIONS.map((option) => ({
     ...option,
     title: t(`settings.attention.category.${option.id}.title` as Parameters<typeof t>[0]),
@@ -297,6 +303,33 @@ export function SettingsAttentionSection({
               {t('settings.attention.showAgain')}
             </button>
           </div>
+          {suppressions.length > 0 && onReleaseSuppression ? (
+            <ul className="mt-4 divide-y divide-[color:var(--ui-separator)] rounded-xl border border-[color:var(--ui-border)]">
+              {suppressions.map((entry) => (
+                <li key={entry.itemId} className="flex min-h-14 items-center gap-3 px-4 py-2">
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
+                      {entry.title ?? entry.itemId}
+                    </span>
+                    <span className="block text-xs text-[color:var(--ui-text-secondary)]">
+                      {entry.mode === 'snooze' && entry.until
+                        ? t('compact.attention.snoozedUntil', {
+                            time: formatDate(entry.until, { weekday: 'short', hour: '2-digit', minute: '2-digit' }),
+                          })
+                        : t('compact.attention.ignored')}
+                    </span>
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => onReleaseSuppression(entry.itemId)}
+                    className="inline-flex min-h-10 shrink-0 items-center justify-center rounded-full border border-[color:var(--ui-border-strong)] px-3.5 text-xs font-semibold text-[color:var(--ui-text-primary)]"
+                  >
+                    {t('compact.attention.release')}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </section>
       ) : null}
 

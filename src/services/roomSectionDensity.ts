@@ -60,11 +60,16 @@ export type RoomSectionDensity = 'inline' | 'dense' | 'standard';
 /** Above this many tiles a group has amortised its chrome and keeps its spans. */
 export const ROOM_SECTION_DENSE_MAX_TILES = 3;
 
-/** Columns a dense group uses, per breakpoint. Wider viewports already fit more. */
+/**
+ * Columns a dense group uses, per breakpoint. Wider viewports already fit more.
+ * At lg the sections sit in a column about 560px wide, where five columns left
+ * each tile 100px and the device name two letters long; three give each tile
+ * a third of the row, as on a wide screen.
+ */
 const DENSE_GRID_COLS: Record<GridEngineBreakpoint, number> = {
   '2xl': 6,
   xl: 6,
-  lg: 5,
+  lg: 3,
   md: 4,
   sm: 3,
   xs: 3,

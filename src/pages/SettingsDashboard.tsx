@@ -948,6 +948,7 @@ export default function SettingsDashboard({
   const {
     suppressions: attentionSuppressions,
     clearSuppressions: clearAttentionSuppressions,
+    releaseItem: releaseAttentionSuppression,
   } = useHomeAttentionSuppressions();
   const restoreInputRef = useRef<HTMLInputElement | null>(null);
   const [actionFeedback, setActionFeedback] = useState<string>('');
@@ -1696,6 +1697,8 @@ export default function SettingsDashboard({
             onReset={resetAttentionPreferences}
             suppressedCount={attentionSuppressions.length}
             onClearSuppressions={clearAttentionSuppressions}
+            suppressions={attentionSuppressions}
+            onReleaseSuppression={releaseAttentionSuppression}
           />
         )}
       </SettingsDetailShell>

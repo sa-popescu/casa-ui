@@ -704,26 +704,51 @@ function isFloorCarouselInteractiveTarget(target: EventTarget | null) {
   return target instanceof Element && Boolean(target.closest('button, input, textarea, select, a, [data-no-floor-drag="true"]'));
 }
 
+const ROOMS_GRID_GAP_PX = 24;
+
+/*
+ * On a wide screen the sections stack inside three columns (comfort | sensors
+ * and lights | security and media), each one a plain vertical stack, so a tall
+ * section never leaves a hole beside a short one the way shared grid rows did.
+ * Below 1280px the comfort and security columns share the left side.
+ * On a phone the column wrappers step aside (display: contents) and every
+ * section takes its own row in the single-column order below.
+ */
 function getRoomsGridStructure(
   isMobile: boolean,
   isMediaActive: boolean,
   isSecurityAlert: boolean,
   hideMediaArea = false,
   visibleMobileAreas?: string[],
+  isWide = true,
 ): React.CSSProperties {
   if (!isMobile) {
-    return {
-      display: 'grid',
-      gridTemplateColumns: 'minmax(16rem,1.2fr) minmax(0,1fr) minmax(0,1fr) minmax(16rem,1.2fr)',
-      gridTemplateRows: 'auto auto auto auto',
-      gap: '24px',
-      gridTemplateAreas: `
-        "header header          header          header"
-        "clima  sensors         sensors         security_cams"
-        "clima  lights_switches lights_switches security_cams"
-        "clima  lights_switches lights_switches media"
-      `,
-    };
+    return isWide
+      ? {
+          display: 'grid',
+          gridTemplateColumns: 'minmax(16rem,1fr) minmax(0,1.7fr) minmax(16rem,1fr)',
+          gridTemplateRows: 'auto auto',
+          alignItems: 'start',
+          gap: `${ROOMS_GRID_GAP_PX}px`,
+          gridTemplateAreas: `
+            "header header header"
+            "col_a  col_b  col_c"
+          `,
+        }
+      : {
+          display: 'grid',
+          gridTemplateColumns: 'minmax(17rem,1fr) minmax(0,1.6fr)',
+          // The last row is flexible, so the tall middle column stretches it
+          // and the comfort column keeps its natural height with no hole.
+          gridTemplateRows: 'auto auto 1fr',
+          alignItems: 'start',
+          gap: `${ROOMS_GRID_GAP_PX}px`,
+          gridTemplateAreas: `
+            "header header"
+            "col_a  col_b"
+            "col_c  col_b"
+          `,
+        };
   }
 
   let mobileAreas = ['header', 'clima', 'lights_switches', 'sensors', 'media', 'security_cams'];
@@ -4875,10 +4900,28 @@ export function RoomsDashboard({
         ) : (
           <p className="mb-3 text-[0.68rem] font-semibold uppercase tracking-[0.18em] text-[color:var(--ui-text-tertiary)]">{rt('sectionNotConfigured')}</p>
         )}
-        <div className="flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-dashed border-[color:var(--ui-border-strong)] px-4 py-3">
-          <div className="min-w-[10rem] flex-1">
-            <h2 className="text-sm font-semibold leading-snug text-[color:var(--ui-text-primary)]">{title}</h2>
-            <p className="mt-0.5 text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">{description}</p>
+        <div
+          className={cn(
+            'flex min-w-0 flex-wrap items-center gap-3 rounded-xl border border-dashed border-[color:var(--ui-border-strong)]',
+            isMobileOutsideGrid ? 'px-4 py-3' : 'px-3 py-2',
+          )}
+        >
+          {/* In the wide layout an empty section is one line; the longer
+              explanation stays as the tooltip. */}
+          <div className="min-w-[10rem] flex-1" title={isMobileOutsideGrid ? undefined : description}>
+            <h2
+              className={cn(
+                'leading-snug',
+                isMobileOutsideGrid
+                  ? 'text-sm font-semibold text-[color:var(--ui-text-primary)]'
+                  : 'text-xs font-medium text-[color:var(--ui-text-secondary)]',
+              )}
+            >
+              {title}
+            </h2>
+            {isMobileOutsideGrid ? (
+              <p className="mt-0.5 text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">{description}</p>
+            ) : null}
           </div>
           {editTarget && canOpenEmptySection ? (
             <button
@@ -6541,7 +6584,7 @@ export function RoomsDashboard({
     };
 
     return (
-      <div className="fixed inset-0 z-[260] overflow-hidden bg-[#05070d]/86 text-white backdrop-blur-3xl">
+      <div className="dashboard-theme-dark fixed inset-0 z-[260] overflow-hidden bg-[#05070d]/86 text-white backdrop-blur-3xl">
         <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(180deg,rgba(255,255,255,0.08),rgba(255,255,255,0.02)_28%,rgba(0,0,0,0.18))]" />
         <div className="relative z-10 flex h-full min-h-0 w-full flex-col p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] sm:p-6 lg:p-8">
           <header className="relative flex shrink-0 items-start justify-center">
@@ -7086,10 +7129,25 @@ export function RoomsDashboard({
     switchesCluster,
   ]);
 
+  const isWideRoomsGrid = roomsGridBreakpoint === 'xl' || roomsGridBreakpoint === '2xl';
   const roomsGridStyle = React.useMemo(
-    () => getRoomsGridStructure(isMobileRoomsGrid, isAnyMediaActive, isSecurityAlert, showMediaBottomBar, mobileVisibleGridAreas),
-    [isAnyMediaActive, isMobileRoomsGrid, isSecurityAlert, mobileVisibleGridAreas, showMediaBottomBar],
+    () =>
+      getRoomsGridStructure(
+        isMobileRoomsGrid,
+        isAnyMediaActive,
+        isSecurityAlert,
+        showMediaBottomBar,
+        mobileVisibleGridAreas,
+        isWideRoomsGrid,
+      ),
+    [isAnyMediaActive, isMobileRoomsGrid, isSecurityAlert, isWideRoomsGrid, mobileVisibleGridAreas, showMediaBottomBar],
   );
+  // A column of the wide layout; on a phone it steps aside so its sections
+  // land in the single-column grid by their own area names.
+  const roomsGridColumnStyle = (area: 'col_a' | 'col_b' | 'col_c'): React.CSSProperties =>
+    isMobileRoomsGrid
+      ? { display: 'contents' }
+      : { gridArea: area, display: 'flex', flexDirection: 'column', gap: `${ROOMS_GRID_GAP_PX}px`, minWidth: 0 };
 
   /**
    * The property sheet: pick a home, name it, and move a floor that was grouped
@@ -7660,6 +7718,7 @@ export function RoomsDashboard({
             </div>
           </header>
 
+          <div className="rooms-grid-column" style={roomsGridColumnStyle('col_a')}>
           {/*
             The comfort area. A fan is a climate device, so it rides here with
             the thermostats instead of in the switch grid, and the area is
@@ -7855,18 +7914,10 @@ export function RoomsDashboard({
               },
             )
           )}
+          </div>
 
+        <div className="rooms-grid-column" style={roomsGridColumnStyle('col_b')}>
         {renderSensorSection()}
-
-        {renderWidgetCluster(securityCluster, {
-          sectionId: 'security',
-          label: rt('security'),
-          allEntityIds: getRoomSectionEntityIds('security', activeBuckets),
-          keepFullCards: true,
-          gridArea: 'security_cams',
-          emptyTitle: rt('noSecurity'),
-          emptyDescription: rt('securityEmptyDescription'),
-        })}
 
         {lightsCluster || switchesCluster ? (
           <section
@@ -7900,8 +7951,21 @@ export function RoomsDashboard({
             },
           )
         ) : null}
+        </div>
+
+        <div className="rooms-grid-column" style={roomsGridColumnStyle('col_c')}>
+        {renderWidgetCluster(securityCluster, {
+          sectionId: 'security',
+          label: rt('security'),
+          allEntityIds: getRoomSectionEntityIds('security', activeBuckets),
+          keepFullCards: true,
+          gridArea: 'security_cams',
+          emptyTitle: rt('noSecurity'),
+          emptyDescription: rt('securityEmptyDescription'),
+        })}
 
         {renderMediaPlayerArea()}
+        </div>
         </main>
         {renderMobileBottomEmptySections()}
       </div>
@@ -7909,7 +7973,7 @@ export function RoomsDashboard({
       {renderMediaBottomBar()}
       {renderPropertySheet()}
       {isFloorLayerOpen ? (
-        <div className="fixed inset-0 z-[240] flex flex-col items-center justify-center bg-black/20 p-6 backdrop-blur-md">
+        <div className="dashboard-theme-dark fixed inset-0 z-[240] flex flex-col items-center justify-center bg-[rgb(14_15_17_/_0.94)] p-6">
           <button
             type="button"
             onClick={() => setIsFloorLayerOpen(false)}
@@ -8112,7 +8176,7 @@ export function RoomsDashboard({
         </div>
       ) : null}
       {isManageOpen && canManageRooms ? (
-        <div className="fixed inset-0 z-[280] flex items-stretch justify-stretch p-0 md:items-center md:justify-center md:p-8">
+        <div className="dashboard-theme-dark fixed inset-0 z-[280] flex items-stretch justify-stretch p-0 md:items-center md:justify-center md:p-8">
           <button
             type="button"
             className="absolute inset-0 bg-black/70 backdrop-blur-xl"

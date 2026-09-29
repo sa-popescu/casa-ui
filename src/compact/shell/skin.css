@@ -181,8 +181,11 @@
   }
 }
 
-/* Page headers scroll with the page; nothing pins itself over the content. */
-.cx-root :is(.rooms-page-header, .media-page-header) {
+/* Page headers scroll with the page; nothing pins itself over the content.
+   The nested header (Settings pages, profile) used to stay pinned with a
+   background that faded in only when its parent was the scroller, so in the
+   compact shell the page ran under a transparent header. */
+.cx-root :is(.rooms-page-header, .media-page-header, .nested-page-header) {
   position: relative;
   top: auto;
 }
@@ -227,6 +230,13 @@
   display: none;
 }
 
+/* Rooms, wide layout: sections fill their column's width. Several set
+   align-self: start inline for the old shared grid, which in a column would
+   shrink them to their content. */
+.rooms-grid-column > * {
+  align-self: stretch !important;
+}
+
 /* Rooms: one chip per room, the current one filled, as in the mockup. */
 .rooms-room-chip {
   flex-shrink: 0;
@@ -243,7 +253,10 @@
   cursor: pointer;
 }
 
-.rooms-room-chip:hover {
+/* Hover only on the chips that are not current: the current one keeps its
+   light-on-dark text, which the hover colour used to paint over. */
+.rooms-room-chip:not(.rooms-room-chip-active):hover {
+  border-color: var(--ui-border-strong);
   color: var(--ui-text-primary);
 }
 

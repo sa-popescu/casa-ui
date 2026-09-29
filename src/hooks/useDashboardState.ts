@@ -4,6 +4,7 @@ import { formatForecastLabel } from '../i18n/forecastLabels';
 import type { MockEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
 import type { HaConnectionStatus } from './useHaLiveConnection';
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
+import { pickWeatherEntityId, scoreWeatherEntity } from '../services/weatherEntityRanking';
 
 export interface FavoriteDevice {
   id: string;
@@ -508,23 +509,20 @@ function useDashboardStateInternal(options?: UseDashboardStateOptions) {
   const callHaApi = options?.haCallApi;
   const [liveWeatherForecast, setLiveWeatherForecast] =
     useState<LiveWeatherForecastByType>(EMPTY_LIVE_WEATHER_FORECAST);
-  const weatherEntityCandidates = useMemo(
-    () => Object.keys(haStates).filter((entityId) => entityId.startsWith('weather.')),
-    [haStates],
-  );
+  // The configured entity, else the one that can say the most (see
+  // pickWeatherEntityId). Recomputed only when the pick itself may change.
+  const weatherEntityRankingKey = Object.keys(haStates)
+    .filter((entityId) => entityId.startsWith('weather.'))
+    .map((entityId) => `${entityId}:${scoreWeatherEntity(entityId, haStates[entityId])}`)
+    .join('|');
   const resolvedWeatherEntityId = useMemo(() => {
-    if (!haConnected || weatherEntityCandidates.length === 0) {
+    if (!haConnected || !weatherEntityRankingKey) {
       return undefined;
     }
-    if (
-      preferredWeatherEntityId &&
-      preferredWeatherEntityId.startsWith('weather.') &&
-      weatherEntityCandidates.includes(preferredWeatherEntityId)
-    ) {
-      return preferredWeatherEntityId;
-    }
-    return weatherEntityCandidates[0];
-  }, [haConnected, preferredWeatherEntityId, weatherEntityCandidates]);
+    return pickWeatherEntityId(haStates, preferredWeatherEntityId) ?? undefined;
+    // haStates changes on every state update; the key captures what matters.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [haConnected, preferredWeatherEntityId, weatherEntityRankingKey]);
 
   const toggleLamp = () => {
     setLampOn((current) => {

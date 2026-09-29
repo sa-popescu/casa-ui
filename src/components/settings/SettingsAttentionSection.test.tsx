@@ -68,7 +68,7 @@ describe('SettingsAttentionSection', () => {
       />,
     );
 
-    expect(screen.getByText('2 avvisi sono temporaneamente nascosti.')).toBeTruthy();
+    expect(screen.getByText('2 avvisi sono nascosti.')).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Mostra di nuovo' }));
     expect(onClearSuppressions).toHaveBeenCalledTimes(1);
   });

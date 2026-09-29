@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.1.0-beta.18 - 2026-09-29
+
+### Added
+
+- Settings lists each ignored or snoozed alert, with a button to turn it
+  back on.
+
+### Changed
+
+- Ignored and snoozed alerts are kept in Home Assistant, so the choice holds
+  on every device and browser. Ignore now lasts until you turn the alert back
+  on, even if the problem clears and comes back.
+- Stronger contrast in both themes: darker secondary text, visible borders,
+  a canvas one step darker behind the cards.
+- Rooms on a wide screen stacks its sections in columns, with no holes
+  beside a tall section; empty sections take one line.
+- Weather picks the entity that has a forecast and the most readings when
+  none was chosen.
+
+### Fixed
+
+- The current room chip lost its label on hover.
+- The floor chooser and the room management screens were unreadable in the
+  light theme.
+- Two or three switches in a room were squeezed to a few letters at tablet
+  width.
+- Settings pages scrolled under a transparent header; the header now
+  scrolls away with the page.
+
 ## 0.1.0-beta.17 - 2026-09-28
 
 ### Added

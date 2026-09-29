@@ -29,28 +29,28 @@ function composite(foreground: Rgb, alpha: number, background: Rgb): Rgb {
 describe('semantic theme contrast', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/assets/index.css'), 'utf8');
 
-  const LIGHT_CANVAS: Rgb = [243, 243, 241];
+  const LIGHT_CANVAS: Rgb = [237, 237, 234];
   const LIGHT_SURFACE: Rgb = [255, 255, 255];
   const DARK_CANVAS: Rgb = [14, 15, 17];
   const DARK_SURFACE: Rgb = [23, 25, 28];
 
   it.each([
     ['Light primary', [22, 23, 26], LIGHT_CANVAS],
-    ['Light secondary', [91, 96, 104], LIGHT_CANVAS],
-    ['Light tertiary', [102, 107, 115], LIGHT_CANVAS],
+    ['Light secondary', [70, 74, 81], LIGHT_CANVAS],
+    ['Light tertiary', [88, 93, 101], LIGHT_CANVAS],
     ['Dark primary', [236, 237, 238], DARK_CANVAS],
-    ['Dark secondary', [160, 166, 173], DARK_CANVAS],
-    ['Dark tertiary', [134, 140, 148], DARK_CANVAS],
+    ['Dark secondary', [180, 185, 192], DARK_CANVAS],
+    ['Dark tertiary', [154, 160, 168], DARK_CANVAS],
   ] as Array<[string, Rgb, Rgb]>)('%s text meets WCAG AA on the canvas', (_label, text, canvas) => {
     expect(contrast(text, canvas)).toBeGreaterThanOrEqual(4.5);
   });
 
   // Tiles and rows sit on the surface, one step lighter than the dark canvas.
   it.each([
-    ['Light secondary', [91, 96, 104], LIGHT_SURFACE],
-    ['Light tertiary', [102, 107, 115], LIGHT_SURFACE],
-    ['Dark secondary', [160, 166, 173], DARK_SURFACE],
-    ['Dark tertiary', [134, 140, 148], DARK_SURFACE],
+    ['Light secondary', [70, 74, 81], LIGHT_SURFACE],
+    ['Light tertiary', [88, 93, 101], LIGHT_SURFACE],
+    ['Dark secondary', [180, 185, 192], DARK_SURFACE],
+    ['Dark tertiary', [154, 160, 168], DARK_SURFACE],
     ['Dark accent text', [143, 184, 255], DARK_SURFACE],
     ['Light accent text', [31, 95, 209], LIGHT_SURFACE],
   ] as Array<[string, Rgb, Rgb]>)('%s text meets WCAG AA on a surface', (_label, text, surface) => {
@@ -75,14 +75,14 @@ describe('semantic theme contrast', () => {
   });
 
   it('keeps the audited semantic colors in the global theme contract', () => {
-    expect(css).toContain('--ui-bg-canvas: #f3f3f1');
+    expect(css).toContain('--ui-bg-canvas: #ededea');
     expect(css).toContain('--ui-text-primary: #16171a');
-    expect(css).toContain('--ui-text-secondary: #5b6068');
-    expect(css).toContain('--ui-text-tertiary: #666b73');
+    expect(css).toContain('--ui-text-secondary: #464a51');
+    expect(css).toContain('--ui-text-tertiary: #585d65');
     expect(css).toContain('--ui-bg-canvas: #0e0f11');
     expect(css).toContain('--ui-text-primary: #ecedee');
-    expect(css).toContain('--ui-text-secondary: #a0a6ad');
-    expect(css).toContain('--ui-text-tertiary: #868c94');
+    expect(css).toContain('--ui-text-secondary: #b4b9c0');
+    expect(css).toContain('--ui-text-tertiary: #9aa0a8');
     expect(css).toContain('--ui-tone-light-text: #7a4f00');
     expect(css).toContain('--ui-tone-power-text: #1e6b32');
   });

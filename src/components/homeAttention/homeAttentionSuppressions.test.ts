@@ -9,6 +9,8 @@ import {
   readHomeAttentionSuppressions,
   resolveHomeAttentionSnoozeUntil,
   saveHomeAttentionSuppressions,
+  normalizeHomeAttentionSuppressions,
+  setHomeAttentionSuppressions,
   useHomeAttentionSuppressions,
 } from './homeAttentionSuppressions';
 
@@ -23,7 +25,10 @@ const warningItem: HomeAttentionItem = {
   activeSince: NOW - 20 * 60_000,
 };
 
-beforeEach(() => window.localStorage.clear());
+beforeEach(() => {
+  window.localStorage.clear();
+  setHomeAttentionSuppressions([]);
+});
 
 describe('homeAttentionSuppressions', () => {
   it('snoozes a non-critical item only until the selected deadline', () => {
@@ -83,4 +88,22 @@ describe('homeAttentionSuppressions', () => {
       NOW,
     )).toBe(false);
   });
+  it('upgrades dismissals stored with the older fingerprint', () => {
+    const [upgraded] = normalizeHomeAttentionSuppressions([
+      { itemId: warningItem.id, fingerprint: 'opening:binary_sensor.window|Finestra aperta|123|', mode: 'until_change' },
+    ]);
+    expect(isHomeAttentionItemSuppressed(warningItem, [upgraded], NOW)).toBe(true);
+  });
+
+  it('keeps a muted alert while it is resolved, and drops it when its entity leaves Home Assistant', () => {
+    const { result } = renderHook(() => useHomeAttentionSuppressions());
+    act(() => result.current.suppressItem(warningItem, 'until_change'));
+
+    act(() => result.current.pruneSuppressions([], new Set(['binary_sensor.window']), NOW));
+    expect(result.current.suppressions).toHaveLength(1);
+
+    act(() => result.current.pruneSuppressions([], new Set(['sensor.other']), NOW));
+    expect(result.current.suppressions).toHaveLength(0);
+  });
+
 });

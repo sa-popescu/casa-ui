@@ -2,6 +2,7 @@ import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { MockEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { isEntityUnavailable } from '../../services/entityAvailability';
+import { pickWeatherEntityId } from '../../services/weatherEntityRanking';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { describeTile, roomReadingKind, type TilePresentation, type Translate } from './tileModel';
 
@@ -173,10 +174,7 @@ export function buildHomeView({ sections, widgets: allWidgets, states, areas, t,
     : null;
 
   const weatherSection = sections.find((section) => section.kind === 'weather' && section.weatherEntityId);
-  const weatherEntityId =
-    weatherSection?.weatherEntityId ??
-    Object.keys(states).find((entityId) => entityId.startsWith('weather.') && !isEntityUnavailable(entityId, states[entityId]?.state)) ??
-    null;
+  const weatherEntityId = pickWeatherEntityId(states, weatherSection?.weatherEntityId);
 
   const average = (values: number[]) => values.reduce((sum, value) => sum + value, 0) / values.length;
   const indoor = indoorTemperatures.length > 0 || indoorHumidities.length > 0

@@ -11,6 +11,8 @@ import {
   useHomeAttentionSuppressions,
   type HomeAttentionSnoozePreset,
 } from './homeAttentionSuppressions';
+import { useHomeAttentionSync } from './homeAttentionSync';
+import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 
 export type VisibleHomeAttentionInput = {
   connected: boolean;
@@ -19,6 +21,9 @@ export type VisibleHomeAttentionInput = {
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HomeAttentionArea[];
   widgets?: Widget[];
+  // Shares ignored and snoozed alerts through Home Assistant; without it they
+  // stay on this device.
+  sync?: { callApi?: DashboardHaApiCaller | null; canWrite: boolean; userId: string };
 };
 
 // What needs the household's attention right now: the engine's items, filtered
@@ -32,6 +37,7 @@ export function useVisibleHomeAttention({
   deviceRegistry = [],
   areas = [],
   widgets = [],
+  sync,
 }: VisibleHomeAttentionInput) {
   const { locale } = useI18n();
   const [now, setNow] = useState(() => Date.now());
@@ -41,6 +47,12 @@ export function useVisibleHomeAttention({
   // has sent its states every item is "gone", so pruning then wiped every
   // dismissal on each reload; it waits for a connected, populated snapshot.
   const hasStates = connected && Object.keys(states).length > 0;
+  useHomeAttentionSync({
+    connected: connected && Boolean(sync),
+    callApi: sync?.callApi,
+    canWrite: sync?.canWrite ?? false,
+    userId: sync?.userId ?? '',
+  });
 
   useEffect(() => {
     const interval = window.setInterval(() => setNow(Date.now()), 60_000);
@@ -68,8 +80,8 @@ export function useVisibleHomeAttention({
 
   useEffect(() => {
     if (!hasStates) return;
-    pruneSuppressions(candidateItems, now);
-  }, [candidateItems, hasStates, now, pruneSuppressions]);
+    pruneSuppressions(candidateItems, new Set(Object.keys(states)), now);
+  }, [candidateItems, hasStates, now, pruneSuppressions, states]);
 
   const items = useMemo(
     () => candidateItems.filter((item) => !isHomeAttentionItemSuppressed(item, suppressions, now)),

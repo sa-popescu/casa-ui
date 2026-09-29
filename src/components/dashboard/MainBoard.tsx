@@ -9270,6 +9270,11 @@ export function MainBoard() {
     deviceRegistry: haDeviceRegistry,
     areas: haAreas,
     widgets,
+    sync: {
+      callApi: callHaApi,
+      canWrite: Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner),
+      userId: haCurrentUser?.id ?? '',
+    },
   });
 
   // Tells the compact skin (compact/shell/skin.css) that the shell is mounted.

@@ -67,7 +67,7 @@ export function NestedPageHeader({
       ref={headerRef}
       data-testid="nested-page-header"
       data-glass-progress={glassProgress.toFixed(2)}
-      className={clsx('sticky top-0 z-40 w-full', className)}
+      className={clsx('nested-page-header sticky top-0 z-40 w-full', className)}
     >
       <span
         aria-hidden="true"
