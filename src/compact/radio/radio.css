@@ -241,3 +241,25 @@
     display: none;
   }
 }
+
+/* Logos come from Home Assistant as 96 px images with transparent padding:
+   shown on a light plate so dark marks read in the dark theme too. */
+.cx-station__logo--image {
+  box-sizing: border-box;
+  padding: 3px;
+  background: #ffffff;
+}
+
+.cx-station__logo--image img {
+  object-fit: contain;
+}
+
+/* A station without a logo: its monogram in one of the tile tones. */
+.cx-station__logo--monogram,
+.cx-station[aria-pressed="true"] .cx-station__logo--monogram {
+  background: var(--cx-tile-icon-bg);
+  color: var(--cx-tile-icon);
+  font-size: 0.875rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}

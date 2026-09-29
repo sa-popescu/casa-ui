@@ -5,6 +5,7 @@ import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../service
 import type { MockEntityStateMap } from '../../types/ha';
 import {
   listRadioPlayers,
+  parseLogosPending,
   parseRadioStations,
   radioStreamPath,
   reconnectDelay,
@@ -64,6 +65,9 @@ const STALL_TIMEOUT_MS = 12_000;
 const STABLE_PLAYBACK_MS = 30_000;
 // A Music Assistant player that is not playing by now did not take the station.
 const PLAYER_START_TIMEOUT_MS = 25_000;
+// Asking again for logos still being fetched: every few seconds, a few times.
+const LOGO_REFRESH_MS = 5_000;
+const MAX_LOGO_REFRESHES = 6;
 
 const RadioContext = createContext<RadioContextValue | null>(null);
 
@@ -153,18 +157,38 @@ export function RadioPlayerProvider({
     clearTimer(stableTimerRef);
   }, []);
 
+  // Home Assistant fetches logos in the background the first time; while it
+  // does, the list is asked for again a few times so they appear by themselves.
+  const logoRefreshesRef = useRef(0);
+  const logoTimerRef = useRef<number | null>(null);
   const loadStations = useCallback(() => {
     if (!connected) return;
     setStationsStatus((current) => (current === 'ready' ? current : 'loading'));
     void callApiRef.current<unknown>({ type: 'casaui/radio/stations' }, { reportError: false }).then((result) => {
       if (result === null) {
-        setStationsStatus('error');
+        setStationsStatus((current) => (current === 'ready' ? current : 'error'));
         return;
       }
       setStations(parseRadioStations(result));
       setStationsStatus('ready');
+      if (parseLogosPending(result) > 0 && logoRefreshesRef.current < MAX_LOGO_REFRESHES) {
+        logoRefreshesRef.current += 1;
+        if (logoTimerRef.current !== null) window.clearTimeout(logoTimerRef.current);
+        logoTimerRef.current = window.setTimeout(() => {
+          logoTimerRef.current = null;
+          loadStationsRef.current();
+        }, LOGO_REFRESH_MS);
+      }
     });
   }, [connected]);
+  const loadStationsRef = useRef(loadStations);
+  loadStationsRef.current = loadStations;
+  useEffect(
+    () => () => {
+      if (logoTimerRef.current !== null) window.clearTimeout(logoTimerRef.current);
+    },
+    [],
+  );
 
   // ── This device ─────────────────────────────────────────────────────────
 
@@ -325,7 +349,7 @@ export function RadioPlayerProvider({
         navigator.mediaSession.metadata = new MediaMetadata({
           title: stationLabel(next),
           artist: 'Radio',
-          artwork: next.image ? [{ src: next.image }] : [],
+          artwork: next.logo ? [{ src: next.logo, sizes: '96x96', type: 'image/webp' }] : [],
         });
         navigator.mediaSession.playbackState = 'playing';
       }

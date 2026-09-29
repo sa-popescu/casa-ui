@@ -37,7 +37,8 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.util.ssl import client_context
 
-from .const import VERSION
+from .const import DOMAIN, VERSION
+from .radio_logos import RadioLogoCache
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -124,7 +125,8 @@ async def async_list_stations(hass: HomeAssistant) -> list[dict[str, Any]]:
             {
                 "uri": uri,
                 "name": name,
-                "image": image if isinstance(image, str) and image.startswith("https://") else None,
+                # Fetched by Home Assistant for the logo, never by the browser.
+                "source_image": image if isinstance(image, str) else None,
                 "favorite": bool(item.get("favorite")),
             }
         )
@@ -426,10 +428,39 @@ async def _ws_radio_stations(
     except RadioUnavailableError as error:
         connection.send_error(msg["id"], "radio_unavailable", str(error))
         return
-    connection.send_result(msg["id"], {"stations": stations})
+    logos, pending = await hass.data[DOMAIN]["radio_logos"].async_logos(stations)
+    connection.send_result(
+        msg["id"],
+        {
+            "stations": [
+                {
+                    "uri": station["uri"],
+                    "name": station["name"],
+                    "favorite": station["favorite"],
+                    "logo": logos.get(station["uri"]),
+                }
+                for station in stations
+            ],
+            # Logos still being fetched: the dashboard asks again shortly.
+            "logos_pending": pending,
+        },
+    )
+
+
+async def _async_radio_browser_ids(hass: HomeAssistant, uri: str) -> list[str]:
+    """The Radio Browser entries Music Assistant maps a library radio to."""
+    item = await _music_assistant_client(hass).music.get_item_by_uri(uri)
+    return [
+        mapping.item_id
+        for mapping in getattr(item, "provider_mappings", None) or []
+        if mapping.provider_domain == "radiobrowser" and re.fullmatch(r"[0-9a-f-]{36}", mapping.item_id)
+    ]
 
 
 def async_register_radio(hass: HomeAssistant) -> None:
     """Register the station list and the stream relay, once per start."""
+    hass.data.setdefault(DOMAIN, {})["radio_logos"] = RadioLogoCache(
+        hass, lambda uri: _async_radio_browser_ids(hass, uri)
+    )
     hass.http.register_view(RadioStreamView(RadioStreamResolver(hass)))
     websocket_api.async_register_command(hass, _ws_radio_stations)

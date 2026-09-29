@@ -3,44 +3,58 @@ import { HA_PANEL_RADIO_STREAM_PATH } from '../../hooks/useHaPanelBridgeConnecti
 import {
   groupRadioStations,
   listRadioPlayers,
+  parseLogosPending,
   parseRadioStations,
   radioStreamPath,
   reconnectDelay,
   silentWavBytes,
   stationLabel,
+  stationMonogram,
+  stationTone,
 } from './radioModel';
 
+const station = (name: string, favorite = false) => ({ uri: 'library://radio/1', name, logo: null, favorite });
+
 describe('radio model', () => {
-  it('keeps only library radios with a name, and https logos only', () => {
+  it('keeps only library radios with a name, and inline logos only', () => {
     const stations = parseRadioStations({
       stations: [
-        { uri: 'library://radio/51', name: 'Radio ZU', image: 'https://radiozu.ro/favicon-96x96.png', favorite: false },
-        { uri: 'library://radio/47', name: ' Radio România Actualități ', image: 'http://insecure.example/logo.png' },
+        { uri: 'library://radio/51', name: 'Radio ZU', logo: 'data:image/webp;base64,UklGRg==', favorite: false },
+        { uri: 'library://radio/47', name: ' Radio România Actualități ', logo: 'https://radiozu.ro/favicon-96x96.png' },
         { uri: 'library://track/3', name: 'A track' },
         { uri: 'radiobrowser://radio/abc', name: 'Not in the library' },
         { uri: 'library://radio/9', name: '' },
       ],
+      logos_pending: 3,
     });
     expect(stations).toEqual([
-      { uri: 'library://radio/51', name: 'Radio ZU', image: 'https://radiozu.ro/favicon-96x96.png', favorite: false },
-      { uri: 'library://radio/47', name: 'Radio România Actualități', image: null, favorite: false },
+      { uri: 'library://radio/51', name: 'Radio ZU', logo: 'data:image/webp;base64,UklGRg==', favorite: false },
+      { uri: 'library://radio/47', name: 'Radio România Actualități', logo: null, favorite: false },
     ]);
     expect(parseRadioStations(null)).toEqual([]);
+    expect(parseLogosPending({ stations: [], logos_pending: 3 })).toBe(3);
+    expect(parseLogosPending({ stations: [] })).toBe(0);
   });
 
   it('puts the owner\'s stations before SomaFM, favourites first', () => {
     const groups = groupRadioStations(
       [
-        { uri: 'library://radio/15', name: 'SomaFM: Groove Salad', image: null, favorite: false },
-        { uri: 'library://radio/51', name: 'Radio ZU', image: null, favorite: false },
-        { uri: 'library://radio/58', name: 'Europa FM Romania', image: null, favorite: false },
-        { uri: 'library://radio/53', name: 'Radio Guerilla', image: null, favorite: true },
+        { ...station('SomaFM: Groove Salad'), uri: 'library://radio/15' },
+        { ...station('Radio ZU'), uri: 'library://radio/51' },
+        { ...station('Europa FM Romania'), uri: 'library://radio/58' },
+        { ...station('Radio Guerilla', true), uri: 'library://radio/53' },
       ],
       'ro',
     );
     expect(groups.map((group) => group.id)).toEqual(['local', 'somafm']);
-    expect(groups[0].stations.map((station) => station.name)).toEqual(['Radio Guerilla', 'Europa FM Romania', 'Radio ZU']);
+    expect(groups[0].stations.map((entry) => entry.name)).toEqual(['Radio Guerilla', 'Europa FM Romania', 'Radio ZU']);
     expect(stationLabel(groups[1].stations[0])).toBe('Groove Salad');
+  });
+
+  it('gives stations without a logo a telling monogram and a steady tone', () => {
+    const names = ['Pro FM', 'Radio Guerilla', 'Dance FM 89.5 Bucharest', 'Radio România Cultural', 'One FM Dance', 'SomaFM: Groove Salad', 'FM'];
+    expect(names.map((name) => stationMonogram(station(name)))).toEqual(['P', 'G', 'D', 'C', 'OD', 'GS', 'F']);
+    expect(stationTone(station('Pro FM'))).toBe(stationTone(station('Pro FM')));
   });
 
   it('builds the relay path the panel bridge agrees to sign', () => {

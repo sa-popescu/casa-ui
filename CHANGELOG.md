@@ -1,5 +1,22 @@
 # Changelog
 
+## 0.1.0-beta.24 - 2026-09-29
+
+### Fixed
+
+- Radio station logos never showed: the dashboard's Content Security Policy
+  allows images only from Home Assistant or as data: URIs. Home Assistant now
+  fetches each logo (Music Assistant's image, else the Radio Browser
+  favicon), renders it as a 96 px WebP, keeps it on disk and sends it inside
+  the station list. Stations without a logo get a coloured monogram, and the
+  list refreshes by itself while the first logos are being fetched.
+- The mini player showed a broken image for stations with a logo.
+
+### Changed
+
+- The owner's own stations are always shown in full; only SomaFM's long
+  list folds.
+
 ## 0.1.0-beta.23 - 2026-09-29
 
 ### Changed

@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
-import { Radio, Smartphone, Speaker } from 'lucide-react';
+import { Smartphone, Speaker } from 'lucide-react';
 import { SectionHeader } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useRadioPlayer } from './RadioPlayerContext';
 import { groupRadioStations, stationLabel, type RadioStation, type RadioTarget } from './radioModel';
+import { StationLogo } from './StationLogo';
 import './radio.css';
 
 // SomaFM has dozens of channels; the shelf shows this many until asked.
@@ -13,19 +14,6 @@ function sameTarget(first: RadioTarget | null, second: RadioTarget) {
   if (!first) return false;
   if (first.kind === 'device' || second.kind === 'device') return first.kind === second.kind;
   return first.entityId === second.entityId;
-}
-
-function StationLogo({ station }: { station: RadioStation }) {
-  const [failed, setFailed] = useState(false);
-  return (
-    <span className="cx-station__logo" aria-hidden="true">
-      {station.image && !failed ? (
-        <img src={station.image} alt="" loading="lazy" referrerPolicy="no-referrer" onError={() => setFailed(true)} />
-      ) : (
-        <Radio size={18} />
-      )}
-    </span>
-  );
 }
 
 /**
@@ -102,7 +90,9 @@ export function RadioSection() {
       ) : null}
 
       {groups.map((group) => {
-        const isOpen = expanded[group.id] || group.stations.length <= COLLAPSED_SHELF_SIZE + 2;
+        // The owner's own stations are all shown; SomaFM's long list folds.
+        const isOpen =
+          group.id === 'local' || expanded[group.id] || group.stations.length <= COLLAPSED_SHELF_SIZE + 2;
         const shown = isOpen ? group.stations : group.stations.slice(0, COLLAPSED_SHELF_SIZE);
         return (
           <div key={group.id} className="flex flex-col gap-2">

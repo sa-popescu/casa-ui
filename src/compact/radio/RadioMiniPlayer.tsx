@@ -1,7 +1,8 @@
-import { Radio, Square } from 'lucide-react';
+import { Square } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useRadioPlayer } from './RadioPlayerContext';
 import { stationLabel } from './radioModel';
+import { StationLogo } from './StationLogo';
 import './radio.css';
 
 /**
@@ -32,9 +33,7 @@ export function RadioMiniPlayer() {
 
   return (
     <div className="cx-radio-mini" role="region" aria-label={t('compact.radio.title')}>
-      <span className="cx-station__logo" aria-hidden="true">
-        {station.image ? <img src={station.image} alt="" referrerPolicy="no-referrer" /> : <Radio size={18} />}
-      </span>
+      <StationLogo station={station} />
       <span className="cx-radio-mini__text">
         <span className="cx-radio-mini__title">{stationLabel(station)}</span>
         <span className="cx-radio-mini__status" data-status={status} aria-live="polite">

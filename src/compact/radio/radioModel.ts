@@ -6,7 +6,9 @@ import type { MockEntityStateMap } from '../../types/ha';
 export type RadioStation = {
   uri: string;
   name: string;
-  image: string | null;
+  // A data: URI Home Assistant made from the station's logo; the page's CSP
+  // lets no other image source through.
+  logo: string | null;
   favorite: boolean;
 };
 
@@ -32,11 +34,38 @@ export function parseRadioStations(payload: unknown): RadioStation[] {
     stations.push({
       uri: entry.uri,
       name: entry.name.trim(),
-      image: typeof entry.image === 'string' && entry.image.startsWith('https://') ? entry.image : null,
+      logo: typeof entry.logo === 'string' && entry.logo.startsWith('data:image/') ? entry.logo : null,
       favorite: entry.favorite === true,
     });
   }
   return stations;
+}
+
+// Logos Home Assistant is still fetching; the list is asked for again.
+export function parseLogosPending(payload: unknown): number {
+  const value = payload && typeof payload === 'object' ? (payload as { logos_pending?: unknown }).logos_pending : 0;
+  return typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : 0;
+}
+
+// Words that say nothing about which station it is.
+const GENERIC_WORDS = new Set(['radio', 'fm', 'am', 'romania', 'românia', 'bucharest', 'bucurești', 'somafm:', 'somafm', 'the']);
+
+// One or two letters for a station without a logo: "Pro FM" P, "Radio
+// Guerilla" G, "Dance FM 89.5 Bucharest" D, "Radio România Cultural" C.
+export function stationMonogram(station: RadioStation) {
+  const words = stationLabel(station).split(/\s+/).filter(Boolean);
+  const telling = words.filter((word) => !GENERIC_WORDS.has(word.toLocaleLowerCase()) && /\p{L}/u.test(word));
+  const source = telling.length > 0 ? telling : words;
+  const letters = source.slice(0, 2).map((word) => (word.match(/\p{L}|\d/u)?.[0] ?? '').toLocaleUpperCase());
+  return letters.join('') || '?';
+}
+
+// The same tile tone for the same station every time.
+const MONOGRAM_TONES = ['media', 'cool', 'heat', 'power', 'light'] as const;
+export function stationTone(station: RadioStation) {
+  let hash = 0;
+  for (const character of station.name) hash = (hash * 31 + character.charCodeAt(0)) >>> 0;
+  return MONOGRAM_TONES[hash % MONOGRAM_TONES.length];
 }
 
 // SomaFM's channels come as "SomaFM: Groove Salad"; on their own shelf the
