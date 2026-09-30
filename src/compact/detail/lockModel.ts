@@ -1,7 +1,7 @@
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { resolveDeviceBatteryLevel, resolveDeviceTelemetryEntities } from '../../utils/deviceTelemetry';
 
 // Home Assistant's LockEntityFeature.OPEN: the lock can release the latch.
@@ -54,7 +54,7 @@ const PENDING_STATES: Record<string, LockDetailState> = {
   open: 'opening',
 };
 
-function supportedFeatures(entity: MockEntityState | undefined): number {
+function supportedFeatures(entity: HaEntityState | undefined): number {
   if (typeof entity?.supportedFeatures === 'number') return entity.supportedFeatures;
   const raw = Number(entity?.rawAttributes?.supported_features);
   return Number.isFinite(raw) ? raw : 0;
@@ -62,7 +62,7 @@ function supportedFeatures(entity: MockEntityState | undefined): number {
 
 // The lock's state as Home Assistant reports it, except while a command sent
 // from here is still on its way: then it is the movement, never the result.
-export function resolveLockState(entity: MockEntityState | undefined): { state: LockDetailState; pending: boolean } {
+export function resolveLockState(entity: HaEntityState | undefined): { state: LockDetailState; pending: boolean } {
   const pendingAction = entity?.rawAttributes?.[LOCK_PENDING_ATTRIBUTE];
   if (typeof pendingAction === 'string' && PENDING_STATES[pendingAction]) {
     return { state: PENDING_STATES[pendingAction], pending: true };
@@ -76,7 +76,7 @@ export function lockStateKey(state: LockDetailState): TranslationKey {
   return STATE_KEYS[state];
 }
 
-export function describeLock(entity: MockEntityState | undefined): LockDetailModel {
+export function describeLock(entity: HaEntityState | undefined): LockDetailModel {
   const { state, pending } = resolveLockState(entity);
   const moving = state === 'locking' || state === 'unlocking' || state === 'opening';
   const isBusy = pending || moving;
@@ -113,7 +113,7 @@ export function findLockSensors({
 }: {
   entityId: string;
   batteryEntityId?: string;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
 }): LockSensors {
   const telemetry = resolveDeviceTelemetryEntities({

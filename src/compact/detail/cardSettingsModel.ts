@@ -1,5 +1,5 @@
 import type { MicroWidget, Widget } from '../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { compactKindForEntity } from './CompactDeviceSheet';
 import { isLinkableEntity, linkedEntityIds } from './linkedEntities';
 
@@ -39,19 +39,19 @@ export function clampActivityHours(value: number) {
   return Math.min(MAX_ACTIVITY_HOURS, Math.max(MIN_ACTIVITY_HOURS, Math.round(value)));
 }
 
-function friendlyName(entityId: string, entity: MockEntityState | undefined) {
+function friendlyName(entityId: string, entity: HaEntityState | undefined) {
   const raw = entity?.rawAttributes?.friendly_name;
   return typeof raw === 'string' && raw.trim() ? raw.trim() : entityId;
 }
 
-function stringAttribute(entity: MockEntityState | undefined, key: string) {
+function stringAttribute(entity: HaEntityState | undefined, key: string) {
   const raw = entity?.rawAttributes?.[key];
   return typeof raw === 'string' ? raw : undefined;
 }
 
 // Entities as a picker lists them: by name, and with the entity id beside a
 // name that two of them share, so the owner can tell them apart.
-export function toEntityOptions(states: MockEntityStateMap, entityIds: string[]): EntityOption[] {
+export function toEntityOptions(states: HaEntityStateMap, entityIds: string[]): EntityOption[] {
   const named = entityIds.map((entityId) => ({ entityId, name: friendlyName(entityId, states[entityId]) }));
   const counts = new Map<string, number>();
   named.forEach(({ name }) => counts.set(name, (counts.get(name) ?? 0) + 1));
@@ -65,13 +65,13 @@ export function toEntityOptions(states: MockEntityStateMap, entityIds: string[])
 
 // The entities a card of this kind can show: the same kind the compact detail
 // would open for them, so the tile and its detail keep working.
-export function cardEntityOptions(widget: Widget, states: MockEntityStateMap): EntityOption[] {
+export function cardEntityOptions(widget: Widget, states: HaEntityStateMap): EntityOption[] {
   const ids = Object.keys(states).filter((entityId) => compactKindForEntity(entityId) === widget.kind);
   if (widget.entityId && !ids.includes(widget.entityId)) ids.push(widget.entityId);
   return toEntityOptions(states, ids);
 }
 
-export function batteryOptions(states: MockEntityStateMap): EntityOption[] {
+export function batteryOptions(states: HaEntityStateMap): EntityOption[] {
   const ids = Object.entries(states)
     .filter(([entityId, entity]) => entityId.startsWith('sensor.') && stringAttribute(entity, 'device_class') === 'battery')
     .map(([entityId]) => entityId);
@@ -82,7 +82,7 @@ const POWER_CLASSES = new Set(['power', 'energy']);
 const POWER_UNITS = new Set(['W', 'kW', 'Wh', 'kWh']);
 
 // Sensors that say how much a plug or an appliance draws.
-export function powerMeterOptions(states: MockEntityStateMap): EntityOption[] {
+export function powerMeterOptions(states: HaEntityStateMap): EntityOption[] {
   const ids = Object.entries(states)
     .filter(([entityId, entity]) => {
       if (!entityId.startsWith('sensor.')) return false;
@@ -94,7 +94,7 @@ export function powerMeterOptions(states: MockEntityStateMap): EntityOption[] {
   return toEntityOptions(states, ids);
 }
 
-export function linkableOptions(widget: Widget, states: MockEntityStateMap): EntityOption[] {
+export function linkableOptions(widget: Widget, states: HaEntityStateMap): EntityOption[] {
   const taken = new Set([widget.entityId, ...linkedEntityIds(widget)]);
   const ids = Object.keys(states).filter((entityId) => isLinkableEntity(entityId) && !taken.has(entityId));
   return toEntityOptions(states, ids);

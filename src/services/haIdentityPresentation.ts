@@ -1,3 +1,4 @@
+import { toTrimmedString } from '../utils/values';
 export type HaAuthUser = {
   id: string;
   name: string;
@@ -19,10 +20,6 @@ export type HaLogbookEvent = {
   user_name?: string;
   context?: { user_id?: string; user_name?: string };
 };
-
-function toTrimmedString(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
 
 function parseUserEntry(value: unknown): HaAuthUser | null {
   if (!value || typeof value !== 'object') return null;

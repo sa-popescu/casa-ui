@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import {
   buildBatteryRows,
   buildHouseHealthReport,
@@ -21,7 +21,7 @@ const NOW = Date.parse('2026-09-30T12:00:00Z');
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
 const HOUR = 3_600_000;
 
-function entity(state: string, attributes: Record<string, unknown> = {}, extra: Partial<MockEntityState> = {}): MockEntityState {
+function entity(state: string, attributes: Record<string, unknown> = {}, extra: Partial<HaEntityState> = {}): HaEntityState {
   return {
     state,
     rawAttributes: { __last_changed: iso(HOUR), __last_updated: iso(HOUR), ...attributes },
@@ -49,7 +49,7 @@ describe('batteries', () => {
     { entityId: 'sensor.hidden_battery', hiddenBy: 'user', deviceClass: 'battery' },
     { entityId: 'sensor.off_battery', deviceId: 'off', deviceClass: 'battery' },
   ];
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'sensor.motion_battery': entity('8', { device_class: 'battery', unit_of_measurement: '%' }, { unit: '%' }),
     'sensor.phone_battery': entity('64', { device_class: 'battery' }),
     // The tracker repeats the phone's battery: the sensor wins.
@@ -93,7 +93,7 @@ describe('batteries', () => {
   });
 
   it('flags a device that has not said anything for two days, from its latest entity or ZHA', () => {
-    const quietStates: MockEntityStateMap = {
+    const quietStates: HaEntityStateMap = {
       'sensor.remote_battery': entity('80', {
         device_class: 'battery',
         __last_changed: iso(QUIET_AFTER_MS + HOUR),
@@ -154,7 +154,7 @@ describe('integrations and devices that do not answer', () => {
     { entityId: 'light.hidden', platform: 'hue', hiddenBy: 'user' },
     { entityId: 'light.gone', deviceId: 'gone', platform: 'hue' },
   ];
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'camera.baby': entity('unavailable', { friendly_name: 'Baby camera' }),
     'switch.baby_privacy': entity('unavailable'),
     'camera.hall': entity('idle'),
@@ -290,7 +290,7 @@ describe('Zigbee', () => {
 
 describe('the recovery helpers', () => {
   it('finds them by what they are called, and only when they exist', () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'binary_sensor.zigbee_coordonator_oprit': entity('off', { friendly_name: 'Zigbee coordonator oprit' }),
       'input_datetime.zigbee_ultima_resetare_radio': entity('2026-09-30 11:53:46', {
         friendly_name: 'Zigbee ultima resetare radio',
@@ -324,7 +324,7 @@ describe('updates', () => {
 });
 
 describe('the count', () => {
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'sensor.feeder_battery': entity('0', { device_class: 'battery' }),
     'sensor.remote_battery': entity('15', { device_class: 'battery' }),
     'light.hall': entity('unavailable'),

@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { MockEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
+import type { HaEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
 import { pickWeatherEntityId } from '../services/weatherEntityRanking';
 import { useEntityStates } from './useHaEntities';
+import { isRecord } from '../utils/values';
 
 /**
  * The weather the Home chip and the weather detail show: the configured
@@ -116,10 +117,6 @@ export function parseForecastEntries(value: unknown): MockWeatherForecastEntry[]
     }));
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 // The forecast in any of the shapes weather/get_forecasts and the
 // weather.get_forecasts service answer with.
 function extractForecastPayload(response: unknown, entityId: string): unknown {
@@ -222,7 +219,7 @@ export function useWeatherForecast({
   // The configured entity, else the one that can say the most (see
   // pickWeatherEntityId); re-read only when the pick itself changes.
   const pickSelector = useCallback(
-    (states: MockEntityStateMap) => {
+    (states: HaEntityStateMap) => {
       if (!isConnected || !Object.keys(states).some((entityId) => entityId.startsWith('weather.'))) {
         return undefined;
       }
@@ -236,7 +233,7 @@ export function useWeatherForecast({
   // one it does not serve fails in Home Assistant and fills its log with
   // errors every ten minutes.
   const featuresSelector = useCallback(
-    (states: MockEntityStateMap) =>
+    (states: HaEntityStateMap) =>
       resolvedEntityId
         ? Number(states[resolvedEntityId]?.rawAttributes?.supported_features ?? 0) || 0
         : 0,
@@ -248,7 +245,7 @@ export function useWeatherForecast({
     [resolvedFeatures],
   );
   const presenceSelector = useCallback(
-    (states: MockEntityStateMap) => Boolean(resolvedEntityId && states[resolvedEntityId]),
+    (states: HaEntityStateMap) => Boolean(resolvedEntityId && states[resolvedEntityId]),
     [resolvedEntityId],
   );
   const hasLiveWeather = useEntityStates(presenceSelector);

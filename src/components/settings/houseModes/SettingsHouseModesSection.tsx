@@ -11,7 +11,7 @@ import {
   type HouseMode,
   type HouseModesSnapshot,
 } from '../../../services/houseModes';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { HOUSE_MODE_ICON_COMPONENTS } from '../../../compact/modes/modeIcons';
 import { HouseModeEditor } from './HouseModeEditor';
 import { createHouseMode, entityOptionsFor, hasPersons } from './houseModesEditorModel';
@@ -24,7 +24,7 @@ export type SettingsHouseModesSectionProps = {
   /** A Home Assistant administrator: the integration lets only them save. */
   canEdit: boolean;
   areas: readonly HaArea[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
 };
 
 type Session = {

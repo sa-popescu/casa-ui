@@ -1,6 +1,7 @@
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { toVacuumFiniteNumber, toVacuumString } from './vacuumCardModel';
 import { readDocumentLocale } from '../../i18n/I18nProvider';
+import { isRecord } from '../../utils/values';
 
 export type VacuumDeviceInfo = {
   id?: string;
@@ -55,10 +56,6 @@ function normalizeToken(value: string | undefined) {
     .replace(/\s+/g, ' ');
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 function toStringArray(value: unknown) {
   return Array.isArray(value)
     ? value.map((entry) => toVacuumString(entry)).filter((entry): entry is string => Boolean(entry))
@@ -76,7 +73,7 @@ export function resolveVacuumAssetUrl(value: string | undefined, haUrl = '') {
 
 export function buildVacuumRelatedEntity(
   entityId: string,
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   registry?: {
     name?: string;
     originalName?: string;
@@ -142,7 +139,7 @@ export function buildVacuumDeviceSnapshot({
   relatedEntities,
   haUrl = '',
 }: {
-  vacuumEntity?: MockEntityState;
+  vacuumEntity?: HaEntityState;
   relatedEntities: VacuumRelatedEntityInfo[];
   haUrl?: string;
 }): VacuumDeviceSnapshot {
@@ -200,9 +197,9 @@ export function buildVacuumDeviceSnapshot({
 }
 
 export function enrichVacuumEntity(
-  entity: MockEntityState,
+  entity: HaEntityState,
   snapshot: VacuumDeviceSnapshot,
-): MockEntityState {
+): HaEntityState {
   return {
     ...entity,
     rawAttributes: {

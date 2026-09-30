@@ -1,4 +1,4 @@
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 
 /**
  * The one place Home Assistant's states live in the app.
@@ -19,13 +19,13 @@ import type { MockEntityState, MockEntityStateMap } from '../types/ha';
  * compare by identity and skip the render.
  */
 
-export type EntityOverlay = (raw: MockEntityStateMap) => MockEntityStateMap;
+export type EntityOverlay = (raw: HaEntityStateMap) => HaEntityStateMap;
 
 export type HaEntityStore = {
-  getSnapshot: () => MockEntityStateMap;
-  getEntity: (entityId: string) => MockEntityState | undefined;
-  getRawSnapshot: () => MockEntityStateMap;
-  getRawEntity: (entityId: string) => MockEntityState | undefined;
+  getSnapshot: () => HaEntityStateMap;
+  getEntity: (entityId: string) => HaEntityState | undefined;
+  getRawSnapshot: () => HaEntityStateMap;
+  getRawEntity: (entityId: string) => HaEntityState | undefined;
   /** Bumped on every change of the view. */
   getVersion: () => number;
   /** When the transport last delivered states (changed or not); null when cleared. */
@@ -37,14 +37,14 @@ export type HaEntityStore = {
   /** Any change of what Home Assistant reported. */
   subscribeRaw: (listener: () => void) => () => void;
   /** A full snapshot: entities missing from it are removed. */
-  replace: (states: MockEntityStateMap) => void;
+  replace: (states: HaEntityStateMap) => void;
   /** Some entities changed or went away. */
-  patch: (updated: MockEntityStateMap, removed?: readonly string[]) => void;
+  patch: (updated: HaEntityStateMap, removed?: readonly string[]) => void;
   clear: () => void;
   setOverlay: (overlay: EntityOverlay | null) => void;
 };
 
-const EMPTY_MAP: MockEntityStateMap = Object.freeze({}) as MockEntityStateMap;
+const EMPTY_MAP: HaEntityStateMap = Object.freeze({}) as HaEntityStateMap;
 // Deep enough for Home Assistant attributes (forecasts, group members, colour
 // tuples); anything deeper is treated as changed, which only costs a render.
 const MAX_COMPARE_DEPTH = 6;
@@ -78,14 +78,14 @@ function valuesEqual(left: unknown, right: unknown, depth: number): boolean {
 }
 
 /** Whether two mapped entities carry the same data. */
-export function entitiesEqual(left: MockEntityState | undefined, right: MockEntityState | undefined) {
+export function entitiesEqual(left: HaEntityState | undefined, right: HaEntityState | undefined) {
   if (left === right) return true;
   if (!left || !right) return false;
   return valuesEqual(left, right, MAX_COMPARE_DEPTH);
 }
 
 /** Whether two entity maps hold the same entity objects. */
-export function sameEntityMap(left: MockEntityStateMap, right: MockEntityStateMap) {
+export function sameEntityMap(left: HaEntityStateMap, right: HaEntityStateMap) {
   if (left === right) return true;
   const leftKeys = Object.keys(left);
   if (leftKeys.length !== Object.keys(right).length) return false;
@@ -96,11 +96,11 @@ export function sameEntityMap(left: MockEntityStateMap, right: MockEntityStateMa
 // same, and the ids whose object changed (removed ones included). The previous
 // map itself comes back when nothing changed.
 function reconcile(
-  previous: MockEntityStateMap,
-  next: MockEntityStateMap,
-): { map: MockEntityStateMap; changed: Set<string> } {
+  previous: HaEntityStateMap,
+  next: HaEntityStateMap,
+): { map: HaEntityStateMap; changed: Set<string> } {
   const changed = new Set<string>();
-  const map: MockEntityStateMap = {};
+  const map: HaEntityStateMap = {};
   for (const entityId of Object.keys(next)) {
     const before = previous[entityId];
     const after = next[entityId];
@@ -117,7 +117,7 @@ function reconcile(
   return { map: changed.size === 0 ? previous : map, changed };
 }
 
-function changedIds(previous: MockEntityStateMap, next: MockEntityStateMap) {
+function changedIds(previous: HaEntityStateMap, next: HaEntityStateMap) {
   const changed = new Set<string>();
   for (const entityId of Object.keys(next)) {
     if (previous[entityId] !== next[entityId]) changed.add(entityId);
@@ -128,9 +128,9 @@ function changedIds(previous: MockEntityStateMap, next: MockEntityStateMap) {
   return changed;
 }
 
-export function createHaEntityStore(initial: MockEntityStateMap = EMPTY_MAP): HaEntityStore {
-  let raw: MockEntityStateMap = initial;
-  let view: MockEntityStateMap = initial;
+export function createHaEntityStore(initial: HaEntityStateMap = EMPTY_MAP): HaEntityStore {
+  let raw: HaEntityStateMap = initial;
+  let view: HaEntityStateMap = initial;
   let overlay: EntityOverlay | null = null;
   let version = 0;
   let updatedAt: number | null = null;
@@ -161,7 +161,7 @@ export function createHaEntityStore(initial: MockEntityStateMap = EMPTY_MAP): Ha
     return changed;
   };
 
-  const commitRaw = (nextRaw: MockEntityStateMap, rawChangedIds: Set<string>) => {
+  const commitRaw = (nextRaw: HaEntityStateMap, rawChangedIds: Set<string>) => {
     if (rawChangedIds.size === 0) return;
     raw = nextRaw;
     if (!overlay) {
@@ -215,7 +215,7 @@ export function createHaEntityStore(initial: MockEntityStateMap = EMPTY_MAP): Ha
     patch: (updated, removed = []) => {
       updatedAt = Date.now();
       const changed = new Set<string>();
-      let next: MockEntityStateMap | null = null;
+      let next: HaEntityStateMap | null = null;
       for (const entityId of Object.keys(updated)) {
         const before = raw[entityId];
         const after = updated[entityId];

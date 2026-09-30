@@ -1,3 +1,4 @@
+import { isRecord } from '../../../utils/values';
 /*
  * The two Home Assistant answers the House health page reads besides the
  * states and the registries, parsed defensively: config_entries/get (every
@@ -64,10 +65,6 @@ export type ZhaDevice = {
 // A list this long is not a house; it is a payload to refuse.
 const MAX_ITEMS = 2_000;
 const MAX_TEXT = 2_000;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function text(value: unknown, max = 200): string | undefined {
   if (typeof value !== 'string') return undefined;

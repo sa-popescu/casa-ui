@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MockEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
+import type { HaEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
 import { weatherIconVariant } from './AnimatedWeatherIcon';
 import {
   describeHeroWeather,
@@ -24,7 +24,7 @@ const SUN = {
   },
 };
 
-const MOTOMETEO: MockEntityStateMap = {
+const MOTOMETEO: HaEntityStateMap = {
   'sun.sun': SUN,
   'weather.motometeo': {
     state: 'clear-night',
@@ -154,7 +154,7 @@ describe('pickWeatherHighlights', () => {
   });
 
   it('puts a frost risk and weather alerts first as warnings', () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       ...MOTOMETEO,
       'binary_sensor.motometeo_risc_de_inghet': { ...MOTOMETEO['binary_sensor.motometeo_risc_de_inghet'], state: 'on' },
       'sensor.motometeo_alerte': { ...MOTOMETEO['sensor.motometeo_alerte'], state: '2' },
@@ -169,7 +169,7 @@ describe('pickWeatherHighlights', () => {
   it('shows nothing for a weather service without companions, or unavailable ones', () => {
     expect(pickWeatherHighlights('weather.home', { 'weather.home': { state: 'sunny' } })).toEqual([]);
     expect(pickWeatherHighlights(null, MOTOMETEO)).toEqual([]);
-    const offline: MockEntityStateMap = { ...MOTOMETEO, 'sensor.motometeo_polen': { state: 'unavailable' } };
+    const offline: HaEntityStateMap = { ...MOTOMETEO, 'sensor.motometeo_polen': { state: 'unavailable' } };
     expect(pickWeatherHighlights('weather.motometeo', offline).map((highlight) => highlight.kind)).not.toContain('pollen');
   });
 });

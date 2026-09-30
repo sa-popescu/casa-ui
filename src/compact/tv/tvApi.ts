@@ -9,6 +9,7 @@ import {
   type TvStreamUrls,
 } from './tvModel';
 import type { TvRelay } from './tvRelay';
+import { isRecord } from '../../utils/values';
 
 /**
  * Requests to the DigiTV add-on, through Casa UI's relay in Home Assistant.
@@ -44,10 +45,6 @@ export class TvRequestError extends Error {
 export type TvChannelsResult =
   | { status: 'ready'; channels: TvChannel[] }
   | { status: TvRequestFailure };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 async function readReason(response: Response) {
   try {

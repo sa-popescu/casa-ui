@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
+import type { HaEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
 import { CompactWeatherSheet } from './WeatherDetail';
 import {
   compassKey,
@@ -42,7 +42,7 @@ const hourly: MockWeatherForecastEntry[] = [
   { datetime: at(0, 13), condition: 'partlycloudy', temperature: 23, precipitationProbability: 20 },
 ];
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'weather.apple': {
     state: 'cloudy',
     rawAttributes: {

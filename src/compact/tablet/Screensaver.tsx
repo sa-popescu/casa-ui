@@ -8,7 +8,7 @@ import { useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { WallTabletSettings } from '../../services/wallTabletSettings';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { toDisplayTemperature, weatherTemperatureUnit } from '../detail/weatherModel';
 import { buildHomeView, selectHomeStates } from '../home/homeViewModel';
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
@@ -53,14 +53,14 @@ type QuickButton = {
   label: string;
 };
 
-function friendlyName(entity: MockEntityState | undefined, entityId: string) {
+function friendlyName(entity: HaEntityState | undefined, entityId: string) {
   const name = entity?.rawAttributes?.friendly_name;
   return typeof name === 'string' && name.trim() ? name.trim() : entityId;
 }
 
 function describeQuickButton(
   entityId: string,
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   t: ReturnType<typeof useI18n>['t'],
 ): QuickButton {
   const domain = entityId.slice(0, entityId.indexOf('.'));
@@ -131,7 +131,7 @@ export function Screensaver({
   const quickKey = settings.quickEntityIds.join('\u0000');
   const quickIds = useMemo(() => (quickKey ? quickKey.split('\u0000') : []), [quickKey]);
   const selector = useCallback(
-    (states: MockEntityStateMap) => {
+    (states: HaEntityStateMap) => {
       const selected = selectHomeStates(states, widgets, areas);
       for (const entityId of quickIds) {
         if (states[entityId]) selected[entityId] = states[entityId];

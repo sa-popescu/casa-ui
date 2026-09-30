@@ -5,6 +5,7 @@ import {
 import { REAL_DASHBOARD_RECOVERY_STORAGE_KEY } from './dashboardRuntime';
 import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 import { readDocumentLocale, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
+import { isRecord } from '../utils/values';
 
 const BACKUP_SCHEMA = 'ha-dashboard-builder-backup';
 const BACKUP_VERSION = 1;
@@ -38,10 +39,6 @@ export type DashboardBackupPayload = {
   exportedAt: string;
   entries: Record<string, string>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function normalizeBackupEntries(rawEntries: unknown) {
   if (!isRecord(rawEntries)) {

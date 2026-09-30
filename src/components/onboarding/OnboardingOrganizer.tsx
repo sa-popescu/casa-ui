@@ -21,6 +21,7 @@ import {
 } from './OnboardingGlass';
 import { useI18n } from '../../i18n/I18nProvider';
 import { translateOnboarding, type OnboardingTranslationKey } from '../../i18n/onboardingTranslations';
+import { isRecord } from '../../utils/values';
 
 type CallApi = <TResponse = unknown>(
   message: Record<string, unknown>,
@@ -69,10 +70,6 @@ type OrganizerStep = 'floors' | 'rooms' | 'entities' | 'review';
 const ORGANIZER_STEPS: OrganizerStep[] = ['floors', 'rooms', 'entities', 'review'];
 const REQUEST_TIMEOUT_MS = 8000;
 const ENTITY_PAGE_SIZE = 40;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function stringValue(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';

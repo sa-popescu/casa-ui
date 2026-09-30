@@ -1,4 +1,4 @@
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 
 /*
@@ -62,7 +62,7 @@ export type SystemSensorKind =
 
 export type SystemSensorMatch = {
   entityId: string;
-  entity: MockEntityState;
+  entity: HaEntityState;
   kind: SystemSensorKind;
   /** Integration that owns the entity, when the entity registry says so. */
   platform?: string;
@@ -129,19 +129,19 @@ export function normalizeSensorText(value: string): string {
     .trim();
 }
 
-export function entityUnit(entity: MockEntityState): string {
+export function entityUnit(entity: HaEntityState): string {
   return text(entity.unit) || text(entity.rawAttributes?.unit_of_measurement);
 }
 
-function entityDeviceClass(entity: MockEntityState): string {
+function entityDeviceClass(entity: HaEntityState): string {
   return text(entity.rawAttributes?.device_class).toLowerCase();
 }
 
-export function isUsableState(entity: MockEntityState): boolean {
+export function isUsableState(entity: HaEntityState): boolean {
   return !UNAVAILABLE_STATES.has(text(entity.state).toLowerCase());
 }
 
-export function parseNumericState(entity: MockEntityState): number | null {
+export function parseNumericState(entity: HaEntityState): number | null {
   if (typeof entity.numericValue === 'number' && Number.isFinite(entity.numericValue)) {
     return entity.numericValue;
   }
@@ -261,7 +261,7 @@ function classifyBinarySensor(words: Words, objectId: string): SystemSensorKind 
   return null;
 }
 
-function classifyIp(words: Words, entity: MockEntityState, objectId: string, platform: string): SystemSensorKind | null {
+function classifyIp(words: Words, entity: HaEntityState, objectId: string, platform: string): SystemSensorKind | null {
   const named =
     platform === 'local_ip' ||
     platform === 'dnsip' ||
@@ -295,7 +295,7 @@ function classifyIp(words: Words, entity: MockEntityState, objectId: string, pla
  */
 export function classifySystemSensor(
   entityId: string,
-  entity: MockEntityState,
+  entity: HaEntityState,
   platform?: string,
 ): SystemSensorKind | null {
   const dot = entityId.indexOf('.');
@@ -475,7 +475,7 @@ export function classifySystemSensor(
  */
 export function scoreSystemSensor(
   entityId: string,
-  entity: MockEntityState,
+  entity: HaEntityState,
   kind: SystemSensorKind,
   platform?: string,
 ): number {
@@ -584,7 +584,7 @@ function compareMatches(first: SystemSensorMatch, second: SystemSensorMatch) {
 }
 
 export function pickSystemSensors(
-  haStates: MockEntityStateMap,
+  haStates: HaEntityStateMap,
   entityRegistry: HaEntityRegistryEntry[] = [],
 ): SystemSensorMatch[] {
   const platformByEntity = new Map<string, string>();
@@ -685,7 +685,7 @@ export function binaryHealth(match: Pick<SystemSensorMatch, 'entityId' | 'entity
  * input_datetime states have no zone ("2026-09-28 14:03:00"), so its own
  * `timestamp` attribute, already in epoch seconds, is preferred.
  */
-export function resolveTimestampMs(entity: MockEntityState): number | null {
+export function resolveTimestampMs(entity: HaEntityState): number | null {
   const epochSeconds = entity.rawAttributes?.timestamp;
   if (typeof epochSeconds === 'number' && Number.isFinite(epochSeconds) && epochSeconds > 0) {
     return epochSeconds * 1000;
@@ -706,7 +706,7 @@ export function resolveTimestampMs(entity: MockEntityState): number | null {
  * They exist on every Home Assistant OS install, so they stand in when the
  * dedicated version sensors are disabled.
  */
-export function findHomeAssistantVersions(haStates: MockEntityStateMap): { core: string | null; os: string | null } {
+export function findHomeAssistantVersions(haStates: HaEntityStateMap): { core: string | null; os: string | null } {
   let core: string | null = null;
   let os: string | null = null;
   Object.entries(haStates).forEach(([entityId, entity]) => {

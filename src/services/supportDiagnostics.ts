@@ -4,7 +4,7 @@ import type {
   HaEntityRegistryEntry,
 } from './haRegistryPresentation';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import type { DeviceHealthSnapshot } from '../components/settings/deviceHealthModel';
 import { summarizeDeviceHealth } from '../components/settings/deviceHealthModel';
 
@@ -98,7 +98,7 @@ export function buildSupportDiagnostics({
   isAdmin?: boolean;
   embedded: boolean;
   viewport?: { width?: number; height?: number; pixelRatio?: number };
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   deviceRegistry: HaDeviceRegistryEntry[];
   areaCount: number;

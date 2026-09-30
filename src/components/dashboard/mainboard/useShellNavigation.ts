@@ -4,6 +4,7 @@ import { resolveApplicationRoutePath } from '../../../navigation/applicationRout
 import type { ProfileSectionId } from '../../settings/profileModels';
 import type { SettingsManagementSectionId } from '../../settings/settingsManagementRegistry';
 import { isTvNavigationTarget } from '../../../compact/tv/tvRoute';
+import { isLibraryNavigationTarget, isRadioNavigationTarget } from '../../../compact/media/mediaTabRoute';
 import { isCompactViewportNow, isWideViewportNow } from '../dashboardViewport';
 import {
   isExternalNavigationTarget,
@@ -192,6 +193,9 @@ export function useShellNavigation({
 
   // TV is a tab of Media (/media?tab=tv), so the phone keeps its tab bar there.
   const isTvView = isMediaView && isTvNavigationTarget(currentNavigationRoute);
+  // Radio and the music library are Media tabs too (/media?tab=radio, ?tab=library).
+  const isRadioView = isMediaView && isRadioNavigationTarget(currentNavigationRoute);
+  const isMusicLibraryView = isMediaView && isLibraryNavigationTarget(currentNavigationRoute);
   const isSecurityImmersiveView = isSecurityView && isSecurityCamerasView;
   const isConsumptionImmersiveView = isConsumptionView && isConsumptionDetailView;
   const isAppGalleryImmersiveView = isAppGalleryView && isNestedDashboardNavigationTarget(currentNavigationRoute);
@@ -232,6 +236,8 @@ export function useShellNavigation({
     isSettingsView,
     isEditAvailableForRoute,
     isTvView,
+    isRadioView,
+    isMusicLibraryView,
     isImmersiveView,
     isHomeView,
     isNestedDashboardPage,

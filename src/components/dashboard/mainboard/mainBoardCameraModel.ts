@@ -1,5 +1,5 @@
 import type { CameraPtzDirection } from '../../camera/CameraPtzJoystick';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   normalizeLookupToken,
   toBoolean,
@@ -191,7 +191,7 @@ function resolvePtzDirectionFromCandidateText(value: string) {
 export function resolveCameraPtzButtons(
   cameraEntityId: string | undefined,
   cameraFriendlyName: string | undefined,
-  haStates: MockEntityStateMap,
+  haStates: HaEntityStateMap,
 ) {
   const mapping: CameraPtzButtonMap = {};
   Object.entries(haStates).forEach(([entityId, entity]) => {

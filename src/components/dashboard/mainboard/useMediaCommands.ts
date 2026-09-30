@@ -1,5 +1,5 @@
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import { useI18n } from '../../../i18n/I18nProvider';
 import {
@@ -9,6 +9,7 @@ import {
   type MediaRepeatMode,
 } from './mainBoardMediaModel';
 import { normalizeLower, toBoolean, toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
+import { clamp } from '../../../utils/values';
 
 export type HaCoordinatedCommandArgs = {
   key: string;
@@ -18,15 +19,11 @@ export type HaCoordinatedCommandArgs = {
   payload?: Record<string, unknown>;
   timeoutMs: number;
   confirmation?: 'entity_state' | 'service_response';
-  confirm?: (entity: MockEntityState | undefined) => boolean;
+  confirm?: (entity: HaEntityState | undefined) => boolean;
   errorMessage: string;
 };
 
 type RunHaCoordinatedCommand = (args: HaCoordinatedCommandArgs) => Promise<boolean>;
-
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}
 
 function almostEqual(value: number | undefined, expected: number | undefined, tolerance = 0.15) {
   return (
@@ -290,7 +287,7 @@ export function useMediaEntityCommands({
   runHaCoordinatedCommand,
 }: {
   isHaConnected: boolean;
-  haStatesForUi: MockEntityStateMap;
+  haStatesForUi: HaEntityStateMap;
   runHaCoordinatedCommand: RunHaCoordinatedCommand;
 }) {
   const { t } = useI18n();

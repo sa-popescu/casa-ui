@@ -4,7 +4,7 @@ import type { DetailActivity } from '../../../compact/detail/securityActivityMod
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import { parseHaLogbookEvents } from '../../../services/haIdentityPresentation';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   DEFAULT_ACTIVITY_MAX_ENTRIES,
   DEFAULT_ACTIVITY_WINDOW_HOURS,
@@ -28,7 +28,7 @@ type Statuses = Record<string, ActivityTimelineStatus>;
 // When the open lock or alarm last changed, as Home Assistant reported it: a
 // new value reloads its timeline.
 function selectRefreshKey(entityId: string | undefined) {
-  return (states: MockEntityStateMap) => {
+  return (states: HaEntityStateMap) => {
     if (!entityId) return '';
     const liveEntity = states[entityId];
     const rawAttributes = liveEntity?.rawAttributes;

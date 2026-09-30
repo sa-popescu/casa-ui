@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { DetailSection } from './DetailParts';
 import { BigValue, StatusLine } from './DeviceParts';
 import { formatAgo, readTimestampMs, useDetailClock } from './detailTime';
@@ -14,7 +14,7 @@ export function SensorDetail({
   history,
 }: {
   entityId: string;
-  entity: MockEntityState;
+  entity: HaEntityState;
   // The last 24 hours of numeric values, oldest first; binary sensors have none.
   history?: number[];
 }) {

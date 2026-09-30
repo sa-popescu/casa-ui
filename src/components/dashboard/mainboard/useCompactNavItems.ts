@@ -1,12 +1,13 @@
 import { useCallback } from 'react';
-import { Activity, PencilLine, Settings2, Tv, UserRound, Video } from 'lucide-react';
+import { Activity, PencilLine, Radio, Settings2, Tv, UserRound, Video } from 'lucide-react';
 import type { CompactNavItem } from '../../../compact/shell/CompactNavigation';
+import { RADIO_ROUTE } from '../../../compact/media/mediaTabRoute';
 import { TV_ROUTE } from '../../../compact/tv/tvRoute';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import type { SidebarQuickPath } from '../../../hooks/useProfileSettings';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   getDashboardNavigationIcon,
   isDashboardNavigationEntryActive,
@@ -17,7 +18,7 @@ import {
   type HomeNavigationCapabilities,
   type NavigationEntitySignal,
 } from '../dashboardNavigation';
-import { loadTvPage, prefetchDashboardWorkspace } from './mainBoardWorkspaces';
+import { loadRadioPage, loadTvPage, prefetchDashboardWorkspace } from './mainBoardWorkspaces';
 import type { ShellNavigation } from './useShellNavigation';
 
 function sameCapabilities(left: HomeNavigationCapabilities, right: HomeNavigationCapabilities) {
@@ -40,7 +41,7 @@ function sameCapabilities(left: HomeNavigationCapabilities, right: HomeNavigatio
  */
 function useHomeNavigationCapabilities(entityRegistry: HaEntityRegistryEntry[]) {
   const selector = useCallback(
-    (states: MockEntityStateMap) => {
+    (states: HaEntityStateMap) => {
       const signals: NavigationEntitySignal[] = entityRegistry.map((entry) => ({
         entityId: entry.entityId,
         deviceClass: entry.deviceClass,
@@ -91,7 +92,7 @@ export function useCompactNavItems({
 }) {
   const { t } = useI18n();
   const homeNavigationCapabilities = useHomeNavigationCapabilities(entityRegistry);
-  const { isProfileOpen, isSettingsView, isTvView, isHomeView, currentNavigationRoute } = navigation;
+  const { isProfileOpen, isSettingsView, isTvView, isRadioView, isHomeView, currentNavigationRoute } = navigation;
 
   const toCompactNavItem = (entry: SidebarQuickPath, routeId?: string): CompactNavItem => ({
     id: routeId ?? entry.id,
@@ -100,7 +101,7 @@ export function useCompactNavItems({
     current:
       !isProfileOpen &&
       !isSettingsView &&
-      !(routeId === 'media' && isTvView) &&
+      !(routeId === 'media' && (isTvView || isRadioView)) &&
       isDashboardNavigationEntryActive({ entry, isEditMode: false, activeRoute: currentNavigationRoute }),
     onSelect: () => {
       setIsActivityInboxOpen(false);
@@ -128,13 +129,29 @@ export function useCompactNavItems({
     },
     onPrefetch: () => void loadTvPage(),
   };
-  // TV sits right after Media in the sidebar. The phone's four tab slots keep
-  // the main rooms of the app, so there TV is one tap away in More.
+  const radioNavItem: CompactNavItem = {
+    id: 'radio',
+    label: t('compact.radio.title'),
+    icon: Radio,
+    current: isRadioView && !isProfileOpen && !isSettingsView,
+    onSelect: () => {
+      setIsActivityInboxOpen(false);
+      navigation.navigateWithinDashboard(RADIO_ROUTE);
+    },
+    onPrefetch: () => void loadRadioPage(),
+  };
+  // TV and Radio sit right after Media in the sidebar. The phone's four tab
+  // slots keep the main rooms of the app, so there both are one tap away in More.
   const mediaNavIndex = compactPrimaryNavItems.findIndex((item) => item.id === 'media');
   const sidebarPrimaryItems =
     mediaNavIndex >= 0
-      ? [...compactPrimaryNavItems.slice(0, mediaNavIndex + 1), tvNavItem, ...compactPrimaryNavItems.slice(mediaNavIndex + 1)]
-      : [...compactPrimaryNavItems, tvNavItem];
+      ? [
+          ...compactPrimaryNavItems.slice(0, mediaNavIndex + 1),
+          tvNavItem,
+          radioNavItem,
+          ...compactPrimaryNavItems.slice(mediaNavIndex + 1),
+        ]
+      : [...compactPrimaryNavItems, tvNavItem, radioNavItem];
   const babyNavItems: CompactNavItem[] = isBabyMonitorAvailable
     ? [{ id: 'baby', label: t('babyMonitor.title'), icon: Video, onSelect: onOpenBabyMonitor }]
     : [];
@@ -185,6 +202,7 @@ export function useCompactNavItems({
     tabItems: compactPrimaryNavItems.slice(0, 4),
     moreItems: [
       tvNavItem,
+      radioNavItem,
       ...compactPrimaryNavItems.slice(4),
       ...compactToolNavItems,
       ...babyNavItems,

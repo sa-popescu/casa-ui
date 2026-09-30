@@ -1,5 +1,5 @@
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import { pickWeatherEntityId, pickWeatherSection } from '../../services/weatherEntityRanking';
@@ -41,7 +41,7 @@ export type HomeView = {
 
 type FormatNumber = (value: number, options?: Intl.NumberFormatOptions) => string;
 
-type CachedTile = { widget: Widget; entity: MockEntityState | undefined; connection: TileConnection; tile: HomeTile };
+type CachedTile = { widget: Widget; entity: HaEntityState | undefined; connection: TileConnection; tile: HomeTile };
 
 // The tiles of the last build, reused while their card, their entity and the
 // connection are the very same objects: an event about one lamp leaves every
@@ -56,7 +56,7 @@ export function createHomeTileCache(): HomeTileCache {
 export type HomeViewInput = {
   sections: DashboardSection[];
   widgets: Widget[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   areas: HaArea[];
   t: Translate;
   format: FormatNumber;
@@ -83,7 +83,7 @@ function areaIdOfSection(section: DashboardSection): string | null {
     : null;
 }
 
-function numericState(states: MockEntityStateMap, entityId: string | null | undefined): number | undefined {
+function numericState(states: HaEntityStateMap, entityId: string | null | undefined): number | undefined {
   if (!entityId) return undefined;
   const entity = states[entityId];
   if (!entity || isEntityUnavailable(entityId, entity.state)) return undefined;
@@ -251,12 +251,12 @@ export function buildHomeView({
 // Home does not show (a power sensor on no card), so the view is not built
 // again for it.
 export function selectHomeStates(
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   widgets: Widget[],
   areas: HaArea[],
-  previous?: MockEntityStateMap,
-): MockEntityStateMap {
-  const selected: MockEntityStateMap = {};
+  previous?: HaEntityStateMap,
+): HaEntityStateMap {
+  const selected: HaEntityStateMap = {};
   const take = (entityId: string | null | undefined) => {
     if (!entityId) return;
     const entity = states[entityId];

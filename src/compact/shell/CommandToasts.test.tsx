@@ -2,12 +2,12 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceCommandStatus } from '../../hooks/useDeviceCommandCoordinator';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { CommandToasts, ToastViewport } from './CommandToasts';
 import { CONNECTION_LOST_GRACE_MS } from './commandToastModel';
 import { TOAST_DURATION_MS, type ToastItem } from './toastQueue';
 
-const ENTITIES: MockEntityStateMap = {
+const ENTITIES: HaEntityStateMap = {
   'light.kitchen': { state: 'off', rawAttributes: { friendly_name: 'Kitchen' } },
 };
 

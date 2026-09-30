@@ -14,6 +14,8 @@ export const loadAutomationsBuilder = () => import('../../../pages/AutomationsBu
 export const loadAppGallery = () => import('../../../pages/AppGallery');
 export const loadMediaDashboard = () => import('../../../pages/MediaDashboard');
 export const loadTvPage = () => import('../../../compact/tv/TvPage');
+export const loadRadioPage = () => import('../../../compact/radio/RadioPage');
+export const loadMusicLibraryPage = () => import('../../../compact/music/MusicLibraryPage');
 export const loadRoomsDashboard = () => import('../../../pages/RoomsDashboard');
 export const loadSecurityDashboard = () => import('../../../pages/SecurityDashboard');
 export const loadSettingsDashboard = () => import('../../../pages/SettingsDashboard');
@@ -33,6 +35,8 @@ export const AutomationsBuilder = React.lazy(loadAutomationsBuilder);
 export const AppGallery = React.lazy(loadAppGallery);
 export const MediaDashboard = React.lazy(loadMediaDashboard);
 export const TvPage = React.lazy(loadTvPage);
+export const RadioPage = React.lazy(loadRadioPage);
+export const MusicLibraryPage = React.lazy(loadMusicLibraryPage);
 export const RoomsDashboard = React.lazy(loadRoomsDashboard);
 export const SecurityDashboard = React.lazy(loadSecurityDashboard);
 export const SettingsDashboard = React.lazy(loadSettingsDashboard);
@@ -46,7 +50,13 @@ export function prefetchDashboardWorkspace(path: string) {
   const normalizedPath = path.trim().toLowerCase().split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
 
   if (normalizedPath === '/rooms') return void loadRoomsDashboard();
-  if (normalizedPath.startsWith('/media')) return void loadMediaDashboard();
+  if (normalizedPath.startsWith('/media')) {
+    // Radio and the library are tabs of Media with pages of their own.
+    const tab = /[?&]tab=([a-z]+)/i.exec(path)?.[1]?.toLowerCase();
+    if (tab === 'radio') return void loadRadioPage();
+    if (tab === 'library') return void loadMusicLibraryPage();
+    return void loadMediaDashboard();
+  }
   if (normalizedPath.startsWith('/security')) return void loadSecurityDashboard();
   if (normalizedPath.startsWith('/consumi')) return void loadConsumptionDashboard();
   if (normalizedPath.startsWith('/automations')) return void loadAutomationsBuilder();

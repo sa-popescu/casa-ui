@@ -182,7 +182,7 @@ function ProtectionToggle({ title, description, checked, disabled, onChange }: {
 }
 
 function VerificationResults({ issues, errorCount, warningCount }: { issues: IrrigationConfigurationIssue[]; errorCount: number; warningCount: number }) {
-  const { locale, t } = useI18n();
+  const { t } = useI18n();
   const issueKeys = {
     invalid_max_duration: 'irrigation.validation.invalid_max_duration',
     missing_rain_sensor: 'irrigation.validation.missing_rain_sensor',

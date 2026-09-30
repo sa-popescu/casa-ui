@@ -1,4 +1,4 @@
-import type { MockEntityState } from '../types/ha';
+import type { HaEntityState } from '../types/ha';
 
 export type SetupEntityGroupId =
   | 'lights'
@@ -74,7 +74,7 @@ function normalize(value: unknown) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
-export function resolveSetupEntityGroup(entityId: string, entity?: MockEntityState): SetupEntityGroupId {
+export function resolveSetupEntityGroup(entityId: string, entity?: HaEntityState): SetupEntityGroupId {
   const domain = normalize(entityId.split('.')[0]);
   const deviceClass = normalize(entity?.rawAttributes?.device_class);
 
@@ -97,7 +97,7 @@ export function resolveSetupEntityGroup(entityId: string, entity?: MockEntitySta
   return 'other';
 }
 
-export function buildSetupEntityGroupCounts(entries: Array<[string, MockEntityState]>) {
+export function buildSetupEntityGroupCounts(entries: Array<[string, HaEntityState]>) {
   return entries.reduce<Record<string, number>>((groups, [entityId, entity]) => {
     const groupId = resolveSetupEntityGroup(entityId, entity);
     groups[groupId] = (groups[groupId] ?? 0) + 1;
@@ -113,7 +113,7 @@ function readRegistryEntries(payload: unknown): unknown[] {
 }
 
 export function buildSetupEntityGroupCountsFromRegistry(payload: unknown) {
-  const entries = readRegistryEntries(payload).flatMap<[string, MockEntityState]>((entry) => {
+  const entries = readRegistryEntries(payload).flatMap<[string, HaEntityState]>((entry) => {
     if (!entry || typeof entry !== 'object') return [];
     const record = entry as Record<string, unknown>;
     // list_for_display uses compact keys (ei/dc), while the full registry uses

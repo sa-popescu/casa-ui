@@ -4,7 +4,7 @@ import { DetailSheet, SegmentedControl } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import { findWeatherCompanions, weatherStandInFor } from '../../services/weatherEntityRanking';
-import type { MockEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
+import type { HaEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
 import { DetailSection, ReadingList, stringAttribute, type DetailReading } from './DetailParts';
 import {
@@ -40,7 +40,7 @@ type CompactWeatherSheetProps = {
   onClose: () => void;
   // The same entity the Home chip shows (see pickWeatherSection).
   entityId: string | null | undefined;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   forecasts?: WeatherForecasts;
   // The forecast kind the Home layout was set to, when the entity serves it.
   preferredKind?: string | null;
@@ -117,7 +117,7 @@ export function WeatherDetail({
   now = new Date(),
 }: {
   entityId: string;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   forecasts?: WeatherForecasts;
   preferredKind?: string | null;
   unit?: TemperatureUnit;

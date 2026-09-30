@@ -11,7 +11,7 @@ import {
 } from '../../../services/haRegistryPresentation';
 import type { HaRegistryKind } from '../../../services/haRegistryService';
 import type { DashboardSection, GridItem, Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { hasFavoriteGridProjection, resolveFavoriteGridTargetSectionId } from '../favoriteGridPlacement';
 import { findFirstFreePosition, intersects, sameLayout } from './widgetGridGeometry';
 import {
@@ -126,7 +126,7 @@ type ProjectionInput = {
   favoriteEntityIds: ReadonlySet<string>;
   isMarkedFavorite: (widget: Widget) => boolean;
   autoCreateFromHaLabels: boolean;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   nextWidgetId: () => number;
 };
 

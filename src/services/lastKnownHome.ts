@@ -1,5 +1,5 @@
 import type { HaArea } from '../hooks/useHaLiveConnection';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 
 /**
@@ -33,7 +33,7 @@ export type LastKnownHome = {
   version: typeof LAST_KNOWN_HOME_VERSION;
   /** When the states were last confirmed by Home Assistant. */
   savedAt: number;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   areas: HaArea[];
 };
 
@@ -71,7 +71,7 @@ const KEPT_ATTRIBUTES = new Set([
 ]);
 
 // The mapped fields worth keeping: plain values, never a URL.
-const KEPT_FIELDS: ReadonlyArray<keyof MockEntityState> = [
+const KEPT_FIELDS: ReadonlyArray<keyof HaEntityState> = [
   'numericValue',
   'unit',
   'supportedFeatures',
@@ -109,8 +109,8 @@ function isPlainValue(value: unknown): value is string | number | boolean {
 const MAX_ATTRIBUTE_TEXT = 200;
 
 /** The part of an entity the cache keeps. `minimal` keeps its state and name only. */
-export function projectEntityForCache(entity: MockEntityState, minimal = false): MockEntityState {
-  const projected: MockEntityState = { state: String(entity.state ?? '') };
+export function projectEntityForCache(entity: HaEntityState, minimal = false): HaEntityState {
+  const projected: HaEntityState = { state: String(entity.state ?? '') };
   const rawAttributes: Record<string, unknown> = {};
   for (const [key, value] of Object.entries(entity.rawAttributes ?? {})) {
     if (minimal && key !== 'friendly_name') continue;
@@ -147,13 +147,13 @@ export function buildLastKnownHome({
   savedAt,
   minimal = false,
 }: {
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityIds: Iterable<string>;
   areas: readonly HaArea[];
   savedAt: number;
   minimal?: boolean;
 }): LastKnownHome {
-  const projected: MockEntityStateMap = {};
+  const projected: HaEntityStateMap = {};
   for (const entityId of entityIds) {
     const entity = states[entityId];
     if (entity) projected[entityId] = projectEntityForCache(entity, minimal);
@@ -171,7 +171,7 @@ export function serializeLastKnownHome(
 ): string | null {
   const full = JSON.stringify(snapshot);
   if (full.length <= maxChars) return full;
-  const minimalStates: MockEntityStateMap = {};
+  const minimalStates: HaEntityStateMap = {};
   for (const [entityId, entity] of Object.entries(snapshot.states)) {
     minimalStates[entityId] = projectEntityForCache(entity, true);
   }
@@ -194,7 +194,7 @@ export function saveLastKnownHome(
   return safeSetItem(storage, LAST_KNOWN_HOME_STORAGE_KEY, text);
 }
 
-function isEntityLike(value: unknown): value is MockEntityState {
+function isEntityLike(value: unknown): value is HaEntityState {
   return Boolean(value) && typeof value === 'object' && typeof (value as { state?: unknown }).state === 'string';
 }
 
@@ -211,7 +211,7 @@ export function parseLastKnownHome(raw: unknown): LastKnownHome | null {
   if (source.version !== LAST_KNOWN_HOME_VERSION) return null;
   if (typeof source.savedAt !== 'number' || !Number.isFinite(source.savedAt)) return null;
   if (!source.states || typeof source.states !== 'object' || Array.isArray(source.states)) return null;
-  const states: MockEntityStateMap = {};
+  const states: HaEntityStateMap = {};
   for (const [entityId, entity] of Object.entries(source.states as Record<string, unknown>)) {
     // Projected again on the way in: whatever was stored, only the kept fields reach the app.
     if (isEntityLike(entity)) states[entityId] = projectEntityForCache(entity);

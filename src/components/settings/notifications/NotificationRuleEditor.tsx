@@ -2,7 +2,7 @@ import { useId, useState } from 'react';
 import { ArrowLeft, LoaderCircle, Trash2 } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import GlassToggle from '../../ui/GlassToggle';
 import SettingsConfirmDialog from '../SettingsConfirmDialog';
 import type { NotificationRecipients, NotificationRule } from '../../../services/notificationRulesProtocol';
@@ -28,7 +28,7 @@ export function NotificationRuleEditor({
 }: {
   rule: NotificationRule;
   isNew: boolean;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   recipients: NotificationRecipients;
   onSave: (rule: NotificationRule) => Promise<boolean>;
   onDelete: (id: string) => Promise<boolean>;

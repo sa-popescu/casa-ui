@@ -1,5 +1,5 @@
 import { cleanup, fireEvent, render as renderTestingLibrary, screen, waitFor } from '@testing-library/react';
-import type { ReactElement } from 'react';
+import type { ComponentProps, ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import {
@@ -38,7 +38,7 @@ function renderSection({
   props = {},
 }: {
   security?: typeof ownerSecurity;
-  props?: Partial<typeof baseProps>;
+  props?: Partial<ComponentProps<typeof SettingsDataBackupSection>>;
 } = {}) {
   return render(
     <DashboardSecurityProvider value={security}>

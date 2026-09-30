@@ -1,6 +1,6 @@
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { buildCameraCardModel, type Translate } from '../../components/widgets/cameraCardModel';
 
 export type CameraView = {
@@ -30,7 +30,7 @@ export function liveStreamUrl(snapshotUrl: string | undefined, fallback: string 
 
 // The camera card's own model decides the URLs and the state; this only says
 // what the detail can show.
-export function describeCameraView(widget: Widget, entity: MockEntityState | undefined, t: Translate): CameraView {
+export function describeCameraView(widget: Widget, entity: HaEntityState | undefined, t: Translate): CameraView {
   const model = buildCameraCardModel(widget, entity, t);
   const status = !model.isAvailable ? 'unavailable' : model.state === 'off' ? 'off' : 'available';
   return {
@@ -100,7 +100,7 @@ export function findCameraPtzButtons({
 }: {
   entityId: string;
   entityRegistry: HaEntityRegistryEntry[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
 }): CameraPtzButtons {
   const deviceId = entityRegistry.find((entry) => entry.entityId === entityId)?.deviceId;
   if (!deviceId) return {};

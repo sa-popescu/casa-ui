@@ -5,10 +5,10 @@ import {
   resolveEntityReading,
   resolveEntityUnit,
 } from './roomReadings';
-import type { MockEntityState } from '../types/ha';
+import type { HaEntityState } from '../types/ha';
 
-function state(partial: Partial<MockEntityState> & { state: string }): MockEntityState {
-  return partial as MockEntityState;
+function state(partial: Partial<HaEntityState> & { state: string }): HaEntityState {
+  return partial as HaEntityState;
 }
 
 describe('resolveEntityReading', () => {

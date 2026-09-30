@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { createHaEntityStore, entitiesEqual } from './haEntityStore';
 
-function entity(state: string, attributes: Record<string, unknown> = {}): MockEntityState {
+function entity(state: string, attributes: Record<string, unknown> = {}): HaEntityState {
   return { state, rawAttributes: { ...attributes } };
 }
 
@@ -71,7 +71,7 @@ describe('haEntityStore', () => {
     const lampListener = vi.fn();
     store.subscribeEntity('light.a', lampListener);
 
-    store.setOverlay((states: MockEntityStateMap) => ({
+    store.setOverlay((states: HaEntityStateMap) => ({
       ...states,
       'light.a': { ...states['light.a'], state: 'on' },
     }));

@@ -23,7 +23,7 @@
  * when it was measured.
  */
 
-import type { MockEntityState } from '../types/ha';
+import type { HaEntityState } from '../types/ha';
 
 /** Home Assistant's two ways of saying "I cannot answer that right now". */
 const UNAVAILABLE_STATES = new Set(['unavailable', 'unknown']);
@@ -65,13 +65,13 @@ function trimToNull(value: unknown): string | null {
 /**
  * The unit, read from the entity and nowhere else.
  *
- * `MockEntityState.unit` is what `mapHassEntitiesToMock` fills in from
+ * `HaEntityState.unit` is what `mapHassEntitiesToMock` fills in from
  * `unit_of_measurement`, but states built anywhere else in the app carry the
  * attribute and not the field, and a few integrations only publish
  * `native_unit_of_measurement`. All three are the entity's own claim about
  * itself, so all three are read; nothing else is.
  */
-export function resolveEntityUnit(state: MockEntityState | undefined): string | null {
+export function resolveEntityUnit(state: HaEntityState | undefined): string | null {
   if (!state) return null;
   return (
     trimToNull(state.unit) ??
@@ -80,7 +80,7 @@ export function resolveEntityUnit(state: MockEntityState | undefined): string | 
   );
 }
 
-function resolveNumber(state: MockEntityState): number | null {
+function resolveNumber(state: HaEntityState): number | null {
   if (typeof state.numericValue === 'number' && Number.isFinite(state.numericValue)) {
     return state.numericValue;
   }
@@ -96,7 +96,7 @@ function resolveNumber(state: MockEntityState): number | null {
 /** Classifies one entity's current reading. Pure, and it never guesses. */
 export function resolveEntityReading(
   entityId: string,
-  state: MockEntityState | undefined,
+  state: HaEntityState | undefined,
 ): EntityReading {
   if (!state) {
     return { entityId, status: 'loading', value: null, text: null, unit: null };
@@ -295,7 +295,7 @@ export function disambiguateEntityLabels(
  * so, and offering an expander that opens an empty chart would be a promise the
  * data cannot keep.
  */
-export function hasRecordedHistory(state: MockEntityState | undefined) {
+export function hasRecordedHistory(state: HaEntityState | undefined) {
   const stateClass = trimToNull(state?.rawAttributes?.state_class);
   return stateClass !== null;
 }

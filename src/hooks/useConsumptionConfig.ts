@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { resolveSensorDisplayPrecision } from '../utils/sensorValue';
+import { toFiniteNumber } from '../utils/values';
 
 /**
  * v2 replaces the solar / grid / battery / EV / water-goal model of v1. A stored
@@ -196,23 +197,6 @@ const POWER_UNIT_IN_WATTS: Record<string, number> = {
   MW: 1_000_000,
 };
 
-function toFiniteNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    const normalized = value.trim().replace(',', '.');
-    if (!normalized) {
-      return undefined;
-    }
-    const parsed = Number.parseFloat(normalized);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return undefined;
-}
-
 /**
  * Reads an e-bloc attribute as text, mapping the integration's two ways of
  * saying "nothing" onto null so neither can reach the interface as a value.
@@ -308,7 +292,7 @@ function readPayments(attributes: Record<string, unknown> | undefined): Building
   return payments;
 }
 
-function findEntity(states: MockEntityStateMap, entityId: string): MockEntityState | undefined {
+function findEntity(states: HaEntityStateMap, entityId: string): HaEntityState | undefined {
   const normalizedId = entityId.trim();
   if (!normalizedId) {
     return undefined;
@@ -322,7 +306,7 @@ function findEntity(states: MockEntityStateMap, entityId: string): MockEntitySta
  * to Home Assistant, or its state is not a number (`unavailable`, `unknown`, an
  * empty string).
  */
-function resolveMeasurement(states: MockEntityStateMap, entityId: string): Measurement | null {
+function resolveMeasurement(states: HaEntityStateMap, entityId: string): Measurement | null {
   const entity = findEntity(states, entityId);
   if (!entity) {
     return null;
@@ -355,7 +339,7 @@ export function measurementInWatts(measurement: Measurement | null): number | nu
   return measurement.value * scale;
 }
 
-function resolveApplianceName(config: MeasuredApplianceConfig, entity: MockEntityState | undefined): string {
+function resolveApplianceName(config: MeasuredApplianceConfig, entity: HaEntityState | undefined): string {
   const chosen = config.label.trim();
   if (chosen) {
     return chosen;
@@ -369,7 +353,7 @@ function resolveApplianceName(config: MeasuredApplianceConfig, entity: MockEntit
 
 function buildBuildingAccount(
   config: ConsumptionEntityConfig,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ): BuildingAccountData | null {
   const account = findEntity(states, config.buildingAccountEntityId);
   const meterIndex = findEntity(states, config.buildingMeterIndexEntityId);
@@ -403,7 +387,7 @@ function buildBuildingAccount(
 
 function buildAppliances(
   config: ConsumptionEntityConfig,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ): MeasuredApplianceReading[] {
   const readings: MeasuredApplianceReading[] = [];
 
@@ -454,7 +438,7 @@ function buildAppliances(
 
 export function createConsumptionDashboardData(
   config: ConsumptionEntityConfig,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ): ConsumptionDashboardData {
   return {
     building: buildBuildingAccount(config, states),

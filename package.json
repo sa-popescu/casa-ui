@@ -1,7 +1,7 @@
 {
   "name": "casaui",
   "private": true,
-  "version": "0.1.0-beta.30",
+  "version": "0.1.0-beta.31",
   "description": "Casa UI - responsive dashboard and visual builder for Home Assistant",
   "type": "module",
   "engines": {
@@ -53,6 +53,7 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@types/node": "^22.20.1",
+    "@types/react-dom": "^19.3.0",
     "autoprefixer": "^10.4.21",
     "eslint": "^9.39.5",
     "eslint-plugin-react-hooks": "^7.1.1",

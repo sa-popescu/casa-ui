@@ -1,4 +1,4 @@
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
 import {
   CLIMATE_FEATURE_FAN_MODE,
   CLIMATE_FEATURE_PRESET_MODE,
@@ -14,7 +14,7 @@ import { toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
 
 /** What a climate entity supports and the ranges its commands are held to. */
 
-function readClimateStringArray(entity: MockEntityState | undefined, directKey: keyof MockEntityState, rawKey: string) {
+function readClimateStringArray(entity: HaEntityState | undefined, directKey: keyof HaEntityState, rawKey: string) {
   const directValue = entity?.[directKey];
   if (Array.isArray(directValue)) {
     return directValue.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
@@ -26,15 +26,15 @@ function readClimateStringArray(entity: MockEntityState | undefined, directKey: 
   return rawValue.filter((entry): entry is string => typeof entry === 'string' && entry.trim().length > 0);
 }
 
-function readClimateNumber(entity: MockEntityState | undefined, directKey: keyof MockEntityState, rawKey: string) {
+function readClimateNumber(entity: HaEntityState | undefined, directKey: keyof HaEntityState, rawKey: string) {
   return toFiniteNumber(entity?.[directKey]) ?? toFiniteNumber(entity?.rawAttributes?.[rawKey]);
 }
 
-function readClimateString(entity: MockEntityState | undefined, directKey: keyof MockEntityState, rawKey: string) {
+function readClimateString(entity: HaEntityState | undefined, directKey: keyof HaEntityState, rawKey: string) {
   return toTrimmedString(entity?.[directKey]) ?? toTrimmedString(entity?.rawAttributes?.[rawKey]);
 }
 
-export function resolveClimateCapabilities(entity?: MockEntityState) {
+export function resolveClimateCapabilities(entity?: HaEntityState) {
   const rawFeatures = toFiniteNumber(entity?.rawAttributes?.supported_features);
   const supportedFeatures =
     typeof entity?.supportedFeatures === 'number' ? entity.supportedFeatures : rawFeatures;
@@ -107,10 +107,6 @@ export function resolvePreferredHvacMode(entity?: { hvacModes?: string[]; hvacMo
     return entity.state;
   }
   return modes[0] ?? 'cool';
-}
-
-export function clampValue(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
 }
 
 export function almostEqual(value: number | undefined, expected: number | undefined, tolerance = 0.15) {

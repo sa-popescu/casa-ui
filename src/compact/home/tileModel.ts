@@ -35,7 +35,7 @@ import {
 } from 'lucide-react';
 import type { TileTone } from '../../components/compact';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import type { TranslationKey } from '../../i18n/translations';
 import { readCommandFeedback } from '../../components/dashboard/mainboard/commandFeedbackModel';
@@ -106,17 +106,17 @@ const FAILED_COMMAND_VISIBLE_MS = 60_000;
 
 type FormatNumber = (value: number, options?: Intl.NumberFormatOptions) => string;
 
-function attribute(entity: MockEntityState | undefined, key: string): unknown {
+function attribute(entity: HaEntityState | undefined, key: string): unknown {
   return entity?.rawAttributes?.[key];
 }
 
-function numberAttribute(entity: MockEntityState | undefined, key: string): number | undefined {
+function numberAttribute(entity: HaEntityState | undefined, key: string): number | undefined {
   const raw = attribute(entity, key);
   const value = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
   return Number.isFinite(value) ? value : undefined;
 }
 
-function stringAttribute(entity: MockEntityState | undefined, key: string): string | undefined {
+function stringAttribute(entity: HaEntityState | undefined, key: string): string | undefined {
   const raw = attribute(entity, key);
   return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
 }
@@ -148,14 +148,14 @@ const SENSOR_ICONS: Record<string, LucideIcon> = {
 const ALERTING_BINARY_CLASSES = new Set(['smoke', 'gas', 'carbon_monoxide', 'moisture', 'problem', 'safety']);
 const OPENING_BINARY_CLASSES = new Set(['door', 'window', 'opening', 'garage_door']);
 
-function onOff(entity: MockEntityState | undefined): boolean {
+function onOff(entity: HaEntityState | undefined): boolean {
   if (typeof entity?.toggleOn === 'boolean') return entity.toggleOn;
   return entity?.state === 'on';
 }
 
 export function describeTile(
   widget: Widget,
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   t: Translate,
   format: FormatNumber,
   connection: TileConnection = 'connected',
@@ -178,7 +178,7 @@ export function describeTile(
 
 function withCommandFeedback(
   presentation: TilePresentation,
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   t: Translate,
   now: number,
 ): TilePresentation {
@@ -203,7 +203,7 @@ function withCommandFeedback(
 
 function describeEntityTile(
   widget: Widget,
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   t: Translate,
   format: FormatNumber,
 ): TilePresentation {
@@ -491,7 +491,7 @@ function describeEntityTile(
 
 function describeSensor(
   widget: Widget,
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   base: { name: string; isOn: boolean; unavailable: boolean },
   t: Translate,
   format: FormatNumber,
@@ -517,7 +517,7 @@ function describeSensor(
   return { ...base, status: value, tone: 'off', icon, toggle: null, value };
 }
 
-function iconForWidget(widget: Widget, entity: MockEntityState | undefined): LucideIcon {
+function iconForWidget(widget: Widget, entity: HaEntityState | undefined): LucideIcon {
   switch (widget.kind) {
     case 'light':
       return Lightbulb;
@@ -563,7 +563,7 @@ function iconForWidget(widget: Widget, entity: MockEntityState | undefined): Luc
 }
 
 // A device class a room's header reads as its climate, rather than as a tile.
-export function roomReadingKind(widget: Widget, entity: MockEntityState | undefined): 'temperature' | 'humidity' | null {
+export function roomReadingKind(widget: Widget, entity: HaEntityState | undefined): 'temperature' | 'humidity' | null {
   if (widget.kind !== 'sensor' || !widget.entityId.startsWith('sensor.')) return null;
   const deviceClass = stringAttribute(entity, 'device_class');
   return deviceClass === 'temperature' || deviceClass === 'humidity' ? deviceClass : null;

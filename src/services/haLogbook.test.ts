@@ -231,7 +231,7 @@ describe('parseActivityEvents against the live payload', () => {
   });
 
   it('caps the list so a busy day cannot flood the view', () => {
-    const flood = Array.from({ length: 900 }, (unused, index) => ({
+    const flood = Array.from({ length: 900 }, (_unused, index) => ({
       entity_id: 'light.kitchen',
       state: index % 2 === 0 ? 'on' : 'off',
       when: 1788775786 + index,
@@ -351,7 +351,7 @@ describe('buildLogbookRequest bounds', () => {
   });
 
   it('caps the entity ids sent in one request', () => {
-    const entityIds = Array.from({ length: 200 }, (unused, index) => `light.lamp_${index}`);
+    const entityIds = Array.from({ length: 200 }, (_unused, index) => `light.lamp_${index}`);
     expect(buildLogbookRequest({ nowMs, entityIds }).entity_ids).toHaveLength(
       LOGBOOK_MAX_ENTITY_IDS,
     );

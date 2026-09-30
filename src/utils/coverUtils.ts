@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/translations';
-import type { MockEntityState } from '../types/ha';
+import type { HaEntityState } from '../types/ha';
+import { toFiniteNumber } from './values';
 
 export const COVER_FEATURE_OPEN = 1;
 export const COVER_FEATURE_CLOSE = 2;
@@ -19,17 +20,6 @@ export type NormalizedCoverState =
   | 'stopped'
   | 'unavailable'
   | 'unknown';
-
-function toFiniteNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value.trim().replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-  return undefined;
-}
 
 export function clampPercent(value: number) {
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -120,7 +110,7 @@ export function resolveCoverTiltAttribute(rawAttributes: Record<string, unknown>
   return rawAttributes?.current_tilt_position ?? rawAttributes?.tilt_position ?? rawAttributes?.current_cover_tilt_position;
 }
 
-export function resolveCoverSupportedFeatures(entity: MockEntityState | undefined) {
+export function resolveCoverSupportedFeatures(entity: HaEntityState | undefined) {
   const rawFeatures = toFiniteNumber(entity?.rawAttributes?.supported_features);
   if (typeof entity?.supportedFeatures === 'number') {
     return Math.round(entity.supportedFeatures);

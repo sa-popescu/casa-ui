@@ -1,3 +1,4 @@
+import { isRecord } from '../../utils/values';
 /**
  * The pure half of the TV page: what the DigiTV add-on answers, turned into
  * values the page can trust.
@@ -29,10 +30,6 @@ export type TvConfig = { favourites: string[] };
 const SLUG_PATTERN = /^[a-z0-9][a-z0-9-]{0,63}$/;
 const MAX_FAVOURITES = 200;
 const MAX_TITLE_LENGTH = 160;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function cleanText(value: unknown, maxLength: number) {
   if (typeof value !== 'string') return '';

@@ -1,6 +1,6 @@
 import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../services/haRegistryPresentation';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 
 export type DeviceConnectionState = 'online' | 'offline' | 'unknown';
 
@@ -10,9 +10,9 @@ export type DeviceConnectionTelemetry = {
 };
 
 export type DeviceTelemetryEntitySelection = {
-  batteryEntity?: MockEntityState;
+  batteryEntity?: HaEntityState;
   batteryEntityId?: string;
-  connectionEntity?: MockEntityState;
+  connectionEntity?: HaEntityState;
   connectionEntityId?: string;
 };
 
@@ -84,14 +84,14 @@ function readFirstAttribute(attributes: Record<string, unknown> | undefined, key
   return undefined;
 }
 
-function resolveRelatedEntityValue(entity: MockEntityState | undefined) {
+function resolveRelatedEntityValue(entity: HaEntityState | undefined) {
   if (!entity) return undefined;
   return entity.numericValue ?? entity.state ?? entity.stateLabel ?? entity.secondary;
 }
 
 export function resolveDeviceBatteryLevel(
-  primaryEntity: MockEntityState | undefined,
-  batteryEntity?: MockEntityState,
+  primaryEntity: HaEntityState | undefined,
+  batteryEntity?: HaEntityState,
 ) {
   const relatedValue = toFiniteNumber(resolveRelatedEntityValue(batteryEntity));
   if (relatedValue !== undefined) {
@@ -130,12 +130,12 @@ function normalizeToken(value: unknown) {
     : '';
 }
 
-function resolveEntity(haStates: MockEntityStateMap, entityId: string | undefined) {
+function resolveEntity(haStates: HaEntityStateMap, entityId: string | undefined) {
   const normalized = entityId?.trim();
   return normalized ? haStates[normalized] ?? haStates[normalized.toLowerCase()] : undefined;
 }
 
-function scoreBatteryCandidate(entry: HaEntityRegistryEntry, entity: MockEntityState | undefined) {
+function scoreBatteryCandidate(entry: HaEntityRegistryEntry, entity: HaEntityState | undefined) {
   const domain = entry.entityId.split('.')[0]?.toLowerCase() ?? '';
   if (domain !== 'sensor' && domain !== 'number') return -1;
   const attributes = entity?.rawAttributes;
@@ -148,7 +148,7 @@ function scoreBatteryCandidate(entry: HaEntityRegistryEntry, entity: MockEntityS
   return -1;
 }
 
-function scoreConnectionCandidate(entry: HaEntityRegistryEntry, entity: MockEntityState | undefined) {
+function scoreConnectionCandidate(entry: HaEntityRegistryEntry, entity: HaEntityState | undefined) {
   const domain = entry.entityId.split('.')[0]?.toLowerCase() ?? '';
   if (domain !== 'sensor' && domain !== 'binary_sensor' && domain !== 'device_tracker') return -1;
   const attributes = entity?.rawAttributes;
@@ -166,8 +166,8 @@ function scoreConnectionCandidate(entry: HaEntityRegistryEntry, entity: MockEnti
 
 function selectBestRelatedEntity(
   candidates: HaEntityRegistryEntry[],
-  haStates: MockEntityStateMap,
-  scorer: (entry: HaEntityRegistryEntry, entity: MockEntityState | undefined) => number,
+  haStates: HaEntityStateMap,
+  scorer: (entry: HaEntityRegistryEntry, entity: HaEntityState | undefined) => number,
 ) {
   return candidates
     .map((entry) => ({ entry, entity: resolveEntity(haStates, entry.entityId) }))
@@ -185,7 +185,7 @@ export function resolveDeviceTelemetryEntities({
   connectionEntityId,
 }: {
   mainEntityId: string;
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   batteryEntityId?: string;
   connectionEntityId?: string;
@@ -222,8 +222,8 @@ export function resolveDeviceTelemetryEntities({
 // The label reaches the device telemetry strip, so callers outside a component
 // hand this the active locale the way the other model helpers do.
 export function resolveDeviceConnection(
-  primaryEntity: MockEntityState | undefined,
-  connectionEntity?: MockEntityState,
+  primaryEntity: HaEntityState | undefined,
+  connectionEntity?: HaEntityState,
   locale: AppLocale = DEFAULT_LOCALE,
 ): DeviceConnectionTelemetry | undefined {
   const unavailableLabel = translateForLocale(locale, 'settings.common.unavailable');

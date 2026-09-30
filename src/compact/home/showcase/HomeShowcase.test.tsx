@@ -9,7 +9,7 @@ import { GENERATED_SECTION_ID_PREFIX } from '../../../services/dashboardGenerato
 import { createHaEntityStore } from '../../../services/haEntityStore';
 import { createHaRegistryService } from '../../../services/haRegistryService';
 import type { DashboardSection, Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { ToastViewport } from '../../shell/CommandToasts';
 import { subscribeToasts } from '../../shell/toastBus';
 import type { ToastDraft } from '../../shell/toastQueue';
@@ -37,7 +37,7 @@ const widgets = [lamp, strip, kettle, ac, hallLight];
 const NOW = new Date(2026, 8, 30, 20, 41, 0);
 const hourAt = (offset: number) => new Date(2026, 8, 30, 20 + offset, 0, 0).toISOString();
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'light.lamp': { state: 'on', brightness: 80 },
   'switch.kitchen_ambient_light': { state: 'on', rawAttributes: { device_class: 'outlet' } },
   'switch.kettle': { state: 'off', rawAttributes: { device_class: 'outlet' } },
@@ -264,7 +264,7 @@ describe('Lights panel with the registry', () => {
   // Twelve lights: the three on Home's cards, one in the attic and eight in
   // the living room, which has no section on Home.
   const bulbs = Array.from({ length: 8 }, (_, index) => `light.bulb_${index + 1}`);
-  const registryStates: MockEntityStateMap = {
+  const registryStates: HaEntityStateMap = {
     ...states,
     'light.attic': { state: 'off', rawAttributes: { friendly_name: 'Attic lamp' } },
     ...Object.fromEntries(bulbs.map((entityId, index) => [entityId, { state: index === 0 ? 'on' : 'off', rawAttributes: { friendly_name: `Bulb ${index + 1}` } }])),

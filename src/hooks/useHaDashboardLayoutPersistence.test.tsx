@@ -558,7 +558,8 @@ describe('useHaDashboardLayoutPersistence', () => {
   });
 
   it('transfers the current local layout only after an explicit initialization', async () => {
-    let stored: SharedHouseConfiguration | null = null;
+    // Written by the mocked API: the cast keeps TypeScript from narrowing it to null.
+    let stored = null as SharedHouseConfiguration | null;
     let resetMarker: unknown = null;
     const callApi = vi.fn(async (message: Record<string, unknown>) => {
       if (message.type === 'frontend/get_system_data') {
@@ -1111,7 +1112,8 @@ describe('useHaDashboardLayoutPersistence on a house without a layout', () => {
   });
 
   it('publishes the first document through the frontend system data without the integration', async () => {
-    let stored: SharedHouseConfiguration | null = null;
+    // Written by the mocked API: the cast keeps TypeScript from narrowing it to null.
+    let stored = null as SharedHouseConfiguration | null;
     const callApi = vi.fn(async (message: Record<string, unknown>) => {
       if (message.type === 'frontend/get_system_data') {
         return { value: message.key === HA_DASHBOARD_RESET_MARKER_KEY ? null : stored };

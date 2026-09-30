@@ -5,7 +5,7 @@ import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { buildMediaSurfaceModel, resolveMediaGroupingOptions } from '../../pages/media/mediaSurfaceModel';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { describeTile } from '../home/tileModel';
 import { ActionDetail, type ActionCommands } from './ActionDetail';
 import { HumidifierDetail, WaterHeaterDetail, type HumidifierCommands, type WaterHeaterCommands } from './ApplianceDetails';
@@ -130,7 +130,7 @@ export type CompactDeviceCommands = {
 type CompactDeviceSheetProps = {
   widget: Widget;
   roomName?: string;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   deviceRegistry: HaDeviceRegistryEntry[];
   commands: CompactDeviceCommands;

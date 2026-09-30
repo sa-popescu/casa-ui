@@ -1,6 +1,6 @@
 import type { EntityOverlay } from '../../../services/haEntityStore';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import { isAlarmArmedState } from '../../../utils/alarmUtils';
 import { normalizeCoverState } from '../../../utils/coverUtils';
 import { enrichVacuumEntity } from '../../widgets/vacuumDeviceModel';
@@ -58,7 +58,7 @@ export type EntityOverlayInput = {
   haUrl: string;
 };
 
-function applyClimatePending(entity: MockEntityState, pending: ClimatePendingState): MockEntityState | null {
+function applyClimatePending(entity: HaEntityState, pending: ClimatePendingState): HaEntityState | null {
   const rawAttributes = { ...(entity.rawAttributes ?? {}) };
   let changed = false;
   let targetValue = entity.targetValue;
@@ -139,7 +139,7 @@ function applyClimatePending(entity: MockEntityState, pending: ClimatePendingSta
   };
 }
 
-function applyCoverPending(entity: MockEntityState, pending: CoverPendingState): MockEntityState | null {
+function applyCoverPending(entity: HaEntityState, pending: CoverPendingState): HaEntityState | null {
   const rawAttributes = { ...(entity.rawAttributes ?? {}) };
   let changed = false;
   let stateValue = entity.state;
@@ -171,10 +171,10 @@ function applyCoverPending(entity: MockEntityState, pending: CoverPendingState):
 }
 
 // The commands in flight, laid over the states while connected.
-function applyPending(states: MockEntityStateMap, input: EntityOverlayInput): MockEntityStateMap {
-  let next: MockEntityStateMap | null = null;
-  const read = (entityId: string): MockEntityState | undefined => next?.[entityId] ?? states[entityId];
-  const write = (entityId: string, entity: MockEntityState) => {
+function applyPending(states: HaEntityStateMap, input: EntityOverlayInput): HaEntityStateMap {
+  let next: HaEntityStateMap | null = null;
+  const read = (entityId: string): HaEntityState | undefined => next?.[entityId] ?? states[entityId];
+  const write = (entityId: string, entity: HaEntityState) => {
     next ??= { ...states };
     next[entityId] = entity;
   };
@@ -275,8 +275,8 @@ function applyPending(states: MockEntityStateMap, input: EntityOverlayInput): Mo
 
 // The command outcome, carried to the cards on the entity they already read,
 // and a vacuum's readings gathered from its device's other entities.
-function applyFeedbackAndVacuums(states: MockEntityStateMap, input: EntityOverlayInput): MockEntityStateMap {
-  let next: MockEntityStateMap | null = null;
+function applyFeedbackAndVacuums(states: HaEntityStateMap, input: EntityOverlayInput): HaEntityStateMap {
+  let next: HaEntityStateMap | null = null;
   Object.entries(input.feedbackByEntity).forEach(([entityId, entry]) => {
     const entity = (next ?? states)[entityId];
     if (!entity) return;

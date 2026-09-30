@@ -39,7 +39,7 @@ describe('buildSettingsHubGroups', () => {
 
   it('shows a member only what they can use, with the installation read-only', () => {
     expect(buildSettingsHubGroups(member)).toEqual([
-      { id: 'home', rows: ['health', 'attention'] },
+      { id: 'home', rows: ['health', 'attention', 'notifications'] },
       { id: 'personal', rows: ['profile', 'appearance', 'language', 'tablet', 'panel'] },
       { id: 'system', rows: ['connection', 'system'] },
     ]);
@@ -84,6 +84,8 @@ describe('buildSettingsHubGroups', () => {
     expect(rowsFor({ manageRooms: true })).not.toContain('devices');
     // The notification rules are administrative: the integration refuses members.
     expect(rowsFor({ maintainSystem: true })).toContain('notifications');
-    expect(rowsFor({ manageRooms: true, manageData: true })).not.toContain('notifications');
+    // A member reads them under My home; an administrator finds them once, under Administration.
+    expect(buildSettingsHubGroups(member).find((group) => group.id === 'home')?.rows).toContain('notifications');
+    expect(buildSettingsHubGroups(administrator).find((group) => group.id === 'home')?.rows).not.toContain('notifications');
   });
 });

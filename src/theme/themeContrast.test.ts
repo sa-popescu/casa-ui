@@ -20,12 +20,6 @@ function contrast(foreground: Rgb, background: Rgb) {
   return (light + 0.05) / (dark + 0.05);
 }
 
-function composite(foreground: Rgb, alpha: number, background: Rgb): Rgb {
-  return foreground.map((channel, index) =>
-    Math.round(channel * alpha + background[index] * (1 - alpha)),
-  ) as Rgb;
-}
-
 describe('semantic theme contrast', () => {
   const css = readFileSync(resolve(process.cwd(), 'src/assets/index.css'), 'utf8');
 

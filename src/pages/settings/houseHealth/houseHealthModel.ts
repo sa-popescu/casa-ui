@@ -1,5 +1,5 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import { isRestoredAtStartup, type HomeAssistantStartup } from '../../../utils/haStartup';
 import { binaryHealth, pickPreferredSensor, pickSystemSensors, resolveTimestampMs } from '../systemSensors';
 import type { HaConfigEntry, ZhaDevice, ZhaDeviceRole, ZhaPowerSource } from './houseHealthPayloads';
@@ -34,7 +34,7 @@ export type HouseHealthSection = 'batteries' | 'devices' | 'integrations' | 'zig
 export type HealthArea = { area_id: string; name: string };
 
 export type HouseHealthInput = {
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HealthArea[];
@@ -103,11 +103,11 @@ function timestamp(value: unknown): number | undefined {
   return Number.isFinite(parsed) ? parsed : undefined;
 }
 
-function lastChangedOf(entity: MockEntityState | undefined) {
+function lastChangedOf(entity: HaEntityState | undefined) {
   return timestamp(entity?.rawAttributes?.__last_changed) ?? timestamp(entity?.rawAttributes?.last_changed);
 }
 
-function lastUpdatedOf(entity: MockEntityState | undefined) {
+function lastUpdatedOf(entity: HaEntityState | undefined) {
   return timestamp(entity?.rawAttributes?.__last_updated) ?? lastChangedOf(entity);
 }
 
@@ -116,7 +116,7 @@ function fallbackName(entityId: string) {
   return objectId.replace(/[_-]+/g, ' ').replace(/\b\w/g, (letter) => letter.toUpperCase());
 }
 
-function entityName(entityId: string, entity: MockEntityState | undefined, entry: HaEntityRegistryEntry | undefined) {
+function entityName(entityId: string, entity: HaEntityState | undefined, entry: HaEntityRegistryEntry | undefined) {
   return (
     text(entity?.rawAttributes?.friendly_name) ||
     text(entry?.name) ||
@@ -177,7 +177,7 @@ export function integrationLabel(domain: string) {
 /** The latest sign of life of a device: any of its entities updated, or ZHA hearing from it. */
 function lastActivityOf(
   lookups: Lookups,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   deviceId: string | undefined,
   entityId: string,
   zhaLastSeen: ReadonlyMap<string, number>,
@@ -607,7 +607,7 @@ export type ZigbeeRecovery = {
  * has neither.
  */
 export function buildZigbeeRecovery(
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   entityRegistry: HaEntityRegistryEntry[] = [],
 ): ZigbeeRecovery | null {
   const matches = pickSystemSensors(states, entityRegistry).filter(

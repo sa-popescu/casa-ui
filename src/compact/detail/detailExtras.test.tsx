@@ -5,7 +5,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { ClimateDetail, type ClimateCommands } from './ClimateDetail';
 import { CompactDeviceSheet, type CompactDeviceCommands } from './CompactDeviceSheet';
 import { LightDetail, hexToHs, hsToHex } from './LightDetail';
@@ -34,11 +34,11 @@ describe('light: effects and any colour', () => {
 
   it('runs an effect and sends a picked colour once, when the picker closes', () => {
     const commands = { onPower: vi.fn(), onBrightness: vi.fn(), onColorTemp: vi.fn(), onColor: vi.fn(), onEffect: vi.fn() };
-    const entity: MockEntityState = {
+    const entity: HaEntityState = {
       state: 'on',
       brightness: 60,
       rawAttributes: { supported_color_modes: ['hs'], color_mode: 'hs', hs_color: [30, 80], effect_list: ['None', 'Rainbow', 'Candle'], effect: 'None' },
-    } as MockEntityState;
+    } as HaEntityState;
     renderLocalized(<LightDetail entity={entity} commands={commands} />);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Effect' }), { target: { value: 'Candle' } });
@@ -64,7 +64,7 @@ describe('climate: humidity and horizontal swing', () => {
       onSwingHorizontal: vi.fn(),
       onHumidity: vi.fn(),
     };
-    const entity: MockEntityState = {
+    const entity: HaEntityState = {
       state: 'dry',
       supportedFeatures: 4 | 1,
       rawAttributes: {
@@ -76,7 +76,7 @@ describe('climate: humidity and horizontal swing', () => {
         swing_horizontal_modes: ['off', 'left', 'right'],
         swing_horizontal_mode: 'off',
       },
-    } as MockEntityState;
+    } as HaEntityState;
     renderLocalized(<ClimateDetail entity={entity} commands={commands} />);
 
     fireEvent.click(within(screen.getByRole('group', { name: 'Horizontal swing' })).getByRole('button', { name: /left/i }));
@@ -88,7 +88,7 @@ describe('climate: humidity and horizontal swing', () => {
   });
 
   it('offers no humidity to a unit that cannot aim for one', () => {
-    const entity = { state: 'cool', supportedFeatures: 1, rawAttributes: { temperature: 24, humidity: 50 } } as MockEntityState;
+    const entity = { state: 'cool', supportedFeatures: 1, rawAttributes: { temperature: 24, humidity: 50 } } as HaEntityState;
     renderLocalized(<ClimateDetail entity={entity} commands={{ onSetpoint: vi.fn(), onPower: vi.fn(), onMode: vi.fn(), onFanMode: vi.fn(), onPreset: vi.fn(), onSwing: vi.fn(), onHumidity: vi.fn() }} />);
     expect(screen.queryByRole('slider', { name: /Target humidity/ })).toBeNull();
   });
@@ -102,7 +102,7 @@ describe('media: mute, shuffle, repeat and sound mode', () => {
       // VOLUME_MUTE | SHUFFLE_SET | SELECT_SOUND_MODE | REPEAT_SET
       supportedFeatures: 8 | 32768 | 65536 | 262144,
       rawAttributes: { is_volume_muted: false, shuffle: true, repeat: 'all', sound_mode_list: ['Movie', 'Music'], sound_mode: 'Movie' },
-    } as MockEntityState;
+    } as HaEntityState;
     renderLocalized(<MediaExtras entity={entity} commands={commands} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Mute' }));
@@ -117,7 +117,7 @@ describe('media: mute, shuffle, repeat and sound mode', () => {
 
   it('draws nothing for a player without those features', () => {
     const { container } = renderLocalized(
-      <MediaExtras entity={{ state: 'playing', supportedFeatures: 1, rawAttributes: {} } as MockEntityState} commands={{ onMute: vi.fn() }} />,
+      <MediaExtras entity={{ state: 'playing', supportedFeatures: 1, rawAttributes: {} } as HaEntityState} commands={{ onMute: vi.fn() }} />,
     );
     expect(container.textContent).toBe('');
   });
@@ -148,7 +148,7 @@ describe('vacuum: spot, rooms, stop and map', () => {
       // START | CLEAN_SPOT | CLEAN_AREA | RETURN_HOME
       supportedFeatures: 8192 | 1024 | 16384 | 16,
       rawAttributes: { __dashboard_map_url: '/api/image_proxy/image.map' },
-    } as MockEntityState;
+    } as HaEntityState;
     renderLocalized(<VacuumDetail entity={entity} commands={commands} name="Robbie" />);
 
     fireEvent.click(screen.getByRole('button', { name: 'Spot clean' }));
@@ -166,7 +166,7 @@ describe('vacuum: spot, rooms, stop and map', () => {
 
   it('can be told to stop while it is paused', () => {
     const commands = vacuumCommands();
-    renderLocalized(<VacuumDetail entity={{ state: 'paused', supportedFeatures: 8 | 4, rawAttributes: {} } as MockEntityState} commands={commands} />);
+    renderLocalized(<VacuumDetail entity={{ state: 'paused', supportedFeatures: 8 | 4, rawAttributes: {} } as HaEntityState} commands={commands} />);
     fireEvent.click(screen.getByRole('button', { name: 'Stop' }));
     expect(commands.onStop).toHaveBeenCalledTimes(1);
     // Rooms need the vacuum's area feature.
@@ -209,7 +209,7 @@ describe('device sheet: power meter and linked controls', () => {
       'sensor.kettle_power': { state: '1800', unit: 'W', rawAttributes: { friendly_name: 'Kettle power', device_class: 'power' } },
       'input_boolean.boil_alarm': { state: 'off', rawAttributes: { friendly_name: 'Boil alarm' } },
       'sensor.water_level': { state: '70', unit: '%', rawAttributes: { friendly_name: 'Water level' } },
-    } as MockEntityStateMap;
+    } as HaEntityStateMap;
     renderLocalized(
       <CompactDeviceSheet
         widget={widget}

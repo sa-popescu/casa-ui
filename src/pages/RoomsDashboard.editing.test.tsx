@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomsDashboard } from './RoomsDashboard';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 
 afterEach(() => {
   cleanup();
@@ -15,7 +15,7 @@ const HA_AREAS = [
   { area_id: 'kitchen', name: 'Kitchen' },
 ];
 
-const HA_STATES: MockEntityStateMap = {
+const HA_STATES: HaEntityStateMap = {
   'switch.socket_a': { state: 'on', rawAttributes: { friendly_name: 'Socket A' } },
   'switch.socket_b': { state: 'off', rawAttributes: { friendly_name: 'Socket B' } },
 };

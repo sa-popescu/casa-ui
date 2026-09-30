@@ -2,10 +2,11 @@ import { useI18n } from '../../../i18n/I18nProvider';
 import type { DeviceCommandRollbackReason, useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState } from '../../../types/ha';
-import { clampValue, resolveClimateCapabilities, resolvePreferredHvacMode } from './climateCommandModel';
+import type { HaEntityState } from '../../../types/ha';
+import { resolveClimateCapabilities, resolvePreferredHvacMode } from './climateCommandModel';
 import { normalizeLower, toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
 import { CLIMATE_PENDING_TTL_MS, type ClimateQueuedCommand } from './useClimateCoverPendingController';
+import { clamp } from '../../../utils/values';
 
 /**
  * Climate commands: the mode and power through the coordinator, the set
@@ -67,7 +68,7 @@ export function useClimateCommands({
     queueClimateCommandDispatch(entityId, patch);
   };
 
-  const readHvacMode = (entity: MockEntityState | undefined) =>
+  const readHvacMode = (entity: HaEntityState | undefined) =>
     normalizeLower(
       toTrimmedString(entity?.hvacMode) ??
         toTrimmedString(entity?.rawAttributes?.hvac_mode) ??
@@ -104,7 +105,7 @@ export function useClimateCommands({
     const { liveEntity } = resolveClimateTargetContext(widget);
     const capabilities = resolveClimateCapabilities(liveEntity);
     const safeStep = capabilities.targetHumidityStep > 0 ? capabilities.targetHumidityStep : 1;
-    const safeHumidity = clampValue(
+    const safeHumidity = clamp(
       Math.round(nextValue / safeStep) * safeStep,
       capabilities.minHumidity,
       capabilities.maxHumidity,
@@ -164,7 +165,7 @@ export function useClimateCommands({
   const setClimateTargetTemp = (nextValue: number, widget?: Widget) => {
     const { minTemp, maxTemp, step } = resolveClimateTargetContext(widget);
     const safeStep = step > 0 ? step : 0.5;
-    const safeTarget = clampValue(
+    const safeTarget = clamp(
       Math.round(nextValue / safeStep) * safeStep,
       minTemp ?? Number.NEGATIVE_INFINITY,
       maxTemp ?? Number.POSITIVE_INFINITY,
@@ -177,8 +178,8 @@ export function useClimateCommands({
     const safeStep = step > 0 ? step : 0.5;
     const safeMin = minTemp ?? Number.NEGATIVE_INFINITY;
     const safeMax = maxTemp ?? Number.POSITIVE_INFINITY;
-    const safeLow = clampValue(Math.round(nextLow / safeStep) * safeStep, safeMin, safeMax);
-    const safeHigh = clampValue(Math.round(nextHigh / safeStep) * safeStep, safeMin, safeMax);
+    const safeLow = clamp(Math.round(nextLow / safeStep) * safeStep, safeMin, safeMax);
+    const safeHigh = clamp(Math.round(nextHigh / safeStep) * safeStep, safeMin, safeMax);
     const low = Math.min(safeLow, safeHigh);
     const high = Math.max(safeLow, safeHigh);
     queueClimate(widget, {

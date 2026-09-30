@@ -5,14 +5,17 @@ import {
   NOTIFICATIONS_HISTORY_TYPE,
   NOTIFICATIONS_SCHEMA,
   NOTIFICATIONS_SET_TYPE,
+  NOTIFICATIONS_SUMMARY_TYPE,
   NOTIFICATIONS_TEST_TYPE,
   NOTIFICATIONS_VERSION,
   parseNotificationTestAnswer,
   parseNotificationsHistory,
+  parseNotificationsSummary,
   parseNotificationsSnapshot,
   parseNotificationsWriteAnswer,
   type NotificationHistoryEntry,
   type NotificationRule,
+  type NotificationRuleOverview,
   type NotificationTestAnswer,
   type NotificationsSnapshot,
 } from '../../../services/notificationRulesProtocol';
@@ -153,4 +156,37 @@ export function useNotificationHistory({ connected, callApi }: { connected: bool
   }, [refresh]);
 
   return { state, refresh };
+}
+
+export type NotificationSummaryState =
+  | { status: 'loading' }
+  | { status: 'ready'; rules: NotificationRuleOverview[] }
+  | { status: Failure };
+
+/** The rules as a member reads them (casaui/notifications/summary). */
+export function useNotificationSummary({ connected, callApi }: { connected: boolean; callApi?: NotificationsApiCaller }) {
+  const [state, setState] = useState<NotificationSummaryState>({ status: 'loading' });
+  const requestRef = useRef(0);
+
+  useEffect(() => {
+    const requestId = requestRef.current + 1;
+    requestRef.current = requestId;
+    if (!connected || !callApi) {
+      setState({ status: 'offline' });
+      return;
+    }
+    setState({ status: 'loading' });
+    callApi({ type: NOTIFICATIONS_SUMMARY_TYPE }, CALL_OPTIONS)
+      .then((answer) => {
+        if (requestRef.current !== requestId) return;
+        const rules = parseNotificationsSummary(answer);
+        setState(rules ? { status: 'ready', rules } : { status: 'error' });
+      })
+      .catch((error: unknown) => {
+        if (requestRef.current !== requestId) return;
+        setState({ status: classifySharedDocumentFailure(error, connected) });
+      });
+  }, [callApi, connected]);
+
+  return state;
 }

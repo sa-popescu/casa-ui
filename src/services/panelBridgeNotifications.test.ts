@@ -37,6 +37,8 @@ const write = (value: unknown, fingerprint: unknown = SAMPLE_FINGERPRINT) => ({ 
 const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['the rules', { type: 'casaui/notifications/get' }, true],
   ['the history', { type: 'casaui/notifications/history' }, true],
+  ['the members’ summary', { type: 'casaui/notifications/summary' }, true],
+  ['the summary of one rule', { type: 'casaui/notifications/summary', rule_id: 'r1' }, false],
   ['a test to a person', { type: 'casaui/notifications/test', recipient: 'person.andreea' }, true],
   ['a test to a device', { type: 'casaui/notifications/test', recipient: 'mobile_app_lenovotablet' }, true],
   ['a first save of every template', write(every, null), true],
@@ -70,8 +72,8 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
 ];
 
 describe('panel bridge notification rules', () => {
-  it('allows the four commands', () => {
-    for (const type of ['get', 'set', 'test', 'history']) {
+  it('allows the five commands', () => {
+    for (const type of ['get', 'set', 'test', 'history', 'summary']) {
       expect(bridge.ALLOWED_WS_TYPES.has(`casaui/notifications/${type}`)).toBe(true);
     }
     expect(bridge.ALLOWED_WS_TYPES.has('casaui/notifications/clear')).toBe(false);

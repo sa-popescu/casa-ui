@@ -1,6 +1,6 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import { useDeviceCommandCoordinator } from './useDeviceCommandCoordinator';
 import { useCommandFeedback } from './useCommandFeedback';
 import { COMMAND_TIMEOUTS } from '../components/dashboard/mainboard/commandFeedbackModel';
@@ -10,9 +10,9 @@ import { COMMAND_TIMEOUTS } from '../components/dashboard/mainboard/commandFeedb
  * drive them together: a command goes in through `run`, and what the card would
  * show comes out through `feedbackByEntity`.
  */
-function renderCommandStack(initial: { entities: MockEntityStateMap; isReliable: boolean }) {
+function renderCommandStack(initial: { entities: HaEntityStateMap; isReliable: boolean }) {
   return renderHook(
-    ({ entities, isReliable }: { entities: MockEntityStateMap; isReliable: boolean }) => {
+    ({ entities, isReliable }: { entities: HaEntityStateMap; isReliable: boolean }) => {
       // No grace period here: these tests are about how a final outcome is shown.
       const coordinator = useDeviceCommandCoordinator({ entities, isReliable, slowGraceMs: 0 });
       const feedback = useCommandFeedback({ statuses: coordinator.statuses });
@@ -22,8 +22,8 @@ function renderCommandStack(initial: { entities: MockEntityStateMap; isReliable:
   );
 }
 
-const LIGHT_ON: MockEntityStateMap = { 'light.kitchen': { state: 'on' } };
-const LIGHT_OFF: MockEntityStateMap = { 'light.kitchen': { state: 'off' } };
+const LIGHT_ON: HaEntityStateMap = { 'light.kitchen': { state: 'on' } };
+const LIGHT_OFF: HaEntityStateMap = { 'light.kitchen': { state: 'off' } };
 
 type CoordinatorRun = ReturnType<typeof useDeviceCommandCoordinator>['run'];
 

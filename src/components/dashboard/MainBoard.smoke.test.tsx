@@ -192,6 +192,29 @@ describe('MainBoard smoke', () => {
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
   }, 60_000);
 
+  it('reaches Radio beside TV, and the music library from Media', async () => {
+    renderBoard();
+    await findRoom('Living room');
+
+    const order = within(screen.getByTestId('compact-sidebar'))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('data-nav-id'));
+    expect(order.indexOf('tv')).toBe(order.indexOf('media') + 1);
+    expect(order.indexOf('radio')).toBe(order.indexOf('tv') + 1);
+
+    fireEvent.click(sidebarButton('Radio'));
+    expect(await screen.findByTestId('radio-page', {}, { timeout: LOAD_TIMEOUT })).toBeTruthy();
+    expect(sidebarButton('Radio').getAttribute('aria-current')).toBe('page');
+    expect(sidebarButton('Media').getAttribute('aria-current')).toBeNull();
+
+    fireEvent.click(sidebarButton('Media'));
+    const views = await screen.findByRole('navigation', { name: 'Media views' }, { timeout: LOAD_TIMEOUT });
+    fireEvent.click(within(views).getByRole('button', { name: 'Library' }));
+    expect(await screen.findByTestId('music-library-page', {}, { timeout: LOAD_TIMEOUT })).toBeTruthy();
+    // The library is a view of Media: Media stays the current page.
+    expect(sidebarButton('Media').getAttribute('aria-current')).toBe('page');
+  }, 60_000);
+
   it('keeps the tiles but takes their toggles away while offline', async () => {
     renderBoard();
     const kitchen = await findRoom('Kitchen');

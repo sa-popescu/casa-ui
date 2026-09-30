@@ -1,0 +1,75 @@
+import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import {
+  MUSIC_BROWSE_TYPE,
+  MUSIC_FAVORITE_TYPE,
+  MUSIC_ITEM_TYPE,
+  MUSIC_PLAY_TYPE,
+  MUSIC_QUEUE_COMMAND_TYPE,
+  MUSIC_QUEUE_TYPE,
+  MUSIC_SEARCH_TYPE,
+  type MusicBrowseKind,
+  type MusicPlayMode,
+  type MusicQueueCommand,
+} from '../../services/musicProtocol';
+import {
+  parseMusicBrowse,
+  parseMusicItemAnswer,
+  parseMusicQueue,
+  parseMusicSearch,
+  type MusicBrowseAnswer,
+  type MusicItemAnswer,
+  type MusicQueueAnswer,
+  type MusicSearchAnswer,
+} from './musicModel';
+
+// Pages of the library: 40 fill a desktop grid a few rows deep.
+export const MUSIC_PAGE_SIZE = 40;
+export const MUSIC_TRACK_PAGE_SIZE = 50;
+export const MUSIC_QUEUE_PAGE_SIZE = 25;
+export const MUSIC_SEARCH_LIMIT = 12;
+
+/** An answer that was not of the documented shape. */
+export class MusicAnswerError extends Error {
+  constructor() {
+    super('Unexpected answer from the Casa UI integration.');
+    this.name = 'MusicAnswerError';
+  }
+}
+
+export type MusicApi = ReturnType<typeof createMusicApi>;
+
+/** The casaui/music/* commands; every call throws when it does not work. */
+export function createMusicApi(callApi: () => DashboardHaApiCaller) {
+  const ask = (message: Record<string, unknown>) => callApi()(message, { reportError: false, throwOnError: true });
+  const parsed = async <T,>(message: Record<string, unknown>, parse: (payload: unknown) => T | null): Promise<T> => {
+    const answer = parse(await ask(message));
+    if (answer === null) throw new MusicAnswerError();
+    return answer;
+  };
+
+  return {
+    browse(kind: MusicBrowseKind, page: number, favorite: boolean): Promise<MusicBrowseAnswer> {
+      const message: Record<string, unknown> = { type: MUSIC_BROWSE_TYPE, kind, page, limit: MUSIC_PAGE_SIZE };
+      if (favorite) message.favorite = true;
+      return parsed(message, parseMusicBrowse);
+    },
+    search(query: string): Promise<MusicSearchAnswer> {
+      return parsed({ type: MUSIC_SEARCH_TYPE, query: query.trim(), limit: MUSIC_SEARCH_LIMIT }, parseMusicSearch);
+    },
+    item(uri: string, page = 0): Promise<MusicItemAnswer> {
+      return parsed({ type: MUSIC_ITEM_TYPE, uri, page, limit: MUSIC_TRACK_PAGE_SIZE }, parseMusicItemAnswer);
+    },
+    queue(player: string, page = 0): Promise<MusicQueueAnswer> {
+      return parsed({ type: MUSIC_QUEUE_TYPE, player, page, limit: MUSIC_QUEUE_PAGE_SIZE }, parseMusicQueue);
+    },
+    async play(uris: string[], player: string, mode: MusicPlayMode): Promise<void> {
+      await ask({ type: MUSIC_PLAY_TYPE, uris, player, mode });
+    },
+    async queueCommand(player: string, command: MusicQueueCommand): Promise<void> {
+      await ask({ type: MUSIC_QUEUE_COMMAND_TYPE, player, command });
+    },
+    async favorite(uri: string, favorite: boolean): Promise<void> {
+      await ask({ type: MUSIC_FAVORITE_TYPE, uri, favorite });
+    },
+  };
+}

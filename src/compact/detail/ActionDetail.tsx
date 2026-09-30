@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { MousePointerClick, Play, Sparkles, Square } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { ActionButton, StatusLine } from './DeviceParts';
 import { formatAgo, readTimestampMs, useDetailClock } from './detailTime';
 
@@ -39,7 +39,7 @@ export function ActionDetail({
   commands,
 }: {
   entityId: string;
-  entity: MockEntityState;
+  entity: HaEntityState;
   name: string;
   commands: ActionCommands;
 }) {

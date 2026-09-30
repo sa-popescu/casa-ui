@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type React from 'react';
 import type { GridItem, Widget } from '../../../types/dashboardModels';
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
+import type { HaServiceCaller } from './useAdminGuards';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
@@ -20,6 +21,7 @@ import {
 } from './useLightSwitchPendingController';
 import { normalizeLower, toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
 import { useI18n } from '../../../i18n/I18nProvider';
+import { clamp } from '../../../utils/values';
 
 const LIGHT_BRIGHTNESS_DEBOUNCE_MS = 120;
 
@@ -41,10 +43,6 @@ type PendingController = {
     options?: { brightness?: boolean; color?: boolean; toggle?: boolean },
   ) => void;
 };
-
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}
 
 function almostEqual(value: number | undefined, expected: number | undefined, tolerance = 0.15) {
   return (
@@ -70,7 +68,7 @@ function isSilentRollback(reason: DeviceCommandRollbackReason) {
  * The on/off state the entity actually reported, falling back to what is
  * already believed when it reported nothing at all. Never the requested state.
  */
-function readMeasuredOn(entity: MockEntityState | undefined, fallbackOn: boolean) {
+function readMeasuredOn(entity: HaEntityState | undefined, fallbackOn: boolean) {
   if (typeof entity?.toggleOn === 'boolean') return entity.toggleOn;
   const state = normalizeLower(entity?.state);
   if (state === 'on') return true;
@@ -101,11 +99,7 @@ export function useLightSwitchCommands({
   store: Pick<HaEntityStore, 'getEntity'>;
   commandCoordinator: CommandCoordinator;
   pending: PendingController;
-  callHaService: (
-    domain: string,
-    service: string,
-    serviceData?: Record<string, unknown>,
-  ) => Promise<boolean>;
+  callHaService: HaServiceCaller;
   addNotification: (type: 'alert', message: string) => unknown;
   updateWidgetWithAutoLayout: (id: string, updater: (widget: Widget) => Widget) => void;
   setWidgets: React.Dispatch<React.SetStateAction<Widget[]>>;

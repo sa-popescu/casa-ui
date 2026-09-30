@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import { getSafeStorage, safeGetItem, safeSetItem } from '../../services/safeStorage';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import {
   clampVolume,
   listRadioPlayers,
@@ -33,7 +33,7 @@ export type RadioErrorKind = 'station' | 'player' | 'list';
 export type RadioNotice = 'favoriteFailed';
 export type RadioSleepTimer = { minutes: number; endsAt: number };
 
-type RadioContextValue = {
+export type RadioContextValue = {
   stations: RadioStation[];
   stationsStatus: 'idle' | 'loading' | 'ready' | 'error';
   loadStations: () => void;
@@ -77,7 +77,7 @@ type RadioPlayerProviderProps = {
   connected: boolean;
   callApi: ApiCaller;
   callService: (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   deviceRegistry: HaDeviceRegistryEntry[];
   areas: HaArea[];

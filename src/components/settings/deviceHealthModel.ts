@@ -3,9 +3,10 @@ import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,
 } from '../../services/haRegistryPresentation';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import type { Widget } from '../../types/dashboardModels';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import { toFiniteNumber } from '../../utils/values';
 
 export type DeviceHealthStatus = 'operational' | 'warning' | 'offline' | 'unknown';
 
@@ -64,7 +65,7 @@ export type DeviceHealthSnapshot = {
 export type BuildDeviceHealthOptions = {
   locale: AppLocale;
   connected: boolean;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HaArea[];
@@ -92,13 +93,6 @@ function text(value: unknown) {
   return typeof value === 'string' ? value.trim() : '';
 }
 
-function toNumber(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  const parsed = Number.parseFloat(value.trim().replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
 function toTimestamp(value: unknown) {
   if (typeof value !== 'string' || !value.trim()) return undefined;
   const parsed = Date.parse(value);
@@ -118,7 +112,7 @@ function fallbackName(value: string) {
 
 function resolveEntityName(
   entityId: string,
-  state: MockEntityState | undefined,
+  state: HaEntityState | undefined,
   registryEntry: HaEntityRegistryEntry,
 ) {
   return (
@@ -129,7 +123,7 @@ function resolveEntityName(
   );
 }
 
-function resolveEntityValue(state: MockEntityState | undefined, locale: AppLocale) {
+function resolveEntityValue(state: HaEntityState | undefined, locale: AppLocale) {
   if (!state) return translateForLocale(locale, 'settings.common.unavailable');
   const stateLabel = text(state.stateLabel);
   if (stateLabel) return stateLabel;
@@ -138,32 +132,32 @@ function resolveEntityValue(state: MockEntityState | undefined, locale: AppLocal
 }
 
 function resolveState(
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   entityId: string,
 ) {
   return states[entityId] ?? states[entityId.toLowerCase()];
 }
 
-function isUnavailable(state: MockEntityState | undefined) {
+function isUnavailable(state: HaEntityState | undefined) {
   return !state || UNAVAILABLE_STATES.has(normalize(state.state));
 }
 
 function deviceClass(
   entry: HaEntityRegistryEntry,
-  state: MockEntityState | undefined,
+  state: HaEntityState | undefined,
 ) {
   return normalize(entry.deviceClass ?? state?.rawAttributes?.device_class);
 }
 
 function resolveBattery(
   entries: HaEntityRegistryEntry[],
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ) {
   const batteryEntity = entries
     .map((entry) => ({ entry, state: resolveState(states, entry.entityId) }))
     .find(({ entry, state }) => deviceClass(entry, state) === 'battery');
   const directBattery = batteryEntity
-    ? toNumber(batteryEntity.state?.numericValue ?? batteryEntity.state?.state)
+    ? toFiniteNumber(batteryEntity.state?.numericValue ?? batteryEntity.state?.state)
     : undefined;
   if (directBattery !== undefined) {
     return {
@@ -176,10 +170,10 @@ function resolveBattery(
     const state = resolveState(states, entry.entityId);
     const attributes = state?.rawAttributes;
     const attributeValue =
-      toNumber(attributes?.battery_level) ??
-      toNumber(attributes?.battery_percentage) ??
-      toNumber(attributes?.battery_percent) ??
-      toNumber(attributes?.battery);
+      toFiniteNumber(attributes?.battery_level) ??
+      toFiniteNumber(attributes?.battery_percentage) ??
+      toFiniteNumber(attributes?.battery_percent) ??
+      toFiniteNumber(attributes?.battery);
     if (attributeValue !== undefined) {
       return {
         level: Math.max(0, Math.min(100, Math.round(attributeValue))),
@@ -192,7 +186,7 @@ function resolveBattery(
 
 function resolveConnection(
   entries: HaEntityRegistryEntry[],
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ) {
   const candidate = entries
     .map((entry) => ({ entry, state: resolveState(states, entry.entityId) }))
@@ -210,12 +204,12 @@ function resolveConnection(
 
 function resolveSignal(
   entries: HaEntityRegistryEntry[],
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ) {
   const candidate = entries
     .map((entry) => ({ entry, state: resolveState(states, entry.entityId) }))
     .find(({ entry, state }) => deviceClass(entry, state) === 'signal strength');
-  const value = toNumber(candidate?.state?.numericValue ?? candidate?.state?.state);
+  const value = toFiniteNumber(candidate?.state?.numericValue ?? candidate?.state?.state);
   return candidate && value !== undefined
     ? {
         value: Math.round(value),
@@ -225,14 +219,14 @@ function resolveSignal(
     : undefined;
 }
 
-function isUpdateAvailable(state: MockEntityState | undefined) {
+function isUpdateAvailable(state: HaEntityState | undefined) {
   const normalized = normalize(state?.state);
   return normalized === 'on' || normalized === 'available' || normalized === 'update available';
 }
 
 function resolveLastDataUpdate(
   entries: HaEntityRegistryEntry[],
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ) {
   const timestamps = entries.flatMap((entry) => {
     const attributes = resolveState(states, entry.entityId)?.rawAttributes;

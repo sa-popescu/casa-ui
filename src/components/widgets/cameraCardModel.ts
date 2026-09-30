@@ -1,6 +1,7 @@
 import type { TranslationKey } from '../../i18n/translations';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
+import { toTrimmedString } from '../../utils/values';
 
 const CAMERA_FEATURE_ON_OFF = 1;
 const CAMERA_FEATURE_STREAM = 2;
@@ -29,12 +30,6 @@ export type CameraCardModel = {
   brand?: string;
   model?: string;
 };
-
-function toTrimmedString(value: unknown) {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
 
 function toBoolean(value: unknown) {
   if (typeof value === 'boolean') return value;
@@ -105,7 +100,7 @@ function resolveSubtitle({
 
 export function buildCameraCardModel(
   widget: Widget,
-  liveEntity: MockEntityState | undefined,
+  liveEntity: HaEntityState | undefined,
   t: Translate,
 ): CameraCardModel {
   const attributes = liveEntity?.rawAttributes ?? {};

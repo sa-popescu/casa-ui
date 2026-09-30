@@ -417,3 +417,95 @@
   font-weight: 700;
   letter-spacing: 0.02em;
 }
+
+/* ── Radio page ────────────────────────────────────────────────────────── */
+
+/* The mini player at the top of the Radio page, in the page's flow. */
+.cx-radio-mini--inline {
+  position: static;
+  width: auto;
+  box-shadow: none;
+}
+
+.cx-app[data-tabbar] .cx-radio-mini--inline {
+  width: auto;
+}
+
+/* Up there the sleep timer's menu opens downwards. */
+.cx-radio-sleep__menu[data-placement="below"] {
+  top: calc(100% + 0.5rem);
+  bottom: auto;
+}
+
+.cx-radio-search {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 32rem;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-radio-search:focus-within {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+.cx-radio-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+/* A station with its own favourite button beside the play button. */
+.cx-station-tile {
+  position: relative;
+  min-width: 0;
+}
+
+.cx-station-tile .cx-station {
+  width: 100%;
+  padding-right: 3rem;
+}
+
+.cx-station-tile__favorite {
+  position: absolute;
+  top: 50%;
+  right: 0.375rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.cx-station-tile__favorite:hover {
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-primary);
+}
+
+.cx-station-tile__favorite[aria-pressed="true"] {
+  color: var(--ui-tone-media-text);
+}
+
+.cx-station-tile__favorite:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, type Dispatch, type SetStateAction } from 'react';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { DashboardSection, Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { sameLayout } from './widgetGridGeometry';
 import type { WidgetGridLayout } from './widgetGridLayout';
 import { isStackSection, normalizeLayoutForStack } from './widgetGridRules';
@@ -14,7 +14,7 @@ import { isStackSection, normalizeLayoutForStack } from './widgetGridRules';
  */
 export function syncWidgetsWithStates(
   widgets: Widget[],
-  states: MockEntityStateMap | null,
+  states: HaEntityStateMap | null,
   gridLayout: WidgetGridLayout,
 ): { widgets: Widget[]; sections: DashboardSection[] | null } {
   let anyChanged = false;

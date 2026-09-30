@@ -20,7 +20,7 @@
  * enough to be worth caching.
  */
 
-import { isRecordObject } from '../components/dashboard/mainboard/mainBoardValueUtils';
+import { isRecord } from '../utils/values';
 
 /** Default look-back for a sensor chart. */
 export const HISTORY_DEFAULT_WINDOW_HOURS = 24;
@@ -110,14 +110,14 @@ export function parseHistoryPoints(payload: unknown, entityId: string): HistoryP
   if (Array.isArray(payload)) {
     const flat = payload.length === 1 && Array.isArray(payload[0]) ? payload[0] : payload;
     rows = Array.isArray(flat) ? flat : [];
-  } else if (isRecordObject(payload)) {
+  } else if (isRecord(payload)) {
     const series = payload[entityId];
     rows = Array.isArray(series) ? series : [];
   }
 
   const points: HistoryPoint[] = [];
   for (const row of rows) {
-    if (!isRecordObject(row)) continue;
+    if (!isRecord(row)) continue;
     // `lu`/`s` is the compact websocket form; `last_updated`/`state` the verbose one.
     const timestampMs = toTimestampMs(row.lu ?? row.last_updated ?? row.last_changed);
     const value = toNumericState(row.s ?? row.state);

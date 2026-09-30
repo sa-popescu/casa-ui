@@ -20,7 +20,6 @@ export function ProfileRoute({
   initialSection,
   onClose,
   appearanceMode,
-  onAppearanceModeChange,
   background,
   onBackgroundChange,
   navigationRoute,
@@ -34,7 +33,6 @@ export function ProfileRoute({
   initialSection: ProfileSectionId;
   onClose: () => void;
   appearanceMode: DashboardAppearanceMode;
-  onAppearanceModeChange: (mode: DashboardAppearanceMode) => void;
   background: DashboardBackgroundPreset;
   onBackgroundChange: (background: DashboardBackgroundPreset) => void;
   navigationRoute: string;
@@ -61,7 +59,6 @@ export function ProfileRoute({
         movementUpdatedLabel={movement.movementUpdatedLabel}
         haStatus={haStatus}
         appearanceMode={appearanceMode}
-        onAppearanceModeChange={onAppearanceModeChange}
         background={background}
         onBackgroundChange={onBackgroundChange}
         navigationRoute={navigationRoute}

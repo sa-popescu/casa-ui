@@ -1,8 +1,8 @@
 import {
-  isRecordObject,
   toFiniteNumber,
   toHistoryTimestampMs,
 } from './mainBoardValueUtils';
+import { isRecord } from '../../../utils/values';
 
 export const SENSOR_HISTORY_WINDOW_HOURS = 24;
 export const SENSOR_HISTORY_MAX_POINTS = 24;
@@ -41,13 +41,13 @@ export function extractSensorHistoryValues(
       return;
     }
     candidate.forEach((entry) => {
-      if (isRecordObject(entry)) {
+      if (isRecord(entry)) {
         historyEntries.push(entry);
       }
     });
   };
 
-  if (isRecordObject(payload)) {
+  if (isRecord(payload)) {
     tryCollectEntries(payload[normalizedEntityId]);
     if (historyEntries.length === 0) {
       const entityValues = Object.values(payload);

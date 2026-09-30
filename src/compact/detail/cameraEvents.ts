@@ -1,5 +1,6 @@
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
+import { isRecord } from '../../utils/values';
 
 // What a camera saw in the last hours, read from Home Assistant's recorder:
 // the detection sensors and event entities of the camera's own device.
@@ -62,7 +63,7 @@ export function findCameraEventSources({
 }: {
   entityId: string;
   entityRegistry: HaEntityRegistryEntry[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
 }): CameraEventSource[] {
   const deviceId = entityRegistry.find((entry) => entry.entityId === entityId)?.deviceId;
   if (!deviceId) return [];
@@ -99,10 +100,6 @@ export function buildCameraEventsRequest(sources: CameraEventSource[], nowMs: nu
     minimal_response: !withAttributes,
     no_attributes: !withAttributes,
   };
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 // Seconds over the websocket, milliseconds or ISO strings elsewhere.
@@ -210,7 +207,7 @@ export function parseCameraEvents(
 
 // Changes whenever one of the sources changes state, so the list refreshes
 // after a new detection while the sheet is open.
-export function cameraEventsSignature(sources: CameraEventSource[], states: MockEntityStateMap): string {
+export function cameraEventsSignature(sources: CameraEventSource[], states: HaEntityStateMap): string {
   return sources
     .map((source) => {
       const entity = states[source.entityId];

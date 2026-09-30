@@ -72,7 +72,7 @@ const UPTIME_ENTITY_PATTERN = /^sensor\.[a-z0-9_]*(?:uptime|last_boot|last_resta
 
 /**
  * The minimal shape this module needs. Deliberately structural rather than an
- * import of MockEntityState, so the detector can be unit-tested and reused
+ * import of HaEntityState, so the detector can be unit-tested and reused
  * without dragging the dashboard entity model along.
  */
 export type StartupProbeEntity = {

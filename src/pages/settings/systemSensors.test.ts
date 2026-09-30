@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import {
   binaryHealth,
   classifySystemSensor,
@@ -17,7 +17,7 @@ import {
 function entity(
   state: string,
   options: { unit?: string; name?: string; deviceClass?: string; attributes?: Record<string, unknown> } = {},
-): MockEntityState {
+): HaEntityState {
   return {
     state,
     unit: options.unit,
@@ -31,7 +31,7 @@ function entity(
 }
 
 // A trimmed copy of the Raspberry Pi install the page was misreading.
-const liveStates: MockEntityStateMap = {
+const liveStates: HaEntityStateMap = {
   // Add-on statistics listed first on purpose: they used to win by position.
   'sensor.music_assistant_server_beta_memory_percent': entity('5.79', { unit: '%', name: 'Music Assistant Server (beta) Memory percent' }),
   'sensor.music_assistant_server_beta_cpu_percent': entity('0.04', { unit: '%', name: 'Music Assistant Server (beta) CPU percent' }),
@@ -200,13 +200,13 @@ describe('pickPreferredSensor', () => {
   });
 
   it('prefers System Monitor over a same-kind sensor from another source', () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'sensor.a_host_memory_usage': entity('90', { unit: '%' }),
       'sensor.system_monitor_memory_usage': entity('30', { unit: '%' }),
     };
     expect(pickPreferredSensor(pickSystemSensors(states), 'memoryUsage')?.entityId).toBe('sensor.system_monitor_memory_usage');
     // The registry platform counts even when the id was renamed.
-    const renamed: MockEntityStateMap = {
+    const renamed: HaEntityStateMap = {
       'sensor.a_host_memory_usage': entity('90', { unit: '%' }),
       'sensor.pi_ram': entity('30', { unit: '%' }),
     };
@@ -215,7 +215,7 @@ describe('pickPreferredSensor', () => {
   });
 
   it('drops an unavailable candidate below an available one', () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'sensor.system_monitor_processor_use': entity('unavailable', { unit: '%' }),
       'sensor.cpu_usage': entity('7', { unit: '%' }),
     };
@@ -232,7 +232,7 @@ describe('pickPreferredSensor', () => {
   });
 
   it("prefers Home Assistant's uptime over a router's", () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'sensor.router_uptime': entity('86400', { unit: 's' }),
       'sensor.uptime': entity('2026-09-20T08:00:00+00:00', { deviceClass: 'timestamp' }),
     };
@@ -240,7 +240,7 @@ describe('pickPreferredSensor', () => {
   });
 
   it('ranks a real interface above container bridges', () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'sensor.system_monitor_network_throughput_in_docker0': entity('0.5', { unit: 'MB/s' }),
       'sensor.system_monitor_network_throughput_in_end0': entity('0.06', { unit: 'MB/s' }),
     };

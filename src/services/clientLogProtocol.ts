@@ -1,3 +1,4 @@
+import { isRecord } from '../utils/values';
 /**
  * Casa UI's client error reports, as the integration takes them
  * (custom_components/casaui/client_reports.py and client_log.py).
@@ -72,10 +73,6 @@ const REPORT_KEYS: ReadonlyArray<keyof ClientLogReport> = [
   'first_seen',
   'last_seen',
 ];
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 export function clientLogReportBytes(report: unknown): number {
   try {

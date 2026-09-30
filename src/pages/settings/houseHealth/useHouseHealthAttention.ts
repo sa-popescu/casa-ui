@@ -2,7 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import type { HomeAttentionItem } from '../../../components/homeAttention/homeAttentionEngine';
 import { buildHouseHealthSummary, type HealthArea, type HouseHealthSummary } from './houseHealthModel';
 import { useConfigEntriesRefresh, useConfigEntriesSnapshot, type HealthApiCaller } from './houseHealthSources';
@@ -88,7 +88,7 @@ export function useHouseHealthAttention({
   const { entries } = useConfigEntriesSnapshot();
 
   const selectCounts = useCallback(
-    (states: MockEntityStateMap): Counts =>
+    (states: HaEntityStateMap): Counts =>
       connected
         ? countsFromSummary(buildHouseHealthSummary({ states, entityRegistry, deviceRegistry, areas, configEntries: entries }))
         : { attentionCount: 0, criticalCount: 0, criticalKey: '' },

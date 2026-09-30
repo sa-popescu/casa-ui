@@ -1,7 +1,7 @@
 import { memo, useId, useMemo, useRef, type KeyboardEvent } from 'react';
 import { Droplet } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { MockEntityState, MockEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
 import type { TemperatureUnit } from '../../detail/weatherModel';
 import { useMinuteClock } from '../../tablet/useMinuteClock';
 import { weatherConditionKey } from '../weatherCondition';
@@ -25,8 +25,8 @@ export const HourlyForecast = memo(function HourlyForecast({
 }: {
   hourly: MockWeatherForecastEntry[] | null;
   // Only sun.sun, for which hours are night.
-  sun: MockEntityState | undefined;
-  entity: MockEntityState | undefined;
+  sun: HaEntityState | undefined;
+  entity: HaEntityState | undefined;
   unit?: TemperatureUnit;
 }) {
   const { t, formatDate, formatNumber } = useI18n();
@@ -35,7 +35,7 @@ export const HourlyForecast = memo(function HourlyForecast({
   // The strip moves on with the hour; the minute clock is only its trigger.
   const hour = Math.floor(useMinuteClock() / HOUR_MS);
   const slots = useMemo(() => {
-    const states: MockEntityStateMap = sun ? { 'sun.sun': sun } : {};
+    const states: HaEntityStateMap = sun ? { 'sun.sun': sun } : {};
     // Half past the hour: the hour under way is still "now".
     return hourlySlots({ hourly, states, unit, entity, now: new Date(hour * HOUR_MS + HOUR_MS / 2), limit: HOURLY_SLOTS });
   }, [entity, hour, hourly, sun, unit]);

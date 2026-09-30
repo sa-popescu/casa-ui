@@ -33,6 +33,7 @@
  */
 
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
+import { isRecord } from '../utils/values';
 
 /** Frontend user-data key whose object carries `default_panel`. */
 export const HA_FRONTEND_CORE_USER_DATA_KEY = 'core';
@@ -99,10 +100,6 @@ function warnOnce(message: string, error: unknown): void {
   }
   hasWarnedAboutHostAccess = true;
   console.warn(`[ha-shell] ${message}`, error);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 /**

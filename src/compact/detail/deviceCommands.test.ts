@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { createDeviceCommands, type CoordinatedCommand } from './deviceCommands';
 
 const t = (key: string, params?: Record<string, string | number>) => (params ? `${key}:${params.name}` : key);
 
-function setup(states: MockEntityStateMap) {
+function setup(states: HaEntityStateMap) {
   const sent: CoordinatedCommand[] = [];
   const run = vi.fn(async (command: CoordinatedCommand) => {
     sent.push(command);

@@ -58,6 +58,8 @@ describe('MainBoard lazy boundaries', () => {
       ['loadAppGallery', '../../../pages/AppGallery'],
       ['loadMediaDashboard', '../../../pages/MediaDashboard'],
       ['loadTvPage', '../../../compact/tv/TvPage'],
+      ['loadRadioPage', '../../../compact/radio/RadioPage'],
+      ['loadMusicLibraryPage', '../../../compact/music/MusicLibraryPage'],
       ['loadRoomsDashboard', '../../../pages/RoomsDashboard'],
       ['loadSecurityDashboard', '../../../pages/SecurityDashboard'],
       ['loadSettingsDashboard', '../../../pages/SettingsDashboard'],

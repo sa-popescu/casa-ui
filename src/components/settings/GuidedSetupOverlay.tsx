@@ -11,6 +11,7 @@ import {
   useDeviceAppearance,
 } from '../onboarding/OnboardingGlass';
 import { useI18n } from '../../i18n/I18nProvider';
+import { clamp } from '../../utils/values';
 
 export type GuidedSetupStep = {
   id?: string;
@@ -59,10 +60,6 @@ type CoachmarkPlacement = {
 
 const COACHMARK_MARGIN = 16;
 const COACHMARK_TARGET_GAP = 18;
-
-function clamp(value: number, minimum: number, maximum: number) {
-  return Math.min(Math.max(value, minimum), Math.max(minimum, maximum));
-}
 
 export function resolveCoachmarkPlacement({
   target,

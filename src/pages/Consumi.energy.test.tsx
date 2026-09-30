@@ -10,7 +10,7 @@ import { setEnergyAnomalies } from '../services/energyAttention';
 import { createFakeEnergyHa } from '../services/energyFakeHa.fixture';
 import { HOUR_MS, startOfLocalDay } from '../services/energyInsightsModel';
 import { ENERGY_TARIFF_APP_ID } from '../services/energyTariff';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 
 // Wednesday 30 September 2026, 14:25.
 const NOW = new Date(2026, 8, 30, 14, 25).getTime();
@@ -27,7 +27,7 @@ const APPLIANCES: MeasuredApplianceConfig[] = [
   { id: 'air-filter', label: 'Kitchen light', powerEntityId: 'sensor.light_air_base_filter_power', todayEnergyEntityId: '', monthEnergyEntityId: '' },
 ];
 
-const STATES: MockEntityStateMap = {
+const STATES: HaEntityStateMap = {
   'sensor.socket_ozonepurifier_current_consumption': {
     state: '12.5',
     numericValue: 12.5,

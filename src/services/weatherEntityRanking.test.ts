@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import { findWeatherCompanions, pickWeatherEntityId, weatherStandInFor } from './weatherEntityRanking';
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'weather.openweathermap': {
     state: 'cloudy',
     rawAttributes: { humidity: 60, pressure: 1012, wind_speed: 10, apparent_temperature: 14 },
@@ -36,7 +36,7 @@ describe('pickWeatherEntityId', () => {
   });
 
   it('fills in for a chosen entity that is not answering, and says whose place it takes', () => {
-    const withChoiceDown: MockEntityStateMap = {
+    const withChoiceDown: HaEntityStateMap = {
       ...states,
       'weather.motometeo': { state: 'unavailable', rawAttributes: { friendly_name: 'MotoMeteo', supported_features: 3 } },
     };
@@ -47,7 +47,7 @@ describe('pickWeatherEntityId', () => {
   });
 
   it('keeps an unavailable choice when nothing else answers', () => {
-    const allDown: MockEntityStateMap = {
+    const allDown: HaEntityStateMap = {
       'weather.motometeo': { state: 'unavailable', rawAttributes: { supported_features: 3 } },
       'weather.other': { state: 'unavailable', rawAttributes: {} },
     };
@@ -83,7 +83,7 @@ describe('pickWeatherEntityId', () => {
 });
 
 describe('findWeatherCompanions', () => {
-  const companionStates: MockEntityStateMap = {
+  const companionStates: HaEntityStateMap = {
     'weather.motometeo': { state: 'cloudy', rawAttributes: { friendly_name: 'MotoMeteo' } },
     'sensor.motometeo_scor_moto': { state: '100', rawAttributes: { friendly_name: 'MotoMeteo scor moto' } },
     'sensor.motometeo_pm2_5': {

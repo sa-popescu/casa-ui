@@ -1,5 +1,5 @@
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { ChoiceRow, DetailSection, RangeField, numberAttribute, optionLabel, stringAttribute, stringList } from './DetailParts';
 import { BigValue, SelectField } from './DeviceParts';
 
@@ -16,7 +16,7 @@ function unitText(value: string, unit: string | undefined) {
 
 // An input_number or a device's number: the value, and a slider between the
 // entity's own limits in its own steps.
-export function NumberDetail({ entity, commands }: { entity: MockEntityState; commands: NumberCommands }) {
+export function NumberDetail({ entity, commands }: { entity: HaEntityState; commands: NumberCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const value = typeof entity.numericValue === 'number' ? entity.numericValue : Number(entity.state);
@@ -51,7 +51,7 @@ export function NumberDetail({ entity, commands }: { entity: MockEntityState; co
 
 // An input_select or a device's select: the options as chips, or a picker when
 // there are many.
-export function SelectDetail({ entityId, entity, commands }: { entityId: string; entity: MockEntityState; commands: SelectCommands }) {
+export function SelectDetail({ entityId, entity, commands }: { entityId: string; entity: HaEntityState; commands: SelectCommands }) {
   const { t } = useI18n();
   const options = stringList(entity.rawAttributes?.options);
   // A helper's options are the owner's own words; an integration's are keys.

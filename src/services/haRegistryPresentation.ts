@@ -1,4 +1,5 @@
 import type { WidgetKind } from '../types/dashboardModels';
+import { isRecord, toTrimmedString } from '../utils/values';
 
 const HA_FAVORITE_LABEL_ALIASES = new Set(['preferiti', 'preferito', 'favorites', 'favorite']);
 
@@ -49,14 +50,6 @@ export type HaDeviceRegistryEntry = {
   /** The integration entries behind the device, from the full registry list only. */
   configEntries?: string[];
 };
-
-function toTrimmedString(value: unknown) {
-  return typeof value === 'string' && value.trim() ? value.trim() : undefined;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function normalizeHaLabelKey(value: unknown) {
   return typeof value === 'string' ? value.trim().toLowerCase().replace(/[\s_-]+/g, '') : '';

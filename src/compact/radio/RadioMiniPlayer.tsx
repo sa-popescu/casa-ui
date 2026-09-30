@@ -31,13 +31,17 @@ function useReservedHeight(ref: RefObject<HTMLDivElement | null>, visible: boole
  * What plays, on every page: the station, where it plays and how it is doing
  * (connecting, reconnecting after a drop, paused, failed), with the volume,
  * the favourite, the sleep timer, retry or resume, and stop.
+ *
+ * `inline` draws it in the page's flow instead of floating at the bottom (the
+ * Radio page shows it at its top); `hidden` leaves it out, for the page that
+ * already shows it inline.
  */
-export function RadioMiniPlayer() {
+export function RadioMiniPlayer({ inline = false, hidden = false }: { inline?: boolean; hidden?: boolean } = {}) {
   const { t } = useI18n();
   const radio = useRadioPlayer();
   const rootRef = useRef<HTMLDivElement>(null);
-  const visible = Boolean(radio?.station && radio.status !== 'idle');
-  useReservedHeight(rootRef, visible);
+  const visible = Boolean(radio?.station && radio.status !== 'idle') && !hidden;
+  useReservedHeight(rootRef, visible && !inline);
   if (!radio?.station || !visible) return null;
 
   const { status, activeTarget, players } = radio;
@@ -68,7 +72,12 @@ export function RadioMiniPlayer() {
     : t('compact.radio.favorite.add', { name });
 
   return (
-    <div ref={rootRef} className="cx-radio-mini" role="region" aria-label={t('compact.radio.nowPlaying')}>
+    <div
+      ref={rootRef}
+      className={inline ? 'cx-radio-mini cx-radio-mini--inline' : 'cx-radio-mini'}
+      role="region"
+      aria-label={t('compact.radio.nowPlaying')}
+    >
       <StationLogo station={station} />
       <span className="cx-radio-mini__text">
         <span className="cx-radio-mini__title">{name}</span>
@@ -103,7 +112,7 @@ export function RadioMiniPlayer() {
             <Star size={16} fill={station.favorite ? 'currentColor' : 'none'} aria-hidden="true" />
           </button>
         ) : null}
-        {isLive || radio.sleepTimer ? <RadioSleepTimer /> : null}
+        {isLive || radio.sleepTimer ? <RadioSleepTimer placement={inline ? 'below' : 'above'} /> : null}
         {status === 'error' ? (
           <button
             type="button"

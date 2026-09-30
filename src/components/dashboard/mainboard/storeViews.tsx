@@ -5,7 +5,7 @@ import { selectHomeStates } from '../../../compact/home/homeViewModel';
 import { RadioPlayerProvider } from '../../../compact/radio/RadioPlayerContext';
 import { entityMapEquality, useEntityStates, useHaStates } from '../../../hooks/useHaEntities';
 import { useLastKnownHomeStatus } from '../../../hooks/useLastKnownHome';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 
 /**
  * The board's pages as readers of the entity store: each subscribes to what
@@ -22,7 +22,7 @@ export function WithHaStates({
   children,
 }: {
   raw?: boolean;
-  children: (states: MockEntityStateMap) => ReactNode;
+  children: (states: HaEntityStateMap) => ReactNode;
 }) {
   const states = useHaStates({ raw });
   return <>{children(states)}</>;
@@ -39,7 +39,7 @@ export function HomeRoute(props: Omit<CompactHomeProps, 'states'>) {
   const { widgets } = props;
   const areas = props.areas.length === 0 && lastKnown.cachedAreas ? lastKnown.cachedAreas : props.areas;
   const selector = useCallback(
-    (states: MockEntityStateMap) => selectHomeStates(states, widgets, areas),
+    (states: HaEntityStateMap) => selectHomeStates(states, widgets, areas),
     [areas, widgets],
   );
   const states = useEntityStates(selector, entityMapEquality);
@@ -48,8 +48,8 @@ export function HomeRoute(props: Omit<CompactHomeProps, 'states'>) {
   );
 }
 
-function selectMediaPlayers(states: MockEntityStateMap) {
-  const selected: MockEntityStateMap = {};
+function selectMediaPlayers(states: HaEntityStateMap) {
+  const selected: HaEntityStateMap = {};
   for (const [entityId, entity] of Object.entries(states)) {
     if (entityId.startsWith('media_player.')) selected[entityId] = entity;
   }
@@ -65,7 +65,7 @@ export function StoreRadioPlayerProvider(props: Omit<Parameters<typeof RadioPlay
 type FriendlyNames = Record<string, { rawAttributes: { friendly_name?: unknown } }>;
 
 // Each entity's display name, the only thing the activity feed reads.
-function selectFriendlyNames(states: MockEntityStateMap): FriendlyNames {
+function selectFriendlyNames(states: HaEntityStateMap): FriendlyNames {
   const names: FriendlyNames = {};
   for (const [entityId, entity] of Object.entries(states)) {
     names[entityId] = { rawAttributes: { friendly_name: entity.rawAttributes?.friendly_name } };

@@ -1,8 +1,9 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import type { Widget } from '../../types/dashboardModels';
 import { buildDeviceHealthSnapshots } from '../settings/deviceHealthModel';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+import { toFiniteNumber } from '../../utils/values';
 
 export type HomeAttentionSeverity = 'critical' | 'warning' | 'info';
 
@@ -41,7 +42,7 @@ export type HomeAttentionArea = {
 
 export type BuildHomeAttentionItemsOptions = {
   connected: boolean;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HomeAttentionArea[];
@@ -85,13 +86,6 @@ function normalize(value: unknown) {
   return typeof value === 'string'
     ? value.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
     : '';
-}
-
-function toFiniteNumber(value: unknown) {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  const parsed = Number.parseFloat(value.trim().replace(',', '.'));
-  return Number.isFinite(parsed) ? parsed : undefined;
 }
 
 function toTimestamp(value: unknown) {

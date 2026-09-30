@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { CompactHome, type CompactHomeProps } from './CompactHome';
 
@@ -20,7 +20,7 @@ function widget(entityId: string, kind: Widget['kind'], title: string, x: number
   return { id: entityId, kind, title, entityId, status: '', isOn: false, parentSectionId: living, layout: { i: entityId, x, y: 0, w: 1, h: 1 }, ...extra };
 }
 
-function renderHome(widgets: Widget[], states: MockEntityStateMap) {
+function renderHome(widgets: Widget[], states: HaEntityStateMap) {
   const onToggleTile = vi.fn();
   const props: CompactHomeProps = {
     sections: [{ id: living, kind: 'stack-grid', title: 'Living', layout: { i: living, x: 0, y: 0, w: 12, h: 4 } }] as DashboardSection[],

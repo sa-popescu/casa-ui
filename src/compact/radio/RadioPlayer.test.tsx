@@ -2,7 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { RadioMiniPlayer } from './RadioMiniPlayer';
 import { RadioPlayerProvider } from './RadioPlayerContext';
 import { RadioSection } from './RadioSection';
@@ -44,10 +44,10 @@ function renderRadio({
   callApi?: ReturnType<typeof defaultApi>;
   callService?: ReturnType<typeof vi.fn>;
   supportsRadioStream?: boolean;
-  states?: MockEntityStateMap;
+  states?: HaEntityStateMap;
   withPlayer?: boolean;
 } = {}) {
-  const playerStates: MockEntityStateMap = withPlayer
+  const playerStates: HaEntityStateMap = withPlayer
     ? {
         [TV]: {
           state: 'playing',

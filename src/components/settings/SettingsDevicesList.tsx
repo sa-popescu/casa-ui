@@ -28,7 +28,7 @@ import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,
 } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import type { Widget } from '../../types/dashboardModels';
 import GlassSearchFilterBar, {
   type GlassSearchFilterOption,
@@ -297,7 +297,7 @@ export function SettingsDevicesList({
   onOpenDevice,
 }: {
   connected: boolean;
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HaArea[];

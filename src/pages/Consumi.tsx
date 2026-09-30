@@ -12,8 +12,6 @@ import {
   Receipt,
   Users,
 } from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import {
   EMPTY_CONSUMPTION_DATA,
   hasAnyConsumptionReading,
@@ -32,6 +30,7 @@ import {
   EnergyInsightsSection,
   type EnergyInsightsSectionProps,
 } from '../components/consumption/EnergyInsightsSection';
+import { cn } from '../utils/cn';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 type NumberFormatter = ReturnType<typeof useI18n>['formatNumber'];
@@ -81,10 +80,6 @@ const SMART_INSIGHT_VISUALS: Record<
     dotClassName: 'bg-[color:var(--ui-success)]',
   },
 };
-
-function cn(...values: Array<string | false | null | undefined>) {
-  return twMerge(clsx(values));
-}
 
 /**
  * The four per-utility detail routes were built around solar, grid, water and

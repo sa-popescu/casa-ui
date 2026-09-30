@@ -8,7 +8,7 @@ import type { SetupJourney } from '../../services/setupJourney';
 import { OnboardingExperience } from './OnboardingExperience';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 
-const panelCallApi = vi.fn(async (_message?: Record<string, unknown>) => null as unknown);
+const panelCallApi = vi.fn(async (_message: Record<string, unknown>) => null as unknown);
 const panelConnect = vi.fn(async () => undefined);
 const panelDisconnect = vi.fn();
 

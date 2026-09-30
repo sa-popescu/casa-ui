@@ -17,6 +17,8 @@ import {
   ConsumptionDashboardPage,
   ConsumptionEditorSidebar,
   MediaDashboard,
+  MusicLibraryPage,
+  RadioPage,
   RoomsDashboard,
   SecondaryWorkspaceLoading,
   TvPage,
@@ -105,7 +107,6 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
           initialSection={navigation.profileInitialSection}
           onClose={navigation.closeProfileRoute}
           appearanceMode={profileSettings.appearanceMode}
-          onAppearanceModeChange={profileSettings.setAppearanceMode}
           background={profileSettings.background}
           onBackgroundChange={profileSettings.setBackground}
           navigationRoute={currentNavigationRoute}
@@ -219,6 +220,14 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
               canConfigure={Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner) && security.can('manage_rooms')}
               userId={haCurrentUser?.id ?? ''}
             />
+          ) : navigation.isRadioView ? (
+            <RadioPage />
+          ) : navigation.isMusicLibraryView ? (
+            <MusicLibraryPage
+              connected={isHaConnected}
+              callApi={connection.callHaApi}
+              onNavigate={navigation.navigateWithinDashboard}
+            />
           ) : (
             <WithHaStates>
               {(haStates) => (
@@ -230,6 +239,7 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
                   haDeviceRegistry={props.registries.devices}
                   runHaCoordinatedCommand={commands.runHaCoordinatedCommand}
                   onOpenPlayer={props.onOpenEntity}
+                  onNavigate={navigation.navigateWithinDashboard}
                 />
               )}
             </WithHaStates>

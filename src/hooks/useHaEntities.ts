@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from 'react';
 import { useHaEntityStore } from '../context/HaDataContext';
 import { sameEntityMap, type HaEntityStore } from '../services/haEntityStore';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 
 /**
  * Reading Home Assistant's states from the store (services/haEntityStore.ts).
@@ -17,7 +17,7 @@ type Equality<T> = (left: T, right: T) => boolean;
 const identity: Equality<unknown> = Object.is;
 
 /** One entity, as the interface shows it. Re-renders only when it changes. */
-export function useEntity(entityId: string | null | undefined, store?: HaEntityStore): MockEntityState | undefined {
+export function useEntity(entityId: string | null | undefined, store?: HaEntityStore): HaEntityState | undefined {
   const contextStore = useHaEntityStore();
   const source = store ?? contextStore;
   const id = entityId?.trim() ?? '';
@@ -33,7 +33,7 @@ export function useEntity(entityId: string | null | undefined, store?: HaEntityS
  * Several entities, as a map with only those present. The map keeps its
  * identity while none of them changed.
  */
-export function useEntities(entityIds: readonly string[], store?: HaEntityStore): MockEntityStateMap {
+export function useEntities(entityIds: readonly string[], store?: HaEntityStore): HaEntityStateMap {
   const contextStore = useHaEntityStore();
   const source = store ?? contextStore;
   const key = entityIds.join('\u0000');
@@ -47,9 +47,9 @@ export function useEntities(entityIds: readonly string[], store?: HaEntityStore)
     [ids, source],
   );
   const getSnapshot = useMemo(() => {
-    let last: MockEntityStateMap | null = null;
+    let last: HaEntityStateMap | null = null;
     return () => {
-      const next: MockEntityStateMap = {};
+      const next: HaEntityStateMap = {};
       for (const entityId of ids) {
         const entity = source.getEntity(entityId);
         if (entity) next[entityId] = entity;
@@ -69,7 +69,7 @@ export function useEntities(entityIds: readonly string[], store?: HaEntityStore)
  * and a cheap equality.
  */
 export function useEntityStates<T>(
-  selector: (states: MockEntityStateMap) => T,
+  selector: (states: HaEntityStateMap) => T,
   isEqual: Equality<T> = identity as Equality<T>,
   options?: { raw?: boolean; store?: HaEntityStore },
 ): T {
@@ -82,7 +82,7 @@ export function useEntityStates<T>(
   const committedRef = useRef<{ has: boolean; value: T }>({ has: false, value: undefined as T });
   const getSelection = useMemo(() => {
     let hasMemo = false;
-    let memoSnapshot: MockEntityStateMap;
+    let memoSnapshot: HaEntityStateMap;
     let memoValue: T;
     return () => {
       const snapshot = raw ? source.getRawSnapshot() : source.getSnapshot();
@@ -110,7 +110,7 @@ export function useEntityStates<T>(
  * The whole map. Only for a page or a sheet that reads many entities at once;
  * it renders again on every change, but nothing above it does.
  */
-export function useHaStates(options?: { raw?: boolean; store?: HaEntityStore }): MockEntityStateMap {
+export function useHaStates(options?: { raw?: boolean; store?: HaEntityStore }): HaEntityStateMap {
   const contextStore = useHaEntityStore();
   const source = options?.store ?? contextStore;
   const raw = options?.raw === true;
@@ -120,7 +120,7 @@ export function useHaStates(options?: { raw?: boolean; store?: HaEntityStore }):
 }
 
 /** Equality for selections that are entity maps. */
-export const entityMapEquality: Equality<MockEntityStateMap> = sameEntityMap;
+export const entityMapEquality: Equality<HaEntityStateMap> = sameEntityMap;
 
 /** Equality for lists of strings (entity ids and the like). */
 export function sameStringList(left: readonly string[], right: readonly string[]) {

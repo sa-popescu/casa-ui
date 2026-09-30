@@ -1,5 +1,6 @@
 import type { TranslationKey } from '../i18n/translations';
-import type { MockEntityState } from '../types/ha';
+import type { HaEntityState } from '../types/ha';
+import { toTrimmedString } from './values';
 
 export const ALARM_FEATURE_ARM_HOME = 1;
 export const ALARM_FEATURE_ARM_AWAY = 2;
@@ -16,14 +17,6 @@ export type AlarmServiceName =
   | 'alarm_arm_vacation'
   | 'alarm_arm_custom_bypass'
   | 'alarm_trigger';
-
-export function toTrimmedString(value: unknown): string | undefined {
-  if (typeof value !== 'string') {
-    return undefined;
-  }
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
 
 export function normalizeAlarmState(value: unknown): string {
   const raw = toTrimmedString(value)?.toLowerCase().replace(/[\s-]+/g, '_');
@@ -91,7 +84,7 @@ export function isAlarmArmedState(state: string): boolean {
   return ARMED_ALARM_STATES.has(normalizeAlarmState(state));
 }
 
-export function resolveAlarmSupportedFeatures(entity: MockEntityState | undefined): number | undefined {
+export function resolveAlarmSupportedFeatures(entity: HaEntityState | undefined): number | undefined {
   if (!entity) {
     return undefined;
   }

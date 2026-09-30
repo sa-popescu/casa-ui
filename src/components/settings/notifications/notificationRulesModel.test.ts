@@ -1,10 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { notificationRuleProblem } from '../../../services/notificationRulesProtocol';
 import { sampleRule } from '../../../services/notificationRulesProtocol.fixture';
 import {
   RULE_TEMPLATES,
   createRule,
+  describeRule,
   entityCandidates,
   filterCandidates,
   minuteChoices,
@@ -28,7 +29,7 @@ function state(attributes: Record<string, unknown>, value = 'off') {
   return { state: value, rawAttributes: attributes };
 }
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'binary_sensor.refrigerator_door': state({ friendly_name: 'Ușa frigiderului', device_class: 'door' }),
   'binary_sensor.motion_hall': state({ friendly_name: 'Mișcare hol', device_class: 'motion' }),
   'binary_sensor.leak_bath': state({ friendly_name: 'Scurgere baie', device_class: 'moisture' }),
@@ -86,6 +87,23 @@ describe('notification rules model', () => {
     expect(repeatChoices(sampleRule('left_open'))[0]).toBeNull();
     const away = switchLeftOnMode(sampleRule('left_on', { mode: 'duration', minutes: 600 }), 'away');
     expect(notificationRuleProblem(away)).toBeNull();
+  });
+
+  it('says what a rule does in plain words', () => {
+    const t = (key: string, parameters: Record<string, string | number> = {}) =>
+      `${key}(${Object.entries(parameters).map(([name, value]) => `${name}=${value}`).join(',')})`;
+    const overview = {
+      id: 'r1', kind: 'left_open' as const, name: '', enabled: true, entities: ['binary_sensor.refrigerator_door'],
+      minutes: 5, mode: null, threshold: null, state: null, action: null,
+      quietHours: { start: '22:00', end: '07:00' }, repeatMinutes: 30, recipients: ['Andrei'],
+    };
+    const lines = describeRule(t as never, overview, states);
+    expect(lines[0]).toContain('settings.notifications.describe.left_open(what=Ușa frigiderului');
+    expect(lines).toHaveLength(3);
+    expect(lines[1]).toBe('settings.notifications.describe.quietHours(start=22:00,end=07:00)');
+    const custom = describeRule(t as never, { ...overview, kind: 'custom', minutes: 0, state: 'on', action: 'off', quietHours: null, repeatMinutes: null, entities: [] }, states);
+    expect(custom[0]).toContain('describe.custom_now');
+    expect(custom[1]).toContain('describe.button(verb=settings.notifications.verb.off');
   });
 
   it('changes one rule and keeps the others', () => {

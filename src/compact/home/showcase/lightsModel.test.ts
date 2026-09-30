@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { TileTone } from '../../../components/compact';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import type { HomeGroup, HomeTile } from '../homeViewModel';
 import { buildLightsPanel, createLightsCache, isLightLikeSwitch, lightsPowerCommands } from './lightsModel';
 
@@ -23,7 +23,7 @@ function group(id: string, title: string, tiles: HomeTile[]): HomeGroup {
 }
 
 describe('isLightLikeSwitch', () => {
-  const entity = (attributes: Record<string, unknown>): MockEntityState => ({ state: 'on', rawAttributes: attributes });
+  const entity = (attributes: Record<string, unknown>): HaEntityState => ({ state: 'on', rawAttributes: attributes });
 
   it('takes a switch for a lamp from its icon or its name', () => {
     expect(isLightLikeSwitch(widget('switch.plug_1', 'switch'), entity({ icon: 'mdi:lightbulb' }))).toBe(true);
@@ -48,7 +48,7 @@ const format = (value: number) => String(value);
 const base = { t: t as never, format, noRoomTitle: 'No room', locale: 'en' };
 
 describe('buildLightsPanel from Home’s cards (no registry yet)', () => {
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'light.kitchen': { state: 'on', brightness: 80 },
     'switch.kitchen_ambient_light': { state: 'on', rawAttributes: { device_class: 'outlet' } },
     'switch.kettle': { state: 'on', rawAttributes: { device_class: 'outlet' } },
@@ -103,7 +103,7 @@ describe('buildLightsPanel from Home’s cards (no registry yet)', () => {
 });
 
 describe('buildLightsPanel with the registry: every light Home Assistant knows', () => {
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'light.kitchen': { state: 'on', brightness: 60, rawAttributes: { friendly_name: 'Kitchen lamp' } },
     'light.bulb_05': { state: 'off', rawAttributes: { friendly_name: 'Bulb 05' } },
     'light.bulb_04': { state: 'on', brightness: 30, rawAttributes: { friendly_name: 'Bulb 04' } },

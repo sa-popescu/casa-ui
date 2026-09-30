@@ -1,5 +1,5 @@
 import type { TranslationKey } from '../../../i18n/translations';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   HOUSE_MODE_LIMITS,
   emptyHouseModeTriggers,
@@ -66,19 +66,19 @@ export function houseModeActionIssue(action: HouseModeAction): TranslationKey | 
   return isValidHouseModeAction(action) ? null : 'houseModes.issue.invalid';
 }
 
-function friendlyName(states: MockEntityStateMap, entityId: string) {
+function friendlyName(states: HaEntityStateMap, entityId: string) {
   const name = states[entityId]?.rawAttributes?.friendly_name;
   return typeof name === 'string' && name.trim() ? name.trim() : entityId;
 }
 
 /** The entities of these domains, by name, for a picker. */
-export function entityOptionsFor(states: MockEntityStateMap, domains: readonly string[]) {
+export function entityOptionsFor(states: HaEntityStateMap, domains: readonly string[]) {
   return Object.keys(states)
     .filter((entityId) => domains.includes(entityId.split('.')[0]))
     .map((entityId) => ({ entityId, name: friendlyName(states, entityId) }))
     .sort((left, right) => left.name.localeCompare(right.name) || left.entityId.localeCompare(right.entityId));
 }
 
-export function hasPersons(states: MockEntityStateMap) {
+export function hasPersons(states: HaEntityStateMap) {
   return Object.keys(states).some((entityId) => entityId.startsWith('person.'));
 }

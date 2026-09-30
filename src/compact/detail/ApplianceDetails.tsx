@@ -1,7 +1,7 @@
 import { Switch } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import {
   BigStepper,
   ChoiceRow,
@@ -38,13 +38,13 @@ const HUMIDIFIER_ACTIONS: Record<string, TranslationKey> = {
   off: 'compact.state.off',
 };
 
-function features(entity: MockEntityState) {
+function features(entity: HaEntityState) {
   return entity.supportedFeatures ?? numberAttribute(entity.rawAttributes, 'supported_features') ?? 0;
 }
 
 // A humidifier or dehumidifier: power, the target humidity in steps, the
 // reading now and what it is doing, and its modes.
-export function HumidifierDetail({ entity, commands }: { entity: MockEntityState; commands: HumidifierCommands }) {
+export function HumidifierDetail({ entity, commands }: { entity: HaEntityState; commands: HumidifierCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const isOn = entity.state === 'on';
@@ -95,7 +95,7 @@ export function HumidifierDetail({ entity, commands }: { entity: MockEntityState
 
 // A water heater or boiler: the water temperature, its operation modes, away
 // mode, and power when it can be switched off.
-export function WaterHeaterDetail({ entity, commands }: { entity: MockEntityState; commands: WaterHeaterCommands }) {
+export function WaterHeaterDetail({ entity, commands }: { entity: HaEntityState; commands: WaterHeaterCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const supported = features(entity);

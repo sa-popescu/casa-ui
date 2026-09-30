@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useMemo, type ReactNode } from 'react';
+import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { HaConnectionStatus } from '../hooks/useHaLiveConnection';
 
 export type DashboardIdentityStatus = 'resolving' | 'authenticated' | 'unavailable';

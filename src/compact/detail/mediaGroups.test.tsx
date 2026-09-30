@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_FEATURE_GROUPING, MEDIA_FEATURE_PAUSE, MEDIA_FEATURE_PLAY } from '../../components/widgets/mediaCardModel';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { CompactDeviceSheet, type CompactDeviceCommands } from './CompactDeviceSheet';
 
 // Speaker groups in a player's detail: offered only for players that declared
@@ -36,7 +36,7 @@ const player = (entityId: string): Widget => ({
   layout: { i: entityId, x: 0, y: 0, w: 2, h: 1 },
 });
 
-const baseStates: MockEntityStateMap = {
+const baseStates: HaEntityStateMap = {
   'media_player.living': {
     state: 'playing',
     supportedFeatures: features,
@@ -74,7 +74,7 @@ function commands(onGroup?: CompactDeviceCommands['media']['onGroup']): CompactD
   };
 }
 
-function renderSheet(locale: string, entityId: string, states: MockEntityStateMap, onGroup = vi.fn(async () => true)) {
+function renderSheet(locale: string, entityId: string, states: HaEntityStateMap, onGroup = vi.fn(async () => true)) {
   renderIn(
     locale,
     <CompactDeviceSheet

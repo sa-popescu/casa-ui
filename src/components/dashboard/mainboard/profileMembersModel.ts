@@ -1,6 +1,6 @@
 import type { HaAuthUser } from '../../../services/haIdentityPresentation';
 import { normalizeHassUrl } from '../../../services/haLive';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import type { ProfileHouseMember } from '../../settings/settingsHouseAccessModel';
 import { normalizeLower, toTrimmedString } from './mainBoardValueUtils';
 
@@ -59,7 +59,7 @@ export function resolveHaAssetUrl(candidate: string | undefined, haUrl: string) 
 
 /** The picture of the signed-in user's person entity. */
 export function selectCurrentUserAvatarUrl(
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   currentUserId: string | undefined,
   haUrl: string,
 ) {
@@ -99,7 +99,7 @@ export function buildHouseMembers({
   labels,
   locale,
 }: {
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   isHaConnected: boolean;
   currentUser: HaAuthUser | null;
   currentUserAvatarUrl: string | undefined;

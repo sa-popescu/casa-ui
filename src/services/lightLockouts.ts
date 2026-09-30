@@ -40,7 +40,7 @@
  * it surfaces — it never selects anything on its own.
  */
 
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 
 /** The app id this feature owns inside the shared app configuration document. */
 export const LIGHT_LOCKOUTS_APP_ID = 'rooms.lightLockouts';
@@ -89,7 +89,7 @@ export const LOCKOUT_TIMER_DOMAINS = ['timer'] as const;
 const HOLD_STATES = new Set(['on', 'true', 'active', 'locked', 'engaged']);
 const NOT_HOLD_STATES = new Set(['off', 'false', 'idle', 'unavailable', 'unknown', 'none', '']);
 
-export function isLockoutHoldActive(state: MockEntityState | undefined): boolean {
+export function isLockoutHoldActive(state: HaEntityState | undefined): boolean {
   // An entity whose state has not arrived is not a hold. Claiming a hold from
   // missing data would put a lock badge on a light for no reason at all.
   if (!state) return false;
@@ -112,7 +112,7 @@ export function isLockoutHoldActive(state: MockEntityState | undefined): boolean
  * time rather than with an invented one.
  */
 export function resolveLockoutRemainingMs(
-  timerState: MockEntityState | undefined,
+  timerState: HaEntityState | undefined,
   now: number = Date.now(),
 ): number | null {
   if (!timerState) return null;
@@ -184,7 +184,7 @@ export function resolveLightLockoutState(
   config: LightLockoutConfig,
   lightEntityId: string,
   areaId: string | null,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   now: number = Date.now(),
 ): LightLockoutState | null {
   const resolved = resolveLightLockoutBinding(config, lightEntityId, areaId);

@@ -1,7 +1,7 @@
 import { COMMAND_TIMEOUTS } from '../../components/dashboard/mainboard/commandFeedbackModel';
 import type { TranslationKey } from '../../i18n/translations';
 import type { MediaGroupAction } from '../../pages/media/mediaSurfaceModel';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 
 // The commands behind the tiles and details of scenes, helpers and the
 // appliances added with them. Each one goes through the caller's command
@@ -15,7 +15,7 @@ export type CoordinatedCommand = {
   payload?: Record<string, unknown>;
   timeoutMs: number;
   confirmation?: 'entity_state' | 'service_response';
-  confirm?: (entity: MockEntityState | undefined) => boolean;
+  confirm?: (entity: HaEntityState | undefined) => boolean;
   errorMessage: string;
 };
 
@@ -36,7 +36,7 @@ function domainOf(entityId: string) {
   return entityId.split('.')[0] ?? '';
 }
 
-function attribute(entity: MockEntityState | undefined, key: string): unknown {
+function attribute(entity: HaEntityState | undefined, key: string): unknown {
   return entity?.rawAttributes?.[key];
 }
 
@@ -49,7 +49,7 @@ function near(value: number | undefined, expected: number, tolerance = 0.01) {
   return value !== undefined && Math.abs(value - expected) <= tolerance;
 }
 
-function groupMembersOf(entity: MockEntityState | undefined): string[] {
+function groupMembersOf(entity: HaEntityState | undefined): string[] {
   const members = entity?.groupMembers ?? attribute(entity, 'group_members');
   return Array.isArray(members) ? members.filter((member): member is string => typeof member === 'string') : [];
 }
@@ -60,7 +60,7 @@ export function createDeviceCommands({
   t,
 }: {
   // Read when a command runs, so it sees the state of that moment.
-  getStates: () => MockEntityStateMap;
+  getStates: () => HaEntityStateMap;
   run: RunCoordinatedCommand;
   t: Translate;
 }) {
@@ -70,7 +70,7 @@ export function createDeviceCommands({
     return typeof friendly === 'string' && friendly.trim() ? friendly.trim() : entityId;
   };
   const unconfirmed = (entityId: string) => t('detailDevices.command.unconfirmed', { name: nameOf(entityId) });
-  const stateIs = (...expected: string[]) => (entity: MockEntityState | undefined) => expected.includes(entity?.state ?? '');
+  const stateIs = (...expected: string[]) => (entity: HaEntityState | undefined) => expected.includes(entity?.state ?? '');
 
   const call = (
     entityId: string,

@@ -7,6 +7,7 @@ import {
 } from './dashboardConfigurationRepository';
 import { projectDashboardForPersistence } from './dashboardPersistenceProjection';
 import { stripWidgetSecretsFromWidgets } from './widgetSecrets';
+import { isRecord } from '../utils/values';
 
 export const DASHBOARD_REVISION_HISTORY_SCHEMA = 'premium-home-dashboard-revision-history';
 export const DASHBOARD_REVISION_HISTORY_VERSION = 1;
@@ -62,10 +63,6 @@ export type DashboardRevisionSummary = {
   changedSections: number;
   changedBreakpoints: DashboardGridBreakpoint[];
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function stableJson(value: unknown) {
   return JSON.stringify(value);

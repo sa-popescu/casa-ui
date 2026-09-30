@@ -57,12 +57,15 @@ import {
   NOTIFICATIONS_GET_TYPE,
   NOTIFICATIONS_HISTORY_TYPE,
   NOTIFICATIONS_SET_TYPE,
+  NOTIFICATIONS_SUMMARY_TYPE,
   NOTIFICATIONS_TEST_TYPE,
   isValidNotificationsReadMessage,
   isValidNotificationsSetMessage,
   isValidNotificationsTestMessage,
 } from '../services/notificationRulesProtocol';
+import { MUSIC_MESSAGE_TYPES, isMusicMessageType, isValidMusicMessage } from '../services/musicProtocol';
 import { useClientLogTransport } from './useClientLogTransport';
+import { isRecord } from '../utils/values';
 
 type HaPanelPayloadBase = {
   type: string;
@@ -285,12 +288,17 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   HOUSE_MODES_GET_TYPE,
   HOUSE_MODES_SET_TYPE,
   HOUSE_MODES_ACTIVATE_TYPE,
-  // Notification rules the integration runs: administrators only (see
-  // validatePanelApiMessage and notificationRulesProtocol.ts).
+  // Notification rules the integration runs: administrators only, except
+  // the members' read-only summary (see validatePanelApiMessage and
+  // notificationRulesProtocol.ts).
   NOTIFICATIONS_GET_TYPE,
   NOTIFICATIONS_SET_TYPE,
   NOTIFICATIONS_TEST_TYPE,
   NOTIFICATIONS_HISTORY_TYPE,
+  NOTIFICATIONS_SUMMARY_TYPE,
+  // The Music Assistant library: any user browses, searches, plays and reads
+  // or skips a player's queue (see validatePanelApiMessage and musicProtocol.ts).
+  ...MUSIC_MESSAGE_TYPES,
 ]);
 
 // The shape each shared document must have to be written, like the parent's
@@ -387,10 +395,6 @@ export function resolvePanelBridgeHeartbeatStatus(elapsedMs: number): 'connected
     return 'reconnecting';
   }
   return 'connected';
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function isValidPanelRequestId(value: unknown): value is string {
@@ -517,7 +521,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // Exactly { type, mode_id }.
     return isValidHouseModesActivateMessage(message);
   }
-  if (message.type === NOTIFICATIONS_GET_TYPE || message.type === NOTIFICATIONS_HISTORY_TYPE) {
+  if (
+    message.type === NOTIFICATIONS_GET_TYPE ||
+    message.type === NOTIFICATIONS_HISTORY_TYPE ||
+    message.type === NOTIFICATIONS_SUMMARY_TYPE
+  ) {
     // Exactly { type }.
     return isValidNotificationsReadMessage(message);
   }
@@ -529,6 +537,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === NOTIFICATIONS_TEST_TYPE) {
     // Exactly { type, recipient }: one person or companion app device.
     return isValidNotificationsTestMessage(message);
+  }
+  if (isMusicMessageType(message.type)) {
+    // Exactly the documented shape of each library command: known kinds,
+    // pages of at most 50, Music Assistant URIs, a media_player entity.
+    return isValidMusicMessage(message);
   }
   if (message.type === 'frontend/set_user_data') {
     // Casa UI's own key: exactly { type, key, value } with value exactly

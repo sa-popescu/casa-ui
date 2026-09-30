@@ -4,9 +4,16 @@ import { MEDIA_FEATURE_GROUPING, MEDIA_FEATURE_PAUSE, MEDIA_FEATURE_PLAY, MEDIA_
 import type { HaCoordinatedCommandArgs } from '../components/dashboard/mainboard/useMediaCommands';
 import { MediaDashboard } from './MediaDashboard';
 
-// The radio shelf needs its provider; a marker is enough to check where it sits.
-vi.mock('../compact/radio/RadioSection', () => ({
-  RadioSection: () => <section aria-label="Radio shelf" data-testid="radio-shelf" />,
+// The radio shelf needs its provider; a marker is enough to check where it
+// sits and that it leads to the Radio page.
+vi.mock('../compact/radio/RadioShelf', () => ({
+  RadioShelf: ({ onOpenPage }: { onOpenPage: () => void }) => (
+    <section aria-label="Radio shelf" data-testid="radio-shelf">
+      <button type="button" onClick={onOpenPage}>
+        All stations
+      </button>
+    </section>
+  ),
 }));
 
 afterEach(cleanup);
@@ -21,6 +28,25 @@ afterEach(cleanup);
  * bar, and a player with no volume gets no slider parked at zero.
  */
 describe('Media page', () => {
+  it('leads to the music library and the Radio page', () => {
+    const onNavigate = vi.fn();
+    render(
+      <MediaDashboard
+        haConnected
+        haStates={{ 'media_player.kitchen': { state: 'idle', rawAttributes: { friendly_name: 'Kitchen speaker' } } }}
+        onNavigate={onNavigate}
+      />,
+    );
+
+    const views = screen.getByRole('navigation', { name: 'Media views' });
+    expect(within(views).getByRole('button', { name: 'Now playing' }).getAttribute('aria-current')).toBe('page');
+    fireEvent.click(within(views).getByRole('button', { name: 'Library' }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/media?tab=library');
+
+    fireEvent.click(within(screen.getByTestId('radio-shelf')).getByRole('button', { name: 'All stations' }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/media?tab=radio');
+  });
+
   it('says so plainly when the home has no media player', () => {
     const { container } = render(
       <MediaDashboard haConnected haStates={{ 'light.hall': { state: 'on' } }} />,

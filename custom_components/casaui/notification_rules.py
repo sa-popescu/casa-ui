@@ -325,6 +325,36 @@ def is_notifications_document(value: Any) -> bool:
     return True
 
 
+def member_view(document: Mapping[str, Any] | None, names: Mapping[str, str]) -> list[dict[str, Any]]:
+    """The rules as every signed-in user may read them.
+
+    What each rule watches and when, whether it is on, and who receives it by
+    name. Nothing an administrator's screen needs to change it: no custom
+    message text, no recipient ids, no fingerprint and no runtime state.
+    """
+    view: list[dict[str, Any]] = []
+    for rule in (document or {}).get("rules", []):
+        action = rule.get("action")
+        view.append(
+            {
+                "id": rule["id"],
+                "kind": rule["kind"],
+                "name": rule["name"],
+                "enabled": rule["enabled"],
+                "entities": list(rule["entities"]),
+                "minutes": rule["minutes"],
+                "mode": rule.get("mode"),
+                "threshold": rule.get("threshold"),
+                "state": rule.get("state"),
+                "action": action["verb"] if action else None,
+                "quiet_hours": dict(rule["quiet_hours"]) if rule["quiet_hours"] else None,
+                "repeat_minutes": rule["repeat_minutes"],
+                "recipients": [names.get(recipient, recipient) for recipient in rule["recipients"]],
+            }
+        )
+    return view
+
+
 # ── Rules as the engine reads them ───────────────────────────────────────────
 
 

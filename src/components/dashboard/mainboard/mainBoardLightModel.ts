@@ -1,5 +1,6 @@
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
 import { toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
+import { clamp } from '../../../utils/values';
 
 const LIGHT_FEATURE_BRIGHTNESS = 1;
 const LIGHT_FEATURE_COLOR_TEMP = 2;
@@ -26,15 +27,11 @@ export type LightCommandOptions = {
 };
 export type LightFlashMode = 'short' | 'long';
 
-function clampNumber(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}
-
 function normalizeLightColorMode(value: unknown) {
   return typeof value === 'string' ? value.trim().toLowerCase() : '';
 }
 
-function readLightSupportedColorModes(entity: MockEntityState | undefined) {
+function readLightSupportedColorModes(entity: HaEntityState | undefined) {
   const rawModes =
     entity?.supportedColorModes ??
     entity?.supported_color_modes ??
@@ -48,7 +45,7 @@ function readLightSupportedColorModes(entity: MockEntityState | undefined) {
     .filter(Boolean);
 }
 
-function readLightEffectList(entity: MockEntityState | undefined) {
+function readLightEffectList(entity: HaEntityState | undefined) {
   const rawEffects = entity?.effectList ?? entity?.effect_list ?? entity?.rawAttributes?.effect_list;
   if (!Array.isArray(rawEffects)) {
     return [];
@@ -69,7 +66,7 @@ function readLightEffectList(entity: MockEntityState | undefined) {
 
 function hsToRgbColor(hue: number, saturation: number): [number, number, number] {
   const h = ((Number(hue) || 0) % 360 + 360) % 360;
-  const s = clampNumber((Number(saturation) || 0) / 100, 0, 1);
+  const s = clamp((Number(saturation) || 0) / 100, 0, 1);
   const c = s;
   const x = c * (1 - Math.abs(((h / 60) % 2) - 1));
   let rPrime = 0;
@@ -96,15 +93,15 @@ function hsToRgbColor(hue: number, saturation: number): [number, number, number]
   }
   const m = 1 - c;
   return [
-    Math.round(clampNumber((rPrime + m) * 255, 0, 255)),
-    Math.round(clampNumber((gPrime + m) * 255, 0, 255)),
-    Math.round(clampNumber((bPrime + m) * 255, 0, 255)),
+    Math.round(clamp((rPrime + m) * 255, 0, 255)),
+    Math.round(clamp((gPrime + m) * 255, 0, 255)),
+    Math.round(clamp((bPrime + m) * 255, 0, 255)),
   ];
 }
 
 function rgbToXyColor(rgb: [number, number, number]): [number, number] {
   const normalizeChannel = (channel: number) => {
-    const normalized = clampNumber(channel, 0, 255) / 255;
+    const normalized = clamp(channel, 0, 255) / 255;
     return normalized > 0.04045
       ? ((normalized + 0.055) / 1.055) ** 2.4
       : normalized / 12.92;
@@ -125,8 +122,8 @@ export function buildLightColorServicePayload(
   mode: LightColorPayloadMode,
   hsColor: [number, number],
 ) {
-  const safeHue = clampNumber(Math.round(hsColor[0]), 0, 360);
-  const safeSat = clampNumber(Math.round(hsColor[1]), 0, 100);
+  const safeHue = clamp(Math.round(hsColor[0]), 0, 360);
+  const safeSat = clamp(Math.round(hsColor[1]), 0, 100);
   const rgbColor = hsToRgbColor(safeHue, safeSat);
   if (mode === 'hs') return { hs_color: [safeHue, safeSat] };
   if (mode === 'rgb') return { rgb_color: rgbColor };
@@ -143,10 +140,10 @@ export function buildLightCommandOptionsPayload(options?: LightCommandOptions) {
 }
 
 export function percentToHaBrightness(value: number) {
-  return Math.round((clampNumber(value, 0, 100) / 100) * 255);
+  return Math.round((clamp(value, 0, 100) / 100) * 255);
 }
 
-export function resolveLightCapabilities(entity?: MockEntityState) {
+export function resolveLightCapabilities(entity?: HaEntityState) {
   if (!entity) {
     return {
       supportedColorModes: [...LIGHT_COLOR_MODE_PRIORITY, 'color_temp', 'brightness'],

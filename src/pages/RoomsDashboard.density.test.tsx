@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomsDashboard } from './RoomsDashboard';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import type { Widget } from '../types/dashboardModels';
 import { HA_APP_CONFIGURATIONS_KEY } from '../services/haAppConfigurationsRepository';
 
@@ -16,7 +16,7 @@ const HA_AREAS = [{ area_id: AREA_ID, name: 'Debara' }];
  * One light that is on, four switch entities, and eight sensors of which three
  * have nothing to report.
  */
-const HA_STATES: MockEntityStateMap = {
+const HA_STATES: HaEntityStateMap = {
   'light.debara_bec': { state: 'on', stateLabel: 'On', rawAttributes: { friendly_name: 'Bec Debara' } },
   'switch.socket_a': { state: 'on', rawAttributes: { friendly_name: 'Socket A' } },
   'switch.socket_b': { state: 'off', rawAttributes: { friendly_name: 'Socket B' } },
@@ -171,7 +171,7 @@ describe('Rooms tiles', () => {
   });
 
   it('draws a fan as a tile of the comfort section', async () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       ...HA_STATES,
       'fan.ceiling_fan': { state: 'off', rawAttributes: { friendly_name: 'Ceiling fan', percentage: 16 } },
     };
@@ -183,7 +183,7 @@ describe('Rooms tiles', () => {
   });
 
   it('locks an unlocked lock from its icon and leaves unlocking to the detail', async () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       ...HA_STATES,
       'lock.front_door': { state: 'unlocked', rawAttributes: { friendly_name: 'Front door' } },
       'lock.back_door': { state: 'locked', rawAttributes: { friendly_name: 'Back door' } },
@@ -213,7 +213,7 @@ describe('Rooms tiles', () => {
   });
 
   it('shows the room’s other devices, and leaves out configuration entities', async () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       ...HA_STATES,
       'cover.debara_blind': { state: 'open', rawAttributes: { friendly_name: 'Debara blind', current_position: 40 } },
       'button.debara_restart': { state: 'unknown', rawAttributes: { friendly_name: 'Debara restart' } },
@@ -304,7 +304,7 @@ describe('Rooms lockouts', () => {
 
 describe('Rooms unavailable entities', () => {
   it('says a section’s devices are unavailable instead of drawing them', async () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       ...HA_STATES,
       'light.debara_bec': { state: 'unavailable', rawAttributes: { friendly_name: 'Bec Debara' } },
     };

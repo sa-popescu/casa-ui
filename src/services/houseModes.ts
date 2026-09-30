@@ -1,3 +1,4 @@
+import { isRecord } from '../utils/values';
 /**
  * Casa UI house modes, as the integration keeps and runs them
  * (custom_components/casaui/house_modes.py and modes.py).
@@ -142,10 +143,6 @@ export type HouseModesSnapshot = {
   lastActivation: HouseModeActivation | null;
   entityId: string | null;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function hasExactKeys(value: Record<string, unknown>, keys: readonly string[]) {
   const own = Object.keys(value);

@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { HA_PANEL_RADIO_STREAM_PATH } from '../../hooks/useHaPanelBridgeConnection';
 import {
+  arrangeRadioStations,
   clampVolume,
+  filterRadioStations,
+  radioShelfStations,
   groupRadioStations,
   listRadioPlayers,
   parseLogosPending,
@@ -170,6 +173,47 @@ describe('radio model', () => {
     // A station removed from the library since is left out.
     expect(recentStationsFrom(['library://radio/52', 'library://radio/9', 'library://radio/51'], stations).map((entry) => entry.name)).toEqual([
       'Kiss FM',
+      'Radio ZU',
+    ]);
+  });
+});
+
+describe('the Radio page lists', () => {
+  const station = (uri: string, name: string, favorite = false) => ({ uri, name, favorite, logo: null });
+  const stations = [
+    station('library://radio/51', 'Radio ZU'),
+    station('library://radio/53', 'Radio Guerilla', true),
+    station('library://radio/47', 'Radio România Actualități'),
+    station('library://radio/15', 'SomaFM: Groove Salad'),
+    station('library://radio/16', 'SomaFM: Drone Zone', true),
+  ];
+
+  it('puts favourites first and every station in one place only', () => {
+    const arranged = arrangeRadioStations(stations, 'ro');
+    // By the name shown, which drops SomaFM's prefix: "Drone Zone" comes first.
+    expect(arranged.favorites.map((entry) => entry.name)).toEqual(['SomaFM: Drone Zone', 'Radio Guerilla']);
+    expect(arranged.local.map((entry) => entry.name)).toEqual(['Radio România Actualități', 'Radio ZU']);
+    expect(arranged.somafm.map((entry) => entry.name)).toEqual(['SomaFM: Groove Salad']);
+  });
+
+  it('finds stations by every word, without accents or case', () => {
+    expect(filterRadioStations(stations, 'romania actualitati', 'ro').map((entry) => entry.uri)).toEqual(['library://radio/47']);
+    expect(filterRadioStations(stations, 'RADIO', 'ro')).toHaveLength(3);
+    expect(filterRadioStations(stations, 'groove', 'ro').map((entry) => entry.name)).toEqual(['SomaFM: Groove Salad']);
+    expect(filterRadioStations(stations, '   ', 'ro')).toEqual([]);
+  });
+
+  it('fills the Media shelf with what was played last, then favourites', () => {
+    const recent = [stations[3], stations[1]];
+    expect(radioShelfStations(stations, recent, 'ro', 3).map((entry) => entry.uri)).toEqual([
+      'library://radio/15',
+      'library://radio/53',
+      'library://radio/16',
+    ]);
+    expect(radioShelfStations(stations, [], 'ro').map((entry) => entry.name)).toEqual([
+      'SomaFM: Drone Zone',
+      'Radio Guerilla',
+      'Radio România Actualități',
       'Radio ZU',
     ]);
   });

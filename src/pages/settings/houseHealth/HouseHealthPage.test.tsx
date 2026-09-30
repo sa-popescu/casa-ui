@@ -3,7 +3,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../../i18n/I18nProvider';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import HouseHealthPage, { type HouseHealthPageProps } from './HouseHealthPage';
 import { resetConfigEntriesStore } from './houseHealthSources';
 
@@ -11,11 +11,11 @@ const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nPro
 
 const recently = () => new Date(Date.now() - 60 * 60_000).toISOString();
 
-function entity(state: string, attributes: Record<string, unknown> = {}): MockEntityState {
+function entity(state: string, attributes: Record<string, unknown> = {}): HaEntityState {
   return { state, rawAttributes: { __last_changed: recently(), __last_updated: recently(), ...attributes } };
 }
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'sensor.feeder_battery': entity('0', { device_class: 'battery', friendly_name: 'Feeder battery' }),
   'sensor.motion_battery': entity('66', { device_class: 'battery' }),
   'media_player.tv': entity('unavailable', { friendly_name: 'TV' }),

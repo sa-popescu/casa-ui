@@ -1,5 +1,5 @@
 import type { TranslationKey } from '../../../i18n/translations';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   AUTO_ENTITY_KINDS,
   KIND_DOMAINS,
@@ -10,6 +10,7 @@ import {
   type NotificationRecipients,
   type NotificationRule,
   type NotificationRuleKind,
+  type NotificationRuleOverview,
 } from '../../../services/notificationRulesProtocol';
 
 /** The templates in the order the "new rule" list offers them. */
@@ -95,16 +96,16 @@ export function ruleIssues(rule: NotificationRule): RuleIssue[] {
 
 export type EntityCandidate = { id: string; name: string; detail: string };
 
-function attribute(states: MockEntityStateMap, entityId: string, key: string): unknown {
+function attribute(states: HaEntityStateMap, entityId: string, key: string): unknown {
   return states[entityId]?.rawAttributes?.[key];
 }
 
-export function entityName(states: MockEntityStateMap, entityId: string) {
+export function entityName(states: HaEntityStateMap, entityId: string) {
   const name = attribute(states, entityId, 'friendly_name');
   return typeof name === 'string' && name.trim() ? name : entityId;
 }
 
-function isCandidate(kind: NotificationRuleKind, states: MockEntityStateMap, entityId: string) {
+function isCandidate(kind: NotificationRuleKind, states: HaEntityStateMap, entityId: string) {
   const domain = entityDomain(entityId);
   const allowed = KIND_DOMAINS[kind];
   if (allowed && !allowed.includes(domain)) return false;
@@ -130,7 +131,7 @@ function isCandidate(kind: NotificationRuleKind, states: MockEntityStateMap, ent
  */
 export function entityCandidates(
   kind: NotificationRuleKind,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   selected: readonly string[] = [],
 ): EntityCandidate[] {
   const ids = new Set(Object.keys(states).filter((entityId) => isCandidate(kind, states, entityId)));
@@ -141,7 +142,7 @@ export function entityCandidates(
 }
 
 /** The entities a custom button can act on. */
-export function actionTargetCandidates(verb: CustomActionVerb, states: MockEntityStateMap): EntityCandidate[] {
+export function actionTargetCandidates(verb: CustomActionVerb, states: HaEntityStateMap): EntityCandidate[] {
   return Object.keys(states)
     .filter((entityId) => VERB_DOMAINS[verb].includes(entityDomain(entityId)))
     .map((id) => ({ id, name: entityName(states, id), detail: id }))
@@ -204,7 +205,7 @@ export function ruleTitle(t: Translate, rule: NotificationRule) {
 export function ruleSummary(
   t: Translate,
   rule: NotificationRule,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   recipients: NotificationRecipients,
 ) {
   const parts: string[] = [];
@@ -251,4 +252,61 @@ export function setRuleEnabled(rules: NotificationRule[], id: string, enabled: b
 export function switchLeftOnMode(rule: NotificationRule, mode: 'away' | 'duration'): NotificationRule {
   if (rule.kind !== 'left_on' || rule.mode === mode) return rule;
   return { ...rule, mode, minutes: mode === 'away' ? 10 : 120 };
+}
+
+function watchedLabel(t: Translate, rule: NotificationRuleOverview, states: HaEntityStateMap) {
+  if (rule.entities.length === 0) {
+    return t(`settings.notifications.auto.${rule.kind === 'safety' ? 'safety' : 'battery'}` as TranslationKey);
+  }
+  if (rule.entities.length <= 3) return rule.entities.map((entityId) => entityName(states, entityId)).join(', ');
+  return t('settings.notifications.entityCount', { count: rule.entities.length });
+}
+
+/**
+ * What a rule does, in plain words, for the members' read-only list: the
+ * condition first, then its button, quiet hours and reminders.
+ */
+export function describeRule(t: Translate, rule: NotificationRuleOverview, states: HaEntityStateMap): string[] {
+  const what = watchedLabel(t, rule, states);
+  const duration = formatMinutes(t, rule.minutes);
+  let main: string;
+  switch (rule.kind) {
+    case 'left_open':
+      main = t('settings.notifications.describe.left_open', { what, duration });
+      break;
+    case 'left_on':
+      main =
+        rule.mode === 'away'
+          ? t('settings.notifications.describe.left_on_away', { what })
+          : t('settings.notifications.describe.left_on_duration', { what, duration });
+      break;
+    case 'unavailable':
+      main = t('settings.notifications.describe.unavailable', { what, duration });
+      break;
+    case 'low_battery':
+      main = t('settings.notifications.describe.low_battery', { what, threshold: rule.threshold ?? 0 });
+      break;
+    case 'safety':
+      main = t('settings.notifications.describe.safety', { what });
+      break;
+    case 'custom':
+      main =
+        rule.minutes > 0
+          ? t('settings.notifications.describe.custom', { what, state: rule.state ?? '', duration })
+          : t('settings.notifications.describe.custom_now', { what, state: rule.state ?? '' });
+      break;
+  }
+  const lines = [main];
+  if (rule.action) {
+    lines.push(
+      t('settings.notifications.describe.button', {
+        verb: t(`settings.notifications.verb.${rule.action}` as TranslationKey),
+      }),
+    );
+  }
+  if (rule.quietHours) lines.push(t('settings.notifications.describe.quietHours', rule.quietHours));
+  if (rule.repeatMinutes) {
+    lines.push(t('settings.notifications.describe.repeat', { duration: formatMinutes(t, rule.repeatMinutes) }));
+  }
+  return lines;
 }

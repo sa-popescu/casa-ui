@@ -1,0 +1,224 @@
+import { useMemo, useRef, useState } from 'react';
+import { ChevronRight, ListMusic, Radio, RotateCcw, Search, Speaker, Star } from 'lucide-react';
+import { useI18n } from '../../i18n/I18nProvider';
+import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import type { MusicBrowseKind } from '../../services/musicProtocol';
+import { MediaTabs } from '../media/MediaTabs';
+import { RADIO_ROUTE } from '../media/mediaTabRoute';
+import { useRadioPlayer } from '../radio/RadioPlayerContext';
+import type { RadioPlayer } from '../radio/radioModel';
+import { PageActivityButton } from '../shell/ShellActivity';
+import { MusicActionsProvider, useMusicActions } from './MusicActions';
+import { createMusicApi, type MusicApi } from './musicApi';
+import { MusicDetailSheet } from './MusicDetailSheet';
+import { MusicEntry } from './MusicEntry';
+import { musicItemOpens, type MusicItem, type MusicProblem } from './musicModel';
+import { MusicQueueSheet } from './MusicQueueSheet';
+import { useMusicBrowser } from './useMusicBrowser';
+import './music.css';
+
+export type MusicLibraryPageProps = {
+  connected: boolean;
+  callApi: DashboardHaApiCaller;
+  onNavigate?: (route: string) => void;
+};
+
+const NO_PLAYERS: RadioPlayer[] = [];
+const KINDS: readonly Exclude<MusicBrowseKind, 'radios'>[] = ['albums', 'artists', 'playlists', 'tracks'];
+const SEARCH_GROUPS = ['artists', 'albums', 'playlists', 'tracks', 'radios'] as const;
+
+/**
+ * The Library tab of Media (/media?tab=library): the owner's Music Assistant
+ * library, browsed by kind or searched, with covers, played now, next or at
+ * the end of the queue of a chosen Music Assistant player, and that player's
+ * queue. Radio has its own page; the Radio choice leads there.
+ */
+export default function MusicLibraryPage({ connected, callApi, onNavigate }: MusicLibraryPageProps) {
+  const radio = useRadioPlayer();
+  const callApiRef = useRef(callApi);
+  callApiRef.current = callApi;
+  const api = useMemo(() => createMusicApi(() => callApiRef.current), []);
+  return (
+    <MusicActionsProvider api={api} players={radio?.players ?? NO_PLAYERS}>
+      <MusicLibraryBody api={api} connected={connected} onNavigate={onNavigate} />
+    </MusicActionsProvider>
+  );
+}
+
+function ProblemNote({ problem, onRetry }: { problem: MusicProblem; onRetry: () => void }) {
+  const { t } = useI18n();
+  return (
+    <div className="cx-music-problem" role="alert">
+      <p className="cx-music-note">{t(`music.problem.${problem}`)}</p>
+      {problem !== 'outdated' ? (
+        <button type="button" className="cx-radio-chip" onClick={onRetry}>
+          <RotateCcw size={15} aria-hidden="true" />
+          {t('music.retry')}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function EntryList({ items, kind, onOpen }: { items: MusicItem[]; kind: MusicBrowseKind; onOpen: (item: MusicItem) => void }) {
+  // Songs and stations read best as rows; the rest as covers in a grid.
+  const rows = kind === 'tracks' || kind === 'radios';
+  return (
+    <ul className={rows ? 'cx-music-list' : 'cx-music-grid'}>
+      {items.map((item) => (
+        <MusicEntry key={item.uri} item={item} onOpen={onOpen} />
+      ))}
+    </ul>
+  );
+}
+
+function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; connected: boolean; onNavigate?: (route: string) => void }) {
+  const { t } = useI18n();
+  const actions = useMusicActions();
+  const browser = useMusicBrowser(api, connected);
+  const [stack, setStack] = useState<MusicItem[]>([]);
+  const [queueOpen, setQueueOpen] = useState(false);
+
+  const open = (item: MusicItem) => {
+    if (musicItemOpens(item.kind)) setStack((current) => [...current, item]);
+  };
+  const { list, search } = browser;
+
+  let content;
+  if (browser.searching) {
+    if (search.status === 'loading' || search.status === 'idle') {
+      content = <p className="cx-music-note" role="status">{t('music.loading')}</p>;
+    } else if (search.status === 'error') {
+      content = <ProblemNote problem={search.problem} onRetry={browser.retrySearch} />;
+    } else {
+      const groups = SEARCH_GROUPS.filter((group) => search.answer[group].length > 0);
+      content =
+        groups.length === 0 ? (
+          <p className="cx-music-note" role="status">{t('music.search.empty', { query: browser.query.trim() })}</p>
+        ) : (
+          groups.map((group) => (
+            <section key={group} className="cx-music-section" aria-labelledby={`music-results-${group}`}>
+              <h2 id={`music-results-${group}`} className="cx-music-section__title">{t(`music.kind.${group}`)}</h2>
+              <EntryList items={search.answer[group]} kind={group} onOpen={open} />
+            </section>
+          ))
+        );
+    }
+  } else if (list.status === 'loading') {
+    content = <p className="cx-music-note" role="status">{t('music.loading')}</p>;
+  } else if (list.status === 'error') {
+    content = <ProblemNote problem={list.problem} onRetry={browser.reload} />;
+  } else if (list.items.length === 0) {
+    content = <p className="cx-music-note">{browser.favorite ? t('music.empty.favorites') : t('music.empty.all')}</p>;
+  } else {
+    content = (
+      <section className="cx-music-section" aria-labelledby="music-list-title">
+        <h2 id="music-list-title" className="cx-music-section__title">{t(`music.kind.${browser.kind}`)}</h2>
+        <EntryList items={list.items} kind={browser.kind} onOpen={open} />
+        {list.hasMore ? (
+          <button type="button" className="cx-radio-chip cx-music-more" disabled={list.loadingMore} onClick={browser.loadMore}>
+            {t('music.loadMore')}
+          </button>
+        ) : null}
+      </section>
+    );
+  }
+
+  return (
+    <div className="cx-page cx-music" data-testid="music-library-page">
+      <header className="cx-page__header">
+        <div className="cx-page__titles">
+          <h1 className="cx-page__title">{t('media.page.title')}</h1>
+        </div>
+        <PageActivityButton />
+      </header>
+      <MediaTabs current="library" onNavigate={onNavigate} />
+
+      <div className="cx-music-toolbar">
+        <label className="cx-music-search">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            value={browser.query}
+            onChange={(event) => browser.setQuery(event.target.value)}
+            placeholder={t('music.search.placeholder')}
+            aria-label={t('music.search.label')}
+            autoComplete="off"
+            spellCheck={false}
+            maxLength={100}
+          />
+        </label>
+        {actions.player ? (
+          <button type="button" className="cx-music-button" onClick={() => setQueueOpen(true)}>
+            <ListMusic size={16} aria-hidden="true" />
+            {t('music.queue.open')}
+          </button>
+        ) : null}
+      </div>
+
+      <div className="cx-music-players">
+        <span className="cx-music-players__label" id="music-play-on">{t('music.playOn.label')}</span>
+        {actions.players.length > 0 ? (
+          <div className="cx-radio__targets" role="group" aria-labelledby="music-play-on">
+            {actions.players.map((player) => (
+              <button
+                key={player.entityId}
+                type="button"
+                className="cx-radio-chip"
+                aria-pressed={actions.player?.entityId === player.entityId}
+                onClick={() => actions.choosePlayer(player.entityId)}
+              >
+                <Speaker size={15} aria-hidden="true" />
+                {player.areaName ? `${player.name} · ${player.areaName}` : player.name}
+              </button>
+            ))}
+          </div>
+        ) : (
+          <p className="cx-music-note">{t('music.playOn.none')}</p>
+        )}
+      </div>
+
+      {!browser.searching ? (
+        <div className="cx-radio__targets cx-music-kinds" role="group" aria-label={t('music.kind.label')}>
+          {KINDS.map((kind) => (
+            <button key={kind} type="button" className="cx-radio-chip" aria-pressed={browser.kind === kind} onClick={() => browser.setKind(kind)}>
+              {t(`music.kind.${kind}`)}
+            </button>
+          ))}
+          <button type="button" className="cx-radio-chip" aria-pressed={browser.favorite} onClick={() => browser.setFavorite(!browser.favorite)}>
+            <Star size={15} fill={browser.favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+            {t('music.filter.favorites')}
+          </button>
+          {onNavigate ? (
+            <button type="button" className="cx-radio-chip" onClick={() => onNavigate(RADIO_ROUTE)}>
+              <Radio size={15} aria-hidden="true" />
+              {t('music.kind.radios')}
+              <ChevronRight size={15} aria-hidden="true" />
+            </button>
+          ) : null}
+        </div>
+      ) : null}
+
+      <div className="cx-music-notice" role="status" aria-live="polite">
+        {actions.notice ? (
+          <p className="cx-music-notice__text" data-tone={actions.notice.tone}>
+            {actions.notice.text}
+          </p>
+        ) : null}
+      </div>
+
+      <div className="cx-music-content">{content}</div>
+
+      {stack.length > 0 ? (
+        <MusicDetailSheet
+          api={api}
+          stack={stack}
+          onOpen={open}
+          onBack={() => setStack((current) => current.slice(0, -1))}
+          onClose={() => setStack([])}
+        />
+      ) : null}
+      <MusicQueueSheet api={api} open={queueOpen} onClose={() => setQueueOpen(false)} />
+    </div>
+  );
+}

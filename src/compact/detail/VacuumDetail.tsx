@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Crosshair, Home, LocateFixed, Pause, Play, Square } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { ChoiceRow, DetailSection, numberAttribute, optionLabel, stringAttribute, stringList } from './DetailParts';
 import { ActionButton, StatusLine } from './DeviceParts';
 import './detailExtras.css';
@@ -91,7 +91,7 @@ export function VacuumDetail({
   battery,
   name,
 }: {
-  entity: MockEntityState;
+  entity: HaEntityState;
   commands: VacuumCommands;
   // From a battery sensor of the same device, for vacuums that no longer
   // report it as an attribute.

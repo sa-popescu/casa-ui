@@ -3,7 +3,7 @@ import { Droplets, Gauge, Sunrise, Sunset, Umbrella, Wind, type LucideIcon } fro
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useWeatherForecast } from '../../../hooks/useWeatherForecast';
 import { isEntityUnavailable } from '../../../services/entityAvailability';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { compassKey, uvLevelKey, type TemperatureUnit } from '../../detail/weatherModel';
 import { useMinuteClock } from '../../tablet/useMinuteClock';
 import { weatherConditionKey } from '../weatherCondition';
@@ -21,7 +21,7 @@ export type HomeHeroProps = {
   weatherEntityId: string | null;
   // The service chosen in the weather settings, for the forecast request.
   preferredWeatherEntityId?: string;
-  heroStates: MockEntityStateMap;
+  heroStates: HaEntityStateMap;
   unit?: TemperatureUnit;
   connected: boolean;
   callApi?: WeatherApiCaller;

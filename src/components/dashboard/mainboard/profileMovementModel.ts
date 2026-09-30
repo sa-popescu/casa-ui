@@ -1,5 +1,5 @@
 import type { HaAuthUser } from '../../../services/haIdentityPresentation';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import type { ProfileMovementMapPoint, ProfileMovementTimelineEntry } from '../../settings/profileModels';
 import { normalizeLower, toFiniteNumber, toTimestampMs, toTrimmedString } from './mainBoardValueUtils';
 
@@ -58,7 +58,7 @@ function readMovementCoordinates(rawAttributes: Record<string, unknown> | undefi
 
 export type ZoneLookup = Record<string, { latitude: number; longitude: number; label: string }>;
 
-function buildMovementZoneCoordinateLookup(haStates: MockEntityStateMap): ZoneLookup {
+function buildMovementZoneCoordinateLookup(haStates: HaEntityStateMap): ZoneLookup {
   const lookup: ZoneLookup = {};
   Object.entries(haStates).forEach(([entityId, entity]) => {
     if (!entityId.startsWith('zone.')) {
@@ -98,7 +98,7 @@ export function buildProfileMovementSource({
   formatDateTime,
   describePresence,
 }: {
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   currentUser: HaAuthUser | null;
   labels: MovementLabels;
   formatDateTime: (timestampMs: number) => string;

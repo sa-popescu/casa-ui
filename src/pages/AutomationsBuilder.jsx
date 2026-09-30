@@ -45,6 +45,21 @@ function isValidTimeValue(value) {
 // longer has before it is dropped from the list.
 const HA_MISSING_GRACE_MS = 60_000;
 
+/**
+ * @typedef {Object} AutomationsBuilderProps
+ * @property {import('../types/ha').HaEntityStateMap=} haStates
+ * @property {import('../services/haConnectionState').HaConnectionStatus=} haStatus
+ * @property {boolean=} canManageAutomations
+ * @property {boolean=} automationConfigChannelAvailable
+ * @property {string=} currentUserId
+ * @property {import('../components/dashboard/mainboard/useAdminGuards').HaServiceCaller=} onCallService
+ * @property {import('../components/dashboard/mainboard/useAdminGuards').HaRestCaller=} onCallRest
+ * @property {import('../components/dashboard/mainboard/useAdminGuards').HaApiCaller=} onCallApi
+ */
+
+/**
+ * @param {AutomationsBuilderProps} props
+ */
 export function AutomationsBuilder({
   haStates = {},
   haStatus = 'disconnected',

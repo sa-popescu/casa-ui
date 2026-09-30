@@ -71,7 +71,7 @@ describe('parseHistoryPoints', () => {
 
 describe('downsampleHistory', () => {
   it('caps the series a phone has to draw', () => {
-    const dense = Array.from({ length: 5_000 }, (unused, index) => ({
+    const dense = Array.from({ length: 5_000 }, (_unused, index) => ({
       timestampMs: index * 1000,
       value: index,
     }));

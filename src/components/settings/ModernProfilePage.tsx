@@ -69,7 +69,6 @@ type ModernProfilePageProps = {
   movementUpdatedLabel?: string;
   haStatus: HaConnectionStatus;
   appearanceMode: DashboardAppearanceMode;
-  onAppearanceModeChange: (mode: DashboardAppearanceMode) => void;
   background: DashboardBackgroundPreset;
   onBackgroundChange: (background: DashboardBackgroundPreset) => void;
   navigationRoute?: string;
@@ -330,7 +329,6 @@ export function ModernProfilePage({
   movementUpdatedLabel,
   haStatus,
   appearanceMode,
-  onAppearanceModeChange,
   background,
   onBackgroundChange,
   navigationRoute,

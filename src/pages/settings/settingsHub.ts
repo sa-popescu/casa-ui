@@ -79,6 +79,9 @@ export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGr
   if (access.houseModes) home.push('modes');
   // Everyone sees the alert preferences; a member reads them without editing.
   home.push('attention');
+  // A member reads the push notification rules here; an administrator edits
+  // them under Administration.
+  if (!access.maintainSystem) home.push('notifications');
   if (access.manageSecurity) home.push('security');
 
   const personal: SettingsHubRowId[] = [];

@@ -28,7 +28,8 @@ describe('HaAppConfigurationsRepository', () => {
   });
 
   it('writes, verifies and reloads a house-wide app configuration', async () => {
-    let stored: SharedAppConfigurationsDocument | null = null;
+    // Written by the mocked API: the cast keeps TypeScript from narrowing it to null.
+    let stored = null as SharedAppConfigurationsDocument | null;
     const callApi = vi.fn(async (message: Record<string, unknown>) => {
       if (message.type === 'frontend/get_system_data') return { value: stored };
       if (message.type === 'frontend/set_system_data') {

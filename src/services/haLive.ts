@@ -1,5 +1,5 @@
 import type { AuthData, HassEntities } from 'home-assistant-js-websocket';
-import type { MockEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
+import type { HaEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
 import { translateMediaPlayerState } from '../utils/mediaPlayerState';
 import { sanitizeDynamicUrl } from '../security/safeUrl';
 import {
@@ -659,9 +659,9 @@ function toTimestampMsOrUndefined(value: unknown) {
 export function mapHassEntitiesToMock(
   entities: HassEntities,
   hassUrl: string,
-  previousStates?: MockEntityStateMap,
-): MockEntityStateMap {
-  const nextStates: MockEntityStateMap = {};
+  previousStates?: HaEntityStateMap,
+): HaEntityStateMap {
+  const nextStates: HaEntityStateMap = {};
 
   Object.entries(entities).forEach(([entityId, entity]) => {
     const domain = entityId.split('.')[0];

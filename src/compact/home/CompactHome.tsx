@@ -21,7 +21,7 @@ import type { TranslationKey } from '../../i18n/translations';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { CompactAvatar } from '../shell/CompactNavigation';
 import { ActivityBellButton } from '../shell/ShellActivity';
 import { buildHomeView, createHomeTileCache, selectHomeStates, type HomeGroup, type HomeTile } from './homeViewModel';
@@ -63,7 +63,7 @@ export type CompactHomeEditing = {
 export type CompactHomeProps = {
   sections: DashboardSection[];
   widgets: Widget[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   areas: HaArea[];
   hiddenEntityIds?: ReadonlySet<string>;
   // Home Assistant's connection: tiles wait while loading, never toggle offline.
@@ -403,7 +403,7 @@ export function CompactHome(props: CompactHomeProps) {
   // Home Assistant sends every change in the house; Home is built again only
   // when one of the entities it shows changed, and then every tile but the
   // changed ones comes back from the cache as the same object.
-  const homeStatesRef = useRef<MockEntityStateMap | undefined>(undefined);
+  const homeStatesRef = useRef<HaEntityStateMap | undefined>(undefined);
   const homeStates = useMemo(() => {
     const selected = selectHomeStates(states, widgets, areas, homeStatesRef.current);
     homeStatesRef.current = selected;
@@ -473,7 +473,7 @@ export function CompactHome(props: CompactHomeProps) {
 
   // The hero reads the weather, the sun and the weather's own sensors; it is
   // drawn again only when one of those changed.
-  const heroStatesRef = useRef<MockEntityStateMap | undefined>(undefined);
+  const heroStatesRef = useRef<HaEntityStateMap | undefined>(undefined);
   const heroStates = useMemo(() => {
     const selected = selectHeroStates(homeStates, view.weatherEntityId, heroStatesRef.current);
     heroStatesRef.current = selected;

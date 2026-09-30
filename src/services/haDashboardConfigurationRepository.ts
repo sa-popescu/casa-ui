@@ -33,6 +33,7 @@ import {
   type SharedDocumentFailure,
   type SharedDocumentId,
 } from './haSharedDocuments';
+import { isRecord } from '../utils/values';
 
 export type DashboardHaApiCaller = (
   message: Record<string, unknown>,
@@ -122,10 +123,6 @@ function logPersistence(
 ) {
   const logger = level === 'error' ? console.error : level === 'warn' ? console.warn : console.info;
   logger(`[DomusUI:persistence] ${event}`, details);
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function hasStoredValue(value: unknown): value is HaStoredValueResponse {

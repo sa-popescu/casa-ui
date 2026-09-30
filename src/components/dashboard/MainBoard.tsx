@@ -452,7 +452,8 @@ function MainBoardShell({
         widgets={layout.widgets}
         onOpenEntity={detail.openEntityDetail}
       />
-      <RadioMiniPlayer />
+      {/* The Radio page shows the same player at its top. */}
+      <RadioMiniPlayer hidden={navigation.isRadioView} />
 
       <WallTabletLayer
         settings={wallTablet}

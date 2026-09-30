@@ -4,7 +4,7 @@ import { DetailSheet } from '../../../components/compact';
 import type { HomeAttentionItem } from '../../../components/homeAttention/homeAttentionEngine';
 import type { HaArea } from '../../../hooks/useHaLiveConnection';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import type { HomeGroup, HomeView } from '../homeViewModel';
 import { isOutdoorArea } from '../outdoorArea';
 import { listPeople } from '../peopleModel';
@@ -123,7 +123,7 @@ export function HomeGlance({
   onOpenRoom,
 }: {
   view: Pick<HomeView, 'groups' | 'indoor' | 'people'>;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   areas: HaArea[];
   attentionItems: HomeAttentionItem[];
   power?: ReactNode;

@@ -22,7 +22,8 @@ import { buildMediaCardModel, MEDIA_FEATURE_GROUPING, type MediaCardCapabilities
 import type { AppLocale } from '../../i18n/I18nProvider';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
+import { toTrimmedString } from '../../utils/values';
 
 export const MEDIA_PLAYER_ENTITY_PREFIX = 'media_player.';
 
@@ -98,7 +99,7 @@ export type MediaSurfaceModel = {
 };
 
 export type MediaSurfaceInput = {
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry?: readonly HaEntityRegistryEntry[];
   deviceRegistry?: readonly HaDeviceRegistryEntry[];
   areas?: readonly HaArea[];
@@ -127,18 +128,12 @@ const ACTIVE_RANK_LIMIT = ACTIVITY_RANK_BY_STATE.paused;
 /** From this rank on a player does not answer: its state is unknown or unavailable. */
 const OFFLINE_RANK_FROM = ACTIVITY_RANK_BY_STATE.unknown;
 
-function toTrimmedString(value: unknown) {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
-}
-
 function resolveActivityRank(state: string) {
   const rank = ACTIVITY_RANK_BY_STATE[state];
   return rank === undefined ? ACTIVITY_RANK_BY_STATE.unknown : rank;
 }
 
-export function collectMediaPlayerEntityIds(states: MockEntityStateMap) {
+export function collectMediaPlayerEntityIds(states: HaEntityStateMap) {
   return Object.keys(states)
     .filter((entityId) => entityId.startsWith(MEDIA_PLAYER_ENTITY_PREFIX))
     .sort();
@@ -252,7 +247,7 @@ function resolveMergeEvidence(decisions: MediaDeduplicationDecision[]): MediaMer
   return deviceIds.size <= 1 ? 'device' : 'connection';
 }
 
-function readSupportedFeatures(entity: MockEntityState | undefined) {
+function readSupportedFeatures(entity: HaEntityState | undefined) {
   const raw = entity?.supportedFeatures ?? entity?.rawAttributes?.supported_features;
   if (typeof raw !== 'number' || !Number.isFinite(raw)) return undefined;
   return Math.max(0, Math.round(raw));
@@ -265,7 +260,7 @@ function readSupportedFeatures(entity: MockEntityState | undefined) {
  * simply fails, but "send this to the kitchen" must not be offered to a player
  * that never claimed it.
  */
-function declaresGrouping(entity: MockEntityState | undefined) {
+function declaresGrouping(entity: HaEntityState | undefined) {
   const features = readSupportedFeatures(entity);
   return features !== undefined && (features & MEDIA_FEATURE_GROUPING) !== 0;
 }
@@ -345,13 +340,13 @@ function pickTarget(
 
 function resolveCommandTargets(
   members: readonly MediaCardModel[],
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ): MediaCommandTargets {
   return {
     playback: pickTarget(members, (member) => member.capabilities.canTogglePlayback),
     previous: pickTarget(members, (member) => member.capabilities.canPreviousTrack),
     next: pickTarget(members, (member) => member.capabilities.canNextTrack),
-    seek: pickTarget(members, (member) => member.capabilities.canSeek && member.metadata.duration > 0),
+    seek: pickTarget(members, (member) => member.capabilities.canSeek && (member.metadata.duration ?? 0) > 0),
     volume: pickTarget(members, (member) => member.capabilities.canSetVolume),
     mute: pickTarget(members, (member) => member.capabilities.canMute),
     power: pickTarget(members, (member) => member.capabilities.canTurnOn || member.capabilities.canTurnOff),
@@ -387,7 +382,7 @@ function buildGroup({
 }: {
   key: string;
   decisions: MediaDeduplicationDecision[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistryById: Map<string, HaEntityRegistryEntry>;
   deviceRegistryById: Map<string, HaDeviceRegistryEntry>;
   areaNameById: Map<string, string>;

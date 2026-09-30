@@ -1,5 +1,5 @@
 import { findWeatherCompanions, type WeatherCompanionReading } from '../../../services/weatherEntityRanking';
-import type { MockEntityState, MockEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
 import {
   describeWeatherNow,
   sunTimes,
@@ -115,8 +115,8 @@ export function describeHeroWeather({
   unit,
   now = new Date(),
 }: {
-  entity: MockEntityState | undefined;
-  states: MockEntityStateMap;
+  entity: HaEntityState | undefined;
+  states: HaEntityStateMap;
   daily?: MockWeatherForecastEntry[] | null;
   hourly?: MockWeatherForecastEntry[] | null;
   unit?: TemperatureUnit;
@@ -186,9 +186,9 @@ export function hourlySlots({
   limit = HOURLY_SLOTS,
 }: {
   hourly: readonly MockWeatherForecastEntry[] | null | undefined;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   unit?: TemperatureUnit;
-  entity?: MockEntityState;
+  entity?: HaEntityState;
   now?: Date;
   limit?: number;
 }): HourlySlot[] {
@@ -227,7 +227,7 @@ export type WeatherHighlight = {
 
 const HIGHLIGHT_ORDER: WeatherHighlightKind[] = ['frost', 'alerts', 'riding', 'air', 'pollen', 'road'];
 
-function highlightKind(entityId: string, entity: MockEntityState | undefined): WeatherHighlightKind | null {
+function highlightKind(entityId: string, entity: HaEntityState | undefined): WeatherHighlightKind | null {
   const suffix = entityId.slice(entityId.indexOf('.') + 1);
   const deviceClass = entity?.rawAttributes?.device_class;
   if (entityId.startsWith('binary_sensor.')) {
@@ -250,13 +250,13 @@ function highlightKind(entityId: string, entity: MockEntityState | undefined): W
  */
 export function pickWeatherHighlights(
   weatherEntityId: string | null | undefined,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ): WeatherHighlight[] {
   const objectId = weatherEntityId?.startsWith('weather.') ? weatherEntityId.slice('weather.'.length) : '';
   if (!objectId || !weatherEntityId) return [];
   const prefixes = [`sensor.${objectId}_`, `binary_sensor.${objectId}_`];
   // Only the kinds shown here, so the companions' own cap never drops one.
-  const candidates: MockEntityStateMap = { [weatherEntityId]: states[weatherEntityId] };
+  const candidates: HaEntityStateMap = { [weatherEntityId]: states[weatherEntityId] };
   for (const [entityId, entity] of Object.entries(states)) {
     if (prefixes.some((prefix) => entityId.startsWith(prefix)) && highlightKind(entityId, entity)) candidates[entityId] = entity;
   }
@@ -291,11 +291,11 @@ export function pickWeatherHighlights(
  * of them changed, so a lamp switching does not redraw the hero.
  */
 export function selectHeroStates(
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   weatherEntityId: string | null | undefined,
-  previous?: MockEntityStateMap,
-): MockEntityStateMap {
-  const selected: MockEntityStateMap = {};
+  previous?: HaEntityStateMap,
+): HaEntityStateMap {
+  const selected: HaEntityStateMap = {};
   if (states['sun.sun']) selected['sun.sun'] = states['sun.sun'];
   const objectId = weatherEntityId?.startsWith('weather.') ? weatherEntityId.slice('weather.'.length) : '';
   if (weatherEntityId && objectId) {

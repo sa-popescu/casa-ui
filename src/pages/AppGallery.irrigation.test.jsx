@@ -74,7 +74,7 @@ describe('Irrigation App Library configuration', () => {
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Save zones' })[0]);
     await waitFor(() => expect(onNotify).toHaveBeenCalledWith(
-      'success',
+      'info',
       'Irrigation configuration saved for the whole home.',
     ));
     expect(stored).toMatchObject({

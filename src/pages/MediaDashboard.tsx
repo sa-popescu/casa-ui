@@ -35,25 +35,26 @@ import {
   VolumeX,
   type LucideIcon,
 } from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { SectionHeader } from '../components/compact';
 import GlassDropdown, { type GlassDropdownOption } from '../components/ui/GlassDropdown';
 import { useMediaEntityCommands } from '../components/dashboard/mainboard/useMediaCommands';
 import { RangeField } from '../compact/detail/DetailParts';
-import { RadioSection } from '../compact/radio/RadioSection';
+import { MediaTabs } from '../compact/media/MediaTabs';
+import { RADIO_ROUTE } from '../compact/media/mediaTabRoute';
+import { RadioShelf } from '../compact/radio/RadioShelf';
 import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { HaCoordinatedCommandArgs } from '../components/dashboard/mainboard/useMediaCommands';
 import { useI18n } from '../i18n/I18nProvider';
 import type { HaArea } from '../hooks/useHaLiveConnection';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
 import { buildMediaSurfaceModel, type MediaSurfaceGroup } from './media/mediaSurfaceModel';
+import { cn } from '../utils/cn';
 
 type MediaDashboardProps = {
   haConnected: boolean;
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   haAreas?: HaArea[];
   haEntityRegistry?: HaEntityRegistryEntry[];
   haDeviceRegistry?: HaDeviceRegistryEntry[];
@@ -61,6 +62,8 @@ type MediaDashboardProps = {
   runHaCoordinatedCommand?: (args: HaCoordinatedCommandArgs) => Promise<boolean>;
   /** Opens a player's detail sheet: its room and speaker groups are changed there. */
   onOpenPlayer?: (entityId: string) => void;
+  /** Goes to another page of the dashboard: the library tab, the Radio page. */
+  onNavigate?: (route: string) => void;
 };
 
 type MediaCommands = ReturnType<typeof useMediaEntityCommands>;
@@ -68,10 +71,6 @@ type MediaCommands = ReturnType<typeof useMediaEntityCommands>;
 const CARD_CLASS = 'media-surface flex min-w-0 flex-col gap-4 p-4';
 const CONTROL_BUTTON_CLASS =
   'ui-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-35';
-
-function cn(...values: Array<string | false | null | undefined>) {
-  return twMerge(clsx(values));
-}
 
 /** `1:04`, or `1:02:03` once an hour is on the clock. */
 function formatClock(totalSeconds: number) {
@@ -347,14 +346,14 @@ function ProgressRow({
 }) {
   const { t } = useI18n();
   const { metadata } = group.primary;
+  const duration = metadata.duration;
 
   // No duration means no honest progress. Home Assistant reports neither for
   // a live channel or a radio stream, and a bar drawn anyway would be fiction.
-  if (!(metadata.duration > 0)) {
+  if (duration === undefined || !(duration > 0)) {
     return <MissingValue label={t('media.card.positionMissing')} />;
   }
 
-  const duration = metadata.duration;
   const position = Math.min(metadata.position ?? 0, duration);
   const seekTarget = group.targets.seek;
   const formatElapsed = (value: number) =>
@@ -606,6 +605,7 @@ export function MediaDashboard({
   haDeviceRegistry = [],
   runHaCoordinatedCommand,
   onOpenPlayer,
+  onNavigate,
 }: MediaDashboardProps) {
   const { t, locale } = useI18n();
   // The header scrolls away with the page instead of pinning and shrinking.
@@ -655,7 +655,9 @@ export function MediaDashboard({
   if (!model.hasAnyPlayer) {
     return (
       <div className="media-dashboard dashboard-page-scroll">
-        <div className="dashboard-page-content dashboard-page-content-wide flex min-h-[calc(100dvh-5rem)] items-center justify-center px-4">
+        <div className="dashboard-page-content dashboard-page-content-wide flex min-h-[calc(100dvh-5rem)] flex-col items-center justify-center gap-4 px-4">
+          {/* The library stays one tap away with no player in sight. */}
+          <MediaTabs current="now" onNavigate={onNavigate} />
           <section className="media-surface flex w-full max-w-xl flex-col items-center px-6 py-10 text-center sm:px-10 sm:py-12">
             <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
               <Music2 size={24} />
@@ -709,6 +711,10 @@ export function MediaDashboard({
           </div>
         </header>
 
+        <div className="mt-4">
+          <MediaTabs current="now" onNavigate={onNavigate} />
+        </div>
+
         {!haConnected ? (
           <section className="media-surface mt-4 flex flex-col gap-1 p-4">
             <h2 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
@@ -760,8 +766,9 @@ export function MediaDashboard({
           )}
         </section>
 
-        {/* The radio comes after what already plays, never above it. */}
-        <RadioSection />
+        {/* The radio comes after what already plays, never above it; every
+            station, the player choice and the sleep timer are on the Radio page. */}
+        <RadioShelf onOpenPage={() => onNavigate?.(RADIO_ROUTE)} />
 
         {model.areaSections.length > 0 ? (
           <section className="mt-8 flex flex-col gap-4 pb-6" aria-labelledby="media-rooms-title">

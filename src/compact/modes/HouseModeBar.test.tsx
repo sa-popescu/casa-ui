@@ -8,7 +8,7 @@ import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { createHaEntityStore } from '../../services/haEntityStore';
 import { createHaRegistryService } from '../../services/haRegistryService';
 import { sampleHouseModesAnswer } from '../../services/houseModes.fixture';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { subscribeToasts } from '../shell/toastBus';
 import type { ToastDraft } from '../shell/toastQueue';
 import { HouseModeBar } from './HouseModeBar';
@@ -41,7 +41,7 @@ function activation(modeId: string, overrides: Record<string, unknown> = {}) {
   };
 }
 
-function setup(states: MockEntityStateMap = {}, respond?: (message: Record<string, unknown>) => unknown) {
+function setup(states: HaEntityStateMap = {}, respond?: (message: Record<string, unknown>) => unknown) {
   const callApi = vi.fn(async (message: Record<string, unknown>) => {
     if (respond) return respond(message);
     if (message.type === 'casaui/modes/get') return sampleHouseModesAnswer();

@@ -1,5 +1,5 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 
 // A station of the owner's Music Assistant radio library, as the Casa UI
 // integration lists it (casaui/radio/stations).
@@ -86,6 +86,55 @@ export function groupRadioStations(stations: RadioStation[], locale: string): Ra
   ];
 }
 
+export type RadioArrangement = { favorites: RadioStation[]; local: RadioStation[]; somafm: RadioStation[] };
+
+// The Radio page: favourites first, then the owner's other stations, then
+// SomaFM's long list; each station in one place only.
+export function arrangeRadioStations(stations: RadioStation[], locale: string): RadioArrangement {
+  const byName = (first: RadioStation, second: RadioStation) => stationLabel(first).localeCompare(stationLabel(second), locale);
+  const favorites = stations.filter((station) => station.favorite).sort(byName);
+  const others = stations.filter((station) => !station.favorite);
+  return {
+    favorites,
+    local: others.filter((station) => !SOMAFM_PREFIX.test(station.name)).sort(byName),
+    somafm: others.filter((station) => SOMAFM_PREFIX.test(station.name)).sort(byName),
+  };
+}
+
+// Letters only, without accents or case: "romania" finds "România".
+function searchable(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase();
+}
+
+// The stations whose name holds every word of the query, in name order.
+export function filterRadioStations(stations: RadioStation[], query: string, locale: string): RadioStation[] {
+  const words = searchable(query).split(/\s+/).filter(Boolean);
+  if (words.length === 0) return [];
+  return stations
+    .filter((station) => {
+      const name = searchable(station.name);
+      return words.every((word) => name.includes(word));
+    })
+    .sort((first, second) => stationLabel(first).localeCompare(stationLabel(second), locale));
+}
+
+// The Media page's short shelf: the stations played last, then favourites,
+// then the owner's own stations, at most `limit`.
+export function radioShelfStations(
+  stations: RadioStation[],
+  recent: RadioStation[],
+  locale: string,
+  limit = 6,
+): RadioStation[] {
+  const { favorites, local } = arrangeRadioStations(stations, locale);
+  const picked: RadioStation[] = [];
+  for (const station of [...recent, ...favorites, ...local]) {
+    if (!picked.some((entry) => entry.uri === station.uri)) picked.push(station);
+    if (picked.length >= limit) break;
+  }
+  return picked;
+}
+
 // The path the browser plays through the Casa UI relay; it is signed before use.
 export function radioStreamPath(uri: string) {
   return `/api/casaui/radio/stream?uri=${encodeURIComponent(uri)}`;
@@ -95,7 +144,7 @@ export function radioStreamPath(uri: string) {
 // room TV's Music Assistant player is hidden behind the single TV entity, and
 // it is still the one that can play radio.
 export function listRadioPlayers(
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   entityRegistry: HaEntityRegistryEntry[],
   deviceRegistry: HaDeviceRegistryEntry[],
   areaNames: Map<string, string>,

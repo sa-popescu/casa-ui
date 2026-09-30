@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HaEntityStore } from '../services/haEntityStore';
 import { noteClientLogCommandFailure } from '../services/clientLog';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 
 export type DeviceCommandPhase =
   | 'idle'
@@ -51,11 +51,11 @@ export type DeviceCommandRequest = {
   timeoutMs?: number;
   confirmation?: 'entity_state' | 'service_response';
   send: () => Promise<boolean>;
-  confirm?: (entity: MockEntityState | undefined) => boolean;
+  confirm?: (entity: HaEntityState | undefined) => boolean;
   onOptimistic?: () => void;
   onAwaitingConfirmation?: () => void;
-  onConfirmed?: (entity: MockEntityState | undefined) => void;
-  onRollback?: (reason: DeviceCommandRollbackReason, entity: MockEntityState | undefined) => void;
+  onConfirmed?: (entity: HaEntityState | undefined) => void;
+  onRollback?: (reason: DeviceCommandRollbackReason, entity: HaEntityState | undefined) => void;
 };
 
 type RuntimeCommand = {
@@ -102,7 +102,7 @@ export function useDeviceCommandCoordinator({
 }: {
   // The states commands confirm against: a map, or the store's raw layer,
   // which is watched without rendering the caller on every change.
-  entities?: MockEntityStateMap;
+  entities?: HaEntityStateMap;
   store?: Pick<HaEntityStore, 'getRawSnapshot' | 'subscribeRaw'>;
   isReliable: boolean;
   defaultTimeoutMs?: number;
@@ -116,7 +116,7 @@ export function useDeviceCommandCoordinator({
   const [statuses, setStatuses] = useState<Record<string, DeviceCommandStatus>>({});
   const runtimeRef = useRef<Map<string, RuntimeCommand>>(new Map());
   const lateWatchRef = useRef<Map<string, LateWatch>>(new Map());
-  const entitiesRef = useRef<MockEntityStateMap>(entities ?? {});
+  const entitiesRef = useRef<HaEntityStateMap>(entities ?? {});
   const storeRef = useRef(store);
   const reliableRef = useRef(isReliable);
   const sequenceRef = useRef(0);
@@ -125,7 +125,7 @@ export function useDeviceCommandCoordinator({
   storeRef.current = store;
   reliableRef.current = isReliable;
   const readEntities = useCallback(
-    (): MockEntityStateMap => storeRef.current?.getRawSnapshot() ?? entitiesRef.current,
+    (): HaEntityStateMap => storeRef.current?.getRawSnapshot() ?? entitiesRef.current,
     [],
   );
 
@@ -203,7 +203,7 @@ export function useDeviceCommandCoordinator({
 
   // Only the status changes: the command's own callbacks already ran their
   // rollback, and replaying onConfirmed this late could undo newer work.
-  const settleLateConfirmations = useCallback((currentEntities: MockEntityStateMap) => {
+  const settleLateConfirmations = useCallback((currentEntities: HaEntityStateMap) => {
     const now = Date.now();
     lateWatchRef.current.forEach((watch, key) => {
       if (now > watch.until) {
@@ -353,7 +353,7 @@ export function useDeviceCommandCoordinator({
   }, []);
 
   // Every command waiting for a state is checked against the new states.
-  const reconcile = useCallback((currentEntities: MockEntityStateMap) => {
+  const reconcile = useCallback((currentEntities: HaEntityStateMap) => {
     runtimeRef.current.forEach((runtime, key) => {
       if (runtime.status.phase !== 'awaiting_confirmation') return;
       const entity = currentEntities[runtime.status.entityId];

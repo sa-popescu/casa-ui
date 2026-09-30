@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef } from 'react';
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
+import type { HaServiceCaller } from './useAdminGuards';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import {
@@ -17,12 +18,6 @@ type CommandCoordinator = Pick<
   ReturnType<typeof useDeviceCommandCoordinator>,
   'run' | 'cancel'
 >;
-
-type CallHaService = (
-  domain: string,
-  service: string,
-  serviceData?: Record<string, unknown>,
-) => Promise<boolean>;
 
 type ClimatePendingController = {
   clearClimatePendingFields: (
@@ -49,7 +44,7 @@ export type CoverCommandRequest = {
   payload?: Record<string, unknown>;
   pending: Partial<Omit<CoverPendingState, 'expiresAt'>>;
   fields: Array<'state' | 'position' | 'tiltPosition'>;
-  confirm: (entity: MockEntityState | undefined) => boolean;
+  confirm: (entity: HaEntityState | undefined) => boolean;
 };
 
 function almostEqual(value: number | undefined, expected: number | undefined, tolerance = 0.15) {
@@ -87,7 +82,7 @@ export function useClimateCoverCommandTransport({
 }: {
   isHaConnected: boolean;
   commandCoordinator: CommandCoordinator;
-  callHaService: CallHaService;
+  callHaService: HaServiceCaller;
   pending: ClimatePendingController & CoverPendingController;
   addNotification: (type: 'alert', message: string) => unknown;
 }) {
@@ -122,7 +117,7 @@ export function useClimateCoverCommandTransport({
       service: string,
       payload: Record<string, unknown>,
       fields: Array<keyof ClimateQueuedCommand>,
-      confirm: (entity: MockEntityState | undefined) => boolean,
+      confirm: (entity: HaEntityState | undefined) => boolean,
     ) => {
       void commandCoordinator.run({
         key: `${key}:${entityId}`,

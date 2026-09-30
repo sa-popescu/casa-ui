@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { MousePointerClick, ScrollText, Siren, Sparkles } from 'lucide-react';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { describeTile } from './tileModel';
 
 const t = (key: string, params?: Record<string, string | number>) =>
@@ -12,7 +12,7 @@ function widget(kind: Widget['kind'], entityId: string): Widget {
   return { id: entityId, kind, title: entityId, entityId, status: '', isOn: false, layout: { i: entityId, x: 0, y: 0, w: 1, h: 1 } };
 }
 
-const describe_ = (kind: Widget['kind'], entityId: string, entity: MockEntityState) => describeTile(widget(kind, entityId), entity, t, format);
+const describe_ = (kind: Widget['kind'], entityId: string, entity: HaEntityState) => describeTile(widget(kind, entityId), entity, t, format);
 
 describe('describeTile for the kinds added with the compact details', () => {
   it('runs scenes, scripts and buttons from the icon, as an action rather than a state', () => {

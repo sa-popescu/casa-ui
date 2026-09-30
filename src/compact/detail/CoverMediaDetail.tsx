@@ -1,7 +1,7 @@
 import { ArrowDown, ArrowUp, Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { MediaGroupAction, MediaGroupingOptions } from '../../pages/media/mediaSurfaceModel';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { ChoiceRow, DetailSection, PowerButton, RangeField, numberAttribute, stringAttribute, stringList } from './DetailParts';
 import { MediaGroupSection } from './MediaGroupSection';
 import { MediaExtras, type MediaExtraCommands } from './MediaExtras';
@@ -25,7 +25,7 @@ const COVER_CLOSE_TILT = 32;
 const COVER_STOP_TILT = 64;
 const COVER_SET_TILT_POSITION = 128;
 
-export function CoverDetail({ entity, commands }: { entity: MockEntityState; commands: CoverCommands }) {
+export function CoverDetail({ entity, commands }: { entity: HaEntityState; commands: CoverCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const position = numberAttribute(attributes, 'current_position');
@@ -112,7 +112,7 @@ export function MediaDetail({
   commands,
   grouping,
 }: {
-  entity: MockEntityState;
+  entity: HaEntityState;
   commands: MediaCommands;
   grouping?: MediaGroupingOptions | null;
 }) {

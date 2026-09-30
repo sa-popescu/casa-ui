@@ -1,3 +1,4 @@
+import { isRecord } from '../utils/values';
 /**
  * The read-only Home Assistant commands the energy insights use, their exact
  * shapes, and parsers for what Home Assistant answers.
@@ -41,10 +42,6 @@ export const STATISTIC_ID_PATTERN = /^[a-z0-9_]{1,64}[.:][a-z0-9_]{1,191}$/;
 // An ISO 8601 moment, as Date.prototype.toISOString writes it (or with an offset).
 export const STATISTICS_TIMESTAMP_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function hasOnlyKeys(message: Record<string, unknown>, keys: readonly string[]) {
   return Object.keys(message).every((key) => keys.includes(key));

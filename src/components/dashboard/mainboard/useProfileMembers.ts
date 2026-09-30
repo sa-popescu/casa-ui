@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import { parseHaAuthUsers, type HaAuthUser } from '../../../services/haIdentityPresentation';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { buildHouseMembers, sameHouseMembers, selectCurrentUserAvatarUrl } from './profileMembersModel';
 import type { HaApiCaller } from './useAdminGuards';
 
@@ -108,13 +108,13 @@ export function useProfileMembers({
 
   const currentUserId = isHaConnected ? haCurrentUser?.id : undefined;
   const avatarSelector = useCallback(
-    (states: MockEntityStateMap) => selectCurrentUserAvatarUrl(states, currentUserId, haUrl),
+    (states: HaEntityStateMap) => selectCurrentUserAvatarUrl(states, currentUserId, haUrl),
     [currentUserId, haUrl],
   );
   const currentUserAvatarUrl = useEntityStates(avatarSelector, Object.is, { raw: true });
 
   const membersSelector = useCallback(
-    (states: MockEntityStateMap) =>
+    (states: HaEntityStateMap) =>
       buildHouseMembers({
         states,
         isHaConnected,

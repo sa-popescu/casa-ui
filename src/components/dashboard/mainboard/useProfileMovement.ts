@@ -3,7 +3,7 @@ import { useI18n } from '../../../i18n/I18nProvider';
 import { entityMapEquality, useEntityStates } from '../../../hooks/useHaEntities';
 import type { HaAuthUser } from '../../../services/haIdentityPresentation';
 import { parseHaLogbookEvents } from '../../../services/haIdentityPresentation';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import type { ProfileMovementMapPoint, ProfileMovementTimelineEntry } from '../../settings/profileModels';
 import { HA_ACTIVITY_REFRESH_MS } from './activityTimelineModel';
 import { toTimestampMs, toTrimmedString } from './mainBoardValueUtils';
@@ -17,8 +17,8 @@ import {
 import type { HaApiCaller } from './useAdminGuards';
 
 // The people, their trackers and the zones: all the profile's map reads.
-function selectMovementEntities(states: MockEntityStateMap) {
-  const selected: MockEntityStateMap = {};
+function selectMovementEntities(states: HaEntityStateMap) {
+  const selected: HaEntityStateMap = {};
   for (const [entityId, entity] of Object.entries(states)) {
     if (entityId.startsWith('person.') || entityId.startsWith('device_tracker.') || entityId.startsWith('zone.')) {
       selected[entityId] = entity;

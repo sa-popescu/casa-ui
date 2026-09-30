@@ -1,3 +1,4 @@
+import { isRecord } from '../utils/values';
 /**
  * Casa UI's actionable notifications, as the integration takes them
  * (custom_components/casaui/notification_rules.py and notifications.py).
@@ -11,9 +12,11 @@
  * - `casaui/notifications/set` `{ value, expected_fingerprint }` stores the
  *   rules if nobody changed them meanwhile, or answers `conflict`;
  * - `casaui/notifications/test` `{ recipient }` sends one test notification;
- * - `casaui/notifications/history` `{}` answers the last 100 sends and presses.
+ * - `casaui/notifications/history` `{}` answers the last 100 sends and presses;
+ * - `casaui/notifications/summary` `{}` answers the rules as any member may
+ *   read them: what each watches, on or off, who receives it by name.
  *
- * All four are for administrators. The panel bridge passes them only in
+ * The summary is for every signed-in user, the other four for administrators. The panel bridge passes them only in
  * exactly these shapes (useHaPanelBridgeConnection.ts and the parent in
  * docs/home-assistant-panel-bridge.md), and the integration checks again.
  */
@@ -22,6 +25,7 @@ export const NOTIFICATIONS_GET_TYPE = 'casaui/notifications/get';
 export const NOTIFICATIONS_SET_TYPE = 'casaui/notifications/set';
 export const NOTIFICATIONS_TEST_TYPE = 'casaui/notifications/test';
 export const NOTIFICATIONS_HISTORY_TYPE = 'casaui/notifications/history';
+export const NOTIFICATIONS_SUMMARY_TYPE = 'casaui/notifications/summary';
 
 export const NOTIFICATIONS_SCHEMA = 'casaui-notifications';
 export const NOTIFICATIONS_VERSION = 1;
@@ -157,10 +161,6 @@ const KIND_FIELDS: Record<NotificationRuleKind, readonly string[]> = {
   custom: ['state', 'action', 'message'],
 };
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
-
 function hasExactlyKeys(value: Record<string, unknown>, keys: readonly string[]) {
   const own = Object.keys(value);
   return own.length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
@@ -294,10 +294,12 @@ export function emptyNotificationsDocument(): NotificationsDocument {
 
 // ── The bridge's exact shapes ────────────────────────────────────────────────
 
-/** Exactly `{ type }` (get and history). */
+/** Exactly `{ type }` (get, history and the members' summary). */
 export function isValidNotificationsReadMessage(message: Record<string, unknown>): boolean {
   return (
-    (message.type === NOTIFICATIONS_GET_TYPE || message.type === NOTIFICATIONS_HISTORY_TYPE) &&
+    (message.type === NOTIFICATIONS_GET_TYPE ||
+      message.type === NOTIFICATIONS_HISTORY_TYPE ||
+      message.type === NOTIFICATIONS_SUMMARY_TYPE) &&
     hasOnlyKeys(message, ['type'])
   );
 }
@@ -515,4 +517,69 @@ export function parseNotificationsHistory(value: unknown): NotificationHistoryEn
     .slice(0, 200)
     .map(parseHistoryEntry)
     .filter((entry): entry is NotificationHistoryEntry => entry !== null);
+}
+
+/** A rule as every signed-in user may read it (casaui/notifications/summary). */
+export type NotificationRuleOverview = {
+  id: string;
+  kind: NotificationRuleKind;
+  name: string;
+  enabled: boolean;
+  entities: string[];
+  minutes: number;
+  mode: LeftOnMode | null;
+  threshold: number | null;
+  state: string | null;
+  /** The custom button's verb, if the rule has one. */
+  action: CustomActionVerb | null;
+  quietHours: QuietHours | null;
+  repeatMinutes: number | null;
+  /** Who receives it, by name. */
+  recipients: string[];
+};
+
+function wholeOrNull(value: unknown) {
+  return typeof value === 'number' && Number.isInteger(value) && value >= 0 ? value : null;
+}
+
+function parseOverview(value: unknown): NotificationRuleOverview | null {
+  if (!isRecord(value) || !isNotificationRuleKind(value.kind)) return null;
+  if (typeof value.id !== 'string' || !RULE_ID_PATTERN.test(value.id) || typeof value.enabled !== 'boolean') return null;
+  const minutes = wholeOrNull(value.minutes);
+  if (minutes === null || !Array.isArray(value.entities) || !Array.isArray(value.recipients)) return null;
+  const quiet = value.quiet_hours;
+  const quietHours =
+    isRecord(quiet) && typeof quiet.start === 'string' && CLOCK_TIME_PATTERN.test(quiet.start) &&
+    typeof quiet.end === 'string' && CLOCK_TIME_PATTERN.test(quiet.end)
+      ? { start: quiet.start, end: quiet.end }
+      : null;
+  return {
+    id: value.id,
+    kind: value.kind,
+    name: text(value.name, NOTIFICATION_LIMITS.name) ?? '',
+    enabled: value.enabled,
+    entities: value.entities
+      .filter((entry): entry is string => typeof entry === 'string' && ENTITY_ID_PATTERN.test(entry))
+      .slice(0, NOTIFICATION_LIMITS.entities),
+    minutes,
+    mode: value.mode === 'away' || value.mode === 'duration' ? value.mode : null,
+    threshold: wholeOrNull(value.threshold),
+    state: text(value.state, NOTIFICATION_LIMITS.state),
+    action: (CUSTOM_ACTION_VERBS as readonly unknown[]).includes(value.action) ? (value.action as CustomActionVerb) : null,
+    quietHours,
+    repeatMinutes: wholeOrNull(value.repeat_minutes),
+    recipients: value.recipients
+      .filter((entry): entry is string => typeof entry === 'string')
+      .map((entry) => entry.slice(0, 200))
+      .slice(0, NOTIFICATION_LIMITS.recipients),
+  };
+}
+
+/** The answer of casaui/notifications/summary. */
+export function parseNotificationsSummary(value: unknown): NotificationRuleOverview[] | null {
+  if (!isRecord(value) || !Array.isArray(value.rules)) return null;
+  return value.rules
+    .slice(0, NOTIFICATION_LIMITS.rules)
+    .map(parseOverview)
+    .filter((rule): rule is NotificationRuleOverview => rule !== null);
 }

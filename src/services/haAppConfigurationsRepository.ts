@@ -1,5 +1,6 @@
 import type { DashboardHaApiCaller } from './haDashboardConfigurationRepository';
 import { HaSharedDocumentsClient } from './haSharedDocuments';
+import { isRecord } from '../utils/values';
 
 export const HA_APP_CONFIGURATIONS_KEY = 'casaui.app-configurations.v1';
 export const IRRIGATION_CONFIGURATION_CACHE_KEY = 'ha.dashboard.appgallery.irrigation.config.v1';
@@ -32,10 +33,6 @@ type RepositoryOptions = {
   isConnected: () => boolean;
   canManage: () => boolean;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function failureMessage(error: unknown) {
   if (error instanceof Error) return error.message;

@@ -8,7 +8,7 @@ import {
   MEDIA_FEATURE_VOLUME_SET,
 } from '../../components/widgets/mediaCardModel';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import {
   buildMediaSurfaceModel,
   resolveMediaDeduplicationKeys,
@@ -128,7 +128,7 @@ describe('media deduplication', () => {
 });
 
 describe('media surface model', () => {
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'media_player.bravia': {
       state: 'playing',
       supportedFeatures: MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE | MEDIA_FEATURE_SELECT_SOURCE,
@@ -253,7 +253,7 @@ describe('media surface model', () => {
 
 describe('speaker groups', () => {
   const grouping = MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE | MEDIA_FEATURE_GROUPING;
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'media_player.living': {
       state: 'playing',
       supportedFeatures: grouping,
@@ -287,7 +287,7 @@ describe('speaker groups', () => {
     { area_id: 'kitchen', name: 'Bucătărie' },
   ];
 
-  const build = (overrides: MockEntityStateMap = {}) =>
+  const build = (overrides: HaEntityStateMap = {}) =>
     buildMediaSurfaceModel({ states: { ...states, ...overrides }, entityRegistry, deviceRegistry, areas });
 
   it('lets a playing player move or add its music to the rooms that can take it', () => {

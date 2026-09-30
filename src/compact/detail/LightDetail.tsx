@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { DetailSection, PowerButton, RangeField, numberAttribute, stringAttribute, stringList } from './DetailParts';
 import { SelectField } from './DeviceParts';
 import './detailExtras.css';
@@ -94,7 +94,7 @@ function readHs(value: unknown): [number, number] | undefined {
   return typeof hue === 'number' && typeof saturation === 'number' ? [hue, saturation] : undefined;
 }
 
-export function LightDetail({ entity, commands }: { entity: MockEntityState; commands: LightCommands }) {
+export function LightDetail({ entity, commands }: { entity: HaEntityState; commands: LightCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const isOn = entity.state === 'on' || entity.toggleOn === true;

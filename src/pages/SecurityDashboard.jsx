@@ -31,8 +31,6 @@ import {
   WifiOff,
   Wind,
 } from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import GlassDropdown from '../components/ui/GlassDropdown';
 import GlassModal from '../components/ui/GlassModal';
 import GlassSegmentSelect from '../components/ui/GlassSegmentSelect';
@@ -87,6 +85,7 @@ import {
   resolveAlarmManualCodeSubmission,
   resolveAlarmSecurityRequirement,
 } from '../utils/alarmSecurityPolicy';
+import { cn } from '../utils/cn';
 
 const LEGACY_SECURITY_ALARM_PIN_STORAGE_KEY = 'ha.dashboard.security.alarmPin';
 
@@ -301,10 +300,6 @@ const ALARM_VISUALS = {
     ringColor: 'rgba(174,174,178,0.7)',
   },
 };
-
-function cn(...inputs) {
-  return twMerge(clsx(inputs));
-}
 
 // Today's events show the time; yesterday's (the window is a day) the weekday too.
 function formatEventTime(timestampMs, locale, nowMs = Date.now()) {
@@ -1108,6 +1103,46 @@ function SecurityEventsSection({ status, rows, haConnected, canLoad, headerActio
   );
 }
 
+/**
+ * An alarm widget with the codes stored on this device.
+ * @typedef {Object} SecurityAlarmProfile
+ * @property {string} widgetId
+ * @property {string} entityId
+ * @property {string} unlockCode
+ * @property {string} localExtraCode
+ * @property {boolean} requireDeviceConfirmation
+ */
+
+/**
+ * @typedef {import('../services/dashboardConfigurationRepository').SecurityPresentationConfiguration} SecurityPresentationConfiguration
+ */
+
+/**
+ * @typedef {Object} SecurityDashboardProps
+ * @property {boolean=} isEditMode
+ * @property {boolean=} canManageSecurity
+ * @property {boolean=} suppressBrowserNavigation
+ * @property {string=} navigationRoute
+ * @property {boolean=} haConnected
+ * @property {import('../types/ha').HaEntityStateMap=} haStates
+ * @property {string[]=} alarmEntityOptions
+ * @property {SecurityAlarmProfile[]=} alarmSecurityProfiles
+ * @property {string[]=} sensorEntityOptions
+ * @property {string[]=} cameraEntityOptions
+ * @property {string[]=} cameraPtzEntityIds
+ * @property {import('../services/haRegistryPresentation').HaEntityRegistryEntry[]=} haEntityRegistry
+ * @property {import('../hooks/useDeviceAuth').AuthUserContext | null=} deviceAuthUser
+ * @property {import('../components/dashboard/mainboard/useAdminGuards').HaApiCaller=} onCallApi
+ * @property {SecurityPresentationConfiguration | null=} sharedSecurityConfiguration
+ * @property {((update: (current: SecurityPresentationConfiguration) => SecurityPresentationConfiguration) => Promise<import('../services/dashboardStorage').DashboardLayoutSaveResult>)=} onPublishSecurityConfiguration
+ * @property {import('../components/dashboard/mainboard/useAdminGuards').HaServiceCaller=} onCallService
+ * @property {((entityId: string, direction: import('../components/camera/CameraPtzJoystick').CameraPtzDirection) => void)=} onCameraPtzMove
+ * @property {((entityId: string) => void)=} onCameraPtzStop
+ */
+
+/**
+ * @param {SecurityDashboardProps} props
+ */
 export function SecurityDashboard({
   isEditMode = false,
   canManageSecurity = false,

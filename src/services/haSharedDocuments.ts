@@ -1,3 +1,4 @@
+import { isRecord } from '../utils/values';
 /**
  * Casa UI's shared documents through the Casa UI integration, written with
  * compare-and-set (custom_components/casaui/shared_config.py).
@@ -57,10 +58,6 @@ export type SharedDocumentClearResult =
   | { status: 'cleared' }
   | { status: 'fallback' }
   | SharedDocumentFailure;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 export function isSharedDocumentId(value: unknown): value is SharedDocumentId {
   return typeof value === 'string' && (SHARED_DOCUMENT_IDS as readonly string[]).includes(value);

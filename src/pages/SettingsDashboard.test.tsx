@@ -147,7 +147,7 @@ describe('SettingsDashboard hub', () => {
     );
 
     expect(hubGroups()).toEqual([
-      { title: 'La mia casa', rows: ['Salute della casa', 'Avvisi e attenzione'] },
+      { title: 'La mia casa', rows: ['Salute della casa', 'Avvisi e attenzione', 'Notifiche'] },
       { title: 'Per me', rows: ['Mattia', 'Lingua', 'Modalità tablet a parete'] },
       { title: 'Home Assistant', rows: ['Connessione', 'Sistema'] },
     ]);

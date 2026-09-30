@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { CompactDeviceSheet, type CompactDeviceCommands } from './CompactDeviceSheet';
 import { RANGE_KEYBOARD_COMMIT_MS, RangeField } from './DetailParts';
 
@@ -56,7 +56,7 @@ function commands(): CompactDeviceCommands {
 
 function renderSheet(
   widget: Widget,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   options: { handlers?: CompactDeviceCommands; history?: number[]; entityRegistry?: HaEntityRegistryEntry[] } = {},
 ) {
   const handlers = options.handlers ?? commands();

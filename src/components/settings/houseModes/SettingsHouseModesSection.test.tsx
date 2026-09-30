@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../../i18n/I18nProvider';
 import { SAMPLE_HOUSE_MODES_FINGERPRINT, sampleHouseModesAnswer } from '../../../services/houseModes.fixture';
 import type { HouseMode } from '../../../services/houseModes';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { SettingsHouseModesSection } from './SettingsHouseModesSection';
 
 beforeEach(() => window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en'));
@@ -18,7 +18,7 @@ const areas = [
   { area_id: 'hol_intrare', name: 'Hall' },
   { area_id: 'dormitor', name: 'Bedroom' },
 ];
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'climate.acgree': { state: 'off', rawAttributes: { friendly_name: 'AC Gree' } },
   'script.plecare': { state: 'off', rawAttributes: { friendly_name: 'Leaving' } },
   'lock.usa': { state: 'locked', rawAttributes: { friendly_name: 'Front door' } },

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { findRelatedEntities, indexEntityRegistry } from './relatedEntities';
 
 const registry = [
@@ -11,7 +11,7 @@ const registry = [
   { entityId: 'sensor.loose' },
 ] as HaEntityRegistryEntry[];
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'climate.ac': { state: 'cool' },
   'switch.ac_panel_light': { state: 'on' },
   'sensor.ac_power': { state: '310', numericValue: 310, rawAttributes: { unit_of_measurement: 'W' } },

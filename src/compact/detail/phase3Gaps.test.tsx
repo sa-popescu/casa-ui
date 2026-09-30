@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { describeAlarm } from './alarmModel';
 import {
   buildCameraEventsRequest,
@@ -60,7 +60,7 @@ type SheetOptions = {
   callApi?: (message: Record<string, unknown>) => Promise<unknown>;
 };
 
-function openSheet(target: Widget, states: MockEntityStateMap, options: SheetOptions = {}) {
+function openSheet(target: Widget, states: HaEntityStateMap, options: SheetOptions = {}) {
   const handlers = options.handlers ?? commands();
   renderLocalized(
     <CompactDeviceSheet
@@ -103,7 +103,7 @@ describe('camera settings', () => {
   it('picks the camera settings before cutting the list, so motion detection is never cut', () => {
     // A Tapo camera: six configuration numbers come before its selects.
     const numbers = ['microphone_volume', 'speaker_volume', 'siren_volume', 'siren_duration', 'spotlight_intensity', 'movement_angle', 'digital_zoom', 'tilt_speed'];
-    const states: MockEntityStateMap = { 'camera.tapo': { state: 'idle' } };
+    const states: HaEntityStateMap = { 'camera.tapo': { state: 'idle' } };
     const registry: HaEntityRegistryEntry[] = [{ entityId: 'camera.tapo', deviceId: 'device-1' }];
     for (const name of numbers) {
       states[`number.tapo_${name}`] = { state: '5', rawAttributes: { min: 0, max: 10, step: 1 } };
@@ -120,7 +120,7 @@ describe('camera settings', () => {
 });
 
 describe('camera pan and tilt', () => {
-  const states: MockEntityStateMap = { 'camera.baby': { state: 'idle', rawAttributes: { entity_picture: '/api/camera_proxy/camera.baby?token=abc' } } };
+  const states: HaEntityStateMap = { 'camera.baby': { state: 'idle', rawAttributes: { entity_picture: '/api/camera_proxy/camera.baby?token=abc' } } };
   const registry: HaEntityRegistryEntry[] = [
     { entityId: 'camera.baby', deviceId: 'device-1' },
     { entityId: 'button.baby_move_up', deviceId: 'device-1', originalName: 'Move up' },
@@ -181,7 +181,7 @@ describe('camera events', () => {
   ];
 
   it('finds the detection sensors and event entities of the camera’s device', () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'binary_sensor.cam_motion': { state: 'off', rawAttributes: { device_class: 'motion', friendly_name: 'Entrance Motion' } },
       'binary_sensor.cam_noise': { state: 'off', rawAttributes: { device_class: 'sound' } },
       'binary_sensor.cam_sd_card': { state: 'off', rawAttributes: { device_class: 'problem' } },
@@ -255,7 +255,7 @@ describe('camera events', () => {
 
   it('lists the last 24 hours in the sheet and plays an event’s clip in the frame', async () => {
     const now = Date.now();
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'camera.cam': { state: 'idle', rawAttributes: { entity_picture: '/api/camera_proxy/camera.cam?token=abc' } },
       'binary_sensor.cam_motion': { state: 'off', rawAttributes: { device_class: 'motion' } },
       'event.cam_doorbell': { state: 'unknown', rawAttributes: { device_class: 'doorbell' } },
@@ -285,7 +285,7 @@ describe('camera events', () => {
   });
 
   it('says so when nothing was detected, and when the recorder does not answer', async () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'camera.cam': { state: 'idle' },
       'binary_sensor.cam_motion': { state: 'off', rawAttributes: { device_class: 'motion' } },
     };
@@ -307,7 +307,7 @@ describe('camera events', () => {
       { entityId: 'binary_sensor.cam_motion', deviceId: 'device-1' },
     ];
     const callApi = vi.fn(async () => ({}));
-    const states = (motion: string): MockEntityStateMap => ({
+    const states = (motion: string): HaEntityStateMap => ({
       'camera.cam': { state: 'idle' },
       'binary_sensor.cam_motion': { state: motion, rawAttributes: { device_class: 'motion' } },
     });
@@ -466,7 +466,7 @@ describe('weather card settings', () => {
   });
 });
 
-async function renderHome(widgets: Widget[], states: MockEntityStateMap, extraSections: unknown[] = []) {
+async function renderHome(widgets: Widget[], states: HaEntityStateMap, extraSections: unknown[] = []) {
   const { CompactHome } = await import('../home/CompactHome');
   const onToggleTile = vi.fn();
   renderLocalized(

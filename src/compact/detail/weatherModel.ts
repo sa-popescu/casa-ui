@@ -1,5 +1,5 @@
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState, MockEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
 
 export type ForecastKind = 'hourly' | 'daily' | 'twice_daily';
 
@@ -27,7 +27,7 @@ export type TemperatureUnit = 'C' | 'F';
 
 // The unit the weather entity reports in: Home Assistant's `temperature_unit`
 // ("°C", "°F"). Unknown means Celsius, the unit the old weather panel assumed.
-export function weatherTemperatureUnit(entity: MockEntityState | undefined): TemperatureUnit {
+export function weatherTemperatureUnit(entity: HaEntityState | undefined): TemperatureUnit {
   const raw = stringOf(entity?.rawAttributes?.temperature_unit);
   return raw && /f/i.test(raw) ? 'F' : 'C';
 }
@@ -54,7 +54,7 @@ export function forecastLimits(
 
 // The forecast kinds the entity serves. Asking for another one fails in Home
 // Assistant, so the switch never offers it.
-export function forecastKinds(entity: MockEntityState | undefined): ForecastKind[] {
+export function forecastKinds(entity: HaEntityState | undefined): ForecastKind[] {
   const raw = entity?.rawAttributes?.supported_features ?? entity?.supportedFeatures;
   const features = numberOf(raw) ?? 0;
   return FORECAST_FEATURES.filter(([, bit]) => (features & bit) !== 0).map(([kind]) => kind);
@@ -88,7 +88,7 @@ export type WeatherNow = {
 // forecast when there is one. Nothing is made up: a missing value stays
 // missing instead of showing a plausible number.
 export function describeWeatherNow(
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   daily: MockWeatherForecastEntry[] | null | undefined,
   now: Date = new Date(),
 ): WeatherNow {
@@ -141,7 +141,7 @@ const READINGS: Array<{ id: WeatherReadingId; key: string; labelKey: Translation
 
 // The readings a weather entity carries beyond the temperature, only those it
 // actually reports.
-export function weatherReadings(entity: MockEntityState | undefined): WeatherReading[] {
+export function weatherReadings(entity: HaEntityState | undefined): WeatherReading[] {
   const attributes = entity?.rawAttributes ?? {};
   const readings: WeatherReading[] = [];
   for (const reading of READINGS) {
@@ -211,7 +211,7 @@ export function forecastLabel(
 }
 
 // Sunrise and sunset from Home Assistant's sun entity, when it is set up.
-export function sunTimes(states: MockEntityStateMap): { sunrise?: Date; sunset?: Date } {
+export function sunTimes(states: HaEntityStateMap): { sunrise?: Date; sunset?: Date } {
   const attributes = states['sun.sun']?.rawAttributes;
   const read = (key: string) => {
     const raw = stringOf(attributes?.[key]);

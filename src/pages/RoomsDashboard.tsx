@@ -30,8 +30,6 @@ import {
   X,
   type LucideIcon,
 } from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { GRID_ENGINE_BREAKPOINTS } from '../components/dashboard/gridBreakpoints';
 import type { GridEngineBreakpoint } from '../components/dashboard/dashboardBreakpointConfig';
 import { RoomSensorStrip, type RoomSensorStripItem } from '../components/rooms/RoomSensorStrip';
@@ -72,7 +70,7 @@ import type { RoomProperty } from '../services/roomProperties';
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
 import type { HaArea } from '../hooks/useHaLiveConnection';
 import type { Widget } from '../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
 import { useRoomsTranslations, type RoomsTranslator } from '../i18n/roomsTranslations';
 import { isEntityUnavailable } from '../services/entityAvailability';
@@ -88,6 +86,8 @@ import {
 } from '../services/sharedPresentationSettings';
 import { useI18n } from '../i18n/I18nProvider';
 import '../compact/rooms/rooms.css';
+import { toFiniteNumber } from '../utils/values';
+import { cn } from '../utils/cn';
 
 const CUSTOM_ROOMS_STORAGE_KEY = 'ha.dashboard.rooms.customRooms.v1';
 const ACTIVE_ROOM_STORAGE_KEY = 'ha.dashboard.rooms.activeRoomId.v1';
@@ -307,7 +307,7 @@ type RoomsDashboardProps = {
   haConnected: boolean;
   canManageRooms?: boolean;
   haAreas: HaArea[];
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   onCallService?: (
     domain: string,
     service: string,
@@ -347,10 +347,6 @@ export type RoomsRegistries = {
 };
 
 const GRID_BREAKPOINT_ORDER: GridEngineBreakpoint[] = ['2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
-
-function cn(...values: Array<string | false | null | undefined>) {
-  return twMerge(clsx(values));
-}
 
 function parseDelimitedList(value: string) {
   return value
@@ -404,23 +400,6 @@ function useGridEngineBreakpoint() {
   }, []);
 
   return breakpoint;
-}
-
-function toNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    const normalized = value.trim().replace(',', '.');
-    if (!normalized) {
-      return undefined;
-    }
-    const parsed = Number.parseFloat(normalized);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return undefined;
 }
 
 function toTitleCase(value: string) {
@@ -492,7 +471,7 @@ function getRoomsGridStructure(isWide: boolean): React.CSSProperties {
       };
 }
 
-function isSecurityAlertEntity(entityId: string, entity?: MockEntityState) {
+function isSecurityAlertEntity(entityId: string, entity?: HaEntityState) {
   const domain = entityId.split('.')[0];
   const state = `${entity?.state ?? ''}`.trim().toLowerCase();
   const deviceClass = `${entity?.rawAttributes?.device_class ?? ''}`.trim().toLowerCase();
@@ -508,7 +487,7 @@ function isSecurityAlertEntity(entityId: string, entity?: MockEntityState) {
   return ['on', 'open', 'detected', 'active', 'triggered', 'problem', 'unlocked'].includes(state);
 }
 
-function getEntityFriendlyName(entityId: string, state?: MockEntityState) {
+function getEntityFriendlyName(entityId: string, state?: HaEntityState) {
   const friendly = state?.rawAttributes?.friendly_name;
   if (typeof friendly === 'string' && friendly.trim().length > 0) {
     return friendly.trim();
@@ -517,7 +496,7 @@ function getEntityFriendlyName(entityId: string, state?: MockEntityState) {
   return toTitleCase(fallback);
 }
 
-function isAreaSensorEntityCandidate(entityId: string, state: MockEntityState | undefined, kind: 'temperature' | 'humidity') {
+function isAreaSensorEntityCandidate(entityId: string, state: HaEntityState | undefined, kind: 'temperature' | 'humidity') {
   const domain = entityId.split('.')[0];
   if (domain !== 'sensor') {
     return false;
@@ -627,7 +606,7 @@ function translateEntityStateValue(domain: string, value: string, rt: RoomsTrans
   return null;
 }
 
-function formatEntityStateLabel(entityId: string, entity: MockEntityState | undefined, rt: RoomsTranslator) {
+function formatEntityStateLabel(entityId: string, entity: HaEntityState | undefined, rt: RoomsTranslator) {
   const domain = entityId.split('.')[0];
   const stateLabel = `${entity?.stateLabel ?? ''}`.trim();
   const rawState = `${entity?.state ?? ''}`.trim();
@@ -905,7 +884,7 @@ function getRoomSectionEntityIds(sectionId: string, buckets: RoomEntityBuckets) 
   return [];
 }
 
-function isEntityOn(entityId: string, entity?: MockEntityState) {
+function isEntityOn(entityId: string, entity?: HaEntityState) {
   const state = `${entity?.state ?? ''}`.trim().toLowerCase();
   const domain = entityId.split('.')[0];
   if (domain === 'media_player') {
@@ -920,18 +899,18 @@ function isEntityOn(entityId: string, entity?: MockEntityState) {
   return ['on', 'open', 'unlocked', 'playing', 'heat', 'cool'].includes(state);
 }
 
-function isMediaEntityPlaying(entity?: MockEntityState) {
+function isMediaEntityPlaying(entity?: HaEntityState) {
   const state = `${entity?.state ?? ''}`.trim().toLowerCase();
   const stateLabel = `${entity?.stateLabel ?? ''}`.trim().toLowerCase();
   return state === 'playing' || state === 'on' || stateLabel.includes('playing') || stateLabel.includes('riprodu');
 }
 
-function getEntityNumericValue(entity?: MockEntityState) {
+function getEntityNumericValue(entity?: HaEntityState) {
   return (
-    toNumber(entity?.numericValue) ??
-    toNumber(entity?.currentValue) ??
-    toNumber(entity?.targetValue) ??
-    toNumber(entity?.state)
+    toFiniteNumber(entity?.numericValue) ??
+    toFiniteNumber(entity?.currentValue) ??
+    toFiniteNumber(entity?.targetValue) ??
+    toFiniteNumber(entity?.state)
   );
 }
 
@@ -2370,7 +2349,7 @@ export function RoomsDashboard({
     });
     if (activeClimateId) {
       const entity = haStates[activeClimateId];
-      const current = toNumber(entity?.currentValue) ?? toNumber(entity?.rawAttributes?.current_temperature);
+      const current = toFiniteNumber(entity?.currentValue) ?? toFiniteNumber(entity?.rawAttributes?.current_temperature);
       chips.push({
         id: 'climate',
         icon: Thermometer,

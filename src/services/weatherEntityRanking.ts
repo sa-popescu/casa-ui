@@ -1,5 +1,5 @@
 import type { DashboardSection } from '../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { isEntityUnavailable } from './entityAvailability';
 
 // Home Assistant WeatherEntityFeature: FORECAST_DAILY | FORECAST_HOURLY | FORECAST_TWICE_DAILY.
@@ -23,7 +23,7 @@ const WEATHER_DETAIL_ATTRIBUTES = [
 // Sensors shown under a weather entity at most, beyond its fixed set.
 const MAX_COMPANIONS = 12;
 
-function supportedFeatures(entity: MockEntityState) {
+function supportedFeatures(entity: HaEntityState) {
   const raw = entity.rawAttributes?.supported_features;
   if (typeof raw === 'number') return raw;
   return typeof entity.supportedFeatures === 'number' ? entity.supportedFeatures : 0;
@@ -34,7 +34,7 @@ function supportedFeatures(entity: MockEntityState) {
  * number of readings, since without one the detail's forecast stays empty.
  * An unavailable entity scores below every available one.
  */
-export function scoreWeatherEntity(entityId: string, entity: MockEntityState | undefined) {
+export function scoreWeatherEntity(entityId: string, entity: HaEntityState | undefined) {
   if (!entity || isEntityUnavailable(entityId, entity.state)) return -1;
   const forecast = (supportedFeatures(entity) & WEATHER_FORECAST_FEATURES) !== 0 ? 100 : 0;
   const readings = WEATHER_DETAIL_ATTRIBUTES.filter((key) => {
@@ -64,7 +64,7 @@ export function pickWeatherSection(sections: DashboardSection[]): DashboardSecti
  * used to get whichever came first, often one without a forecast. Ties keep
  * the alphabetical order, so the choice does not flip between loads.
  */
-export function pickWeatherEntityId(states: MockEntityStateMap, preferredEntityId?: string | null) {
+export function pickWeatherEntityId(states: HaEntityStateMap, preferredEntityId?: string | null): string | null {
   const preferred = preferredEntityId?.trim();
   const chosen = preferred && preferred.startsWith('weather.') ? states[preferred] : undefined;
   // The owner's choice wins while it answers. When it does not, the best
@@ -96,7 +96,7 @@ export function pickWeatherEntityId(states: MockEntityStateMap, preferredEntityI
  * in its place because it is not answering; null when the choice is shown.
  */
 export function weatherStandInFor(
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   preferredEntityId: string | null | undefined,
   shownEntityId: string | null | undefined,
 ) {
@@ -116,7 +116,7 @@ export type WeatherCompanionReading = {
   isBinary: boolean;
 };
 
-function friendlyName(entity: MockEntityState | undefined) {
+function friendlyName(entity: HaEntityState | undefined) {
   const name = entity?.rawAttributes?.friendly_name;
   return typeof name === 'string' ? name.trim() : '';
 }
@@ -130,7 +130,7 @@ function friendlyName(entity: MockEntityState | undefined) {
  */
 export function findWeatherCompanions(
   weatherEntityId: string | null | undefined,
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
 ): WeatherCompanionReading[] {
   const objectId = weatherEntityId?.startsWith('weather.') ? weatherEntityId.slice('weather.'.length) : '';
   if (!objectId) return [];

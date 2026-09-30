@@ -4,6 +4,7 @@ import {
   sanitizeDashboardLayoutValue,
 } from './configBackup';
 import { REAL_DASHBOARD_RECOVERY_STORAGE_KEY } from './dashboardRuntime';
+import { isRecord } from '../utils/values';
 
 const DASHBOARD_STORAGE_PREFIX = 'ha.dashboard.';
 const EXCLUDED_SYNC_KEYS = new Set([
@@ -33,10 +34,6 @@ export type DashboardUserDataPayload = {
   updatedAt: string;
   entries: Record<string, string>;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isSyncableStorageKey(key: string) {
   return (

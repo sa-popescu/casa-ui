@@ -1,6 +1,5 @@
 import React from 'react';
 import { motion } from 'framer-motion';
-import GlassToggle from '../components/ui/GlassToggle';
 import GlassSlider from '../components/ui/GlassSlider';
 import GlassModal from '../components/ui/GlassModal';
 import AppWorkspaceShell from '../components/apps/AppWorkspaceShell';
@@ -59,6 +58,7 @@ import {
   Waves,
   X,
 } from 'lucide-react';
+import { clamp } from '../utils/values';
 
 // Every entry gets its label from the `irrigation.nav.*` translation keys when
 // the workspace is rendered, so none is stored here.
@@ -182,10 +182,6 @@ async function resolveHaApiContext(haUrl, haToken) {
     throw error;
   }
   return { baseUrl, token };
-}
-
-function clamp(value, min, max) {
-  return Math.max(min, Math.min(max, value));
 }
 
 function normalizeEntityId(value) {
@@ -2062,7 +2058,7 @@ function IrrigationDashboardView({
 
     if (!haConnected || typeof onCallService !== 'function') {
       if (typeof onNotify === 'function') {
-        onNotify('error', t('irrigation.notify.offline'));
+        onNotify('alert', t('irrigation.notify.offline'));
       }
       return false;
     }
@@ -2087,7 +2083,7 @@ function IrrigationDashboardView({
       }
 
       if (!ok) {
-        if (typeof onNotify === 'function') onNotify('error', t('irrigation.notify.commandRejected'));
+        if (typeof onNotify === 'function') onNotify('alert', t('irrigation.notify.commandRejected'));
         return false;
       }
 
@@ -2248,7 +2244,7 @@ function IrrigationDashboardView({
       setConfigurationRevision(result.document.revision);
       setPersistedConfigurationSignature(JSON.stringify(normalized));
       setConfigurationStatus('saved');
-      if (typeof onNotify === 'function') onNotify('success', t('irrigation.notify.saved'));
+      if (typeof onNotify === 'function') onNotify('info', t('irrigation.notify.saved'));
       return;
     }
     if (result.status === 'conflict') {
@@ -2258,7 +2254,7 @@ function IrrigationDashboardView({
       return;
     }
     setConfigurationStatus(result.status);
-    if (typeof onNotify === 'function') onNotify('error', t('irrigation.notify.saveFailed'));
+    if (typeof onNotify === 'function') onNotify('alert', t('irrigation.notify.saveFailed'));
   };
 
   const handleWorkspaceNavigation = (sectionId) => {
@@ -2603,9 +2599,9 @@ function IrrigationDashboardView({
  * @property {string[]=} haEntityIds
  * @property {string=} haUrl
  * @property {string=} haToken
- * @property {(domain: string, service: string, serviceData?: Record<string, unknown>) => Promise<unknown>} [onCallService]
+ * @property {import('../components/dashboard/mainboard/useAdminGuards').HaServiceCaller} [onCallService]
  * @property {(message: Record<string, unknown>, options?: { reportError?: boolean }) => Promise<unknown>} [onCallApi]
- * @property {(notification: unknown) => void} [onNotify]
+ * @property {(type: import('../context/NotificationProvider').NotificationType, message: string) => unknown} [onNotify]
  * @property {(path: string) => void} [onNavigate]
  */
 

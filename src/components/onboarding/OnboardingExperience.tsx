@@ -4,14 +4,12 @@ import {
   Bot,
   Camera,
   Check,
-  ChevronRight,
   CloudSun,
   DoorClosed,
   Gauge,
   Lightbulb,
   Layers3,
   LockKeyhole,
-  Network,
   PanelsTopLeft,
   Play,
   RefreshCw,
@@ -29,7 +27,7 @@ import {
 import { useHaLiveConnection } from '../../hooks/useHaLiveConnection';
 import { useHaPanelBridgeConnection } from '../../hooks/useHaPanelBridgeConnection';
 import { useEntityStates } from '../../hooks/useHaEntities';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import {
   buildHaOAuthAuthorizeUrl,
   clearHassAuthTokensStorage,
@@ -66,7 +64,6 @@ import { GlassLoader } from '../ui/GlassLoader';
 import {
   SetupActionButton,
   SetupBackdrop,
-  SetupBackButton,
   SetupNotice,
   SetupSecondaryButton,
   ReconnectShell,
@@ -250,7 +247,7 @@ function WelcomeStep({ onContinue }: { onContinue: () => void }) {
 }
 
 // How many entities the panel bridge has delivered, for the "home found" step.
-function countEntities(states: MockEntityStateMap) {
+function countEntities(states: HaEntityStateMap) {
   return Object.keys(states).length;
 }
 

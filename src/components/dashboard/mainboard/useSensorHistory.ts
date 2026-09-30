@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import { normalizeHassUrl } from '../../../services/haLive';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   SENSOR_HISTORY_MAX_POINTS,
   SENSOR_HISTORY_WINDOW_HOURS,
@@ -16,7 +16,7 @@ const HISTORY_RETRY_MS = 10 * 60_000;
 
 // The processor sensors Settings charts, joined into one string so the list
 // only changes when the set of sensors does.
-function selectServerPerformanceHistoryKey(states: MockEntityStateMap) {
+function selectServerPerformanceHistoryKey(states: HaEntityStateMap) {
   return Object.entries(states)
     .filter(([entityId, entity]) => {
       if (!entityId.startsWith('sensor.')) {

@@ -9,9 +9,11 @@ const CLOCK_TICK_MS = 5_000;
 
 /**
  * The sleep timer button of the mini player and its menu (15 to 90 minutes,
- * or off). While a timer runs the button shows the minutes left.
+ * or off). While a timer runs the button shows the minutes left. The menu
+ * opens above the button (the mini player sits at the bottom of the screen)
+ * or below it (the Radio page shows the player at the top).
  */
-export function RadioSleepTimer() {
+export function RadioSleepTimer({ placement = 'above' }: { placement?: 'above' | 'below' }) {
   const { t } = useI18n();
   const radio = useRadioPlayer();
   const [open, setOpen] = useState(false);
@@ -100,6 +102,7 @@ export function RadioSleepTimer() {
           role="menu"
           aria-label={t('compact.radio.sleep.title')}
           className="cx-radio-sleep__menu"
+          data-placement={placement}
           onKeyDown={onMenuKeyDown}
         >
           <span className="cx-radio-sleep__heading" aria-hidden="true">

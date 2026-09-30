@@ -15,7 +15,7 @@ import type { HaEntityStore } from '../services/haEntityStore';
 import type { DashboardHaApiCaller } from '../services/haDashboardConfigurationRepository';
 import type { HaRegistryKind } from '../services/haRegistryService';
 import type { PropertyFloorInput } from '../services/roomProperties';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 
 /**
  * Builds Home out of the rooms Home Assistant already describes.
@@ -82,7 +82,7 @@ function describePlan(plan: DashboardGeneratorPlan, t: Translate): string {
   return parts.join(' ');
 }
 
-function selectHasStates(states: MockEntityStateMap) {
+function selectHasStates(states: HaEntityStateMap) {
   return Object.keys(states).length > 0;
 }
 

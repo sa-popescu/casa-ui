@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useRef, useState, type FocusEvent, type 
 import { CircleAlert, CircleCheck, Info, X } from 'lucide-react';
 import type { DeviceCommandStatus } from '../../hooks/useDeviceCommandCoordinator';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { useI18n } from '../../i18n/I18nProvider';
 import { TOAST_DURATION_MS, type ToastItem } from './toastQueue';
 import { useCommandToasts } from './useCommandToasts';
@@ -210,7 +210,7 @@ export function ToastViewport({
   );
 }
 
-function friendlyName(entities: MockEntityStateMap, entityId: string) {
+function friendlyName(entities: HaEntityStateMap, entityId: string) {
   const name = entities[entityId]?.rawAttributes?.friendly_name;
   return typeof name === 'string' && name.trim() ? name.trim() : entityId;
 }
@@ -218,7 +218,7 @@ function friendlyName(entities: MockEntityStateMap, entityId: string) {
 export type CommandToastsProps = {
   statuses: Record<string, DeviceCommandStatus>;
   haStatus: HaConnectionStatus;
-  entities: MockEntityStateMap;
+  entities: HaEntityStateMap;
   onOpenEntity?: (entityId: string) => void;
   canOpenEntity?: (entityId: string) => boolean;
 };

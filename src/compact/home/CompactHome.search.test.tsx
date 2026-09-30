@@ -7,7 +7,7 @@ import { DetailSheet } from '../../components/compact';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { CompactHome, type CompactHomeProps } from './CompactHome';
 import { MAX_SEARCH_RESULTS } from './HomeSearch';
 import { isSearchShortcut } from './searchShortcut';
@@ -30,7 +30,7 @@ function lamp(index: number): Widget {
 }
 
 function baseProps(widgets: Widget[], overrides: Partial<CompactHomeProps> = {}): CompactHomeProps {
-  const states: MockEntityStateMap = Object.fromEntries(widgets.map((widget) => [widget.entityId, { state: 'off' }]));
+  const states: HaEntityStateMap = Object.fromEntries(widgets.map((widget) => [widget.entityId, { state: 'off' }]));
   return {
     sections,
     widgets,

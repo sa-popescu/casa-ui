@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { COMMAND_FEEDBACK_ATTRIBUTE_KEY } from '../../components/dashboard/mainboard/commandFeedbackModel';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { describeTile } from './tileModel';
 
 const t = (key: string) => key;
@@ -11,7 +11,7 @@ function widget(kind: Widget['kind'], entityId: string): Widget {
   return { id: entityId, kind, title: entityId, entityId, status: '', isOn: false, layout: { i: entityId, x: 0, y: 0, w: 1, h: 1 } } as Widget;
 }
 
-function withFeedback(entity: MockEntityState, feedback: Record<string, unknown>): MockEntityState {
+function withFeedback(entity: HaEntityState, feedback: Record<string, unknown>): HaEntityState {
   return { ...entity, rawAttributes: { ...(entity.rawAttributes ?? {}), [COMMAND_FEEDBACK_ATTRIBUTE_KEY]: feedback } };
 }
 

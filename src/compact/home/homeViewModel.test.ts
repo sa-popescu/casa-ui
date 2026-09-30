@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { buildHomeView } from './homeViewModel';
@@ -35,7 +35,7 @@ const areas: HaArea[] = [
   { area_id: 'bedroom', name: 'Bedroom', temperature_entity_id: 'sensor.bedroom_temperature' },
 ];
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'light.kitchen': { state: 'on', brightness: 60 },
   'switch.kettle': { state: 'off' },
   'climate.bedroom': { state: 'heat', rawAttributes: { temperature: 21, current_temperature: 20.5 } },

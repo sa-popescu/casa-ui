@@ -1,6 +1,6 @@
 import type { CompactDeviceCommands } from '../../../compact/detail/CompactDeviceSheet';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
 import { resolveAlarmArmServiceByMode } from './securityCommandModel';
 import type { DeviceCommands } from './useDeviceCommands';
 
@@ -162,7 +162,7 @@ export function toggleTileDevice(
     commands,
     openWidgetDetail,
   }: {
-    entity: MockEntityState | undefined;
+    entity: HaEntityState | undefined;
     commands: Pick<DeviceCommands, 'light' | 'fan' | 'climate' | 'cover' | 'media' | 'vacuum' | 'deviceCommands'>;
     openWidgetDetail: (widget: Widget) => void;
   },

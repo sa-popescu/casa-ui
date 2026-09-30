@@ -3,7 +3,7 @@ import type { HaCoordinatedCommand } from '../../../components/dashboard/mainboa
 import type { HaArea } from '../../../hooks/useHaLiveConnection';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import type { HomeGroup, HomeTile } from '../homeViewModel';
 import { describeTile, type TileConnection, type Translate } from '../tileModel';
 import { isLightLikeEntity } from './lightLike';
@@ -47,7 +47,7 @@ export type LightsRegistry = {
 
 type FormatNumber = (value: number, options?: Intl.NumberFormatOptions) => string;
 
-type CachedLight = { entity: MockEntityState | undefined; connection: TileConnection; tile: HomeTile };
+type CachedLight = { entity: HaEntityState | undefined; connection: TileConnection; tile: HomeTile };
 
 // The lights without a card, described once per state they are in, so a
 // change in one leaves the others as the same objects (and their buttons
@@ -59,11 +59,11 @@ export function createLightsCache(): LightsCache {
 }
 
 /** A switch on a Home card that drives a lamp. */
-export function isLightLikeSwitch(widget: Widget, entity: MockEntityState | undefined): boolean {
+export function isLightLikeSwitch(widget: Widget, entity: HaEntityState | undefined): boolean {
   return widget.kind === 'switch' && isLightLikeEntity(widget.entityId, entity, widget.title || undefined);
 }
 
-export function isLightTile(tile: HomeTile, entity: MockEntityState | undefined): boolean {
+export function isLightTile(tile: HomeTile, entity: HaEntityState | undefined): boolean {
   return tile.widget.kind === 'light' || isLightLikeSwitch(tile.widget, entity);
 }
 
@@ -71,14 +71,14 @@ function isLit(tile: HomeTile) {
   return tile.presentation.isOn && !tile.presentation.unavailable;
 }
 
-function friendlyName(entity: MockEntityState | undefined, entityId: string) {
+function friendlyName(entity: HaEntityState | undefined, entityId: string) {
   const name = entity?.rawAttributes?.friendly_name;
   return typeof name === 'string' && name.trim() ? name.trim() : entityId;
 }
 
 // The widget a light without a card is switched and described through, as the
 // board's entity detail makes one (transient:<entity id>).
-function transientWidget(entityId: string, entity: MockEntityState | undefined): Widget {
+function transientWidget(entityId: string, entity: HaEntityState | undefined): Widget {
   const id = `transient:${entityId}`;
   return {
     id,
@@ -93,7 +93,7 @@ function transientWidget(entityId: string, entity: MockEntityState | undefined):
 
 export type BuildLightsPanelInput = {
   groups: readonly HomeGroup[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   areas?: readonly HaArea[];
   // Without it (or before it arrives) only the lights on Home's cards show,
   // since which entities are settings or diagnostics is not known yet.

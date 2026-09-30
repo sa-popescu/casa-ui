@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HaDataProvider } from '../context/HaDataContext';
 import { createHaEntityStore, type HaEntityStore } from '../services/haEntityStore';
 import { createHaRegistryService } from '../services/haRegistryService';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import { useWeatherForecast } from './useWeatherForecast';
 
 function wrapperFor(store: HaEntityStore) {
@@ -19,7 +19,7 @@ function wrapperFor(store: HaEntityStore) {
 }
 
 // A weather entity that serves the daily forecast only (feature bit 1).
-const DAILY_ONLY_WEATHER: MockEntityStateMap = {
+const DAILY_ONLY_WEATHER: HaEntityStateMap = {
   'weather.home': { state: 'sunny', rawAttributes: { friendly_name: 'Home', temperature: 21, supported_features: 1 } },
 };
 

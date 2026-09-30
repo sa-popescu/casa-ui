@@ -1,4 +1,4 @@
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
 
 /**
  * Whether a switch turns a lamp on and off (an LED strip on a smart plug):
@@ -25,9 +25,9 @@ function plain(text: string) {
   return text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 }
 
-const verdicts = new WeakMap<MockEntityState, boolean>();
+const verdicts = new WeakMap<HaEntityState, boolean>();
 
-function judge(entityId: string, entity: MockEntityState | undefined, title?: string): boolean {
+function judge(entityId: string, entity: HaEntityState | undefined, title?: string): boolean {
   const icon = entity?.rawAttributes?.icon;
   if (typeof icon === 'string' && LIGHT_ICON.test(icon)) return true;
   const friendly = entity?.rawAttributes?.friendly_name;
@@ -36,7 +36,7 @@ function judge(entityId: string, entity: MockEntityState | undefined, title?: st
 }
 
 /** A switch entity that drives a lamp. `title` is a card's own name for it. */
-export function isLightLikeEntity(entityId: string, entity: MockEntityState | undefined, title?: string): boolean {
+export function isLightLikeEntity(entityId: string, entity: HaEntityState | undefined, title?: string): boolean {
   if (!entityId.startsWith('switch.')) return false;
   // A card's own name is asked about apart; the entity alone is cached.
   if (title || !entity) return judge(entityId, entity, title);

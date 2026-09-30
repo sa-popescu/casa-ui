@@ -1,11 +1,12 @@
 import { DEFAULT_LOCALE, type AppLocale } from '../../i18n/I18nProvider';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { normalizeMediaPlayerStateKey, translateMediaPlayerState } from '../../utils/mediaPlayerState';
 import {
   readCommandFeedback,
   type CommandFeedbackEntry,
 } from '../dashboard/mainboard/commandFeedbackModel';
+import { clamp, toFiniteNumber, toTrimmedString } from '../../utils/values';
 
 export const MEDIA_FEATURE_PAUSE = 1;
 export const MEDIA_FEATURE_SEEK = 2;
@@ -132,33 +133,14 @@ export type MediaCardSource = Pick<Widget, 'entityId' | 'title' | 'status'> & { 
 
 type BuildMediaCardModelInput = {
   widget: MediaCardSource;
-  liveEntity?: MockEntityState;
+  liveEntity?: HaEntityState;
   nowMs?: number;
   locale?: AppLocale;
 };
 
-function clamp(value: number, min: number, max: number) {
-  return Math.max(min, Math.min(max, value));
-}
-
-function toFiniteNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) return value;
-  if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value.trim().replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-  return undefined;
-}
-
 function toInteger(value: unknown): number | undefined {
   const numberValue = toFiniteNumber(value);
   return numberValue === undefined ? undefined : Math.round(numberValue);
-}
-
-function toTrimmedString(value: unknown) {
-  if (typeof value !== 'string') return undefined;
-  const trimmed = value.trim();
-  return trimmed.length > 0 ? trimmed : undefined;
 }
 
 function normalizeToken(value: unknown) {
@@ -230,7 +212,7 @@ export function resolveLiveMediaPosition(
   return elapsedSeconds > 0 ? clamp(safeBase + elapsedSeconds, 0, duration) : safeBase;
 }
 
-function readSupportedFeatures(entity: MockEntityState | undefined) {
+function readSupportedFeatures(entity: HaEntityState | undefined) {
   const supportedFeatures =
     toInteger(entity?.supportedFeatures) ?? toInteger(entity?.rawAttributes?.supported_features);
   return supportedFeatures === undefined ? undefined : Math.max(0, supportedFeatures);
@@ -240,7 +222,7 @@ function hasFeature(features: number | undefined, feature: number) {
   return typeof features === 'number' && (features & feature) !== 0;
 }
 
-function resolveMediaCapabilities(entity: MockEntityState | undefined): MediaCardCapabilities {
+function resolveMediaCapabilities(entity: HaEntityState | undefined): MediaCardCapabilities {
   const supportedFeatures = readSupportedFeatures(entity);
   const hasKnownFeatureMask = supportedFeatures !== undefined;
   const rawAttributes = entity?.rawAttributes;

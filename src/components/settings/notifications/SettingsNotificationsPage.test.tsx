@@ -2,14 +2,14 @@ import { cleanup, fireEvent, render as renderTestingLibrary, screen, waitFor, wi
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../../i18n/I18nProvider';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { SAMPLE_FINGERPRINT, sampleDocument, sampleRule } from '../../../services/notificationRulesProtocol.fixture';
 import type { NotificationRule } from '../../../services/notificationRulesProtocol';
 import SettingsNotificationsPage from './SettingsNotificationsPage';
 
 const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'binary_sensor.refrigerator_door': { state: 'off', rawAttributes: { friendly_name: 'Ușa frigiderului', device_class: 'door' } },
   'cover.garage': { state: 'closed', rawAttributes: { friendly_name: 'Garaj', supported_features: 3 } },
 };
@@ -153,11 +153,28 @@ describe('SettingsNotificationsPage', () => {
     );
   });
 
-  it('asks nothing of Home Assistant for someone who is not an administrator', () => {
-    const callApi = api({});
+  it('shows a member the rules read-only, through the summary alone', async () => {
+    const callApi = api({
+      'casaui/notifications/summary': () => ({
+        rules: [
+          { id: 'r1', kind: 'left_open', name: 'Frigider', enabled: true, entities: ['binary_sensor.refrigerator_door'], minutes: 5, mode: null, threshold: null, state: null, action: null, quiet_hours: { start: '22:00', end: '07:00' }, repeat_minutes: null, recipients: ['Andrei', 'LenovoTablet'] },
+          { id: 'r2', kind: 'safety', name: '', enabled: false, entities: [], minutes: 0, mode: null, threshold: null, state: null, action: null, quiet_hours: null, repeat_minutes: 10, recipients: ['Andreea'] },
+        ],
+      }),
+    });
     render(<SettingsNotificationsPage connected canManage={false} states={states} callApi={callApi} />);
-    expect(screen.getByText('Doar un administrator poate configura notificările.')).toBeTruthy();
-    expect(callApi).not.toHaveBeenCalled();
+    await screen.findByText('Frigider');
+    expect(screen.getByText('Rămas deschis mai mult de 5 minute: Ușa frigiderului.')).toBeTruthy();
+    expect(screen.getByText('Liniște între 22:00 și 07:00.')).toBeTruthy();
+    expect(screen.getByText('O primesc: Andrei, LenovoTablet')).toBeTruthy();
+    expect(screen.getByText('Apă, fum sau gaz, imediat: Toți senzorii de apă, fum și gaz.')).toBeTruthy();
+    expect(screen.getByText('Oprită')).toBeTruthy();
+    // Read-only: no switches, no editor, no test, no history.
+    expect(screen.queryAllByRole('switch')).toHaveLength(0);
+    expect(screen.queryByRole('button', { name: 'Adaugă o regulă' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Trimite un test' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Istoric' })).toBeNull();
+    expect(callApi.mock.calls.map(([message]) => message.type)).toEqual(['casaui/notifications/summary']);
   });
 
   it('explains an integration without notifications', async () => {

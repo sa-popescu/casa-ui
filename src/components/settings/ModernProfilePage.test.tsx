@@ -45,7 +45,6 @@ const baseProps = {
   movementUpdatedLabel: 'Aggiornato alle 14:20',
   haStatus: 'connected' as const,
   appearanceMode: 'auto' as const,
-  onAppearanceModeChange: vi.fn(),
   background: 'neutral' as const,
   onBackgroundChange: vi.fn(),
 };

@@ -1,5 +1,5 @@
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
 import {
   readCommandFeedback,
@@ -115,7 +115,7 @@ export function formatVacuumOption(value: string | undefined) {
     .join(' ');
 }
 
-export function resolveVacuumCapabilities(entity: MockEntityState | undefined): VacuumCapabilities {
+export function resolveVacuumCapabilities(entity: HaEntityState | undefined): VacuumCapabilities {
   const fromEntity = typeof entity?.supportedFeatures === 'number' ? entity.supportedFeatures : undefined;
   const fromAttributes = toVacuumFiniteNumber(entity?.rawAttributes?.supported_features);
   const supportedFeatures = fromEntity ?? fromAttributes;
@@ -188,7 +188,7 @@ export function buildVacuumCardModel({
   locale,
 }: {
   widget: Widget;
-  liveEntity?: MockEntityState;
+  liveEntity?: HaEntityState;
   locale: AppLocale;
 }): VacuumCardModel {
   const attributes = liveEntity?.rawAttributes ?? {};

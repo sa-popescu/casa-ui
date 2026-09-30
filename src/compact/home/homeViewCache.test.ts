@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { buildHomeView, createHomeTileCache, selectHomeStates } from './homeViewModel';
@@ -57,7 +57,7 @@ describe('On now', () => {
 });
 
 describe('people', () => {
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'person.ana': { state: 'home', rawAttributes: { friendly_name: 'Ana', device_trackers: ['device_tracker.ana_phone'] } },
     'person.dan': { state: 'not_home', rawAttributes: { friendly_name: 'Dan', device_trackers: ['device_tracker.dan_phone'], source: 'device_tracker.dan_phone' } },
     // The account Home Assistant made for a login: no tracker, no state.
@@ -89,7 +89,7 @@ describe('people', () => {
 });
 
 describe('Home view memoization', () => {
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'light.lamp': { state: 'on' },
     'media_player.tv': { state: 'off' },
     'media_player.speaker': { state: 'off' },

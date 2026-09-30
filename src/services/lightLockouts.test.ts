@@ -10,10 +10,10 @@ import {
   resolveLockoutRemainingMs,
   suggestLockoutCandidates,
 } from './lightLockouts';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 
-function state(partial: Partial<MockEntityState> & { state: string }): MockEntityState {
-  return partial as MockEntityState;
+function state(partial: Partial<HaEntityState> & { state: string }): HaEntityState {
+  return partial as HaEntityState;
 }
 
 describe('isLockoutHoldActive', () => {
@@ -79,7 +79,7 @@ describe('binding resolution', () => {
 
   it('reports a held light with the time its timer published', () => {
     const now = Date.parse('2026-09-09T10:00:00Z');
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'input_boolean.hol_lumini_blocate': state({ state: 'on' }),
       'timer.hol_lumini_blocate': state({
         state: 'active',
@@ -92,7 +92,7 @@ describe('binding resolution', () => {
   });
 
   it('is not held when the hold entity is off', () => {
-    const states: MockEntityStateMap = { 'input_boolean.hol_lumini_blocate': state({ state: 'off' }) };
+    const states: HaEntityStateMap = { 'input_boolean.hol_lumini_blocate': state({ state: 'off' }) };
     expect(resolveLightLockoutState(config, 'light.hol_tavan', 'hol', states)?.isHeld).toBe(false);
   });
 });

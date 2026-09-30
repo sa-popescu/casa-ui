@@ -6,7 +6,7 @@ import { Home, Music2 } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { CompactTabBar } from '../shell/CompactNavigation';
 import { CompactHome, type CompactHomeProps } from './CompactHome';
@@ -38,7 +38,7 @@ function widget(id: string, kind: Widget['kind'], x: number, extra: Partial<Widg
 
 const sections = [{ id: kitchen, kind: 'stack-grid', title: 'Kitchen', layout: { i: kitchen, x: 0, y: 0, w: 12, h: 4 } }] as DashboardSection[];
 const widgets = [widget('Lamp', 'light', 0), widget('Kettle', 'switch', 1)];
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'light.Lamp': { state: 'on' },
   'switch.Kettle': { state: 'off' },
 };

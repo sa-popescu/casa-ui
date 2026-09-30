@@ -5,6 +5,7 @@ import {
   parseNotificationTestAnswer,
   parseNotificationsHistory,
   parseNotificationsSnapshot,
+  parseNotificationsSummary,
   parseNotificationsWriteAnswer,
 } from './notificationRulesProtocol';
 import { SAMPLE_FINGERPRINT, sampleDocument, sampleRule } from './notificationRulesProtocol.fixture';
@@ -36,6 +37,20 @@ describe('notification rules document', () => {
 });
 
 describe('notification answers', () => {
+  it('reads the members’ summary, trusting nothing', () => {
+    const rules = parseNotificationsSummary({
+      rules: [
+        { id: 'r1', kind: 'left_open', name: 'Frigider', enabled: true, entities: ['binary_sensor.refrigerator_door', 'not an id'], minutes: 5, mode: null, threshold: null, state: null, action: null, quiet_hours: { start: '22:00', end: '07:00' }, repeat_minutes: null, recipients: ['Andrei', 3] },
+        { id: 'r2', kind: 'custom', name: '', enabled: false, entities: [], minutes: 0, mode: null, threshold: null, state: 'on', action: 'unlock', quiet_hours: null, repeat_minutes: 30, recipients: [] },
+        { id: 'Bad', kind: 'safety', enabled: true, entities: [], minutes: 0, recipients: [] },
+      ],
+    });
+    expect(rules).toHaveLength(2);
+    expect(rules?.[0]).toMatchObject({ entities: ['binary_sensor.refrigerator_door'], quietHours: { start: '22:00', end: '07:00' }, recipients: ['Andrei'] });
+    expect(rules?.[1]).toMatchObject({ action: null, repeatMinutes: 30, enabled: false });
+    expect(parseNotificationsSummary({ rules: 'none' })).toBeNull();
+  });
+
   const stored = {
     document: 'notifications',
     value: sampleDocument(sampleRule('left_open')),

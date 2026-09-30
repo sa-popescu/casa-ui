@@ -1,5 +1,6 @@
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
+import type { HaServiceCaller } from './useAdminGuards';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
@@ -20,12 +21,6 @@ type CommandCoordinator = Pick<
   ReturnType<typeof useDeviceCommandCoordinator>,
   'run' | 'cancel'
 >;
-
-type CallHaService = (
-  domain: string,
-  service: string,
-  serviceData?: Record<string, unknown>,
-) => Promise<boolean>;
 
 /**
  * Every fan command, sent through the same coordinator every other domain uses.
@@ -48,7 +43,7 @@ export function useFanCommands({
 }: {
   isHaConnected: boolean;
   commandCoordinator: CommandCoordinator;
-  callHaService: CallHaService;
+  callHaService: HaServiceCaller;
   // Read when a command runs: the states as the interface shows them.
   store: Pick<HaEntityStore, 'getEntity'>;
   activeWidget?: Widget;
@@ -85,7 +80,7 @@ export function useFanCommands({
     key: string;
     service: string;
     payload?: Record<string, unknown>;
-    confirm: (entity: MockEntityState | undefined) => boolean;
+    confirm: (entity: HaEntityState | undefined) => boolean;
   }) => {
     void commandCoordinator.run({
       key: `${key}:${entityId}`,

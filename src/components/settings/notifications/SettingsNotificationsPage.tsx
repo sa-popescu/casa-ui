@@ -1,12 +1,13 @@
 import { useState } from 'react';
-import { LoaderCircle, LockKeyhole } from 'lucide-react';
+import { LoaderCircle } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import type { NotificationRule } from '../../../services/notificationRulesProtocol';
 import { createRule, removeRule, setRuleEnabled, upsertRule } from './notificationRulesModel';
 import { NotificationRuleEditor } from './NotificationRuleEditor';
 import { NotificationRuleList, NotificationTemplateChooser } from './NotificationRuleList';
+import { NotificationRulesOverview } from './NotificationRulesOverview';
 import { NotificationHistoryCard, NotificationTestCard } from './NotificationTestAndHistory';
 import {
   useNotificationHistory,
@@ -37,9 +38,9 @@ const SAVE_KEYS: Record<SaveOutcome, TranslationKey> = {
 /**
  * Settings › Administration › Notifications: the rules the Casa UI
  * integration runs to send push notifications with buttons to the phones of
- * the house, a test, and what was sent. Administrators only: the page is
- * reached from the hub by them alone, and the integration refuses everyone
- * else anyway.
+ * the house, a test, and what was sent. Everyone else reads the rules
+ * without changing them (NotificationRulesOverview); the integration refuses
+ * them the administrative commands anyway.
  */
 export default function SettingsNotificationsPage({
   connected,
@@ -49,7 +50,7 @@ export default function SettingsNotificationsPage({
 }: {
   connected: boolean;
   callApi?: NotificationsApiCaller;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   canManage: boolean;
 }) {
   const { t } = useI18n();
@@ -60,17 +61,7 @@ export default function SettingsNotificationsPage({
   const [busy, setBusy] = useState(false);
 
   if (!canManage) {
-    return (
-      <section className="dashboard-content-surface max-w-3xl rounded-xl p-5 sm:p-6">
-        <div className="flex items-start gap-3">
-          <LockKeyhole size={20} aria-hidden="true" className="mt-0.5 shrink-0 text-[color:var(--ui-text-secondary)]" />
-          <div>
-            <h2 className="font-semibold">{t('settings.accessUnavailable')}</h2>
-            <p className="mt-1 text-sm leading-6 text-[color:var(--ui-text-secondary)]">{t('settings.notifications.unauthorized')}</p>
-          </div>
-        </div>
-      </section>
-    );
+    return <NotificationRulesOverview connected={connected} callApi={callApi} states={states} />;
   }
 
   if (state.status !== 'ready') {

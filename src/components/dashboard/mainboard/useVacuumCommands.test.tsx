@@ -4,7 +4,7 @@ import { useVacuumCommands, type HaCoordinatedCommandArgs } from './useVacuumCom
 import { VACUUM_COMMAND_TTL_MS } from './mainBoardVacuumModel';
 import type { DeviceCommandRequest } from '../../../hooks/useDeviceCommandCoordinator';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 
 const vacuumWidget = {
   id: 'vacuum-card',
@@ -19,7 +19,7 @@ function createHarness({
   haStates = {},
   haStatesForUi = {},
   ...overrides
-}: { haStates?: MockEntityStateMap; haStatesForUi?: MockEntityStateMap; [key: string]: unknown } = {}) {
+}: { haStates?: HaEntityStateMap; haStatesForUi?: HaEntityStateMap; [key: string]: unknown } = {}) {
   const runHaCoordinatedCommand = vi.fn(async (_args: HaCoordinatedCommandArgs) => true);
   const reportUnconfirmedCommand = vi.fn();
   const callHaService = vi.fn(async () => true);
@@ -58,7 +58,7 @@ describe('useVacuumCommands', () => {
 
   it('dispatches a coordinated command when HA is connected and the entity is real', () => {
     const context = createHarness({
-      haStates: { 'vacuum.test': { state: 'idle' } } as MockEntityStateMap,
+      haStates: { 'vacuum.test': { state: 'idle' } } as HaEntityStateMap,
     });
 
     act(() => {
@@ -74,13 +74,13 @@ describe('useVacuumCommands', () => {
       service: 'start',
       timeoutMs: VACUUM_COMMAND_TTL_MS,
     });
-    expect(request.confirm({ state: 'cleaning' })).toBe(true);
-    expect(request.confirm({ state: 'idle' })).toBe(false);
+    expect(request.confirm?.({ state: 'cleaning' })).toBe(true);
+    expect(request.confirm?.({ state: 'idle' })).toBe(false);
   });
 
   it('sends locate as a service-response confirmation', () => {
     const context = createHarness({
-      haStates: { 'vacuum.test': { state: 'docked' } } as MockEntityStateMap,
+      haStates: { 'vacuum.test': { state: 'docked' } } as HaEntityStateMap,
     });
 
     act(() => {
@@ -110,8 +110,8 @@ describe('useVacuumCommands', () => {
   it('toggles between pause and start based on the current state', () => {
     const context = createHarness({
       isHaConnected: true,
-      haStates: { 'vacuum.test': { state: 'cleaning' } } as MockEntityStateMap,
-      haStatesForUi: { 'vacuum.test': { state: 'cleaning', stateLabel: 'cleaning' } } as MockEntityStateMap,
+      haStates: { 'vacuum.test': { state: 'cleaning' } } as HaEntityStateMap,
+      haStatesForUi: { 'vacuum.test': { state: 'cleaning', stateLabel: 'cleaning' } } as HaEntityStateMap,
     });
 
     act(() => {
@@ -144,7 +144,7 @@ describe('useVacuumCommands', () => {
     const context = createHarness({
       haStatesForUi: {
         'switch.vacuum_child_lock': { state: 'off', toggleOn: false },
-      } as MockEntityStateMap,
+      } as HaEntityStateMap,
     });
 
     await act(async () => {

@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it } from 'vitest';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import {
   buildLastKnownHome,
   clearLastKnownHome,
@@ -16,7 +16,7 @@ import {
 
 const NOW = Date.UTC(2026, 8, 30, 9, 0, 0);
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'light.kitchen': {
     state: 'on',
     brightness: 60,
@@ -92,7 +92,7 @@ describe('what the snapshot keeps', () => {
 });
 
 describe('the size cap', () => {
-  const many: MockEntityStateMap = Object.fromEntries(
+  const many: HaEntityStateMap = Object.fromEntries(
     Array.from({ length: 200 }, (_, index) => [
       `sensor.reading_${index}`,
       { state: String(index), rawAttributes: { friendly_name: `Reading ${index}`, unit_of_measurement: 'kWh', device_class: 'energy' } },

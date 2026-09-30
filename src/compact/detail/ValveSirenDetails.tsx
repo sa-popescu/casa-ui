@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ArrowDown, ArrowUp, BellOff, Siren, Square } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { ChoiceRow, DetailSection, RangeField, humanizeOption, numberAttribute } from './DetailParts';
 import { ActionButton, StatusLine } from './DeviceParts';
 
@@ -22,12 +22,12 @@ const VALVE_SET_POSITION = 4;
 const VALVE_STOP = 8;
 const SIREN_TONES = 4;
 
-function features(entity: MockEntityState) {
+function features(entity: HaEntityState) {
   return entity.supportedFeatures ?? numberAttribute(entity.rawAttributes, 'supported_features') ?? 0;
 }
 
 // A water or gas valve: open, stop, close, and a position when it has one.
-export function ValveDetail({ entity, commands }: { entity: MockEntityState; commands: ValveCommands }) {
+export function ValveDetail({ entity, commands }: { entity: HaEntityState; commands: ValveCommands }) {
   const { t, formatNumber } = useI18n();
   const supported = features(entity);
   const position = numberAttribute(entity.rawAttributes, 'current_position');
@@ -81,7 +81,7 @@ function toneOptions(raw: unknown): Array<{ value: string; label: string }> {
 
 // A siren: sounds or goes quiet on a deliberate button, with the tone picked
 // first when the siren has several.
-export function SirenDetail({ entity, commands }: { entity: MockEntityState; commands: SirenCommands }) {
+export function SirenDetail({ entity, commands }: { entity: HaEntityState; commands: SirenCommands }) {
   const { t } = useI18n();
   const isOn = entity.state === 'on';
   const tones = (features(entity) & SIREN_TONES) !== 0 ? toneOptions(entity.rawAttributes?.available_tones) : [];

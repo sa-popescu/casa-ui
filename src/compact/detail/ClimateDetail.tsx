@@ -1,7 +1,7 @@
 import { Droplet, Flame, Snowflake, Sun, Wind, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import {
   BigStepper,
   ChoiceRow,
@@ -54,7 +54,7 @@ const ACTION_LABELS: Record<string, TranslationKey> = {
   defrosting: 'detailDevices.state.defrosting',
 };
 
-export function ClimateDetail({ entity, commands }: { entity: MockEntityState; commands: ClimateCommands }) {
+export function ClimateDetail({ entity, commands }: { entity: HaEntityState; commands: ClimateCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const label = (value: string) => optionLabel(value, t);

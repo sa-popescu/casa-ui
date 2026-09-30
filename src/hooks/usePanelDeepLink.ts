@@ -1,10 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
 import { buildStandaloneLocation, isStandaloneRoute } from '../navigation/standaloneRoutes';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
+import { isRecord } from '../utils/values';
 
 // Opens the view named by a Home Assistant URL below the panel, so
 // https://<ha>/casaui/bebe lands directly on the baby monitor.

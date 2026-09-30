@@ -63,7 +63,9 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/client_log/report", "casaui/client_log/list",
   "casaui/modes/get", "casaui/modes/set", "casaui/modes/activate",
   "casaui/notifications/get", "casaui/notifications/set", "casaui/notifications/test",
-  "casaui/notifications/history",
+  "casaui/notifications/history", "casaui/notifications/summary",
+  "casaui/music/browse", "casaui/music/search", "casaui/music/item", "casaui/music/play",
+  "casaui/music/queue", "casaui/music/queue_command", "casaui/music/favorite",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -92,6 +94,17 @@ const RADIO_STREAM_PATH = /^\/api\/casaui\/radio\/stream\?uri=library%3A%2F%2Fra
 const LIBRARY_RADIO_URI = /^library:\/\/radio\/\d{1,9}$/;
 // A Casa UI TV relay session id (secrets.token_urlsafe(32)), sent back to renew it.
 const TV_SESSION_ID = /^[A-Za-z0-9_-]{43}$/;
+// The music library (custom_components/casaui/music.py): a Music Assistant
+// item of the five kinds, from the library or from a provider instance, and a
+// media_player entity. The integration checks the provider and the player too.
+const MUSIC_LIBRARY_URI = /^library:\/\/(?:artist|album|track|playlist|radio)\/\d{1,12}$/;
+const MUSIC_PROVIDER_URI = /^([a-z0-9_]{1,40}(?:--[A-Za-z0-9]{1,40})?):\/\/(?:artist|album|track|playlist|radio)\/([^\u0000-\u001f\u007f]{1,512})$/;
+const MUSIC_PARENT_SEGMENT = /(?:^|\/)\.\.(?:\/|$)/;
+const MUSIC_PLAYER_ENTITY = /^media_player\.[a-z0-9_]{1,200}$/;
+const MUSIC_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+const MUSIC_BROWSE_KINDS = new Set(["artists", "albums", "playlists", "tracks", "radios"]);
+const MUSIC_PLAY_MODES = new Set(["play", "next", "add"]);
+const MUSIC_QUEUE_COMMANDS = new Set(["next", "previous", "clear"]);
 // A deep link below the panel, e.g. /casaui/bebe. One lower-case segment.
 const PANEL_ROUTE_PATH = /^\/[a-z0-9-]{1,32}$/;
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -463,8 +476,63 @@ const isValidEnergyMessage = (message) => {
   }
   return isValidStatisticsQuery(message);
 };
+const isMusicUri = (value) => {
+  if (typeof value !== "string" || value.length > 600) return false;
+  if (MUSIC_LIBRARY_URI.test(value)) return true;
+  const match = MUSIC_PROVIDER_URI.exec(value);
+  return Boolean(match) && match[1] !== "library" && !MUSIC_PARENT_SEGMENT.test(match[2]);
+};
+const isWholeIn = (value, minimum, maximum) =>
+  typeof value === "number" && Number.isInteger(value) && value >= minimum && value <= maximum;
+const musicExactKeys = (message, required, optional = []) =>
+  required.every((key) => key in message) &&
+  Object.keys(message).every((key) => required.includes(key) || optional.includes(key));
+const isOptionalWhole = (value, minimum, maximum) => value === undefined || isWholeIn(value, minimum, maximum);
+const isValidMusicMessage = (message) => {
+  const isPlayer = typeof message.player === "string" && MUSIC_PLAYER_ENTITY.test(message.player);
+  switch (message.type) {
+    case "casaui/music/browse":
+      // Exactly { type, kind, page } plus limit (1-50) and favorite.
+      return musicExactKeys(message, ["type", "kind", "page"], ["limit", "favorite"]) &&
+        MUSIC_BROWSE_KINDS.has(message.kind) && isWholeIn(message.page, 0, 10000) &&
+        isOptionalWhole(message.limit, 1, 50) &&
+        (message.favorite === undefined || typeof message.favorite === "boolean");
+    case "casaui/music/search": {
+      // Exactly { type, query } plus limit (1-25); 1-100 characters, one line.
+      const query = typeof message.query === "string" ? message.query.trim() : "";
+      return musicExactKeys(message, ["type", "query"], ["limit"]) &&
+        query.length > 0 && query.length <= 100 && !MUSIC_CONTROL_CHARACTERS.test(query) &&
+        isOptionalWhole(message.limit, 1, 25);
+    }
+    case "casaui/music/item":
+      // Exactly { type, uri } plus the page (0-1000) and limit (1-50) of its tracks.
+      return musicExactKeys(message, ["type", "uri"], ["page", "limit"]) && isMusicUri(message.uri) &&
+        isOptionalWhole(message.page, 0, 1000) && isOptionalWhole(message.limit, 1, 50);
+    case "casaui/music/play":
+      // Exactly { type, uris, player, mode }: 1-50 distinct items, one player.
+      return musicExactKeys(message, ["type", "uris", "player", "mode"]) && Array.isArray(message.uris) &&
+        message.uris.length >= 1 && message.uris.length <= 50 && message.uris.every(isMusicUri) &&
+        new Set(message.uris).size === message.uris.length && isPlayer && MUSIC_PLAY_MODES.has(message.mode);
+    case "casaui/music/queue":
+      // Exactly { type, player } plus page (0-10000) and limit (1-50).
+      return musicExactKeys(message, ["type", "player"], ["page", "limit"]) && isPlayer &&
+        isOptionalWhole(message.page, 0, 10000) && isOptionalWhole(message.limit, 1, 50);
+    case "casaui/music/queue_command":
+      // Exactly { type, player, command }: next, previous or clear.
+      return musicExactKeys(message, ["type", "player", "command"]) && isPlayer &&
+        MUSIC_QUEUE_COMMANDS.has(message.command);
+    case "casaui/music/favorite":
+      // Exactly { type, uri, favorite }: one library item, on or off.
+      return musicExactKeys(message, ["type", "uri", "favorite"]) &&
+        typeof message.uri === "string" && MUSIC_LIBRARY_URI.test(message.uri) &&
+        typeof message.favorite === "boolean";
+    default:
+      return false;
+  }
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
+  if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type === "frontend/get_system_data") {
     return message.key === SHARED_HOUSE_KEY || message.key === DASHBOARD_REVISIONS_KEY ||
       message.key === DASHBOARD_RESET_MARKER_KEY || message.key === APP_CONFIGURATIONS_KEY;
@@ -555,8 +623,10 @@ const isValidWsMessage = (message) => {
     return houseModeExactKeys(message, ["type", "mode_id"]) &&
       typeof message.mode_id === "string" && HOUSE_MODE_ID.test(message.mode_id);
   }
-  if (message.type === "casaui/notifications/get" || message.type === "casaui/notifications/history") {
-    // Exactly { type }; the integration answers administrators only.
+  if (message.type === "casaui/notifications/get" || message.type === "casaui/notifications/history" ||
+    message.type === "casaui/notifications/summary") {
+    // Exactly { type }. The summary is every member's read-only view; the
+    // integration answers the other two to administrators only.
     return hasOnlyKeys(message, ["type"]);
   }
   if (message.type === "casaui/notifications/set") {
@@ -1041,7 +1111,7 @@ The parent advertises `webrtc_signing` and raises `bridgeProtocolVersion` to 4. 
 
 ## Radio
 
-The Radio section of the Media page plays the stations of the Music Assistant library. On a Music Assistant player it calls `music_assistant.play_media` through `call_service`, which needs nothing new. On the device showing the dashboard it plays the station in an `<audio>` element through the Casa UI integration, which adds two things:
+The Radio page (`/media?tab=radio`, with a short shelf on the Media page) plays the stations of the Music Assistant library. On a Music Assistant player it calls `music_assistant.play_media` through `call_service`, which needs nothing new. On the device showing the dashboard it plays the station in an `<audio>` element through the Casa UI integration, which adds two things:
 
 - `casaui/radio/stations`, a websocket command that lists the library radios (name, `library://radio/<id>`, logo, favourite);
 - `casaui/radio/favorite`, a websocket command that adds one library radio to Music Assistant's favourites or takes it out (`{ uri, favorite }`). The parent passes it only as exactly `{ type, uri, favorite }`, with `uri` matching `^library://radio/\d{1,9}$` and `favorite` a boolean, and the integration checks the same again. An older panel file refuses it, and the dashboard then says the favourite could not be saved;
@@ -1059,6 +1129,24 @@ The TV section of the Media page plays the channels of the DigiTV add-on on the 
 Browsers without Widevine (every browser on iPhone and iPad, where WebKit has FairPlay only) cannot play the Digi DASH channels at all; the TV page detects that, plays the clear channels (natively in Safari's own player, or through Shaka where the browser has Media Source Extensions) and shows the others dimmed with the reason. Nothing is decrypted or worked around. A native `<video src>` shows its address in the page, so that address uses the media id: it reaches `hls/` paths only (public broadcasts), and the session id itself never appears in the DOM.
 
 A `<video>` element and Shaka cannot send the Home Assistant token, so the session id in the path is the credential: 256 random bits, bound to the user who asked for it, kept in memory only (a Home Assistant restart forgets it and the page asks again) and refused once that user is deactivated. No path is signed, so `auth/sign_path` is unchanged. An older panel file refuses the command, and the TV page then says it cannot start through Home Assistant.
+
+## Music library
+
+The Library tab of the Media page (`/media?tab=library`) browses the owner's Music Assistant library and plays it on a Music Assistant player. The Casa UI integration (`custom_components/casaui/music.py`) answers through the Music Assistant client of Home Assistant's own Music Assistant integration; any signed-in user may send these commands, none is administrative:
+
+- `casaui/music/browse` with `{ kind, page }` and optionally `limit` and `favorite` answers `{ kind, favorite, items, page, limit, has_more }`: `kind` is `artists`, `albums`, `playlists`, `tracks` or `radios`, `page` 0 to 10000, `limit` 1 to 50 (40 by default), in name order, favourites only when `favorite` is true;
+- `casaui/music/search` with `{ query }` and optionally `limit` (1 to 25, 12 by default) searches the library and answers `{ query, artists, albums, tracks, playlists, radios }`; `query` is 1 to 100 characters without control characters;
+- `casaui/music/item` with `{ uri }` and optionally `page` (0 to 1000) and `limit` (1 to 50) answers `{ item, tracks, albums }`: an album's, a playlist's or an artist's tracks a page at a time as `{ items, page, limit, has_more, total }` (a playlist lists its first 1000), an artist's albums, and null where the kind has none;
+- `casaui/music/play` with `{ uris, player, mode }` plays 1 to 50 distinct items on `player`, a `media_player` entity of the Music Assistant integration, `mode` being `play` (now), `next` or `add` (at the end of the queue). It calls `music_assistant.play_media` with the caller's context, so Home Assistant checks the user's control of the player and Music Assistant plays as the linked user;
+- `casaui/music/queue` with `{ player }` and optionally `page` and `limit` answers what the player's active queue plays now and what comes next: `{ player, available, state, shuffle, repeat, total, current_index, current, items, page, limit, has_more }`;
+- `casaui/music/queue_command` with `{ player, command }` skips to the next or the previous item or clears the queue (`next`, `previous`, `clear`), through `media_player.media_next_track`, `media_player.media_previous_track` and `media_player.clear_playlist` with the caller's context;
+- `casaui/music/favorite` with `{ uri, favorite }` marks one library item as a Music Assistant favourite or takes the mark off.
+
+An item is `{ uri, kind, name, version, artists, album, year, duration, favorite, image }`. A `uri` is `library://<kind>/<id>` for the library or `<provider instance>://<kind>/<id>` for a track of an album or a playlist that is not in the library, with `kind` one of `artist`, `album`, `track`, `playlist`, `radio`; the integration also refuses a provider Music Assistant has not loaded and a player that is disabled, of another integration or unknown to Music Assistant. Errors come back as `music_unavailable` (Music Assistant is not set up or not running), `unknown_item`, `unknown_player`, `unauthorized` or `music_failed`.
+
+Covers: the page's CSP allows images only from Home Assistant's own origin, `data:` and `blob:`. `image` is therefore a path on Home Assistant, `/api/casaui/music/image/<session>/<image id>`, where `<image id>` is the opaque id Music Assistant gives each image (64 hex characters) and `<session>` 256 random bits tied to the user who received the answer, like the TV relay's media id, since an `<img>` cannot send the token. The view serves only ids an answer handed out, fetches them from Music Assistant's own `/imageproxy` at 256 px on the server the Music Assistant integration is connected to and nowhere else, refuses anything that is not a JPEG, PNG, WebP or GIF by its bytes, and keeps at most 5000 ids and 8 MB of covers in memory. Sessions last 12 hours and die with a deactivated user.
+
+The parent passes each command only in exactly the shape above: the known keys, the known kinds, modes and commands, whole numbers in range, 1 to 50 distinct URIs matching `^library://(artist|album|track|playlist|radio)/\d{1,12}$` or `^<provider>://(artist|album|track|playlist|radio)/<id>$` (no control characters, no `..` segment, at most 600 characters), a `media_player.*` entity and, for a favourite, a library URI only. The dashboard refuses the same messages on its side. No capability is advertised: with an older parent or integration the commands are refused and the Library tab says the integration needs an update.
 
 ## Frontend user data
 
@@ -1131,13 +1219,14 @@ Rules that send push notifications with buttons to chosen people of the house th
 - `casaui/notifications/get` with nothing else answers `{ document: "notifications", value, revision, updated_at, fingerprint, recipients, rule_status, language }`: the stored rules (`value` null while there are none), `recipients` as `{ people: [{ id, name, services }], devices: [{ id, name, person }] }`, and per rule `{ last_sent_at, entities, active, snoozed }`;
 - `casaui/notifications/set` with `{ value, expected_fingerprint }` stores the rules only if they still have `expected_fingerprint` (null: there were none), under one lock, runs them at once and answers `{ status: "saved" | "conflict", document, value, revision, updated_at, fingerprint }`. The dashboard applies its change again to the rules of a conflict;
 - `casaui/notifications/test` with `{ recipient }` sends one test notification with a "Got it" button and answers `{ status: "sent" | "partial" | "failed" | "no_recipients" | "throttled", targets }` (five tests in ten minutes);
-- `casaui/notifications/history` with nothing else answers `{ entries }`, the last 100 notifications, tests and button presses, newest first, each with who pressed (`user_name`), never a user id or an action id.
+- `casaui/notifications/history` with nothing else answers `{ entries }`, the last 100 notifications, tests and button presses, newest first, each with who pressed (`user_name`), never a user id or an action id;
+- `casaui/notifications/summary` with nothing else (any signed-in user) answers `{ rules }`, each rule as a member reads it on Settings › My home › Notifications: `{ id, kind, name, enabled, entities, minutes, mode, threshold, state, action, quiet_hours, repeat_minutes, recipients }` with `action` the custom button's verb or null and `recipients` names only. No custom message, recipient ids, fingerprint or runtime state.
 
-All four are for administrators: the answers name the people and phones of the house. The document is exactly `{ schema: "casaui-notifications", version: 1, rules }` with at most 50 rules. A rule is exactly `{ id, kind, name, enabled, entities, minutes, recipients, quiet_hours, repeat_minutes }` plus its template's fields (`mode` "away" or "duration" for `left_on`, `threshold` 5 to 50 for `low_battery`, and `state`, `action`, `message` for `custom`): `id` 1 to 24 of `a-z0-9` and not `test`; `name` at most 60 characters on one line; 0 to 50 unique entities of the template's domains (none only for `low_battery` and `safety`, meaning every matching sensor, the phones' own batteries left out); `minutes` within the template's bounds; 1 to 10 recipients, each `person.*` or `mobile_app_*`; `quiet_hours` null or exactly `{ start, end }` as two different `HH:MM`; `repeat_minutes` null or 15 to 1440 (5 to 1440 for `safety`, always null for `low_battery`); `action` null or exactly `{ verb, entity_id }` with a verb the target's domain supports.
+The other four are for administrators: their answers name the people and phones of the house, and they change or test the rules. The document is exactly `{ schema: "casaui-notifications", version: 1, rules }` with at most 50 rules. A rule is exactly `{ id, kind, name, enabled, entities, minutes, recipients, quiet_hours, repeat_minutes }` plus its template's fields (`mode` "away" or "duration" for `left_on`, `threshold` 5 to 50 for `low_battery`, and `state`, `action`, `message` for `custom`): `id` 1 to 24 of `a-z0-9` and not `test`; `name` at most 60 characters on one line; 0 to 50 unique entities of the template's domains (none only for `low_battery` and `safety`, meaning every matching sensor, the phones' own batteries left out); `minutes` within the template's bounds; 1 to 10 recipients, each `person.*` or `mobile_app_*`; `quiet_hours` null or exactly `{ start, end }` as two different `HH:MM`; `repeat_minutes` null or 15 to 1440 (5 to 1440 for `safety`, always null for `low_battery`); `action` null or exactly `{ verb, entity_id }` with a verb the target's domain supports.
 
 The buttons are safe by construction: each carries an action id the integration issued, `CASAUI_<rule>_<VERB>_<64 random bits>`, and the `mobile_app_notification_action` event is honoured only for an id that is still pending (the latest notification of that rule and entity, at most 12 hours old, dropped when the condition ends), only from a Home Assistant user the notification was sent to (the event's context), and only once. The service runs as that user, so Home Assistant checks their permissions and the logbook names them. Nothing opens, unlocks or disarms. The integration never notifies in a loop: one notification per rule and entity every 5 minutes (1 for safety), 30 an hour for the house plus 20 for safety alarms, "stopped answering" held back for 10 minutes after a start, and a tag per rule and entity so a reminder replaces the previous notification and a resolved one is cleared. The rules are in `.storage/casaui_notifications` and the runtime state (episodes, pending buttons, last sends, history) in `.storage/casaui_notifications_state`, so a restart re-arms the timers from the current states without sending anything twice.
 
-The parent passes `casaui/notifications/get` and `casaui/notifications/history` only as exactly `{ type }`, `casaui/notifications/test` only as exactly `{ type, recipient }`, and `casaui/notifications/set` only as exactly `{ type, value, expected_fingerprint }` with every rule of that shape, a 64 lower-case hex or null fingerprint and at most 1 MiB of JSON. The dashboard refuses the same messages on its side, and the integration checks everything again. No capability is advertised: with an older parent or integration the commands are refused and the page says the integration needs an update.
+The parent passes `casaui/notifications/get`, `casaui/notifications/history` and `casaui/notifications/summary` only as exactly `{ type }`, `casaui/notifications/test` only as exactly `{ type, recipient }`, and `casaui/notifications/set` only as exactly `{ type, value, expected_fingerprint }` with every rule of that shape, a 64 lower-case hex or null fingerprint and at most 1 MiB of JSON. The dashboard refuses the same messages on its side, and the integration checks everything again. No capability is advertised: with an older parent or integration the commands are refused and the page says the integration needs an update.
 
 ## Protocol 6: connection, batching, heartbeat
 

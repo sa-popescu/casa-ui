@@ -1,7 +1,7 @@
 import { RotateCcw, RotateCw } from 'lucide-react';
 import { Switch } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import {
   ChoiceRow,
   DetailSection,
@@ -27,7 +27,7 @@ export type FanCommands = {
 // Up to eight speeds read better as chips than as a slider.
 const MAX_SPEED_CHIPS = 8;
 
-export function FanDetail({ entity, commands }: { entity: MockEntityState; commands: FanCommands }) {
+export function FanDetail({ entity, commands }: { entity: HaEntityState; commands: FanCommands }) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const isOn = entity.state === 'on';

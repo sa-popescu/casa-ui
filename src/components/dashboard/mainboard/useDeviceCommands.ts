@@ -7,7 +7,7 @@ import { useDeviceCommandCoordinator, type DeviceCommandRollbackReason } from '.
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
 import { toggleTileDevice } from './compactDeviceCommands';
 import { createEntityOverlay } from './entityOverlay';
 import type { HaServiceRegistry } from './mainBoardCameraModel';
@@ -49,7 +49,7 @@ export type HaCoordinatedCommand = {
   payload?: Record<string, unknown>;
   timeoutMs: number;
   confirmation?: 'entity_state' | 'service_response';
-  confirm?: (entity: MockEntityState | undefined) => boolean;
+  confirm?: (entity: HaEntityState | undefined) => boolean;
   errorMessage: string;
 };
 

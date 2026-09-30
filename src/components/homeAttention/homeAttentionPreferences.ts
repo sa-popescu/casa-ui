@@ -59,7 +59,7 @@ export function normalizeHomeAttentionPreferences(value: unknown): HomeAttention
   }
 
   const candidate = value as Partial<HomeAttentionPreferences>;
-  const categories =
+  const categories: Partial<Record<HomeAttentionCategory, unknown>> =
     candidate.categories && typeof candidate.categories === 'object'
       ? candidate.categories
       : {};

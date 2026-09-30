@@ -1,6 +1,6 @@
 import { Repeat, Repeat1, Shuffle, Volume2, VolumeX } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { numberAttribute, stringAttribute, stringList } from './DetailParts';
 import { SelectField } from './DeviceParts';
 import './detailExtras.css';
@@ -27,12 +27,12 @@ const REPEAT_LABELS = {
   one: 'detailExtras.repeatOne',
 } as const;
 
-function readBoolean(entity: MockEntityState, key: string): boolean | undefined {
+function readBoolean(entity: HaEntityState, key: string): boolean | undefined {
   const raw = entity.rawAttributes?.[key];
   return typeof raw === 'boolean' ? raw : undefined;
 }
 
-export function MediaExtras({ entity, commands }: { entity: MockEntityState; commands: MediaExtraCommands }) {
+export function MediaExtras({ entity, commands }: { entity: HaEntityState; commands: MediaExtraCommands }) {
   const { t } = useI18n();
   const attributes = entity.rawAttributes;
   const features = entity.supportedFeatures ?? numberAttribute(attributes, 'supported_features') ?? 0;

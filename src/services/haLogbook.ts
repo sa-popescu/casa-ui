@@ -25,7 +25,7 @@
  * React.
  */
 
-import { isRecordObject } from '../components/dashboard/mainboard/mainBoardValueUtils';
+import { isRecord } from '../utils/values';
 
 /** Default look-back. One day is what "what happened" means to a person. */
 export const LOGBOOK_DEFAULT_WINDOW_HOURS = 24;
@@ -135,7 +135,7 @@ export function parseActivityEvents(
 
   const events: ActivityEvent[] = [];
   payload.forEach((entry, index) => {
-    if (!isRecordObject(entry)) return;
+    if (!isRecord(entry)) return;
     const timestampMs = parseLogbookWhen(entry.when);
     if (timestampMs === undefined) return;
 

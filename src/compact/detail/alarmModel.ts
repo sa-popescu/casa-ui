@@ -1,5 +1,5 @@
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import {
   ALARM_FEATURE_ARM_AWAY,
   ALARM_FEATURE_ARM_CUSTOM_BYPASS,
@@ -58,7 +58,7 @@ export type AlarmDetailModel = {
   changedBy?: string;
 };
 
-export function alarmModes(entity: MockEntityState | undefined): AlarmMode[] {
+export function alarmModes(entity: HaEntityState | undefined): AlarmMode[] {
   const features = resolveAlarmSupportedFeatures(entity);
   if (typeof features !== 'number') return FALLBACK_MODES;
   return MODE_FEATURES.filter(([, bit]) => (features & bit) !== 0).map(([mode]) => mode);
@@ -68,7 +68,7 @@ export function alarmStateKey(state: string): TranslationKey {
   return STATE_KEYS[normalizeAlarmState(state)] ?? 'detail.alarm.state.unknown';
 }
 
-export function describeAlarm(entity: MockEntityState | undefined): AlarmDetailModel {
+export function describeAlarm(entity: HaEntityState | undefined): AlarmDetailModel {
   // While a command of ours is on its way, MainBoard shows "arming" or
   // "disarming" on the state itself.
   const state = normalizeAlarmState(entity?.state);

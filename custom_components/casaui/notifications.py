@@ -5,8 +5,13 @@ compare-and-set like the shared documents (shared_store.py). The engine
 (notification_engine.py) runs them in Home Assistant, so they work with the
 app closed; its runtime state lives under .storage/casaui_notifications_state.
 
-Websocket commands, all for administrators only (the answers name the people
-and phones of the house):
+Websocket commands. ``summary`` is for every signed-in user; the other four
+are for administrators only (their answers name the people and phones of the
+house, and they change or test the rules):
+
+* ``casaui/notifications/summary`` answers ``{rules}``: each rule as a member
+  may read it (what it watches and when, on or off, who receives it by name),
+  with no custom message, recipient ids, fingerprint or runtime state.
 
 * ``casaui/notifications/get`` answers ``{document, value, revision,
   updated_at, fingerprint, recipients, rule_status, language}``: the stored
@@ -61,6 +66,7 @@ from .notification_rules import (
     Snapshot,
     is_auto_candidate,
     is_notifications_document,
+    member_view,
     parse_rules,
     presence_from_people,
     validate_document,
@@ -91,6 +97,7 @@ GET_TYPE = "casaui/notifications/get"
 SET_TYPE = "casaui/notifications/set"
 TEST_TYPE = "casaui/notifications/test"
 HISTORY_TYPE = "casaui/notifications/history"
+SUMMARY_TYPE = "casaui/notifications/summary"
 
 NOTIFICATIONS_SPEC = DocumentSpec(
     document_id=DOCUMENT_ID,
@@ -511,6 +518,24 @@ async def _ws_notifications_test(
     connection.send_result(msg["id"], await engine.async_send_test(recipient))
 
 
+@websocket_api.websocket_command({vol.Required("type"): SUMMARY_TYPE})
+@websocket_api.async_response
+async def _ws_notifications_summary(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    # Any signed-in user: the household sees which rules exist and who they
+    # reach, read-only. Nothing here can change or trigger a notification.
+    try:
+        record = await _manager(hass).store.async_read()
+    except InvalidDocumentError as error:
+        connection.send_error(msg["id"], websocket_api.ERR_INVALID_FORMAT, str(error))
+        return
+    directory = discover_directory(hass)
+    names = {person["id"]: person["name"] for person in directory.people}
+    names.update({device["id"]: device["name"] for device in directory.devices})
+    connection.send_result(msg["id"], {"rules": member_view(record.value, names)})
+
+
 @websocket_api.websocket_command({vol.Required("type"): HISTORY_TYPE})
 @websocket_api.async_response
 async def _ws_notifications_history(
@@ -541,6 +566,7 @@ def async_register_notifications(hass: HomeAssistant) -> None:
         _ws_notifications_set,
         _ws_notifications_test,
         _ws_notifications_history,
+        _ws_notifications_summary,
     ):
         websocket_api.async_register_command(hass, handler)
 

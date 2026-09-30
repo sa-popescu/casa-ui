@@ -5,6 +5,7 @@ import type {
   WidgetTypeLayoutOverrides,
 } from '../types/widgetTypeLayout';
 import { hydrateWidgetRuntimeDefaults } from './dashboardPersistenceProjection';
+import { isRecord } from '../utils/values';
 
 export type DashboardRevisionSource = 'edit' | 'rollback' | 'migration';
 
@@ -123,10 +124,6 @@ export interface DashboardConfigurationCache {
   loadSharedHouseConfiguration(): SharedHouseConfiguration | null;
   saveSharedHouseConfiguration(document: SharedHouseConfiguration): void;
   clearSharedHouseConfiguration(): void;
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 function normalizeEntityIds(value: unknown): string[] | null {

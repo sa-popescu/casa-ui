@@ -1,15 +1,10 @@
 import React from 'react';
 import { Search } from 'lucide-react';
-import { clsx } from 'clsx';
-import { twMerge } from 'tailwind-merge';
 import { IconGlyph } from './IconGlyph';
 import { useI18n } from '../../i18n/I18nProvider';
 import { normalizeName } from './utils';
 import GlassModal from '../../components/ui/GlassModal';
-
-function cn(...values) {
-  return twMerge(clsx(values));
-}
+import { cn } from '../../utils/cn';
 
 export function SelectionModal({
   isOpen,

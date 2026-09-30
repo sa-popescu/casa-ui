@@ -1,3 +1,4 @@
+import { isRecord } from '../utils/values';
 /**
  * The household's electricity tariff, set by a Home Assistant administrator
  * and kept in Casa UI's shared app configuration under 'consumption.tariff'.
@@ -37,10 +38,6 @@ export type SharedEnergyTariff = {
   updatedAt: string;
   updatedByUserId: string;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isPrice(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= MAX_PRICE_PER_KWH;

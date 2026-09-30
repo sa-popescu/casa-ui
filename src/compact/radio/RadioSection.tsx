@@ -1,35 +1,32 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Smartphone, Speaker, Star } from 'lucide-react';
+import { RotateCcw, Search, Smartphone, Speaker } from 'lucide-react';
 import { SectionHeader } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useRadioPlayer } from './RadioPlayerContext';
-import { groupRadioStations, stationLabel, type RadioStation, type RadioTarget } from './radioModel';
-import { StationLogo } from './StationLogo';
+import { RadioStationTile } from './RadioStationTile';
+import { arrangeRadioStations, filterRadioStations, stationLabel, type RadioStation, type RadioTarget } from './radioModel';
+import { effectiveRadioTarget, radioNeedsPlayer, tapRadioStation } from './radioTap';
 import './radio.css';
 
 // SomaFM has dozens of channels; the shelf shows this many until asked.
 const COLLAPSED_SHELF_SIZE = 8;
 const TARGET_HINT_ID = 'media-radio-target-hint';
-const DEVICE_TARGET: RadioTarget = { kind: 'device' };
 
-type Shelf = { id: 'recent' | 'local' | 'somafm'; stations: RadioStation[] };
-
-function sameTarget(first: RadioTarget | null, second: RadioTarget) {
-  if (!first) return false;
-  if (first.kind === 'device' || second.kind === 'device') return first.kind === second.kind;
-  return first.entityId === second.entityId;
-}
+type Shelf = { id: 'results' | 'favorites' | 'recent' | 'local' | 'somafm'; stations: RadioStation[] };
 
 /**
- * The radio shelf of the Media page: where to play (this device or a Music
- * Assistant player), the stations played last on this device and the
- * owner's stations. Tapping the playing station stops it; after a failure
- * the same tap tries it again.
+ * Every station of the owner's Music Assistant radio library, as the Radio
+ * page shows it: where to play (this device or a Music Assistant player), a
+ * search, the favourites first, the stations played last on this device,
+ * then the rest. Each station has its own favourite button.
+ *
+ * `titled` adds the section's own "Radio" heading, for a page that has none.
  */
-export function RadioSection() {
+export function RadioSection({ titled = true }: { titled?: boolean }) {
   const { t, locale } = useI18n();
   const radio = useRadioPlayer();
   const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  const [query, setQuery] = useState('');
   // A station tapped while there was nowhere to play it: it starts as soon
   // as a player is chosen.
   const [pending, setPending] = useState<RadioStation | null>(null);
@@ -39,41 +36,30 @@ export function RadioSection() {
     if (radio && radio.stationsStatus === 'idle') radio.loadStations();
   }, [radio]);
 
-  const groups = useMemo(() => groupRadioStations(radio?.stations ?? [], locale), [locale, radio?.stations]);
+  const stations = radio?.stations;
+  const arranged = useMemo(() => arrangeRadioStations(stations ?? [], locale), [locale, stations]);
+  const searching = query.trim().length > 0;
+  const results = useMemo(
+    () => (searching ? filterRadioStations(stations ?? [], query, locale) : []),
+    [locale, query, searching, stations],
+  );
 
-  const selectedTarget = radio?.selectedTarget;
-  const players = radio?.players;
-  // A remembered player that is gone now falls back to this device.
-  const effectiveTarget: RadioTarget =
-    selectedTarget?.kind === 'player' && !players?.some((player) => player.entityId === selectedTarget.entityId)
-      ? DEVICE_TARGET
-      : (selectedTarget ?? DEVICE_TARGET);
-  // This device cannot play here (an older panel file, or outside Home
-  // Assistant) and no player is chosen: said in words, not only a tooltip.
-  const needsPlayer = effectiveTarget.kind === 'device' && radio?.canPlayOnDevice === false;
-
+  const needsPlayer = radio ? radioNeedsPlayer(radio, effectiveRadioTarget(radio)) : false;
   useEffect(() => {
     if (!needsPlayer) setPending(null);
   }, [needsPlayer]);
 
-  if (!radio || !players) return null;
+  if (!radio) return null;
 
+  const { players } = radio;
+  const effectiveTarget = effectiveRadioTarget(radio);
   const isEmpty = radio.stationsStatus === 'ready' && radio.stations.length === 0;
 
   const onStation = (station: RadioStation) => {
-    if (radio.station?.uri === station.uri && sameTarget(radio.activeTarget, effectiveTarget)) {
-      if (radio.status === 'error') radio.retry();
-      else if (radio.status === 'paused') radio.resume();
-      else radio.stop();
-      return;
-    }
-    if (needsPlayer) {
+    if (tapRadioStation(radio, station, effectiveTarget) === 'needs-player') {
       setPending(station);
       firstPlayerRef.current?.focus();
-      return;
     }
-    if (effectiveTarget !== radio.selectedTarget) radio.selectTarget(effectiveTarget);
-    radio.play(station, effectiveTarget);
   };
 
   const onPlayer = (entityId: string) => {
@@ -85,28 +71,31 @@ export function RadioSection() {
     }
   };
 
-  const shelves: Shelf[] = [
-    ...(radio.recent.length > 0 ? [{ id: 'recent' as const, stations: radio.recent }] : []),
-    ...groups,
-  ];
-  const shelfTitle = (shelf: Shelf) =>
-    shelf.id === 'recent' ? t('compact.radio.recent') : shelf.id === 'somafm' ? 'SomaFM' : t('compact.radio.myStations');
-
-  const stationTitle = (station: RadioStation, isCurrent: boolean) => {
-    if (!isCurrent) return undefined;
-    const name = stationLabel(station);
-    if (radio.status === 'error') return t('compact.radio.retryStation', { name });
-    if (radio.status === 'paused') return t('compact.radio.playStation', { name });
-    return t('compact.radio.stopStation', { name });
+  const shelves: Shelf[] = searching
+    ? [{ id: 'results', stations: results }]
+    : [
+        ...(arranged.favorites.length > 0 ? [{ id: 'favorites' as const, stations: arranged.favorites }] : []),
+        ...(radio.recent.length > 0 ? [{ id: 'recent' as const, stations: radio.recent }] : []),
+        ...(arranged.local.length > 0 ? [{ id: 'local' as const, stations: arranged.local }] : []),
+        ...(arranged.somafm.length > 0 ? [{ id: 'somafm' as const, stations: arranged.somafm }] : []),
+      ];
+  const shelfTitle = (shelf: Shelf) => {
+    if (shelf.id === 'results') return t('radioPage.results');
+    if (shelf.id === 'favorites') return t('radioPage.favorites');
+    if (shelf.id === 'recent') return t('compact.radio.recent');
+    if (shelf.id === 'somafm') return 'SomaFM';
+    return t('compact.radio.myStations');
   };
 
   return (
-    <section className="cx-radio mt-6" aria-labelledby="media-radio-title">
-      <SectionHeader
-        id="media-radio-title"
-        title={t('compact.radio.title')}
-        meta={radio.stations.length > 0 ? t('compact.radio.count', { count: radio.stations.length }) : undefined}
-      />
+    <section className="cx-radio" aria-labelledby={titled ? 'media-radio-title' : undefined} aria-label={titled ? undefined : t('compact.radio.title')}>
+      {titled ? (
+        <SectionHeader
+          id="media-radio-title"
+          title={t('compact.radio.title')}
+          meta={radio.stations.length > 0 ? t('compact.radio.count', { count: radio.stations.length }) : undefined}
+        />
+      ) : null}
 
       {isEmpty ? <p className="cx-radio__note">{t('compact.radio.empty')}</p> : null}
 
@@ -163,59 +152,55 @@ export function RadioSection() {
         </div>
       ) : null}
 
-      {shelves.map((shelf) => {
-        // The recent and the owner's own stations are all shown; SomaFM's long list folds.
-        const isOpen =
-          shelf.id !== 'somafm' || expanded[shelf.id] || shelf.stations.length <= COLLAPSED_SHELF_SIZE + 2;
-        const shown = isOpen ? shelf.stations : shelf.stations.slice(0, COLLAPSED_SHELF_SIZE);
-        return (
-          <div key={shelf.id} className="flex flex-col gap-2">
-            {shelves.length > 1 ? <h3 className="cx-radio__shelf-title">{shelfTitle(shelf)}</h3> : null}
-            <div className="cx-radio__grid">
-              {shown.map((station) => {
-                const isCurrent = radio.station?.uri === station.uri;
-                const failed = isCurrent && radio.status === 'error';
-                const label = [
-                  stationLabel(station),
-                  station.favorite ? t('compact.radio.favorite.marker') : null,
-                  failed ? t('compact.radio.retry') : null,
-                ]
-                  .filter(Boolean)
-                  .join(', ');
-                return (
-                  <button
-                    key={station.uri}
-                    type="button"
-                    className="cx-station"
-                    aria-pressed={isCurrent}
-                    aria-label={label}
-                    data-failed={failed ? '' : undefined}
-                    onClick={() => onStation(station)}
-                    title={stationTitle(station, isCurrent)}
-                  >
-                    <StationLogo station={station} />
-                    <span className="cx-station__name">{stationLabel(station)}</span>
-                    {failed ? (
-                      <RotateCcw className="cx-station__mark" size={14} aria-hidden="true" />
-                    ) : station.favorite ? (
-                      <Star className="cx-station__mark cx-station__mark--favorite" size={14} fill="currentColor" aria-hidden="true" />
-                    ) : null}
-                  </button>
-                );
-              })}
+      {radio.stations.length > 0 ? (
+        <label className="cx-radio-search">
+          <Search size={18} aria-hidden="true" />
+          <input
+            type="search"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            placeholder={t('radioPage.search')}
+            aria-label={t('radioPage.search')}
+            autoComplete="off"
+            spellCheck={false}
+          />
+        </label>
+      ) : null}
+
+      {searching && results.length === 0 ? (
+        <p className="cx-radio__note" role="status">{t('radioPage.searchEmpty', { query: query.trim() })}</p>
+      ) : null}
+
+      {shelves
+        .filter((shelf) => shelf.stations.length > 0)
+        .map((shelf) => {
+          // Only SomaFM's long list folds; everything else is shown whole.
+          const isOpen =
+            shelf.id !== 'somafm' || expanded[shelf.id] || shelf.stations.length <= COLLAPSED_SHELF_SIZE + 2;
+          const shown = isOpen ? shelf.stations : shelf.stations.slice(0, COLLAPSED_SHELF_SIZE);
+          const titleId = `media-radio-shelf-${shelf.id}`;
+          return (
+            <div key={shelf.id} className="flex flex-col gap-2" role="group" aria-labelledby={titleId}>
+              <h3 id={titleId} className="cx-radio__shelf-title">
+                {shelfTitle(shelf)}
+              </h3>
+              <div className="cx-radio__grid">
+                {shown.map((station) => (
+                  <RadioStationTile key={station.uri} station={station} radio={radio} onTap={onStation} favoriteToggle />
+                ))}
+              </div>
+              {!isOpen ? (
+                <button
+                  type="button"
+                  className="cx-radio-chip cx-radio__more"
+                  onClick={() => setExpanded((current) => ({ ...current, [shelf.id]: true }))}
+                >
+                  {t('compact.radio.showAll', { count: shelf.stations.length })}
+                </button>
+              ) : null}
             </div>
-            {!isOpen ? (
-              <button
-                type="button"
-                className="cx-radio-chip cx-radio__more"
-                onClick={() => setExpanded((current) => ({ ...current, [shelf.id]: true }))}
-              >
-                {t('compact.radio.showAll', { count: shelf.stations.length })}
-              </button>
-            ) : null}
-          </div>
-        );
-      })}
+          );
+        })}
     </section>
   );
 }

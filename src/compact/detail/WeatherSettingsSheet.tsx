@@ -2,7 +2,7 @@ import { CloudSun } from 'lucide-react';
 import { DetailSheet, SegmentedControl } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DashboardSection, WeatherForecastType, WeatherUnit } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { SettingField } from './CardSettingsSheet';
 import { DetailSection } from './DetailParts';
 import { WEATHER_DEFAULT_FORECAST_DAYS, WEATHER_MAX_FORECAST_DAYS, toEntityOptions } from './cardSettingsModel';
@@ -27,7 +27,7 @@ type WeatherSettingsSheetProps = {
   section: DashboardSection | null;
   // The entity the weather shows now, chosen or picked automatically.
   resolvedEntityId?: string;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   onChange: (patch: WeatherSettings) => void;
   onClose: () => void;
 };

@@ -5,6 +5,7 @@ import {
 } from '../../services/haAppConfigurationsRepository';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { STORAGE_KEY, normalizeSavedRecord, readSavedAutomations } from './utils';
+import { isRecord } from '../../utils/values';
 
 /**
  * The automations builder's records (the sentence behind each automation it
@@ -65,10 +66,6 @@ export type AutomationsSyncState =
   | 'pending'
   // This connection cannot store the shared configuration at all.
   | 'unsupported';
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function normalizeRecord(value: unknown): AutomationRecord | null {
   const record = normalizeSavedRecord(value) as AutomationRecord | null;

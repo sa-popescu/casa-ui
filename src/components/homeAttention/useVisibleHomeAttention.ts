@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { sameStringList, useEntityStates } from '../../hooks/useHaEntities';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import type { Widget } from '../../types/dashboardModels';
 import { buildHomeAttentionItems, type HomeAttentionArea, type HomeAttentionItem } from './homeAttentionEngine';
 import { useHomeAttentionPreferences } from './homeAttentionPreferences';
@@ -29,7 +29,7 @@ export type VisibleHomeAttentionInput = {
   sync?: { callApi?: DashboardHaApiCaller | null; canWrite: boolean; userId: string };
 };
 
-function selectEntityIds(states: MockEntityStateMap) {
+function selectEntityIds(states: HaEntityStateMap) {
   return Object.keys(states);
 }
 
@@ -94,7 +94,7 @@ export function useVisibleHomeAttention({
   }, []);
 
   const selectCandidateItems = useCallback(
-    (states: MockEntityStateMap) =>
+    (states: HaEntityStateMap) =>
       preferences.enabled
         ? buildHomeAttentionItems({
             connected,

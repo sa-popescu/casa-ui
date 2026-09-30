@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { clearAllWidgetSecrets, getWidgetSecrets, isWidgetSecretsRemembered } from '../../services/widgetSecrets';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { CardSettingsSheet } from './CardSettingsSheet';
 import {
   batteryOptions,
@@ -50,7 +50,7 @@ function widgetFor(kind: Widget['kind'], entityId: string, extra: Partial<Widget
   return { id: `card-${entityId}`, kind, title: '', entityId, status: '', isOn: false, layout: { i: entityId, x: 0, y: 0, w: 1, h: 1 }, ...extra };
 }
 
-const states: MockEntityStateMap = {
+const states: HaEntityStateMap = {
   'lock.front': { state: 'locked', rawAttributes: { friendly_name: 'Front door' } },
   'lock.back': { state: 'locked', rawAttributes: { friendly_name: 'Back door' } },
   'alarm_control_panel.home': { state: 'disarmed', rawAttributes: { friendly_name: 'House alarm' } },
@@ -61,7 +61,7 @@ const states: MockEntityStateMap = {
   'input_boolean.guest': { state: 'off', rawAttributes: { friendly_name: 'Guest mode' } },
   'weather.home': { state: 'sunny', rawAttributes: { friendly_name: 'Home', supported_features: 3 } },
   'weather.backup': { state: 'cloudy', rawAttributes: { friendly_name: 'Backup' } },
-} as MockEntityStateMap;
+} as HaEntityStateMap;
 
 describe('cardSettingsModel', () => {
   it('keeps activity settings within what the logbook serves', () => {
@@ -74,7 +74,7 @@ describe('cardSettingsModel', () => {
 
   it('lists entities by name, with the id beside a name two of them share', () => {
     const options = toEntityOptions(
-      { 'light.a': { state: 'on', rawAttributes: { friendly_name: 'Lamp' } }, 'light.b': { state: 'on', rawAttributes: { friendly_name: 'Lamp' } }, 'light.c': { state: 'on', rawAttributes: { friendly_name: 'Desk' } } } as MockEntityStateMap,
+      { 'light.a': { state: 'on', rawAttributes: { friendly_name: 'Lamp' } }, 'light.b': { state: 'on', rawAttributes: { friendly_name: 'Lamp' } }, 'light.c': { state: 'on', rawAttributes: { friendly_name: 'Desk' } } } as HaEntityStateMap,
       ['light.a', 'light.b', 'light.c'],
     );
     expect(options.map((option) => option.label)).toEqual(['Desk', 'Lamp (light.a)', 'Lamp (light.b)']);

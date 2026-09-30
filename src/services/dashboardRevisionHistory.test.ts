@@ -57,7 +57,7 @@ describe('dashboard revision history', () => {
     for (let revision = 1; revision <= 7; revision += 1) {
       history = archiveDashboardRevision(history, document(revision));
     }
-    expect(history.entries.map((entry) => entry.revision)).toEqual([7, 6, 5, 4]);
+    expect(history?.entries.map((entry) => entry.revision)).toEqual([7, 6, 5, 4]);
     expect(parseDashboardRevisionHistory(history)?.entries).toHaveLength(4);
   });
 

@@ -1,5 +1,5 @@
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { formatMoment, readTimestampMs } from './detailTime';
 import { humanizeOption } from './optionLabels';
 
@@ -60,7 +60,7 @@ export function isAlertingBinarySensor(deviceClass: string | undefined, isOn: bo
   return isOn && Boolean(deviceClass && ALERTING_BINARY_CLASSES.has(deviceClass));
 }
 
-function stringAttribute(entity: MockEntityState | undefined, key: string): string | undefined {
+function stringAttribute(entity: HaEntityState | undefined, key: string): string | undefined {
   const raw = entity?.rawAttributes?.[key];
   return typeof raw === 'string' && raw.trim() ? raw.trim() : undefined;
 }
@@ -88,7 +88,7 @@ export function sensorFractionDigits(deviceClass: string | undefined, unit: stri
   return 2;
 }
 
-function numericValue(entity: MockEntityState): number | undefined {
+function numericValue(entity: HaEntityState): number | undefined {
   if (typeof entity.numericValue === 'number' && Number.isFinite(entity.numericValue)) return entity.numericValue;
   const trimmed = entity.state.trim();
   if (!trimmed) return undefined;
@@ -100,7 +100,7 @@ function numericValue(entity: MockEntityState): number | undefined {
 // timestamp, a word for an enum, and "Open" or "Detected" for a binary sensor.
 export function describeSensorReading(
   entityId: string,
-  entity: MockEntityState,
+  entity: HaEntityState,
   context: SensorFormatContext,
 ): SensorReading {
   const deviceClass = stringAttribute(entity, 'device_class');

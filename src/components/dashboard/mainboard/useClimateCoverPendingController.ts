@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HaEntityStore } from '../../../services/haEntityStore';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   normalizeCoverState,
   resolveCoverPosition,
@@ -224,7 +224,7 @@ export function useClimateCoverPendingController({
 
   // Ends every pending value Home Assistant has confirmed: a climate value
   // after a short hold (a unit may bounce back once), a cover at once.
-  const reconcile = (haStates: MockEntityStateMap) => {
+  const reconcile = (haStates: HaEntityStateMap) => {
     const resolved = Object.entries(climatePendingByEntity)
       .filter(([entityId, pending]) => {
         if (!hasClimatePendingValues(pending)) return true;

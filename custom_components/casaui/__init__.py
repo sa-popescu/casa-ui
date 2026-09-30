@@ -40,6 +40,7 @@ from .notifications import (
     async_start_notifications,
     async_stop_notifications,
 )
+from .music import async_register_music
 from .radio import async_register_radio
 from .shared_config import async_register_shared_config
 from .tv import async_register_tv
@@ -203,6 +204,10 @@ async def async_setup_entry(
     if not domain_data.get("tv_registered"):
         async_register_tv(hass)
         domain_data["tv_registered"] = True
+    if not domain_data.get("music_registered"):
+        # The Music Assistant library's commands and its cover view.
+        async_register_music(hass)
+        domain_data["music_registered"] = True
     if not domain_data.get("shared_config_registered"):
         async_register_shared_config(hass)
         domain_data["shared_config_registered"] = True

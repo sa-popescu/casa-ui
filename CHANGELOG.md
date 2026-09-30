@@ -1,5 +1,36 @@
 # Changelog
 
+## 0.1.0-beta.31 - 2026-10-01
+
+### Added
+
+- Radio has its own page and menu entry after TV (`/media?tab=radio`): the
+  playing station with volume, favourite and sleep timer, where to play,
+  search, favourites, recently played and all stations. Media keeps a short
+  radio shelf.
+- Music library on Media ("Acum | Bibliotecă"): the Music Assistant library
+  (artists, albums, playlists, tracks) with search, covers, play now / play
+  next / add to queue on a chosen player, the player's queue with next,
+  previous and clear, and favourites. Seven `casaui/music/*` commands; covers
+  come through `/api/casaui/music/image/<session>/<id>` (only ids an answer
+  handed out, only MA's own image proxy, bounded cache).
+- Members see the notification rules read-only (Settings › Casa mea ›
+  Notificări, `casaui/notifications/summary`).
+
+### Changed
+
+- TypeScript runs with `strict`, `noUnusedLocals`, `noUnusedParameters`,
+  `noFallthroughCasesInSwitch` and `noImplicitOverride`; shared value helpers
+  live in `src/utils`; live Home Assistant data is typed `HaEntityState`
+  (the `Mock*` names remain as deprecated aliases for one release).
+- Rules that watch every battery or safety sensor skip hidden and disabled
+  entities.
+
+### Fixed
+
+- Irrigation errors (offline, command rejected, save failed) showed as info
+  notifications because they used an unknown type; they are alerts again.
+
 ## 0.1.0-beta.30 - 2026-09-30
 
 ### Added

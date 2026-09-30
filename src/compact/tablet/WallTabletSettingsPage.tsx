@@ -12,7 +12,7 @@ import {
   type WallTabletIdleMinutes,
   type WallTabletNightMode,
 } from '../../services/wallTabletSettings';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { useWallTabletShell } from './wallTabletShell';
 import './tablet.css';
 
@@ -26,12 +26,12 @@ const QUICK_GROUP_KEYS: Record<(typeof WALL_TABLET_QUICK_DOMAINS)[number], Trans
   switch: 'wallTablet.settings.group.switches',
 };
 
-function nameOf(entityId: string, entity: MockEntityState | undefined) {
+function nameOf(entityId: string, entity: HaEntityState | undefined) {
   const name = entity?.rawAttributes?.friendly_name;
   return typeof name === 'string' && name.trim() ? name.trim() : entityId;
 }
 
-function byName(states: MockEntityStateMap) {
+function byName(states: HaEntityStateMap) {
   return (left: string, right: string) => nameOf(left, states[left]).localeCompare(nameOf(right, states[right]));
 }
 
@@ -92,7 +92,7 @@ const FIELD_CLASS = 'ui-input h-11 min-w-0 rounded-xl px-3 text-sm';
  * Settings › Wall tablet mode: everything this one device does when it hangs
  * on a wall. Stored on the device only (services/wallTabletSettings.ts).
  */
-export function WallTabletSettingsPage({ states }: { states: MockEntityStateMap }) {
+export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap }) {
   const { t } = useI18n();
   const [settings, update] = useWallTabletSettings();
   const shell = useWallTabletShell();

@@ -62,8 +62,6 @@ export type ActivityInboxProps = {
   feed: Omit<UseActivityFeedInput, 'isOpen'> & { userNamesById?: Record<string, string> };
 };
 
-type AppNotification = { id: string; type: string; message: string; createdAt: number; read: boolean };
-
 const CATEGORY_ICON: Record<HomeAttentionCategory, LucideIcon> = {
   safety: Droplets,
   security: LockOpen,
@@ -220,7 +218,7 @@ function NotificationsSection({ onSeen }: { onSeen: (id: string) => void }) {
         </span>
       </div>
       <ul className="cx-inbox-list">
-        {notifications.map((notification: AppNotification) => (
+        {notifications.map((notification) => (
           <li
             key={notification.id}
             ref={notification.read ? undefined : seenRef(notification.id)}

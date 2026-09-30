@@ -27,6 +27,7 @@ import {
   type HighUsageDay,
   type LongRunningDevice,
 } from './energyInsightsModel';
+import { isRecord } from '../utils/values';
 
 export type EnergyAnomalies = {
   computedAt: number;
@@ -37,10 +38,6 @@ export type EnergyAnomalies = {
 export const ENERGY_ANOMALIES_STORAGE_KEY = 'ha.dashboard.energy.anomalies.v1';
 // Past this age a stored result is stale: the next check replaces it anyway.
 const STORED_RESULT_MAX_AGE_MS = 3 * 60 * 60_000;
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function finite(value: unknown): value is number {
   return typeof value === 'number' && Number.isFinite(value);

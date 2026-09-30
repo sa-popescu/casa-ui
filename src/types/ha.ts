@@ -163,7 +163,9 @@ export interface ExternalDashboardProject {
   theme: ExternalDashboardTheme;
 }
 
-export interface MockEntityState {
+// One Home Assistant entity as the app reads it: the live state plus the
+// attributes the UI uses, already normalised.
+export interface HaEntityState {
   state: string;
   secondary?: string;
   numericValue?: number;
@@ -261,4 +263,9 @@ export interface MockEntityState {
   effect_list?: string[];
 }
 
-export type MockEntityStateMap = Record<string, MockEntityState>;
+export type HaEntityStateMap = Record<string, HaEntityState>;
+
+/** @deprecated Renamed to HaEntityState (it holds live data); the alias goes after one release. */
+export type MockEntityState = HaEntityState;
+/** @deprecated Renamed to HaEntityStateMap; the alias goes after one release. */
+export type MockEntityStateMap = HaEntityStateMap;

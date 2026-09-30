@@ -1,7 +1,7 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import type { DetailReading, DetailToggle } from './DetailParts';
 import { humanizeOption, optionLabel } from './optionLabels';
 import { describeSensorReading, joinReading } from './sensorFormat';
@@ -35,7 +35,7 @@ type RelatedInput = {
   entityId: string;
   entityRegistry: HaEntityRegistryEntry[];
   deviceRegistry: HaDeviceRegistryEntry[];
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   format: (value: number, options?: Intl.NumberFormatOptions) => string;
   t?: (key: TranslationKey, params?: Record<string, string | number>) => string;
   formatDate?: (value: Date | number, options?: Intl.DateTimeFormatOptions) => string;
@@ -95,13 +95,13 @@ function withoutDeviceName(label: string, deviceName: string | undefined) {
   return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : label;
 }
 
-function numberAttribute(entity: MockEntityState, key: string): number | undefined {
+function numberAttribute(entity: HaEntityState, key: string): number | undefined {
   const raw = entity.rawAttributes?.[key];
   const value = typeof raw === 'number' ? raw : typeof raw === 'string' ? Number(raw) : Number.NaN;
   return Number.isFinite(value) ? value : undefined;
 }
 
-function optionList(entity: MockEntityState): string[] {
+function optionList(entity: HaEntityState): string[] {
   const raw = entity.rawAttributes?.options;
   return Array.isArray(raw) ? raw.filter((item): item is string => typeof item === 'string' && item.trim().length > 0) : [];
 }
@@ -109,7 +109,7 @@ function optionList(entity: MockEntityState): string[] {
 function settingFor(
   domain: string,
   entry: HaEntityRegistryEntry,
-  entity: MockEntityState,
+  entity: HaEntityState,
   label: string,
   t: RelatedInput['t'],
 ): DetailSetting | null {
@@ -239,7 +239,7 @@ function appendLinked(
   entityId: string,
   linkedEntityIds: string[],
   entityRegistry: HaEntityRegistryEntry[],
-  states: MockEntityStateMap,
+  states: HaEntityStateMap,
   format: RelatedInput['format'],
   t: RelatedInput['t'],
   formatDate: RelatedInput['formatDate'],

@@ -22,7 +22,7 @@ import {
   Workflow,
   type LucideIcon,
 } from 'lucide-react';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
@@ -99,7 +99,7 @@ function formatDomain(domain: string, t: ReturnType<typeof useI18n>['t']) {
 
 function formatEntityName(
   entityId: string,
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   registryEntry?: HaEntityRegistryEntry,
 ) {
   return (
@@ -121,7 +121,7 @@ const PLAIN_NUMBER = /^-?\d+(?:\.(\d+))?$/;
 // "open", "home") read in the reader's language. A plain number keeps its
 // decimals but takes the reader's separator: "21,5 °C".
 function formatEntityValue(
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   registryEntry: HaEntityRegistryEntry | undefined,
   formatNumber: (value: number, options?: Intl.NumberFormatOptions) => string,
   t: ReturnType<typeof useI18n>['t'],
@@ -159,7 +159,7 @@ function formatEntityValue(
   return entity.unit ? `${shown} ${entity.unit}` : shown;
 }
 
-function isEntityUnavailable(entity: MockEntityState | undefined, registryEntry?: HaEntityRegistryEntry) {
+function isEntityUnavailable(entity: HaEntityState | undefined, registryEntry?: HaEntityRegistryEntry) {
   if (!entity || registryEntry?.disabledBy) {
     return true;
   }
@@ -210,7 +210,7 @@ export function SettingsEntitiesList({
   deviceRegistry = [],
   areas = [],
 }: {
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HaArea[];

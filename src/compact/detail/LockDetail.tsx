@@ -1,7 +1,7 @@
 import { DoorOpen, Lock, LockOpen, LoaderCircle, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TileTone } from '../../components/compact';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { DetailSection, ReadingList, type DetailReading } from './DetailParts';
 import { describeLock, type LockDetailState, type LockSensors } from './lockModel';
 import { SecurityActivity } from './SecurityActivity';
@@ -36,7 +36,7 @@ export function LockDetail({
   activity,
 }: {
   entityId: string;
-  entity: MockEntityState;
+  entity: HaEntityState;
   // Battery and door, as findLockSensors found them on the lock's device.
   sensors: LockSensors;
   commands: LockCommands;

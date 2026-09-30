@@ -1,6 +1,7 @@
 import { DEFAULT_LOCALE, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/translations';
-import type { MockEntityState } from '../types/ha';
+import type { HaEntityState } from '../types/ha';
+import { toFiniteNumber, toTrimmedString } from './values';
 
 /**
  * Home Assistant's `FanEntityFeature` bit flags, verbatim.
@@ -22,21 +23,6 @@ export const FAN_FEATURE_TURN_ON = 32;
 
 export type NormalizedFanState = 'on' | 'off' | 'unavailable' | 'unknown';
 export type FanDirection = 'forward' | 'reverse';
-
-function toFiniteNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    const parsed = Number.parseFloat(value.trim().replace(',', '.'));
-    return Number.isFinite(parsed) ? parsed : undefined;
-  }
-  return undefined;
-}
-
-function toTrimmedString(value: unknown) {
-  return typeof value === 'string' && value.trim().length > 0 ? value.trim() : undefined;
-}
 
 export function clampFanPercentage(value: number) {
   return Math.max(0, Math.min(100, Math.round(value)));
@@ -62,7 +48,7 @@ export function translateFanState(state: NormalizedFanState, locale: AppLocale =
   return translateForLocale(locale, FAN_STATE_KEYS[state] ?? 'controls.fan.state.unknown');
 }
 
-export function resolveFanSupportedFeatures(entity: MockEntityState | undefined) {
+export function resolveFanSupportedFeatures(entity: HaEntityState | undefined) {
   if (typeof entity?.supportedFeatures === 'number' && Number.isFinite(entity.supportedFeatures)) {
     return Math.round(entity.supportedFeatures);
   }
@@ -185,7 +171,7 @@ export function resolveFanPresetModes(rawAttributes: Record<string, unknown> | u
 }
 
 export function resolveFanPresetMode(
-  entity: MockEntityState | undefined,
+  entity: HaEntityState | undefined,
   rawAttributes: Record<string, unknown> | undefined,
 ) {
   return toTrimmedString(entity?.presetMode) ?? toTrimmedString(rawAttributes?.preset_mode);

@@ -3,7 +3,7 @@ import { describe, expect, it, vi } from 'vitest';
 import { useMediaCommands, type HaCoordinatedCommandArgs } from './useMediaCommands';
 import { MEDIA_COMMAND_TTL_MS } from './mainBoardMediaModel';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 
 const mediaWidget = {
   id: 'media-card',
@@ -17,7 +17,7 @@ const mediaWidget = {
 function createHarness({
   haStatesForUi = {},
   ...overrides
-}: { haStatesForUi?: MockEntityStateMap; [key: string]: unknown } = {}) {
+}: { haStatesForUi?: HaEntityStateMap; [key: string]: unknown } = {}) {
   const runHaCoordinatedCommand = vi.fn(async (_args: HaCoordinatedCommandArgs) => true);
 
   const props = {
@@ -35,7 +35,7 @@ function createHarness({
 describe('useMediaCommands', () => {
   it('turns the device on when it is off/standby, or play/pauses otherwise', () => {
     const context = createHarness({
-      haStatesForUi: { 'media_player.test': { state: 'off' } } as MockEntityStateMap,
+      haStatesForUi: { 'media_player.test': { state: 'off' } } as HaEntityStateMap,
     });
 
     act(() => {
@@ -49,7 +49,7 @@ describe('useMediaCommands', () => {
 
   it('play/pauses toward the opposite state when already on', () => {
     const context = createHarness({
-      haStatesForUi: { 'media_player.test': { state: 'playing' } } as MockEntityStateMap,
+      haStatesForUi: { 'media_player.test': { state: 'playing' } } as HaEntityStateMap,
     });
 
     act(() => {
@@ -87,7 +87,7 @@ describe('useMediaCommands', () => {
 
   it('dispatches a coordinated volume_set within tolerance', () => {
     const context = createHarness({
-      haStatesForUi: { 'media_player.test': { state: 'playing' } } as MockEntityStateMap,
+      haStatesForUi: { 'media_player.test': { state: 'playing' } } as HaEntityStateMap,
     });
 
     act(() => {
@@ -107,7 +107,7 @@ describe('useMediaCommands', () => {
 
   it('mutes from the state the player reported, not a stand-in', () => {
     const context = createHarness({
-      haStatesForUi: { 'media_player.test': { state: 'playing', mediaMuted: true } } as MockEntityStateMap,
+      haStatesForUi: { 'media_player.test': { state: 'playing', mediaMuted: true } } as HaEntityStateMap,
     });
 
     act(() => {
@@ -123,7 +123,7 @@ describe('useMediaCommands', () => {
     const context = createHarness({
       haStatesForUi: {
         'media_player.test': { state: 'playing', rawAttributes: { repeat: 'all' } },
-      } as MockEntityStateMap,
+      } as HaEntityStateMap,
     });
 
     act(() => {

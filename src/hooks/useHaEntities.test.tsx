@@ -6,10 +6,10 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { HaDataProvider } from '../context/HaDataContext';
 import { createHaEntityStore, type HaEntityStore } from '../services/haEntityStore';
 import { createHaRegistryService } from '../services/haRegistryService';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { entityMapEquality, useEntities, useEntity, useEntityStates, useHaStates } from './useHaEntities';
 
-function entity(state: string): MockEntityState {
+function entity(state: string): HaEntityState {
   return { state, rawAttributes: {} };
 }
 
@@ -46,7 +46,7 @@ const PairProbe = memo(function PairProbe({ log }: { log: Log }) {
 const LightsOnProbe = memo(function LightsOnProbe({ log }: { log: Log }) {
   log.hit('lightsOn');
   const selector = useCallback(
-    (states: MockEntityStateMap) =>
+    (states: HaEntityStateMap) =>
       Object.entries(states).filter(([id, value]) => id.startsWith('light.') && value.state === 'on').length,
     [],
   );
@@ -56,8 +56,8 @@ const LightsOnProbe = memo(function LightsOnProbe({ log }: { log: Log }) {
 
 const SwitchesProbe = memo(function SwitchesProbe({ log }: { log: Log }) {
   log.hit('switches');
-  const selector = useCallback((states: MockEntityStateMap) => {
-    const selected: MockEntityStateMap = {};
+  const selector = useCallback((states: HaEntityStateMap) => {
+    const selected: HaEntityStateMap = {};
     for (const [id, value] of Object.entries(states)) if (id.startsWith('switch.')) selected[id] = value;
     return selected;
   }, []);

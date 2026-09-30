@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useHomeAssistantStartup, useNowTick } from '../../../hooks/useStateDuration';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { binaryHealth } from '../systemSensors';
 import { BatteriesSection } from './BatteriesSection';
 import { HealthSummaryStrip } from './HealthSummaryStrip';
@@ -22,7 +22,7 @@ import './houseHealth.css';
 
 export type HouseHealthPageProps = {
   connected: boolean;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   deviceRegistry: HaDeviceRegistryEntry[];
   areas: HealthArea[];

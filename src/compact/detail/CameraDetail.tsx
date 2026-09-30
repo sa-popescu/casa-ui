@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { HaApiCaller } from '../../services/haHistory';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { CameraEventsSection, CameraPtzSection, type CameraCommands, type CameraPlayback } from './CameraExtras';
 import { describeCameraView } from './cameraModel';
 import './security.css';
@@ -44,9 +44,9 @@ export function CameraDetail({
   callApi,
 }: {
   widget: Widget;
-  entity: MockEntityState | undefined;
+  entity: HaEntityState | undefined;
   name: string;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   commands?: CameraCommands;
   // Reads the recent events from Home Assistant's recorder.

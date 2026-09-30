@@ -1,22 +1,9 @@
 import { normalizeHassUrl } from '../../../services/haLive';
 
-export function toFiniteNumber(value: unknown): number | undefined {
-  if (typeof value === 'number' && Number.isFinite(value)) {
-    return value;
-  }
-  if (typeof value === 'string') {
-    const normalized = value.trim().replace(',', '.');
-    if (!normalized) {
-      return undefined;
-    }
-    const parsed = Number.parseFloat(normalized);
-    if (Number.isFinite(parsed)) {
-      return parsed;
-    }
-  }
-  return undefined;
-}
+export { toFiniteNumber } from '../../../utils/values';
 
+// Unlike toTrimmedString in src/utils/values, this one also turns finite
+// numbers and booleans into text, since Home Assistant attributes may hold them.
 export function toTrimmedString(value: unknown): string | undefined {
   if (typeof value === 'string') {
     const trimmed = value.trim();
@@ -128,10 +115,6 @@ export function toTimestampMs(value: unknown): number | undefined {
     }
   }
   return undefined;
-}
-
-export function isRecordObject(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
 }
 
 export function toHistoryTimestampMs(value: unknown) {

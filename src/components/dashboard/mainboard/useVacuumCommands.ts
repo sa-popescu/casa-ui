@@ -1,5 +1,6 @@
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
+import type { HaServiceCaller } from './useAdminGuards';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
@@ -21,12 +22,6 @@ export type VacuumRelatedEntityActionRequest = {
 
 type CommandCoordinator = Pick<ReturnType<typeof useDeviceCommandCoordinator>, 'run'>;
 
-type CallHaService = (
-  domain: string,
-  service: string,
-  serviceData?: Record<string, unknown>,
-) => Promise<boolean>;
-
 export type HaCoordinatedCommandArgs = {
   key: string;
   entityId: string;
@@ -35,7 +30,7 @@ export type HaCoordinatedCommandArgs = {
   payload?: Record<string, unknown>;
   timeoutMs: number;
   confirmation?: 'entity_state' | 'service_response';
-  confirm?: (entity: MockEntityState | undefined) => boolean;
+  confirm?: (entity: HaEntityState | undefined) => boolean;
   errorMessage: string;
 };
 
@@ -68,7 +63,7 @@ export function useVacuumCommands({
   // interface shows.
   store: Pick<HaEntityStore, 'getEntity' | 'getRawEntity'>;
   commandCoordinator: CommandCoordinator;
-  callHaService: CallHaService;
+  callHaService: HaServiceCaller;
   runHaCoordinatedCommand: RunHaCoordinatedCommand;
   reportUnconfirmedCommand: ReportUnconfirmedCommand;
 }) {

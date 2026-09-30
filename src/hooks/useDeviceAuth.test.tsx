@@ -33,12 +33,12 @@ describe('useDeviceAuth same-document synchronization', () => {
     if (secureContextDescriptor) {
       Object.defineProperty(window, 'isSecureContext', secureContextDescriptor);
     } else {
-      delete (window as Window & { isSecureContext?: boolean }).isSecureContext;
+      delete (window as { isSecureContext?: boolean }).isSecureContext;
     }
     if (credentialsDescriptor) {
       Object.defineProperty(navigator, 'credentials', credentialsDescriptor);
     } else {
-      delete (navigator as Navigator & { credentials?: CredentialsContainer }).credentials;
+      delete (navigator as { credentials?: CredentialsContainer }).credentials;
     }
   });
 

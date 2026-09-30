@@ -1,3 +1,4 @@
+import { isRecord } from '../utils/values';
 export type DashboardResetStage =
   | 'preparing'
   | 'publishing_reset'
@@ -23,10 +24,6 @@ export type DashboardResetMarker = {
   completedAt?: string;
   requestedByUserId: string;
 };
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return Boolean(value) && typeof value === 'object' && !Array.isArray(value);
-}
 
 function isIsoTimestamp(value: unknown): value is string {
   return typeof value === 'string' && value.length <= 64 && Number.isFinite(Date.parse(value));

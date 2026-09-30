@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { TileProps } from '../../components/compact';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { CompactHome, type CompactHomeProps } from './CompactHome';
 
@@ -36,7 +36,7 @@ const widgets = [
   widget('Air conditioner', 'climate', 'climate.ac', 2),
 ];
 
-const baseStates: MockEntityStateMap = {
+const baseStates: HaEntityStateMap = {
   'light.lamp': { state: 'off' },
   'switch.kettle': { state: 'off' },
   'climate.ac': { state: 'cool', rawAttributes: { temperature: 22, target_temp_step: 0.5, min_temp: 16, max_temp: 30 } },
@@ -48,7 +48,7 @@ const baseStates: MockEntityStateMap = {
   'device_tracker.dan_phone': { state: 'not_home', rawAttributes: { friendly_name: 'Dan phone' } },
 };
 
-function props(states: MockEntityStateMap, overrides: Partial<CompactHomeProps> = {}): CompactHomeProps {
+function props(states: HaEntityStateMap, overrides: Partial<CompactHomeProps> = {}): CompactHomeProps {
   return {
     sections,
     widgets,

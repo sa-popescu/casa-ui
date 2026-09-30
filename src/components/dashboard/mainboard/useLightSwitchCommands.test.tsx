@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useLightSwitchCommands } from './useLightSwitchCommands';
 import type { DeviceCommandRequest } from '../../../hooks/useDeviceCommandCoordinator';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityState } from '../../../types/ha';
 
 const lightWidget = {
   id: 'light-card',
@@ -17,7 +17,7 @@ const lightWidget = {
 function createHarness({
   haStatesForUi = { 'light.test': { state: 'off', toggleOn: false, brightness: 20 } },
   ...overrides
-}: { haStatesForUi?: Record<string, MockEntityState>; [key: string]: unknown } = {}) {
+}: { haStatesForUi?: Record<string, HaEntityState>; [key: string]: unknown } = {}) {
   const requests: DeviceCommandRequest[] = [];
   const callHaService = vi.fn(async () => true);
   const pending = {

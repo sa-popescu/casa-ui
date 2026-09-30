@@ -1,7 +1,7 @@
 import { useId } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import GlassToggle from '../../ui/GlassToggle';
 import { GlassSegmentSelect } from '../../ui/GlassSegmentSelect';
 import {
@@ -60,7 +60,7 @@ function CustomActionFields({
   onChange,
 }: {
   rule: Extract<NotificationRule, { kind: 'custom' }>;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   onChange: (rule: NotificationRule) => void;
 }) {
   const { t } = useI18n();
@@ -139,7 +139,7 @@ export function NotificationRuleFields({
   onChange,
 }: {
   rule: NotificationRule;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   onChange: (rule: NotificationRule) => void;
 }) {
   const { t } = useI18n();

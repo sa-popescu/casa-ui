@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { alarmModes, describeAlarm } from './alarmModel';
 import { liveStreamUrl, pickCameraControls } from './cameraModel';
 import { CompactDeviceSheet, compactKindForEntity, hasCompactDetail, type CompactDeviceCommands } from './CompactDeviceSheet';
@@ -39,7 +39,7 @@ function commands(): CompactDeviceCommands {
   };
 }
 
-function openSheet(target: Widget, states: MockEntityStateMap, entityRegistry: HaEntityRegistryEntry[] = [], handlers = commands()) {
+function openSheet(target: Widget, states: HaEntityStateMap, entityRegistry: HaEntityRegistryEntry[] = [], handlers = commands()) {
   renderLocalized(
     <CompactDeviceSheet
       widget={target}
@@ -78,7 +78,7 @@ describe('lock model', () => {
   });
 
   it('finds the battery (diagnostic sensors included) and the door sensor on the lock’s device', () => {
-    const states: MockEntityStateMap = {
+    const states: HaEntityStateMap = {
       'lock.front': { state: 'locked' },
       'sensor.front_battery': { state: '15', numericValue: 15, rawAttributes: { device_class: 'battery' } },
       'binary_sensor.front_door': { state: 'on', rawAttributes: { device_class: 'door' } },
@@ -223,7 +223,7 @@ describe('camera', () => {
   });
 
   const camera = widget('camera', 'camera.door');
-  const cameraStates: MockEntityStateMap = {
+  const cameraStates: HaEntityStateMap = {
     'camera.door': { state: 'idle', supportedFeatures: 3, rawAttributes: { entity_picture: '/api/camera_proxy/camera.door?token=abc' } },
     'switch.door_privacy': { state: 'off', rawAttributes: { friendly_name: 'Front door Privacy' } },
     'switch.door_indicator_led': { state: 'on', rawAttributes: { friendly_name: 'Front door Indicator LED' } },

@@ -62,7 +62,7 @@ import {
 import NestedPageHeader from '../components/ui/NestedPageHeader';
 import { UpdatesCenterModal } from '../components/settings/UpdatesCenterModal';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { Area, AreaChart, ResponsiveContainer } from 'recharts';
 import { useDashboardSecurity } from '../security/dashboardAccess';
 import {
@@ -121,6 +121,7 @@ import {
   type SystemSensorKind,
   type SystemSensorMatch,
 } from './settings/systemSensors';
+import { clamp } from '../utils/values';
 
 // The notification rules page is administrative and rarely opened: its own chunk.
 const SettingsNotificationsPage = React.lazy(
@@ -135,7 +136,7 @@ type SettingsDashboardProps = {
   developerMode: boolean;
   haStatus: HaConnectionStatus;
   haError: string | null;
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   haAreas: HaArea[];
   haEntityRegistry?: HaEntityRegistryEntry[];
   haDeviceRegistry?: HaDeviceRegistryEntry[];
@@ -186,7 +187,7 @@ type SettingsDashboardProps = {
 
 type UpdateEntityMatch = {
   entityId: string;
-  entity: MockEntityState;
+  entity: HaEntityState;
   title: string;
   installed: string;
   latest: string;
@@ -205,10 +206,6 @@ const TONE: Record<MetricTone, { barColor: string }> = {
   warn: { barColor: 'var(--ui-warning, rgb(251,146,60))' },
   danger: { barColor: 'var(--ui-danger, rgb(239,68,68))' },
 };
-
-function clamp(value: number, min: number, max: number) {
-  return Math.min(max, Math.max(min, value));
-}
 
 function metricTone(value: number | null, warnAt: number, dangerAt: number): MetricTone {
   if (value === null) {
@@ -231,7 +228,7 @@ function normalizeLower(value: unknown) {
   return normalizeText(value).toLowerCase();
 }
 
-function entityName(entityId: string, entity: MockEntityState) {
+function entityName(entityId: string, entity: HaEntityState) {
   const friendlyName = normalizeText(entity.rawAttributes?.friendly_name);
   if (friendlyName) {
     return friendlyName;
@@ -244,7 +241,7 @@ function entityName(entityId: string, entity: MockEntityState) {
 
 // A reading for display; null when the sensor has nothing usable to show, so
 // the caller can leave it out rather than print a raw state.
-function formatEntityValue(entity: MockEntityState, formatNumber: FormatNumber): string | null {
+function formatEntityValue(entity: HaEntityState, formatNumber: FormatNumber): string | null {
   const value = parseNumericState(entity);
   if (value === null) {
     return isUsableState(entity) ? normalizeText(entity.state) || null : null;
@@ -371,7 +368,7 @@ function usageHint(
   return `${formatDataSize(usedValue, unit, locale)} / ${formatDataSize(usedValue + freeValue, unit, locale)}`;
 }
 
-function collectUpdateEntities(haStates: MockEntityStateMap): UpdateEntityMatch[] {
+function collectUpdateEntities(haStates: HaEntityStateMap): UpdateEntityMatch[] {
   return Object.entries(haStates)
     .filter(([entityId]) => entityId.startsWith('update.'))
     .map(([entityId, entity]) => {
@@ -1433,11 +1430,6 @@ export default function SettingsDashboard({
     [haAreas, haDeviceRegistry, haEntityRegistry, haStates, houseHealthEntries, isConnected, settingsPath],
   );
   const navigateTo = (path: string) => onNavigate?.(path);
-  const openConfiguration = (
-    path: '/settings/access' | '/settings/connections' | '/settings/panel' | '/settings/data',
-  ) => {
-    navigateTo(path);
-  };
   const hasSystemTelemetry = [cpuValue, ramPercent, tempValue, diskPercent].some(
     (value) => value !== null,
   );
@@ -2129,7 +2121,8 @@ export default function SettingsDashboard({
         onBack={() => navigateTo('/settings')}
       >
         <React.Suspense fallback={null}>
-          {/* The rules run in the integration; it answers administrators only. */}
+          {/* The rules run in the integration. An administrator edits them;
+              everyone else reads them (casaui/notifications/summary). */}
           <SettingsNotificationsPage
             connected={isConnected}
             callApi={onCallHaApi}

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEntityStates } from './useHaEntities';
-import type { MockEntityStateMap } from '../types/ha';
+import type { HaEntityStateMap } from '../types/ha';
 import type { DashboardHaApiCaller } from '../services/haDashboardConfigurationRepository';
 import { fetchEnergySetup, fetchStatistics, EnergyRequestError, type EnergySetup } from '../services/energyStatisticsClient';
 import {
@@ -38,7 +38,7 @@ function sameNames(left: Record<string, string>, right: Record<string, string>) 
   return leftKeys.every((key) => left[key] === right[key]);
 }
 
-function selectEnergyEntityNames(states: MockEntityStateMap) {
+function selectEnergyEntityNames(states: HaEntityStateMap) {
   const names: Record<string, string> = {};
   for (const [entityId, entity] of Object.entries(states)) {
     const deviceClass = entity.rawAttributes?.device_class;
@@ -64,7 +64,7 @@ function samePowerNow(left: PowerNow, right: PowerNow) {
 export function usePowerNow(entityIds: readonly string[]): PowerNow {
   const key = entityIds.join('\u0000');
   const selector = useCallback(
-    (states: MockEntityStateMap): PowerNow => {
+    (states: HaEntityStateMap): PowerNow => {
       let watts = 0;
       let sensors = 0;
       for (const id of key ? key.split('\u0000') : []) {

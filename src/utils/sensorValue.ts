@@ -1,4 +1,4 @@
-import type { MockEntityState } from '../types/ha';
+import type { HaEntityState } from '../types/ha';
 
 export const MAX_SENSOR_DISPLAY_PRECISION = 6;
 
@@ -248,7 +248,7 @@ export function resolveSensorDisplayPrecision(
 
 export function resolveSensorNumericValue(
   fallbackValue: unknown,
-  liveEntity?: MockEntityState,
+  liveEntity?: HaEntityState,
 ): number | undefined {
   if (liveEntity) {
     const liveState = liveEntity.state.trim().toLowerCase();

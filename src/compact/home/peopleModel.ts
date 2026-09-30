@@ -1,4 +1,4 @@
-import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 
 // Someone who lives here, as Home Assistant's person entity describes them.
 export type HomePerson = {
@@ -42,7 +42,7 @@ function readNumber(value: unknown): number | undefined {
   return Number.isFinite(number) ? number : undefined;
 }
 
-function friendlyName(entityId: string, entity: MockEntityState | undefined, prefix: string) {
+function friendlyName(entityId: string, entity: HaEntityState | undefined, prefix: string) {
   const name = entity?.rawAttributes?.friendly_name;
   return typeof name === 'string' && name.trim() ? name.trim() : entityId.slice(prefix.length);
 }
@@ -55,7 +55,7 @@ function stringList(value: unknown): string[] {
 // with no tracker and no state is the account Home Assistant adds for a
 // login, not someone who lives here: the Home chip's count and the sheet both
 // read this list, so they always agree on who is left out.
-export function listPeople(states: MockEntityStateMap): HomePerson[] {
+export function listPeople(states: HaEntityStateMap): HomePerson[] {
   const people: HomePerson[] = [];
   for (const [entityId, entity] of Object.entries(states)) {
     if (!entityId.startsWith('person.')) continue;
@@ -83,7 +83,7 @@ export function countPeople(people: HomePerson[]): { home: number; total: number
 // A phone's battery: the companion app puts it on the tracker itself, or in a
 // sensor named after the tracker ("device_tracker.pixel" and
 // "sensor.pixel_battery_level").
-function trackerBattery(entityId: string, entity: MockEntityState | undefined, states: MockEntityStateMap): number | undefined {
+function trackerBattery(entityId: string, entity: HaEntityState | undefined, states: HaEntityStateMap): number | undefined {
   const own = readNumber(entity?.rawAttributes?.battery_level) ?? readNumber(entity?.rawAttributes?.battery);
   if (own !== undefined) return own;
   const objectId = entityId.slice(entityId.indexOf('.') + 1);
@@ -94,7 +94,7 @@ function trackerBattery(entityId: string, entity: MockEntityState | undefined, s
   return undefined;
 }
 
-export function describePerson(person: HomePerson, states: MockEntityStateMap): PersonDetail {
+export function describePerson(person: HomePerson, states: HaEntityStateMap): PersonDetail {
   const own = states[person.entityId];
   const trackers: PersonTracker[] = person.trackers.map((entityId) => {
     const entity = states[entityId];

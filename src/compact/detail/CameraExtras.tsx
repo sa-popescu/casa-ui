@@ -5,7 +5,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import type { HaApiCaller } from '../../services/haHistory';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { cameraEventsSignature, findCameraEventSources, type CameraEvent, type CameraEventKind } from './cameraEvents';
 import { findCameraPtzButtons, hasPtzButtons, ptzButtonPresses } from './cameraModel';
 import { DetailSection } from './DetailParts';
@@ -34,7 +34,7 @@ export function CameraPtzSection({
   commands,
 }: {
   entityId: string;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   commands?: CameraCommands;
 }) {
@@ -107,7 +107,7 @@ export function CameraEventsSection({
   onPlay,
 }: {
   entityId: string;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   callApi?: HaApiCaller;
   playingId?: string;

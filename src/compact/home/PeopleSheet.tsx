@@ -3,7 +3,7 @@ import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { DetailSheet } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { CompactAvatar } from '../shell/CompactNavigation';
 import { DetailSection, ReadingList, type DetailReading } from '../detail/DetailParts';
 import { formatAgo, formatMoment, useDetailClock } from '../detail/detailTime';
@@ -30,7 +30,7 @@ function PersonDetail({
   backRef,
 }: {
   person: HomePerson;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   onBack: () => void;
   backRef: RefObject<HTMLButtonElement | null>;
 }) {
@@ -90,7 +90,7 @@ function PersonDetail({
 
 // Who is home and where the others are, from Home Assistant's person entities.
 // A row opens that person's detail inside the same sheet.
-export function PeopleSheet({ open, onClose, states }: { open: boolean; onClose: () => void; states: MockEntityStateMap }) {
+export function PeopleSheet({ open, onClose, states }: { open: boolean; onClose: () => void; states: HaEntityStateMap }) {
   const { t, formatDate } = useI18n();
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const rowRefs = useRef(new Map<string, HTMLButtonElement>());

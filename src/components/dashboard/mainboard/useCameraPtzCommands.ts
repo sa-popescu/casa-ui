@@ -4,7 +4,7 @@ import type { DeviceCommandRollbackReason, useDeviceCommandCoordinator } from '.
 import { sameStringList, useEntityStates } from '../../../hooks/useHaEntities';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import type { CameraPtzDirection } from '../../camera/CameraPtzJoystick';
 import {
   CAMERA_PTZ_DIRECTION_VECTORS,
@@ -108,7 +108,7 @@ function buildCameraPtzStopPayloads(entityId: string, serviceTarget: CameraPtzSe
  */
 export function useCameraPtzEntityIds(haServiceRegistry: HaServiceRegistry | null, registryEntityIds: string[]) {
   const selector = useCallback(
-    (states: MockEntityStateMap) => {
+    (states: HaEntityStateMap) => {
       const knownEntityIds = [...new Set([...Object.keys(states), ...registryEntityIds])];
       return knownEntityIds
         .filter((entityId) => entityId.startsWith('camera.'))

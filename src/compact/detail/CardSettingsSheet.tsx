@@ -6,7 +6,7 @@ import { useDashboardSecurity } from '../../security/dashboardAccess';
 import { useSensitiveActionGate } from '../../security/SensitiveActionGate';
 import { setWidgetSecrets, setWidgetSecretsRemembered, useWidgetSecrets } from '../../services/widgetSecrets';
 import type { Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import { describeTile } from '../home/tileModel';
 import { DetailSection } from './DetailParts';
 import { SelectField } from './DeviceParts';
@@ -178,7 +178,7 @@ function SecuritySection({ widget, onUpdateWidget }: { widget: Widget; onUpdateW
 }
 
 // The entities a card shows next to its device in the detail.
-function LinkedSection({ widget, states, onUpdateWidget }: { widget: Widget; states: MockEntityStateMap; onUpdateWidget: UpdateWidget }) {
+function LinkedSection({ widget, states, onUpdateWidget }: { widget: Widget; states: HaEntityStateMap; onUpdateWidget: UpdateWidget }) {
   const { t } = useI18n();
   const linked = linkedEntityIds(widget);
   const options = linkableOptions(widget, states);
@@ -234,7 +234,7 @@ function LinkedSection({ widget, states, onUpdateWidget }: { widget: Widget; sta
 
 type CardSettingsSheetProps = {
   widget: Widget;
-  states: MockEntityStateMap;
+  states: HaEntityStateMap;
   onUpdateWidget: UpdateWidget;
   onClose: () => void;
 };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { Cloud, CloudMoon, CloudRain, CloudSun, Moon, Sun } from 'lucide-react';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { pickWeatherSection } from '../../services/weatherEntityRanking';
@@ -48,7 +48,7 @@ describe('indoor average', () => {
     { area_id: 'bedroom', name: 'Dormitor', temperature_entity_id: 'sensor.bedroom_t' },
     { area_id: 'terrace', name: 'Terasă', temperature_entity_id: 'sensor.terrace_t', humidity_entity_id: 'sensor.terrace_h' },
   ];
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'sensor.living_t': { state: '22', numericValue: 22 },
     'sensor.bedroom_t': { state: '20', numericValue: 20 },
     'sensor.terrace_t': { state: '8', numericValue: 8 },
@@ -80,7 +80,7 @@ describe('indoor average', () => {
 });
 
 describe('weather source', () => {
-  const states: MockEntityStateMap = {
+  const states: HaEntityStateMap = {
     'weather.apple': { state: 'sunny', rawAttributes: { supported_features: 3, humidity: 40, pressure: 1010 } },
     'weather.netatmo': { state: 'cloudy', rawAttributes: { humidity: 40 } },
   };

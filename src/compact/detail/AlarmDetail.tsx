@@ -3,7 +3,7 @@ import { House, LoaderCircle, Moon, Plane, Shield, ShieldCheck, ShieldOff, Shiel
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import type { TileTone } from '../../components/compact';
-import type { MockEntityState } from '../../types/ha';
+import type { HaEntityState } from '../../types/ha';
 import { DetailSection } from './DetailParts';
 import { describeAlarm, type AlarmMode } from './alarmModel';
 import { SecurityActivity } from './SecurityActivity';
@@ -50,7 +50,7 @@ export function AlarmDetail({
   commands,
   activity,
 }: {
-  entity: MockEntityState;
+  entity: HaEntityState;
   commands: AlarmCommands;
   // Who armed and disarmed it lately, from Home Assistant's logbook.
   activity?: DetailActivity;

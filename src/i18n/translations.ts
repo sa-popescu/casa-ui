@@ -21,6 +21,7 @@ import { wallTabletTranslations } from './wallTabletTranslations';
 import { energyTranslations } from './energyTranslations';
 import { houseHealthTranslations } from './houseHealthTranslations';
 import { homeShowcaseTranslations } from './homeShowcaseTranslations';
+import { musicTranslations } from './musicTranslations';
 
 export const italianTranslations = {
   'language.name.it': 'Italiano',
@@ -330,6 +331,7 @@ export const italianTranslations = {
   ...energyTranslations.it,
   ...houseHealthTranslations.it,
   ...homeShowcaseTranslations.it,
+  ...musicTranslations.it,
 } as const;
 
 export type TranslationKey = keyof typeof italianTranslations;
@@ -577,6 +579,7 @@ export const englishTranslations: Record<TranslationKey, string> = {
   ...energyTranslations.en,
   ...houseHealthTranslations.en,
   ...homeShowcaseTranslations.en,
+  ...musicTranslations.en,
 };
 
 export const frenchTranslations: Record<TranslationKey, string> = {
@@ -815,6 +818,7 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   ...energyTranslations.fr,
   ...houseHealthTranslations.fr,
   ...homeShowcaseTranslations.fr,
+  ...musicTranslations.fr,
 };
 
 export const romanianTranslations: Record<TranslationKey, string> = {
@@ -1125,6 +1129,7 @@ export const romanianTranslations: Record<TranslationKey, string> = {
   ...energyTranslations.ro,
   ...houseHealthTranslations.ro,
   ...homeShowcaseTranslations.ro,
+  ...musicTranslations.ro,
 };
 
 export const TRANSLATIONS = {

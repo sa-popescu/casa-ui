@@ -1,4 +1,4 @@
-import React, { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import GlassModal from '../components/ui/GlassModal';
 import { useDeviceAuth, type AuthUserContext } from '../hooks/useDeviceAuth';
 import { useDashboardSecurity, type DashboardCapability } from './dashboardAccess';

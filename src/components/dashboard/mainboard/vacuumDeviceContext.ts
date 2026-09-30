@@ -1,5 +1,5 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import {
   buildVacuumDeviceSnapshot,
   buildVacuumRelatedEntity,
@@ -19,7 +19,7 @@ export function buildVacuumDeviceContext({
   haUrl,
 }: {
   vacuumEntityId: string;
-  haStates: MockEntityStateMap;
+  haStates: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   deviceRegistry: HaDeviceRegistryEntry[];
   haUrl: string;

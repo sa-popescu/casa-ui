@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { HaEntityStore } from '../../../services/haEntityStore';
-import type { MockEntityStateMap } from '../../../types/ha';
+import type { HaEntityStateMap } from '../../../types/ha';
 import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
 
 // How long the card keeps showing a command as in flight. These are the same
@@ -217,7 +217,7 @@ export function useLightSwitchPendingController({
   );
 
   // Ends every pending entry whose command Home Assistant has confirmed.
-  const reconcile = (haStates: MockEntityStateMap) => {
+  const reconcile = (haStates: HaEntityStateMap) => {
     Object.entries(lightTogglePendingByEntity).forEach(([entityId, pending]) => {
       const entity = haStates[entityId];
       if (!entity) return;

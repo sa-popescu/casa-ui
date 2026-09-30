@@ -73,7 +73,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     };
   }
 
-  componentDidCatch(error: unknown, errorInfo: React.ErrorInfo) {
+  override componentDidCatch(error: unknown, errorInfo: React.ErrorInfo) {
     // Keep console diagnostics for local debugging.
     console.error('Unhandled UI error:', error, errorInfo);
     // And tell Home Assistant. The report is queued in storage at once, so it
@@ -104,7 +104,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
     });
   };
 
-  render() {
+  override render() {
     if (this.state.hasError) {
       const locale = resolveLocale();
       const t = (key: TranslationKey) => translateForLocale(locale, key);
