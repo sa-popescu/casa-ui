@@ -17,6 +17,9 @@ export type ToastDraft = {
   group?: string;
   // The device the toast is about, for "Open".
   entityId?: string;
+  // One more thing the toast offers, e.g. "Undo" after "all lights off".
+  // Choosing it runs `run` and closes the toast.
+  action?: { label: string; run: () => void };
 };
 
 export type ToastItem = ToastDraft & {

@@ -21,6 +21,7 @@ import {
   type ToastDraft,
   type ToastQueueState,
 } from './toastQueue';
+import { subscribeToasts } from './toastBus';
 
 type QueueAction =
   | { type: 'enqueue'; draft: ToastDraft; now: number }
@@ -125,6 +126,9 @@ export function useCommandToasts({
     window.clearTimeout(lostTimerRef.current);
     lostTimerRef.current = null;
   }, []);
+
+  // Toasts other features publish (a house mode's outcome), through the same queue.
+  useEffect(() => subscribeToasts((draft) => dispatch({ type: 'enqueue', draft, now: Date.now() })), []);
 
   const dismiss = useCallback((id: string) => dispatch({ type: 'dismiss', id }), []);
   const visible = useMemo(() => visibleToasts(queue), [queue]);

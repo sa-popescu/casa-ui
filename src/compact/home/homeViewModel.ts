@@ -5,6 +5,7 @@ import { isEntityUnavailable } from '../../services/entityAvailability';
 import { pickWeatherEntityId, pickWeatherSection } from '../../services/weatherEntityRanking';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { isOutdoorArea } from './outdoorArea';
+import { isLightLikeEntity } from './showcase/lightLike';
 import { countPeople, listPeople } from './peopleModel';
 import { describeTile, roomReadingKind, type TilePresentation, type TileConnection, type Translate } from './tileModel';
 
@@ -242,10 +243,13 @@ export function buildHomeView({
 }
 
 // The part of Home Assistant's states that Home reads: its cards' entities,
-// the rooms' climate sensors, the people, the weather and the sun. Built on
-// each update and compared entity by entity with the previous selection, which
-// comes back unchanged when the update was about something Home does not show
-// (a power sensor on no card), so the view is not built again for it.
+// the rooms' climate sensors, the people, the weather with its companion
+// sensors (sensor.motometeo_* beside weather.motometeo, for the hero's extras),
+// every light and lamp switch (for the Lights panel, card or not) and the sun.
+// Built on each update and compared entity by entity with the previous
+// selection, which comes back unchanged when the update was about something
+// Home does not show (a power sensor on no card), so the view is not built
+// again for it.
 export function selectHomeStates(
   states: MockEntityStateMap,
   widgets: Widget[],
@@ -264,8 +268,19 @@ export function selectHomeStates(
     take(area.humidity_entity_id);
   }
   take('sun.sun');
+  const weatherPrefixes: string[] = [];
   for (const entityId of Object.keys(states)) {
-    if (entityId.startsWith('person.') || entityId.startsWith('weather.')) selected[entityId] = states[entityId];
+    if (entityId.startsWith('person.') || entityId.startsWith('weather.') || entityId.startsWith('light.')) selected[entityId] = states[entityId];
+    else if (isLightLikeEntity(entityId, states[entityId])) selected[entityId] = states[entityId];
+    if (entityId.startsWith('weather.')) {
+      const objectId = entityId.slice('weather.'.length);
+      weatherPrefixes.push(`sensor.${objectId}_`, `binary_sensor.${objectId}_`);
+    }
+  }
+  if (weatherPrefixes.length > 0) {
+    for (const entityId of Object.keys(states)) {
+      if (weatherPrefixes.some((prefix) => entityId.startsWith(prefix))) selected[entityId] = states[entityId];
+    }
   }
   if (!previous) return selected;
   const keys = Object.keys(selected);

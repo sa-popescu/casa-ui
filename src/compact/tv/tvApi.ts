@@ -105,14 +105,14 @@ async function requestRelayJson(relay: TvRelay, path: string, timeoutMs: number,
     const state = await relay.session({ fresh: attempt > 0 });
     signal?.throwIfAborted();
     if (state.status !== 'available') throw new TvRequestError(state.status, `No TV session for ${path}: ${state.status}`);
-    const { prefix } = state.session;
+    const { prefix, mediaPrefix } = state.session;
     const response = await fetchRelay(`${prefix}${path}`, path, timeoutMs, signal);
     if (response.status === 403 && attempt === 0) continue;
     if (!response.ok) {
       throw new TvRequestError(await failureOfResponse(response), `HTTP ${response.status} for ${path}`);
     }
     try {
-      return { payload: (await response.json()) as unknown, prefix };
+      return { payload: (await response.json()) as unknown, prefix, mediaPrefix };
     } catch {
       throw new TvRequestError('error', `Invalid JSON for ${path}`);
     }
@@ -145,11 +145,12 @@ export async function loadTvGuide(relay: TvRelay, signal?: AbortSignal): Promise
   }
 }
 
-// The manifest and licence addresses of a channel, absolute on this origin.
+// The manifest and licence addresses of a channel, and its clear stream if it
+// has one (on the media prefix), absolute on this origin.
 export async function resolveTvStream(relay: TvRelay, slug: string, signal?: AbortSignal): Promise<TvStreamUrls> {
   const path = tvStreamPath(slug);
-  const { payload, prefix } = await requestRelayJson(relay, path, TV_STREAM_TIMEOUT_MS, signal);
-  const stream = parseTvStream(payload, prefix, window.location.origin);
+  const { payload, prefix, mediaPrefix } = await requestRelayJson(relay, path, TV_STREAM_TIMEOUT_MS, signal);
+  const stream = parseTvStream(payload, prefix, window.location.origin, mediaPrefix);
   if (!stream) throw new TvRequestError('error', `No stream for channel ${slug}`);
   return stream;
 }

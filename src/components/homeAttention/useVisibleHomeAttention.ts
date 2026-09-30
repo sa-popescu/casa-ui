@@ -15,6 +15,8 @@ import {
 import { useHomeAttentionSync } from './homeAttentionSync';
 import { useHomeAttentionPreferencesSync } from './homeAttentionPreferencesSync';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import { buildEnergyAttentionItems, useEnergyAnomalies } from '../../services/energyAttention';
+import { useHouseHealthAttention } from '../../pages/settings/houseHealth/useHouseHealthAttention';
 
 export type VisibleHomeAttentionInput = {
   connected: boolean;
@@ -109,7 +111,31 @@ export function useVisibleHomeAttention({
         : [],
     [areas, connected, deviceRegistry, entityRegistry, locale, now, preferences, widgets],
   );
-  const candidateItems = useEntityStates(selectCandidateItems, sameAttentionItems);
+  const engineItems = useEntityStates(selectCandidateItems, sameAttentionItems);
+  // The House health page's count, as one item while something there is
+  // critical (pages/settings/houseHealth/useHouseHealthAttention.ts). It goes
+  // right after the critical items, which stay first.
+  const houseHealthItem = useHouseHealthAttention({
+    connected,
+    callApi: sync?.callApi,
+    entityRegistry,
+    deviceRegistry,
+    areas,
+  });
+  const stateItems = useMemo(() => {
+    if (!houseHealthItem || !preferences.enabled || !preferences.categories.availability) return engineItems;
+    const firstNonCritical = engineItems.findIndex((item) => item.severity !== 'critical');
+    const at = firstNonCritical === -1 ? engineItems.length : firstNonCritical;
+    return [...engineItems.slice(0, at), houseHealthItem, ...engineItems.slice(at)];
+  }, [engineItems, houseHealthItem, preferences]);
+  // Unusual energy use comes from Home Assistant's statistics, checked in the
+  // background (useEnergyAttentionWatcher), and joins the list as one item.
+  const energyAnomalies = useEnergyAnomalies();
+  const candidateItems = useMemo(() => {
+    if (!connected || !preferences.enabled || !preferences.categories.energy) return stateItems;
+    const energyItems = buildEnergyAttentionItems(energyAnomalies, locale);
+    return energyItems.length > 0 ? [...stateItems, ...energyItems] : stateItems;
+  }, [connected, energyAnomalies, locale, preferences, stateItems]);
 
   useEffect(() => {
     if (!hasStates) return;

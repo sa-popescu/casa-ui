@@ -1,0 +1,347 @@
+/* The colour weather icon of Home's hero and hourly strip. Colours are the
+   weather's own (sun, rain, snow), tuned per appearance so they hold on the
+   hero's light and dark skies. Movement only without reduced motion. */
+
+.cx-wxicon {
+  --wx-sun: #f5b544;
+  --wx-sun-edge: #e0901f;
+  --wx-ray: #f2a93b;
+  --wx-moon: #8ea2d8;
+  --wx-moon-edge: #6f86c7;
+  --wx-star: #f2b84b;
+  --wx-cloud: #ffffff;
+  --wx-cloud-edge: #a9b3c1;
+  --wx-cloud-back: #e3e8ef;
+  --wx-cloud-rain: #d5dbe4;
+  --wx-cloud-storm: #9aa4b3;
+  --wx-rain: #3b8ae6;
+  --wx-flake: #ffffff;
+  --wx-flake-edge: #8fa9cc;
+  --wx-bolt: #f5b544;
+  --wx-mist: #9aa3b0;
+  --wx-wind: #6f9bd8;
+  --wx-alert: #e8622a;
+  display: inline-flex;
+  flex-shrink: 0;
+  line-height: 0;
+}
+
+.dashboard-theme-dark .cx-wxicon {
+  --wx-ray: #f5b544;
+  --wx-moon: #cfdaff;
+  --wx-moon-edge: #a9baf0;
+  --wx-cloud: #d9dfe8;
+  --wx-cloud-edge: #8d97a6;
+  --wx-cloud-back: #8d97a6;
+  --wx-cloud-rain: #aeb7c4;
+  --wx-cloud-storm: #6f7a8a;
+  --wx-rain: #6cb4ff;
+  --wx-flake: #f2f6ff;
+  --wx-flake-edge: #9fb4d6;
+  --wx-mist: #8d97a6;
+  --wx-wind: #9cc7ff;
+  --wx-alert: #ff8a4c;
+}
+
+.cx-wxicon svg {
+  display: block;
+  overflow: visible;
+}
+
+.cx-wxicon__rays line {
+  stroke: var(--wx-ray);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.cx-wxicon__core {
+  fill: var(--wx-sun);
+  stroke: var(--wx-sun-edge);
+  stroke-width: 1.5;
+}
+
+.cx-wxicon__moon-body {
+  fill: var(--wx-moon);
+  stroke: var(--wx-moon-edge);
+  stroke-width: 1.5;
+}
+
+.cx-wxicon__star {
+  fill: var(--wx-star);
+}
+
+.cx-wxicon__cloud {
+  fill: var(--wx-cloud);
+  stroke: var(--wx-cloud-edge);
+  stroke-width: 1.75;
+  stroke-linejoin: round;
+}
+
+.cx-wxicon__cloud--back {
+  fill: var(--wx-cloud-back);
+}
+
+.cx-wxicon__cloud--rain,
+.cx-wxicon__cloud--fog {
+  fill: var(--wx-cloud-rain);
+}
+
+.cx-wxicon__cloud--storm {
+  fill: var(--wx-cloud-storm);
+}
+
+.cx-wxicon__drop {
+  stroke: var(--wx-rain);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.cx-wxicon__flake {
+  fill: var(--wx-flake);
+  stroke: var(--wx-flake-edge);
+  stroke-width: 1;
+}
+
+.cx-wxicon__bolt {
+  fill: var(--wx-bolt);
+  stroke: var(--wx-sun-edge);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+
+.cx-wxicon__mist-line {
+  stroke: var(--wx-mist);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.cx-wxicon__gust {
+  fill: none;
+  stroke: var(--wx-wind);
+  stroke-width: 3.5;
+  stroke-linecap: round;
+}
+
+.cx-wxicon__alert path {
+  fill: none;
+  stroke: var(--wx-alert);
+  stroke-width: 3;
+  stroke-linejoin: round;
+}
+
+.cx-wxicon__alert line {
+  stroke: var(--wx-alert);
+  stroke-width: 3;
+  stroke-linecap: round;
+}
+
+.cx-wxicon__alert circle {
+  fill: var(--wx-alert);
+}
+
+/* Parts that move about their own centre. */
+.cx-wxicon__rays,
+.cx-wxicon__sun,
+.cx-wxicon__moon,
+.cx-wxicon__star,
+.cx-wxicon__drift,
+.cx-wxicon__drift-slow,
+.cx-wxicon__drop,
+.cx-wxicon__flake,
+.cx-wxicon__bolt,
+.cx-wxicon__mist-line,
+.cx-wxicon__gust {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .cx-wxicon[data-animated] .cx-wxicon__rays {
+    animation: cx-wx-spin 40s linear infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__core {
+    animation: cx-wx-glow 5s ease-in-out infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__moon {
+    animation: cx-wx-float 7s ease-in-out infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__star {
+    animation: cx-wx-twinkle 3.2s ease-in-out infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__star--late {
+    animation-delay: 1.6s;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__drift {
+    animation: cx-wx-drift 8s ease-in-out infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__drift-slow {
+    animation: cx-wx-drift 12s ease-in-out infinite reverse;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__drop {
+    animation: cx-wx-fall 1.3s linear infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__flake {
+    animation: cx-wx-snow 2.6s linear infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__drop--1,
+  .cx-wxicon[data-animated] .cx-wxicon__flake--1 {
+    animation-delay: -0.45s;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__drop--2,
+  .cx-wxicon[data-animated] .cx-wxicon__flake--2 {
+    animation-delay: -0.9s;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__bolt {
+    animation: cx-wx-flash 4.5s ease-in-out infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__mist-line {
+    animation: cx-wx-mist 6s ease-in-out infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__mist-line--late {
+    animation-direction: reverse;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__gust {
+    stroke-dasharray: 60 20;
+    animation: cx-wx-gust 3s linear infinite;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__gust--1 {
+    animation-delay: -1s;
+  }
+
+  .cx-wxicon[data-animated] .cx-wxicon__gust--2 {
+    animation-delay: -2s;
+  }
+}
+
+@keyframes cx-wx-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes cx-wx-glow {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+
+  50% {
+    transform: scale(1.06);
+  }
+}
+
+@keyframes cx-wx-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes cx-wx-twinkle {
+  0%,
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+
+  50% {
+    opacity: 0.35;
+    transform: scale(0.7);
+  }
+}
+
+@keyframes cx-wx-drift {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes cx-wx-fall {
+  0% {
+    opacity: 0;
+    transform: translate(1px, -4px);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(-2px, 8px);
+  }
+}
+
+@keyframes cx-wx-snow {
+  0% {
+    opacity: 0;
+    transform: translate(0, -4px);
+  }
+
+  25% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(3px, 9px);
+  }
+}
+
+@keyframes cx-wx-flash {
+  0%,
+  86%,
+  100% {
+    opacity: 1;
+  }
+
+  88%,
+  92% {
+    opacity: 0.2;
+  }
+
+  90% {
+    opacity: 1;
+  }
+}
+
+@keyframes cx-wx-mist {
+  0%,
+  100% {
+    transform: translateX(-3px);
+  }
+
+  50% {
+    transform: translateX(3px);
+  }
+}
+
+@keyframes cx-wx-gust {
+  to {
+    stroke-dashoffset: -80;
+  }
+}

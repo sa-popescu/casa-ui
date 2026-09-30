@@ -69,6 +69,19 @@ function ToastCard({ toast, paused, durationMs, canOpen, onDismiss, onOpen }: To
         {toast.message ? <span className="cx-toast__message">{toast.message}</span> : null}
       </div>
       <div className="cx-toast__actions">
+        {toast.action ? (
+          <button
+            type="button"
+            className="cx-toast__action"
+            aria-describedby={titleId}
+            onClick={() => {
+              toast.action?.run();
+              onDismiss(toast.id);
+            }}
+          >
+            {toast.action.label}
+          </button>
+        ) : null}
         {canOpen ? (
           <button
             type="button"

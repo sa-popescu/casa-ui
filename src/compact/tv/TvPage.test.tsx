@@ -1,5 +1,6 @@
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { forgetTvDeviceSupport } from './tvDeviceSupport';
 import TvPage from './TvPage';
 
 // A made-up token and session: the real ones never appear in the code base.
@@ -50,7 +51,32 @@ const jsonResponse = (body: unknown) =>
 let fetchMock: ReturnType<typeof vi.fn>;
 const consoleCalls: unknown[][] = [];
 
+// The browser: with Widevine (what requestMediaKeySystemAccess answers), or
+// an iPhone without it but with its own HLS player.
+function browser({ widevine, iPhone = false }: { widevine: boolean; iPhone?: boolean }) {
+  forgetTvDeviceSupport();
+  Object.defineProperty(navigator, 'requestMediaKeySystemAccess', {
+    configurable: true,
+    value: vi.fn(async () => {
+      if (!widevine) throw new DOMException('Unsupported keySystem', 'NotSupportedError');
+      return {};
+    }),
+  });
+  vi.spyOn(HTMLMediaElement.prototype, 'canPlayType').mockImplementation((type: string) =>
+    iPhone && type === 'application/vnd.apple.mpegurl' ? 'maybe' : '',
+  );
+  if (iPhone) {
+    vi.spyOn(window.navigator, 'userAgent', 'get').mockReturnValue(
+      'Mozilla/5.0 (iPhone; CPU iPhone OS 18_6 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.6 Mobile/15E148 Safari/604.1',
+    );
+  }
+}
+
 beforeEach(() => {
+  browser({ widevine: true });
+  // jsdom has no media playback; the player only needs these to exist.
+  vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+  vi.spyOn(HTMLMediaElement.prototype, 'load').mockImplementation(() => undefined);
   fetchMock = vi.fn();
   vi.stubGlobal('fetch', fetchMock);
   window.localStorage.clear();
@@ -69,6 +95,8 @@ afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
+  Reflect.deleteProperty(navigator, 'requestMediaKeySystemAccess');
+  forgetTvDeviceSupport();
 });
 
 function channelsAndGuide() {
@@ -116,6 +144,10 @@ describe('TvPage through the Home Assistant relay', () => {
     render(<TvPage connected callApi={ha.callApi} canConfigure userId="admin" />);
     expect(await screen.findByRole('region', { name: 'All channels' })).toBeTruthy();
     expect(screen.queryByRole('dialog')).toBeNull();
+    // With Widevine every channel plays: nothing dimmed, nothing to explain.
+    expect(screen.queryByRole('note')).toBeNull();
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(document.querySelector('[data-unplayable]')).toBeNull();
   });
 
   it('says plainly when the add-on is missing, stopped or silent, and tries again on request', async () => {
@@ -182,5 +214,82 @@ describe('TvPage through the Home Assistant relay', () => {
     render(<TvPage connected callApi={ha.callApi} canConfigure={false} userId="member" />);
     expect(await screen.findByRole('region', { name: 'All channels' })).toBeTruthy();
     expect(ha.callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+  });
+});
+
+describe('TvPage on a device without Widevine', () => {
+  function lineupWithClearChannels() {
+    fetchMock.mockImplementation(async (url: string) => {
+      if (url === `${PREFIX}/channels`) {
+        return jsonResponse([
+          { slug: 'digi24', name: 'Digi 24', img: '', clear: true },
+          { slug: 'digisport1', name: 'Digi Sport 1', img: '' },
+          { slug: 'tvr1', name: 'TVR 1', img: '', clear: true },
+        ]);
+      }
+      if (url === `${PREFIX}/now`) return jsonResponse({});
+      throw new TypeError('Failed to fetch');
+    });
+  }
+
+  it('explains, lists only what plays on an iPhone, and dims the rest once the filter is off', async () => {
+    browser({ widevine: false, iPhone: true });
+    const ha = homeAssistant(documentWith({ version: 2, favourites: ['digisport1'] }));
+    lineupWithClearChannels();
+    render(<TvPage connected callApi={ha.callApi} canConfigure={false} userId="member" />);
+
+    const note = await screen.findByRole('note');
+    expect(note.textContent).toBe(
+      'iPhone and iPad (Apple) cannot play the protected Digi channels. The free channels play: Digi 24 and TVR 1. On a computer, on Android or on the TV, they all play.',
+    );
+    const filter = screen.getByRole('checkbox', { name: 'Only what plays on this device' }) as HTMLInputElement;
+    expect(filter.checked).toBe(true);
+    // The favourite that cannot play here is not listed while the filter is on.
+    expect(screen.queryByRole('region', { name: 'Favourites' })).toBeNull();
+    const all = screen.getByRole('region', { name: 'All channels' });
+    expect(within(all).getAllByRole('button', { name: /^Watch / }).map((button) => button.getAttribute('aria-label'))).toEqual([
+      'Watch Digi 24',
+      'Watch TVR 1',
+    ]);
+
+    fireEvent.click(filter);
+    expect(window.localStorage.getItem('casaui.tv.onlyPlayable.v1')).toBe('false');
+    const favourites = await screen.findByRole('region', { name: 'Favourites' });
+    const dimmed = within(favourites).getByRole('button', { name: 'Watch Digi Sport 1' });
+    expect(dimmed.closest('li')?.hasAttribute('data-unplayable')).toBe(true);
+    expect(within(favourites).getByText('Does not play on this device')).toBeTruthy();
+    expect(document.querySelectorAll('[data-unplayable]')).toHaveLength(1);
+
+    // Opening it explains instead of asking the relay for a stream it cannot play.
+    fireEvent.click(dimmed);
+    expect(
+      await screen.findByText('This channel is protected and cannot play on this device. Only the free channels play here.'),
+    ).toBeTruthy();
+    expect(fetchMock.mock.calls.some(([url]) => String(url).includes('/stream/'))).toBe(false);
+  });
+
+  it('remembers that the filter was turned off on this device', async () => {
+    browser({ widevine: false, iPhone: true });
+    window.localStorage.setItem('casaui.tv.onlyPlayable.v1', 'false');
+    const ha = homeAssistant(documentWith(undefined));
+    lineupWithClearChannels();
+    render(<TvPage connected callApi={ha.callApi} canConfigure={false} userId="member" />);
+    const filter = (await screen.findByRole('checkbox', { name: 'Only what plays on this device' })) as HTMLInputElement;
+    expect(filter.checked).toBe(false);
+    expect(screen.getByRole('button', { name: 'Watch Digi Sport 1' })).toBeTruthy();
+  });
+
+  it('says what plays elsewhere when an older add-on marks no channel as clear', async () => {
+    browser({ widevine: false });
+    const ha = homeAssistant(documentWith(undefined));
+    channelsAndGuide();
+    render(<TvPage connected callApi={ha.callApi} canConfigure={false} userId="member" />);
+    const note = await screen.findByRole('note');
+    expect(note.textContent).toBe(
+      'This browser cannot play the protected Digi channels (Widevine). In Chrome, Edge or Firefox on a computer, on Android or on the TV, they all play.',
+    );
+    // Nothing would be left to list, so there is no filter; every channel is dimmed.
+    expect(screen.queryByRole('checkbox')).toBeNull();
+    expect(document.querySelectorAll('[data-unplayable]')).toHaveLength(2);
   });
 });

@@ -11,6 +11,7 @@ import {
   Users,
   WifiOff,
   Wrench,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import type { HomeAttentionCategory } from '../homeAttention/homeAttentionEngine';
@@ -72,6 +73,10 @@ const CATEGORY_OPTIONS: CategoryOption[] = [
   {
     id: 'configuration',
     icon: Wrench,
+  },
+  {
+    id: 'energy',
+    icon: Zap,
   },
 ];
 

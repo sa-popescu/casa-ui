@@ -5,11 +5,17 @@ import { HaDataProvider } from '../../context/HaDataContext';
 import { CompactSidebar, CompactTabBar } from '../../compact/shell/CompactNavigation';
 import { ShellActivityProvider } from '../../compact/shell/ShellActivity';
 import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
+import { StaleDataLabel } from '../../compact/tablet/StaleDataMarker';
+import { WallTabletLayer } from '../../compact/tablet/WallTabletLayer';
+import { WallTabletShellProvider, useWallTabletShellValue } from '../../compact/tablet/wallTabletShell';
+import { LastKnownHomeProvider, useLastKnownHomeSource, useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
+import { useWallTabletSettings } from '../../services/wallTabletSettings';
 import { hasCompactDetail } from '../../compact/detail/CompactDeviceSheet';
 import { useConsumptionConfig } from '../../hooks/useConsumptionConfig';
 import { useConsumptionCardSelection } from '../../hooks/useConsumptionCardSelection';
 import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
 import { useDeviceAuth } from '../../hooks/useDeviceAuth';
+import { useEnergyAttentionWatcher } from '../../hooks/useEnergyInsights';
 import { canPublishDashboardLayout } from '../../hooks/useHaDashboardLayoutPersistence';
 import { useHaRegistries } from '../../hooks/useHaRegistries';
 import { useAccountSidebarPreference } from '../../hooks/useHaShellPreferences';
@@ -61,9 +67,13 @@ export function MainBoard() {
     addNotification,
     removeNotification,
   });
+  // Until Home Assistant answers, a wall tablet shows the home it saved last.
+  const lastKnown = useLastKnownHomeSource({ liveStore: connection.store, haStatus: connection.haStatus });
   return (
-    <HaDataProvider store={connection.store} registries={connection.registries}>
-      <MainBoardShell connection={connection} profileSettings={profileSettings} />
+    <HaDataProvider store={lastKnown.store} registries={connection.registries}>
+      <LastKnownHomeProvider value={lastKnown.status}>
+        <MainBoardShell connection={connection} profileSettings={profileSettings} />
+      </LastKnownHomeProvider>
     </HaDataProvider>
   );
 }
@@ -205,6 +215,8 @@ function MainBoardShell({
     disconnectHa: connection.disconnectHa,
   });
   const consumption = useConsumptionConfig();
+  // Unusual energy use for the Activity inbox, from Home Assistant's statistics.
+  useEnergyAttentionWatcher({ connected: isHaConnected, callApi: callHaApi, cards: consumption.config.appliances });
   const [selectedConsumptionCardId, setSelectedConsumptionCardId] = useConsumptionCardSelection({
     isConsumptionView: navigation.isConsumptionView,
     isEditMode,
@@ -224,12 +236,25 @@ function MainBoardShell({
     navigation,
     openWidgetDetail: detail.openWidgetDetail,
   });
+  // Wall tablet mode, a choice of this device (Settings, For me).
+  const [wallTablet] = useWallTabletSettings();
+  const tablet = useWallTabletShellValue({
+    settings: wallTablet,
+    isHomeView: navigation.isHomeView,
+    canToggleEditMode: session.canToggleEditMode,
+    canEditDashboard: session.canEditDashboard,
+    isEditMode,
+    navigateHome: () => navigation.navigateWithinDashboard('/home'),
+    enterEditMode: () => void sessionActions.confirmEditAction('enter'),
+    isBabyMonitorAvailable: inbox.isBabyMonitorAvailable,
+  });
+  const lastKnownStatus = useLastKnownHomeStatus();
   const nav = useCompactNavItems({
     navigation,
     sidebarPaths: profileSettings.sidebarPaths,
     entityRegistry: registries.entities,
     isEditMode,
-    canToggleEditMode: session.canToggleEditMode,
+    canToggleEditMode: session.canToggleEditMode && tablet.allowsNavigationEdit,
     isDashboardSaveBusy: session.isDashboardSaveBusy,
     onToggleEdit: sessionActions.toggleEditFromShell,
     isBabyMonitorAvailable: inbox.isBabyMonitorAvailable,
@@ -265,9 +290,11 @@ function MainBoardShell({
       supportsRadioStream={connection.panelBridge.supportsRadioStream}
     >
     <ShellActivityProvider value={inbox.shellActivity}>
+    <WallTabletShellProvider value={tablet.value}>
     <div
       className={`cx-app ${profileSettings.appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'}`}
       data-tabbar={shouldShowCompactTabBar ? '' : undefined}
+      {...tablet.appAttributes}
     >
       <a href="#dashboard-main-content" className="cx-skip-link">
         {t('compact.nav.skip')}
@@ -284,6 +311,7 @@ function MainBoardShell({
           isRetrying={haStatus === 'reconnecting'}
           // Read when the banner shows: the last time Home Assistant sent states.
           lastUpdatedAt={store.getUpdatedAt()}
+          lastUpdateNote={lastKnownStatus.isStale ? <StaleDataLabel /> : undefined}
           onRetry={connection.connectHa}
           onReconnect={oauth.returnToHomeAssistantConnection}
         />
@@ -425,7 +453,21 @@ function MainBoardShell({
         onOpenEntity={detail.openEntityDetail}
       />
       <RadioMiniPlayer />
+
+      <WallTabletLayer
+        settings={wallTablet}
+        sections={layout.sections}
+        widgets={layout.widgets}
+        areas={connection.haAreas}
+        attentionItems={attention.items}
+        haStatus={haStatus}
+        isEditMode={isEditMode}
+        liveStore={store}
+        callService={callHaService}
+        onOpenBaby={inbox.isBabyMonitorAvailable ? inbox.openBabyMonitor : undefined}
+      />
     </div>
+    </WallTabletShellProvider>
     </ShellActivityProvider>
     </StoreRadioPlayerProvider>
     </SensitiveActionGateProvider>

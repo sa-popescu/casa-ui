@@ -14,6 +14,8 @@ export type HaEntityRegistryEntry = {
   entityCategory?: string;
   deviceClass?: string;
   options?: Record<string, unknown>;
+  /** The integration entry that provides the entity (House health folds it under a failing one). */
+  configEntryId?: string;
 };
 
 export type HaDeviceRegistryEntry = {
@@ -44,6 +46,8 @@ export type HaDeviceRegistryEntry = {
    * card.
    */
   connections?: Array<[string, string]>;
+  /** The integration entries behind the device, from the full registry list only. */
+  configEntries?: string[];
 };
 
 function toTrimmedString(value: unknown) {
@@ -145,6 +149,7 @@ export function parseHaEntityRegistry(payload: unknown): HaEntityRegistryEntry[]
       entityCategory: toTrimmedString(entry.entity_category),
       deviceClass: toTrimmedString(entry.device_class) ?? toTrimmedString(entry.original_device_class),
       options: isRecord(entry.options) ? entry.options : undefined,
+      configEntryId: toTrimmedString(entry.config_entry_id),
     }];
   });
 }
@@ -158,6 +163,12 @@ function parseDeviceConnections(value: unknown): Array<[string, string]> | undef
     return type && address ? [[type, address] as [string, string]] : [];
   });
   return connections.length > 0 ? connections : undefined;
+}
+
+function parseConfigEntryIds(value: unknown): string[] | undefined {
+  if (!Array.isArray(value)) return undefined;
+  const ids = value.map(toTrimmedString).filter((id): id is string => Boolean(id));
+  return ids.length > 0 ? ids : undefined;
 }
 
 export function parseHaDeviceRegistry(payload: unknown): HaDeviceRegistryEntry[] {
@@ -179,6 +190,7 @@ export function parseHaDeviceRegistry(payload: unknown): HaDeviceRegistryEntry[]
       entryType: toTrimmedString(entry.entry_type),
       disabledBy: toTrimmedString(entry.disabled_by),
       connections: parseDeviceConnections(entry.connections),
+      configEntries: parseConfigEntryIds(entry.config_entries),
     }];
   });
 }

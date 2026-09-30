@@ -1,0 +1,191 @@
+import { useCallback, useSyncExternalStore } from 'react';
+import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
+
+/**
+ * Wall tablet mode: how this one device behaves when it hangs on a wall and
+ * stays on all day (idle screensaver, night dimming, a wake sensor, bigger
+ * tiles). Stored in this browser only, like the language choice: it is never
+ * shared with Home Assistant, other devices or a backup, since a phone and the
+ * hallway tablet of the same account want different things.
+ */
+
+export const WALL_TABLET_STORAGE_KEY = 'casaui.wallTablet.v1';
+
+export const WALL_TABLET_IDLE_MINUTES = [1, 2, 5, 10] as const;
+export type WallTabletIdleMinutes = (typeof WALL_TABLET_IDLE_MINUTES)[number];
+
+/** off: never dim; window: between two clock times; sun: while sun.sun is below the horizon. */
+export type WallTabletNightMode = 'off' | 'window' | 'sun';
+
+/** Scenes, scripts, lights and switches can sit on the screensaver as quick buttons. */
+export const WALL_TABLET_QUICK_DOMAINS = ['scene', 'script', 'light', 'switch'] as const;
+export const WALL_TABLET_MAX_QUICK_BUTTONS = 4;
+
+export type WallTabletSettings = {
+  enabled: boolean;
+  idleMinutes: WallTabletIdleMinutes;
+  nightMode: WallTabletNightMode;
+  /** "HH:MM", 24 hours. The window may cross midnight (23:00 to 07:00). */
+  nightStart: string;
+  nightEnd: string;
+  /** A binary_sensor whose "on" wakes the screen and restarts the idle timer. */
+  motionEntityId: string | null;
+  showWeather: boolean;
+  showIndoor: boolean;
+  showAttention: boolean;
+  showBabyButton: boolean;
+  quickEntityIds: string[];
+  largeTiles: boolean;
+};
+
+export const DEFAULT_WALL_TABLET_SETTINGS: Readonly<WallTabletSettings> = {
+  enabled: false,
+  idleMinutes: 2,
+  nightMode: 'window',
+  nightStart: '23:00',
+  nightEnd: '07:00',
+  motionEntityId: null,
+  showWeather: true,
+  showIndoor: true,
+  showAttention: true,
+  showBabyButton: false,
+  quickEntityIds: [],
+  largeTiles: true,
+};
+
+const CLOCK_TIME = /^([01]\d|2[0-3]):([0-5]\d)$/;
+const ENTITY_ID = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+
+export function isClockTime(value: unknown): value is string {
+  return typeof value === 'string' && CLOCK_TIME.test(value);
+}
+
+export function isQuickButtonEntityId(value: unknown): value is string {
+  if (typeof value !== 'string' || !ENTITY_ID.test(value)) return false;
+  const domain = value.slice(0, value.indexOf('.'));
+  return (WALL_TABLET_QUICK_DOMAINS as readonly string[]).includes(domain);
+}
+
+function isMotionEntityId(value: unknown): value is string {
+  return typeof value === 'string' && ENTITY_ID.test(value) && value.startsWith('binary_sensor.');
+}
+
+function booleanOr(value: unknown, fallback: boolean) {
+  return typeof value === 'boolean' ? value : fallback;
+}
+
+/**
+ * Settings from whatever was stored: every field is checked on its own, so an
+ * older or hand-edited value keeps what is valid and falls back for the rest.
+ */
+export function parseWallTabletSettings(raw: unknown): WallTabletSettings {
+  const defaults = DEFAULT_WALL_TABLET_SETTINGS;
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return { ...defaults, quickEntityIds: [] };
+  const source = raw as Record<string, unknown>;
+  const idleMinutes = (WALL_TABLET_IDLE_MINUTES as readonly unknown[]).includes(source.idleMinutes)
+    ? (source.idleMinutes as WallTabletIdleMinutes)
+    : defaults.idleMinutes;
+  const nightMode =
+    source.nightMode === 'off' || source.nightMode === 'window' || source.nightMode === 'sun'
+      ? source.nightMode
+      : defaults.nightMode;
+  const quickEntityIds = Array.isArray(source.quickEntityIds)
+    ? [...new Set(source.quickEntityIds.filter(isQuickButtonEntityId))].slice(0, WALL_TABLET_MAX_QUICK_BUTTONS)
+    : [];
+  return {
+    enabled: booleanOr(source.enabled, defaults.enabled),
+    idleMinutes,
+    nightMode,
+    nightStart: isClockTime(source.nightStart) ? source.nightStart : defaults.nightStart,
+    nightEnd: isClockTime(source.nightEnd) ? source.nightEnd : defaults.nightEnd,
+    motionEntityId: isMotionEntityId(source.motionEntityId) ? source.motionEntityId : null,
+    showWeather: booleanOr(source.showWeather, defaults.showWeather),
+    showIndoor: booleanOr(source.showIndoor, defaults.showIndoor),
+    showAttention: booleanOr(source.showAttention, defaults.showAttention),
+    showBabyButton: booleanOr(source.showBabyButton, defaults.showBabyButton),
+    quickEntityIds,
+    largeTiles: booleanOr(source.largeTiles, defaults.largeTiles),
+  };
+}
+
+// The last value read, kept while the stored text is the same, so that
+// useSyncExternalStore gets the same object back between changes.
+let cachedRaw: string | null | undefined;
+let cachedSettings: WallTabletSettings = parseWallTabletSettings(null);
+const listeners = new Set<() => void>();
+
+function parseStoredText(text: string | null): WallTabletSettings {
+  if (!text) return parseWallTabletSettings(null);
+  try {
+    return parseWallTabletSettings(JSON.parse(text));
+  } catch {
+    // Unreadable: the defaults, and the next change writes a clean value.
+    return parseWallTabletSettings(null);
+  }
+}
+
+/** This device's settings. Storage blocked or empty: the defaults (tablet mode off). */
+export function readWallTabletSettings(storage: Storage | null = getSafeStorage()): WallTabletSettings {
+  const text = safeGetItem(storage, WALL_TABLET_STORAGE_KEY);
+  if (text !== cachedRaw) {
+    cachedRaw = text;
+    cachedSettings = parseStoredText(text);
+  }
+  return cachedSettings;
+}
+
+function notify() {
+  listeners.forEach((listener) => listener());
+}
+
+/**
+ * Saves a change. Returns false when the browser refused to store it; the
+ * change still applies until the page is reloaded.
+ */
+export function writeWallTabletSettings(
+  patch: Partial<WallTabletSettings>,
+  storage: Storage | null = getSafeStorage(),
+): boolean {
+  const next = parseWallTabletSettings({ ...readWallTabletSettings(storage), ...patch });
+  const text = JSON.stringify(next);
+  const saved = safeSetItem(storage, WALL_TABLET_STORAGE_KEY, text);
+  // Kept in memory either way, so the switch does not snap back.
+  cachedRaw = saved ? text : safeGetItem(storage, WALL_TABLET_STORAGE_KEY);
+  cachedSettings = next;
+  notify();
+  return saved;
+}
+
+/** Forgets this device's choice (tests, a reset). */
+export function clearWallTabletSettings(storage: Storage | null = getSafeStorage()) {
+  safeRemoveItem(storage, WALL_TABLET_STORAGE_KEY);
+  cachedRaw = undefined;
+  cachedSettings = parseWallTabletSettings(null);
+  notify();
+}
+
+export function subscribeWallTabletSettings(listener: () => void) {
+  listeners.add(listener);
+  // Another tab of the same browser changed it.
+  const handleStorage = (event: StorageEvent) => {
+    if (event.key === null || event.key === WALL_TABLET_STORAGE_KEY) listener();
+  };
+  if (typeof window !== 'undefined') window.addEventListener('storage', handleStorage);
+  return () => {
+    listeners.delete(listener);
+    if (typeof window !== 'undefined') window.removeEventListener('storage', handleStorage);
+  };
+}
+
+function readSnapshot() {
+  return readWallTabletSettings();
+}
+
+/** The settings and a way to change some of them. */
+export function useWallTabletSettings(): [WallTabletSettings, (patch: Partial<WallTabletSettings>) => void] {
+  const settings = useSyncExternalStore(subscribeWallTabletSettings, readSnapshot, readSnapshot);
+  const update = useCallback((patch: Partial<WallTabletSettings>) => {
+    writeWallTabletSettings(patch);
+  }, []);
+  return [settings, update];
+}

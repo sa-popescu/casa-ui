@@ -1,0 +1,325 @@
+import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
+import { AlertTriangle, Bell, Lightbulb, Play, Power, Sparkles, Thermometer, Video, type LucideIcon } from 'lucide-react';
+import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
+import { useNotifications } from '../../context/NotificationProvider';
+import type { HaArea } from '../../hooks/useHaLiveConnection';
+import { entityMapEquality, useEntityStates } from '../../hooks/useHaEntities';
+import { useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
+import { useI18n } from '../../i18n/I18nProvider';
+import type { WallTabletSettings } from '../../services/wallTabletSettings';
+import type { DashboardSection, Widget } from '../../types/dashboardModels';
+import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
+import { toDisplayTemperature, weatherTemperatureUnit } from '../detail/weatherModel';
+import { buildHomeView, selectHomeStates } from '../home/homeViewModel';
+import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
+import { burnInOffset } from './idleModel';
+import { useStaleDataLabel } from './StaleDataMarker';
+import { useMinuteClock } from './useMinuteClock';
+import '../../components/compact/compact.css';
+import './tablet.css';
+
+// How far the content wanders from the centre, in pixels, and how often.
+const BURN_IN_AMPLITUDE = 28;
+const BURN_IN_STEP_MS = 60_000;
+// With reduced motion it jumps instead of gliding, so less often.
+const BURN_IN_STEP_REDUCED_MS = 5 * 60_000;
+const ATTENTION_SHOWN = 3;
+
+const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
+
+function subscribeReducedMotion(listener: () => void) {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return () => undefined;
+  const query = window.matchMedia(REDUCED_MOTION_QUERY);
+  query.addEventListener?.('change', listener);
+  return () => query.removeEventListener?.('change', listener);
+}
+
+function readReducedMotion() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia(REDUCED_MOTION_QUERY).matches;
+}
+
+function usePrefersReducedMotion() {
+  return useSyncExternalStore(subscribeReducedMotion, readReducedMotion, () => false);
+}
+
+type QuickButton = {
+  entityId: string;
+  name: string;
+  icon: LucideIcon;
+  /** Lights and switches have a state; scenes and scripts only run. */
+  isOn: boolean | null;
+  unavailable: boolean;
+  label: string;
+};
+
+function friendlyName(entity: MockEntityState | undefined, entityId: string) {
+  const name = entity?.rawAttributes?.friendly_name;
+  return typeof name === 'string' && name.trim() ? name.trim() : entityId;
+}
+
+function describeQuickButton(
+  entityId: string,
+  entity: MockEntityState | undefined,
+  t: ReturnType<typeof useI18n>['t'],
+): QuickButton {
+  const domain = entityId.slice(0, entityId.indexOf('.'));
+  const name = friendlyName(entity, entityId);
+  const unavailable = !entity || entity.state === 'unavailable';
+  if (domain === 'scene' || domain === 'script') {
+    return {
+      entityId,
+      name,
+      icon: domain === 'scene' ? Sparkles : Play,
+      isOn: null,
+      unavailable,
+      label: t(domain === 'scene' ? 'detailDevices.home.activate' : 'detailDevices.home.run', { name }),
+    };
+  }
+  const isOn = entity?.state === 'on';
+  return {
+    entityId,
+    name,
+    icon: domain === 'light' ? Lightbulb : Power,
+    isOn,
+    unavailable,
+    label: t(isOn ? 'compact.home.turnOff' : 'compact.home.turnOn', { name }),
+  };
+}
+
+export type ScreensaverProps = {
+  settings: WallTabletSettings;
+  sections: DashboardSection[];
+  widgets: Widget[];
+  areas: HaArea[];
+  attentionItems: HomeAttentionItem[];
+  isConnected: boolean;
+  /** Draw the night layer over it (when Fully Kiosk does not dim the backlight itself). */
+  dimmed: boolean;
+  onWake: () => void;
+  onQuickAction: (entityId: string) => Promise<unknown> | void;
+  /** Absent when there is no baby camera or the owner did not want the button. */
+  onOpenBaby?: () => void;
+};
+
+/**
+ * The calm full-screen view of an idle wall tablet: a clock readable from
+ * across the room, the date, the weather Home shows, the indoor temperature,
+ * what needs attention, and optionally a few scenes or lights and the baby
+ * camera. A tap anywhere else, a key or the wake sensor brings back the page
+ * underneath exactly as it was.
+ */
+export function Screensaver({
+  settings,
+  sections,
+  widgets,
+  areas,
+  attentionItems,
+  isConnected,
+  dimmed,
+  onWake,
+  onQuickAction,
+  onOpenBaby,
+}: ScreensaverProps) {
+  const { t, formatDate, formatNumber } = useI18n();
+  const { unreadCount } = useNotifications();
+  const staleStatus = useLastKnownHomeStatus();
+  const staleLabel = useStaleDataLabel(staleStatus.dataAt, staleStatus.isStale);
+  const now = useMinuteClock();
+  const reducedMotion = usePrefersReducedMotion();
+
+  const quickKey = settings.quickEntityIds.join('\u0000');
+  const quickIds = useMemo(() => (quickKey ? quickKey.split('\u0000') : []), [quickKey]);
+  const selector = useCallback(
+    (states: MockEntityStateMap) => {
+      const selected = selectHomeStates(states, widgets, areas);
+      for (const entityId of quickIds) {
+        if (states[entityId]) selected[entityId] = states[entityId];
+      }
+      return selected;
+    },
+    [areas, quickIds, widgets],
+  );
+  const states = useEntityStates(selector, entityMapEquality);
+  const view = useMemo(
+    () =>
+      buildHomeView({
+        sections,
+        widgets,
+        states,
+        areas,
+        t,
+        format: formatNumber,
+        connection: isConnected ? 'connected' : 'offline',
+      }),
+    [areas, formatNumber, isConnected, sections, states, t, widgets],
+  );
+
+  // The same weather as Home's chip, in the unit the weather card is set to.
+  const weather = view.weatherEntityId ? states[view.weatherEntityId] : undefined;
+  const weatherKey = weatherConditionKey(weather?.state);
+  const weatherTemperature =
+    typeof weather?.rawAttributes?.temperature === 'number'
+      ? toDisplayTemperature(weather.rawAttributes.temperature, weatherTemperatureUnit(weather), view.weatherUnit)
+      : undefined;
+  const WeatherIcon = weatherConditionIcon(weather?.state, states['sun.sun']?.state === 'below_horizon');
+  const indoor = view.indoor ? [view.indoor.temperature, view.indoor.humidity].filter(Boolean).join(' · ') : '';
+
+  const quickButtons = quickIds.map((entityId) => describeQuickButton(entityId, states[entityId], t));
+  const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
+  const runQuickAction = (entityId: string) => {
+    setPendingIds((current) => new Set(current).add(entityId));
+    const release = () =>
+      setPendingIds((current) => {
+        const next = new Set(current);
+        next.delete(entityId);
+        return next;
+      });
+    Promise.resolve(onQuickAction(entityId)).finally(() => setTimeout(release, 600));
+  };
+
+  const clock = formatDate(now, { hour: '2-digit', minute: '2-digit' });
+  const date = formatDate(now, { weekday: 'long', day: 'numeric', month: 'long' });
+  const step = Math.floor(now / (reducedMotion ? BURN_IN_STEP_REDUCED_MS : BURN_IN_STEP_MS));
+  const offset = burnInOffset(step, BURN_IN_AMPLITUDE);
+
+  // Focus comes here while it shows and goes back to where it was.
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  useEffect(() => {
+    const previous = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+    rootRef.current?.focus({ preventScroll: true });
+    return () => {
+      if (previous?.isConnected) previous.focus({ preventScroll: true });
+    };
+  }, []);
+
+  const shownAttention = settings.showAttention ? attentionItems.slice(0, ATTENTION_SHOWN) : [];
+  const moreAttention = settings.showAttention ? Math.max(0, attentionItems.length - ATTENTION_SHOWN) : 0;
+  const hasFacts =
+    (settings.showWeather && weather) || (settings.showIndoor && indoor) || settings.showAttention;
+
+  return (
+    <div
+      ref={rootRef}
+      className="cx-screensaver"
+      role="dialog"
+      aria-modal="true"
+      aria-label={t('wallTablet.screensaver.label')}
+      tabIndex={-1}
+      data-testid="wall-tablet-screensaver"
+      onClick={onWake}
+      onContextMenu={(event) => event.preventDefault()}
+    >
+      <div
+        className="cx-screensaver__content"
+        style={{ '--cx-shift-x': `${offset.x}px`, '--cx-shift-y': `${offset.y}px` } as CSSProperties}
+      >
+        <div className="cx-screensaver__time">
+          <time className="cx-screensaver__clock" dateTime={new Date(now).toISOString()}>
+            {clock}
+          </time>
+          <p className="cx-screensaver__date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+          {staleLabel ? <p className="cx-screensaver__stale">{staleLabel}</p> : null}
+        </div>
+
+        {hasFacts ? (
+          <div className="cx-screensaver__facts">
+            {settings.showWeather && weather ? (
+              <div className="cx-screensaver__fact">
+                <WeatherIcon className="cx-screensaver__fact-icon" aria-hidden="true" />
+                <span className="cx-screensaver__fact-value">
+                  {weatherTemperature !== undefined ? `${formatNumber(weatherTemperature, { maximumFractionDigits: 0 })}°` : '–'}
+                </span>
+                <span className="cx-screensaver__fact-label">
+                  {weatherKey ? t('compact.home.outsideCondition', { condition: t(weatherKey) }) : t('compact.home.outside')}
+                </span>
+              </div>
+            ) : null}
+            {settings.showIndoor && indoor ? (
+              <div className="cx-screensaver__fact">
+                <Thermometer className="cx-screensaver__fact-icon" aria-hidden="true" />
+                <span className="cx-screensaver__fact-value">{indoor}</span>
+                <span className="cx-screensaver__fact-label">{t('compact.home.inside')}</span>
+              </div>
+            ) : null}
+            {settings.showAttention ? (
+              <div className="cx-screensaver__attention" data-tone={attentionItems.length > 0 ? 'warning' : undefined}>
+                <p className="cx-screensaver__attention-title">
+                  {attentionItems.length > 0 ? (
+                    <AlertTriangle className="cx-screensaver__attention-icon" aria-hidden="true" />
+                  ) : null}
+                  {attentionItems.length > 0
+                    ? t('wallTablet.screensaver.attention', { count: attentionItems.length })
+                    : t('wallTablet.screensaver.allGood')}
+                </p>
+                {shownAttention.length > 0 ? (
+                  <ul className="cx-screensaver__attention-list">
+                    {shownAttention.map((item) => (
+                      <li key={item.id}>{item.title}</li>
+                    ))}
+                    {moreAttention > 0 ? <li>{t('wallTablet.screensaver.more', { count: moreAttention })}</li> : null}
+                  </ul>
+                ) : null}
+                {unreadCount > 0 ? (
+                  <p className="cx-screensaver__notifications">
+                    <Bell className="cx-screensaver__attention-icon" aria-hidden="true" />
+                    {t('wallTablet.screensaver.notifications', { count: unreadCount })}
+                  </p>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        ) : null}
+
+        {quickButtons.length > 0 || onOpenBaby ? (
+          <div className="cx-screensaver__actions">
+            {quickButtons.map((button) => {
+              const Icon = button.icon;
+              const busy = pendingIds.has(button.entityId);
+              return (
+                <button
+                  key={button.entityId}
+                  type="button"
+                  className="cx-screensaver__action cx-tone"
+                  data-tone={button.unavailable ? 'unavailable' : button.isOn ? 'light' : 'off'}
+                  aria-label={button.label}
+                  aria-pressed={button.isOn ?? undefined}
+                  aria-busy={busy || undefined}
+                  disabled={!isConnected || button.unavailable || busy}
+                  onClick={(event) => {
+                    // Used from the screensaver: the screen stays asleep.
+                    event.stopPropagation();
+                    runQuickAction(button.entityId);
+                  }}
+                >
+                  <span className="cx-screensaver__action-icon" aria-hidden="true">
+                    <Icon size={22} strokeWidth={2} />
+                  </span>
+                  <span className="cx-screensaver__action-name">{button.name}</span>
+                </button>
+              );
+            })}
+            {onOpenBaby ? (
+              <button
+                type="button"
+                className="cx-screensaver__action cx-screensaver__action--baby"
+                onClick={(event) => {
+                  event.stopPropagation();
+                  onOpenBaby();
+                }}
+              >
+                <span className="cx-screensaver__action-icon" aria-hidden="true">
+                  <Video size={22} strokeWidth={2} />
+                </span>
+                <span className="cx-screensaver__action-name">{t('compact.nav.babyLive')}</span>
+              </button>
+            ) : null}
+          </div>
+        ) : null}
+      </div>
+
+      <p className="cx-screensaver__hint">{t('wallTablet.screensaver.wakeHint')}</p>
+      {dimmed ? <div className="cx-night-dim" data-testid="wall-tablet-night-dim" aria-hidden="true" /> : null}
+    </div>
+  );
+}

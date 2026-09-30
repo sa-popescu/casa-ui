@@ -5,17 +5,24 @@ on the Home Assistant host). The add-on answers on the home network only, so
 the page reaches it through Home Assistant instead: it asks for a session over
 the websocket (tv.py) and then fetches the channel list, the guide, manifests,
 segments and licences under /api/casaui/tv/<session>/..., which this module
-relays to the add-on.
+relays to the add-on. Browsers without Widevine (every browser on iPhone and
+iPad) play the few channels with an official clear stream instead, through the
+add-on's /hls/<slug>/ proxy: HLS playlists and their segments, relayed alike.
 
 * The session id in the path is the credential. A <video> element and Shaka
   cannot send Home Assistant's bearer token, so the relay view is open; the id
   is 256 random bits, bound to the user who asked for it, and lives 12 hours
   from its last renewal.
+* Each session also has a media id, which carries the clear HLS paths
+  (hls/...) and nothing else. A browser playing HLS itself needs the address
+  in <video src>, in the page's DOM: that address carries the media id, which
+  can reach only public broadcasts, never the session id.
 * Only the add-on's own API is relayed, path by path (parse_relay_path).
 * The add-on builds its links from X-Forwarded-Proto and X-Forwarded-Host. The
   relay sends a marker origin that can never resolve and replaces it with the
-  session prefix in every JSON and DASH answer, so each link the page receives
-  leads back through the relay.
+  prefix the request came in on (the session's, or its media id's) in every
+  JSON, DASH and HLS playlist answer, so each link the page receives leads
+  back through the relay.
 * The add-on's access token (its `access_token` option) is sent as
   X-DigiTV-Token by Home Assistant alone. It is never logged and never reaches
   a browser.
@@ -96,6 +103,16 @@ CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 # An absolute segment address as the add-on's /seg/ route takes it, decoded.
 SEGMENT_URL_PATTERN = re.compile(r"https?://[A-Za-z0-9.-]{1,253}(?::\d{1,5})?/[^\s\\]*")
 MEDIA_TYPES = ("video/", "audio/", "application/mp4", "application/octet-stream")
+# The add-on's clear HLS proxy (/hls/<slug>/<path>): what a file name ends
+# with says whether it is a playlist, rewritten like a manifest, or a segment,
+# streamed. A name without any extension is legal HLS too: the type of the
+# add-on's answer decides (a playlist type, or video or audio). Any other
+# extension is not relayed. The add-on carries a query string inside the path
+# as %3F, so the name is read up to that.
+HLS_PLAYLIST_TYPE = "application/vnd.apple.mpegurl"
+HLS_PLAYLIST_TYPES = ("application/vnd.apple.mpegurl", "application/x-mpegurl", "audio/mpegurl", "audio/x-mpegurl")
+HLS_PLAYLIST_EXTENSIONS = (".m3u8", ".m3u")
+HLS_SEGMENT_EXTENSIONS = (".ts", ".aac", ".m4s", ".mp4", ".m4a", ".m4v")
 
 
 # ── Sessions ────────────────────────────────────────────────────────────────
@@ -110,6 +127,8 @@ class TvSession:
     # Wall-clock time, so it can be handed to the page as it is.
     expires_at: float
     active: int = 0
+    # The second id, for the clear HLS paths only (see the module docstring).
+    media_id: str = field(default_factory=lambda: secrets.token_urlsafe(32))
     # Decoded /seg/ address prefixes this session's manifests pointed at: the
     # only targets that route may fetch for it.
     segment_prefixes: OrderedDict[str, None] = field(default_factory=OrderedDict)
@@ -139,6 +158,8 @@ class TvSessionStore:
         self._clock = clock
         # Insertion order is issue (or renewal) order: the oldest come first.
         self._sessions: dict[str, TvSession] = {}
+        # media id -> session id
+        self._media: dict[str, str] = {}
 
     def issue(self, user_id: str, renew: str | None = None) -> TvSession:
         """Renew the user's own live session `renew`, or start a new one."""
@@ -152,9 +173,10 @@ class TvSessionStore:
             return current
         session = TvSession(secrets.token_urlsafe(32), user_id, now + self._ttl)
         self._sessions[session.session_id] = session
+        self._media[session.media_id] = session.session_id
         mine = [entry for entry in self._sessions.values() if entry.user_id == user_id]
         for evicted in mine[: max(0, len(mine) - self._max_per_user)]:
-            del self._sessions[evicted.session_id]
+            self.revoke(evicted.session_id)
         return session
 
     def get(self, session_id: str) -> TvSession | None:
@@ -162,16 +184,23 @@ class TvSessionStore:
         if session is None:
             return None
         if session.expires_at <= self._clock():
-            del self._sessions[session_id]
+            self.revoke(session_id)
             return None
         return session
 
+    def get_by_media_id(self, media_id: str) -> TvSession | None:
+        """The live session whose media id this is."""
+        session_id = self._media.get(media_id)
+        return self.get(session_id) if session_id else None
+
     def revoke(self, session_id: str) -> None:
-        self._sessions.pop(session_id, None)
+        session = self._sessions.pop(session_id, None)
+        if session is not None:
+            self._media.pop(session.media_id, None)
 
     def _purge(self, now: float) -> None:
         for session_id in [key for key, entry in self._sessions.items() if entry.expires_at <= now]:
-            del self._sessions[session_id]
+            self.revoke(session_id)
 
 
 # ── Paths ───────────────────────────────────────────────────────────────────
@@ -181,7 +210,8 @@ class TvSessionStore:
 class RelayTarget:
     """What one relayed request asks the add-on for."""
 
-    # "json", "guide", "dash", "media" or "licence".
+    # "json", "guide", "dash", "playlist" (HLS), "media", "licence", or "hls"
+    # for an HLS name without an extension, which the answer's type settles.
     kind: str
     # The path on the add-on, percent escapes kept exactly as received.
     path: str
@@ -191,6 +221,27 @@ class RelayTarget:
 
 def _decoded_path_is_safe(decoded: str) -> bool:
     return ".." not in decoded and "\\" not in decoded and not CONTROL_CHARACTERS.search(decoded)
+
+
+def _hls_kind(decoded_file: str) -> str | None:
+    """What a file under /hls/<slug>/ is, by its name: a playlist, a media
+    segment, "hls" when only the answer can tell, or None when not relayed."""
+    name = decoded_file.split("?", 1)[0].rsplit("/", 1)[-1].lower()
+    if name.endswith(HLS_PLAYLIST_EXTENSIONS):
+        return "playlist"
+    if name.endswith(HLS_SEGMENT_EXTENSIONS):
+        return "media"
+    return "hls" if name and "." not in name else None
+
+
+def _hls_answer_kind(announced: str | None) -> str | None:
+    """For an HLS name without an extension: the answer's type settles it."""
+    content_type = (announced or "").split(";", 1)[0].strip().lower()
+    if content_type in HLS_PLAYLIST_TYPES:
+        return "playlist"
+    if content_type.startswith(("video/", "audio/")):
+        return "media"
+    return None
 
 
 def parse_relay_path(method: str, raw_path: str) -> RelayTarget | None:
@@ -225,6 +276,12 @@ def parse_relay_path(method: str, raw_path: str) -> RelayTarget | None:
         slug, _, file_name = rest.partition("/")
         if SLUG_PATTERN.fullmatch(slug) and file_name and not file_name.startswith("/"):
             return RelayTarget("media", f"/s/{slug}/{file_name}")
+        return None
+    if name == "hls":
+        slug, _, file_name = rest.partition("/")
+        kind = _hls_kind(unquote(file_name, errors="replace"))
+        if SLUG_PATTERN.fullmatch(slug) and file_name and not file_name.startswith("/") and kind:
+            return RelayTarget(kind, f"/hls/{slug}/{file_name}")
         return None
     if name == "seg" and SEGMENT_URL_PATTERN.fullmatch(decoded):
         return RelayTarget("media", f"/seg/{rest}", segment_url=decoded)
@@ -446,13 +503,21 @@ def _json_error(status: int, message: str, reason: str | None = None) -> web.Res
 
 
 def _timeout_for(kind: str) -> aiohttp.ClientTimeout:
-    if kind == "media":
+    if kind in ("media", "hls"):
         return MEDIA_TIMEOUT
     if kind == "guide":
         return GUIDE_TIMEOUT
     if kind == "licence":
         return LICENCE_TIMEOUT
     return DOCUMENT_TIMEOUT
+
+
+def _document_type(kind: str) -> str:
+    if kind == "dash":
+        return "application/dash+xml"
+    if kind == "playlist":
+        return HLS_PLAYLIST_TYPE
+    return "application/json"
 
 
 def _media_type(announced: str | None) -> str:
@@ -507,6 +572,9 @@ class TvRelay:
     def session_prefix(self, session: TvSession) -> str:
         return f"{self._url_prefix}/{session.session_id}"
 
+    def media_prefix(self, session: TvSession) -> str:
+        return f"{self._url_prefix}/{session.media_id}"
+
     async def async_session_answer(self, user_id: str, renew: str | None = None) -> dict[str, Any]:
         """The websocket answer: a session, or why there is no TV."""
         located = await self.locator.async_locate()
@@ -516,20 +584,32 @@ class TvRelay:
         return {
             "available": True,
             "prefix": self.session_prefix(session),
+            "media_prefix": self.media_prefix(session),
             "expires_at": int(session.expires_at),
         }
 
     async def async_handle(self, request: web.Request, session_id: str) -> web.StreamResponse:
-        session = self.sessions.get(session_id) if SESSION_ID_PATTERN.fullmatch(session_id) else None
+        well_formed = SESSION_ID_PATTERN.fullmatch(session_id) is not None
+        session = self.sessions.get(session_id) if well_formed else None
+        # A media id carries the clear HLS paths of its session, and only those.
+        media_only = False
+        if session is None and well_formed:
+            session = self.sessions.get_by_media_id(session_id)
+            media_only = session is not None
         if session is not None and self._is_user_active and not await self._is_user_active(session.user_id):
             self.sessions.revoke(session.session_id)
             session = None
         if session is None:
             return _json_error(403, "Unknown or expired TV session.")
 
-        rest = relative_raw_path(request.rel_url.raw_path, self.session_prefix(session))
+        prefix = self.media_prefix(session) if media_only else self.session_prefix(session)
+        rest = relative_raw_path(request.rel_url.raw_path, prefix)
         target = parse_relay_path(request.method, rest) if rest is not None else None
-        if target is None or (target.segment_url is not None and not session.allows_segment(target.segment_url)):
+        if (
+            target is None
+            or (media_only and not target.path.startswith("/hls/"))
+            or (target.segment_url is not None and not session.allows_segment(target.segment_url))
+        ):
             return _json_error(404, "The TV relay does not carry this path.")
 
         body: bytes | None = None
@@ -546,13 +626,13 @@ class TvRelay:
         self._active += 1
         session.active += 1
         try:
-            return await self._async_relay(request, session, target, body)
+            return await self._async_relay(request, session, target, body, prefix)
         finally:
             self._active -= 1
             session.active -= 1
 
     async def _async_relay(
-        self, request: web.Request, session: TvSession, target: RelayTarget, body: bytes | None
+        self, request: web.Request, session: TvSession, target: RelayTarget, body: bytes | None, prefix: str
     ) -> web.StreamResponse:
         # A second attempt after a fresh lookup: the add-on may have restarted
         # on another address, or its token may have been rotated.
@@ -561,7 +641,7 @@ class TvRelay:
             if isinstance(located, AddonUnavailable):
                 return _json_error(503, "The TV add-on is not available.", located.reason)
             try:
-                return await self._async_exchange(request, session, target, body, located)
+                return await self._async_exchange(request, session, target, body, located, prefix)
             except _Refused:
                 self.locator.invalidate()
                 if attempt == 2:
@@ -586,7 +666,10 @@ class TvRelay:
         target: RelayTarget,
         body: bytes | None,
         located: AddonEndpoint,
+        prefix: str,
     ) -> web.StreamResponse:
+        # `prefix`: the one the request came in on, which the links in the
+        # answer keep (the media id's for a native player's playlists).
         async with self._client_session().request(
             "POST" if body is not None else "GET",
             URL(f"{located.base_url}{target.path}", encoded=True),
@@ -600,6 +683,12 @@ class TvRelay:
                 raise _Refused
             if 300 <= upstream.status < 400:
                 return _json_error(502, "The TV add-on answered with a redirect.")
+            if target.kind == "hls":
+                # An error status has no body worth passing on, as for a segment.
+                kind = _hls_answer_kind(upstream.headers.get("Content-Type")) if upstream.status == 200 else "media"
+                if kind is None:
+                    return _json_error(502, "The TV add-on answered neither a playlist nor media.")
+                target = RelayTarget(kind, target.path)
             if target.kind == "media":
                 return await self._async_stream(request, upstream)
             if upstream.status != 200:
@@ -616,11 +705,11 @@ class TvRelay:
             if document is None:
                 return _json_error(502, "The TV add-on's answer is too large.")
             if target.kind == "dash":
-                for prefix in segment_prefixes(document):
-                    session.remember_segment_prefix(prefix)
+                for segment_prefix in segment_prefixes(document):
+                    session.remember_segment_prefix(segment_prefix)
             return web.Response(
-                body=rewrite_document(document, self.session_prefix(session)),
-                content_type="application/dash+xml" if target.kind == "dash" else "application/json",
+                body=rewrite_document(document, prefix),
+                content_type=_document_type(target.kind),
                 headers=NO_STORE,
             )
 

@@ -28,19 +28,19 @@ const member: SettingsHubAccess = {
 describe('buildSettingsHubGroups', () => {
   it('groups an administrator’s rows into home, personal and administration', () => {
     expect(buildSettingsHubGroups(administrator)).toEqual([
-      { id: 'home', rows: ['rooms', 'deviceAreas', 'people', 'attention', 'security'] },
-      { id: 'personal', rows: ['profile', 'appearance', 'language', 'panel'] },
+      { id: 'home', rows: ['health', 'rooms', 'deviceAreas', 'people', 'attention', 'security'] },
+      { id: 'personal', rows: ['profile', 'appearance', 'language', 'tablet', 'panel'] },
       {
         id: 'admin',
-        rows: ['connection', 'devices', 'entities', 'system', 'updates', 'data', 'advanced'],
+        rows: ['connection', 'devices', 'entities', 'notifications', 'system', 'updates', 'data', 'advanced'],
       },
     ]);
   });
 
   it('shows a member only what they can use, with the installation read-only', () => {
     expect(buildSettingsHubGroups(member)).toEqual([
-      { id: 'home', rows: ['attention'] },
-      { id: 'personal', rows: ['profile', 'appearance', 'language', 'panel'] },
+      { id: 'home', rows: ['health', 'attention'] },
+      { id: 'personal', rows: ['profile', 'appearance', 'language', 'tablet', 'panel'] },
       { id: 'system', rows: ['connection', 'system'] },
     ]);
   });
@@ -54,7 +54,7 @@ describe('buildSettingsHubGroups', () => {
 
   it('lists the device-area assistant only while a device is waiting for a room', () => {
     const rows = buildSettingsHubGroups({ ...administrator, unassignedDeviceCount: 0 })[0].rows;
-    expect(rows).toEqual(['rooms', 'people', 'attention', 'security']);
+    expect(rows).toEqual(['health', 'rooms', 'people', 'attention', 'security']);
   });
 
   it('leaves out the rows whose page would have nothing to show', () => {
@@ -68,6 +68,7 @@ describe('buildSettingsHubGroups', () => {
     expect(rows).not.toContain('panel');
     expect(rows).not.toContain('appearance');
     expect(rows).toContain('language');
+    expect(rows).toContain('tablet');
   });
 
   it('gives each capability its own rows', () => {
@@ -81,5 +82,8 @@ describe('buildSettingsHubGroups', () => {
       expect.arrayContaining(['rooms', 'deviceAreas', 'people']),
     );
     expect(rowsFor({ manageRooms: true })).not.toContain('devices');
+    // The notification rules are administrative: the integration refuses members.
+    expect(rowsFor({ maintainSystem: true })).toContain('notifications');
+    expect(rowsFor({ manageRooms: true, manageData: true })).not.toContain('notifications');
   });
 });

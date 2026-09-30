@@ -26,30 +26,34 @@ type TvChannelTileProps = {
   now: number;
   isFavourite: boolean;
   isLast: boolean;
+  // False on a device that cannot play this channel (no Widevine): dimmed,
+  // still listed, and it says so instead of what is on.
+  isPlayable: boolean;
   onPlay: (channel: TvChannel) => void;
   onToggleFavourite: (channel: TvChannel) => void;
 };
 
 // A channel: tap to watch; the star keeps it among the favourites.
-function TvChannelTile({ channel, guide, now, isFavourite, isLast, onPlay, onToggleFavourite }: TvChannelTileProps) {
+function TvChannelTile({ channel, guide, now, isFavourite, isLast, isPlayable, onPlay, onToggleFavourite }: TvChannelTileProps) {
   const { t } = useI18n();
   const onAir = resolveOnAir(guide.get(channel.slug), now);
+  const described = !isPlayable || Boolean(onAir.now);
   return (
-    <li className="cx-tv-channel" data-last={isLast || undefined}>
+    <li className="cx-tv-channel" data-last={isLast || undefined} data-unplayable={!isPlayable || undefined}>
       <button
         type="button"
         className="cx-tv-channel__play"
         onClick={() => onPlay(channel)}
         aria-label={t('compact.tv.play', { name: channel.name })}
-        aria-describedby={onAir.now ? `cx-tv-now-${channel.slug}` : undefined}
+        aria-describedby={described ? `cx-tv-now-${channel.slug}` : undefined}
       >
         <TvChannelLogo channel={channel} />
         <span className="cx-tv-channel__text">
           <span className="cx-tv-channel__name">{channel.name}</span>
           <span id={`cx-tv-now-${channel.slug}`} className="cx-tv-channel__now">
-            {onAir.now?.title ?? t('compact.tv.noGuide')}
+            {isPlayable ? (onAir.now?.title ?? t('compact.tv.noGuide')) : t('compact.tv.device.notHere')}
           </span>
-          {onAir.progress !== null ? (
+          {isPlayable && onAir.progress !== null ? (
             <span className="cx-tv-progress" aria-hidden="true">
               <span style={{ width: `${Math.round(onAir.progress * 100)}%` }} />
             </span>
@@ -73,15 +77,17 @@ function TvChannelTile({ channel, guide, now, isFavourite, isLast, onPlay, onTog
   );
 }
 
-type TvChannelGridProps = Omit<TvChannelTileProps, 'channel' | 'isFavourite' | 'isLast'> & {
+type TvChannelGridProps = Omit<TvChannelTileProps, 'channel' | 'isFavourite' | 'isLast' | 'isPlayable'> & {
   id: string;
   title: string;
   channels: TvChannel[];
   favourites: ReadonlySet<string>;
   lastSlug: string | null;
+  // The channels this device can play; null when it plays them all.
+  playable?: ReadonlySet<string> | null;
 };
 
-export function TvChannelGrid({ id, title, channels, favourites, lastSlug, ...tileProps }: TvChannelGridProps) {
+export function TvChannelGrid({ id, title, channels, favourites, lastSlug, playable = null, ...tileProps }: TvChannelGridProps) {
   const channelCount = useTvChannelCount();
   if (channels.length === 0) return null;
   return (
@@ -94,6 +100,7 @@ export function TvChannelGrid({ id, title, channels, favourites, lastSlug, ...ti
             channel={channel}
             isFavourite={favourites.has(channel.slug)}
             isLast={channel.slug === lastSlug}
+            isPlayable={!playable || playable.has(channel.slug)}
             {...tileProps}
           />
         ))}

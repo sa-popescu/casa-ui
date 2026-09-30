@@ -132,12 +132,37 @@ describe('guide', () => {
 describe('stream', () => {
   it('returns absolute manifest and licence links on this origin', async () => {
     const { relay } = fakeRelay(available(PREFIX_A));
-    fetchMock.mockResolvedValue(jsonResponse({ stream: `${PREFIX_A}/mpd/digi24`, drm: `${PREFIX_A}/drm/digi24` }));
+    fetchMock.mockResolvedValue(
+      jsonResponse({
+        stream: `${PREFIX_A}/mpd/digi24`,
+        drm: `${PREFIX_A}/drm/digi24`,
+        clear: `${PREFIX_A}/hls/digi24/index.m3u8`,
+      }),
+    );
     await expect(resolveTvStream(relay, 'digi24')).resolves.toEqual({
       manifestUrl: `${window.location.origin}${PREFIX_A}/mpd/digi24`,
       licenseUrl: `${window.location.origin}${PREFIX_A}/drm/digi24`,
+      clearUrl: `${window.location.origin}${PREFIX_A}/hls/digi24/index.m3u8`,
     });
     expect(fetchMock.mock.calls[0][0]).toBe(`${PREFIX_A}/stream/digi24`);
+  });
+
+  it('puts the clear stream on the media prefix, keeping the session out of it', async () => {
+    const MEDIA_PREFIX = `/api/casaui/tv/${'mmmmm'.repeat(8)}MMM`;
+    const relay: TvRelay = {
+      session: async () => ({
+        status: 'available',
+        session: { prefix: PREFIX_A, mediaPrefix: MEDIA_PREFIX, expiresAt: Date.now() + 3_600_000 },
+      }),
+    };
+    fetchMock.mockResolvedValue(jsonResponse({ stream: null, drm: null, clear: `${PREFIX_A}/hls/tvr1/index.m3u8` }));
+    const stream = await resolveTvStream(relay, 'tvr1');
+    expect(stream).toEqual({
+      manifestUrl: null,
+      licenseUrl: null,
+      clearUrl: `${window.location.origin}${MEDIA_PREFIX}/hls/tvr1/index.m3u8`,
+    });
+    expect(stream.clearUrl).not.toContain(SESSION_A);
   });
 
   it('follows the new session when the old one was refused', async () => {
@@ -148,6 +173,7 @@ describe('stream', () => {
     await expect(resolveTvStream(relay, 'digi24')).resolves.toEqual({
       manifestUrl: `${window.location.origin}${PREFIX_B}/mpd/digi24`,
       licenseUrl: null,
+      clearUrl: null,
     });
   });
 

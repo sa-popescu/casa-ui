@@ -46,6 +46,20 @@ describe('channel list', () => {
     ]);
   });
 
+  it('marks the channels with an official clear stream', () => {
+    expect(
+      parseTvChannels([
+        { slug: 'digi24', name: 'Digi 24', img: '', clear: true },
+        { slug: 'digisport1', name: 'Digi Sport 1', img: '' },
+        { slug: 'tvr1', name: 'TVR 1', img: '', clear: 'yes' },
+      ]),
+    ).toEqual([
+      { slug: 'digi24', name: 'Digi 24', logo: null, clear: true },
+      { slug: 'digisport1', name: 'Digi Sport 1', logo: null },
+      { slug: 'tvr1', name: 'TVR 1', logo: null },
+    ]);
+  });
+
   it('answers an empty list to anything but an array', () => {
     expect(parseTvChannels({ channels: [] })).toEqual([]);
     expect(parseTvChannels(null)).toEqual([]);
@@ -158,6 +172,38 @@ describe('relay sessions', () => {
     expect(tvSessionId(PREFIX)).toBe(`${'aB3_-'.repeat(8)}xyz`);
   });
 
+  it('reads the media prefix, which reaches the clear streams only', () => {
+    const MEDIA = `/api/casaui/tv/${'mM9_-'.repeat(8)}xyz`;
+    expect(parseTvSessionAnswer({ available: true, prefix: PREFIX, media_prefix: MEDIA, expires_at: 1 })).toEqual({
+      available: true,
+      prefix: PREFIX,
+      mediaPrefix: MEDIA,
+      expiresAt: 1_000,
+    });
+    // A malformed one, or the session prefix itself, is left out.
+    for (const media of ['https://evil.example.test/api/casaui/tv/x', '/api/casaui/tv/short', PREFIX, 42]) {
+      expect(parseTvSessionAnswer({ available: true, prefix: PREFIX, media_prefix: media, expires_at: 1 })).toEqual({
+        available: true,
+        prefix: PREFIX,
+        expiresAt: 1_000,
+      });
+    }
+    // The clear link moves onto the media prefix, the others stay on the session.
+    const ORIGIN_HERE = 'https://ha.example.test';
+    expect(
+      parseTvStream(
+        { stream: `${PREFIX}/mpd/digi24`, drm: null, clear: `${PREFIX}/hls/digi24/index.m3u8` },
+        PREFIX,
+        ORIGIN_HERE,
+        MEDIA,
+      ),
+    ).toEqual({
+      manifestUrl: `${ORIGIN_HERE}${PREFIX}/mpd/digi24`,
+      licenseUrl: null,
+      clearUrl: `${ORIGIN_HERE}${MEDIA}/hls/digi24/index.m3u8`,
+    });
+  });
+
   it('reads why there is no TV', () => {
     for (const reason of ['not_installed', 'stopped', 'unreachable'] as const) {
       expect(parseTvSessionAnswer({ available: false, reason })).toEqual({ available: false, reason });
@@ -183,10 +229,11 @@ describe('relay sessions', () => {
   it('keeps stream links under the session prefix on this origin', () => {
     expect(
       parseTvStream({ stream: `${PREFIX}/mpd/digi24`, drm: `${PREFIX}/drm/digi24` }, PREFIX, ORIGIN),
-    ).toEqual({ manifestUrl: `${ORIGIN}${PREFIX}/mpd/digi24`, licenseUrl: `${ORIGIN}${PREFIX}/drm/digi24` });
+    ).toEqual({ manifestUrl: `${ORIGIN}${PREFIX}/mpd/digi24`, licenseUrl: `${ORIGIN}${PREFIX}/drm/digi24`, clearUrl: null });
     expect(parseTvStream({ stream: `${PREFIX}/mpd/tvr1`, drm: null }, PREFIX, ORIGIN)).toEqual({
       manifestUrl: `${ORIGIN}${PREFIX}/mpd/tvr1`,
       licenseUrl: null,
+      clearUrl: null,
     });
     expect(parseTvStream({ stream: `https://evil.example.test${PREFIX}/mpd/x`, drm: null }, PREFIX, ORIGIN)).toBeNull();
     expect(parseTvStream({ stream: 'http://casaui-tv.invalid/mpd/x', drm: null }, PREFIX, ORIGIN)).toBeNull();
@@ -194,6 +241,37 @@ describe('relay sessions', () => {
     expect(parseTvStream({ stream: '/api/casaui/tv/other/mpd/x', drm: null }, PREFIX, ORIGIN)).toBeNull();
     expect(parseTvStream({ stream: `${PREFIX}/mpd/x`, drm: 'https://evil.example.test/drm/x' }, PREFIX, ORIGIN)).toBeNull();
     expect(parseTvStream({ error: 'upstream down' }, PREFIX, ORIGIN)).toBeNull();
+  });
+
+  it('reads the official clear stream of the channels that have one', () => {
+    const clear = `${PREFIX}/hls/digi24/index.m3u8`;
+    expect(
+      parseTvStream({ stream: `${PREFIX}/mpd/digi24`, drm: `${PREFIX}/drm/digi24`, clear }, PREFIX, ORIGIN),
+    ).toEqual({
+      manifestUrl: `${ORIGIN}${PREFIX}/mpd/digi24`,
+      licenseUrl: `${ORIGIN}${PREFIX}/drm/digi24`,
+      clearUrl: `${ORIGIN}${clear}`,
+    });
+    // Digi's link service failed: the clear stream alone still plays.
+    expect(parseTvStream({ stream: null, drm: null, clear }, PREFIX, ORIGIN)).toEqual({
+      manifestUrl: null,
+      licenseUrl: null,
+      clearUrl: `${ORIGIN}${clear}`,
+    });
+    // A clear link must stay under the session's /hls/; a bad one is ignored.
+    for (const bad of [
+      'https://tvr-1.lg.mncdn.com/tvr1/smil:tvr1.smil/index.m3u8',
+      'http://casaui-tv.invalid/hls/digi24/index.m3u8',
+      `${PREFIX}/mpd/digi24`,
+      `${PREFIX}/hls/../mpd/x`,
+      '/api/casaui/tv/other/hls/digi24/index.m3u8',
+    ]) {
+      expect(parseTvStream({ stream: `${PREFIX}/mpd/digi24`, drm: null, clear: bad }, PREFIX, ORIGIN)?.clearUrl).toBeNull();
+      expect(parseTvStream({ stream: null, drm: null, clear: bad }, PREFIX, ORIGIN)).toBeNull();
+    }
+    // Without a manifest there is nothing a licence could be for.
+    expect(parseTvStream({ stream: null, drm: `${PREFIX}/drm/digi24`, clear }, PREFIX, ORIGIN)).toBeNull();
+    expect(parseTvStream({ stream: null, drm: null }, PREFIX, ORIGIN)).toBeNull();
   });
 
   it('builds the stream path of a valid channel only', () => {

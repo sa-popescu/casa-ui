@@ -4,6 +4,7 @@ import { CompactHome, type CompactHomeProps } from '../../../compact/home/Compac
 import { selectHomeStates } from '../../../compact/home/homeViewModel';
 import { RadioPlayerProvider } from '../../../compact/radio/RadioPlayerContext';
 import { entityMapEquality, useEntityStates, useHaStates } from '../../../hooks/useHaEntities';
+import { useLastKnownHomeStatus } from '../../../hooks/useLastKnownHome';
 import type { MockEntityStateMap } from '../../../types/ha';
 
 /**
@@ -27,15 +28,24 @@ export function WithHaStates({
   return <>{children(states)}</>;
 }
 
-/** The compact Home, which reads only its cards' entities, the people and the weather. */
+/**
+ * The compact Home, which reads only its cards' entities, the people and the
+ * weather. While the states are old (Home Assistant is not answering) its
+ * tiles show them without their switches; before the first answer after a
+ * reload it uses the rooms saved with them.
+ */
 export function HomeRoute(props: Omit<CompactHomeProps, 'states'>) {
-  const { widgets, areas } = props;
+  const lastKnown = useLastKnownHomeStatus();
+  const { widgets } = props;
+  const areas = props.areas.length === 0 && lastKnown.cachedAreas ? lastKnown.cachedAreas : props.areas;
   const selector = useCallback(
     (states: MockEntityStateMap) => selectHomeStates(states, widgets, areas),
     [areas, widgets],
   );
   const states = useEntityStates(selector, entityMapEquality);
-  return <CompactHome {...props} states={states} />;
+  return (
+    <CompactHome {...props} areas={areas} connection={lastKnown.isStale ? 'offline' : props.connection} states={states} />
+  );
 }
 
 function selectMediaPlayers(states: MockEntityStateMap) {

@@ -116,8 +116,10 @@ describe('CompactHome rendering', () => {
     expect(document.querySelector('.cx-stepper-value')?.getAttribute('aria-live')).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Raise the temperature of Air conditioner' }));
     expect(onClimateStep).toHaveBeenCalledWith(widgets[2], 22.5);
+    // Only the timers pending now: the hero's clock re-arms itself every
+    // minute, so running every timer would never end.
     act(() => {
-      vi.runAllTimers();
+      vi.runOnlyPendingTimers();
     });
     expect(screen.getByTestId('cx-live-region').textContent).toBe('Air conditioner set to 22.5°');
   });

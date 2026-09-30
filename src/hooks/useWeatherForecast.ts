@@ -142,6 +142,73 @@ function extractForecastPayload(response: unknown, entityId: string): unknown {
   return undefined;
 }
 
+async function requestForecast(
+  callApi: WeatherApiCaller,
+  entityId: string,
+  forecastType: WeatherForecastType,
+): Promise<MockWeatherForecastEntry[] | null> {
+  const attempts: Array<Record<string, unknown>> = [
+    { type: 'weather/get_forecasts', entity_ids: [entityId], forecast_type: forecastType },
+    { type: 'weather/get_forecasts', entity_id: entityId, forecast_type: forecastType },
+    {
+      type: 'call_service',
+      domain: 'weather',
+      service: 'get_forecasts',
+      service_data: { type: forecastType },
+      target: { entity_id: [entityId] },
+      return_response: true,
+    },
+    {
+      type: 'call_service',
+      domain: 'weather',
+      service: 'get_forecasts',
+      service_data: { type: forecastType, entity_id: entityId },
+      return_response: true,
+    },
+  ];
+  for (const message of attempts) {
+    const response = await callApi<unknown>(message, { reportError: false });
+    if (response === null) {
+      continue;
+    }
+    const parsedEntries = parseForecastEntries(extractForecastPayload(response, entityId));
+    if (parsedEntries.length > 0) {
+      return parsedEntries;
+    }
+  }
+  return null;
+}
+
+// The weather detail (always mounted with the board) and Home's hero both read
+// the forecast. A request for one entity and kind, made through the same
+// caller, is shared for a few minutes, so the second reader does not ask
+// Home Assistant again. An answer without a forecast is not kept.
+const SHARED_FORECAST_TTL_MS = 5 * 60 * 1000;
+type SharedForecast = { at: number; promise: Promise<MockWeatherForecastEntry[] | null> };
+const sharedForecasts = new WeakMap<WeatherApiCaller, Map<string, SharedForecast>>();
+
+function sharedForecastRequest(callApi: WeatherApiCaller, entityId: string, forecastType: WeatherForecastType) {
+  let byKey = sharedForecasts.get(callApi);
+  if (!byKey) {
+    byKey = new Map();
+    sharedForecasts.set(callApi, byKey);
+  }
+  const key = `${entityId}|${forecastType}`;
+  const now = Date.now();
+  const shared = byKey.get(key);
+  if (shared && now - shared.at < SHARED_FORECAST_TTL_MS) return shared.promise;
+  const promise = requestForecast(callApi, entityId, forecastType);
+  const entry = { at: now, promise };
+  byKey.set(key, entry);
+  const forget = () => {
+    if (byKey?.get(key) === entry) byKey.delete(key);
+  };
+  promise.then((entries) => {
+    if (!entries) forget();
+  }, forget);
+  return promise;
+}
+
 export function useWeatherForecast({
   preferredEntityId,
   isConnected,
@@ -195,44 +262,11 @@ export function useWeatherForecast({
     }
 
     let cancelled = false;
-    const fetchForecastEntriesForType = async (forecastType: WeatherForecastType) => {
-      const attempts: Array<Record<string, unknown>> = [
-        { type: 'weather/get_forecasts', entity_ids: [resolvedEntityId], forecast_type: forecastType },
-        { type: 'weather/get_forecasts', entity_id: resolvedEntityId, forecast_type: forecastType },
-        {
-          type: 'call_service',
-          domain: 'weather',
-          service: 'get_forecasts',
-          service_data: { type: forecastType },
-          target: { entity_id: [resolvedEntityId] },
-          return_response: true,
-        },
-        {
-          type: 'call_service',
-          domain: 'weather',
-          service: 'get_forecasts',
-          service_data: { type: forecastType, entity_id: resolvedEntityId },
-          return_response: true,
-        },
-      ];
-      for (const message of attempts) {
-        const response = await callApi<unknown>(message, { reportError: false });
-        if (cancelled || response === null) {
-          continue;
-        }
-        const parsedEntries = parseForecastEntries(extractForecastPayload(response, resolvedEntityId));
-        if (parsedEntries.length > 0) {
-          return parsedEntries;
-        }
-      }
-      return null;
-    };
-
     const fetchLiveForecast = async () => {
       const nextByType: WeatherForecastsByType = { ...EMPTY_FORECASTS };
       await Promise.all(
         supportedForecastTypes.map(async (forecastType) => {
-          const parsedEntries = await fetchForecastEntriesForType(forecastType);
+          const parsedEntries = await sharedForecastRequest(callApi, resolvedEntityId, forecastType);
           if (cancelled) {
             return;
           }

@@ -3,12 +3,25 @@ import { isTvSlug, normalizeTvFavourites } from './tvModel';
 
 /**
  * What the TV page keeps on this device only: the last channel watched here,
- * and the favourites of someone who cannot write the household's shared list
- * (only a Home Assistant administrator can). The token is never stored here.
+ * the favourites of someone who cannot write the household's shared list
+ * (only a Home Assistant administrator can), and whether a device without
+ * Widevine lists only what it can play. The token is never stored here.
  */
 
 const LAST_CHANNEL_KEY = 'casaui.tv.lastChannel.v1';
 const DEVICE_FAVOURITES_KEY = 'casaui.tv.favourites.v1';
+// "Only what plays on this device", on a device without Widevine.
+const ONLY_PLAYABLE_KEY = 'casaui.tv.onlyPlayable.v1';
+
+// Null until the viewer turns the filter on or off on this device.
+export function readTvOnlyPlayable(): boolean | null {
+  const value = safeGetItem(getSafeStorage('local'), ONLY_PLAYABLE_KEY);
+  return value === 'true' ? true : value === 'false' ? false : null;
+}
+
+export function writeTvOnlyPlayable(on: boolean) {
+  safeSetItem(getSafeStorage('local'), ONLY_PLAYABLE_KEY, on ? 'true' : 'false');
+}
 
 export function readLastTvChannel(): string | null {
   const value = safeGetItem(getSafeStorage('local'), LAST_CHANNEL_KEY);

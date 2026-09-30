@@ -63,6 +63,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   // Not a mutation, but the client error reports of the whole house are read
   // by administrators only (custom_components/casaui/client_log.py).
   'casaui/client_log/list',
+  // Changing the house modes; reading and activating them is for everyone
+  // (custom_components/casaui/house_modes.py).
+  'casaui/modes/set',
 ]);
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {

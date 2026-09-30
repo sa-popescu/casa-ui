@@ -12,7 +12,10 @@ export type HomeAttentionCategory =
   | 'opening'
   | 'availability'
   | 'battery'
-  | 'configuration';
+  | 'configuration'
+  // Unusual energy use, found in Home Assistant's statistics
+  // (services/energyAttention.ts), not in the states this engine reads.
+  | 'energy';
 
 export type HomeAttentionItem = {
   id: string;
@@ -27,6 +30,8 @@ export type HomeAttentionItem = {
   areaName?: string;
   activeSince?: number;
   value?: number;
+  /** A page below the panel that Open leads to, for an item about no single entity (House health). */
+  route?: string;
 };
 
 export type HomeAttentionArea = {
@@ -73,6 +78,7 @@ const CATEGORY_ORDER: Record<HomeAttentionCategory, number> = {
   availability: 3,
   battery: 4,
   configuration: 5,
+  energy: 6,
 };
 
 function normalize(value: unknown) {

@@ -5,18 +5,22 @@
 export type SettingsHubGroupId = 'home' | 'personal' | 'admin' | 'system';
 
 export type SettingsHubRowId =
+  | 'health'
   | 'rooms'
   | 'deviceAreas'
   | 'people'
+  | 'modes'
   | 'attention'
   | 'security'
   | 'profile'
   | 'appearance'
   | 'language'
+  | 'tablet'
   | 'panel'
   | 'connection'
   | 'devices'
   | 'entities'
+  | 'notifications'
   | 'system'
   | 'updates'
   | 'data'
@@ -42,6 +46,8 @@ export type SettingsHubAccess = {
   /** Home Assistant exposes at least one update entity. */
   hasUpdates: boolean;
   unassignedDeviceCount: number;
+  /** The house modes can be read here (connected to Home Assistant); everyone sees them. */
+  houseModes?: boolean;
 };
 
 export type SettingsHubGroup = {
@@ -54,18 +60,23 @@ export type SettingsHubGroup = {
 const ADMINISTRATIVE_ROWS: ReadonlySet<SettingsHubRowId> = new Set([
   'devices',
   'entities',
+  'notifications',
   'updates',
   'data',
   'advanced',
 ]);
 
 export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGroup[] {
-  const home: SettingsHubRowId[] = [];
+  // What in the house needs attention, first, and for everyone: a member
+  // reads it, only the Updates window's actions need an administrator.
+  const home: SettingsHubRowId[] = ['health'];
   if (access.manageRooms) {
     home.push('rooms');
     if (access.unassignedDeviceCount > 0) home.push('deviceAreas');
     home.push('people');
   }
+  // Everyone sees the house modes; only an administrator edits them.
+  if (access.houseModes) home.push('modes');
   // Everyone sees the alert preferences; a member reads them without editing.
   home.push('attention');
   if (access.manageSecurity) home.push('security');
@@ -74,12 +85,16 @@ export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGr
   if (access.hasProfile) personal.push('profile');
   if (access.canChangeAppearance) personal.push('appearance');
   personal.push('language');
+  // Wall tablet mode is a choice of this device, open to everyone.
+  personal.push('tablet');
   if (access.panelAvailable) personal.push('panel');
 
   // The connection stays for everyone: without it nobody can be identified,
   // and every capability above is then off.
   const installation: SettingsHubRowId[] = ['connection'];
   if (access.maintainSystem) installation.push('devices', 'entities');
+  // The push notification rules the integration runs: administrators only.
+  if (access.maintainSystem) installation.push('notifications');
   installation.push('system');
   if (access.maintainSystem && access.hasUpdates) installation.push('updates');
   if (access.manageData) installation.push('data');

@@ -13,7 +13,9 @@ export const TV_APP_ID = 'tv.digitv';
 // Version 1 also held the add-on's address and token.
 const TV_CONFIG_VERSION = 2;
 
-export type TvChannel = { slug: string; name: string; logo: string | null };
+// `clear`: the channel also has an official unencrypted stream, which devices
+// without Widevine (iPhone, iPad) can play. Set only when true.
+export type TvChannel = { slug: string; name: string; logo: string | null; clear?: true };
 
 // Times in epoch milliseconds.
 export type TvProgramme = { title: string; start: number; stop: number };
@@ -44,8 +46,8 @@ export function isTvSlug(value: unknown): value is string {
 
 // ── Service answers ─────────────────────────────────────────────────────────
 
-// GET /channels → [{ slug, name, img }]. Logos are shown only from https
-// addresses; anything else falls back to a monogram.
+// GET /channels → [{ slug, name, img, clear? }]. Logos are shown only from
+// https addresses; anything else falls back to a monogram.
 export function parseTvChannels(payload: unknown): TvChannel[] {
   if (!Array.isArray(payload)) return [];
   const seen = new Set<string>();
@@ -55,7 +57,9 @@ export function parseTvChannels(payload: unknown): TvChannel[] {
     const name = cleanText(candidate.name, 80);
     if (!name) continue;
     seen.add(candidate.slug);
-    channels.push({ slug: candidate.slug, name, logo: parseLogoUrl(candidate.img) });
+    const channel: TvChannel = { slug: candidate.slug, name, logo: parseLogoUrl(candidate.img) };
+    if (candidate.clear === true) channel.clear = true;
+    channels.push(channel);
   }
   return channels;
 }
@@ -190,8 +194,11 @@ export function tvMonogram(name: string) {
 
 export type TvUnavailableReason = 'not_installed' | 'stopped' | 'unreachable';
 
+// `mediaPrefix`: /api/casaui/tv/<media id>, which reaches the clear HLS
+// streams only. It is what a <video src> may show in the page; the session
+// prefix never is. Missing from an older integration.
 export type TvSessionAnswer =
-  | { available: true; prefix: string; expiresAt: number }
+  | { available: true; prefix: string; mediaPrefix?: string; expiresAt: number }
   | { available: false; reason: TvUnavailableReason };
 
 // /api/casaui/tv/<session>, the session being 43 URL-safe characters.
@@ -203,9 +210,9 @@ export function isTvUnavailableReason(value: unknown): value is TvUnavailableRea
 }
 
 /**
- * The answer of casaui/tv/session: { available: true, prefix, expires_at } with
- * expires_at in epoch seconds, or { available: false, reason }. Null for
- * anything else.
+ * The answer of casaui/tv/session: { available: true, prefix, media_prefix?,
+ * expires_at } with expires_at in epoch seconds, or { available: false, reason }.
+ * Null for anything else; a malformed media prefix is left out.
  */
 export function parseTvSessionAnswer(payload: unknown): TvSessionAnswer | null {
   if (!isRecord(payload)) return null;
@@ -213,7 +220,10 @@ export function parseTvSessionAnswer(payload: unknown): TvSessionAnswer | null {
     const expiresAt = Number(payload.expires_at);
     if (typeof payload.prefix !== 'string' || !RELAY_PREFIX_PATTERN.test(payload.prefix)) return null;
     if (!Number.isFinite(expiresAt) || expiresAt <= 0) return null;
-    return { available: true, prefix: payload.prefix, expiresAt: expiresAt * 1000 };
+    const answer: TvSessionAnswer = { available: true, prefix: payload.prefix, expiresAt: expiresAt * 1000 };
+    const media = payload.media_prefix;
+    if (typeof media === 'string' && RELAY_PREFIX_PATTERN.test(media) && media !== payload.prefix) answer.mediaPrefix = media;
+    return answer;
   }
   if (payload.available === false && isTvUnavailableReason(payload.reason)) {
     return { available: false, reason: payload.reason };
@@ -231,28 +241,51 @@ export function tvStreamPath(slug: string) {
   return `/stream/${encodeURIComponent(slug)}`;
 }
 
-export type TvStreamUrls = { manifestUrl: string; licenseUrl: string | null };
+// The DASH manifest and its licence (null for a channel in the clear), and the
+// official clear HLS stream of the few channels that have one. At least one
+// of manifestUrl and clearUrl is set.
+export type TvStreamUrls = { manifestUrl: string | null; licenseUrl: string | null; clearUrl: string | null };
 
-/**
- * GET <prefix>/stream/<slug> → { stream: "<prefix>/mpd/<slug>", drm: "<prefix>/drm/<slug>" | null }.
- * Both links must stay under the session prefix on the page's own origin,
- * which is where the relay answers. They are returned absolute, for Shaka.
- * Null when the answer is not a usable stream.
- */
-export function parseTvStream(payload: unknown, prefix: string, origin: string): TvStreamUrls | null {
-  if (!isRecord(payload) || typeof payload.stream !== 'string') return null;
-  const manifestUrl = relayUrl(payload.stream, prefix, origin);
-  if (!manifestUrl) return null;
-  if (payload.drm === null || payload.drm === undefined || payload.drm === '') return { manifestUrl, licenseUrl: null };
-  const licenseUrl = typeof payload.drm === 'string' ? relayUrl(payload.drm, prefix, origin) : null;
-  return licenseUrl ? { manifestUrl, licenseUrl } : null;
+function isAbsent(value: unknown) {
+  return value === null || value === undefined || value === '';
 }
 
-function relayUrl(value: string, prefix: string, origin: string) {
+/**
+ * GET <prefix>/stream/<slug> → { stream: "<prefix>/mpd/<slug>", drm: "<prefix>/drm/<slug>" | null,
+ * clear?: "<prefix>/hls/<slug>/index.m3u8" }. A channel with a clear stream may
+ * answer stream and drm null when Digi's link service fails. Every link must
+ * stay under the session prefix on the page's own origin, which is where the
+ * relay answers; they are returned absolute, for Shaka and the video element.
+ * A clear link that does not is ignored; null when nothing usable is left.
+ * With a media prefix, the clear link is moved onto it (see TvSessionAnswer).
+ */
+export function parseTvStream(
+  payload: unknown,
+  prefix: string,
+  origin: string,
+  mediaPrefix?: string,
+): TvStreamUrls | null {
+  if (!isRecord(payload)) return null;
+  const clearOnSession = typeof payload.clear === 'string' ? relayUrl(payload.clear, prefix, origin, '/hls/') : null;
+  const clearUrl =
+    clearOnSession && mediaPrefix
+      ? `${new URL(origin).origin}${mediaPrefix}${new URL(clearOnSession).pathname.slice(prefix.length)}`
+      : clearOnSession;
+  if (isAbsent(payload.stream)) {
+    return clearUrl && isAbsent(payload.drm) ? { manifestUrl: null, licenseUrl: null, clearUrl } : null;
+  }
+  const manifestUrl = typeof payload.stream === 'string' ? relayUrl(payload.stream, prefix, origin) : null;
+  if (!manifestUrl) return null;
+  if (isAbsent(payload.drm)) return { manifestUrl, licenseUrl: null, clearUrl };
+  const licenseUrl = typeof payload.drm === 'string' ? relayUrl(payload.drm, prefix, origin) : null;
+  return licenseUrl ? { manifestUrl, licenseUrl, clearUrl } : null;
+}
+
+function relayUrl(value: string, prefix: string, origin: string, below = '/') {
   try {
     const base = new URL(origin);
     const url = new URL(value, base);
-    if (url.origin !== base.origin || !url.pathname.startsWith(`${prefix}/`)) return null;
+    if (url.origin !== base.origin || !url.pathname.startsWith(`${prefix}${below}`)) return null;
     url.search = '';
     url.hash = '';
     return url.href;

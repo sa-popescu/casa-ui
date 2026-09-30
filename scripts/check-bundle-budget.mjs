@@ -23,8 +23,9 @@ const entryBudget = { warning: 700_000, blocking: 900_000 };
 
 // The total covers every lazy route, all four language chunks (a session
 // fetches one, or two when Home Assistant's language differs from the
-// browser's) and Shaka Player (about 0.5 MB, the DASH build), which the TV page
-// fetches only when a channel starts playing. It is about 5.15 MB.
+// browser's) and Shaka Player (about 0.7 MB, the build with DASH and HLS, for
+// the clear streams where Widevine is missing), which the TV page fetches only
+// when a channel starts playing. It is about 5.35 MB.
 const totalBudget = { warning: 5_400_000, blocking: 6_000_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;

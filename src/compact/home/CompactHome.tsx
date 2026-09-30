@@ -1,6 +1,5 @@
-import { memo, useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import {
-  AlertTriangle,
   ArrowDown,
   ArrowUp,
   ChevronRight,
@@ -14,11 +13,9 @@ import {
   Search,
   Settings2,
   Star,
-  Thermometer,
-  Users,
   Video,
 } from 'lucide-react';
-import { announcePolite, LinkButton, SectionHeader, StatusChip, Switch, Tile, TileGrid } from '../../components/compact';
+import { announcePolite, LinkButton, SectionHeader, Switch, Tile, TileGrid } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
@@ -32,11 +29,18 @@ import { HomeSearch } from './HomeSearch';
 import { PeopleSheet } from './PeopleSheet';
 import { shouldOpenSearchFromShortcut } from './searchShortcut';
 import type { TileConnection, TileToggle } from './tileModel';
-import { weatherConditionIcon, weatherConditionKey } from './weatherCondition';
-import { toDisplayTemperature, weatherTemperatureUnit } from '../detail/weatherModel';
+import { LongPressButton } from '../tablet/LongPressButton';
+import { useWallTabletShell } from '../tablet/wallTabletShell';
+import { pickWeatherSection } from '../../services/weatherEntityRanking';
+import { HomeGlance } from './showcase/HomeGlance';
+import { HomeHero, type HomeHeroProps } from './showcase/HomeHero';
+import { selectHeroStates } from './showcase/heroWeatherModel';
+import { LightsPanel, type LightsActions } from './showcase/LightsPanel';
+import { buildLightsPanel, createLightsCache, type LightsRegistry } from './showcase/lightsModel';
 import './search.css';
 import '../shell/shell.css';
 import './home.css';
+import './showcase/showcase.css';
 
 export type CompactHomeEditing = {
   canEdit: boolean;
@@ -79,12 +83,37 @@ export type CompactHomeProps = {
   // Absent when this installation has no baby camera set up.
   onOpenBaby?: () => void;
   onOpenWeather: () => void;
+  // The house mode buttons (compact/modes), beside the glance row.
+  modes?: ReactNode;
+  // Home Assistant's websocket caller, for the hero's forecast.
+  callApi?: HomeHeroProps['callApi'];
+  // Switches several lights at once through the board's command coordinator
+  // ("all off" and its undo). Without it each light toggles like its tile.
+  onSetLightsPower?: (widgets: Widget[], on: boolean) => void;
+  // The power the house draws right now, as a glance card (HomePowerGlance);
+  // absent or empty when the board does not know it.
+  power?: ReactNode;
+  // The entity and device registries: the Lights panel lists every light Home
+  // Assistant knows by its room, leaving out hidden, disabled, settings and
+  // diagnostics. Without them it lists the lights on Home's cards.
+  lightRegistry?: LightsRegistry;
+  // Opens the compact detail of an entity that has no card on Home.
+  onOpenEntity?: (entityId: string) => void;
 };
 
 // The set point with a step either way. The new value is said once, through
 // the app's one live region, when a step is taken; a live region on every
 // stepper would also speak each time Home Assistant reports a change.
-function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Widget, next: number) => void }) {
+function ClimateStepper({
+  tile,
+  onStep,
+  disabled = false,
+}: {
+  tile: HomeTile;
+  onStep: (widget: Widget, next: number) => void;
+  // Home Assistant is not answering: the set point shows, the steps wait.
+  disabled?: boolean;
+}) {
   const { t, formatNumber } = useI18n();
   const setpoint = tile.presentation.setpoint;
   if (setpoint === undefined) return null;
@@ -101,7 +130,7 @@ function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Wid
         type="button"
         className="cx-stepper-button"
         aria-label={t('compact.home.setpointDown', { name: tile.presentation.name })}
-        disabled={setpointMin !== undefined && setpoint - step < setpointMin}
+        disabled={disabled || (setpointMin !== undefined && setpoint - step < setpointMin)}
         onClick={() => stepTo(setpoint - step)}
       >
         <Minus size={16} aria-hidden="true" />
@@ -111,7 +140,7 @@ function ClimateStepper({ tile, onStep }: { tile: HomeTile; onStep: (widget: Wid
         type="button"
         className="cx-stepper-button"
         aria-label={t('compact.home.setpointUp', { name: tile.presentation.name })}
-        disabled={setpointMax !== undefined && setpoint + step > setpointMax}
+        disabled={disabled || (setpointMax !== undefined && setpoint + step > setpointMax)}
         onClick={() => stepTo(setpoint + step)}
       >
         <Plus size={16} aria-hidden="true" />
@@ -184,7 +213,7 @@ export const TileFor = memo(function TileFor({
       openLabel={t('compact.home.openDetail', { name: presentation.name, status })}
       trailing={
         wide && widget.kind === 'climate'
-          ? <ClimateStepper tile={tile} onStep={props.onClimateStep} />
+          ? <ClimateStepper tile={tile} onStep={props.onClimateStep} disabled={props.connection === 'offline'} />
           : wide && presentation.value
             ? <span>{presentation.value}</span>
             : undefined
@@ -360,12 +389,16 @@ function RoomGroup({ group, props, tileActions }: { group: HomeGroup; props: Com
   );
 }
 
-// The compact Home: a status line, what is pinned, what is on, then every room
-// as a header and a grid of tiles. Drawn from the saved layout the generator
-// writes, so it keeps the same persistence, commands and detail views.
+// The compact Home: a hero with the clock, the greeting and the weather, the
+// lights by room, a glance at the house and its modes, then what is pinned,
+// what else is on, and every room as a header and a grid of tiles. Drawn from
+// the saved layout the generator writes, so it keeps the same persistence,
+// commands and detail views.
 export function CompactHome(props: CompactHomeProps) {
-  const { t, formatNumber, formatDate } = useI18n();
-  const { sections, widgets, states, areas, editing, hiddenEntityIds, connection = 'connected' } = props;
+  const { t, formatNumber, formatDate, locale } = useI18n();
+  const { sections, widgets, states, areas, editing, hiddenEntityIds, lightRegistry, connection = 'connected' } = props;
+  // On a wall tablet, editing starts only after a long press (or from Settings).
+  const wallTablet = useWallTabletShell();
 
   // Home Assistant sends every change in the house; Home is built again only
   // when one of the entities it shows changed, and then every tile but the
@@ -436,15 +469,70 @@ export function CompactHome(props: CompactHomeProps) {
     return () => window.removeEventListener('keydown', handleKeyDown);
   }, [isEditingLayout]);
 
-  const weather = view.weatherEntityId ? homeStates[view.weatherEntityId] : undefined;
-  const weatherKey = weatherConditionKey(weather?.state);
-  // In the unit the weather card is set to, like the weather detail.
-  const weatherTemperature = typeof weather?.rawAttributes?.temperature === 'number'
-    ? toDisplayTemperature(weather.rawAttributes.temperature, weatherTemperatureUnit(weather), view.weatherUnit)
-    : undefined;
-  const WeatherIcon = weatherConditionIcon(weather?.state, homeStates['sun.sun']?.state === 'below_horizon');
-  const attention = props.attentionItems;
   const today = formatDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
+
+  // The hero reads the weather, the sun and the weather's own sensors; it is
+  // drawn again only when one of those changed.
+  const heroStatesRef = useRef<MockEntityStateMap | undefined>(undefined);
+  const heroStates = useMemo(() => {
+    const selected = selectHeroStates(homeStates, view.weatherEntityId, heroStatesRef.current);
+    heroStatesRef.current = selected;
+    return selected;
+  }, [homeStates, view.weatherEntityId]);
+  const preferredWeatherEntityId = useMemo(() => pickWeatherSection(sections)?.weatherEntityId?.trim() || undefined, [sections]);
+  const openWeather = useCallback(() => latestPropsRef.current.onOpenWeather(), []);
+
+  // Every light on Home's cards, by room, for the Lights panel. "On now"
+  // leaves them to it and lists what else is on.
+  const [lightsCache] = useState(createLightsCache);
+  const lights = useMemo(
+    () =>
+      buildLightsPanel({
+        groups: view.groups,
+        states: homeStates,
+        areas,
+        registry: lightRegistry,
+        hiddenEntityIds,
+        t,
+        format: formatNumber,
+        connection,
+        cache: lightsCache,
+        noRoomTitle: t('homeLights.noRoom'),
+        locale,
+      }),
+    [areas, connection, formatNumber, hiddenEntityIds, homeStates, lightRegistry, lightsCache, locale, t, view.groups],
+  );
+  const lightsActions = useMemo<LightsActions>(
+    () => ({
+      connection,
+      // A light with a card switches like its tile; one without, through the
+      // coordinated turn_on / turn_off of the batch command, and its detail
+      // opens from its entity.
+      onToggle: (widget, hasCard, isOn) => {
+        const current = latestPropsRef.current;
+        if (hasCard || !current.onSetLightsPower) current.onToggleTile(widget);
+        else current.onSetLightsPower([widget], !isOn);
+      },
+      onOpen: (widget, hasCard) => {
+        const current = latestPropsRef.current;
+        if (!hasCard && current.onOpenEntity) current.onOpenEntity(widget.entityId);
+        else current.onOpenTile(widget);
+      },
+    }),
+    [connection],
+  );
+  const setLightsPower = useCallback((targets: Widget[], on: boolean) => {
+    const current = latestPropsRef.current;
+    if (current.onSetLightsPower) {
+      current.onSetLightsPower(targets, on);
+      return;
+    }
+    targets.forEach((widget) => current.onToggleTile(widget));
+  }, []);
+  const onNow = useMemo(() => {
+    const lightIds = new Set(lights.rooms.flatMap((room) => room.lights.map((light) => light.tile.widget.entityId)));
+    return view.onNow.filter((tile) => !lightIds.has(tile.widget.entityId));
+  }, [lights, view.onNow]);
 
   const roomTitleByWidgetId = useMemo(
     () => new Map(view.groups.flatMap((group) => group.tiles.map((tile) => [tile.widget.id, group.title] as const))),
@@ -457,9 +545,12 @@ export function CompactHome(props: CompactHomeProps) {
       <header className="cx-page__header">
         <div className="cx-page__titles">
           <h1 className="cx-page__title">{t('compact.home.title')}</h1>
-          <span className="cx-page__subtitle">
-            {props.isPhone && props.placeLabel ? props.placeLabel : today.charAt(0).toUpperCase() + today.slice(1)}
-          </span>
+          {/* The hero says the date; while it is away (editing) the header does. */}
+          {props.placeLabel || editing.isEditing ? (
+            <span className="cx-page__subtitle">
+              {props.placeLabel ? props.placeLabel : today.charAt(0).toUpperCase() + today.slice(1)}
+            </span>
+          ) : null}
         </div>
         {props.isPhone ? (
           <div className="cx-page__actions">
@@ -493,10 +584,17 @@ export function CompactHome(props: CompactHomeProps) {
               <kbd>Ctrl K</kbd>
             </button>
             {editing.canEdit && !editing.isEditing ? (
-              <button type="button" className="cx-header-button" onClick={editing.onEnter}>
-                <PencilLine size={15} aria-hidden="true" />
-                {t('compact.edit.enter')}
-              </button>
+              wallTablet.active ? (
+                <LongPressButton onConfirm={editing.onEnter} hint={t('wallTablet.edit.holdHint')}>
+                  <PencilLine size={15} aria-hidden="true" />
+                  <span>{t('compact.edit.enter')}</span>
+                </LongPressButton>
+              ) : (
+                <button type="button" className="cx-header-button" onClick={editing.onEnter}>
+                  <PencilLine size={15} aria-hidden="true" />
+                  {t('compact.edit.enter')}
+                </button>
+              )
             ) : null}
           </>
         )}
@@ -527,38 +625,37 @@ export function CompactHome(props: CompactHomeProps) {
           </button>
         </div>
       ) : (
-        <div className="cx-chip-row">
-          {weather ? (
-            <StatusChip
-              icon={WeatherIcon}
-              value={weatherTemperature !== undefined ? `${formatNumber(weatherTemperature, { maximumFractionDigits: 0 })}°` : '–'}
-              label={weatherKey ? t('compact.home.outsideCondition', { condition: t(weatherKey) }) : t('compact.home.outside')}
-              onClick={props.onOpenWeather}
+        // The showcase: the hero on one side; the lights, what the house is
+        // like (the glance row) and its modes on the other. One column on
+        // phones, with the lights right under the hero.
+        <div className="cx-home-showcase">
+          <div className="cx-home-showcase__grid">
+            <HomeHero
+              userName={props.user.name}
+              weatherEntityId={view.weatherEntityId}
+              preferredWeatherEntityId={preferredWeatherEntityId}
+              heroStates={heroStates}
+              unit={view.weatherUnit}
+              connected={connection === 'connected'}
+              callApi={props.callApi}
+              onOpenWeather={openWeather}
+              compact={props.isPhone}
             />
-          ) : null}
-          {view.indoor ? (
-            <StatusChip
-              icon={Thermometer}
-              value={[view.indoor.temperature, view.indoor.humidity].filter(Boolean).join(' · ')}
-              label={t('compact.home.inside')}
-            />
-          ) : null}
-          {view.people ? (
-            <StatusChip
-              icon={Users}
-              value={t('compact.home.peopleValue', { home: view.people.home, total: view.people.total })}
-              label={t('compact.home.peopleLabel')}
-              onClick={() => setIsPeopleOpen(true)}
-            />
-          ) : null}
-          {attention.length > 0 ? (
-            <StatusChip
-              icon={AlertTriangle}
-              tone="warning"
-              value={attention.length > 1 ? `${attention[0].title} · +${attention.length - 1}` : attention[0].title}
-              onClick={props.onOpenActivity}
-            />
-          ) : null}
+            <div className="cx-home-side">
+              <LightsPanel model={lights} actions={lightsActions} onSetPower={setLightsPower} />
+              <HomeGlance
+                view={view}
+                states={homeStates}
+                areas={areas}
+                attentionItems={props.attentionItems}
+                power={props.power}
+                onOpenPeople={() => setIsPeopleOpen(true)}
+                onOpenActivity={props.onOpenActivity}
+                onOpenRoom={props.onOpenRoom}
+              />
+              {props.modes}
+            </div>
+          </div>
         </div>
       )}
 
@@ -571,11 +668,11 @@ export function CompactHome(props: CompactHomeProps) {
         </section>
       ) : null}
 
-      {!editing.isEditing && view.onNow.length > 0 ? (
+      {!editing.isEditing && onNow.length > 0 ? (
         <section className="cx-home-group" aria-labelledby="cx-home-on-now">
-          <SectionHeader id="cx-home-on-now" title={t('compact.home.onNow')} meta={String(view.onNow.length)} />
+          <SectionHeader id="cx-home-on-now" title={t('compact.home.onNow')} meta={String(onNow.length)} />
           <TileGrid label={t('compact.home.onNow')}>
-            {view.onNow.map((tile) => <TileFor key={`on-${tile.widget.id}`} tile={tile} narrow props={tileActions} context={labelFor(tile)} />)}
+            {onNow.map((tile) => <TileFor key={`on-${tile.widget.id}`} tile={tile} narrow props={tileActions} context={labelFor(tile)} />)}
           </TileGrid>
         </section>
       ) : null}

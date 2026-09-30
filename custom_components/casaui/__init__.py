@@ -9,6 +9,7 @@ from typing import Any
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
 from homeassistant.core import HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
@@ -33,6 +34,12 @@ from .frontend_files import (
     read_frontend_build,
     static_path_configs,
 )
+from .modes import async_register_modes, async_start_modes, async_stop_modes
+from .notifications import (
+    async_register_notifications,
+    async_start_notifications,
+    async_stop_notifications,
+)
 from .radio import async_register_radio
 from .shared_config import async_register_shared_config
 from .tv import async_register_tv
@@ -40,6 +47,8 @@ from .tv import async_register_tv
 _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+# The house mode select entity (select.py).
+PLATFORMS = [Platform.SELECT]
 
 
 def _frontend_assets_present(frontend_directory: Path) -> bool:
@@ -200,6 +209,14 @@ async def async_setup_entry(
     if not domain_data.get("client_log_registered"):
         async_register_client_log(hass)
         domain_data["client_log_registered"] = True
+    if not domain_data.get("modes_registered"):
+        # The house modes' commands and the casaui.activate_mode action.
+        async_register_modes(hass)
+        domain_data["modes_registered"] = True
+    if not domain_data.get("notifications_registered"):
+        # The notification rules' store and commands; the rules run per entry.
+        async_register_notifications(hass)
+        domain_data["notifications_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(
@@ -231,6 +248,12 @@ async def async_setup_entry(
         raise ConfigEntryError(str(error)) from error
 
     await _register_baby_panel(hass, build)
+    # The house modes' triggers follow the entry; their store and commands
+    # stay for the whole start (a reload detaches and attaches them again).
+    await async_start_modes(hass)
+    # The notification rules run while the entry is loaded, app open or not.
+    await async_start_notifications(hass)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     return True
 
 
@@ -238,6 +261,10 @@ async def async_unload_entry(
     hass: HomeAssistant, entry: ConfigEntry
 ) -> bool:
     """Unload Casa UI and remove its sidebar panels."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    async_stop_modes(hass)
+    await async_stop_notifications(hass)
     if hass.data.get(DOMAIN, {}).pop("baby_panel_registered", False):
         _remove_panel(hass, BABY_PANEL_URL_PATH)
     _remove_panel(hass, PANEL_URL_PATH)

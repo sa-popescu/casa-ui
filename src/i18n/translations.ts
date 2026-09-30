@@ -16,6 +16,11 @@ import { toastTranslations } from './toastTranslations';
 import { detailSecurityTranslations } from './detailSecurityTranslations';
 import { detailDevicesTranslations } from './detailDevicesTranslations';
 import { cardSettingsTranslations } from './cardSettingsTranslations';
+import { houseModesTranslations } from './houseModesTranslations';
+import { wallTabletTranslations } from './wallTabletTranslations';
+import { energyTranslations } from './energyTranslations';
+import { houseHealthTranslations } from './houseHealthTranslations';
+import { homeShowcaseTranslations } from './homeShowcaseTranslations';
 
 export const italianTranslations = {
   'language.name.it': 'Italiano',
@@ -320,6 +325,11 @@ export const italianTranslations = {
   ...detailSecurityTranslations.it,
   ...detailDevicesTranslations.it,
   ...cardSettingsTranslations.it,
+  ...houseModesTranslations.it,
+  ...wallTabletTranslations.it,
+  ...energyTranslations.it,
+  ...houseHealthTranslations.it,
+  ...homeShowcaseTranslations.it,
 } as const;
 
 export type TranslationKey = keyof typeof italianTranslations;
@@ -562,6 +572,11 @@ export const englishTranslations: Record<TranslationKey, string> = {
   ...detailSecurityTranslations.en,
   ...detailDevicesTranslations.en,
   ...cardSettingsTranslations.en,
+  ...houseModesTranslations.en,
+  ...wallTabletTranslations.en,
+  ...energyTranslations.en,
+  ...houseHealthTranslations.en,
+  ...homeShowcaseTranslations.en,
 };
 
 export const frenchTranslations: Record<TranslationKey, string> = {
@@ -795,6 +810,11 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   ...detailSecurityTranslations.fr,
   ...detailDevicesTranslations.fr,
   ...cardSettingsTranslations.fr,
+  ...houseModesTranslations.fr,
+  ...wallTabletTranslations.fr,
+  ...energyTranslations.fr,
+  ...houseHealthTranslations.fr,
+  ...homeShowcaseTranslations.fr,
 };
 
 export const romanianTranslations: Record<TranslationKey, string> = {
@@ -1100,6 +1120,11 @@ export const romanianTranslations: Record<TranslationKey, string> = {
   ...detailSecurityTranslations.ro,
   ...detailDevicesTranslations.ro,
   ...cardSettingsTranslations.ro,
+  ...houseModesTranslations.ro,
+  ...wallTabletTranslations.ro,
+  ...energyTranslations.ro,
+  ...houseHealthTranslations.ro,
+  ...homeShowcaseTranslations.ro,
 };
 
 export const TRANSLATIONS = {

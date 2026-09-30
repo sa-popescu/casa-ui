@@ -25,6 +25,9 @@ import { ProfileRoute } from './ProfileRoute';
 import { SecurityRoute } from './SecurityRoute';
 import { SettingsRoute } from './SettingsRoute';
 import { HomeRoute, WithHaStates } from './storeViews';
+import { HouseModeBar } from '../../../compact/modes/HouseModeBar';
+import { HomePowerGlance } from '../../../compact/home/showcase/HomePowerGlance';
+import { lightsPowerCommands } from '../../../compact/home/showcase/lightsModel';
 import type { HaConnection } from './useHaConnection';
 import type { ShellNavigation } from './useShellNavigation';
 import type { DashboardLayoutState } from './useDashboardLayoutState';
@@ -127,6 +130,14 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
                     // the page must not claim that nothing is configured.
                     isLoading={haEntityIds.length === 0 && !NOT_LOADING_STATUSES.includes(haStatus)}
                     onDetailViewChange={navigation.setIsConsumptionDetailView}
+                    energy={{
+                      connected: isHaConnected,
+                      callApi: connection.callHaApi,
+                      cards: props.consumption.config.appliances,
+                      // The tariff is the household's: Home Assistant administrators set it.
+                      canConfigureTariff: Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner),
+                      userId: haCurrentUser?.id ?? '',
+                    }}
                     onOpenConfiguration={
                       props.session.canToggleEditMode && !isEditMode ? props.sessionActions.requestToggleEditMode : undefined
                     }
@@ -328,6 +339,28 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
             onOpenActivity={props.onOpenActivity}
             onOpenBaby={props.onOpenBaby}
             onOpenWeather={props.onOpenWeather}
+            modes={<HouseModeBar callApi={connection.callHaApi} connected={isHaConnected} />}
+            callApi={connection.callHaApi}
+            lightRegistry={props.registries}
+            onOpenEntity={props.onOpenEntity}
+            // "All off", its undo and the lights without a card: one
+            // coordinated command per light, so each shows pending, slow and
+            // failed like a tile.
+            onSetLightsPower={(targets, on) =>
+              lightsPowerCommands(
+                targets.map((widget) => widget.entityId),
+                on,
+                t('surface.quickControl.stateUnconfirmed'),
+              ).forEach((command) => void commands.runHaCoordinatedCommand(command))
+            }
+            power={
+              <HomePowerGlance
+                connected={isHaConnected}
+                callApi={connection.callHaApi}
+                cards={props.consumption.config.appliances}
+                onOpen={() => navigation.navigateWithinDashboard('/consumi')}
+              />
+            }
           />
         </div>
       )}

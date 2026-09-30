@@ -78,6 +78,16 @@ import {
 import SettingsLayoutVersionsSection from '../components/settings/SettingsLayoutVersionsSection';
 import SupportFeedbackSection from '../components/settings/SupportFeedbackSection';
 import SettingsClientLogSection from '../components/settings/SettingsClientLogSection';
+import { HOUSE_MODE_ICON_COMPONENTS } from '../compact/modes/modeIcons';
+import { BellDot } from 'lucide-react';
+import { HeartPulse } from 'lucide-react';
+import HouseHealthPage from './settings/houseHealth/HouseHealthPage';
+import { buildHouseHealthSummary } from './settings/houseHealth/houseHealthModel';
+import { useConfigEntriesSnapshot } from './settings/houseHealth/houseHealthSources';
+import { HOUSE_HEALTH_ROUTE } from './settings/houseHealth/useHouseHealthAttention';
+import { Tablet } from 'lucide-react';
+import { WallTabletSettingsPage } from '../compact/tablet/WallTabletSettingsPage';
+import { useWallTabletSettings } from '../services/wallTabletSettings';
 import type {
   DashboardRevisionHistoryStatus,
   DashboardRevisionRecord,
@@ -111,6 +121,15 @@ import {
   type SystemSensorKind,
   type SystemSensorMatch,
 } from './settings/systemSensors';
+
+// The notification rules page is administrative and rarely opened: its own chunk.
+const SettingsNotificationsPage = React.lazy(
+  () => import('../components/settings/notifications/SettingsNotificationsPage'),
+);
+// The house modes page and its editor: their own chunk, loaded when opened.
+const SettingsHouseModesSection = React.lazy(
+  () => import('../components/settings/houseModes/SettingsHouseModesSection'),
+);
 
 type SettingsDashboardProps = {
   developerMode: boolean;
@@ -1016,6 +1035,7 @@ const SETTINGS_PAGE_PATHS = new Set([
   '/settings/devices',
   '/settings/entities',
   '/settings/attention',
+  '/settings/modes',
   '/settings/appearance',
   '/settings/language',
   '/settings/advanced',
@@ -1025,6 +1045,9 @@ const SETTINGS_PAGE_PATHS = new Set([
   '/settings/panel',
   '/settings/data',
   '/settings/system',
+  '/settings/notifications',
+  '/settings/tablet',
+  '/settings/health',
 ]);
 
 function resolveSettingsPagePath(navigationRoute: string | undefined) {
@@ -1068,6 +1091,7 @@ export default function SettingsDashboard({
   const { locale, setLocale, t, formatNumber } = useI18n();
   const pluralLabel = usePluralLabel();
   const security = useDashboardSecurity();
+  const [wallTabletSettings] = useWallTabletSettings();
   const {
     preferences: attentionPreferences,
     setPreferences: setAttentionPreferences,
@@ -1392,6 +1416,22 @@ export default function SettingsDashboard({
 
   const visibleUpdates = updateEntities.slice(0, 3);
   const settingsPath = resolveSettingsPagePath(navigationRoute);
+  // The House health row's count, the one the Activity inbox reads too. Only
+  // the hub shows it; the page builds its own full report.
+  const houseHealthEntries = useConfigEntriesSnapshot().entries;
+  const houseHealthSummary = useMemo(
+    () =>
+      settingsPath === '/settings' && isConnected
+        ? buildHouseHealthSummary({
+            states: haStates,
+            entityRegistry: haEntityRegistry,
+            deviceRegistry: haDeviceRegistry,
+            areas: haAreas,
+            configEntries: houseHealthEntries,
+          })
+        : null,
+    [haAreas, haDeviceRegistry, haEntityRegistry, haStates, houseHealthEntries, isConnected, settingsPath],
+  );
   const navigateTo = (path: string) => onNavigate?.(path);
   const openConfiguration = (
     path: '/settings/access' | '/settings/connections' | '/settings/panel' | '/settings/data',
@@ -1574,10 +1614,36 @@ export default function SettingsDashboard({
       panelAvailable: resolveHaShellAccess().available,
       hasUpdates: updateEntities.length > 0,
       unassignedDeviceCount: deviceAreaCandidateCount,
+      houseModes: Boolean(onCallHaApi),
     });
     const activeAttentionCategories = Object.values(attentionPreferences.categories).filter(Boolean).length;
     const renderHubRow = (row: SettingsHubRowId) => {
       switch (row) {
+        case 'health':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={HeartPulse}
+              title={t('houseHealth.title')}
+              value={
+                !houseHealthSummary
+                  ? null
+                  : houseHealthSummary.attentionCount > 0
+                    ? t('houseHealth.hub.attention', { count: houseHealthSummary.attentionCount })
+                    : t('houseHealth.hub.allGood')
+              }
+              tone={
+                !houseHealthSummary
+                  ? undefined
+                  : houseHealthSummary.criticalCount > 0
+                    ? 'danger'
+                    : houseHealthSummary.attentionCount > 0
+                      ? 'warn'
+                      : 'ok'
+              }
+              onClick={() => navigateTo(HOUSE_HEALTH_ROUTE)}
+            />
+          );
         case 'rooms':
           return (
             <SettingsListRow
@@ -1607,6 +1673,15 @@ export default function SettingsDashboard({
               title={t('settings.access.title')}
               value={pluralLabel('settings.hub.peopleCount', houseMembers.length)}
               onClick={() => navigateTo('/settings/access')}
+            />
+          );
+        case 'modes':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={HOUSE_MODE_ICON_COMPONENTS.home}
+              title={t('houseModes.settings.title')}
+              onClick={() => navigateTo('/settings/modes')}
             />
           );
         case 'attention':
@@ -1669,6 +1744,16 @@ export default function SettingsDashboard({
               onClick={() => navigateTo('/settings/language')}
             />
           );
+        case 'tablet':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={Tablet}
+              title={t('wallTablet.settings.title')}
+              value={t(wallTabletSettings.enabled ? 'wallTablet.settings.on' : 'wallTablet.settings.off')}
+              onClick={() => navigateTo('/settings/tablet')}
+            />
+          );
         case 'panel':
           return (
             <SettingsListRow
@@ -1712,6 +1797,15 @@ export default function SettingsDashboard({
               title={t('settings.entities.title')}
               value={formatNumber(Object.keys(haStates).length)}
               onClick={() => navigateTo('/settings/entities')}
+            />
+          );
+        case 'notifications':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={BellDot}
+              title={t('settings.notifications.title')}
+              onClick={() => navigateTo('/settings/notifications')}
             />
           );
         case 'system':
@@ -1847,6 +1941,46 @@ export default function SettingsDashboard({
     );
   }
 
+  if (settingsPath === HOUSE_HEALTH_ROUTE) {
+    return (
+      <SettingsDetailShell
+        key={settingsPath}
+        title={t('houseHealth.title')}
+        subtitle={t('houseHealth.subtitle')}
+        onBack={() => navigateTo('/settings')}
+      >
+        <HouseHealthPage
+          connected={isConnected}
+          states={haStates}
+          entityRegistry={haEntityRegistry}
+          deviceRegistry={haDeviceRegistry}
+          areas={haAreas}
+          callApi={onCallHaApi}
+          isHaAdmin={Boolean(security.user?.isAdmin || security.user?.isOwner)}
+          canManageUpdates={canMaintainSystem}
+          onOpenUpdates={() => {
+            setUpdatesPageOpen(true);
+            navigateTo('/settings/system');
+          }}
+          onOpenDevice={(deviceId) => navigateTo(`/settings/devices/${encodeURIComponent(deviceId)}`)}
+        />
+      </SettingsDetailShell>
+    );
+  }
+
+  if (settingsPath === '/settings/tablet') {
+    return (
+      <SettingsDetailShell
+        key={settingsPath}
+        title={t('wallTablet.settings.title')}
+        subtitle={t('wallTablet.settings.subtitle')}
+        onBack={() => navigateTo('/settings')}
+      >
+        <WallTabletSettingsPage states={haStates} />
+      </SettingsDetailShell>
+    );
+  }
+
   if (settingsPath === '/settings/devices') {
     return (
       <SettingsDetailShell
@@ -1940,6 +2074,28 @@ export default function SettingsDashboard({
     );
   }
 
+  if (settingsPath === '/settings/modes') {
+    // Everyone sees the modes; the integration lets only an administrator save.
+    return (
+      <SettingsDetailShell
+        key={settingsPath}
+        title={t('houseModes.settings.title')}
+        subtitle={t('houseModes.settings.subtitle')}
+        onBack={() => navigateTo('/settings')}
+      >
+        <React.Suspense fallback={null}>
+          <SettingsHouseModesSection
+            callApi={onCallHaApi}
+            connected={isConnected}
+            canEdit={security.can('manage_rooms')}
+            areas={haAreas}
+            states={haStates}
+          />
+        </React.Suspense>
+      </SettingsDetailShell>
+    );
+  }
+
   if (settingsPath === '/settings/attention') {
     // The preferences are one household choice kept in Home Assistant: an
     // administrator edits them, everyone else reads them with a note saying so.
@@ -1960,6 +2116,27 @@ export default function SettingsDashboard({
           suppressions={attentionSuppressions}
           onReleaseSuppression={releaseAttentionSuppression}
         />
+      </SettingsDetailShell>
+    );
+  }
+
+  if (settingsPath === '/settings/notifications') {
+    return (
+      <SettingsDetailShell
+        key={settingsPath}
+        title={t('settings.notifications.title')}
+        subtitle={t('settings.notifications.subtitle')}
+        onBack={() => navigateTo('/settings')}
+      >
+        <React.Suspense fallback={null}>
+          {/* The rules run in the integration; it answers administrators only. */}
+          <SettingsNotificationsPage
+            connected={isConnected}
+            callApi={onCallHaApi}
+            states={haStates}
+            canManage={canMaintainSystem}
+          />
+        </React.Suspense>
       </SettingsDetailShell>
     );
   }

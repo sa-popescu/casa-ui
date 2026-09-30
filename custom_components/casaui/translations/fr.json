@@ -10,5 +10,24 @@
     "abort": {
       "single_instance_allowed": "Casa UI est déjà configuré."
     }
+  },
+  "entity": {
+    "select": {
+      "house_mode": {
+        "name": "Mode maison"
+      }
+    }
+  },
+  "services": {
+    "activate_mode": {
+      "name": "Activer un mode maison",
+      "description": "Met la maison dans l’un des modes configurés dans Casa UI (Maison, Absent, Nuit, Vacances ou un autre) et exécute ses actions.",
+      "fields": {
+        "mode_id": {
+          "name": "Mode",
+          "description": "L’identifiant du mode (par exemple away) ou son nom tel que l’entité Mode maison l’affiche."
+        }
+      }
+    }
   }
 }

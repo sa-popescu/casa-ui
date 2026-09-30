@@ -42,6 +42,10 @@ const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "auth/sign_path", "config/auth/list", "get_services",
   "weather/get_forecasts", "call_service", "history/history_during_period",
   "logbook/get_events", "frontend/get_system_data", "frontend/set_system_data",
+  "energy/get_prefs", "energy/info", "recorder/list_statistic_ids", "recorder/statistics_during_period",
+  // House health, read-only: every integration entry's state, and the ZHA
+  // network (Home Assistant answers the second to administrators only).
+  "config_entries/get", "zha/devices",
   "frontend/get_user_data", "frontend/set_user_data",
   "config/entity_registry/list",
   "config/entity_registry/list_for_display", "config/entity_registry/update",
@@ -57,6 +61,9 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/tv/session",
   "casaui/config/get", "casaui/config/set",
   "casaui/client_log/report", "casaui/client_log/list",
+  "casaui/modes/get", "casaui/modes/set", "casaui/modes/activate",
+  "casaui/notifications/get", "casaui/notifications/set", "casaui/notifications/test",
+  "casaui/notifications/history",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -202,6 +209,193 @@ const isValidSharedDocumentWrite = (message) => {
     return false;
   }
 };
+// Casa UI house modes: exactly the document the integration stores
+// (custom_components/casaui/house_modes.py), checked mode by mode and action
+// by action, at most 64 KiB of UTF-8 JSON.
+const HOUSE_MODE_ID = /^[a-z0-9_]{1,32}$/;
+const HOUSE_MODE_AREA_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const HOUSE_MODE_ENTITY_ID = /^[a-z0-9_]{1,64}\.[a-z0-9_]{1,190}$/;
+const HOUSE_MODE_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const HOUSE_MODE_NAME_CONTROL = /[\u0000-\u001f\u007f]/;
+const HOUSE_MODE_ICONS = new Set(["home", "away", "night", "vacation", "morning", "evening", "movie", "guests", "work", "eco"]);
+const HOUSE_MODE_HVAC_MODES = new Set(["off", "heat", "cool", "heat_cool", "auto", "dry", "fan_only"]);
+const HOUSE_MODE_ACTION_KEYS = new Map([
+  ["lights", ["kind", "power", "scope", "targets", "brightness"]],
+  ["climate", ["kind", "scope", "targets", "hvac_mode", "temperature"]],
+  ["covers", ["kind", "position", "scope", "targets"]],
+  ["media", ["kind", "command", "scope", "targets"]],
+  ["locks", ["kind", "command", "scope", "targets"]],
+  ["run", ["kind", "entity"]],
+]);
+const HOUSE_MODE_DOMAINS = new Map([
+  ["lights", "light"], ["climate", "climate"], ["covers", "cover"], ["media", "media_player"], ["locks", "lock"],
+]);
+const HOUSE_MODES_MAX_BYTES = 65536;
+const houseModeExactKeys = (value, keys) => isRecord(value) &&
+  Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+const houseModeWhole = (value, min, max) => Number.isInteger(value) && value >= min && value <= max;
+const houseModeUniqueStrings = (value) => Array.isArray(value) &&
+  value.every((entry) => typeof entry === "string") && new Set(value).size === value.length;
+const isValidHouseModeTargets = (action, domain) => {
+  if (!["all", "areas", "entities"].includes(action.scope) || !houseModeUniqueStrings(action.targets)) return false;
+  if (action.scope === "all") return action.targets.length === 0;
+  if (action.targets.length < 1 || action.targets.length > 50) return false;
+  if (action.scope === "areas") return action.targets.every((target) => HOUSE_MODE_AREA_ID.test(target));
+  return action.targets.every((target) => HOUSE_MODE_ENTITY_ID.test(target) && target.split(".")[0] === domain);
+};
+const isValidHouseModeAction = (action) => {
+  if (!isRecord(action) || !HOUSE_MODE_ACTION_KEYS.has(action.kind)) return false;
+  if (!houseModeExactKeys(action, HOUSE_MODE_ACTION_KEYS.get(action.kind))) return false;
+  if (action.kind === "run") {
+    return typeof action.entity === "string" && HOUSE_MODE_ENTITY_ID.test(action.entity) &&
+      ["scene", "script"].includes(action.entity.split(".")[0]);
+  }
+  if (!isValidHouseModeTargets(action, HOUSE_MODE_DOMAINS.get(action.kind))) return false;
+  if (action.kind === "lights") {
+    return (action.power === "on" || action.power === "off") &&
+      (action.brightness === null || (action.power === "on" && houseModeWhole(action.brightness, 1, 100)));
+  }
+  if (action.kind === "climate") {
+    const { hvac_mode: hvacMode, temperature } = action;
+    if (hvacMode !== null && !HOUSE_MODE_HVAC_MODES.has(hvacMode)) return false;
+    if (temperature === null) return hvacMode !== null;
+    return hvacMode !== "off" && typeof temperature === "number" && Number.isFinite(temperature) &&
+      temperature >= 4 && temperature <= 100 && Math.abs(temperature * 10 - Math.round(temperature * 10)) < 1e-6;
+  }
+  if (action.kind === "covers") return action.position === "open" || action.position === "close";
+  if (action.kind === "media") return action.command === "pause" || action.command === "turn_off";
+  // Modes only lock: unlocking stays on the lock tiles, behind the PIN or passkey.
+  return action.command === "lock";
+};
+const isValidHouseModeTriggers = (triggers, modeId, modeIds) => {
+  if (!houseModeExactKeys(triggers, ["away", "arrive", "time", "sun", "from_modes"])) return false;
+  const { away, arrive, time, sun, from_modes: fromModes } = triggers;
+  if (away !== null && !(houseModeExactKeys(away, ["minutes"]) && houseModeWhole(away.minutes, 0, 720))) return false;
+  if (typeof arrive !== "boolean") return false;
+  if (time !== null && !(typeof time === "string" && HOUSE_MODE_TIME.test(time))) return false;
+  if (sun !== null && !(houseModeExactKeys(sun, ["event", "offset"]) &&
+    (sun.event === "sunset" || sun.event === "sunrise") && houseModeWhole(sun.offset, -180, 180))) return false;
+  return houseModeUniqueStrings(fromModes) && fromModes.length <= 12 &&
+    fromModes.every((other) => other !== modeId && modeIds.has(other));
+};
+const isValidHouseModes = (modes) => {
+  if (!Array.isArray(modes) || modes.length < 1 || modes.length > 12) return false;
+  const ids = new Set();
+  const names = new Set();
+  for (const mode of modes) {
+    if (!houseModeExactKeys(mode, ["id", "name", "icon", "actions", "triggers"])) return false;
+    if (typeof mode.id !== "string" || !HOUSE_MODE_ID.test(mode.id) || ids.has(mode.id)) return false;
+    ids.add(mode.id);
+    const { name } = mode;
+    if (typeof name !== "string" || !name.trim() || name !== name.trim() || name.length > 40 ||
+      HOUSE_MODE_NAME_CONTROL.test(name)) return false;
+    const folded = name.toLocaleLowerCase("ro");
+    if (names.has(folded)) return false;
+    names.add(folded);
+    if (!HOUSE_MODE_ICONS.has(mode.icon)) return false;
+    if (!Array.isArray(mode.actions) || mode.actions.length > 30 || !mode.actions.every(isValidHouseModeAction)) return false;
+  }
+  if (!modes.every((mode) => isValidHouseModeTriggers(mode.triggers, mode.id, ids))) return false;
+  try {
+    return new TextEncoder().encode(JSON.stringify({ modes })).length <= HOUSE_MODES_MAX_BYTES;
+  } catch {
+    return false;
+  }
+};
+// Casa UI's notification rules: exactly the document the integration stores
+// (custom_components/casaui/notification_rules.py), checked rule by rule.
+const NOTIFICATION_RULE_ID = /^[a-z0-9]{1,24}$/;
+const NOTIFICATION_ENTITY_ID = /^[a-z0-9_]{1,64}\.[a-z0-9_]{1,190}$/;
+const NOTIFICATION_RECIPIENT = /^(?:person\.[a-z0-9_]{1,64}|mobile_app_[a-z0-9_]{1,64})$/;
+const NOTIFICATION_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
+const NOTIFICATION_CONTROL = /[\u0000-\u001f\u007f]/;
+const NOTIFICATION_COMMON_KEYS = Object.freeze([
+  "id", "kind", "name", "enabled", "entities", "minutes", "recipients", "quiet_hours", "repeat_minutes",
+]);
+const NOTIFICATION_KIND_KEYS = new Map([
+  ["left_open", []], ["left_on", ["mode"]], ["unavailable", []], ["low_battery", ["threshold"]],
+  ["safety", []], ["custom", ["state", "action", "message"]],
+]);
+const NOTIFICATION_MINUTES = new Map([
+  ["left_open", [1, 1440]], ["unavailable", [1, 1440]], ["low_battery", [0, 0]], ["safety", [0, 0]],
+  ["custom", [0, 1440]], ["left_on:away", [0, 240]], ["left_on:duration", [30, 2880]],
+]);
+// Which entities a template may watch (null: any), and what a button may act on.
+const NOTIFICATION_DOMAINS = new Map([
+  ["left_open", ["binary_sensor", "cover"]],
+  ["left_on", ["light", "switch", "fan", "media_player", "climate", "input_boolean", "humidifier"]],
+  ["unavailable", null], ["low_battery", ["sensor", "binary_sensor"]], ["safety", ["binary_sensor"]], ["custom", null],
+]);
+const NOTIFICATION_VERB_DOMAINS = new Map([
+  ["off", ["light", "switch", "fan", "media_player", "climate", "input_boolean", "humidifier", "siren"]],
+  ["on", ["light", "switch", "fan", "input_boolean", "humidifier"]],
+  ["close", ["cover", "valve"]], ["lock", ["lock"]],
+]);
+const NOTIFICATIONS_MAX_CHARS = 1048576;
+const notificationExactKeys = (value, keys) => isRecord(value) &&
+  Object.keys(value).length === keys.length && keys.every((key) => Object.prototype.hasOwnProperty.call(value, key));
+const notificationWhole = (value, [min, max]) => Number.isInteger(value) && value >= min && value <= max;
+const notificationText = (value, max, required) => typeof value === "string" && value.length <= max &&
+  (!required || value.trim().length > 0) && !NOTIFICATION_CONTROL.test(value);
+const notificationList = (value, max, pattern) => Array.isArray(value) && value.length <= max &&
+  value.every((entry) => typeof entry === "string" && pattern.test(entry)) && new Set(value).size === value.length;
+const isValidNotificationRule = (rule) => {
+  if (!isRecord(rule) || !NOTIFICATION_KIND_KEYS.has(rule.kind)) return false;
+  const kind = rule.kind;
+  if (!notificationExactKeys(rule, [...NOTIFICATION_COMMON_KEYS, ...NOTIFICATION_KIND_KEYS.get(kind)])) return false;
+  if (typeof rule.id !== "string" || !NOTIFICATION_RULE_ID.test(rule.id) || rule.id === "test") return false;
+  if (!notificationText(rule.name, 60, false) || typeof rule.enabled !== "boolean") return false;
+  if (!notificationList(rule.entities, 50, NOTIFICATION_ENTITY_ID)) return false;
+  if (rule.entities.length === 0 && kind !== "low_battery" && kind !== "safety") return false;
+  const domains = NOTIFICATION_DOMAINS.get(kind);
+  if (domains && !rule.entities.every((entity) => domains.includes(entity.split(".")[0]))) return false;
+  if (kind === "left_on" && rule.mode !== "away" && rule.mode !== "duration") return false;
+  if (!notificationWhole(rule.minutes, NOTIFICATION_MINUTES.get(kind === "left_on" ? `left_on:${rule.mode}` : kind))) return false;
+  if (!notificationList(rule.recipients, 10, NOTIFICATION_RECIPIENT) || rule.recipients.length === 0) return false;
+  const quiet = rule.quiet_hours;
+  if (quiet !== null && !(notificationExactKeys(quiet, ["start", "end"]) &&
+    typeof quiet.start === "string" && NOTIFICATION_TIME.test(quiet.start) &&
+    typeof quiet.end === "string" && NOTIFICATION_TIME.test(quiet.end) && quiet.start !== quiet.end)) return false;
+  if (rule.repeat_minutes !== null &&
+    (kind === "low_battery" || !notificationWhole(rule.repeat_minutes, kind === "safety" ? [5, 1440] : [15, 1440]))) {
+    return false;
+  }
+  if (kind === "low_battery" && !notificationWhole(rule.threshold, [5, 50])) return false;
+  if (kind === "custom") {
+    if (!notificationText(rule.state, 64, true) || !notificationText(rule.message, 160, false)) return false;
+    const action = rule.action;
+    if (action !== null) {
+      if (!notificationExactKeys(action, ["verb", "entity_id"]) || !NOTIFICATION_VERB_DOMAINS.has(action.verb)) return false;
+      const allowed = NOTIFICATION_VERB_DOMAINS.get(action.verb);
+      if (action.entity_id !== null) {
+        if (typeof action.entity_id !== "string" || !NOTIFICATION_ENTITY_ID.test(action.entity_id)) return false;
+        if (!allowed.includes(action.entity_id.split(".")[0])) return false;
+      } else if (!rule.entities.every((entity) => allowed.includes(entity.split(".")[0]))) {
+        return false;
+      }
+    }
+  }
+  return true;
+};
+const isValidNotificationsDocument = (value) =>
+  notificationExactKeys(value, ["schema", "version", "rules"]) &&
+  value.schema === "casaui-notifications" && value.version === 1 &&
+  Array.isArray(value.rules) && value.rules.length <= 50 && value.rules.every(isValidNotificationRule) &&
+  new Set(value.rules.map((rule) => rule.id)).size === value.rules.length;
+const isValidNotificationsWrite = (message) => {
+  if (!notificationExactKeys(message, ["type", "value", "expected_fingerprint"])) return false;
+  const fingerprint = message.expected_fingerprint;
+  if (fingerprint !== null && !(typeof fingerprint === "string" && SHARED_DOCUMENT_FINGERPRINT.test(fingerprint))) {
+    return false;
+  }
+  if (!isValidNotificationsDocument(message.value)) return false;
+  try {
+    const encoded = JSON.stringify(message.value);
+    return typeof encoded === "string" && encoded.length <= NOTIFICATIONS_MAX_CHARS;
+  } catch {
+    return false;
+  }
+};
 const isValidCoreUserData = (value) => {
   if (!isRecord(value)) return false;
   const fields = Object.keys(value);
@@ -220,6 +414,55 @@ const isValidCoreUserData = (value) => {
 };
 const isValidCasaUiShellUserData = (value) =>
   isRecord(value) && hasOnlyKeys(value, ["hide_sidebar"]) && typeof value.hide_sidebar === "boolean";
+// Home Assistant's energy settings and long-term statistics, read-only, in the
+// shapes of src/services/energyStatisticsProtocol.ts.
+const ENERGY_WS_TYPES = new Set([
+  "energy/get_prefs", "energy/info", "recorder/list_statistic_ids", "recorder/statistics_during_period",
+]);
+const STATISTIC_ID = /^[a-z0-9_]{1,64}[.:][a-z0-9_]{1,191}$/;
+const STATISTICS_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
+const STATISTICS_PERIODS = new Set(["5minute", "hour", "day", "week", "month"]);
+const STATISTICS_TYPES = new Set(["change", "last_reset", "max", "mean", "min", "state", "sum"]);
+const STATISTICS_UNITS = new Map([["energy", new Set(["Wh", "kWh", "MWh"])], ["power", new Set(["W", "kW"])]]);
+const STATISTICS_MAX_IDS = 64;
+const isStatisticsTimestamp = (value) =>
+  typeof value === "string" && STATISTICS_TIMESTAMP.test(value) && Number.isFinite(Date.parse(value));
+const isValidStatisticsQuery = (message) => {
+  if (!hasOnlyKeys(message, ["type", "start_time", "end_time", "statistic_ids", "period", "types", "units"])) return false;
+  if (!isStatisticsTimestamp(message.start_time)) return false;
+  if (message.end_time !== undefined &&
+    !(isStatisticsTimestamp(message.end_time) && Date.parse(message.end_time) > Date.parse(message.start_time))) {
+    return false;
+  }
+  const ids = message.statistic_ids;
+  if (!Array.isArray(ids) || ids.length < 1 || ids.length > STATISTICS_MAX_IDS || new Set(ids).size !== ids.length) {
+    return false;
+  }
+  if (!ids.every((id) => typeof id === "string" && STATISTIC_ID.test(id))) return false;
+  if (!STATISTICS_PERIODS.has(message.period)) return false;
+  if (message.types !== undefined) {
+    const types = message.types;
+    if (!Array.isArray(types) || types.length < 1 || types.length > STATISTICS_TYPES.size ||
+      new Set(types).size !== types.length || !types.every((type) => STATISTICS_TYPES.has(type))) {
+      return false;
+    }
+  }
+  if (message.units !== undefined) {
+    if (!isRecord(message.units)) return false;
+    for (const [unitClass, unit] of Object.entries(message.units)) {
+      if (!STATISTICS_UNITS.has(unitClass) || !STATISTICS_UNITS.get(unitClass).has(unit)) return false;
+    }
+  }
+  return true;
+};
+const isValidEnergyMessage = (message) => {
+  if (message.type === "energy/get_prefs" || message.type === "energy/info") return hasOnlyKeys(message, ["type"]);
+  if (message.type === "recorder/list_statistic_ids") {
+    return hasOnlyKeys(message, ["type", "statistic_type"]) &&
+      (message.statistic_type === undefined || message.statistic_type === "sum" || message.statistic_type === "mean");
+  }
+  return isValidStatisticsQuery(message);
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type === "frontend/get_system_data") {
@@ -236,6 +479,16 @@ const isValidWsMessage = (message) => {
     if (message.key === DASHBOARD_RESET_MARKER_KEY) return isValidDashboardResetMarker(message.value);
     if (message.key === APP_CONFIGURATIONS_KEY) return isValidAppConfigurations(message.value);
     return false;
+  }
+  if (message.type === "config_entries/get" || message.type === "zha/devices") {
+    // Exactly { type }: the whole list, no filter, nothing that writes.
+    return hasOnlyKeys(message, ["type"]);
+  }
+  if (ENERGY_WS_TYPES.has(message.type)) {
+    // Read-only: energy/get_prefs and energy/info exactly { type },
+    // recorder/list_statistic_ids { type } or { type, statistic_type }, and
+    // recorder/statistics_during_period in the query shape above.
+    return isValidEnergyMessage(message);
   }
   if (message.type === "frontend/get_user_data") {
     // Exactly { type, key } for Casa UI's own key.
@@ -285,6 +538,36 @@ const isValidWsMessage = (message) => {
   if (message.type === "casaui/client_log/list") {
     // Exactly { type }; the integration answers administrators only.
     return hasOnlyKeys(message, ["type"]);
+  }
+  if (message.type === "casaui/modes/get") {
+    // Exactly { type }.
+    return hasOnlyKeys(message, ["type"]);
+  }
+  if (message.type === "casaui/modes/set") {
+    // Exactly { type, modes, expected_fingerprint }: every mode of the stored
+    // shape; the integration takes it from administrators only.
+    return houseModeExactKeys(message, ["type", "modes", "expected_fingerprint"]) &&
+      typeof message.expected_fingerprint === "string" && SHARED_DOCUMENT_FINGERPRINT.test(message.expected_fingerprint) &&
+      isValidHouseModes(message.modes);
+  }
+  if (message.type === "casaui/modes/activate") {
+    // Exactly { type, mode_id }.
+    return houseModeExactKeys(message, ["type", "mode_id"]) &&
+      typeof message.mode_id === "string" && HOUSE_MODE_ID.test(message.mode_id);
+  }
+  if (message.type === "casaui/notifications/get" || message.type === "casaui/notifications/history") {
+    // Exactly { type }; the integration answers administrators only.
+    return hasOnlyKeys(message, ["type"]);
+  }
+  if (message.type === "casaui/notifications/set") {
+    // Exactly { type, value, expected_fingerprint }: the whole rules document
+    // and the fingerprint it was based on (null: there was none).
+    return isValidNotificationsWrite(message);
+  }
+  if (message.type === "casaui/notifications/test") {
+    // Exactly { type, recipient }: one person or one companion app device.
+    return hasOnlyKeys(message, ["type", "recipient"]) &&
+      typeof message.recipient === "string" && NOTIFICATION_RECIPIENT.test(message.recipient);
   }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});
@@ -770,8 +1053,10 @@ An `<audio>` element cannot send the Home Assistant token, so the relay is opene
 
 The TV section of the Media page plays the channels of the DigiTV add-on on the Home Assistant host. The add-on answers on the home network only and wants an access token, so the page never talks to it: the Casa UI integration relays it, and the add-on's token stays inside Home Assistant. The integration adds two things:
 
-- `casaui/tv/session`, a websocket command any signed-in user may send. It finds the add-on through the Supervisor and answers `{ available: true, prefix: "/api/casaui/tv/<session>", expires_at }` or `{ available: false, reason }`, with `reason` one of `not_installed`, `stopped` or `unreachable`. Sending the current `session` back renews it for another 12 hours instead of starting a new one. The parent passes it only as exactly `{ type }` or `{ type, session }`, with `session` matching `^[A-Za-z0-9_-]{43}$`;
-- `/api/casaui/tv/<session>/...`, which relays the add-on's own API for that session and nothing else: the channel list, the guide, a channel's stream links, its DASH manifest and segments, and its Widevine licence. Every link in those answers is rewritten to lead back through the same session, so Shaka fetches everything from Home Assistant's own origin and the page's CSP needs no extra origin.
+- `casaui/tv/session`, a websocket command any signed-in user may send. It finds the add-on through the Supervisor and answers `{ available: true, prefix: "/api/casaui/tv/<session>", media_prefix: "/api/casaui/tv/<media id>", expires_at }` or `{ available: false, reason }`, with `reason` one of `not_installed`, `stopped` or `unreachable`. Sending the current `session` back renews it for another 12 hours instead of starting a new one. The parent passes it only as exactly `{ type }` or `{ type, session }`, with `session` matching `^[A-Za-z0-9_-]{43}$`;
+- `/api/casaui/tv/<session>/...`, which relays the add-on's own API for that session and nothing else: the channel list, the guide, a channel's stream links, its DASH manifest and segments, its Widevine licence, and, for the few channels with an official clear stream (Digi 24 and the TVR channels, marked `clear` in the channel list), the add-on's HLS proxy `hls/<slug>/...` (playlists and segments). Every link in those answers is rewritten to lead back through the same session, so Shaka and the video element fetch everything from Home Assistant's own origin and the page's CSP needs no extra origin.
+
+Browsers without Widevine (every browser on iPhone and iPad, where WebKit has FairPlay only) cannot play the Digi DASH channels at all; the TV page detects that, plays the clear channels (natively in Safari's own player, or through Shaka where the browser has Media Source Extensions) and shows the others dimmed with the reason. Nothing is decrypted or worked around. A native `<video src>` shows its address in the page, so that address uses the media id: it reaches `hls/` paths only (public broadcasts), and the session id itself never appears in the DOM.
 
 A `<video>` element and Shaka cannot send the Home Assistant token, so the session id in the path is the credential: 256 random bits, bound to the user who asked for it, kept in memory only (a Home Assistant restart forgets it and the page asks again) and refused once that user is deactivated. No path is signed, so `auth/sign_path` is unchanged. An older panel file refuses the command, and the TV page then says it cannot start through Home Assistant.
 
@@ -783,6 +1068,17 @@ A `<video>` element and Shaka cannot send the Home Assistant token, so the sessi
 - `casaui_shell`, Casa UI's own key: the account's choice to hide Home Assistant's sidebar, which every device applies the next time Casa UI opens there (Home Assistant itself keeps the sidebar mode per browser). A read is exactly `{ type, key }`, a write exactly `{ type, key, value }` with `value` exactly `{ hide_sidebar: true }` or `{ hide_sidebar: false }`.
 
 `theme`, `sidebar`, `language` and every other key stay unreachable, and the dashboard refuses the same messages on its side. No capability is advertised: with an older parent the account preference is neither read nor stored, and the switch still changes the sidebar of the device it is used on.
+
+## Energy statistics
+
+The Consumption page reads how much the house used and what it cost from Home Assistant's own long-term statistics, never from raw history, with four read-only websocket commands, none of which needs an administrator:
+
+- `energy/get_prefs`, exactly `{ type }`: the Energy dashboard's configuration (grid meters with their cost statistics, solar, batteries, individual devices). Home Assistant answers `not_found` ("No prefs") when the Energy dashboard was never set up, and the page then falls back to the plugs configured on it and says so;
+- `energy/info`, exactly `{ type }`: which cost sensors Home Assistant created for a price-based grid meter, so the Energy dashboard's own costs can be used when no tariff is set in Casa UI;
+- `recorder/list_statistic_ids`, exactly `{ type }` or `{ type, statistic_type }` with `sum` or `mean`: which entities keep long-term statistics, with their unit class, so an energy counter without statistics is not read as one;
+- `recorder/statistics_during_period`, exactly `{ type, start_time, statistic_ids, period }` with optional `end_time`, `types` and `units`: `start_time` and `end_time` ISO 8601 moments with `end_time` after `start_time`, 1 to 64 distinct statistic ids (`domain.object` entities or `domain:object` external statistics), `period` one of `5minute`, `hour`, `day`, `week`, `month`, `types` a non-empty subset of `change`, `last_reset`, `max`, `mean`, `min`, `state`, `sum`, and `units` only `energy` (`Wh`, `kWh`, `MWh`) and `power` (`W`, `kW`).
+
+The parent passes nothing else under these types, and the dashboard refuses the same messages on its own side (`validatePanelApiMessage`); `panelBridgeEnergy.test.ts` proves the two agree. No capability is advertised: with an older parent the commands are refused (`call-api message not allowed.`) and the page says the panel needs updating instead of showing empty totals. The electricity tariff the page applies is not a Home Assistant setting: an administrator saves it in Casa UI's shared app configuration under `consumption.tariff` (see Shared documents).
 
 ## Shared documents
 
@@ -815,6 +1111,33 @@ When Casa UI breaks on a wall tablet or a phone, Home Assistant hears about it. 
 The parent passes `casaui/client_log/report` only as exactly `{ type, reports }` with every report of that shape, and `casaui/client_log/list` only as exactly `{ type }`. The dashboard refuses the same messages on its side, and the integration checks every report again, drops an invalid one on its own (`rejected`), and takes at most 60 reports at once per user (then 6 a minute) and 240 for the whole house (then 30 a minute); the rest is `throttled` and mentioned once in the log.
 
 What a report may carry is decided before it leaves the device, and again by the integration: no origins (a remote access host names the house), no query strings or fragments with parameters, nothing after `token=` or `code=` on its line, no other secret assignments, bearer tokens, JWTs or long opaque ids, and never entity states or other data of the house, only an error's message and stack frames. The app deduplicates by kind, message and first stack frame, sends about 10 seconds after a new problem and the same problem at most every 5 minutes, and keeps up to 40 waiting in `localStorage` (`casaui.clientLog.queue.v1`) for the next start, since a page that is going away cannot send with Home Assistant's authentication. An integration or a parent that does not know the commands (`Unknown command.`, `call-api message not allowed.`) stops the reporting until the next start, and the queue waits for an updated install. No capability is advertised for this.
+
+## House modes
+
+One tap puts the whole house into a mode ("Acasă", "Plecat", "Noapte", "Vacanță", renamable, up to 12). An administrator chooses each mode's actions in Casa UI (Settings › My home › Modes): lights on or off (all, some rooms or some lights, with a brightness), climate (off, or a mode and a target temperature), covers, media paused or off, scenes and scripts, and locking. Modes never unlock: unlocking stays on the lock tiles, behind Casa UI's PIN or passkey. "All climate" and a room's climate reach room heating and cooling only (an HVAC mode other than off, and a lowest set point up to 35 °C or 95 °F), so a milk formula maker or a water heater shown as climate is switched only when chosen by name. The integration runs them, so Home Assistant itself can switch the house: the select entity `select.casaui_mod_casa` ("Mod casă") has the modes as options, and the action `casaui.activate_mode` takes a `mode_id` (or a name) and returns the result. A mode can also switch by itself, opt-in per mode: when everyone has left (every person with a known state away for N minutes), when the first person comes home, at a time, or at sunset or sunrise with an offset, and only from the modes listed in `from_modes`. A trigger never runs the mode the house is already in, and nothing is automatic by default. The integration adds three websocket commands:
+
+- `casaui/modes/get` with nothing else (any signed-in user) answers `{ modes, fingerprint, revision, updated_at, active_mode, last_activation, entity_id }`;
+- `casaui/modes/set` with `{ modes, expected_fingerprint }` (an administrator) stores the modes only if they still have `expected_fingerprint`, under one lock, and answers `{ status: "saved" | "conflict", ...the same fields }`: the new modes, or the stored ones, which the dashboard shows again for the edit to be redone;
+- `casaui/modes/activate` with `{ mode_id }` (any signed-in user) runs the mode and answers `{ mode_id, mode_name, status, actions, calls, succeeded, failed, failures, skipped, pending, started_at, finished_at, source, trigger, user_id, user_name }`. `status` is `ok`, `partial` (some calls failed; `failures` names up to 20 entities with Home Assistant's reason), `failed`, or `running` when the mode is still at work after 12 seconds (it finishes on its own and its outcome lands on the select entity). Actions on different kinds of device run in parallel, actions on the same kind (and every scene or script) one after the other in the listed order, at most 8 calls at once and 10 seconds each. The integration logs who activated which mode.
+
+A mode is exactly `{ id, name, icon, actions, triggers }`: `id` 1 to 32 of `a-z0-9_`; `name` 1 to 40 characters without edge spaces, unique ignoring case; `icon` one of `home`, `away`, `night`, `vacation`, `morning`, `evening`, `movie`, `guests`, `work`, `eco`; at most 30 actions; `triggers` exactly `{ away: null | { minutes: 0-720 }, arrive: boolean, time: null | "HH:MM", sun: null | { event: "sunset" | "sunrise", offset: -180..180 }, from_modes: [other mode ids] }`. An action is exactly one of `{ kind: "lights", power, scope, targets, brightness }`, `{ kind: "climate", scope, targets, hvac_mode, temperature }`, `{ kind: "covers", position, scope, targets }`, `{ kind: "media", command, scope, targets }`, `{ kind: "locks", command: "lock", scope, targets }` or `{ kind: "run", entity }`, where `scope` is `all` (no targets), `areas` (1 to 50 area ids) or `entities` (1 to 50 entities of the action's domain), and `entity` a scene or a script. The whole list is at most 64 KiB of JSON.
+
+The parent passes `casaui/modes/get` only as exactly `{ type }`, `casaui/modes/set` only as exactly `{ type, modes, expected_fingerprint }` with every mode and action of that shape and a 64 lower-case hex fingerprint, and `casaui/modes/activate` only as exactly `{ type, mode_id }`. The dashboard refuses the same messages on its side, where `casaui/modes/set` is administrative, and the integration checks everything again. No capability is advertised: with an older parent or integration the commands are refused (`call-api message not allowed.`, `Unknown command.`) and Casa UI shows no modes. Lock codes stay with Home Assistant: a lock that needs one fails in the result rather than receiving a code from Casa UI. An `unlock` action saved by an earlier release is still read, is refused when the modes are saved again, and is skipped with a warning in the log when its mode runs.
+
+## Actionable notifications
+
+Rules that send push notifications with buttons to chosen people of the house through the Home Assistant companion app (`notify.mobile_app_*`), configured on Settings › Administration › Notifications ("Notificări" in Romanian) and run by the integration, so they work with the app closed. There is no free-form YAML: a rule is one of six templates. `left_open` (a door, window or garage contact, or a cover, open for N minutes; "Close" when the cover supports it), `left_on` (lights, switches, fans, media or climate on while everyone is away, after a grace period, or on for longer than N minutes; "Turn off"), `unavailable` (unavailable for N minutes, one notification per device, named after the device), `low_battery` (below N %, at most once a day per device), `safety` (a leak, smoke, CO or gas sensor turning on: at once, critical, through quiet hours, never snoozed; with reminders it offers "Seen") and `custom` (a state held for N minutes, with an optional button that turns off, turns on, closes or locks). Every rule has recipients (people, each on every phone of theirs with the app, found from the person's user and device trackers, or single devices such as a wall tablet), quiet hours (sends wait until they end), reminders and "Snooze 1 h". The texts are in Home Assistant's server language.
+
+- `casaui/notifications/get` with nothing else answers `{ document: "notifications", value, revision, updated_at, fingerprint, recipients, rule_status, language }`: the stored rules (`value` null while there are none), `recipients` as `{ people: [{ id, name, services }], devices: [{ id, name, person }] }`, and per rule `{ last_sent_at, entities, active, snoozed }`;
+- `casaui/notifications/set` with `{ value, expected_fingerprint }` stores the rules only if they still have `expected_fingerprint` (null: there were none), under one lock, runs them at once and answers `{ status: "saved" | "conflict", document, value, revision, updated_at, fingerprint }`. The dashboard applies its change again to the rules of a conflict;
+- `casaui/notifications/test` with `{ recipient }` sends one test notification with a "Got it" button and answers `{ status: "sent" | "partial" | "failed" | "no_recipients" | "throttled", targets }` (five tests in ten minutes);
+- `casaui/notifications/history` with nothing else answers `{ entries }`, the last 100 notifications, tests and button presses, newest first, each with who pressed (`user_name`), never a user id or an action id.
+
+All four are for administrators: the answers name the people and phones of the house. The document is exactly `{ schema: "casaui-notifications", version: 1, rules }` with at most 50 rules. A rule is exactly `{ id, kind, name, enabled, entities, minutes, recipients, quiet_hours, repeat_minutes }` plus its template's fields (`mode` "away" or "duration" for `left_on`, `threshold` 5 to 50 for `low_battery`, and `state`, `action`, `message` for `custom`): `id` 1 to 24 of `a-z0-9` and not `test`; `name` at most 60 characters on one line; 0 to 50 unique entities of the template's domains (none only for `low_battery` and `safety`, meaning every matching sensor, the phones' own batteries left out); `minutes` within the template's bounds; 1 to 10 recipients, each `person.*` or `mobile_app_*`; `quiet_hours` null or exactly `{ start, end }` as two different `HH:MM`; `repeat_minutes` null or 15 to 1440 (5 to 1440 for `safety`, always null for `low_battery`); `action` null or exactly `{ verb, entity_id }` with a verb the target's domain supports.
+
+The buttons are safe by construction: each carries an action id the integration issued, `CASAUI_<rule>_<VERB>_<64 random bits>`, and the `mobile_app_notification_action` event is honoured only for an id that is still pending (the latest notification of that rule and entity, at most 12 hours old, dropped when the condition ends), only from a Home Assistant user the notification was sent to (the event's context), and only once. The service runs as that user, so Home Assistant checks their permissions and the logbook names them. Nothing opens, unlocks or disarms. The integration never notifies in a loop: one notification per rule and entity every 5 minutes (1 for safety), 30 an hour for the house plus 20 for safety alarms, "stopped answering" held back for 10 minutes after a start, and a tag per rule and entity so a reminder replaces the previous notification and a resolved one is cleared. The rules are in `.storage/casaui_notifications` and the runtime state (episodes, pending buttons, last sends, history) in `.storage/casaui_notifications_state`, so a restart re-arms the timers from the current states without sending anything twice.
+
+The parent passes `casaui/notifications/get` and `casaui/notifications/history` only as exactly `{ type }`, `casaui/notifications/test` only as exactly `{ type, recipient }`, and `casaui/notifications/set` only as exactly `{ type, value, expected_fingerprint }` with every rule of that shape, a 64 lower-case hex or null fingerprint and at most 1 MiB of JSON. The dashboard refuses the same messages on its side, and the integration checks everything again. No capability is advertised: with an older parent or integration the commands are refused and the page says the integration needs an update.
 
 ## Protocol 6: connection, batching, heartbeat
 
@@ -853,3 +1176,12 @@ The dashboard also uses `ha-panel-request-sync` as a same-origin heartbeat. If t
 - the first new snapshot brings the state back to `connected` without reopening the setup.
 
 The bridge never turns a loss of connection into an OAuth error: authentication remains the responsibility of the Home Assistant session hosting the panel.
+
+## House health
+
+Settings › My home › House health lists what needs attention: batteries, devices and integrations that do not answer, the Zigbee network and the updates. Besides the states, the registries and `logbook/get_events` (for the history of the house's own Zigbee recovery helpers, when it has them), it reads two of Home Assistant's own websocket commands, both read-only:
+
+- `config_entries/get`, which any signed-in user may send, answers every integration entry with `{ entry_id, domain, title, source, state, reason, error_reason_translation_key, disabled_by, ... }`. The page lists the entries that are neither disabled nor an ignored discovery and whose `state` is `setup_error`, `setup_retry`, `migration_error`, `not_loaded` or `failed_unload`, with Home Assistant's `reason`. Casa UI reads it when it starts and every 5 minutes (and when the page comes back into view), so the Activity inbox can hold one "House health" item while something on the page is critical.
+- `zha/devices`, which Home Assistant answers administrators only, answers the Zigbee devices with `{ ieee, name, user_given_name, device_type, power_source, lqi, rssi, last_seen, available, device_reg_id, area_id, ... }` (about 3 KB each, the signatures included). The page asks only while it is open, only an administrator, and only where ZHA is installed, since Home Assistant logs every refused or unknown command.
+
+The parent passes both only as exactly `{ type }`: no `domain` or `type_filter`, and nothing else. The dashboard refuses the same messages on its side. No capability is advertised: with an older parent the commands are refused (`call-api message not allowed.`) and the page says the Casa UI integration needs an update.

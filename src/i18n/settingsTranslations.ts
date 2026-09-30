@@ -1,10 +1,12 @@
 import { settingsExtraTranslations } from './settingsExtraTranslations';
 import { clientLogTranslations } from './clientLogTranslations';
+import { notificationRulesTranslations } from './notificationRulesTranslations';
 
 export const settingsTranslations = {
   it: {
     ...settingsExtraTranslations.it,
     ...clientLogTranslations.it,
+    ...notificationRulesTranslations.it,
     'settings.devices.unnamed': 'Dispositivo senza nome',
     'settings.common.unavailable': 'Non disponibile',
     'settings.common.unknown': 'Sconosciuto',
@@ -91,6 +93,7 @@ export const settingsTranslations = {
   en: {
     ...settingsExtraTranslations.en,
     ...clientLogTranslations.en,
+    ...notificationRulesTranslations.en,
     'settings.devices.unnamed': 'Unnamed device',
     'settings.common.unavailable': 'Unavailable', 'settings.common.unknown': 'Unknown', 'settings.common.now': 'Now', 'settings.common.minutesAgo': '{count} min ago', 'settings.common.hoursAgo': '{count} h ago',
     'settings.domains.alarm_control_panel': 'Alarms', 'settings.domains.automation': 'Automations', 'settings.domains.binary_sensor': 'Binary sensors', 'settings.domains.button': 'Buttons', 'settings.domains.calendar': 'Calendars', 'settings.domains.camera': 'Cameras', 'settings.domains.climate': 'Climate', 'settings.domains.cover': 'Covers', 'settings.domains.device_tracker': 'Trackers', 'settings.domains.fan': 'Fans', 'settings.domains.humidifier': 'Humidifiers', 'settings.domains.light': 'Lights', 'settings.domains.lock': 'Locks', 'settings.domains.media_player': 'Media players', 'settings.domains.person': 'People', 'settings.domains.scene': 'Scenes', 'settings.domains.script': 'Scripts', 'settings.domains.select': 'Selectors', 'settings.domains.sensor': 'Sensors', 'settings.domains.siren': 'Sirens', 'settings.domains.sun': 'Sun', 'settings.domains.switch': 'Switches', 'settings.domains.update': 'Updates', 'settings.domains.vacuum': 'Vacuums', 'settings.domains.weather': 'Weather', 'settings.domains.zone': 'Zones',
@@ -124,6 +127,7 @@ export const settingsTranslations = {
   fr: {
     ...settingsExtraTranslations.fr,
     ...clientLogTranslations.fr,
+    ...notificationRulesTranslations.fr,
     'settings.devices.unnamed': 'Appareil sans nom',
     'settings.common.unavailable': 'Indisponible', 'settings.common.unknown': 'Inconnu', 'settings.common.now': 'Maintenant', 'settings.common.minutesAgo': 'il y a {count} min', 'settings.common.hoursAgo': 'il y a {count} h',
     'settings.domains.alarm_control_panel': 'Alarmes', 'settings.domains.automation': 'Automatisations', 'settings.domains.binary_sensor': 'Capteurs binaires', 'settings.domains.button': 'Boutons', 'settings.domains.calendar': 'Calendriers', 'settings.domains.camera': 'Caméras', 'settings.domains.climate': 'Climatisation', 'settings.domains.cover': 'Volets', 'settings.domains.device_tracker': 'Traqueurs', 'settings.domains.fan': 'Ventilateurs', 'settings.domains.humidifier': 'Humidificateurs', 'settings.domains.light': 'Lumières', 'settings.domains.lock': 'Serrures', 'settings.domains.media_player': 'Lecteurs multimédias', 'settings.domains.person': 'Personnes', 'settings.domains.scene': 'Scènes', 'settings.domains.script': 'Scripts', 'settings.domains.select': 'Sélecteurs', 'settings.domains.sensor': 'Capteurs', 'settings.domains.siren': 'Sirènes', 'settings.domains.sun': 'Soleil', 'settings.domains.switch': 'Interrupteurs', 'settings.domains.update': 'Mises à jour', 'settings.domains.vacuum': 'Aspirateurs', 'settings.domains.weather': 'Météo', 'settings.domains.zone': 'Zones',
@@ -157,6 +161,7 @@ export const settingsTranslations = {
   ro: {
     ...settingsExtraTranslations.ro,
     ...clientLogTranslations.ro,
+    ...notificationRulesTranslations.ro,
     'settings.devices.unnamed': 'Dispozitiv fără nume',
     'settings.common.unavailable': 'Indisponibil',
     'settings.common.unknown': 'Necunoscut',

@@ -18,10 +18,26 @@ test('Home groups the generated tiles by room', async ({ page }) => {
       await expect(region.getByRole('button', { name: new RegExp(`^${device}, .*Open details$`) })).toBeVisible();
     }
   }
-  // What is on right now is gathered above the rooms.
+  // What is on right now is gathered above the rooms: the lights in the
+  // Lights panel, everything else under "On now".
+  const lights = app.getByRole('region', { name: 'Lights' });
+  await expect(lights.getByRole('button', { name: 'Turn off Ceiling lamp' })).toHaveAttribute('aria-pressed', 'true');
   const onNow = app.getByRole('region', { name: /^On now/ });
-  await expect(onNow.getByRole('button', { name: /^Ceiling lamp, / })).toBeVisible();
   await expect(onNow.getByRole('button', { name: /^Air conditioner, / })).toBeVisible();
+  await expect(onNow.getByRole('button', { name: /^Ceiling lamp, / })).toHaveCount(0);
+});
+
+test('the Lights panel turns every light off and its toast turns them back on', async ({ page }) => {
+  const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
+  const lights = app.getByRole('region', { name: 'Lights' });
+
+  await lights.getByRole('button', { name: 'Turn all off' }).click();
+  await expect.poll(() => harnessState(page, 'light.ceiling_lamp')).toBe('off');
+  await expect(lights.getByRole('button', { name: 'Turn on Ceiling lamp' })).toHaveAttribute('aria-pressed', 'false');
+
+  await app.getByRole('button', { name: 'Undo' }).click();
+  await expect.poll(() => harnessState(page, 'light.ceiling_lamp')).toBe('on');
+  await expect(lights.getByRole('button', { name: 'Turn off Ceiling lamp' })).toBeVisible();
 });
 
 test('the tile icon switches the device through Home Assistant', async ({ page }) => {

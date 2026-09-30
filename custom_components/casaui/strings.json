@@ -10,5 +10,24 @@
     "abort": {
       "single_instance_allowed": "Casa UI is already configured."
     }
+  },
+  "entity": {
+    "select": {
+      "house_mode": {
+        "name": "House mode"
+      }
+    }
+  },
+  "services": {
+    "activate_mode": {
+      "name": "Activate house mode",
+      "description": "Puts the house into one of the modes set up in Casa UI (Home, Away, Night, Vacation or another one) and runs its actions.",
+      "fields": {
+        "mode_id": {
+          "name": "Mode",
+          "description": "The id of the house mode (for example away), or its name as the House mode entity shows it."
+        }
+      }
+    }
   }
 }

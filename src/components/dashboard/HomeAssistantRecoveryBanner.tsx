@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import { CloudOff, KeyRound, LogIn, RefreshCw, WifiOff } from 'lucide-react';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
 import GlassButton from '../ui/GlassButton';
@@ -9,6 +10,9 @@ type HomeAssistantRecoveryBannerProps = {
   error?: string | null;
   isRetrying?: boolean;
   lastUpdatedAt?: number | null;
+  // How old the states on screen are ("Data from 5 minutes ago"), shown in
+  // place of the last update's time when given.
+  lastUpdateNote?: ReactNode;
   onRetry: () => void;
   onReconnect: () => void;
 };
@@ -18,6 +22,7 @@ export function HomeAssistantRecoveryBanner({
   error,
   isRetrying = false,
   lastUpdatedAt,
+  lastUpdateNote,
   onRetry,
   onReconnect,
 }: HomeAssistantRecoveryBannerProps) {
@@ -92,7 +97,9 @@ export function HomeAssistantRecoveryBanner({
           <p className="mt-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
             {error?.trim() || fallbackMessage}
           </p>
-          {lastUpdateLabel && !needsAuthentication ? (
+          {lastUpdateNote && !needsAuthentication ? (
+            <p className="mt-1 text-xs font-medium text-[color:var(--ui-text-secondary)]">{lastUpdateNote}</p>
+          ) : lastUpdateLabel && !needsAuthentication ? (
             <p className="mt-1 text-[10px] font-medium text-[color:var(--ui-text-disabled)]">
               {t('home.connection.lastUpdate', { time: lastUpdateLabel })}
             </p>

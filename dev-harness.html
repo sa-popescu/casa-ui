@@ -136,6 +136,8 @@
     }
   }
 
+  const forecastSnapshot = (kind) => snapshot[`weather/get_forecasts:${kind}`] ?? snapshot['weather/get_forecasts:daily'];
+
   async function callWS(message) {
     const key = message.type === 'frontend/get_system_data' || message.type === 'frontend/set_system_data'
       ? `${message.type}:${message.key}` : message.type;
@@ -161,7 +163,8 @@
       case 'frontend/set_user_data': userData[message.key] = message.value; return null;
       case 'history/history_during_period': return {};
       case 'logbook/get_events': return [];
-      case 'weather/get_forecasts': return snapshot['weather/get_forecasts:daily']?.response ?? {};
+      // By kind when the snapshot has that kind (hourly for Home's strip), else the daily one.
+      case 'weather/get_forecasts': return forecastSnapshot(message.forecast_type)?.response ?? {};
       // The Casa UI integration's radio list, from the snapshot when it has one.
       case 'casaui/radio/stations': return snapshot['casaui/radio/stations'] ?? {
         stations: [
@@ -174,7 +177,7 @@
       };
       case 'call_service': {
         if (message.domain === 'weather' && message.service === 'get_forecasts') {
-          return snapshot['weather/get_forecasts:daily'];
+          return forecastSnapshot(message.service_data?.type);
         }
         applyService(message.domain, message.service, { ...(message.service_data ?? {}), target: message.target });
         panel.hass = buildHass();

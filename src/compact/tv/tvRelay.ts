@@ -15,7 +15,8 @@ export const TV_SESSION_RENEW_MARGIN_MS = 6 * 3_600_000;
 // How often an open page checks whether its session is due for renewal.
 const TV_SESSION_CHECK_MS = 30 * 60_000;
 
-export type TvRelaySession = { prefix: string; expiresAt: number };
+// `mediaPrefix`: for the clear HLS streams only (see TvSessionAnswer).
+export type TvRelaySession = { prefix: string; mediaPrefix?: string; expiresAt: number };
 
 export type TvRelayState =
   | { status: 'available'; session: TvRelaySession }
@@ -63,6 +64,7 @@ export function createTvRelay({ callApi, isConnected, now = Date.now }: RelayOpt
       return { status: answer.reason };
     }
     current = { prefix: answer.prefix, expiresAt: answer.expiresAt };
+    if (answer.mediaPrefix) current.mediaPrefix = answer.mediaPrefix;
     return { status: 'available', session: current };
   };
 

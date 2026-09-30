@@ -28,6 +28,10 @@ import {
 } from '../hooks/useConsumptionConfig';
 import { useI18n } from '../i18n/I18nProvider';
 import type { TranslationKey } from '../i18n/translations';
+import {
+  EnergyInsightsSection,
+  type EnergyInsightsSectionProps,
+} from '../components/consumption/EnergyInsightsSection';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 type NumberFormatter = ReturnType<typeof useI18n>['formatNumber'];
@@ -47,6 +51,8 @@ type Props = {
   onDetailViewChange?: (isDetailView: boolean) => void;
   /** Opens the consumption entity editor. Absent when the viewer cannot edit. */
   onOpenConfiguration?: () => void;
+  /** Home Assistant's statistics for totals, costs and unusual use. Absent: no energy section. */
+  energy?: EnergyInsightsSectionProps;
 };
 
 /** Shown wherever a reading is missing, so an empty slot stays visibly empty. */
@@ -686,6 +692,7 @@ export function ConsumptionDashboardPage({
   onSelectCard,
   onDetailViewChange,
   onOpenConfiguration,
+  energy,
 }: Props) {
   const { t } = useI18n();
   const dashboardData = data ?? EMPTY_CONSUMPTION_DATA;
@@ -775,6 +782,12 @@ export function ConsumptionDashboardPage({
                 </button>
               ) : null}
             </header>
+
+            {energy ? (
+              <div className="mt-6 w-full max-w-[1280px] sm:mt-7">
+                <EnergyInsightsSection {...energy} />
+              </div>
+            ) : null}
 
             {showLoading ? (
               <ConsumptionLoadingPanel />

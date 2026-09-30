@@ -258,3 +258,21 @@ describe('ActivityInbox notifications', () => {
     expect(screen.getByLabelText('Unread').textContent).toBe('1');
   });
 });
+
+describe('Activity inbox: an item about the whole house', () => {
+  it('offers Open for an item that names a page instead of an entity', () => {
+    const houseHealth: HomeAttentionItem = {
+      id: 'availability:house-health:0a1b2c3d',
+      severity: 'warning',
+      category: 'availability',
+      title: 'House health: 3 things need attention',
+      description: '1 serious problem',
+      route: '/settings/health',
+    };
+    const onOpenItem = vi.fn();
+    render(<Harness items={[houseHealth]} onOpenItem={onOpenItem} />, { wrapper });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
+    expect(onOpenItem).toHaveBeenCalledWith(houseHealth);
+  });
+});

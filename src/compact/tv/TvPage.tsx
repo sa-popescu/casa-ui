@@ -4,8 +4,10 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
 import { PageActivityButton } from '../shell/ShellActivity';
+import { canPlayTvChannelHere, tvChannelsToShow } from './tvAvailability';
 import { TvChannelGrid, useTvChannelCount } from './TvChannelGrid';
 import { TvChannelLogo } from './TvChannelLogo';
+import { TvDeviceNote, TvPlayableFilter } from './TvDeviceLimits';
 import { TvNotice } from './TvNotice';
 import { TvPlayerSheet } from './TvPlayerSheet';
 import {
@@ -18,6 +20,7 @@ import {
 } from './tvModel';
 import { useTvRelay } from './tvRelay';
 import { readLastTvChannel, writeLastTvChannel } from './tvStorage';
+import { useTvAvailability } from './useTvAvailability';
 import { useTvCatalog, useTvClock } from './useTvCatalog';
 import { useTvConfiguration } from './useTvConfiguration';
 import './tv.css';
@@ -36,6 +39,8 @@ const NO_CHANNELS: TvChannel[] = [];
  * TV: the channels of the owner's DigiTV add-on, what is on each, favourites,
  * and a player. Everything goes through Home Assistant's relay, so it works
  * wherever Home Assistant does; when it cannot, the page says why plainly.
+ * A device without Widevine (iPhone, iPad) plays only the channels with an
+ * official clear stream; the others stay listed, dimmed, with the reason.
  */
 export default function TvPage({ connected, callApi, canConfigure, userId }: TvPageProps) {
   const { t } = useI18n();
@@ -51,14 +56,23 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
   const [lastSlug, setLastSlug] = useState<string | null>(readLastTvChannel);
 
   const channels = catalog.status === 'ready' ? catalog.channels : NO_CHANNELS;
-  const lineup = useMemo(() => arrangeTvChannels(channels, favourites), [channels, favourites]);
+  // Without Widevine (iPhone, iPad) only the clear channels play here.
+  const { availability, filter, setOnlyPlayable } = useTvAvailability(channels);
+  const listed = useMemo(() => tvChannelsToShow(channels, availability, filter.on), [availability, channels, filter.on]);
+  const lineup = useMemo(() => arrangeTvChannels(listed, favourites), [listed, favourites]);
   const favouriteSet = useMemo(() => new Set(favourites), [favourites]);
   const searching = query.trim().length > 0;
   const results = useMemo(
     () => (searching ? filterTvChannels(lineup.ordered, query, guide, now) : NO_CHANNELS),
     [guide, lineup.ordered, now, query, searching],
   );
-  const lastChannel = channels.find((channel) => channel.slug === lastSlug) ?? null;
+  // Channel up and down skip what cannot play here.
+  const stepOrder = useMemo(
+    () => lineup.ordered.filter((channel) => canPlayTvChannelHere(availability, channel.slug)),
+    [availability, lineup.ordered],
+  );
+  const lastChannel =
+    channels.find((channel) => channel.slug === lastSlug && canPlayTvChannelHere(availability, channel.slug)) ?? null;
 
   const play = useCallback((channel: TvChannel) => {
     setPlaying(channel);
@@ -67,7 +81,7 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
   }, []);
 
   const step = (direction: 1 | -1) => {
-    const next = adjacentTvChannel(lineup.ordered, playing?.slug ?? null, direction);
+    const next = adjacentTvChannel(stepOrder, playing?.slug ?? null, direction);
     if (next) play(next);
   };
 
@@ -97,9 +111,10 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
   } else if (catalog.status === 'error') {
     body = <TvNotice icon={CloudOff} tone="warning" text={t('compact.tv.serviceError')} action={retryButton} />;
   } else {
-    const gridProps = { guide, now, favourites: favouriteSet, lastSlug, onPlay: play, onToggleFavourite: (channel: TvChannel) => setFavourites(toggleTvFavourite(favourites, channel.slug)) };
+    const gridProps = { guide, now, favourites: favouriteSet, lastSlug, playable: availability.playable, onPlay: play, onToggleFavourite: (channel: TvChannel) => setFavourites(toggleTvFavourite(favourites, channel.slug)) };
     body = (
       <>
+        <TvDeviceNote availability={availability} />
         <div className="cx-tv-toolbar">
           <label className="cx-tv-search">
             <Search size={18} aria-hidden="true" />
@@ -123,6 +138,7 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
               <Play size={18} fill="currentColor" aria-hidden="true" />
             </button>
           ) : null}
+          {filter.offered ? <TvPlayableFilter on={filter.on} onChange={setOnlyPlayable} /> : null}
         </div>
         {settings.favouritesFailed ? (
           <p className="cx-tv-note cx-tv-note--error" role="alert">{t('compact.tv.favouritesNotSaved')}</p>
@@ -167,7 +183,7 @@ export default function TvPage({ connected, callApi, canConfigure, userId }: TvP
           channel={playing}
           relay={relay}
           onAir={resolveOnAir(guide.get(playing.slug), now)}
-          canStep={lineup.ordered.length > 1}
+          canStep={stepOrder.length > 1}
           onStep={step}
           onClose={() => setPlaying(null)}
           onStarted={stopDeviceRadio}

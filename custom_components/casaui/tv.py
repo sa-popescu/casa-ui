@@ -5,8 +5,10 @@ Assistant:
 
 * ``casaui/tv/session`` (websocket, any signed-in user) says whether the
   DigiTV add-on can be watched and, if so, hands out a relay session:
-  ``{available: true, prefix: "/api/casaui/tv/<session>", expires_at}`` or
-  ``{available: false, reason: "not_installed" | "stopped" | "unreachable"}``.
+  ``{available: true, prefix: "/api/casaui/tv/<session>", media_prefix, expires_at}``
+  or ``{available: false, reason: "not_installed" | "stopped" | "unreachable"}``.
+  ``media_prefix`` (``/api/casaui/tv/<media id>``) carries the clear HLS paths
+  only, for a browser that plays them in its own <video src>.
   Passing the current ``session`` back renews it for another 12 hours.
 * ``/api/casaui/tv/<session>/...`` relays the add-on's API for that session.
 

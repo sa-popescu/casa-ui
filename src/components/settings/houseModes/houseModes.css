@@ -1,0 +1,448 @@
+/* Settings › My home › Modes. Solid surfaces from the --ui-* tokens, 12 px
+   corners, 8 px spacing, 44 px targets; both appearances come from the tokens. */
+
+.hm-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3, 0.75rem);
+  max-width: 44rem;
+  color: var(--ui-text-primary);
+}
+
+.hm-visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.hm-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3, 0.75rem);
+  padding: var(--ui-space-4, 1rem);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.hm-state {
+  align-items: flex-start;
+  font-size: 0.875rem;
+  color: var(--ui-text-secondary);
+}
+
+.hm-hint {
+  margin: 0;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.hm-hint--warning {
+  color: var(--ui-tone-warning-text);
+}
+
+.hm-empty {
+  margin: 0;
+  padding: var(--ui-space-3, 0.75rem);
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  font-size: 0.875rem;
+  color: var(--ui-text-secondary);
+}
+
+/* ── The list ──────────────────────────────────────────────────────────── */
+
+.hm-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2, 0.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-row {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3, 0.75rem);
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--ui-space-2, 0.5rem) var(--ui-space-3, 0.75rem);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+}
+
+.hm-row--button {
+  cursor: pointer;
+}
+
+.hm-row--button:hover {
+  background: var(--ui-surface-secondary);
+}
+
+.hm-row--details {
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.hm-row__head {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3, 0.75rem);
+}
+
+.hm-row__icon,
+.hm-action__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-secondary);
+}
+
+.hm-row__text {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.hm-row__name {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2, 0.5rem);
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.hm-row__meta {
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+}
+
+.hm-row__chevron {
+  flex-shrink: 0;
+  color: var(--ui-text-tertiary);
+}
+
+.hm-row__lines {
+  margin: 0;
+  padding-left: 1.25rem;
+  font-size: 0.8125rem;
+  line-height: 1.5;
+  color: var(--ui-text-secondary);
+}
+
+.hm-row__lines--when {
+  color: var(--ui-accent-text);
+}
+
+.hm-badge {
+  padding: 1px var(--ui-space-2, 0.5rem);
+  border-radius: 999px;
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.hm-add-mode {
+  align-self: flex-start;
+}
+
+/* ── The editor ────────────────────────────────────────────────────────── */
+
+.hm-editor {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4, 1rem);
+  /* Room for the save bar that sits over the end of the page. */
+  padding-bottom: 5rem;
+}
+
+.hm-back {
+  padding-left: var(--ui-space-2, 0.5rem);
+}
+
+.hm-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2, 0.5rem);
+}
+
+.hm-section__title {
+  margin: 0;
+  font-size: var(--ui-type-section, 1rem);
+  font-weight: 650;
+}
+
+.hm-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2, 0.5rem);
+  min-width: 0;
+}
+
+.hm-label {
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.hm-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-3, 0.75rem);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.hm-input--number,
+.hm-input--time {
+  max-width: 9rem;
+}
+
+.hm-number__field {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2, 0.5rem);
+}
+
+.hm-number__suffix {
+  font-size: 0.875rem;
+  color: var(--ui-text-secondary);
+}
+
+.hm-icons,
+.hm-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2, 0.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-icon-choice {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.hm-icon-choice[aria-checked="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+}
+
+.hm-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-1, 0.25rem);
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-3, 0.75rem);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+button.hm-chip[aria-pressed="true"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+  font-weight: 600;
+}
+
+.hm-chip--static {
+  min-height: 2.25rem;
+  padding-right: var(--ui-space-1, 0.25rem);
+  background: var(--ui-surface-secondary);
+  cursor: default;
+}
+
+.hm-chip__text {
+  max-width: 14rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hm-chip__remove,
+.hm-icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-control, 8px);
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.hm-chip__remove {
+  width: 1.75rem;
+  height: 1.75rem;
+}
+
+.hm-icon-button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.hm-chip__remove:hover,
+.hm-icon-button:not(:disabled):hover {
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-primary);
+}
+
+.hm-icon-button:disabled {
+  cursor: not-allowed;
+  opacity: 0.4;
+}
+
+.hm-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2, 0.5rem);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.hm-action {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.hm-action__header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2, 0.5rem);
+  padding: var(--ui-space-1, 0.25rem) var(--ui-space-1, 0.25rem) var(--ui-space-1, 0.25rem) var(--ui-space-3, 0.75rem);
+  border-bottom: 1px solid var(--ui-border);
+}
+
+.hm-action__title {
+  flex: 1 1 auto;
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.hm-action__controls {
+  display: flex;
+  flex-shrink: 0;
+}
+
+.hm-action__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3, 0.75rem);
+  padding: var(--ui-space-3, 0.75rem);
+}
+
+.hm-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-3, 0.75rem);
+  min-height: 2.75rem;
+}
+
+.hm-toggle-row__text {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hm-toggle-row__label {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.hm-trigger + .hm-trigger {
+  padding-top: var(--ui-space-2, 0.5rem);
+  border-top: 1px solid var(--ui-border);
+}
+
+.hm-trigger__details {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2, 0.5rem);
+  padding: var(--ui-space-2, 0.5rem) 0;
+}
+
+.hm-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2, 0.5rem);
+}
+
+.hm-add__kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2, 0.5rem);
+}
+
+.hm-add__kind {
+  padding: 0.5rem 0.75rem;
+}
+
+.hm-savebar {
+  position: sticky;
+  bottom: calc(var(--app-safe-bottom, 0px) + var(--ui-space-2, 0.5rem));
+  z-index: 5;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--ui-space-2, 0.5rem);
+  padding: var(--ui-space-2, 0.5rem) var(--ui-space-3, 0.75rem);
+}
+
+.hm-savebar__status {
+  flex: 1 1 12rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+}
+
+.hm-savebar__status[data-tone="error"] {
+  color: var(--ui-danger);
+}
+
+/* Phones: the save bar clears the tab bar. */
+@media (max-width: 767px) {
+  .hm-savebar {
+    bottom: calc(var(--app-safe-bottom, 0px) + 5rem);
+  }
+}

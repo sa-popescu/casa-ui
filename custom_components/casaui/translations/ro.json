@@ -10,5 +10,24 @@
     "abort": {
       "single_instance_allowed": "Casa UI este deja configurat."
     }
+  },
+  "entity": {
+    "select": {
+      "house_mode": {
+        "name": "Mod casă"
+      }
+    }
+  },
+  "services": {
+    "activate_mode": {
+      "name": "Activează modul casei",
+      "description": "Trece casa într-unul dintre modurile configurate în Casa UI (Acasă, Plecat, Noapte, Vacanță sau altul) și execută acțiunile lui.",
+      "fields": {
+        "mode_id": {
+          "name": "Mod",
+          "description": "Identificatorul modului (de exemplu away) sau numele lui, așa cum apare în entitatea Mod casă."
+        }
+      }
+    }
   }
 }

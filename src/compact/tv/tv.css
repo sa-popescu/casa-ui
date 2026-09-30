@@ -126,6 +126,21 @@
   background: var(--ui-tone-media-bg);
 }
 
+/* A channel this device cannot play (no Widevine): still listed, dimmed, and
+   its second line says so. The star keeps working. */
+.cx-tv-channel[data-unplayable] {
+  background: var(--ui-surface-primary);
+}
+
+.cx-tv-channel[data-unplayable] .cx-tv-logo {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.cx-tv-channel[data-unplayable] .cx-tv-channel__name {
+  color: var(--ui-text-secondary);
+}
+
 .cx-tv-channel__play {
   display: flex;
   flex: 1 1 auto;
@@ -242,6 +257,58 @@
 
 .cx-tv-note--error {
   color: var(--ui-danger);
+}
+
+/* What plays on this device and what does not (no Widevine). */
+.cx-tv-device-note {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  max-width: 48rem;
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--ui-tone-media-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-media-bg);
+  color: var(--ui-text-primary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.cx-tv-device-note__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--ui-tone-media-icon);
+}
+
+.cx-tv-filter {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.cx-tv-filter:focus-within {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+.cx-tv-filter input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--ui-accent-strong);
+  cursor: pointer;
 }
 
 .cx-tv-notice {

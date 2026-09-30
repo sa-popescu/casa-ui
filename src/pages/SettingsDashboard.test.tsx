@@ -112,15 +112,16 @@ describe('SettingsDashboard hub', () => {
     expect(hubGroups()).toEqual([
       {
         title: 'La mia casa',
-        rows: ['Stanze e piani', 'Persone e accessi', 'Avvisi e attenzione', 'Sicurezza'],
+        rows: ['Salute della casa', 'Stanze e piani', 'Persone e accessi', 'Avvisi e attenzione', 'Sicurezza'],
       },
-      { title: 'Per me', rows: ['Mattia', 'Aspetto', 'Lingua'] },
+      { title: 'Per me', rows: ['Mattia', 'Aspetto', 'Lingua', 'Modalità tablet a parete'] },
       {
         title: 'Amministrazione',
         rows: [
           'Connessione',
           'Dispositivi',
           'Entità',
+          'Notifiche',
           'Sistema',
           'Centro aggiornamenti',
           'Configurazione di Casa UI',
@@ -146,8 +147,8 @@ describe('SettingsDashboard hub', () => {
     );
 
     expect(hubGroups()).toEqual([
-      { title: 'La mia casa', rows: ['Avvisi e attenzione'] },
-      { title: 'Per me', rows: ['Mattia', 'Lingua'] },
+      { title: 'La mia casa', rows: ['Salute della casa', 'Avvisi e attenzione'] },
+      { title: 'Per me', rows: ['Mattia', 'Lingua', 'Modalità tablet a parete'] },
       { title: 'Home Assistant', rows: ['Connessione', 'Sistema'] },
     ]);
     for (const hidden of ['Dispositivi', 'Entità', 'Avanzate', 'Persone e accessi', 'Sicurezza']) {
@@ -233,6 +234,28 @@ describe('SettingsDashboard hub', () => {
       </DashboardSecurityProvider>,
     );
     expect(within(screen.getByRole('dialog', { name: 'Centro aggiornamenti' })).getByText('Zigbee2MQTT')).toBeTruthy();
+  });
+
+  it('opens House health from its row, with the count on it', () => {
+    const onNavigate = vi.fn();
+    const lowBattery = {
+      'sensor.remote_battery': { state: '4', rawAttributes: { device_class: 'battery', friendly_name: 'Telecomando' } },
+    };
+    const { rerender } = render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} haStates={lowBattery} navigationRoute="/settings" onNavigate={onNavigate} />
+      </DashboardSecurityProvider>,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: /^Salute della casa\s*1 problema/ }));
+    expect(onNavigate).toHaveBeenCalledWith('/settings/health');
+    rerender(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard {...baseProps} haStates={lowBattery} navigationRoute="/settings/health" onNavigate={onNavigate} />
+      </DashboardSecurityProvider>,
+    );
+    expect(screen.getByRole('heading', { name: 'Salute della casa', level: 1 })).toBeTruthy();
+    expect(screen.getByText('1 cosa richiede attenzione')).toBeTruthy();
   });
 
   it('sends the retired pages and unknown addresses to the hub', () => {

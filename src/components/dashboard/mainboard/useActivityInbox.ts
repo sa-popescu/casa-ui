@@ -43,6 +43,11 @@ export function useActivityInbox({
   // the page it belongs to.
   const openAttentionItem = (item: HomeAttentionItem) => {
     setIsOpen(false);
+    // An item about the house as a whole names its own page (House health).
+    if (item.route) {
+      navigation.navigateWithinDashboard(item.route);
+      return;
+    }
     const opensDeviceDiagnostics =
       item.deviceId &&
       (item.category === 'availability' || item.category === 'battery' || item.category === 'configuration');

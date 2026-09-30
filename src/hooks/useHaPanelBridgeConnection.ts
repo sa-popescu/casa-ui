@@ -41,6 +41,27 @@ import {
   isValidClientLogListMessage,
   isValidClientLogReportMessage,
 } from '../services/clientLogProtocol';
+import {
+  ENERGY_STATISTICS_MESSAGE_TYPES,
+  isValidEnergyStatisticsMessage,
+} from '../services/energyStatisticsProtocol';
+import {
+  HOUSE_MODES_ACTIVATE_TYPE,
+  HOUSE_MODES_GET_TYPE,
+  HOUSE_MODES_SET_TYPE,
+  isValidHouseModesActivateMessage,
+  isValidHouseModesGetMessage,
+  isValidHouseModesSetMessage,
+} from '../services/houseModes';
+import {
+  NOTIFICATIONS_GET_TYPE,
+  NOTIFICATIONS_HISTORY_TYPE,
+  NOTIFICATIONS_SET_TYPE,
+  NOTIFICATIONS_TEST_TYPE,
+  isValidNotificationsReadMessage,
+  isValidNotificationsSetMessage,
+  isValidNotificationsTestMessage,
+} from '../services/notificationRulesProtocol';
 import { useClientLogTransport } from './useClientLogTransport';
 
 type HaPanelPayloadBase = {
@@ -211,8 +232,16 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'get_services',
   'weather/get_forecasts',
   'call_service',
+  // Home Assistant's energy settings and long-term statistics, read-only
+  // (see validatePanelApiMessage and energyStatisticsProtocol.ts).
+  ...ENERGY_STATISTICS_MESSAGE_TYPES,
   'history/history_during_period',
   'logbook/get_events',
+  // House health, read-only (pages/settings/houseHealth/houseHealthPayloads.ts):
+  // every integration entry's state, and the ZHA network, which Home
+  // Assistant answers administrators only. Exactly { type } each.
+  'config_entries/get',
+  'zha/devices',
   'config/entity_registry/list',
   'config/entity_registry/list_for_display',
   'config/entity_registry/update',
@@ -251,6 +280,17 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // validatePanelApiMessage and clientLogProtocol.ts).
   CLIENT_LOG_REPORT_TYPE,
   CLIENT_LOG_LIST_TYPE,
+  // House modes: anyone reads and activates, administrators change them
+  // (see validatePanelApiMessage and houseModes.ts).
+  HOUSE_MODES_GET_TYPE,
+  HOUSE_MODES_SET_TYPE,
+  HOUSE_MODES_ACTIVATE_TYPE,
+  // Notification rules the integration runs: administrators only (see
+  // validatePanelApiMessage and notificationRulesProtocol.ts).
+  NOTIFICATIONS_GET_TYPE,
+  NOTIFICATIONS_SET_TYPE,
+  NOTIFICATIONS_TEST_TYPE,
+  NOTIFICATIONS_HISTORY_TYPE,
 ]);
 
 // The shape each shared document must have to be written, like the parent's
@@ -376,6 +416,12 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === 'call_service') {
     return validatePanelServiceRequest(message.domain, message.service, message.service_data ?? {});
   }
+  if ((ENERGY_STATISTICS_MESSAGE_TYPES as readonly string[]).includes(message.type)) {
+    // Read-only: energy/get_prefs and energy/info exactly { type },
+    // recorder/list_statistic_ids { type } or { type, statistic_type }, and
+    // recorder/statistics_during_period in its documented query shape.
+    return isValidEnergyStatisticsMessage(message);
+  }
   if (message.type === 'frontend/get_system_data') {
     return message.key === HA_SHARED_HOUSE_CONFIGURATION_KEY ||
       message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ||
@@ -405,6 +451,10 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
       return parseSharedAppConfigurationsDocument(message.value) !== null;
     }
     return false;
+  }
+  if (message.type === 'config_entries/get' || message.type === 'zha/devices') {
+    // Exactly { type }: the whole list, no filter, nothing that writes.
+    return hasOnlyKeys(message, ['type']);
   }
   if (message.type === 'frontend/get_user_data') {
     // Exactly { type, key } for Casa UI's own key.
@@ -453,6 +503,32 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === CLIENT_LOG_LIST_TYPE) {
     // Exactly { type }.
     return isValidClientLogListMessage(message);
+  }
+  if (message.type === HOUSE_MODES_GET_TYPE) {
+    // Exactly { type }.
+    return isValidHouseModesGetMessage(message);
+  }
+  if (message.type === HOUSE_MODES_SET_TYPE) {
+    // Exactly { type, modes, expected_fingerprint }: every mode and action of
+    // the shape the integration stores, at most 64 KiB.
+    return isValidHouseModesSetMessage(message);
+  }
+  if (message.type === HOUSE_MODES_ACTIVATE_TYPE) {
+    // Exactly { type, mode_id }.
+    return isValidHouseModesActivateMessage(message);
+  }
+  if (message.type === NOTIFICATIONS_GET_TYPE || message.type === NOTIFICATIONS_HISTORY_TYPE) {
+    // Exactly { type }.
+    return isValidNotificationsReadMessage(message);
+  }
+  if (message.type === NOTIFICATIONS_SET_TYPE) {
+    // Exactly { type, value, expected_fingerprint }: every rule of its
+    // template's shape, at most 1 MiB.
+    return isValidNotificationsSetMessage(message);
+  }
+  if (message.type === NOTIFICATIONS_TEST_TYPE) {
+    // Exactly { type, recipient }: one person or companion app device.
+    return isValidNotificationsTestMessage(message);
   }
   if (message.type === 'frontend/set_user_data') {
     // Casa UI's own key: exactly { type, key, value } with value exactly

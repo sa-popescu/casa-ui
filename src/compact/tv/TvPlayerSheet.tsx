@@ -18,7 +18,7 @@ import { TvChannelLogo } from './TvChannelLogo';
 import type { TvChannel, TvOnAir } from './tvModel';
 import type { TvRelay } from './tvRelay';
 import { useModalDialog } from './useModalDialog';
-import { useTvPlayback, type TvPlaybackFailure } from './useTvPlayback';
+import { FINAL_TV_FAILURES, useTvPlayback, type TvPlaybackFailure } from './useTvPlayback';
 import { useVideoPresentation } from './useVideoPresentation';
 
 const FAILURE_MESSAGES: Record<TvPlaybackFailure, TranslationKey> = {
@@ -29,6 +29,7 @@ const FAILURE_MESSAGES: Record<TvPlaybackFailure, TranslationKey> = {
   channel: 'compact.tv.player.errorChannel',
   drm: 'compact.tv.player.errorDrm',
   'drm-unsupported': 'compact.tv.player.errorDrmUnsupported',
+  'protected-here': 'compact.tv.player.errorProtectedHere',
   browser: 'compact.tv.player.errorBrowser',
   playback: 'compact.tv.player.errorPlayback',
 };
@@ -54,7 +55,7 @@ export function TvPlayerSheet({ channel, relay, onAir, canStep, onStep, onClose,
   const dialogRef = useRef<HTMLElement | null>(null);
   const frameRef = useRef<HTMLDivElement | null>(null);
   const videoRef = useRef<HTMLVideoElement | null>(null);
-  const playback = useTvPlayback({ videoRef, relay, slug: channel.slug, onStarted });
+  const playback = useTvPlayback({ videoRef, relay, slug: channel.slug, clear: channel.clear === true, onStarted });
   const presentation = useVideoPresentation(frameRef, videoRef);
 
   useModalDialog(dialogRef, {
@@ -106,7 +107,7 @@ export function TvPlayerSheet({ channel, relay, onAir, canStep, onStep, onClose,
           {playback.status === 'error' && playback.failure ? (
             <div className="cx-tv-player__overlay" role="alert">
               <p className="cx-tv-player__message">{t(FAILURE_MESSAGES[playback.failure])}</p>
-              {playback.failure !== 'drm-unsupported' && playback.failure !== 'browser' ? (
+              {!FINAL_TV_FAILURES.has(playback.failure) ? (
                 <button type="button" className="cx-tv-button" onClick={playback.retry}>
                   <RotateCcw size={16} aria-hidden="true" />
                   {t('compact.tv.retry')}

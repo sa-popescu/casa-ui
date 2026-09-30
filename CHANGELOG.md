@@ -1,6 +1,42 @@
 # Changelog
 
-## Unreleased
+## 0.1.0-beta.30 - 2026-09-30
+
+### Added
+
+- Home is the showcase page: a hero with a large clock, the greeting and the
+  chosen weather (animated icon, feels-like, high/low, humidity, wind, rain,
+  UV, sunrise/sunset and MotoMeteo's frost, riding score, air quality, pollen
+  and road temperature), a 24 h forecast strip, a Lights panel with every
+  light in Home Assistant by room and "Stinge tot" with undo, and a glance row
+  (who is home, what needs attention, power right now).
+- House modes ("Acasă", "Plecat", "Noapte", "Vacanță", editable): mode
+  buttons on Home, an editor in Settings › Casa mea › Moduri, and
+  `select.casaui_mod_casa` plus `casaui.activate_mode` run by the
+  integration; optional automatic switching (everyone away, first arrival,
+  time or sun). Modes never unlock, and "all climate" leaves out devices
+  that are not room climate.
+- House health (Settings › Casa mea): batteries, devices and integrations
+  not answering, the Zigbee network by link quality, the dongle's automatic
+  recovery history and available updates, with one Activity item when
+  something is critical. Media players that are simply off are listed but
+  not counted.
+- Actionable notifications (Settings › Administrare › Notificări): rules
+  run by the integration (left open, left on, stopped answering, low
+  battery, leak/smoke/CO, custom) with buttons on the phone that are
+  single-use, expire and only work for the people notified.
+- Energy on the Consumption page: kWh and cost per day, week, month and
+  year from Home Assistant's statistics, comparisons, top consumers, power
+  right now, a day/night tariff, and an Activity item for unusual use.
+- Wall-tablet mode (per device): screensaver with clock, weather and quick
+  buttons, night dimming (Fully Kiosk brightness when available), wake on
+  touch or a motion sensor, a kept-awake screen, the last known home shown
+  instantly on reload or during an outage, and larger tiles.
+- TV on iPhone and iPad: devices without Widevine play the channels with an
+  official clear stream (Digi 24, TVR 1-3, TVR Cultural) through the DigiTV
+  add-on's HLS proxy (add-on 1.2.0) and the relay; protected channels stay
+  listed, dimmed, with the reason and a "Doar ce merge pe acest dispozitiv"
+  filter.
 
 ### Fixed
 

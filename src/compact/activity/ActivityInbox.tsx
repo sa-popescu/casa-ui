@@ -11,6 +11,7 @@ import {
   TriangleAlert,
   WifiOff,
   Wrench,
+  Zap,
   type LucideIcon,
 } from 'lucide-react';
 import { DetailSheet, Tabs } from '../../components/compact';
@@ -70,6 +71,7 @@ const CATEGORY_ICON: Record<HomeAttentionCategory, LucideIcon> = {
   availability: WifiOff,
   battery: BatteryLow,
   configuration: Wrench,
+  energy: Zap,
 };
 
 const SEVERITY_ICON: Record<HomeAttentionSeverity, LucideIcon> = {
@@ -106,7 +108,7 @@ function AttentionRow({
   const context = item.areaName || item.deviceName || item.entityId;
   const canSuppress = item.severity !== 'critical';
   // The app opens the entity's card, or the device's page when there is no card.
-  const canOpen = Boolean(item.entityId || item.deviceId);
+  const canOpen = Boolean(item.entityId || item.deviceId || item.route);
   const snoozeLabels: Record<HomeAttentionSnoozePreset, string> = {
     hour: t('attention.snooze.hour'),
     evening: t('attention.snooze.evening'),
