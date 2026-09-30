@@ -12,6 +12,9 @@ const CASAUI_LOGGER = /^custom_components\.casaui(?:\.|$)/;
 // detected in it, a failed request to /api/casaui/... or /casaui_static/...
 const MENTIONS_CASAUI = /custom_components[/.\\]casaui\b|\bcasaui(?:_static)?\b/i;
 const FAILING_LEVELS = new Set(['ERROR', 'CRITICAL']);
+// docker logs keeps the colours Home Assistant writes to a terminal.
+// eslint-disable-next-line no-control-regex -- matching the escape character is the point
+const ANSI_ESCAPE = /\x1b\[[0-9;]*[A-Za-z]/g;
 
 /** The log as entries: { time, level, thread, logger, message, lines }. Lines before the first entry are dropped. */
 function parseHaLog(text) {
@@ -19,7 +22,8 @@ function parseHaLog(text) {
   let current = null;
   // docker logs can carry carriage returns; the s6 supervisor's own lines
   // have no timestamp and land in no entry before the first one.
-  for (const line of String(text).split(/\r?\n/)) {
+  for (const rawLine of String(text).split(/\r?\n/)) {
+    const line = rawLine.replace(ANSI_ESCAPE, '');
     const match = ENTRY_START.exec(line);
     if (match) {
       current = {

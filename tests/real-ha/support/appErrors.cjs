@@ -23,6 +23,13 @@ const KNOWN_BENIGN = [
     pattern: /^HTTP 5\d\d GET \/api\/media_player_proxy\//,
     reason: 'demo artwork Home Assistant cannot fetch from the internet',
   },
+  {
+    // The baby monitor entry shows only when its two player files are served;
+    // the app asks with HEAD, and a 404 is how it learns there is no baby
+    // camera on this Home Assistant.
+    pattern: /^HTTP 404 HEAD \/(?:webrtc\/webrtc-camera\.js|local\/bebe-live-card\.js)$/,
+    reason: 'baby monitor availability probe on a Home Assistant without the baby camera',
+  },
 ];
 
 /** Runs in every frame before its scripts; acts only in the app frame. */

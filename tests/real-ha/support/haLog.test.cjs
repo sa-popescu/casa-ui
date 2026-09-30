@@ -59,3 +59,11 @@ test('error counts per logger, most first', () => {
   assert.equal(counts.length, 6);
   assert.ok(counts.every(([, count]) => count === 1));
 });
+
+test('docker logs keep terminal colours; entries are still found', () => {
+  const coloured = '\u001b[31m2026-09-30 11:50:30.291 ERROR (MainThread) [custom_components.casaui.tv] relay failed\u001b[0m';
+  const [entry] = parseHaLog(coloured);
+  assert.equal(entry.level, 'ERROR');
+  assert.equal(entry.logger, 'custom_components.casaui.tv');
+  assert.equal(casaUiProblems([entry]).errors.length, 1);
+});
