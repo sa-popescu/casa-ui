@@ -149,6 +149,8 @@ test('the panel bridge passes the casaui commands the app sends', async ({ page,
     { type: 'casaui/radio/stations' },
     { type: 'casaui/tv/session' },
     ...SHARED_DOCUMENTS.map((document) => ({ type: 'casaui/config/get', document })),
+    // The account's sidebar choice, read on every start (useAccountSidebarPreference).
+    { type: 'frontend/get_user_data', key: 'casaui_shell' },
   ]);
   const label = (answer) => [answer.type, answer.document].filter(Boolean).join(' ');
 
@@ -162,6 +164,8 @@ test('the panel bridge passes the casaui commands the app sends', async ({ page,
   for (const answer of answers.filter((entry) => entry.type === 'casaui/config/get')) {
     expect(answer, `${label(answer)}: read`).toMatchObject({ ok: true, result: { document: answer.document } });
   }
+  const sidebarPreference = answers.find((answer) => answer.type === 'frontend/get_user_data');
+  expect(sidebarPreference, 'frontend/get_user_data casaui_shell: read').toMatchObject({ ok: true });
 
   if (!target.isRealHa) return;
   const [radio, tv] = answers;

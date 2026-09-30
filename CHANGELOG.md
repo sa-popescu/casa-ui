@@ -10,6 +10,10 @@
   when the integration lacks the store), instead of showing an empty Home
   until someone enters edit mode. A browser that still holds a layout of its
   own keeps the explicit transfer, and an existing layout is never replaced.
+- The account's sidebar choice (`casaui_shell`, exactly `{ hide_sidebar }`)
+  now passes the panel bridge. Both allow-lists refused every user-data key
+  but `core`, so hiding Home Assistant's sidebar never reached the other
+  devices.
 
 ## 0.1.0-beta.29 - 2026-09-30
 

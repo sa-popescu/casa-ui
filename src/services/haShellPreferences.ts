@@ -430,6 +430,19 @@ export function forgetRememberedSidebarMode(): boolean {
  */
 export const CASA_UI_SHELL_USER_DATA_KEY = 'casaui_shell';
 
+/**
+ * The only value Casa UI stores under its own key: exactly `{ hide_sidebar }`
+ * with a boolean. The panel bridge (both sides) passes nothing else there.
+ */
+export function isCasaUiShellUserData(value: unknown): value is { hide_sidebar: boolean } {
+  return (
+    isRecord(value) &&
+    Object.keys(value).length === 1 &&
+    Object.prototype.hasOwnProperty.call(value, 'hide_sidebar') &&
+    typeof value.hide_sidebar === 'boolean'
+  );
+}
+
 /** Message that reads Casa UI's account preferences. */
 export function buildCasaUiShellReadMessage(): Record<string, unknown> {
   return { type: 'frontend/get_user_data', key: CASA_UI_SHELL_USER_DATA_KEY };

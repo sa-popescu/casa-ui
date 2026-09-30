@@ -310,7 +310,7 @@ describe('Home Assistant panel bridge schema', () => {
     })).toBe(true);
   });
 
-  it('refuses every user-data key other than the one holding the default panel', () => {
+  it('refuses every user-data key other than core and casaui_shell', () => {
     for (const key of ['theme', 'sidebar', 'language', 'core_extra', '', 'CORE']) {
       expect(validatePanelApiMessage({
         type: 'frontend/set_user_data',

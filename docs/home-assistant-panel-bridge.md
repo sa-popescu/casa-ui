@@ -72,6 +72,8 @@ const DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1";
 const DASHBOARD_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1";
 const APP_CONFIGURATIONS_KEY = "casaui.app-configurations.v1";
 const FRONTEND_CORE_USER_DATA_KEY = "core";
+// Casa UI's own user-data key: the account's sidebar choice, and nothing else.
+const CASA_UI_SHELL_USER_DATA_KEY = "casaui_shell";
 const PANEL_URL_PATH = /^[a-z0-9_-]{1,64}$/i;
 const CORE_FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
 // The only path the dashboard may have signed: the signaling socket of the
@@ -216,6 +218,8 @@ const isValidCoreUserData = (value) => {
     return false;
   }
 };
+const isValidCasaUiShellUserData = (value) =>
+  isRecord(value) && hasOnlyKeys(value, ["hide_sidebar"]) && typeof value.hide_sidebar === "boolean";
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type === "frontend/get_system_data") {
@@ -234,9 +238,15 @@ const isValidWsMessage = (message) => {
     return false;
   }
   if (message.type === "frontend/get_user_data") {
+    // Exactly { type, key } for Casa UI's own key.
+    if (message.key === CASA_UI_SHELL_USER_DATA_KEY) return hasOnlyKeys(message, ["type", "key"]);
     return message.key === FRONTEND_CORE_USER_DATA_KEY;
   }
   if (message.type === "frontend/set_user_data") {
+    // Exactly { type, key, value } with value exactly { hide_sidebar: boolean }.
+    if (message.key === CASA_UI_SHELL_USER_DATA_KEY) {
+      return hasOnlyKeys(message, ["type", "key", "value"]) && isValidCasaUiShellUserData(message.value);
+    }
     return message.key === FRONTEND_CORE_USER_DATA_KEY && isValidCoreUserData(message.value);
   }
   if (message.type === "auth/sign_path") {
@@ -764,6 +774,15 @@ The TV section of the Media page plays the channels of the DigiTV add-on on the 
 - `/api/casaui/tv/<session>/...`, which relays the add-on's own API for that session and nothing else: the channel list, the guide, a channel's stream links, its DASH manifest and segments, and its Widevine licence. Every link in those answers is rewritten to lead back through the same session, so Shaka fetches everything from Home Assistant's own origin and the page's CSP needs no extra origin.
 
 A `<video>` element and Shaka cannot send the Home Assistant token, so the session id in the path is the credential: 256 random bits, bound to the user who asked for it, kept in memory only (a Home Assistant restart forgets it and the page asks again) and refused once that user is deactivated. No path is signed, so `auth/sign_path` is unchanged. An older panel file refuses the command, and the TV page then says it cannot start through Home Assistant.
+
+## Frontend user data
+
+`frontend/get_user_data` and `frontend/set_user_data` reach two keys of the signed-in user's frontend data and nothing else:
+
+- `core`, the object Home Assistant keeps `default_panel` in, for the setting that opens Casa UI when Home Assistant opens. A write must keep `default_panel` to a panel `url_path` (or leave it out), with field names that look like field names, at most 32 of them and 8 KB of JSON. The object's other fields are read first and written back unchanged;
+- `casaui_shell`, Casa UI's own key: the account's choice to hide Home Assistant's sidebar, which every device applies the next time Casa UI opens there (Home Assistant itself keeps the sidebar mode per browser). A read is exactly `{ type, key }`, a write exactly `{ type, key, value }` with `value` exactly `{ hide_sidebar: true }` or `{ hide_sidebar: false }`.
+
+`theme`, `sidebar`, `language` and every other key stay unreachable, and the dashboard refuses the same messages on its side. No capability is advertised: with an older parent the account preference is neither read nor stored, and the switch still changes the sidebar of the device it is used on.
 
 ## Shared documents
 

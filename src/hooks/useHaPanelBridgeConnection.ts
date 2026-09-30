@@ -22,7 +22,9 @@ import {
   parseSharedAppConfigurationsDocument,
 } from '../services/haAppConfigurationsRepository';
 import {
+  CASA_UI_SHELL_USER_DATA_KEY,
   HA_FRONTEND_CORE_USER_DATA_KEY,
+  isCasaUiShellUserData,
   isHaFrontendCoreUserData,
 } from '../services/haShellPreferences';
 import {
@@ -230,8 +232,9 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'config/floor_registry/delete',
   'frontend/get_system_data',
   'frontend/set_system_data',
-  // Per-user frontend preferences. Both are locked to the `core` key below,
-  // which is the object Home Assistant keeps `default_panel` in.
+  // Per-user frontend preferences. Both are locked to two keys below: `core`,
+  // the object Home Assistant keeps `default_panel` in, and Casa UI's own
+  // `casaui_shell`, which holds exactly { hide_sidebar: boolean }.
   'frontend/get_user_data',
   'frontend/set_user_data',
   // The Casa UI integration's radio station list, and a station's favourite
@@ -404,6 +407,8 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     return false;
   }
   if (message.type === 'frontend/get_user_data') {
+    // Exactly { type, key } for Casa UI's own key.
+    if (message.key === CASA_UI_SHELL_USER_DATA_KEY) return hasOnlyKeys(message, ['type', 'key']);
     return message.key === HA_FRONTEND_CORE_USER_DATA_KEY;
   }
   if (message.type === 'auth/sign_path') {
@@ -450,9 +455,14 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     return isValidClientLogListMessage(message);
   }
   if (message.type === 'frontend/set_user_data') {
-    // Only the `core` object, only in a shape that keeps `default_panel` to a
-    // panel url_path. Every other user-data key — `theme`, `sidebar`,
-    // `language` — stays unreachable from this app.
+    // Casa UI's own key: exactly { type, key, value } with value exactly
+    // { hide_sidebar: boolean }, the account's sidebar choice.
+    if (message.key === CASA_UI_SHELL_USER_DATA_KEY) {
+      return hasOnlyKeys(message, ['type', 'key', 'value']) && isCasaUiShellUserData(message.value);
+    }
+    // Otherwise only the `core` object, only in a shape that keeps
+    // `default_panel` to a panel url_path. Every other user-data key —
+    // `theme`, `sidebar`, `language` — stays unreachable from this app.
     return (
       message.key === HA_FRONTEND_CORE_USER_DATA_KEY &&
       isHaFrontendCoreUserData(message.value)

@@ -57,7 +57,9 @@
     'premium-home.shared-house.v1': snapshot['frontend/get_system_data:premium-home.shared-house.v1']?.value ?? null,
     'casaui.app-configurations.v1': snapshot['frontend/get_system_data:casaui.app-configurations.v1']?.value ?? null,
   };
-  let coreUserData = {};
+  // Home Assistant keeps each user-data key apart: core (default_panel) and
+  // casaui_shell (the account's sidebar choice) are the two the bridge passes.
+  const userData = { core: {} };
   // The Casa UI integration's client error reports (custom_components/casaui/
   // client_log.py), kept here so the Casa UI log on Advanced has something to show.
   const clientReports = [];
@@ -155,8 +157,8 @@
       }
       case 'casaui/client_log/list':
         return { reports: clientReports, totals: { accepted: clientReports.length, rejected: 0, throttled: 0 } };
-      case 'frontend/get_user_data': return { value: coreUserData };
-      case 'frontend/set_user_data': coreUserData = message.value; return null;
+      case 'frontend/get_user_data': return { value: userData[message.key] ?? null };
+      case 'frontend/set_user_data': userData[message.key] = message.value; return null;
       case 'history/history_during_period': return {};
       case 'logbook/get_events': return [];
       case 'weather/get_forecasts': return snapshot['weather/get_forecasts:daily']?.response ?? {};
