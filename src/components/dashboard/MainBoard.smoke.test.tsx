@@ -7,6 +7,7 @@ import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { NotificationProvider } from '../../context/NotificationProvider';
 import {
   getRecordedServiceCalls,
+  getStoredSharedHouse,
   resetFakeHomeAssistant,
   setFakeConnectionStatus,
 } from './MainBoard.smoke.fixture';
@@ -79,6 +80,21 @@ describe('MainBoard smoke', () => {
     expect(within(living).getByRole('button', { name: 'Turn off Ceiling lamp' })).toBeTruthy();
     expect(within(await findRoom('Kitchen')).getByRole('button', { name: 'Turn on Kettle' })).toBeTruthy();
     expect(within(await findRoom('Bedroom')).getByRole('button', { name: /^Air conditioner,/ })).toBeTruthy();
+  }, 30_000);
+
+  it('builds Home on a fresh install and publishes it as the first shared layout', async () => {
+    resetFakeHomeAssistant({ sharedHouse: 'none' });
+    renderBoard();
+
+    const living = await findRoom('Living room');
+    expect(within(living).getByRole('button', { name: 'Turn off Ceiling lamp' })).toBeTruthy();
+    await waitFor(() => expect(getStoredSharedHouse()).toMatchObject({ revision: 1, publication: { source: 'edit' } }), {
+      timeout: LOAD_TIMEOUT,
+    });
+    const stored = getStoredSharedHouse() as { dashboard: { sections: { title: string }[] } };
+    expect(stored.dashboard.sections.map((section) => section.title)).toEqual(
+      expect.arrayContaining(['Living room', 'Kitchen', 'Bedroom']),
+    );
   }, 30_000);
 
   it('navigates to Rooms, Media, Security and Settings', async () => {

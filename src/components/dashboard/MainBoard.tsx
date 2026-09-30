@@ -10,6 +10,7 @@ import { useConsumptionConfig } from '../../hooks/useConsumptionConfig';
 import { useConsumptionCardSelection } from '../../hooks/useConsumptionCardSelection';
 import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
 import { useDeviceAuth } from '../../hooks/useDeviceAuth';
+import { canPublishDashboardLayout } from '../../hooks/useHaDashboardLayoutPersistence';
 import { useHaRegistries } from '../../hooks/useHaRegistries';
 import { useAccountSidebarPreference } from '../../hooks/useHaShellPreferences';
 import { useProfileSettings } from '../../hooks/useProfileSettings';
@@ -178,7 +179,7 @@ function MainBoardShell({
     areas: connection.haAreas,
     store,
     layout: layout.authoritativeDashboardLayout,
-    persistenceReady: persistence.persistence.loadStatus === 'ready',
+    persistenceReady: canPublishDashboardLayout(persistence.persistence.loadStatus),
     isEditMode,
     onApply: layout.applyGeneratedDashboardLayout,
     onPublish: persistence.persistence.publishLayout,

@@ -1,5 +1,16 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- A fresh install, where Home Assistant holds no shared layout yet, builds
+  Home from Home Assistant's areas and publishes it as the first shared
+  layout (compare-and-set against "no document", or the old system data key
+  when the integration lacks the store), instead of showing an empty Home
+  until someone enters edit mode. A browser that still holds a layout of its
+  own keeps the explicit transfer, and an existing layout is never replaced.
+
 ## 0.1.0-beta.29 - 2026-09-30
 
 ### Added

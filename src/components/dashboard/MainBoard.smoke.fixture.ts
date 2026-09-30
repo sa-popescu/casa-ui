@@ -139,8 +139,9 @@ type FakeHomeAssistant = {
   store: HaEntityStore;
 };
 
-// What onboarding leaves behind: a shared configuration with an empty Home,
-// which the generator then fills from the registries.
+// A house whose shared layout exists but is still empty, which the generator
+// then fills from the registries. A fresh install has no layout at all
+// (resetFakeHomeAssistant({ sharedHouse: 'none' })).
 function createEmptySharedHouse() {
   return createSharedHouseConfiguration({
     updatedAt: FIXED_TIME,
@@ -167,11 +168,16 @@ function syncStore(home: FakeHomeAssistant) {
   }
 }
 
-function createFakeHomeAssistant(): FakeHomeAssistant {
+export type FakeHomeAssistantOptions = {
+  /** 'empty-layout' (the default): a shared layout without cards. 'none': a fresh install. */
+  sharedHouse?: 'empty-layout' | 'none';
+};
+
+function createFakeHomeAssistant({ sharedHouse = 'empty-layout' }: FakeHomeAssistantOptions = {}): FakeHomeAssistant {
   const home: FakeHomeAssistant = {
     status: 'connected',
     states: createFixtureStates(),
-    systemData: { [HA_SHARED_HOUSE_CONFIGURATION_KEY]: createEmptySharedHouse() },
+    systemData: sharedHouse === 'none' ? {} : { [HA_SHARED_HOUSE_CONFIGURATION_KEY]: createEmptySharedHouse() },
     userData: {},
     serviceCalls: [],
     unansweredMessages: [],
@@ -192,8 +198,8 @@ function emitChange() {
   listeners.forEach((listener) => listener());
 }
 
-export function resetFakeHomeAssistant() {
-  fakeHa = createFakeHomeAssistant();
+export function resetFakeHomeAssistant(options: FakeHomeAssistantOptions = {}) {
+  fakeHa = createFakeHomeAssistant(options);
   registryListeners.clear();
   listeners.forEach((listener) => listener());
 }
@@ -222,6 +228,11 @@ export function setFakeConnectionStatus(status: HaConnectionStatus) {
 
 export function getRecordedServiceCalls(): readonly RecordedServiceCall[] {
   return fakeHa.serviceCalls;
+}
+
+/** The shared house document the fake Home Assistant holds, or undefined. */
+export function getStoredSharedHouse(): unknown {
+  return fakeHa.systemData[HA_SHARED_HOUSE_CONFIGURATION_KEY];
 }
 
 export function getUnansweredMessages(): readonly string[] {

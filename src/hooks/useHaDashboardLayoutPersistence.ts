@@ -4,6 +4,7 @@ import {
   createNextSharedHouseConfiguration,
   type DashboardConfigurationCache,
   type DashboardConfigurationLoadResult,
+  type DashboardConfigurationSaveResult,
   type DashboardLayoutConfiguration,
   type DashboardRevisionSource,
   type RoomsPresentationConfiguration,
@@ -37,16 +38,30 @@ import type {
   DashboardResetProgressReporter,
 } from '../services/dashboardReset';
 import { isAuthoritativeDashboardResetAcknowledged } from '../services/dashboardResetClient';
+import { decideEmptySharedHouseLoad } from '../services/dashboardFirstRun';
 
 export type HaDashboardLayoutLoadStatus =
   | 'idle'
   | 'loading'
   | 'ready'
+  /**
+   * Home Assistant holds no layout and this browser has none worth keeping:
+   * the first publication creates the shared document (see dashboardFirstRun).
+   */
+  | 'first_run'
   | 'migration_required'
   | 'read_only'
   | 'offline'
   | 'unsupported'
   | 'error';
+
+/**
+ * Whether a layout the app composes itself (the Home generator) can be
+ * published now: onto the loaded document, or as the first one.
+ */
+export function canPublishDashboardLayout(loadStatus: HaDashboardLayoutLoadStatus) {
+  return loadStatus === 'ready' || loadStatus === 'first_run';
+}
 
 type UseHaDashboardLayoutPersistenceInput = {
   active: boolean;
@@ -128,6 +143,21 @@ function errorCodeFromLoad(result: DashboardConfigurationLoadResult): DashboardL
   return 'server_unavailable';
 }
 
+function errorCodeFromSave(result: Exclude<DashboardConfigurationSaveResult, { status: 'saved' }>): DashboardLayoutSaveErrorCode {
+  if (result.status === 'conflict') return 'server_conflict';
+  if (result.status === 'unauthorized') return 'server_unauthorized';
+  if (result.status === 'unsupported') return 'server_unsupported';
+  return 'server_unavailable';
+}
+
+/** The security and rooms settings of a house that has never set them. */
+function initialPresentation(): SharedPresentationConfiguration {
+  return {
+    security: { alarmEntityId: null, visibleSensorEntityIds: null, visibleCameraEntityIds: null },
+    rooms: { customRooms: [], hiddenEntitiesByRoom: {} },
+  };
+}
+
 function savedResultFor(document: SharedHouseConfiguration): DashboardLayoutSaveResult {
   return {
     ok: true,
@@ -206,6 +236,9 @@ export function useHaDashboardLayoutPersistence({
   const persistedSignatureRef = useRef('');
   const awaitingHydrationRef = useRef(false);
   const conflictRef = useRef(false);
+  // Home Assistant holds no document and this browser nothing worth keeping,
+  // so the next publication may create the first one (loadStatus first_run).
+  const firstRunRef = useRef(false);
   const saveChainRef = useRef<Promise<DashboardLayoutSaveResult>>(Promise.resolve(errorResult('server_unavailable')));
   const pendingSaveTimeoutRef = useRef<number | null>(null);
   const handledResetIdRef = useRef<string | null>(null);
@@ -237,6 +270,7 @@ export function useHaDashboardLayoutPersistence({
     persistedSignatureRef.current = '';
     awaitingHydrationRef.current = false;
     conflictRef.current = false;
+    firstRunRef.current = false;
     setServerRevision(null);
     setPublishedRevision(null);
     setRevisionHistory([]);
@@ -266,6 +300,7 @@ export function useHaDashboardLayoutPersistence({
       persistedSignatureRef.current = '';
       awaitingHydrationRef.current = false;
       conflictRef.current = false;
+      firstRunRef.current = false;
       handledResetIdRef.current = null;
       return;
     }
@@ -275,6 +310,7 @@ export function useHaDashboardLayoutPersistence({
     }
 
     let cancelled = false;
+    firstRunRef.current = false;
     setLoadStatus('loading');
     setStatus({ phase: 'idle' });
     void Promise.all([
@@ -354,8 +390,13 @@ export function useHaDashboardLayoutPersistence({
           setStatus(statusFromResult(errorResult('server_unavailable')));
           return;
         }
-        setLoadStatus(canManage ? 'migration_required' : 'read_only');
-        if (canManage) setStatus(statusFromResult(errorResult('migration_required')));
+        // The layout on screen is still the one this browser loaded itself:
+        // nothing is generated or hydrated before this point.
+        const decision = decideEmptySharedHouseLoad({ canManage, localDashboard: dashboardRef.current });
+        console.info('[DomusUI:persistence] load:empty', { decision });
+        firstRunRef.current = decision === 'first_run';
+        setLoadStatus(decision);
+        if (decision === 'migration_required') setStatus(statusFromResult(errorResult('migration_required')));
         return;
       }
       if (result.status === 'offline') {
@@ -383,6 +424,7 @@ export function useHaDashboardLayoutPersistence({
     persistedSignatureRef.current = dashboardSignature(document.dashboard);
     awaitingHydrationRef.current = true;
     conflictRef.current = false;
+    firstRunRef.current = false;
     pendingRemoteDocumentRef.current = null;
     setPendingRemoteUpdate(null);
     setLastAppliedRemoteRevision(document.revision);
@@ -417,6 +459,7 @@ export function useHaDashboardLayoutPersistence({
     pendingRemoteDocumentRef.current = null;
     setPendingRemoteUpdate(null);
     conflictRef.current = false;
+    firstRunRef.current = false;
     cache?.saveSharedHouseConfiguration(document);
   }, [cache, exposePresentation]);
 
@@ -558,6 +601,95 @@ export function useHaDashboardLayoutPersistence({
     }
   }, [applyPendingRemoteUpdate, deferRemoteUpdates]);
 
+  /**
+   * Stores `nextDashboard` as the house's first shared document, only while
+   * Home Assistant still holds none: through the integration that is
+   * casaui/config/set with expected_fingerprint null, on the old transport a
+   * preflight read that must find the system data key empty. Either way an
+   * existing document comes back as a conflict and is never replaced.
+   */
+  const storeInitialDocument = useCallback((
+    nextDashboard: DashboardLayoutConfiguration,
+    source: DashboardRevisionSource,
+    updatedByUserId: string,
+  ) => repository.saveSharedHouseConfiguration(
+    createSharedHouseConfiguration({
+      updatedByUserId,
+      publication: { source, originClientId: clientIdRef.current },
+      dashboard: nextDashboard,
+      ...initialPresentation(),
+    }),
+    null,
+  ), [repository]);
+
+  /** A first document Home Assistant confirmed becomes this device's baseline. */
+  const adoptInitialDocument = useCallback((
+    document: SharedHouseConfiguration,
+    localDashboard: DashboardLayoutConfiguration,
+  ) => {
+    documentRef.current = document;
+    exposePresentation(document);
+    setServerRevision(document.revision);
+    setPublishedRevision(createDashboardRevisionRecord(document));
+    persistedSignatureRef.current = dashboardSignature(document.dashboard);
+    awaitingHydrationRef.current = false;
+    conflictRef.current = false;
+    firstRunRef.current = false;
+    cache?.saveSharedHouseConfiguration(document);
+    // The marker is only relevant while the authoritative configuration is
+    // empty. Remove it after a confirmed new setup without making setup depend
+    // on this best-effort cleanup.
+    void repository.clearDashboardResetMarker();
+    saveDashboardLayout(
+      localDashboard.sections,
+      localDashboard.widgets,
+      localDashboard.widgetTypeLayoutOverrides,
+      localDashboard.responsiveLayouts,
+      localDashboard.widgetLayoutOverrides,
+    );
+    setLoadStatus('ready');
+  }, [cache, exposePresentation, repository]);
+
+  /**
+   * The first publication of a house without a document (loadStatus
+   * first_run), run inside the save queue. When another device created the
+   * document in the meantime, nothing on this one was worth keeping, so that
+   * document is taken over instead of being replaced.
+   */
+  const publishFirstDocument = useCallback(async (
+    nextDashboard: DashboardLayoutConfiguration,
+    source: DashboardRevisionSource,
+  ): Promise<DashboardLayoutSaveResult> => {
+    if (!userId) return errorResult('server_unauthorized');
+    setStatus({ phase: 'saving' });
+    const saved = await storeInitialDocument(nextDashboard, source, userId);
+    console.info('[DomusUI:persistence] first-run:repository-result', {
+      status: saved.status,
+      reason: saved.status === 'error' ? saved.reason ?? 'unknown' : undefined,
+      revision: saved.status === 'saved' ? saved.document.revision : undefined,
+    });
+    if (saved.status === 'saved') {
+      adoptInitialDocument(saved.document, nextDashboard);
+      return savedResultFor(saved.document);
+    }
+    if (saved.status !== 'conflict' || !saved.current) return errorResult(errorCodeFromSave(saved));
+    const existing = saved.current;
+    if (existing.dashboard.storageVersion !== DASHBOARD_LAYOUT_STORAGE_VERSION) {
+      firstRunRef.current = false;
+      setLoadStatus('error');
+      return errorResult('server_unsupported');
+    }
+    if (dashboardSignature(existing.dashboard) === dashboardSignature(nextDashboard)) {
+      // Another device published the same Home first (the generator is
+      // deterministic): that is this publication, already done.
+      acknowledgeOwnPublication(existing);
+      setLoadStatus('ready');
+      return savedResultFor(existing);
+    }
+    applyRemoteDocument(existing);
+    return errorResult('server_conflict');
+  }, [acknowledgeOwnPublication, adoptInitialDocument, applyRemoteDocument, storeInitialDocument, userId]);
+
   const persist = useCallback((
     nextDashboard: DashboardLayoutConfiguration,
     publication: { source: DashboardRevisionSource; restoredFromRevision?: number } = { source: 'edit' },
@@ -606,6 +738,7 @@ export function useHaDashboardLayoutPersistence({
         }
       }
       if (!current) {
+        if (firstRunRef.current) return publishFirstDocument(nextDashboard, publication.source);
         console.warn('[DomusUI:persistence] persist:blocked', { reason: 'migration-required' });
         return errorResult('migration_required');
       }
@@ -728,7 +861,7 @@ export function useHaDashboardLayoutPersistence({
       setStatus(statusFromResult(result));
       return result;
     });
-  }, [acknowledgeOwnPublication, active, cache, exposePresentation, registerPendingRemoteDocument, repository, userId]);
+  }, [acknowledgeOwnPublication, active, cache, exposePresentation, publishFirstDocument, registerPendingRemoteDocument, repository, userId]);
 
   const saveNow = useCallback(() => {
     if (pendingSaveTimeoutRef.current !== null) {
@@ -891,70 +1024,24 @@ export function useHaDashboardLayoutPersistence({
     }
 
     setStatus({ phase: 'saving' });
-    const initialDocument = createSharedHouseConfiguration({
-      updatedByUserId: userId,
-      publication: { source: 'migration', originClientId: clientIdRef.current },
-      dashboard,
-      security: {
-        alarmEntityId: null,
-        visibleSensorEntityIds: null,
-        visibleCameraEntityIds: null,
-      },
-      rooms: {
-        customRooms: [],
-        hiddenEntitiesByRoom: {},
-      },
-    });
-    const saved = await repository.saveSharedHouseConfiguration(initialDocument, null);
+    const saved = await storeInitialDocument(dashboard, 'migration', userId);
     console.info('[DomusUI:persistence] initialize:repository-result', {
       status: saved.status,
       reason: saved.status === 'error' ? saved.reason ?? 'unknown' : undefined,
       revision: saved.status === 'saved' ? saved.document.revision : undefined,
     });
     if (saved.status !== 'saved') {
-      const result = errorResult(
-        saved.status === 'conflict'
-          ? 'server_conflict'
-          : saved.status === 'unauthorized'
-            ? 'server_unauthorized'
-            : saved.status === 'unsupported'
-              ? 'server_unsupported'
-              : 'server_unavailable',
-      );
+      const result = errorResult(errorCodeFromSave(saved));
       if (saved.status === 'conflict') conflictRef.current = true;
       setStatus(statusFromResult(result));
       return result;
     }
 
-    documentRef.current = saved.document;
-    exposePresentation(saved.document);
-    setServerRevision(saved.document.revision);
-    setPublishedRevision(createDashboardRevisionRecord(saved.document));
-    persistedSignatureRef.current = dashboardSignature(saved.document.dashboard);
-    awaitingHydrationRef.current = false;
-    conflictRef.current = false;
-    cache?.saveSharedHouseConfiguration(saved.document);
-    // The marker is only relevant while the authoritative configuration is
-    // empty. Remove it after a confirmed new setup without making setup depend
-    // on this best-effort cleanup.
-    void repository.clearDashboardResetMarker();
-    saveDashboardLayout(
-      dashboard.sections,
-      dashboard.widgets,
-      dashboard.widgetTypeLayoutOverrides,
-      dashboard.responsiveLayouts,
-      dashboard.widgetLayoutOverrides,
-    );
-    setLoadStatus('ready');
-    const result: DashboardLayoutSaveResult = {
-      ok: true,
-      savedAt: Date.parse(saved.document.updatedAt) || Date.now(),
-      storageKey: 'home_assistant:premium-home.shared-house.v1',
-      bytes: new Blob([JSON.stringify(saved.document)]).size,
-    };
+    adoptInitialDocument(saved.document, dashboard);
+    const result = savedResultFor(saved.document);
     setStatus(statusFromResult(result));
     return result;
-  }, [active, cache, dashboard, exposePresentation, loadStatus, persist, repository, userId]);
+  }, [active, adoptInitialDocument, dashboard, loadStatus, persist, storeInitialDocument, userId]);
 
   useEffect(() => {
     if (!active || !autoSaveEnabled || !canManage || loadStatus !== 'ready' || conflictRef.current) return;
@@ -1035,6 +1122,7 @@ export function useHaDashboardLayoutPersistence({
       persistedSignatureRef.current = '';
       awaitingHydrationRef.current = false;
       conflictRef.current = false;
+      firstRunRef.current = false;
       setServerRevision(null);
       setPublishedRevision(null);
       setRevisionHistory([]);

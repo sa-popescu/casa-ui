@@ -1033,3 +1033,205 @@ describe('useHaDashboardLayoutPersistence and publications that raced', () => {
     });
   });
 });
+
+describe('useHaDashboardLayoutPersistence on a house without a layout', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  function emptyDashboard(): DashboardLayoutConfiguration {
+    return { ...buildDashboard(), sections: [] };
+  }
+
+  // Answers the integration's shared documents with `server`, the reset
+  // marker with `resetMarker`; nothing else is allowed on this path.
+  function mountOnIntegration(
+    server: FakeSharedDocumentServer,
+    options: { dashboard?: DashboardLayoutConfiguration; canManage?: boolean; resetMarker?: unknown } = {},
+  ) {
+    const writes: Record<string, unknown>[] = [];
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === 'casaui/config/set') writes.push(message);
+      const answer = server.handle(message);
+      if (answer !== null) return answer;
+      if (message.key === HA_DASHBOARD_RESET_MARKER_KEY) {
+        if (message.type === 'frontend/get_system_data') return { value: options.resetMarker ?? null };
+        if (message.type === 'frontend/set_system_data') return undefined;
+      }
+      throw new Error(`the integration path must not use ${String(message.type)}`);
+    });
+    const onHydrate = vi.fn();
+    const hook = renderHook(
+      ({ dashboard }) => useHaDashboardLayoutPersistence({
+        active: true,
+        autoSaveEnabled: false,
+        isConnected: true,
+        canManage: options.canManage ?? true,
+        userId: 'owner',
+        callApi,
+        dashboard,
+        onHydrate,
+        remoteCheckIntervalMs: 60_000,
+      }),
+      { initialProps: { dashboard: options.dashboard ?? emptyDashboard() } },
+    );
+    return { ...hook, callApi, onHydrate, writes };
+  }
+
+  it('publishes the generated Home as the first document through compare-and-set', async () => {
+    const server = createFakeSharedDocumentServer();
+    const { result, rerender, writes } = mountOnIntegration(server);
+
+    await waitFor(() => expect(result.current.loadStatus).toBe('first_run'));
+    // Nothing to migrate, so nothing is reported as failed.
+    expect(result.current.status.phase).toBe('idle');
+
+    const generated = buildDashboard('Generated');
+    rerender({ dashboard: generated });
+    await act(async () => {
+      await expect(result.current.publishLayout(generated)).resolves.toMatchObject({ ok: true });
+    });
+
+    expect(writes).toHaveLength(1);
+    expect(writes[0]).toMatchObject({ type: 'casaui/config/set', document: 'shared_house', expected_fingerprint: null });
+    const stored = server.value('shared_house') as SharedHouseConfiguration;
+    expect(stored).toMatchObject({ revision: 1, updatedByUserId: 'owner', publication: { source: 'edit' } });
+    expect(stored.dashboard.sections[0]?.title).toBe('Generated');
+    expect(result.current.loadStatus).toBe('ready');
+    expect(result.current.serverRevision).toBe(1);
+
+    // The next edit continues that document instead of creating another one.
+    const edited = buildDashboard('Edited');
+    rerender({ dashboard: edited });
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
+    });
+    expect(server.value('shared_house')).toMatchObject({ revision: 2 });
+  });
+
+  it('publishes the first document through the frontend system data without the integration', async () => {
+    let stored: SharedHouseConfiguration | null = null;
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === 'frontend/get_system_data') {
+        return { value: message.key === HA_DASHBOARD_RESET_MARKER_KEY ? null : stored };
+      }
+      if (message.type === 'frontend/set_system_data') {
+        if (message.key !== HA_DASHBOARD_RESET_MARKER_KEY) stored = message.value as SharedHouseConfiguration;
+        return undefined;
+      }
+      // An integration without the shared documents: not its answer shape.
+      return null;
+    });
+    const { result } = renderHook(() => useHaDashboardLayoutPersistence({
+      active: true,
+      autoSaveEnabled: false,
+      isConnected: true,
+      canManage: true,
+      userId: 'owner',
+      callApi,
+      dashboard: emptyDashboard(),
+      onHydrate: vi.fn(),
+    }));
+
+    await waitFor(() => expect(result.current.loadStatus).toBe('first_run'));
+    const generated = buildDashboard('Generated');
+    await act(async () => {
+      await expect(result.current.publishLayout(generated)).resolves.toMatchObject({ ok: true });
+    });
+
+    expect(stored).toMatchObject({ revision: 1, publication: { source: 'edit' } });
+    expect(stored?.dashboard.sections[0]?.title).toBe('Generated');
+    expect(result.current.loadStatus).toBe('ready');
+    expect(callApi.mock.calls.some(([message]) => message.type === 'casaui/config/set')).toBe(false);
+  });
+
+  it('creates the first document when edit mode is entered before Home was generated', async () => {
+    const server = createFakeSharedDocumentServer();
+    const { result } = mountOnIntegration(server);
+    await waitFor(() => expect(result.current.loadStatus).toBe('first_run'));
+
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
+    });
+    expect(server.value('shared_house')).toMatchObject({ revision: 1, dashboard: { sections: [] } });
+    expect(result.current.loadStatus).toBe('ready');
+  });
+
+  it('takes over a first document another device published meanwhile, without replacing it', async () => {
+    const server = createFakeSharedDocumentServer();
+    const { result, onHydrate } = mountOnIntegration(server);
+    await waitFor(() => expect(result.current.loadStatus).toBe('first_run'));
+
+    const theirs = { ...buildDocument(buildDashboard('Tablet')), updatedByUserId: 'tablet' };
+    server.beforeNextWrite(() => server.put('shared_house', theirs), 'shared_house');
+    await act(async () => {
+      await expect(result.current.publishLayout(buildDashboard('Phone'))).resolves.toMatchObject({
+        ok: false,
+        code: 'server_conflict',
+      });
+    });
+
+    expect(server.value('shared_house')).toMatchObject({ revision: 1, updatedByUserId: 'tablet' });
+    expect(onHydrate).toHaveBeenCalledWith(theirs.dashboard);
+    expect(result.current.loadStatus).toBe('ready');
+    expect(result.current.serverRevision).toBe(1);
+  });
+
+  it('counts the same Home published first by another device as published', async () => {
+    const server = createFakeSharedDocumentServer();
+    const { result, onHydrate } = mountOnIntegration(server);
+    await waitFor(() => expect(result.current.loadStatus).toBe('first_run'));
+
+    const generated = buildDashboard('Generated');
+    server.beforeNextWrite(
+      () => server.put('shared_house', { ...buildDocument(generated), updatedByUserId: 'tablet' }),
+      'shared_house',
+    );
+    await act(async () => {
+      await expect(result.current.publishLayout(generated)).resolves.toMatchObject({ ok: true });
+    });
+    expect(server.value('shared_house')).toMatchObject({ revision: 1, updatedByUserId: 'tablet' });
+    expect(onHydrate).not.toHaveBeenCalled();
+    expect(result.current.loadStatus).toBe('ready');
+  });
+
+  it('keeps the explicit migration when this browser holds a layout of its own', async () => {
+    const server = createFakeSharedDocumentServer();
+    const { result, writes } = mountOnIntegration(server, { dashboard: buildDashboard('Local layout') });
+
+    await waitFor(() => expect(result.current.loadStatus).toBe('migration_required'));
+    await act(async () => {
+      await expect(result.current.publishLayout(buildDashboard('Generated'))).resolves.toMatchObject({
+        ok: false,
+        code: 'migration_required',
+      });
+    });
+    expect(writes).toHaveLength(0);
+    expect(server.value('shared_house')).toBeNull();
+  });
+
+  it('never creates the document for a user who cannot edit the layout', async () => {
+    const server = createFakeSharedDocumentServer();
+    const { result, writes } = mountOnIntegration(server, { canManage: false });
+
+    await waitFor(() => expect(result.current.loadStatus).toBe('read_only'));
+    await act(async () => {
+      await expect(result.current.publishLayout(buildDashboard('Generated'))).resolves.toMatchObject({ ok: false });
+    });
+    expect(writes).toHaveLength(0);
+  });
+
+  it('builds a fresh Home after a reset this device already acknowledged', async () => {
+    const marker = completeDashboardResetMarker(createDashboardResetMarker('owner', 'reset-first-run'));
+    acknowledgeAuthoritativeDashboardReset(window.localStorage, marker);
+    const server = createFakeSharedDocumentServer();
+    const { result } = mountOnIntegration(server, { resetMarker: marker });
+
+    await waitFor(() => expect(result.current.loadStatus).toBe('first_run'));
+    await act(async () => {
+      await expect(result.current.publishLayout(buildDashboard('Generated'))).resolves.toMatchObject({ ok: true });
+    });
+    expect(server.value('shared_house')).toMatchObject({ revision: 1 });
+  });
+});
