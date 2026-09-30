@@ -10,7 +10,7 @@ function setup(states: MockEntityStateMap) {
     sent.push(command);
     return true;
   });
-  return { commands: createDeviceCommands({ states, run, t }), sent };
+  return { commands: createDeviceCommands({ getStates: () => states, run, t }), sent };
 }
 
 describe('createDeviceCommands', () => {
@@ -103,7 +103,7 @@ describe('createDeviceCommands', () => {
       sent.push(command);
       return false;
     });
-    const commands = createDeviceCommands({ states: {}, run, t });
+    const commands = createDeviceCommands({ getStates: () => ({}), run, t });
     await expect(
       commands.groupMedia({ kind: 'move', source: 'media_player.living', target: 'media_player.kitchen' }),
     ).resolves.toBe(false);

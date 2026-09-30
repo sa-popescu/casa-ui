@@ -195,7 +195,7 @@ export function CameraViewer({
     onPtzMove?.(activeCamera.entityId, direction);
   };
 
-  const controlClass = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/14 bg-black/30 text-white/82 shadow-[0_10px_28px_rgba(0,0,0,0.28)] backdrop-blur-2xl transition hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-35';
+  const controlClass = 'inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full border border-white/14 bg-black/55 text-white/90 transition hover:bg-black/70 disabled:cursor-not-allowed disabled:opacity-35';
 
   return (
     <GlassModal
@@ -256,7 +256,7 @@ export function CameraViewer({
           </div>
         ) : null}
 
-        <div className="absolute bottom-[max(0.75rem,var(--app-safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-white/12 bg-black/28 p-1.5 shadow-[0_14px_38px_rgba(0,0,0,0.34)] backdrop-blur-2xl">
+        <div className="absolute bottom-[max(0.75rem,var(--app-safe-bottom))] left-1/2 z-30 flex max-w-[calc(100%-1.5rem)] -translate-x-1/2 items-center gap-1.5 overflow-x-auto rounded-full border border-white/12 bg-black/55 p-1.5">
           {canUseAudio ? (
           <button type="button" className={controlClass} onClick={() => setIsMuted((value) => !value)} aria-label={isMuted ? t('camera.preview.audioOn') : t('camera.preview.audioOff')}>{isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}</button>
           ) : null}
@@ -267,7 +267,7 @@ export function CameraViewer({
           <button type="button" className={controlClass} onClick={() => void toggleNativeFullscreen()} aria-label={t('camera.viewer.nativeFullscreen')}><Expand size={16} /></button>
         </div>
 
-        {feedback ? <div role="status" className="absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-full border border-white/12 bg-black/42 px-4 py-2 text-xs font-semibold text-white/80 shadow-[0_10px_28px_rgba(0,0,0,0.28)] backdrop-blur-2xl">{feedback}</div> : null}
+        {feedback ? <div role="status" className="absolute left-1/2 top-4 z-30 -translate-x-1/2 rounded-full border border-white/12 bg-black/65 px-4 py-2 text-xs font-semibold text-white/90">{feedback}</div> : null}
       </div>
     </GlassModal>
   );

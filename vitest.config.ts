@@ -10,5 +10,7 @@ export default defineConfig({
     globals: false,
     include: ['src/**/*.test.{ts,tsx,js,jsx}'],
     exclude: ['node_modules', 'dist', 'tests/**'],
+    // The app downloads one language at a time; tests get all four up front.
+    setupFiles: ['src/test/setupCatalogs.ts'],
   },
 });

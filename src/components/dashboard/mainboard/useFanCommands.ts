@@ -1,5 +1,6 @@
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
@@ -41,14 +42,15 @@ export function useFanCommands({
   isHaConnected,
   commandCoordinator,
   callHaService,
-  haStatesForUi,
+  store,
   activeWidget,
   addNotification,
 }: {
   isHaConnected: boolean;
   commandCoordinator: CommandCoordinator;
   callHaService: CallHaService;
-  haStatesForUi: MockEntityStateMap;
+  // Read when a command runs: the states as the interface shows them.
+  store: Pick<HaEntityStore, 'getEntity'>;
   activeWidget?: Widget;
   addNotification: (type: 'alert', message: string) => unknown;
 }) {
@@ -58,12 +60,12 @@ export function useFanCommands({
     const targetWidget =
       widget?.kind === 'fan' ? widget : activeWidget?.kind === 'fan' ? activeWidget : undefined;
     const entityId = targetWidget?.entityId;
-    const liveEntity = entityId ? haStatesForUi[entityId] : undefined;
+    const liveEntity = entityId ? store.getEntity(entityId) : undefined;
     return { targetWidget, entityId, liveEntity };
   };
 
   const canCall = (entityId: string | undefined): entityId is string =>
-    Boolean(isHaConnected && entityId && haStatesForUi[entityId]);
+    Boolean(isHaConnected && entityId && store.getEntity(entityId));
 
   const reportFailure = (reason: DeviceCommandRollbackReason) => {
     // A superseded or cancelled command is the user's own doing and a lost

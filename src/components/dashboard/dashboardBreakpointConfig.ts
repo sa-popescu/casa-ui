@@ -42,8 +42,6 @@ const WIDGET_KIND_ORDER: WidgetKind[] = [
 ];
 const GRID_BREAKPOINTS: readonly GridEngineBreakpoint[] = DASHBOARD_GRID_BREAKPOINT_ORDER;
 
-let activeWidgetTypeLayoutOverrides: WidgetTypeLayoutOverrides = {};
-
 function toPositiveInt(value: unknown) {
   if (typeof value !== 'number' || !Number.isFinite(value)) {
     return undefined;
@@ -128,14 +126,6 @@ export function normalizeWidgetTypeLayoutOverrides(overrides: WidgetTypeLayoutOv
     }
   });
   return normalized;
-}
-
-export function setActiveWidgetTypeLayoutOverrides(overrides: WidgetTypeLayoutOverrides | undefined) {
-  activeWidgetTypeLayoutOverrides = normalizeWidgetTypeLayoutOverrides(overrides);
-}
-
-export function getActiveWidgetTypeLayoutOverrides() {
-  return activeWidgetTypeLayoutOverrides;
 }
 
 export const CARD_DENSITY_BY_BREAKPOINT: Record<GridEngineBreakpoint, BreakpointCardDensity> = {
@@ -237,71 +227,10 @@ const DEFAULT_WIDGET_SPANS_BY_KIND: Record<Exclude<WidgetKind, 'light'>, Record<
   siren: DEFAULT_SWITCH_WIDGET_SPAN_BY_BREAKPOINT,
 };
 
-function resolveSimpleWidgetSpanWithOverrides(
-  kind: Exclude<WidgetKind, 'light'>,
-  breakpoint: GridEngineBreakpoint,
-) {
-  const base = DEFAULT_WIDGET_SPANS_BY_KIND[kind][breakpoint];
-  const override = activeWidgetTypeLayoutOverrides[kind]?.[breakpoint];
-  const minimumWidth = resolveMinimumWidth(kind, breakpoint);
-  const minimumHeight = kind === 'lock' ? resolveLockMinimumHeight(breakpoint) : 1;
-  if (!override) {
-    return {
-      ...base,
-      w: Math.max(minimumWidth, base.w),
-      h: Math.max(minimumHeight, base.h),
-    };
-  }
-  return {
-    w: Math.max(minimumWidth, toPositiveInt(override.w) ?? base.w),
-    h: Math.max(minimumHeight, toPositiveInt(override.h ?? override.hOn ?? override.hOff) ?? base.h),
-  };
-}
-
-function resolveLightWidgetSpanWithOverrides(breakpoint: GridEngineBreakpoint) {
-  const base = DEFAULT_LIGHT_WIDGET_SPAN_BY_BREAKPOINT[breakpoint];
-  const override = activeWidgetTypeLayoutOverrides.light?.[breakpoint];
-  if (!override) {
-    return base;
-  }
-  const fallbackHeight = toPositiveInt(override.h);
-  const autoExpand = override.autoExpand ?? true;
-  const fixedHeight = fallbackHeight ?? toPositiveInt(override.hOff) ?? toPositiveInt(override.hOn) ?? base.hOff;
-  return {
-    w: toPositiveInt(override.w) ?? base.w,
-    hOn: autoExpand ? toPositiveInt(override.hOn) ?? fallbackHeight ?? base.hOn : fixedHeight,
-    hOff: autoExpand ? toPositiveInt(override.hOff) ?? fallbackHeight ?? base.hOff : fixedHeight,
-    autoExpand,
-  };
-}
-
-function createSimpleWidgetSpanProxy(kind: Exclude<WidgetKind, 'light'>) {
-  const base = DEFAULT_WIDGET_SPANS_BY_KIND[kind];
-  return new Proxy(base, {
-    get(target, property, receiver) {
-      if (typeof property === 'string' && GRID_BREAKPOINTS.includes(property as GridEngineBreakpoint)) {
-        return resolveSimpleWidgetSpanWithOverrides(kind, property as GridEngineBreakpoint);
-      }
-      return Reflect.get(target, property, receiver);
-    },
-  }) as Record<GridEngineBreakpoint, WidgetSpan>;
-}
-
-function createLightWidgetSpanProxy() {
-  return new Proxy(DEFAULT_LIGHT_WIDGET_SPAN_BY_BREAKPOINT, {
-    get(target, property, receiver) {
-      if (typeof property === 'string' && GRID_BREAKPOINTS.includes(property as GridEngineBreakpoint)) {
-        return resolveLightWidgetSpanWithOverrides(property as GridEngineBreakpoint);
-      }
-      return Reflect.get(target, property, receiver);
-    },
-  }) as Record<GridEngineBreakpoint, LightWidgetSpan>;
-}
-
 export function resolveWidgetTypeLayoutSpan(
   kind: WidgetKind,
   breakpoint: GridEngineBreakpoint,
-  overrides: WidgetTypeLayoutOverrides | undefined = activeWidgetTypeLayoutOverrides,
+  overrides: WidgetTypeLayoutOverrides | undefined,
 ): { w: number; h: number; hOn?: number; hOff?: number; autoExpand?: boolean } {
   if (kind === 'light') {
     const base = DEFAULT_LIGHT_WIDGET_SPAN_BY_BREAKPOINT[breakpoint];
@@ -328,15 +257,3 @@ export function resolveWidgetTypeLayoutSpan(
     h: Math.max(minimumHeight, toPositiveInt(override?.h ?? override?.hOn ?? override?.hOff) ?? base.h),
   };
 }
-
-export const LIGHT_WIDGET_SPAN_BY_BREAKPOINT = createLightWidgetSpanProxy();
-export const SWITCH_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('switch');
-export const CLIMATE_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('climate');
-export const MEDIA_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('media');
-export const VACUUM_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('vacuum');
-export const COVER_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('cover');
-export const CAMERA_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('camera');
-export const SENSOR_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('sensor');
-export const MEMBERS_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('members');
-export const LOCK_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('lock');
-export const ALARM_WIDGET_SPAN_BY_BREAKPOINT = createSimpleWidgetSpanProxy('alarm');

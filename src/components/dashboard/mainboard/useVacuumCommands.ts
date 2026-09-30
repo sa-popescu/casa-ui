@@ -1,6 +1,6 @@
-import type React from 'react';
 import type { Widget } from '../../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityStore } from '../../../services/haEntityStore';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
@@ -56,34 +56,28 @@ function almostEqual(value: number | undefined, expected: number | undefined, to
 export function useVacuumCommands({
   activeWidget,
   isHaConnected,
-  haStates,
-  haStatesForUi,
-  setWidgets,
-  updateWidget,
+  store,
   commandCoordinator,
   callHaService,
   runHaCoordinatedCommand,
   reportUnconfirmedCommand,
-  vacuumReturnToBaseTimeoutRef,
 }: {
   activeWidget: Widget | undefined;
   isHaConnected: boolean;
-  haStates: MockEntityStateMap;
-  haStatesForUi: MockEntityStateMap;
-  setWidgets: React.Dispatch<React.SetStateAction<Widget[]>>;
-  updateWidget: (id: string, updater: (widget: Widget) => Widget) => void;
+  // Read when a command runs: what Home Assistant reported (raw) and what the
+  // interface shows.
+  store: Pick<HaEntityStore, 'getEntity' | 'getRawEntity'>;
   commandCoordinator: CommandCoordinator;
   callHaService: CallHaService;
   runHaCoordinatedCommand: RunHaCoordinatedCommand;
   reportUnconfirmedCommand: ReportUnconfirmedCommand;
-  vacuumReturnToBaseTimeoutRef: React.MutableRefObject<Record<string, number>>;
 }) {
   const { t } = useI18n();
 
   const resolveVacuumTargetContext = (widget?: Widget) => {
     const targetWidget = widget?.kind === 'vacuum' ? widget : activeWidget?.kind === 'vacuum' ? activeWidget : undefined;
     const entityId = targetWidget?.entityId;
-    const liveEntity = entityId && isHaConnected ? haStatesForUi[entityId] : undefined;
+    const liveEntity = entityId && isHaConnected ? store.getEntity(entityId) : undefined;
     const stateValue = normalizeVacuumState(
       toTrimmedString(liveEntity?.stateLabel) ??
         toTrimmedString(liveEntity?.state) ??
@@ -99,7 +93,7 @@ export function useVacuumCommands({
 
   const callVacuumService = (service: VacuumServiceName, widget?: Widget) => {
     const { entityId } = resolveVacuumTargetContext(widget);
-    if (isHaConnected && entityId && haStates[entityId]) {
+    if (isHaConnected && entityId && store.getRawEntity(entityId)) {
       if (service === 'locate') {
         runHaCoordinatedCommand({
           key: 'vacuum-locate',
@@ -175,7 +169,7 @@ export function useVacuumCommands({
     }
 
     const { entityId } = resolveVacuumTargetContext(widget);
-    if (isHaConnected && entityId && haStates[entityId]) {
+    if (isHaConnected && entityId && store.getRawEntity(entityId)) {
       runHaCoordinatedCommand({
         key: 'vacuum-state',
         entityId,
@@ -197,7 +191,7 @@ export function useVacuumCommands({
       return;
     }
     const { entityId } = resolveVacuumTargetContext(widget);
-    if (!isHaConnected || !entityId || !haStates[entityId]) {
+    if (!isHaConnected || !entityId || !store.getRawEntity(entityId)) {
       return;
     }
     runHaCoordinatedCommand({
@@ -218,7 +212,7 @@ export function useVacuumCommands({
       return;
     }
     const { entityId } = resolveVacuumTargetContext(widget);
-    if (isHaConnected && entityId && haStates[entityId]) {
+    if (isHaConnected && entityId && store.getRawEntity(entityId)) {
       const payload: Record<string, unknown> = {
         entity_id: entityId,
         command: trimmedCommand,
@@ -256,7 +250,7 @@ export function useVacuumCommands({
 
     if (!isHaConnected) return false;
     if (request.action === 'toggle') {
-      const liveEntity = haStatesForUi[entityId] ?? haStatesForUi[entityId.toLowerCase()];
+      const liveEntity = store.getEntity(entityId) ?? store.getEntity(entityId.toLowerCase());
       const isOn = liveEntity?.toggleOn ?? normalizeLower(liveEntity?.state) === 'on';
       const service = isOn ? 'turn_off' : 'turn_on';
       return commandCoordinator.run({

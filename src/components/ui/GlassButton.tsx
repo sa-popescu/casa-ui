@@ -10,14 +10,14 @@ export type GlassButtonProps = React.ButtonHTMLAttributes<HTMLButtonElement> & {
 };
 
 const variantClass: Record<GlassButtonVariant, string> = {
-  default: 'glass-button',
-  primary: 'glass-button glass-button-primary',
-  danger: 'glass-button glass-button-danger',
-  ghost: 'glass-button glass-button-ghost',
+  default: 'ui-button',
+  primary: 'ui-button ui-button-primary',
+  danger: 'ui-button ui-button-danger',
+  ghost: 'ui-button ui-button-ghost',
 };
 
 const sizeClass: Record<GlassButtonSize, string> = {
-  sm: 'min-h-10 rounded-xl px-3 py-2 text-xs',
+  sm: 'min-h-10 px-3 py-2 text-xs',
   md: 'min-h-11',
   icon: 'h-11 w-11 rounded-full p-0',
 };

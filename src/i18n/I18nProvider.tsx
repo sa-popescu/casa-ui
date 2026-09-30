@@ -5,9 +5,19 @@ import {
   useEffect,
   useMemo,
   useState,
+  useSyncExternalStore,
   type ReactNode,
 } from 'react';
-import { TRANSLATIONS, type TranslationKey } from './translations';
+import {
+  findMessage,
+  getActiveCatalogLocale,
+  getCatalogRevision,
+  hasCatalog,
+  loadCatalog,
+  setActiveCatalogLocale,
+  subscribeToCatalogs,
+} from './catalogStore';
+import type { TranslationKey } from './translations';
 
 export const SUPPORTED_LOCALES = ['it', 'en', 'fr', 'ro'] as const;
 export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
@@ -23,10 +33,19 @@ export const DEFAULT_LOCALE: AppLocale = 'en';
  * Order in which catalogs are consulted when a key is missing from the active
  * locale. English comes first because it is the reference catalog; Italian is
  * kept as a last resort so historical keys never render as a raw identifier.
+ * Only catalogs this page has loaded take part (see catalogStore.ts).
  */
 const FALLBACK_LOCALES: readonly AppLocale[] = ['en', 'it'];
 
 export const LANGUAGE_STORAGE_KEY = 'domusui.language.v1';
+
+/**
+ * The language Home Assistant asked for last time. It is only a download hint:
+ * the app starts in the device choice or the browser language as before, and
+ * this lets main.tsx fetch Home Assistant's language alongside, so the switch
+ * is immediate when the panel reports it. Device-local, never backed up.
+ */
+const HOME_ASSISTANT_LANGUAGE_HINT_KEY = 'domusui.language.homeAssistantHint.v1';
 
 export type TranslationParameters = Record<string, string | number>;
 
@@ -78,13 +97,35 @@ export function readDocumentLocale(): AppLocale {
  * dashboard runs inside a restricted iframe or with site data blocked, so a
  * failure degrades to "no explicit preference" instead of breaking the app.
  */
-function readStoredLocale(): AppLocale | null {
+function readStoredLocale(key = LANGUAGE_STORAGE_KEY): AppLocale | null {
   if (typeof window === 'undefined') return null;
   try {
-    return normalizeAppLocale(window.localStorage.getItem(LANGUAGE_STORAGE_KEY));
+    return normalizeAppLocale(window.localStorage.getItem(key));
   } catch {
     return null;
   }
+}
+
+function rememberHomeAssistantLocale(locale: AppLocale) {
+  try {
+    if (window.localStorage.getItem(HOME_ASSISTANT_LANGUAGE_HINT_KEY) !== locale) {
+      window.localStorage.setItem(HOME_ASSISTANT_LANGUAGE_HINT_KEY, locale);
+    }
+  } catch {
+    // Only a download hint; losing it costs a later language switch a moment.
+  }
+}
+
+/**
+ * The languages to fetch before the first render: `initial` is exactly the one
+ * I18nProvider will start in, `likelyNext` the one Home Assistant chose last
+ * time when the device has no explicit choice and it differs.
+ */
+export function readStartupLocales(): { initial: AppLocale; likelyNext: AppLocale | null } {
+  const explicit = readStoredLocale();
+  const initial = explicit ?? detectBrowserLocale();
+  const hinted = explicit ? null : readStoredLocale(HOME_ASSISTANT_LANGUAGE_HINT_KEY);
+  return { initial, likelyNext: hinted && hinted !== initial ? hinted : null };
 }
 
 /**
@@ -201,15 +242,14 @@ export function formatMessage(locale: AppLocale, message: string, parameters?: T
 }
 
 function resolveMessage(locale: AppLocale, key: TranslationKey): string {
-  const message = TRANSLATIONS[locale]?.[key];
-  if (typeof message === 'string') return message;
-  for (const fallback of FALLBACK_LOCALES) {
-    const candidate = TRANSLATIONS[fallback]?.[key];
-    if (typeof candidate === 'string') return candidate;
-  }
-  return key;
+  return findMessage(key, [locale, getActiveCatalogLocale(), ...FALLBACK_LOCALES]) ?? key;
 }
 
+/**
+ * Synchronous, and safe outside React: it reads the catalogs already loaded. A
+ * locale this page has not loaded (a DEFAULT_LOCALE default parameter while the
+ * user reads Romanian, say) resolves in the language on screen instead.
+ */
 export function translateForLocale(
   locale: AppLocale,
   key: TranslationKey,
@@ -248,10 +288,29 @@ export function formatDateForLocale(locale: string, value: Date | number, option
 }
 
 export function I18nProvider({ children }: { children: ReactNode }) {
-  const [explicitLocale, setExplicitLocale] = useState<AppLocale | null>(readStoredLocale);
+  const [explicitLocale, setExplicitLocale] = useState<AppLocale | null>(() => readStoredLocale());
   const [homeAssistantLocale, setHomeAssistantLocaleState] = useState<AppLocale | null>(null);
   const [browserLocale] = useState(detectBrowserLocale);
-  const locale = explicitLocale ?? homeAssistantLocale ?? browserLocale;
+  const requestedLocale = explicitLocale ?? homeAssistantLocale ?? browserLocale;
+
+  // A language is shown only once its catalog is here: until then the previous
+  // one stays on screen, so a switch never flashes raw keys.
+  useSyncExternalStore(subscribeToCatalogs, getCatalogRevision, getCatalogRevision);
+  const [shownLocale, setShownLocale] = useState(requestedLocale);
+  const locale = hasCatalog(requestedLocale) || !hasCatalog(shownLocale) ? requestedLocale : shownLocale;
+  if (locale !== shownLocale) setShownLocale(locale);
+
+  useEffect(() => {
+    if (hasCatalog(requestedLocale)) return;
+    loadCatalog(requestedLocale).catch((error: unknown) => {
+      // The current language stays; asking again retries the download.
+      console.error(`Casa UI could not load the "${requestedLocale}" language.`, error);
+    });
+  }, [requestedLocale]);
+
+  useEffect(() => {
+    if (homeAssistantLocale) rememberHomeAssistantLocale(homeAssistantLocale);
+  }, [homeAssistantLocale]);
 
   const setLocale = useCallback((nextLocale: AppLocale) => {
     if (!SUPPORTED_LOCALES.includes(nextLocale)) return;
@@ -269,6 +328,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, []);
 
   useEffect(() => {
+    setActiveCatalogLocale(locale);
     if (typeof document === 'undefined') return;
     document.documentElement.lang = locale;
     document.documentElement.dataset.domusLocale = locale;

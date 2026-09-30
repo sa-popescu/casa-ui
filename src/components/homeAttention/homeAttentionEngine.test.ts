@@ -6,6 +6,7 @@ const NOW = Date.parse('2026-07-30T10:00:00Z');
 describe('homeAttentionEngine', () => {
   it('detects and prioritizes safety, security, openings and low batteries', () => {
     const items = buildHomeAttentionItems({
+      locale: 'it',
       connected: true,
       now: NOW,
       states: {
@@ -49,6 +50,7 @@ describe('homeAttentionEngine', () => {
 
   it('reports unavailable or missing entities only when they are configured on the dashboard', () => {
     const items = buildHomeAttentionItems({
+      locale: 'it',
       connected: true,
       states: {
         'light.kitchen': {
@@ -88,6 +90,7 @@ describe('homeAttentionEngine', () => {
 
   it('ignores hidden registry entities', () => {
     const items = buildHomeAttentionItems({
+      locale: 'it',
       connected: true,
       states: {
         'binary_sensor.hidden_smoke': {
@@ -109,6 +112,7 @@ describe('homeAttentionEngine', () => {
 
   it('reuses device health for diagnostic entities and primary battery attributes', () => {
     const items = buildHomeAttentionItems({
+      locale: 'it',
       connected: true,
       states: {
         'lock.garage': {
@@ -155,6 +159,7 @@ describe('homeAttentionEngine', () => {
 
   it('stays silent while the Home Assistant connection is unavailable', () => {
     expect(buildHomeAttentionItems({
+      locale: 'it',
       connected: false,
       states: {
         'binary_sensor.smoke': {

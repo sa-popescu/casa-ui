@@ -15,10 +15,9 @@ export type GlassToggleProps = {
 };
 
 const ACTIVE_TONE_CLASS: Record<GlassToggleTone, string> = {
-  green: 'ios-glass-switch-on',
-  blue: 'ios-glass-switch-blue-on',
-  accent:
-    'border-[color:rgb(var(--ui-accent-rgb)/0.72)] bg-[color:var(--ui-accent)] shadow-[0_0_22px_rgb(var(--ui-accent-rgb)/0.34),inset_0_1px_0_rgba(255,255,255,0.32)] focus-visible:ring-[rgb(var(--ui-accent-rgb)/0.42)]',
+  green: 'ui-switch-on',
+  blue: 'ui-switch-accent-on',
+  accent: 'ui-switch-accent-on',
 };
 
 export function GlassToggle({
@@ -43,7 +42,7 @@ export function GlassToggle({
       disabled={disabled || busy}
       onClick={() => onChange(!checked)}
       className={clsx(
-        'ios-glass-switch',
+        'ui-switch',
         compact && 'h-7 w-12',
         checked && ACTIVE_TONE_CLASS[tone],
         busy && 'cursor-wait opacity-75',
@@ -53,7 +52,7 @@ export function GlassToggle({
       <span
         aria-hidden="true"
         className={clsx(
-          'ios-glass-switch-thumb flex items-center justify-center',
+          'ui-switch-thumb flex items-center justify-center',
           compact && 'left-[3px] h-[1.375rem] w-[1.375rem]',
           checked ? 'translate-x-5' : 'translate-x-0',
         )}

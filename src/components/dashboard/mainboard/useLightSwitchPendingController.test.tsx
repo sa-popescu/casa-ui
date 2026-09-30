@@ -4,7 +4,7 @@ import {
   LIGHT_BRIGHTNESS_PENDING_TTL_MS,
   useLightSwitchPendingController,
 } from './useLightSwitchPendingController';
-import type { MockEntityStateMap } from '../../../types/ha';
+import { createHaEntityStore } from '../../../services/haEntityStore';
 
 describe('useLightSwitchPendingController', () => {
   beforeEach(() => {
@@ -16,9 +16,10 @@ describe('useLightSwitchPendingController', () => {
   });
 
   it('clamps pending brightness and expires it after the configured TTL', () => {
+    const store = createHaEntityStore({ 'light.test': { state: 'on', brightness: 20 } });
     const { result } = renderHook(() =>
       useLightSwitchPendingController({
-        haStates: { 'light.test': { state: 'on', brightness: 20 } },
+        store,
         isHaConnected: true,
       }),
     );
@@ -31,34 +32,27 @@ describe('useLightSwitchPendingController', () => {
   });
 
   it('clears optimistic state when Home Assistant confirms it', () => {
-    const initialStates: MockEntityStateMap = {
-      'switch.test': { state: 'off', toggleOn: false },
-    };
-    const { result, rerender } = renderHook(
-      ({ haStates }) =>
-        useLightSwitchPendingController({
-          haStates,
-          isHaConnected: true,
-        }),
-      { initialProps: { haStates: initialStates } },
+    const store = createHaEntityStore({ 'switch.test': { state: 'off', toggleOn: false } });
+    const { result } = renderHook(() =>
+      useLightSwitchPendingController({
+        store,
+        isHaConnected: true,
+      }),
     );
 
     act(() => result.current.setSwitchTogglePending('switch.test', true));
     expect(result.current.switchTogglePendingByEntity['switch.test']?.targetOn).toBe(true);
 
-    rerender({
-      haStates: {
-        'switch.test': { state: 'on', toggleOn: true },
-      },
-    });
+    act(() => store.patch({ 'switch.test': { state: 'on', toggleOn: true } }));
     expect(result.current.switchTogglePendingByEntity['switch.test']).toBeUndefined();
   });
 
   it('drops every pending value when the HA connection is lost', () => {
+    const store = createHaEntityStore({ 'light.test': { state: 'off' } });
     const { result, rerender } = renderHook(
       ({ isHaConnected }) =>
         useLightSwitchPendingController({
-          haStates: { 'light.test': { state: 'off' } },
+          store,
           isHaConnected,
         }),
       { initialProps: { isHaConnected: true } },

@@ -155,7 +155,7 @@ export function CameraPtzJoystick({
         <button type="button" className={buttonClass('left')} aria-label={t('camera.ptz.left')} {...bindDirection('left')}><ArrowLeft size={16} aria-hidden="true" /></button>
         <button
           type="button"
-          className={`glass-button flex ${sizeClass} ${focusClass} items-center justify-center text-[color:var(--ui-text-secondary)] transition active:scale-95`}
+          className={`ui-button flex ${sizeClass} ${focusClass} items-center justify-center p-0 text-[color:var(--ui-text-secondary)] transition active:scale-95`}
           aria-label={t('camera.ptz.stop')}
           onClick={() => {
             heldArrowsRef.current.clear();

@@ -98,6 +98,15 @@ function buildCallApi(lockouts: LockoutDocument, registryEntities: Array<Record<
   };
 }
 
+// The registries as the board's registry service hands them to Rooms.
+function buildRegistries(registryEntities: Array<Record<string, unknown>> = REGISTRY_ENTITIES) {
+  return {
+    entity: { loaded: true, payload: { entities: registryEntities } },
+    device: { loaded: true, payload: { devices: [{ id: 'device_plug', name: 'Socket - OzonePurifier', area_id: AREA_ID }] } },
+    floor: { loaded: true, payload: [] },
+  };
+}
+
 type RoomProps = Partial<ComponentProps<typeof RoomsDashboard>>;
 
 function renderRoom(props: RoomProps = {}, lockouts: LockoutDocument = null) {
@@ -108,6 +117,7 @@ function renderRoom(props: RoomProps = {}, lockouts: LockoutDocument = null) {
       haAreas={HA_AREAS}
       haStates={HA_STATES}
       onCallApi={buildCallApi(lockouts)}
+      registries={buildRegistries()}
       {...props}
     />,
   );
@@ -166,7 +176,7 @@ describe('Rooms tiles', () => {
       'fan.ceiling_fan': { state: 'off', rawAttributes: { friendly_name: 'Ceiling fan', percentage: 16 } },
     };
     const registry = [...REGISTRY_ENTITIES, { entity_id: 'fan.ceiling_fan', area_id: AREA_ID, device_id: null }];
-    const { container } = renderRoom({ haStates: states, onCallApi: buildCallApi(null, registry) });
+    const { container } = renderRoom({ haStates: states, onCallApi: buildCallApi(null, registry), registries: buildRegistries(registry) });
     const comfort = await findSection(container, 'clima');
     expect(comfort.querySelectorAll('.cx-tile')).toHaveLength(1);
     expect(comfort.textContent).toContain('Ceiling fan');
@@ -187,7 +197,7 @@ describe('Rooms tiles', () => {
     const onOpenEntity = vi.fn();
     const { container } = renderRoom({
       haStates: states,
-      onCallApi: buildCallApi(null, registry),
+      onCallApi: buildCallApi(null, registry), registries: buildRegistries(registry),
       onLockTile,
       onOpenEntity,
       onToggleTile: vi.fn(),
@@ -213,7 +223,7 @@ describe('Rooms tiles', () => {
       { entity_id: 'cover.debara_blind', area_id: AREA_ID, device_id: null },
       { entity_id: 'button.debara_restart', area_id: AREA_ID, device_id: null, entity_category: 'config' },
     ];
-    const { container } = renderRoom({ haStates: states, onCallApi: buildCallApi(null, registry) });
+    const { container } = renderRoom({ haStates: states, onCallApi: buildCallApi(null, registry), registries: buildRegistries(registry) });
     const others = await findSection(container, 'accessories');
     expect(others.textContent).toContain('Debara blind');
     expect(others.textContent).not.toContain('Debara restart');

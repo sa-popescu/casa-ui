@@ -159,7 +159,7 @@ function ProfileRow({
   const content = (
     <>
       <span
-        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.95rem] border ${
+        className={`flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border ${
           tone === 'success'
             ? TONE_ICON_CLASS.success
             : tone === 'warning'
@@ -263,7 +263,7 @@ function ProfileOverviewHeader({
         <button
           type="button"
           onClick={onBack}
-          className="liquid-glass-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-transform active:scale-[0.96]"
+          className="ui-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full transition-transform active:scale-[0.96]"
           aria-label={backLabel}
         >
           <ArrowLeft size={18} />
@@ -516,7 +516,6 @@ export function ModernProfilePage({
           backLabel={t('profile.title')}
           backAriaLabel={t('profile.back')}
           onBack={handleBack}
-          scrollContainerRef={scrollContainerRef}
           maxWidthClassName="max-w-[48rem]"
         />
       ) : (
@@ -785,7 +784,7 @@ export function ModernProfilePage({
                     aria-pressed={selected}
                     className="flex min-h-[4.8rem] w-full items-center gap-3 px-4 py-3 text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] active:bg-[color:var(--ui-fill-secondary)]"
                   >
-                    <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-[1rem] border border-[color:var(--ui-border-strong)] shadow-[0_8px_18px_var(--ui-shadow-soft)]">
+                    <span className="relative h-12 w-12 shrink-0 overflow-hidden rounded-xl border border-[color:var(--ui-border-strong)]">
                       <span
                         className={`profile-background-thumb absolute inset-[-18%] ${backgroundPreviewClassById[preset.id]}`}
                       />
@@ -893,7 +892,7 @@ export function ModernProfilePage({
                   type="button"
                   onClick={() => void handleVerifyOrEnroll()}
                   disabled={!securityAvailable || securityBusy}
-                  className="liquid-glass-selection inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-full border border-[color:var(--ui-border-strong)] px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
+                  className="ui-button flex-1 gap-2 px-5 text-sm font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:flex-none"
                 >
                   <KeyRound size={16} />
                   {securityBusy

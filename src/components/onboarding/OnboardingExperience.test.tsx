@@ -12,34 +12,42 @@ const panelCallApi = vi.fn(async (_message?: Record<string, unknown>) => null as
 const panelConnect = vi.fn(async () => undefined);
 const panelDisconnect = vi.fn();
 
-vi.mock('../../hooks/useHaLiveConnection', () => ({
+vi.mock('../../hooks/useHaLiveConnection', async () => {
+  const { createHaEntityStore } = await import('../../services/haEntityStore');
+  const store = createHaEntityStore();
+  return {
   useHaLiveConnection: () => ({
     status: 'disconnected',
     error: null,
-    haStates: {},
+    store,
     haAreas: [],
     connect: vi.fn(async () => undefined),
     disconnect: vi.fn(),
     callApi: vi.fn(async () => null),
   }),
-}));
+  };
+});
 
-vi.mock('../../hooks/useHaPanelBridgeConnection', () => ({
+vi.mock('../../hooks/useHaPanelBridgeConnection', async () => {
+  const { createHaEntityStore } = await import('../../services/haEntityStore');
+  const store = createHaEntityStore({
+    'light.kitchen': { state: 'on', rawAttributes: {} },
+    'lock.front_door': { state: 'locked', rawAttributes: {} },
+  });
+  return {
   useHaPanelBridgeConnection: () => ({
     isManagedByParent: true,
     hassUrl: 'https://ha.example.test',
     status: 'connected',
     error: null,
-    haStates: {
-      'light.kitchen': { state: 'on', attributes: {} },
-      'lock.front_door': { state: 'locked', attributes: {} },
-    },
+    store,
     haAreas: [{ area_id: 'kitchen', name: 'Cucina' }],
     connect: panelConnect,
     disconnect: panelDisconnect,
     callApi: panelCallApi,
   }),
-}));
+  };
+});
 
 describe('OnboardingExperience panel discovery', () => {
   beforeEach(() => {

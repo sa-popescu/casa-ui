@@ -36,7 +36,7 @@ The former `--profile-sheet-*` namespace has been removed. Components, onboardin
 4. Device and status colors must pair color with an icon or text label.
 5. Portaled UI must inherit the theme from the root document.
 6. Small text must keep at least WCAG AA contrast in both appearances.
-7. Shared Glass components must support increased contrast and reduced transparency.
+7. Shared components must support increased contrast and reduced transparency.
 
 ## Compact redesign (September 2026)
 
@@ -56,33 +56,29 @@ for decoration.
 
 The shell (`src/compact/shell`) has one navigation per width: a labelled
 sidebar from 1024 px, an icon rail from 768 px and a tab bar with "More" below.
-The older pages keep their markup; `src/compact/shell/skin.css` redraws the
-glass classes below as solid surfaces while the shell is mounted (MainBoard
-puts `cx-root` on `<html>`, so portals are covered too). New components use
-the compact primitives and tokens directly instead of the glass classes.
 
-## Liquid Glass on the web
+## One material
 
-Everything in this section describes the material outside the compact shell,
-which today means onboarding only.
+The Liquid Glass material, its `backdrop-filter` blur and the compact skin
+that used to flatten it are gone (end of September 2026). The pages that are not built
+from the compact components draw with a few classes in `src/assets/index.css`,
+all solid fills from the tokens with 12 px corners:
 
-`liquid-glass-navigation`, `liquid-glass-panel`, `liquid-glass-sheet` and
-`liquid-glass-control` share one adaptive material. It uses a translucent
-theme-aware base plus `backdrop-filter`, so wallpaper and live dashboard
-content remain visible and affect the material instead of being covered by a
-hardcoded dark layer.
+- `ui-panel`: a layer above the page, such as a dialog, a menu, a banner or a
+  bottom bar;
+- `ui-control`: a bordered control on a surface, such as a field, a chip or a
+  round icon control;
+- `ui-selected`: the selected option, tab or row;
+- `ui-button`, with `ui-button-primary`, `ui-button-danger` and
+  `ui-button-ghost`;
+- `ui-icon-button`, `ui-input`, `ui-switch` (GlassToggle), `segmented-control`
+  (GlassSegmentSelect), and `dashboard-content-surface` with its `-soft` group.
 
-- `navigation`: bottom bars and small floating navigation surfaces;
-- `panel`: sidebars and modal shells;
-- `sheet`: mobile bottom sheets;
-- `control`: isolated floating buttons over content.
-
-Liquid Glass belongs to the floating navigation/control layer. Content cards
-use semantic fills. Components inside a glass shell have their nested blur
-disabled to avoid glass-on-glass; selected items use `liquid-glass-selection`,
-which is a tint/fill inside the parent material. Reduced Transparency switches
-the material to an opaque elevated surface, Increased Contrast raises opacity
-and border contrast, and unsupported browsers receive the same opaque fallback.
+`GlassModal` always draws the plain `--ui-scrim` behind a `ui-panel`; it no
+longer takes a backdrop class. The `--ui-surface-glass*` tokens remain as
+aliases of the solid surfaces, so older markup that names them stays opaque.
+Only the onboarding palette keeps a few see-through fills, and those turn
+solid under Reduced Transparency.
 
 ## Migration order
 

@@ -85,11 +85,11 @@ describe('useHaLiveConnection lifecycle', () => {
     await act(async () => result.current.connect());
 
     expect(result.current.status).toBe('connected');
-    expect(result.current.haStates['light.test']).toBeTruthy();
+    expect(result.current.store.getEntity('light.test')).toBeTruthy();
 
     act(() => mocks.emit('disconnected'));
     expect(result.current.status).toBe('reconnecting');
-    expect(result.current.haStates['light.test']).toBeTruthy();
+    expect(result.current.store.getEntity('light.test')).toBeTruthy();
     await act(async () => {
       expect(await result.current.callService('light', 'turn_off', { entity_id: 'light.test' })).toBe(false);
     });
@@ -116,6 +116,6 @@ describe('useHaLiveConnection lifecycle', () => {
 
     act(() => result.current.disconnect());
     expect(result.current.status).toBe('disconnected_by_user');
-    expect(result.current.haStates).toEqual({});
+    expect(result.current.store.getSnapshot()).toEqual({});
   });
 });

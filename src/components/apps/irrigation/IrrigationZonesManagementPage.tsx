@@ -93,7 +93,7 @@ export function IrrigationZonesManagementPage({
 
   return (
     <div className="mx-auto w-full max-w-[76rem] px-3 pb-[calc(var(--app-safe-bottom)+6rem)] pt-[calc(var(--app-safe-top)+1rem)] sm:px-6 md:pb-6 md:pt-6 lg:px-8">
-      <button type="button" onClick={onBack} className="liquid-glass-control mb-4 inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-xs font-semibold">
+      <button type="button" onClick={onBack} className="ui-button mb-4 min-h-11 gap-2 px-3.5 text-xs font-semibold">
         <ChevronLeft className="h-4 w-4" /> {t('irrigation.zones.back')}
       </button>
 
@@ -103,7 +103,7 @@ export function IrrigationZonesManagementPage({
           <h1 className="dashboard-page-title mt-1">{t('irrigation.zones.manage')}</h1>
           <p className="mt-1 max-w-2xl text-sm text-[color:var(--ui-text-secondary)]">{t('irrigation.zones.manageDescription')}</p>
         </div>
-        <button type="button" onClick={onSave} disabled={saveDisabled} className="liquid-glass-control hidden min-h-11 shrink-0 items-center gap-2 rounded-full px-4 text-xs font-semibold disabled:opacity-40 md:inline-flex">
+        <button type="button" onClick={onSave} disabled={saveDisabled} className="ui-button hidden min-h-11 shrink-0 gap-2 px-4 text-xs font-semibold disabled:opacity-40 md:inline-flex">
           {status === 'saving' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}
           {t('irrigation.zones.save')}
         </button>
@@ -120,7 +120,7 @@ export function IrrigationZonesManagementPage({
           <p className="text-sm font-semibold">{t('irrigation.zones.summary', { zones: config.zones.length, connected: connectedZones })}</p>
           <p className="mt-0.5 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.zones.orderHint')}</p>
         </div>
-        <button type="button" onClick={onAddZone} disabled={!canConfigure} className="liquid-glass-control inline-flex min-h-11 shrink-0 items-center gap-2 rounded-full px-3.5 text-xs font-semibold disabled:opacity-40">
+        <button type="button" onClick={onAddZone} disabled={!canConfigure} className="ui-button min-h-11 shrink-0 gap-2 px-3.5 text-xs font-semibold disabled:opacity-40">
           <Plus className="h-4 w-4" /><span className="hidden sm:inline">{t('irrigation.zones.add')}</span>
         </button>
       </section>
@@ -145,7 +145,7 @@ export function IrrigationZonesManagementPage({
 
             <label className="mt-3 block text-xs font-medium text-[color:var(--ui-text-secondary)]">
               {t('irrigation.zones.name')}
-              <input value={zone.name} onChange={(event) => onZoneChange(zone.id, 'name', event.target.value)} disabled={!canConfigure} className="liquid-glass-control mt-2 min-h-11 w-full rounded-xl px-3.5 py-2.5 text-sm text-[color:var(--ui-text-primary)] outline-none disabled:opacity-50" />
+              <input value={zone.name} onChange={(event) => onZoneChange(zone.id, 'name', event.target.value)} disabled={!canConfigure} className="ui-input mt-2 min-h-11 w-full rounded-xl px-3.5 py-2.5 text-sm outline-none disabled:opacity-50" />
             </label>
 
             <div className="mt-3">
@@ -154,7 +154,7 @@ export function IrrigationZonesManagementPage({
                 {ZONE_ICONS.map(({ key, labelKey, icon: Icon }) => {
                   const selected = (zone.iconKey || 'sprout') === key;
                   const label = t(labelKey);
-                  return <button key={key} type="button" onClick={() => onZoneChange(zone.id, 'iconKey', key)} disabled={!canConfigure} aria-label={selected ? t('irrigation.zones.selected', { label }) : label} className={`${selected ? 'liquid-glass-selection text-[color:var(--app-workspace-accent)]' : 'liquid-glass-control text-[color:var(--ui-text-secondary)]'} flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-40`}><Icon className="h-4 w-4" /></button>;
+                  return <button key={key} type="button" onClick={() => onZoneChange(zone.id, 'iconKey', key)} disabled={!canConfigure} aria-label={selected ? t('irrigation.zones.selected', { label }) : label} className={`${selected ? 'ui-selected text-[color:var(--app-workspace-accent)]' : 'ui-control text-[color:var(--ui-text-secondary)]'} flex h-11 w-11 items-center justify-center rounded-full disabled:opacity-40`}><Icon className="h-4 w-4" /></button>;
                 })}
               </div>
             </div>
@@ -173,7 +173,7 @@ export function IrrigationZonesManagementPage({
       </section>
 
       <div className="fixed inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.75rem)] z-40 md:hidden">
-        <button type="button" onClick={onSave} disabled={saveDisabled} className="liquid-glass-navigation flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-45">
+        <button type="button" onClick={onSave} disabled={saveDisabled} className="ui-button ui-button-primary min-h-12 w-full gap-2 px-5 text-sm font-semibold shadow-[0_8px_24px_var(--ui-shadow-soft)] disabled:opacity-45">
           {status === 'saving' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : hasUnsavedChanges ? <Save className="h-4 w-4" /> : <CheckCircle2 className="h-4 w-4" />}
           {hasUnsavedChanges ? t('irrigation.zones.save') : t('irrigation.zones.saved')}
         </button>
@@ -186,7 +186,7 @@ export function IrrigationZonesManagementPage({
         description={t('irrigation.zones.removeDescription')}
         size="sm"
         variant="responsive"
-        footer={<><button type="button" onClick={() => setPendingRemovalId(null)} className="liquid-glass-control min-h-11 rounded-full px-4 text-sm font-semibold">{t('irrigation.zones.cancel')}</button><button type="button" onClick={() => { if (pendingRemoval) onRemoveZone(pendingRemoval.id); setPendingRemovalId(null); }} className="min-h-11 rounded-full bg-[color:var(--ui-danger)] px-4 text-sm font-semibold text-[color:var(--ui-danger-contrast)]">{t('irrigation.zones.removeAction')}</button></>}
+        footer={<><button type="button" onClick={() => setPendingRemovalId(null)} className="ui-button min-h-11 px-4 text-sm font-semibold">{t('irrigation.zones.cancel')}</button><button type="button" onClick={() => { if (pendingRemoval) onRemoveZone(pendingRemoval.id); setPendingRemovalId(null); }} className="min-h-11 rounded-xl bg-[color:var(--ui-danger)] px-4 text-sm font-semibold text-[color:var(--ui-danger-contrast)]">{t('irrigation.zones.removeAction')}</button></>}
       />
     </div>
   );

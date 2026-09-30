@@ -3,7 +3,7 @@ import { CloudOff } from 'lucide-react';
 import { DetailSheet, SegmentedControl } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { isEntityUnavailable } from '../../services/entityAvailability';
-import { findWeatherCompanions } from '../../services/weatherEntityRanking';
+import { findWeatherCompanions, weatherStandInFor } from '../../services/weatherEntityRanking';
 import type { MockEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
 import { DetailSection, ReadingList, stringAttribute, type DetailReading } from './DetailParts';
@@ -48,6 +48,9 @@ type CompactWeatherSheetProps = {
   unit?: TemperatureUnit;
   forecastDays?: number;
   connected: boolean;
+  // The weather service chosen in the layout, when one was: if it is not
+  // answering, the sheet says which one is shown in its place.
+  preferredEntityId?: string | null;
 };
 
 // The weather detail: what it is like outside now, the forecast by hour or by
@@ -62,8 +65,10 @@ export function CompactWeatherSheet({
   unit,
   forecastDays,
   connected,
+  preferredEntityId,
 }: CompactWeatherSheetProps) {
   const { t } = useI18n();
+  const standInFor = weatherStandInFor(states, preferredEntityId, entityId);
   const entity = entityId ? states[entityId] : undefined;
   const available = Boolean(entity && entityId && !isEntityUnavailable(entityId, entity.state));
   const isNight = states['sun.sun']?.state === 'below_horizon';
@@ -82,6 +87,9 @@ export function CompactWeatherSheet({
       closeLabel={t('compact.nav.close')}
     >
       <div className="cx-detail" data-testid="compact-weather-detail">
+        {available && standInFor ? (
+          <p className="cx-wx-empty" role="status">{t('detail.weather.standIn', { name: standInFor })}</p>
+        ) : null}
         {available && entityId ? (
           <WeatherDetail
             entityId={entityId}

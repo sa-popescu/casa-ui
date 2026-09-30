@@ -37,7 +37,7 @@ const bridge = loadBridgeInternals();
 
 describe('panel bridge camera signing', () => {
   it('advertises the new channels with a higher protocol version', () => {
-    expect(bridge.PANEL_BRIDGE_PROTOCOL_VERSION).toBe(6);
+    expect(bridge.PANEL_BRIDGE_PROTOCOL_VERSION).toBe(7);
     expect(bridge.PANEL_BRIDGE_CAPABILITIES).toContain('webrtc_signing');
     expect(bridge.PANEL_BRIDGE_CAPABILITIES).toContain('panel_route');
     expect(bridge.PANEL_BRIDGE_CAPABILITIES).toContain('radio_stream');

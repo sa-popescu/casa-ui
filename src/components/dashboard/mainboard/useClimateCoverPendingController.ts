@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { MockEntityStateMap } from '../../../types/ha';
 import {
   normalizeCoverState,
@@ -82,10 +83,11 @@ function clearRegistry(registry: Record<string, number>) {
 }
 
 export function useClimateCoverPendingController({
-  haStates,
+  store,
   isHaConnected,
 }: {
-  haStates: MockEntityStateMap;
+  // What Home Assistant reported: a pending value ends when it matches.
+  store: Pick<HaEntityStore, 'getRawSnapshot' | 'subscribeRaw'>;
   isHaConnected: boolean;
 }) {
   const [climatePendingByEntity, setClimatePendingByEntity] = useState<
@@ -220,8 +222,9 @@ export function useClimateCoverPendingController({
     });
   }, []);
 
-  useEffect(() => {
-    if (!isHaConnected) return;
+  // Ends every pending value Home Assistant has confirmed: a climate value
+  // after a short hold (a unit may bounce back once), a cover at once.
+  const reconcile = (haStates: MockEntityStateMap) => {
     const resolved = Object.entries(climatePendingByEntity)
       .filter(([entityId, pending]) => {
         if (!hasClimatePendingValues(pending)) return true;
@@ -283,10 +286,7 @@ export function useClimateCoverPendingController({
         CLIMATE_PENDING_CONFIRMATION_HOLD_MS,
       );
     });
-  }, [clearClimatePending, climatePendingByEntity, haStates, isHaConnected]);
 
-  useEffect(() => {
-    if (!isHaConnected) return;
     Object.entries(coverPendingByEntity).forEach(([entityId, pending]) => {
       if (!hasCoverPendingValues(pending)) {
         clearCoverPending(entityId);
@@ -323,7 +323,19 @@ export function useClimateCoverPendingController({
         clearCoverPending(entityId);
       }
     });
-  }, [clearCoverPending, coverPendingByEntity, haStates, isHaConnected]);
+  };
+  // The latest pending values, for the store subscription below.
+  const reconcileRef = useRef(reconcile);
+  reconcileRef.current = reconcile;
+
+  useEffect(() => {
+    if (isHaConnected) reconcileRef.current(store.getRawSnapshot());
+  }, [climatePendingByEntity, coverPendingByEntity, isHaConnected, store]);
+
+  useEffect(() => {
+    if (!isHaConnected) return undefined;
+    return store.subscribeRaw(() => reconcileRef.current(store.getRawSnapshot()));
+  }, [isHaConnected, store]);
 
   const clearAll = useCallback(() => {
     clearRegistry(climateExpiryTimersRef.current);

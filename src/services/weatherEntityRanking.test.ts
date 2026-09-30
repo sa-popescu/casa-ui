@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { MockEntityStateMap } from '../types/ha';
-import { findWeatherCompanions, pickWeatherEntityId } from './weatherEntityRanking';
+import { findWeatherCompanions, pickWeatherEntityId, weatherStandInFor } from './weatherEntityRanking';
 
 const states: MockEntityStateMap = {
   'weather.openweathermap': {
@@ -33,6 +33,25 @@ describe('pickWeatherEntityId', () => {
 
   it('keeps an entity the owner chose, forecast or not', () => {
     expect(pickWeatherEntityId(states, 'weather.openweathermap')).toBe('weather.openweathermap');
+  });
+
+  it('fills in for a chosen entity that is not answering, and says whose place it takes', () => {
+    const withChoiceDown: MockEntityStateMap = {
+      ...states,
+      'weather.motometeo': { state: 'unavailable', rawAttributes: { friendly_name: 'MotoMeteo', supported_features: 3 } },
+    };
+    const shown = pickWeatherEntityId(withChoiceDown, 'weather.motometeo');
+    expect(shown).toBe('weather.appleweather');
+    expect(weatherStandInFor(withChoiceDown, 'weather.motometeo', shown)).toBe('MotoMeteo');
+    expect(weatherStandInFor(states, 'weather.openweathermap', 'weather.openweathermap')).toBeNull();
+  });
+
+  it('keeps an unavailable choice when nothing else answers', () => {
+    const allDown: MockEntityStateMap = {
+      'weather.motometeo': { state: 'unavailable', rawAttributes: { supported_features: 3 } },
+      'weather.other': { state: 'unavailable', rawAttributes: {} },
+    };
+    expect(pickWeatherEntityId(allDown, 'weather.motometeo')).toBe('weather.motometeo');
   });
 
   it('ignores a chosen entity that no longer exists', () => {

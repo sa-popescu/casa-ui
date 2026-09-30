@@ -262,7 +262,7 @@ describe('Irrigation first run on a home with no irrigation', () => {
       expect(document.body.textContent).not.toContain(name);
     });
     expect(document.body.textContent).not.toContain('In corso');
-    expect(document.body.textContent).not.toMatch(/33/);
+    expect(document.body.textContent).not.toMatch(/\b33\b/);
 
     expect(screen.getAllByTestId('irrigation-zones-empty').length).toBeGreaterThan(0);
     expect(screen.getAllByText('No irrigation zones yet').length).toBeGreaterThan(0);

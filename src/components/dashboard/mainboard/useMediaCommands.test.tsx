@@ -14,39 +14,22 @@ const mediaWidget = {
   layout: { i: 'media-card', x: 0, y: 0, w: 2, h: 1 },
 } as Widget;
 
-function createHarness(overrides: Record<string, unknown> = {}) {
+function createHarness({
+  haStatesForUi = {},
+  ...overrides
+}: { haStatesForUi?: MockEntityStateMap; [key: string]: unknown } = {}) {
   const runHaCoordinatedCommand = vi.fn(async (_args: HaCoordinatedCommandArgs) => true);
-  const updateWidget = vi.fn();
-  const resolveMediaLayout = vi.fn((widget: Widget) => widget.layout);
-  const speakerActions = {
-    toggleSpeakerPlayback: vi.fn(),
-    toggleSpeakerPower: vi.fn(),
-    previousSpeakerTrack: vi.fn(),
-    nextSpeakerTrack: vi.fn(),
-    setSpeakerProgress: vi.fn(),
-    setSpeakerVolume: vi.fn(),
-    toggleSpeakerMute: vi.fn(),
-    toggleSpeakerShuffle: vi.fn(),
-    cycleSpeakerRepeatMode: vi.fn(),
-    setSpeakerOutputDevice: vi.fn(),
-    toggleSpeakerGroupMember: vi.fn(),
-  };
 
   const props = {
     activeWidget: mediaWidget,
     isHaConnected: true,
-    haStatesForUi: {} as MockEntityStateMap,
-    updateWidget,
-    resolveMediaLayout,
+    store: { getEntity: (entityId: string) => haStatesForUi[entityId] },
     runHaCoordinatedCommand,
-    contextSpeaker: { durationSeconds: 180, muted: false, shuffleEnabled: false, repeatMode: 'off' },
-    isSpeakerPlaying: false,
-    speakerActions,
     ...overrides,
   };
 
   const hook = renderHook(() => useMediaCommands(props));
-  return { ...hook, props, runHaCoordinatedCommand, updateWidget, resolveMediaLayout, speakerActions };
+  return { ...hook, props, runHaCoordinatedCommand };
 }
 
 describe('useMediaCommands', () => {
@@ -75,32 +58,31 @@ describe('useMediaCommands', () => {
 
     const request = context.runHaCoordinatedCommand.mock.calls[0][0];
     expect(request).toMatchObject({ service: 'media_play_pause' });
-    expect(request.confirm({ state: 'paused' })).toBe(true);
-    expect(request.confirm({ state: 'playing' })).toBe(false);
+    expect(request.confirm?.({ state: 'paused' })).toBe(true);
+    expect(request.confirm?.({ state: 'playing' })).toBe(false);
   });
 
-  it('falls back to the widget updater when a media widget exists but HA is disconnected', () => {
+  it('does nothing while Home Assistant is unreachable: there is no stand-in player', () => {
     const context = createHarness({ isHaConnected: false });
 
     act(() => {
       context.result.current.toggleMediaPlayback(mediaWidget);
+      context.result.current.setMediaVolume(150);
+      context.result.current.toggleMediaMute();
     });
 
     expect(context.runHaCoordinatedCommand).not.toHaveBeenCalled();
-    expect(context.updateWidget).toHaveBeenCalledWith('media-card', expect.any(Function));
-    const updater = context.updateWidget.mock.calls[0][1];
-    expect(updater({ status: 'idle' })).toMatchObject({ status: 'playing', isOn: true });
   });
 
-  it('falls back to the local speaker state when there is no media widget at all', () => {
-    const context = createHarness({ isHaConnected: false, activeWidget: undefined });
+  it('does nothing without a media card', () => {
+    const context = createHarness({ activeWidget: undefined });
 
     act(() => {
       context.result.current.toggleMediaPlayback();
+      context.result.current.toggleMediaPower();
     });
 
-    expect(context.updateWidget).not.toHaveBeenCalled();
-    expect(context.speakerActions.toggleSpeakerPlayback).toHaveBeenCalledTimes(1);
+    expect(context.runHaCoordinatedCommand).not.toHaveBeenCalled();
   });
 
   it('dispatches a coordinated volume_set within tolerance', () => {
@@ -119,19 +101,22 @@ describe('useMediaCommands', () => {
       service: 'volume_set',
       payload: { volume_level: 0.42 },
     });
-    expect(request.confirm({ state: 'playing', volumeLevel: 42.6 })).toBe(true);
-    expect(request.confirm({ state: 'playing', volumeLevel: 50 })).toBe(false);
+    expect(request.confirm?.({ state: 'playing', volumeLevel: 42.6 })).toBe(true);
+    expect(request.confirm?.({ state: 'playing', volumeLevel: 50 })).toBe(false);
   });
 
-  it('sets the local speaker volume when HA is disconnected', () => {
-    const context = createHarness({ isHaConnected: false });
-
-    act(() => {
-      context.result.current.setMediaVolume(150);
+  it('mutes from the state the player reported, not a stand-in', () => {
+    const context = createHarness({
+      haStatesForUi: { 'media_player.test': { state: 'playing', mediaMuted: true } } as MockEntityStateMap,
     });
 
-    expect(context.runHaCoordinatedCommand).not.toHaveBeenCalled();
-    expect(context.speakerActions.setSpeakerVolume).toHaveBeenCalledWith(100);
+    act(() => {
+      context.result.current.toggleMediaMute();
+    });
+
+    expect(context.runHaCoordinatedCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ service: 'volume_mute', payload: { is_volume_muted: false } }),
+    );
   });
 
   it('cycles repeat mode off -> all -> one using the live attribute first', () => {
@@ -148,16 +133,5 @@ describe('useMediaCommands', () => {
     expect(context.runHaCoordinatedCommand).toHaveBeenCalledWith(
       expect.objectContaining({ service: 'repeat_set', payload: { repeat: 'one' } }),
     );
-  });
-
-  it('stops local playback only when the speaker is currently playing', () => {
-    const context = createHarness({ isHaConnected: false, isSpeakerPlaying: true });
-
-    act(() => {
-      context.result.current.stopMediaPlayback(mediaWidget);
-    });
-
-    expect(context.updateWidget).toHaveBeenCalledWith('media-card', expect.any(Function));
-    expect(context.speakerActions.toggleSpeakerPlayback).toHaveBeenCalledTimes(1);
   });
 });

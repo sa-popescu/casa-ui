@@ -102,7 +102,7 @@ export function normalizeVacuumState(value: string | undefined): VacuumUiState {
   return 'unknown';
 }
 
-export function translateVacuumState(state: VacuumUiState, locale: AppLocale = 'it') {
+export function translateVacuumState(state: VacuumUiState, locale: AppLocale) {
   return translateForLocale(locale, `vacuum.state.${state}`);
 }
 
@@ -185,11 +185,11 @@ function resolvePrimaryAction(state: VacuumUiState, capabilities: VacuumCapabili
 export function buildVacuumCardModel({
   widget,
   liveEntity,
-  locale = 'it',
+  locale,
 }: {
   widget: Widget;
   liveEntity?: MockEntityState;
-  locale?: AppLocale;
+  locale: AppLocale;
 }): VacuumCardModel {
   const attributes = liveEntity?.rawAttributes ?? {};
   const state = normalizeVacuumState(

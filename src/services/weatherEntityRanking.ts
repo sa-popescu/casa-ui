@@ -66,7 +66,15 @@ export function pickWeatherSection(sections: DashboardSection[]): DashboardSecti
  */
 export function pickWeatherEntityId(states: MockEntityStateMap, preferredEntityId?: string | null) {
   const preferred = preferredEntityId?.trim();
-  if (preferred && preferred.startsWith('weather.') && states[preferred]) return preferred;
+  const chosen = preferred && preferred.startsWith('weather.') ? states[preferred] : undefined;
+  // The owner's choice wins while it answers. When it does not, the best
+  // available entity fills in (see weatherStandInFor); with none available the
+  // choice stays, so the detail says it is unavailable.
+  if (preferred && chosen && scoreWeatherEntity(preferred, chosen) >= 0) return preferred;
+  if (preferred && chosen) {
+    const standIn = pickWeatherEntityId(states);
+    return standIn && scoreWeatherEntity(standIn, states[standIn]) >= 0 ? standIn : preferred;
+  }
 
   let best: string | null = null;
   let bestScore = -Infinity;
@@ -81,6 +89,22 @@ export function pickWeatherEntityId(states: MockEntityStateMap, preferredEntityI
       }
     });
   return best;
+}
+
+/**
+ * The name of the weather service the owner chose when another one is shown
+ * in its place because it is not answering; null when the choice is shown.
+ */
+export function weatherStandInFor(
+  states: MockEntityStateMap,
+  preferredEntityId: string | null | undefined,
+  shownEntityId: string | null | undefined,
+) {
+  const preferred = preferredEntityId?.trim();
+  if (!preferred || !shownEntityId || preferred === shownEntityId) return null;
+  const chosen = states[preferred];
+  if (!chosen || scoreWeatherEntity(preferred, chosen) >= 0) return null;
+  return friendlyName(chosen) || preferred;
 }
 
 export type WeatherCompanionReading = {

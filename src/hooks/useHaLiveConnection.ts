@@ -15,7 +15,12 @@ import {
   validateHassUrl,
   saveHassAuthTokensToStorage,
 } from '../services/haLive';
-import type { MockEntityStateMap } from '../types/ha';
+import { createHaEntityStore } from '../services/haEntityStore';
+import {
+  HA_REGISTRY_EVENT_TYPES,
+  HA_REGISTRY_KINDS,
+  type HaRegistryKind,
+} from '../services/haRegistryService';
 import {
   classifyHaConnectionFailure,
   HA_CONNECTION_OFFLINE_DELAY_MS,
@@ -29,6 +34,7 @@ import {
   validatePanelRestRequest,
   type HaRestMethod,
 } from './useHaPanelBridgeConnection';
+import { useClientLogTransport } from './useClientLogTransport';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
@@ -99,6 +105,15 @@ function parseAreaRegistryPayload(payload: unknown): HaArea[] {
     .filter((entry): entry is HaArea => entry !== null);
 }
 
+// One Home Assistant event on this connection; refused where the connection
+// cannot subscribe (an older library, a test double).
+function subscribeConnectionEvent(connection: Connection, eventType: string, onEvent: () => void) {
+  if (typeof connection.subscribeEvents !== 'function') {
+    return Promise.reject(new Error('Event subscriptions are not available on this connection.'));
+  }
+  return connection.subscribeEvents(onEvent, eventType);
+}
+
 function toHaErrorMessage(error: unknown, t: Translate) {
   if (isHaAuthenticationFailure(error)) {
     return t('platform.connection.authRevoked');
@@ -113,10 +128,14 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   const { t, locale } = useI18n();
   const [status, setStatus] = useState<HaConnectionStatus>('disconnected');
   const [error, setError] = useState<string | null>(null);
-  const [haStates, setHaStates] = useState<MockEntityStateMap>({});
+  // States go to the store, as with the panel bridge (see haEntityStore.ts).
+  const [store] = useState(createHaEntityStore);
   const [haAreas, setHaAreas] = useState<HaArea[]>([]);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const connectionRef = useRef<Connection | null>(null);
+  // Who wants to hear about registry changes, and the event subscriptions on
+  // the current connection that serve them.
+  const registryListenersRef = useRef<Set<(kind: HaRegistryKind) => void>>(new Set());
+  const registryUnsubscribesRef = useRef<Array<() => void> | null>(null);
   const unsubscribeRef = useRef<(() => void) | null>(null);
   const rawEntitiesRef = useRef<HassEntities>({});
   const pendingEntitiesRef = useRef<HassEntities | null>(null);
@@ -182,16 +201,8 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       return;
     }
 
-    setHaStates((current) => {
-      const mappedChanges = mapHassEntitiesToMock(changedEntities, hassUrl, current);
-      const next = { ...current, ...mappedChanges };
-      removedEntityIds.forEach((entityId) => {
-        delete next[entityId];
-      });
-      return next;
-    });
-    setLastUpdatedAt(Date.now());
-  }, []);
+    store.patch(mapHassEntitiesToMock(changedEntities, hassUrl, store.getRawSnapshot()), removedEntityIds);
+  }, [store]);
 
   const queueEntitySnapshot = useCallback(
     (entities: HassEntities, hassUrl: string) => {
@@ -224,10 +235,53 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     [publishEntitySnapshot],
   );
 
+  const stopRegistryEvents = useCallback(() => {
+    registryUnsubscribesRef.current?.forEach((unsubscribe) => unsubscribe());
+    registryUnsubscribesRef.current = null;
+  }, []);
+
+  // Home Assistant's registry events on this connection, for as long as
+  // someone listens. The library renews them itself after a reconnect.
+  const startRegistryEvents = useCallback((connection: Connection) => {
+    if (registryUnsubscribesRef.current || registryListenersRef.current.size === 0) return;
+    const unsubscribes: Array<() => void> = [];
+    registryUnsubscribesRef.current = unsubscribes;
+    HA_REGISTRY_KINDS.forEach((kind) => {
+      void subscribeConnectionEvent(connection, HA_REGISTRY_EVENT_TYPES[kind], () => {
+        registryListenersRef.current.forEach((listener) => listener(kind));
+      })
+        .then((unsubscribe) => {
+          if (registryUnsubscribesRef.current === unsubscribes) {
+            unsubscribes.push(() => void unsubscribe().catch(() => undefined));
+          } else {
+            void unsubscribe().catch(() => undefined);
+          }
+        })
+        .catch((subscribeError: unknown) => {
+          // A user Home Assistant does not let read this event; the registry
+          // service keeps what it loaded.
+          console.warn('[CasaUI:registry] event subscription refused', HA_REGISTRY_EVENT_TYPES[kind], subscribeError);
+        });
+    });
+  }, []);
+
+  const subscribeRegistryEvents = useCallback(
+    (listener: (kind: HaRegistryKind) => void) => {
+      registryListenersRef.current.add(listener);
+      if (connectionRef.current) startRegistryEvents(connectionRef.current);
+      return () => {
+        registryListenersRef.current.delete(listener);
+        if (registryListenersRef.current.size === 0) stopRegistryEvents();
+      };
+    },
+    [startRegistryEvents, stopRegistryEvents],
+  );
+
   const teardownConnection = useCallback((clearSnapshots: boolean) => {
     clearOfflineTimeout();
     clearWatchdog();
     clearPendingEntityUpdate();
+    stopRegistryEvents();
     removeConnectionListenersRef.current?.();
     removeConnectionListenersRef.current = null;
     unsubscribeRef.current?.();
@@ -235,12 +289,11 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     connectionRef.current?.close();
     connectionRef.current = null;
     if (clearSnapshots) {
-      setHaStates({});
+      store.clear();
       setHaAreas([]);
-      setLastUpdatedAt(null);
       rawEntitiesRef.current = {};
     }
-  }, [clearOfflineTimeout, clearPendingEntityUpdate, clearWatchdog]);
+  }, [clearOfflineTimeout, clearPendingEntityUpdate, clearWatchdog, stopRegistryEvents, store]);
 
   const scheduleOfflineState = useCallback(() => {
     clearOfflineTimeout();
@@ -399,21 +452,39 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       updateStatus('connected');
       startWatchdog(connection);
 
+      startRegistryEvents(connection);
+
       // The entity subscription is the actual connection boundary. Registry
       // reads are optional and can be unavailable to limited HA users; they
       // must not downgrade an authenticated, working connection to an error.
-      void connection
-        .sendMessagePromise<unknown>({ type: 'config/area_registry/list' })
-        .then((areaRegistry) => {
-          if (connectionRef.current === connection) {
-            setHaAreas(parseAreaRegistryPayload(areaRegistry));
+      const loadAreas = () =>
+        connection
+          .sendMessagePromise<unknown>({ type: 'config/area_registry/list' })
+          .then((areaRegistry) => {
+            if (connectionRef.current === connection) {
+              setHaAreas(parseAreaRegistryPayload(areaRegistry));
+            }
+          })
+          .catch(() => {
+            if (connectionRef.current === connection) {
+              setHaAreas([]);
+            }
+          });
+      void loadAreas();
+      // Areas follow renames and deletions, as they do through the panel.
+      void subscribeConnectionEvent(connection, HA_REGISTRY_EVENT_TYPES.area, () => void loadAreas())
+        .then((unsubscribeAreas) => {
+          const removeListeners = removeConnectionListenersRef.current;
+          if (connectionRef.current !== connection) {
+            void unsubscribeAreas().catch(() => undefined);
+            return;
           }
+          removeConnectionListenersRef.current = () => {
+            removeListeners?.();
+            void unsubscribeAreas().catch(() => undefined);
+          };
         })
-        .catch(() => {
-          if (connectionRef.current === connection) {
-            setHaAreas([]);
-          }
-        });
+        .catch(() => undefined);
     } catch (err) {
       if (manualDisconnectRef.current) {
         return;
@@ -426,7 +497,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       setError(toHaErrorMessage(err, t));
       setHaAreas([]);
     }
-  }, [clearOfflineTimeout, clearWatchdog, locale, markTransientDisconnection, queueEntitySnapshot, startWatchdog, t, teardownConnection, token, updateStatus, url]);
+  }, [clearOfflineTimeout, clearWatchdog, locale, markTransientDisconnection, queueEntitySnapshot, startRegistryEvents, startWatchdog, t, teardownConnection, token, updateStatus, url]);
 
   const callService = useCallback(
     async (domain: string, service: string, serviceData: Record<string, unknown>) => {
@@ -555,12 +626,18 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     teardownConnection(false);
   }, [teardownConnection]);
 
+  // Client error reports travel over this socket while it is up (outside the
+  // Home Assistant panel; inside it the bridge carries them).
+  useClientLogTransport({ source: 'websocket', status, enabled: true, callApi });
+
   return {
     status,
     error,
-    haStates,
+    store,
     haAreas,
-    lastUpdatedAt,
+    // The websocket delivers Home Assistant's registry events directly.
+    supportsRegistryEvents: true,
+    subscribeRegistryEvents,
     connect,
     disconnect,
     callService,

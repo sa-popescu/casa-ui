@@ -155,7 +155,7 @@ export function SettingsLayoutVersionsSection({
         <button
           type="button"
           onClick={() => void onRefresh()}
-          className="liquid-glass-control mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold"
+          className="ui-button mt-4 min-h-11 gap-2 px-4 text-sm font-semibold"
         >
           <RefreshCw size={16} />
           {t('settings.versions.retry')}
@@ -175,7 +175,7 @@ export function SettingsLayoutVersionsSection({
           onClick={() => void onRefresh()}
           disabled={status === 'loading' || busyRevision !== null}
           aria-label={t('settings.versions.refresh')}
-          className="liquid-glass-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
+          className="ui-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full disabled:opacity-50"
         >
           <RefreshCw size={16} className={status === 'loading' ? 'animate-spin' : ''} />
         </button>
@@ -299,7 +299,7 @@ export function SettingsLayoutVersionsSection({
                         onClick={() => void restore(revision)}
                         disabled={busyRevision !== null}
                         aria-label={t('settings.versions.restore')}
-                        className="liquid-glass-control inline-flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-full px-3 text-xs font-semibold disabled:opacity-50"
+                        className="ui-button min-h-11 min-w-11 shrink-0 gap-2 px-3 text-xs font-semibold"
                       >
                         {busyRevision === revision.revision
                           ? <LoaderCircle size={15} className="animate-spin" />

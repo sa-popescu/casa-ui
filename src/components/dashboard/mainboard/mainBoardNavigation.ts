@@ -311,3 +311,48 @@ export function resolveEditAvailabilityFromLocation() {
     isSecurityNavigationTarget(current)
   );
 }
+
+export type DashboardRouteFlags = {
+  isConsumption: boolean;
+  isConsumptionDetail: boolean;
+  isAutomation: boolean;
+  isAppGallery: boolean;
+  isRooms: boolean;
+  isMedia: boolean;
+  isSecurity: boolean;
+  isSecurityCameras: boolean;
+  isProfile: boolean;
+  isSettings: boolean;
+  // Edit mode is offered on Home and on the pages that edit their own cards;
+  // inside the Home Assistant panel an unknown route counts as Home.
+  isEditAvailable: boolean;
+};
+
+/** Which page a route opens, and whether it can be edited. */
+export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavigation: boolean): DashboardRouteFlags {
+  const isHome = isHomeNavigationTarget(route);
+  const isConsumption = isConsumptionNavigationTarget(route);
+  const isAutomation = isAutomationNavigationTarget(route);
+  const isAppGallery = isAppGalleryNavigationTarget(route);
+  const isRooms = isRoomsNavigationTarget(route);
+  const isMedia = isMediaNavigationTarget(route);
+  const isSecurity = isSecurityNavigationTarget(route);
+  const isProfile = isProfileNavigationTarget(route);
+  const isSettings = isSettingsNavigationTarget(route);
+  const isKnownRoute =
+    isHome || isConsumption || isAutomation || isAppGallery || isRooms || isMedia || isSecurity || isProfile || isSettings;
+  return {
+    isConsumption,
+    isConsumptionDetail: isConsumption && isConsumptionDetailNavigationTarget(route),
+    isAutomation,
+    isAppGallery,
+    isRooms,
+    isMedia,
+    isSecurity,
+    isSecurityCameras: isSecurityCamerasNavigationTarget(route),
+    isProfile,
+    isSettings,
+    isEditAvailable:
+      isHome || isConsumption || isAppGallery || isSecurity || (!canUseBrowserRouteNavigation && !isKnownRoute),
+  };
+}

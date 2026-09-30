@@ -5,7 +5,7 @@ import GlassBottomSheet from './GlassBottomSheet';
 afterEach(cleanup);
 
 describe('GlassBottomSheet', () => {
-  it('uses the shared themed sheet and dismisses from the backdrop', () => {
+  it('uses the solid compact panel on a plain scrim and dismisses from it', () => {
     const onClose = vi.fn();
     render(
       <GlassBottomSheet isOpen onClose={onClose} title="Filtri">
@@ -14,11 +14,15 @@ describe('GlassBottomSheet', () => {
     );
 
     const dialog = screen.getByRole('dialog');
-    expect(dialog.className).toContain('liquid-glass-sheet');
+    expect(dialog.className).toContain('ui-panel');
+    expect(dialog.className).toContain('!rounded-t-[var(--ui-radius-sheet)]');
+    expect(dialog.className).not.toMatch(/liquid-glass|backdrop-blur/);
     expect(dialog.className).toContain('!max-w-none');
     expect(dialog.className).toContain('sm:!max-w-md');
     expect(dialog.className).toContain('before:rounded-full');
-    fireEvent.click(dialog.previousElementSibling as Element);
+    const scrim = dialog.previousElementSibling as Element;
+    expect(scrim.className).toBe('absolute inset-0 bg-[color:var(--ui-scrim)]');
+    fireEvent.click(scrim);
     expect(onClose).toHaveBeenCalledTimes(1);
   });
 

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { MockEntityStateMap } from '../../../types/ha';
 import { COMMAND_TIMEOUTS } from './commandFeedbackModel';
 
@@ -73,10 +74,11 @@ function removeEntries<T>(
 }
 
 export function useLightSwitchPendingController({
-  haStates,
+  store,
   isHaConnected,
 }: {
-  haStates: MockEntityStateMap;
+  // What Home Assistant reported: a pending command ends when it matches.
+  store: Pick<HaEntityStore, 'getRawEntity' | 'getRawSnapshot' | 'subscribeRaw'>;
   isHaConnected: boolean;
 }) {
   const [lightTogglePendingByEntity, setLightTogglePendingByEntity] = useState<
@@ -150,7 +152,7 @@ export function useLightSwitchPendingController({
 
   const setLightPowerPendingIfChanged = useCallback(
     (entityId: string, targetOn: boolean) => {
-      const liveEntity = haStates[entityId];
+      const liveEntity = store.getRawEntity(entityId);
       const currentOn =
         typeof liveEntity?.toggleOn === 'boolean'
           ? liveEntity.toggleOn
@@ -159,7 +161,7 @@ export function useLightSwitchPendingController({
         setLightTogglePending(entityId, targetOn);
       }
     },
-    [haStates, setLightTogglePending],
+    [setLightTogglePending, store],
   );
 
   const setLightBrightnessPending = useCallback(
@@ -214,8 +216,8 @@ export function useLightSwitchPendingController({
     [clearLightBrightnessPending, clearLightColorPending, clearLightTogglePending],
   );
 
-  useEffect(() => {
-    if (!isHaConnected) return;
+  // Ends every pending entry whose command Home Assistant has confirmed.
+  const reconcile = (haStates: MockEntityStateMap) => {
     Object.entries(lightTogglePendingByEntity).forEach(([entityId, pending]) => {
       const entity = haStates[entityId];
       if (!entity) return;
@@ -225,10 +227,6 @@ export function useLightSwitchPendingController({
           : (entity.state ?? '').trim().toLowerCase() === 'on';
       if (liveIsOn === pending.targetOn) clearLightTogglePending(entityId);
     });
-  }, [clearLightTogglePending, haStates, isHaConnected, lightTogglePendingByEntity]);
-
-  useEffect(() => {
-    if (!isHaConnected) return;
     Object.entries(switchTogglePendingByEntity).forEach(([entityId, pending]) => {
       const entity = haStates[entityId];
       if (!entity) return;
@@ -238,10 +236,6 @@ export function useLightSwitchPendingController({
           : (entity.state ?? '').trim().toLowerCase() === 'on';
       if (liveIsOn === pending.targetOn) clearSwitchTogglePending(entityId);
     });
-  }, [clearSwitchTogglePending, haStates, isHaConnected, switchTogglePendingByEntity]);
-
-  useEffect(() => {
-    if (!isHaConnected) return;
     Object.entries(lightBrightnessPendingByEntity).forEach(([entityId, pending]) => {
       const entity = haStates[entityId];
       if (!entity) return;
@@ -255,10 +249,6 @@ export function useLightSwitchPendingController({
         clearLightBrightnessPending(entityId);
       }
     });
-  }, [clearLightBrightnessPending, haStates, isHaConnected, lightBrightnessPendingByEntity]);
-
-  useEffect(() => {
-    if (!isHaConnected) return;
     Object.entries(lightColorPendingByEntity).forEach(([entityId, pending]) => {
       const entity = haStates[entityId];
       const liveHsColor = entity?.hsColor ?? entity?.hs_color;
@@ -270,7 +260,26 @@ export function useLightSwitchPendingController({
         clearLightColorPending(entityId);
       }
     });
-  }, [clearLightColorPending, haStates, isHaConnected, lightColorPendingByEntity]);
+  };
+  // The latest pending entries, for the store subscription below.
+  const reconcileRef = useRef(reconcile);
+  reconcileRef.current = reconcile;
+
+  useEffect(() => {
+    if (isHaConnected) reconcileRef.current(store.getRawSnapshot());
+  }, [
+    isHaConnected,
+    lightBrightnessPendingByEntity,
+    lightColorPendingByEntity,
+    lightTogglePendingByEntity,
+    store,
+    switchTogglePendingByEntity,
+  ]);
+
+  useEffect(() => {
+    if (!isHaConnected) return undefined;
+    return store.subscribeRaw(() => reconcileRef.current(store.getRawSnapshot()));
+  }, [isHaConnected, store]);
 
   const clearAll = useCallback(() => {
     clearTimerRegistry(lightToggleTimersRef.current);

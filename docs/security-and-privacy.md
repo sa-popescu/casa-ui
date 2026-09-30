@@ -68,6 +68,12 @@ The generator does not read all of `localStorage` and does not export:
 - coordinates, images, or media content;
 - complete error messages.
 
+## Error reports to Home Assistant
+
+When Casa UI breaks on a device (the error screen, an uncaught error, a page that did not load, a connection that keeps dropping, a command that keeps failing), the app sends a short report to your own Home Assistant through the Casa UI integration, and nowhere else. It lands in the Home Assistant log under `custom_components.casaui.frontend` and, for administrators, in **Settings > Advanced > Casa UI log**; the integration keeps the last 200 in memory only.
+
+A report holds the kind of problem, the error's message and stack frames, the page as a bare path, the Casa UI version, the browser family (such as `Chrome 131 / Android 14`), a device label if the browser has one, and how often and when it happened. Before it leaves the device, and again in the integration, it loses origins, query strings, everything after `token=` or `code=`, other secret assignments, bearer tokens, JWTs and long opaque ids. Entity states and other data of the house are never part of it. The details are in [the panel bridge document](home-assistant-panel-bridge.md#client-error-reports).
+
 ## Known limitations
 
 - Browser-local rate limits and audit data can be bypassed by someone controlling the browser.

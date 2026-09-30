@@ -40,7 +40,7 @@ export function DashboardEditToolbar({
   return (
     <div className="flex items-center gap-2">
       <div
-        className={`${embedded ? '' : 'liquid-glass-control shadow-xl'} flex min-h-11 items-center rounded-full p-1`}
+        className={`${embedded ? '' : 'ui-panel'} flex min-h-11 items-center rounded-full p-1`}
         role={embedded ? 'group' : 'toolbar'}
         aria-label={t('dashboard.history')}
       >
@@ -48,7 +48,7 @@ export function DashboardEditToolbar({
           type="button"
           onClick={onUndo}
           disabled={!canUndo}
-          className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition hover:bg-[color:var(--ui-fill-tertiary)] disabled:cursor-not-allowed disabled:opacity-30"
           aria-label={t('common.undo')}
           title={t('dashboard.undo.title')}
         >
@@ -59,7 +59,7 @@ export function DashboardEditToolbar({
           type="button"
           onClick={onRedo}
           disabled={!canRedo}
-          className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition hover:bg-white/10 disabled:cursor-not-allowed disabled:opacity-30"
+          className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition hover:bg-[color:var(--ui-fill-tertiary)] disabled:cursor-not-allowed disabled:opacity-30"
           aria-label={t('common.redo')}
           title={t('dashboard.redo.title')}
         >
@@ -71,7 +71,7 @@ export function DashboardEditToolbar({
             <button
               type="button"
               onClick={onRegenerate}
-              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-[color:var(--ui-accent)] transition hover:bg-white/10"
+              className="flex min-h-9 min-w-11 items-center justify-center rounded-full text-[color:var(--ui-accent-text)] transition hover:bg-[color:var(--ui-fill-tertiary)]"
               aria-label={t('home.generator.regenerate')}
               title={t('home.generator.regenerateHint')}
             >
@@ -86,7 +86,7 @@ export function DashboardEditToolbar({
           type="button"
           onClick={onSave}
           disabled={saveBusy}
-          className={`${embedded ? 'bg-[color:var(--ui-accent)] text-white' : 'liquid-glass-control shadow-xl text-[color:var(--ui-accent)]'} flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-50`}
+          className={`${embedded ? 'bg-[color:var(--ui-accent-strong)] text-[color:var(--ui-accent-contrast)]' : 'ui-panel text-[color:var(--ui-accent-text)]'} flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-semibold transition hover:brightness-110 active:scale-[0.98] disabled:cursor-wait disabled:opacity-50`}
           aria-label={t('dashboard.save.now')}
           title={t('dashboard.save.onExit')}
         >
@@ -98,7 +98,7 @@ export function DashboardEditToolbar({
         <button
           type="button"
           onClick={onRemoteUpdateClick}
-          className={`${embedded ? 'bg-amber-500/12' : 'liquid-glass-control shadow-xl'} flex min-h-11 items-center gap-2 rounded-full px-3 text-amber-500 transition hover:brightness-110 active:scale-[0.98]`}
+          className={`${embedded ? 'bg-[color:var(--ui-tone-warning-bg)]' : 'ui-panel'} flex min-h-11 items-center gap-2 rounded-full px-3 text-[color:var(--ui-tone-warning-text)] transition hover:brightness-110 active:scale-[0.98]`}
           aria-label={t('dashboard.remoteVersion.aria', { revision: remoteRevision })}
         >
           <TriangleAlert size={15} aria-hidden />

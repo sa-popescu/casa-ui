@@ -29,7 +29,6 @@ export type GlassModalProps = {
   headerClassName?: string;
   bodyClassName?: string;
   footerClassName?: string;
-  backdropClassName?: string;
 };
 
 const SIZE_CLASS: Record<GlassModalSize, string> = {
@@ -101,7 +100,6 @@ export function GlassModal({
   headerClassName,
   bodyClassName,
   footerClassName,
-  backdropClassName,
 }: GlassModalProps) {
   const { t } = useI18n();
   const resolvedCloseLabel = closeLabel ?? t('platform.ui.closeModal');
@@ -182,7 +180,7 @@ export function GlassModal({
     className,
   );
   const responsivePanelClass = isResponsive
-    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:rounded-[1.25rem] md:border md:p-6'
+    ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:rounded-[var(--ui-radius-sheet)] md:border md:p-6'
     : '';
   const fullscreenPanelClass = isFullscreen
     ? 'h-[100dvh] max-w-none rounded-none border-0 p-4 pt-[calc(var(--app-safe-top)+1rem)] pb-[calc(var(--app-safe-bottom)+1rem)]'
@@ -201,7 +199,7 @@ export function GlassModal({
         >
           <div
             aria-hidden="true"
-            className={clsx('absolute inset-0 bg-[color:var(--ui-scrim)] backdrop-blur-2xl', backdropClassName)}
+            className="absolute inset-0 bg-[color:var(--ui-scrim)]"
             onClick={dismissible ? onClose : undefined}
           />
 
@@ -213,12 +211,12 @@ export function GlassModal({
             aria-describedby={description ? descriptionId : undefined}
             tabIndex={-1}
             className={clsx(
-              'liquid-glass-panel relative z-10 flex w-full min-h-0 flex-col overflow-hidden text-[color:var(--ui-text-primary)] outline-none',
+              'ui-panel relative z-10 flex w-full min-h-0 flex-col overflow-hidden outline-none',
               !isFullscreen && !isResponsive && SIZE_CLASS[size],
               isResponsive && RESPONSIVE_SIZE_CLASS[size],
               responsivePanelClass,
               fullscreenPanelClass,
-              variant === 'dialog' && 'max-h-[calc(100dvh-2rem)] rounded-[1.25rem] p-5 sm:max-h-[calc(100dvh-3rem)] sm:p-6',
+              variant === 'dialog' && 'max-h-[calc(100dvh-2rem)] rounded-[var(--ui-radius-sheet)] p-5 sm:max-h-[calc(100dvh-3rem)] sm:p-6',
               panelClassName,
             )}
             initial={{ opacity: 0, y: 18, scale: 0.98 }}
@@ -238,7 +236,7 @@ export function GlassModal({
                   type="button"
                   onClick={onClose}
                   disabled={!dismissible}
-                  className="glass-icon-button absolute right-0 top-0 h-11 w-11 disabled:opacity-35"
+                  className="ui-icon-button absolute right-0 top-0 h-11 w-11 disabled:opacity-35"
                   aria-label={resolvedCloseLabel}
                 >
                   <X size={16} />

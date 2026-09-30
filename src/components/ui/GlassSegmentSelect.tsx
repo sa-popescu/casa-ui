@@ -90,7 +90,7 @@ export function GlassSegmentSelect<T extends GlassSegmentValue>({
   };
 
   return (
-    <div className={clsx('liquid-segmented-control min-w-0', className)}>
+    <div className={clsx('segmented-control min-w-0', className)}>
       <div
         role="radiogroup"
         aria-label={ariaLabel}
@@ -121,8 +121,8 @@ export function GlassSegmentSelect<T extends GlassSegmentValue>({
               tabIndex={active || (value === undefined && index === enabledIndexes[0]) ? 0 : -1}
               onClick={() => onChange(option.value)}
               className={clsx(
-                'flex h-10 min-w-0 items-center justify-center rounded-full px-3 text-xs font-semibold transition-all active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-35',
-                active ? 'liquid-segmented-option-active' : 'liquid-segmented-option-inactive',
+                'flex h-10 min-w-0 items-center justify-center rounded-lg px-3 text-xs font-semibold transition-all active:scale-[0.96] disabled:cursor-not-allowed disabled:opacity-35',
+                active ? 'segmented-option-active' : 'segmented-option-inactive',
                 customClassName,
               )}
             >

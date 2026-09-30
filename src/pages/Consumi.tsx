@@ -561,7 +561,7 @@ function AbsentMetersSection({ onOpenConfiguration }: { onOpenConfiguration?: ()
           <button
             type="button"
             onClick={onOpenConfiguration}
-            className="glass-button mt-4 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
+            className="ui-button mt-4 min-h-11 px-4 text-sm font-medium"
           >
             {t('consumption.missing.action')}
           </button>
@@ -648,7 +648,7 @@ function ConsumptionSetupPanel({ onOpenConfiguration }: { onOpenConfiguration?: 
           <button
             type="button"
             onClick={onOpenConfiguration}
-            className="glass-button mt-5 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
+            className="ui-button mt-5 min-h-11 px-4 text-sm font-medium"
           >
             {t('consumption.setup.action')}
           </button>
@@ -769,7 +769,7 @@ export function ConsumptionDashboardPage({
                 <button
                   type="button"
                   onClick={reopenEditorSheet}
-                  className="glass-button mt-4 inline-flex min-h-11 items-center rounded-xl px-4 text-sm font-medium text-[color:var(--ui-text-primary)]"
+                  className="ui-button mt-4 min-h-11 px-4 text-sm font-medium"
                 >
                   {t('consumption.setup.action')}
                 </button>

@@ -50,4 +50,13 @@ describe('GlassModal', () => {
 
     expect(getByText('Continua').closest('footer')?.className).toContain('mt-auto');
   });
+
+  it('draws a solid panel on the plain scrim', () => {
+    const { getByRole } = render(<GlassModal isOpen onClose={() => undefined} title="Conferma" />);
+
+    const dialog = getByRole('dialog', { name: 'Conferma' });
+    expect(dialog.className).toContain('ui-panel');
+    expect(dialog.className).not.toMatch(/liquid-glass|backdrop-blur/);
+    expect((dialog.previousElementSibling as Element).className).toBe('absolute inset-0 bg-[color:var(--ui-scrim)]');
+  });
 });

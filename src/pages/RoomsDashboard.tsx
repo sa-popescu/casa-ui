@@ -99,7 +99,7 @@ const NEW_PROPERTY_OPTION_ID = '__new_property__';
 const ROOM_MODAL_INPUT_CLASS =
   'ui-input min-h-10 w-full rounded-xl px-4 py-2.5 text-sm transition-all focus:outline-none';
 const ROOM_MODAL_SECONDARY_BUTTON_CLASS =
-  'glass-button min-h-11 rounded-full px-5 text-xs font-semibold active:scale-95 disabled:cursor-wait disabled:opacity-60';
+  'ui-button min-h-11 px-5 text-xs font-semibold active:scale-95 disabled:cursor-wait disabled:opacity-60';
 const ROOM_FORM_INPUT_CLASS = 'ui-input cx-rooms-input';
 const ROOM_TITLE_DRAG_THRESHOLD_PX = 8;
 /**
@@ -331,6 +331,19 @@ type RoomsDashboardProps = {
   onPublishHiddenEntitiesByRoom?: (
     update: (current: HiddenRoomEntitiesByRoom) => HiddenRoomEntitiesByRoom,
   ) => Promise<unknown>;
+  // Home Assistant's entity, device and floor registries, as the board's
+  // registry service keeps them; Rooms reads them and never fetches its own.
+  registries?: RoomsRegistries;
+  // Asks for the registries again after Rooms moved devices.
+  onRefreshRegistries?: () => Promise<void>;
+};
+
+export type RoomsRegistryState = { loaded: boolean; payload: unknown };
+
+export type RoomsRegistries = {
+  entity: RoomsRegistryState;
+  device: RoomsRegistryState;
+  floor: RoomsRegistryState;
 };
 
 const GRID_BREAKPOINT_ORDER: GridEngineBreakpoint[] = ['2xl', 'xl', 'lg', 'md', 'sm', 'xs'];
@@ -1133,15 +1146,7 @@ function parseHaFloorEntry(payload: unknown): HaFloorEntry | null {
   };
 }
 
-async function fetchRegistrySnapshot(
-  onCallApi: NonNullable<RoomsDashboardProps['onCallApi']>,
-): Promise<RegistrySnapshot> {
-  const [entityPayload, devicePayload] = await Promise.all([
-    (await onCallApi({ type: 'config/entity_registry/list' }, { reportError: false })) ??
-      (await onCallApi({ type: 'config/entity_registry/list_for_display' }, { reportError: false })),
-    (await onCallApi({ type: 'config/device_registry/list' }, { reportError: false })) ??
-      (await onCallApi({ type: 'config/device_registry/list_for_display' }, { reportError: false })),
-  ]);
+function buildRegistrySnapshot(entityPayload: unknown, devicePayload: unknown): RegistrySnapshot {
   const registryDevices = parseRegistryDeviceEntries(devicePayload);
   const registryEntities = parseRegistryEntityEntries(entityPayload);
   const deviceAreaByDeviceId = buildDeviceAreaMap(registryDevices);
@@ -1192,6 +1197,8 @@ export function RoomsDashboard({
   requestedRoomId = null,
   sharedHiddenEntitiesByRoom = undefined,
   onPublishHiddenEntitiesByRoom = undefined,
+  registries = undefined,
+  onRefreshRegistries = undefined,
 }: RoomsDashboardProps) {
   const rt = useRoomsTranslations();
   const { formatNumber, t } = useI18n();
@@ -1611,50 +1618,28 @@ export function RoomsDashboard({
     setExpandedSectionIds({});
   }, [activeRoomId]);
 
+  // The entity and device registries come from the board's registry service,
+  // which keeps them current through Home Assistant's registry events.
+  const entityRegistryState = registries?.entity;
+  const deviceRegistryState = registries?.device;
   React.useEffect(() => {
-    if (!haConnected || !onCallApi) {
+    if (!haConnected || !entityRegistryState || !deviceRegistryState) {
       setEntityAreaByEntityId({});
       setRegistryEntityEntries([]);
       setRegistryDeviceEntries([]);
       setHasLoadedRegistryMetadata(true);
       return;
     }
-    let cancelled = false;
-    setHasLoadedRegistryMetadata(false);
-
-    const load = async () => {
-      try {
-        const snapshot = await fetchRegistrySnapshot(onCallApi);
-        if (cancelled) {
-          return;
-        }
-        setEntityAreaByEntityId(snapshot.entityAreaByEntityId);
-        setRegistryEntityEntries(snapshot.registryEntities);
-        setRegistryDeviceEntries(snapshot.registryDevices);
-      } catch {
-        if (cancelled) {
-          return;
-        }
-        setEntityAreaByEntityId({});
-        setRegistryEntityEntries([]);
-        setRegistryDeviceEntries([]);
-      } finally {
-        if (!cancelled) {
-          setHasLoadedRegistryMetadata(true);
-        }
-      }
-    };
-
-    void load();
-    const intervalId = window.setInterval(() => {
-      void load();
-    }, 30000);
-
-    return () => {
-      cancelled = true;
-      window.clearInterval(intervalId);
-    };
-  }, [haConnected, onCallApi]);
+    if (!entityRegistryState.loaded || !deviceRegistryState.loaded) {
+      setHasLoadedRegistryMetadata(false);
+      return;
+    }
+    const snapshot = buildRegistrySnapshot(entityRegistryState.payload, deviceRegistryState.payload);
+    setEntityAreaByEntityId(snapshot.entityAreaByEntityId);
+    setRegistryEntityEntries(snapshot.registryEntities);
+    setRegistryDeviceEntries(snapshot.registryDevices);
+    setHasLoadedRegistryMetadata(true);
+  }, [deviceRegistryState, entityRegistryState, haConnected]);
 
   React.useEffect(() => {
     if (!isManageOpen) {
@@ -1663,40 +1648,24 @@ export function RoomsDashboard({
     setAreaErrorById({});
   }, [isManageOpen]);
 
+  // The floors, from the same registry service.
+  const floorRegistryState = registries?.floor;
   React.useEffect(() => {
-    if (!haConnected || !onCallApi) {
+    if (!haConnected || !floorRegistryState) {
       setHaFloors([]);
       setIsLoadingAreaMetadata(false);
       setHasLoadedFloorMetadata(true);
       return;
     }
-
-    let cancelled = false;
-    setIsLoadingAreaMetadata(true);
-    setHasLoadedFloorMetadata(false);
-
-    const load = async () => {
-      const floorPayload = await onCallApi({ type: 'config/floor_registry/list' }, { reportError: false });
-      if (cancelled) {
-        return;
-      }
-      setHaFloors(parseHaFloorList(floorPayload));
-      setIsLoadingAreaMetadata(false);
-      setHasLoadedFloorMetadata(true);
-    };
-
-    void load().catch(() => {
-      if (!cancelled) {
-        setHaFloors([]);
-        setIsLoadingAreaMetadata(false);
-        setHasLoadedFloorMetadata(true);
-      }
-    });
-
-    return () => {
-      cancelled = true;
-    };
-  }, [haConnected, onCallApi]);
+    if (!floorRegistryState.loaded) {
+      setIsLoadingAreaMetadata(true);
+      setHasLoadedFloorMetadata(false);
+      return;
+    }
+    setHaFloors(parseHaFloorList(floorRegistryState.payload));
+    setIsLoadingAreaMetadata(false);
+    setHasLoadedFloorMetadata(true);
+  }, [floorRegistryState, haConnected]);
 
   const canUseHaAreaForm = Boolean(canManageRooms && haConnected && onCallApi);
 
@@ -2796,19 +2765,9 @@ export function RoomsDashboard({
     [sectionAddCandidates, selectedSectionAddTargetIds],
   );
 
-  const applyRegistrySnapshotState = React.useCallback((snapshot: RegistrySnapshot) => {
-    setEntityAreaByEntityId(snapshot.entityAreaByEntityId);
-    setRegistryEntityEntries(snapshot.registryEntities);
-    setRegistryDeviceEntries(snapshot.registryDevices);
-  }, []);
-
   const refreshRegistrySnapshot = React.useCallback(async () => {
-    if (!onCallApi) {
-      return;
-    }
-    const snapshot = await fetchRegistrySnapshot(onCallApi);
-    applyRegistrySnapshotState(snapshot);
-  }, [applyRegistrySnapshotState, onCallApi]);
+    await onRefreshRegistries?.();
+  }, [onRefreshRegistries]);
 
   const applyOptimisticRegistryAreaUpdate = React.useCallback(
     (targets: RoomSectionDeviceTarget[], nextAreaId: string | null) => {
@@ -4495,7 +4454,7 @@ export function RoomsDashboard({
               <section
                 key={property.id}
                 className={cn(
-                  'rounded-2xl border border-[color:var(--ui-border)] p-3.5 transition-all',
+                  'rounded-xl border border-[color:var(--ui-border)] p-3.5 transition-all',
                   isActiveProperty && 'bg-[color:var(--ui-fill-tertiary)]',
                 )}
               >
@@ -4681,7 +4640,7 @@ export function RoomsDashboard({
                     aria-label={rt('switchToProperty', { property: label })}
                     title={label}
                     className={cn(
-                      'liquid-glass-control touch-target-44 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-all active:scale-95',
+                      'ui-control touch-target-44 inline-flex h-9 shrink-0 cursor-pointer items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold tracking-tight transition-all active:scale-95',
                       isActiveProperty
                         ? 'text-[color:var(--ui-text-primary)]'
                         : 'text-[color:var(--ui-text-tertiary)] opacity-60',
@@ -4697,7 +4656,7 @@ export function RoomsDashboard({
               <button
                 type="button"
                 onClick={() => setIsPropertyLayerOpen(true)}
-                className="liquid-glass-control touch-target-44 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all active:scale-95"
+                className="ui-control touch-target-44 inline-flex h-9 w-9 shrink-0 cursor-pointer items-center justify-center rounded-full p-0 transition-all active:scale-95"
                 aria-label={rt('manageProperties')}
                 title={rt('manageProperties')}
               >
@@ -4736,7 +4695,7 @@ export function RoomsDashboard({
             className={cn(
               // `mr-1` pulls the control off the rounded screen corner on
               // phones, where the page gutter alone leaves it hard to reach.
-              'liquid-glass-control touch-target-44 mr-1 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center p-0 text-xs font-semibold tracking-tight transition-all active:scale-95 sm:mr-0 sm:w-auto sm:gap-1 sm:px-4',
+              'ui-control touch-target-44 mr-1 inline-flex h-11 w-11 shrink-0 cursor-pointer items-center justify-center rounded-full p-0 text-xs font-semibold tracking-tight transition-all active:scale-95 sm:mr-0 sm:w-auto sm:gap-1 sm:px-4',
             )}
             aria-label={rt('openFloors', { floor: currentFloorLabel })}
             aria-haspopup="dialog"

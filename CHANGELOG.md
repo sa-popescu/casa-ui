@@ -1,5 +1,46 @@
 # Changelog
 
+## 0.1.0-beta.29 - 2026-09-30
+
+### Added
+
+- Error reports: crashes, unhandled errors, failed chunk loads, bridge drop
+  loops and repeated command failures on any device are sent (redacted,
+  deduplicated, rate-limited) to Home Assistant's log under
+  `custom_components.casaui.frontend` (`casaui/client_log/report`), and
+  admins see them in Settings › Advanced › "Jurnal Casa UI"
+  (`casaui/client_log/list`).
+- The deploy script checks every deploy (entry loaded, panel version, every
+  asset served with the right type, the release's websocket commands, no new
+  Casa UI errors in the Core log) and rolls back on failure; `--restart`
+  restarts Core itself and waits for ZHA; `--dry-run` checks without
+  installing.
+- A nightly GitHub Actions job installs Casa UI into a real Home Assistant
+  (demo integration, Romanian) and drives it with Playwright.
+- The weather detail says when the chosen service (MotoMeteo) is not
+  answering and another one is shown in its place.
+
+### Changed
+
+- An entity store (useSyncExternalStore with per-entity subscriptions) feeds
+  the pages, so a state change re-renders only what reads it; registries load
+  once and follow Home Assistant's registry events (bridge protocol 7).
+  MainBoard went from 8,617 to 435 lines, split into focused hooks.
+- Languages load on demand: the entry chunk went from 1.31 MB to 0.54 MB.
+- Casa UI follows the language chosen in the Home Assistant profile, else the
+  server language, before the browser's.
+- A weather service that is chosen but not answering gives way to the best
+  available one.
+- A light turning on no longer grows its card and reorders Home.
+- One visual material: the remaining glass styles and skin.css are gone;
+  confirmation dialogs are readable in the light theme.
+- ESLint runs in `npm run verify` and CI.
+
+### Removed
+
+- The demo lamp, climate and speaker state (useDashboardState) and their
+  fallbacks; react-colorful.
+
 ## 0.1.0-beta.28 - 2026-09-30
 
 ### Added

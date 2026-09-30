@@ -1,7 +1,7 @@
 .camera-card {
   --camera-accent-rgb: 114 184 255;
   --camera-surface-rgb: 114 184 255;
-  --camera-radius: 1.55rem;
+  --camera-radius: var(--ui-radius-tile);
   container-name: camera-card;
   container-type: size;
   position: relative;
@@ -11,18 +11,6 @@
   min-height: 0;
   overflow: hidden;
   border-radius: var(--camera-radius);
-}
-
-.camera-card[data-camera-variant='mini'] {
-  --camera-radius: 1.05rem;
-}
-
-.camera-card[data-camera-variant='compact'] {
-  --camera-radius: 1.35rem;
-}
-
-.camera-card[data-camera-variant='full'] {
-  --camera-radius: 1.75rem;
 }
 
 .camera-card[data-camera-tone='recording'] {
@@ -49,15 +37,9 @@
   min-width: 0;
   min-height: 0;
   overflow: hidden;
+  border: 1px solid var(--ui-border);
   border-radius: inherit;
-  background:
-    radial-gradient(120% 90% at 16% 0%, rgb(var(--camera-surface-rgb) / 0.12), transparent 60%),
-    linear-gradient(145deg, rgb(var(--ui-glass-highlight-rgb) / 0.055), transparent),
-    var(--ui-surface-glass);
-  box-shadow:
-    inset 0 1px 0 rgb(var(--ui-glass-highlight-rgb) / 0.16),
-    0 16px 36px var(--ui-shadow-soft),
-    0 0 30px rgb(var(--camera-surface-rgb) / 0.08);
+  background: var(--ui-surface-primary);
 }
 
 .camera-card__visual {
@@ -117,9 +99,7 @@
   align-items: center;
   justify-content: center;
   pointer-events: none;
-  background: rgb(0 0 0 / 0.18);
-  backdrop-filter: blur(2px);
-  -webkit-backdrop-filter: blur(2px);
+  background: rgb(0 0 0 / 0.35);
 }
 
 .camera-card__loading span {
@@ -155,13 +135,8 @@
   min-width: 0;
   align-items: center;
   border: 1px solid rgb(255 255 255 / 0.14);
-  background:
-    radial-gradient(80% 140% at 20% 0%, rgb(255 255 255 / 0.2), transparent 56%),
-    rgb(0 0 0 / 0.25);
-  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.14), 0 8px 20px rgb(0 0 0 / 0.18);
-  color: rgb(255 255 255 / 0.82);
-  backdrop-filter: blur(18px) saturate(1.3);
-  -webkit-backdrop-filter: blur(18px) saturate(1.3);
+  background: rgb(0 0 0 / 0.55);
+  color: rgb(255 255 255 / 0.9);
 }
 
 .camera-card__status-chip {
@@ -278,8 +253,6 @@
     border: 0;
     background: transparent;
     box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 
   .camera-card__status-chip span:not(.camera-card__live-dot) {
@@ -301,8 +274,6 @@
     border: 0;
     background: transparent;
     box-shadow: none;
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
   }
 
   .camera-card__status-chip span:not(.camera-card__live-dot) {

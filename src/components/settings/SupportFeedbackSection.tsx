@@ -34,10 +34,10 @@ function SupportLink({ href, label, tone = 'default' }: SupportLinkProps) {
       href={href}
       target="_blank"
       rel="noopener noreferrer"
-      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-full border px-4 text-sm font-semibold transition-[transform,background-color,border-color] active:scale-[0.98] ${
+      className={`inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border px-4 text-sm font-semibold transition-[transform,background-color,border-color] active:scale-[0.98] ${
         tone === 'danger'
           ? 'border-[color:color-mix(in_srgb,var(--ui-danger)_32%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_8%,transparent)] text-[color:var(--ui-danger)] hover:bg-[color:color-mix(in_srgb,var(--ui-danger)_14%,transparent)]'
-          : 'liquid-glass-selection border-[color:var(--ui-border-strong)] text-[color:var(--ui-text-primary)]'
+          : 'border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-primary)] text-[color:var(--ui-text-primary)] hover:bg-[color:var(--ui-surface-secondary)]'
       }`}
     >
       {label}
@@ -62,7 +62,7 @@ function ChannelCard({
   return (
     <section className="dashboard-content-surface flex min-h-[15rem] flex-col rounded-xl p-5 sm:p-6">
       <div className="flex items-start gap-3.5">
-        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+        <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
           <Icon size={19} aria-hidden="true" />
         </span>
         <div className="min-w-0">
@@ -150,7 +150,7 @@ export default function SupportFeedbackSection({
       <section className="dashboard-content-surface rounded-xl p-5 sm:p-6">
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.25fr)_minmax(17rem,0.75fr)] lg:items-center">
           <div className="flex items-start gap-3.5">
-            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
+            <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
               <FileJson size={19} aria-hidden="true" />
             </span>
             <div>
@@ -168,7 +168,7 @@ export default function SupportFeedbackSection({
               <button
                 type="button"
                 onClick={onOpenDiagnostics}
-                className="liquid-glass-selection flex min-h-11 w-full items-center justify-center gap-2 rounded-full border border-[color:var(--ui-border-strong)] px-4 text-sm font-semibold"
+                className="ui-button w-full gap-2 px-4 text-sm font-semibold"
               >
                 {t('settings.support.openDiagnostics')}
                 <ChevronRight size={16} aria-hidden="true" />

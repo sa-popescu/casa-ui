@@ -58,7 +58,7 @@ export function GlassBottomSheet({
         className,
       )}
       panelClassName={clsx(
-        'liquid-glass-sheet !max-w-none !rounded-b-none !rounded-t-[2rem] border-x border-b-0 border-t !p-4 !pb-[calc(var(--app-safe-bottom)+1rem)] !pt-8 before:absolute before:left-1/2 before:top-3 before:h-1 before:w-10 before:-translate-x-1/2 before:rounded-full before:bg-[color:var(--ui-border-strong)] sm:!max-w-md sm:!rounded-[1.25rem] sm:border-b sm:!p-4 sm:!pt-8',
+        '!max-w-none !rounded-b-none !rounded-t-[var(--ui-radius-sheet)] border-x border-b-0 border-t !p-4 !pb-[calc(var(--app-safe-bottom)+1rem)] !pt-8 before:absolute before:left-1/2 before:top-3 before:h-1 before:w-10 before:-translate-x-1/2 before:rounded-full before:bg-[color:var(--ui-border-strong)] sm:!max-w-md sm:!rounded-[var(--ui-radius-sheet)] sm:border-b sm:!p-4 sm:!pt-8',
         panelClassName,
       )}
       headerClassName={clsx(
@@ -67,7 +67,6 @@ export function GlassBottomSheet({
       )}
       bodyClassName={clsx(showHeader ? undefined : '!mt-0', bodyClassName)}
       footerClassName={clsx('w-full', footerClassName)}
-      backdropClassName="!bg-[color:var(--ui-scrim)] !backdrop-blur-md"
       footer={footer}
     >
       {children}

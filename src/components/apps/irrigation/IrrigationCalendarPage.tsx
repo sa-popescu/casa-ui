@@ -107,7 +107,7 @@ export function IrrigationCalendarPage({
     <div className="space-y-4">
       <section className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-3.5 shadow-[var(--ui-shadow-card)] sm:p-5">
         <div className="flex items-center justify-between gap-3">
-          <button type="button" onClick={() => changeWeek(weekOffset - 1)} className="liquid-glass-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.previousWeek')}>
+          <button type="button" onClick={() => changeWeek(weekOffset - 1)} className="ui-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.previousWeek')}>
             <ChevronLeft className="h-4 w-4" />
           </button>
           <div className="min-w-0 text-center">
@@ -116,7 +116,7 @@ export function IrrigationCalendarPage({
               {isCurrentWeek ? t('irrigation.calendar.currentWeek') : t('irrigation.calendar.today')}
             </button>
           </div>
-          <button type="button" onClick={() => changeWeek(weekOffset + 1)} className="liquid-glass-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.nextWeek')}>
+          <button type="button" onClick={() => changeWeek(weekOffset + 1)} className="ui-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.calendar.nextWeek')}>
             <ChevronRight className="h-4 w-4" />
           </button>
         </div>

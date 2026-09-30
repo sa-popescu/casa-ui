@@ -1,4 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import type { HaEntityStore } from '../services/haEntityStore';
+import { noteClientLogCommandFailure } from '../services/clientLog';
 import type { MockEntityState, MockEntityStateMap } from '../types/ha';
 
 export type DeviceCommandPhase =
@@ -91,13 +93,17 @@ function errorMessage(error: unknown) {
 
 export function useDeviceCommandCoordinator({
   entities,
+  store,
   isReliable,
   defaultTimeoutMs = 8000,
   slowGraceMs = DEFAULT_SLOW_COMMAND_GRACE_MS,
   lateConfirmationWindowMs = DEFAULT_LATE_CONFIRMATION_WINDOW_MS,
   minimumTimeoutForEntity,
 }: {
-  entities: MockEntityStateMap;
+  // The states commands confirm against: a map, or the store's raw layer,
+  // which is watched without rendering the caller on every change.
+  entities?: MockEntityStateMap;
+  store?: Pick<HaEntityStore, 'getRawSnapshot' | 'subscribeRaw'>;
   isReliable: boolean;
   defaultTimeoutMs?: number;
   slowGraceMs?: number;
@@ -110,12 +116,18 @@ export function useDeviceCommandCoordinator({
   const [statuses, setStatuses] = useState<Record<string, DeviceCommandStatus>>({});
   const runtimeRef = useRef<Map<string, RuntimeCommand>>(new Map());
   const lateWatchRef = useRef<Map<string, LateWatch>>(new Map());
-  const entitiesRef = useRef(entities);
+  const entitiesRef = useRef<MockEntityStateMap>(entities ?? {});
+  const storeRef = useRef(store);
   const reliableRef = useRef(isReliable);
   const sequenceRef = useRef(0);
   const mountedRef = useRef(true);
-  entitiesRef.current = entities;
+  entitiesRef.current = entities ?? {};
+  storeRef.current = store;
   reliableRef.current = isReliable;
+  const readEntities = useCallback(
+    (): MockEntityStateMap => storeRef.current?.getRawSnapshot() ?? entitiesRef.current,
+    [],
+  );
 
   const publish = useCallback((status: DeviceCommandStatus) => {
     if (!mountedRef.current) return;
@@ -137,7 +149,7 @@ export function useDeviceCommandCoordinator({
     const runtime = runtimeRef.current.get(key);
     if (!runtime || (expectedId !== undefined && runtime.id !== expectedId)) return false;
     clearRuntimeTimer(runtime);
-    const entity = entitiesRef.current[runtime.status.entityId];
+    const entity = readEntities()[runtime.status.entityId];
     runtime.status = {
       ...runtime.status,
       phase: 'confirmed',
@@ -150,7 +162,7 @@ export function useDeviceCommandCoordinator({
     publish(runtime.status);
     runtime.onConfirmed?.(entity);
     return true;
-  }, [clearRuntimeTimer, publish]);
+  }, [clearRuntimeTimer, publish, readEntities]);
 
   const settleRollback = useCallback((
     key: string,
@@ -162,7 +174,7 @@ export function useDeviceCommandCoordinator({
     const runtime = runtimeRef.current.get(key);
     if (!runtime || (expectedId !== undefined && runtime.id !== expectedId)) return false;
     clearRuntimeTimer(runtime);
-    const entity = entitiesRef.current[runtime.status.entityId];
+    const entity = readEntities()[runtime.status.entityId];
     runtime.status = {
       ...runtime.status,
       phase,
@@ -179,9 +191,15 @@ export function useDeviceCommandCoordinator({
       });
     }
     publish(runtime.status);
+    // Counted, not sent: only the same failure repeating becomes a report.
+    noteClientLogCommandFailure({
+      domain: runtime.status.domain,
+      service: runtime.status.service,
+      reason,
+    });
     runtime.onRollback?.(reason, entity);
     return true;
-  }, [clearRuntimeTimer, lateConfirmationWindowMs, publish]);
+  }, [clearRuntimeTimer, lateConfirmationWindowMs, publish, readEntities]);
 
   // Only the status changes: the command's own callbacks already ran their
   // rollback, and replaying onConfirmed this late could undo newer work.
@@ -230,7 +248,7 @@ export function useDeviceCommandCoordinator({
         rollbackReason: 'connection_lost',
       };
       publish(status);
-      request.onRollback?.('connection_lost', entitiesRef.current[request.entityId]);
+      request.onRollback?.('connection_lost', readEntities()[request.entityId]);
       return false;
     }
 
@@ -281,7 +299,7 @@ export function useDeviceCommandCoordinator({
       return true;
     }
 
-    const entity = entitiesRef.current[request.entityId];
+    const entity = readEntities()[request.entityId];
     if (request.confirm?.(entity)) {
       settleConfirmed(key, id);
       return true;
@@ -314,7 +332,7 @@ export function useDeviceCommandCoordinator({
       }, slowGraceMs);
     }, timeoutMs);
     return true;
-  }, [defaultTimeoutMs, dropLateWatchesFor, publish, settleConfirmed, settleRollback, slowGraceMs]);
+  }, [defaultTimeoutMs, dropLateWatchesFor, publish, readEntities, settleConfirmed, settleRollback, slowGraceMs]);
 
   const cancelAll = useCallback((reason: DeviceCommandRollbackReason = 'cancelled') => {
     [...runtimeRef.current.keys()].forEach((key) => settleRollback(key, reason));
@@ -334,18 +352,30 @@ export function useDeviceCommandCoordinator({
     });
   }, []);
 
+  // Every command waiting for a state is checked against the new states.
+  const reconcile = useCallback((currentEntities: MockEntityStateMap) => {
+    runtimeRef.current.forEach((runtime, key) => {
+      if (runtime.status.phase !== 'awaiting_confirmation') return;
+      const entity = currentEntities[runtime.status.entityId];
+      if (runtime.confirm?.(entity)) settleConfirmed(key, runtime.id);
+    });
+    settleLateConfirmations(currentEntities);
+  }, [settleConfirmed, settleLateConfirmations]);
+
   useEffect(() => {
     if (!isReliable) {
       cancelAll('connection_lost');
       return;
     }
-    runtimeRef.current.forEach((runtime, key) => {
-      if (runtime.status.phase !== 'awaiting_confirmation') return;
-      const entity = entities[runtime.status.entityId];
-      if (runtime.confirm?.(entity)) settleConfirmed(key, runtime.id);
+    reconcile(readEntities());
+  }, [cancelAll, entities, isReliable, readEntities, reconcile]);
+
+  useEffect(() => {
+    if (!store) return undefined;
+    return store.subscribeRaw(() => {
+      if (reliableRef.current) reconcile(store.getRawSnapshot());
     });
-    settleLateConfirmations(entities);
-  }, [cancelAll, entities, isReliable, settleConfirmed, settleLateConfirmations]);
+  }, [reconcile, store]);
 
   useEffect(() => {
     // Re-arm on mount. React StrictMode mounts, unmounts and mounts again in

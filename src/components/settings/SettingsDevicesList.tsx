@@ -198,7 +198,7 @@ function DeviceSummary({
       {items.map((item) => (
         <div
           key={item.label}
-          className="min-w-0 rounded-[1.05rem] px-3.5 py-3 sm:px-4"
+          className="min-w-0 rounded-xl px-3.5 py-3 sm:px-4"
         >
           <strong className={`block text-xl font-semibold tracking-[-0.04em] ${item.tone}`}>
             {item.value}
@@ -461,7 +461,7 @@ export function SettingsDevicesList({
         <button
           type="button"
           onClick={() => setVisibleCount((current) => current + PAGE_SIZE)}
-          className="liquid-glass-selection mx-auto mt-4 flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold"
+          className="ui-selected mx-auto mt-4 flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold"
         >
           {t('settings.devices.showMore', { count: Math.min(PAGE_SIZE, filteredDevices.length - visibleCount) })}
         </button>
@@ -587,7 +587,7 @@ export function SettingsDeviceDetail({
             <button
               type="button"
               onClick={onOpenUpdates}
-              className="liquid-glass-control mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold"
+              className="ui-button mt-4 min-h-11 gap-2 px-4 text-sm font-semibold"
             >
               <DownloadCloud size={16} />
               {t('settings.devices.openUpdates')}

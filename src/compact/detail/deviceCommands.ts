@@ -55,16 +55,18 @@ function groupMembersOf(entity: MockEntityState | undefined): string[] {
 }
 
 export function createDeviceCommands({
-  states,
+  getStates,
   run,
   t,
 }: {
-  states: MockEntityStateMap;
+  // Read when a command runs, so it sees the state of that moment.
+  getStates: () => MockEntityStateMap;
   run: RunCoordinatedCommand;
   t: Translate;
 }) {
+  const entityOf = (entityId: string) => getStates()[entityId];
   const nameOf = (entityId: string) => {
-    const friendly = attribute(states[entityId], 'friendly_name');
+    const friendly = attribute(entityOf(entityId), 'friendly_name');
     return typeof friendly === 'string' && friendly.trim() ? friendly.trim() : entityId;
   };
   const unconfirmed = (entityId: string) => t('detailDevices.command.unconfirmed', { name: nameOf(entityId) });
@@ -101,7 +103,7 @@ export function createDeviceCommands({
   };
 
   const valveMoving = (entityId: string) => {
-    const state = states[entityId]?.state;
+    const state = entityOf(entityId)?.state;
     return state === 'opening' || state === 'closing';
   };
 
@@ -161,7 +163,7 @@ export function createDeviceCommands({
       call(entityId, 'turn_off', { key: 'action-stop', timeoutMs: SETTING_TIMEOUT_MS, confirm: stateIs('off') }),
 
     setNumber: (entityId: string, value: number) => {
-      const step = numberOf(attribute(states[entityId], 'step')) ?? 1;
+      const step = numberOf(attribute(entityOf(entityId), 'step')) ?? 1;
       return call(entityId, 'set_value', {
         key: 'number-value',
         payload: { value },
@@ -174,7 +176,7 @@ export function createDeviceCommands({
       call(entityId, 'select_option', { key: 'select-option', payload: { option }, timeoutMs: SETTING_TIMEOUT_MS, confirm: stateIs(option) }),
 
     toggleHumidifier: (entityId: string) => {
-      const next = states[entityId]?.state === 'on' ? 'off' : 'on';
+      const next = entityOf(entityId)?.state === 'on' ? 'off' : 'on';
       return call(entityId, next === 'on' ? 'turn_on' : 'turn_off', { key: 'humidifier-power', timeoutMs: SETTING_TIMEOUT_MS, confirm: stateIs(next) });
     },
 
@@ -195,7 +197,7 @@ export function createDeviceCommands({
       }),
 
     toggleWaterHeater: (entityId: string) => {
-      const turnOn = states[entityId]?.state === 'off';
+      const turnOn = entityOf(entityId)?.state === 'off';
       return call(entityId, turnOn ? 'turn_on' : 'turn_off', {
         key: 'water-heater-power',
         timeoutMs: APPLIANCE_TIMEOUT_MS,
@@ -242,7 +244,7 @@ export function createDeviceCommands({
     // The tile's tap: stop a valve on its way, otherwise open or close it.
     // False when there is nothing safe to do (moving, and it cannot stop).
     toggleValve: (entityId: string): boolean => {
-      const entity = states[entityId];
+      const entity = entityOf(entityId);
       if (valveMoving(entityId)) {
         const features = entity?.supportedFeatures ?? numberOf(attribute(entity, 'supported_features')) ?? 0;
         if ((features & VALVE_STOP) === 0) return false;

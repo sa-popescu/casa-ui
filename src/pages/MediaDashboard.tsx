@@ -67,7 +67,7 @@ type MediaCommands = ReturnType<typeof useMediaEntityCommands>;
 
 const CARD_CLASS = 'media-surface flex min-w-0 flex-col gap-4 p-4';
 const CONTROL_BUTTON_CLASS =
-  'liquid-glass-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-35';
+  'ui-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-35';
 
 function cn(...values: Array<string | false | null | undefined>) {
   return twMerge(clsx(values));

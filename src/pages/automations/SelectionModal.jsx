@@ -142,7 +142,6 @@ export function SelectionModal({
       size="lg"
       zIndex={260}
       closeLabel={t('automations.modal.close')}
-      backdropClassName="bg-[color:var(--ui-scrim)]"
       panelClassName="bg-[color:var(--ui-surface-primary)]"
       bodyClassName="flex flex-col overflow-hidden"
     >

@@ -1,4 +1,4 @@
-import { useMemo, useSyncExternalStore } from 'react';
+import { useSyncExternalStore } from 'react';
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import {
@@ -8,6 +8,8 @@ import {
 import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../../services/dashboardStorage';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
 import { mapHassEntitiesToMock } from '../../services/haLive';
+import { createHaEntityStore, type HaEntityStore } from '../../services/haEntityStore';
+import type { HaRegistryKind } from '../../services/haRegistryService';
 
 /**
  * A small, invented home for the MainBoard smoke test, and a fake Home
@@ -133,6 +135,8 @@ type FakeHomeAssistant = {
   unansweredMessages: string[];
   // Bumped on every change, so the hook's snapshot changes with it.
   version: number;
+  // What the panel bridge hands the board: the states, mapped, in a store.
+  store: HaEntityStore;
 };
 
 // What onboarding leaves behind: a shared configuration with an empty Home,
@@ -154,8 +158,17 @@ function createEmptySharedHouse() {
   });
 }
 
+function syncStore(home: FakeHomeAssistant) {
+  // The bridge keeps the last states while Home Assistant is offline.
+  if (home.status === 'connected' || home.status === 'offline') {
+    home.store.replace(mapHassEntitiesToMock(home.states, FIXTURE_HASS_URL, home.store.getRawSnapshot()));
+  } else {
+    home.store.clear();
+  }
+}
+
 function createFakeHomeAssistant(): FakeHomeAssistant {
-  return {
+  const home: FakeHomeAssistant = {
     status: 'connected',
     states: createFixtureStates(),
     systemData: { [HA_SHARED_HOUSE_CONFIGURATION_KEY]: createEmptySharedHouse() },
@@ -163,20 +176,43 @@ function createFakeHomeAssistant(): FakeHomeAssistant {
     serviceCalls: [],
     unansweredMessages: [],
     version: 0,
+    store: createHaEntityStore(),
   };
+  syncStore(home);
+  return home;
 }
 
 let fakeHa = createFakeHomeAssistant();
 const listeners = new Set<() => void>();
+const registryListeners = new Set<(kind: HaRegistryKind) => void>();
 
 function emitChange() {
   fakeHa = { ...fakeHa, version: fakeHa.version + 1 };
+  syncStore(fakeHa);
   listeners.forEach((listener) => listener());
 }
 
 export function resetFakeHomeAssistant() {
   fakeHa = createFakeHomeAssistant();
+  registryListeners.clear();
   listeners.forEach((listener) => listener());
+}
+
+/** Home Assistant reporting that a registry changed, as the bridge forwards it. */
+export function emitFakeRegistryEvent(kind: HaRegistryKind) {
+  registryListeners.forEach((listener) => listener(kind));
+}
+
+/** The store the fake bridge feeds, for tests that watch it. */
+export function getFakeStore(): HaEntityStore {
+  return fakeHa.store;
+}
+
+function subscribeRegistryEvents(listener: (kind: HaRegistryKind) => void) {
+  registryListeners.add(listener);
+  return () => {
+    registryListeners.delete(listener);
+  };
 }
 
 export function setFakeConnectionStatus(status: HaConnectionStatus) {
@@ -304,15 +340,18 @@ function getSnapshot() {
 const noop = () => undefined;
 const noopAsync = async () => undefined;
 
-const BRIDGE_CAPABILITIES = ['shared_configuration', 'app_configurations', 'ha_connection', 'batched_states', 'live_areas'];
+const BRIDGE_CAPABILITIES = [
+  'shared_configuration',
+  'app_configurations',
+  'ha_connection',
+  'batched_states',
+  'live_areas',
+  'registry_events',
+];
 
 /** Stands in for useHaPanelBridgeConnection: Casa UI running inside the panel. */
 export function useFakePanelBridgeConnection() {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
-  const haStates = useMemo(
-    () => (snapshot.status === 'connected' || snapshot.status === 'offline' ? mapHassEntitiesToMock(snapshot.states, FIXTURE_HASS_URL) : {}),
-    [snapshot.states, snapshot.status],
-  );
   return {
     isManagedByParent: true,
     bridgeProtocolVersion: 3,
@@ -323,12 +362,13 @@ export function useFakePanelBridgeConnection() {
     supportsAutomationConfig: false,
     supportsWebrtcSigning: false,
     supportsRadioStream: false,
+    supportsRegistryEvents: true,
+    subscribeRegistryEvents,
     hassUrl: FIXTURE_HASS_URL,
     status: snapshot.status,
     error: null,
-    haStates,
+    store: snapshot.store,
     haAreas: FIXTURE_AREAS,
-    lastUpdatedAt: Date.parse(FIXED_TIME),
     connect: noopAsync,
     disconnect: noop,
     callService,
@@ -338,13 +378,16 @@ export function useFakePanelBridgeConnection() {
 }
 
 /** Stands in for useHaLiveConnection: the direct websocket, unused inside the panel. */
+const idleStore = createHaEntityStore();
+
 export function useIdleLiveConnection() {
   return {
     status: 'disconnected' as HaConnectionStatus,
     error: null,
-    haStates: {},
+    store: idleStore,
     haAreas: [] as HaArea[],
-    lastUpdatedAt: null,
+    supportsRegistryEvents: true,
+    subscribeRegistryEvents: () => noop,
     connect: noopAsync,
     disconnect: noop,
     callService: async () => false,

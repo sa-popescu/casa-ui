@@ -480,7 +480,7 @@ export function OnboardingOrganizer({ callApi, canManage, onBack, onComplete, on
                 <span className="onboarding-choice-icon !h-8 !w-8 !rounded-[0.7rem]"><Building2 size={15} /></span>
                 <input aria-label={ot('organizer.floorName', { name: floor.originalName || ot('organizer.newFloor') })} value={floor.name} onChange={(event) => setFloors((current) => current.map((item) => item.key === floor.key ? { ...item, name: event.target.value } : item))} className="onboarding-input-shell h-10 min-w-0 px-3 text-sm text-[color:var(--ui-text-primary)] outline-none" />
                 <input aria-label={ot('organizer.floorLevel', { name: floor.name })} value={floor.level} inputMode="numeric" placeholder={ot('organizer.level')} onChange={(event) => setFloors((current) => current.map((item) => item.key === floor.key ? { ...item, level: event.target.value.replace(/[^\d-]/g, '') } : item))} className="onboarding-input-shell h-10 min-w-0 px-3 text-sm text-[color:var(--ui-text-primary)] outline-none" />
-                {floor.isNew ? <button type="button" onClick={() => removeDraftFloor(floor.key)} className="glass-icon-button h-9 w-9" aria-label={ot('common.remove', { name: floor.name })}><Trash2 size={14} /></button> : <span className="hidden h-9 w-9 sm:block" />}
+                {floor.isNew ? <button type="button" onClick={() => removeDraftFloor(floor.key)} className="ui-icon-button h-9 w-9" aria-label={ot('common.remove', { name: floor.name })}><Trash2 size={14} /></button> : <span className="hidden h-9 w-9 sm:block" />}
               </div>
             ))}
           </div>
@@ -499,7 +499,7 @@ export function OnboardingOrganizer({ callApi, canManage, onBack, onComplete, on
                 <span className="onboarding-choice-icon !h-8 !w-8 !rounded-[0.7rem]"><DoorOpen size={15} /></span>
                 <input aria-label={ot('organizer.roomName', { name: room.originalName || ot('organizer.newRoom') })} value={room.name} onChange={(event) => setRooms((current) => current.map((item) => item.key === room.key ? { ...item, name: event.target.value } : item))} className="onboarding-input-shell h-10 min-w-0 px-3 text-sm text-[color:var(--ui-text-primary)] outline-none" />
                 <GlassDropdown options={floorOptions} selected={floorOptions.find((option) => option.id === room.floorKey) ?? floorOptions[0]} onChange={(option) => setRooms((current) => current.map((item) => item.key === room.key ? { ...item, floorKey: option.id } : item))} ariaLabel={ot('organizer.roomFloor', { name: room.name })} size="compact" />
-                {room.isNew ? <button type="button" onClick={() => removeDraftRoom(room.key)} className="glass-icon-button h-9 w-9" aria-label={ot('common.remove', { name: room.name })}><Trash2 size={14} /></button> : <span className="hidden h-9 w-9 sm:block" />}
+                {room.isNew ? <button type="button" onClick={() => removeDraftRoom(room.key)} className="ui-icon-button h-9 w-9" aria-label={ot('common.remove', { name: room.name })}><Trash2 size={14} /></button> : <span className="hidden h-9 w-9 sm:block" />}
               </div>
             ))}
           </div>

@@ -28,6 +28,8 @@ import {
 } from 'lucide-react';
 import { useHaLiveConnection } from '../../hooks/useHaLiveConnection';
 import { useHaPanelBridgeConnection } from '../../hooks/useHaPanelBridgeConnection';
+import { useEntityStates } from '../../hooks/useHaEntities';
+import type { MockEntityStateMap } from '../../types/ha';
 import {
   buildHaOAuthAuthorizeUrl,
   clearHassAuthTokensStorage,
@@ -247,6 +249,11 @@ function WelcomeStep({ onContinue }: { onContinue: () => void }) {
   );
 }
 
+// How many entities the panel bridge has delivered, for the "home found" step.
+function countEntities(states: MockEntityStateMap) {
+  return Object.keys(states).length;
+}
+
 function countRegistryEntries(payload: unknown, key: 'entities' | 'devices') {
   if (Array.isArray(payload)) return payload.length;
   if (!payload || typeof payload !== 'object') return 0;
@@ -303,10 +310,12 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   const [discoveryMinimumElapsed, setDiscoveryMinimumElapsed] = useState(false);
   const usesPanelConnection = journey.connectionMethod === 'panel';
   const activeConnection = usesPanelConnection ? panelConnection : connection;
-  const latestHaStatesRef = useRef(activeConnection.haStates);
+  // The scan reads the states once, from the store, when it runs.
+  const activeStoreRef = useRef(activeConnection.store);
   const latestHaAreasRef = useRef(activeConnection.haAreas);
-  latestHaStatesRef.current = activeConnection.haStates;
+  activeStoreRef.current = activeConnection.store;
   latestHaAreasRef.current = activeConnection.haAreas;
+  const detectedEntityCount = useEntityStates(countEntities, Object.is, { store: panelConnection.store });
   const effectivePhase =
     forceConfiguration && journey.phase === 'done'
       ? usesPanelConnection
@@ -541,7 +550,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       const currentUser = currentUserPayload && typeof currentUserPayload === 'object'
         ? currentUserPayload as Record<string, unknown>
         : {};
-      const entityEntries = Object.entries(latestHaStatesRef.current);
+      const entityEntries = Object.entries(activeStoreRef.current.getSnapshot());
       const domains: Record<string, number> = {};
       entityEntries.forEach(([entityId]) => {
         const domain = entityId.split('.')[0] || 'other';
@@ -604,7 +613,6 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
 
   if (isDiscoveryPhase) {
     const showDetectedHome = panelReady && discoveryMinimumElapsed;
-    const detectedEntityCount = Object.keys(panelConnection.haStates).length;
     const detectedAreaCount = panelConnection.haAreas.length;
     const chooseManualConnection = () => {
       panelConnection.disconnect();

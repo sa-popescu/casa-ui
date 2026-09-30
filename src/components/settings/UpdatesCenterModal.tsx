@@ -142,14 +142,14 @@ export function UpdatesCenterModal({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.985 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full min-h-0 max-w-none flex-col overflow-hidden rounded-none border-0 text-[color:var(--ui-text-primary)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:w-full md:max-w-lg md:rounded-xl md:border"
+            className="ui-panel relative z-10 flex h-[100dvh] w-full min-h-0 max-w-none flex-col overflow-hidden rounded-none border-0 md:h-auto md:max-h-[calc(100dvh-4rem)] md:w-full md:max-w-lg md:rounded-[var(--ui-radius-sheet)] md:border"
           >
             {/* Header with back arrow */}
             <div className="shrink-0 border-b border-[color:var(--ui-border)] px-5 pb-4 pt-[calc(var(--app-safe-top)+1.25rem)] sm:px-6 md:pt-6">
               <button
                 type="button"
                 onClick={onClose}
-                className="glass-button min-h-11 w-fit rounded-full px-3 text-xs font-semibold"
+                className="ui-button min-h-11 w-fit px-3 text-xs font-semibold"
               >
                 <ArrowLeft size={15} />
                 <span className="truncate">{t('settings.updates.back')}</span>
@@ -273,7 +273,7 @@ export function UpdatesCenterModal({
                                       type="button"
                                       onClick={() => runItem(update.entityId, 'skip')}
                                       disabled={!isConnected || anyPending}
-                                      className="glass-button flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full text-xs font-semibold disabled:cursor-default disabled:opacity-45"
+                                      className="ui-button flex min-h-11 flex-1 gap-1.5 text-xs font-semibold disabled:cursor-default"
                                     >
                                       {isSkipping ? <Loader2 size={14} className="animate-spin" /> : <Clock size={14} />}
                                       {isSkipping ? t('settings.updates.skipping') : t('settings.updates.skip')}
@@ -315,7 +315,7 @@ export function UpdatesCenterModal({
                     type="button"
                     onClick={onUpdateAll}
                     disabled={!isConnected || isBusy || anyInstalling}
-                    className="glass-button flex min-h-12 w-full items-center justify-center gap-2 rounded-full text-sm font-semibold disabled:cursor-default disabled:opacity-45"
+                    className="ui-button flex min-h-12 w-full gap-2 text-sm font-semibold disabled:cursor-default"
                   >
                     <DownloadCloud size={16} />
                     {t('settings.updates.installAll', { count })}

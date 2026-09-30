@@ -473,7 +473,6 @@ export function SettingsDataBackupSection({
         dismissible={false}
         showCloseButton={false}
         zIndex={300}
-        backdropClassName="bg-black/78 backdrop-blur-3xl"
       >
         {resetStage ? (
           <div className="flex min-h-[15rem] flex-col items-center justify-center px-2 py-6 text-center">

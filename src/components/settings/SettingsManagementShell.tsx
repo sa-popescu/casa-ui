@@ -46,12 +46,12 @@ function ProfileIdentity({
     <div
       className={`flex min-w-0 items-center gap-3 ${
         compact
-          ? 'rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-3 shadow-[0_14px_30px_var(--ui-shadow-soft)]'
+          ? 'rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] p-3'
           : 'px-1 py-2'
       }`}
     >
       <span
-        className={`relative shrink-0 overflow-hidden rounded-full border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-glass-strong)] shadow-[0_12px_28px_var(--ui-shadow)] ${
+        className={`relative shrink-0 overflow-hidden rounded-full border border-[color:var(--ui-border-strong)] bg-[color:var(--ui-surface-primary)] ${
           compact ? 'h-14 w-14' : 'h-12 w-12'
         }`}
       >
@@ -107,11 +107,11 @@ export function SettingsManagementShell({
   if (isCompactViewport) {
     return (
       <div className="fixed inset-0 z-[220] flex h-[100dvh] flex-col overflow-hidden bg-[var(--ui-page-bg)] text-[color:var(--ui-text-primary)]">
-        <header className="flex shrink-0 items-center gap-3 border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-surface-glass-soft)] px-3 pb-3 pt-[calc(var(--app-safe-top)+0.65rem)] backdrop-blur-3xl">
+        <header className="flex shrink-0 items-center gap-3 border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-bg-canvas)] px-3 pb-3 pt-[calc(var(--app-safe-top)+0.65rem)]">
           <button
             type="button"
             onClick={onBack}
-            className="liquid-glass-control touch-target-44 flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-transform active:scale-[0.96]"
+            className="ui-control touch-target-44 flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-[0.96]"
             aria-label={showDetailOnCompact ? t('settings.management.backTo', { title: menuTitle }) : t('settings.management.backDashboard')}
           >
             <ChevronLeft size={18} />
@@ -158,12 +158,12 @@ export function SettingsManagementShell({
       <button
         type="button"
         onClick={onClose}
-        className="absolute inset-0 bg-[color:var(--ui-scrim)] backdrop-blur-lg"
+        className="absolute inset-0 bg-[color:var(--ui-scrim)]"
         aria-label={t('settings.management.closeSettings')}
       />
       <div className="pointer-events-none absolute inset-0 flex items-center justify-center p-5 lg:p-8">
-        <section className="liquid-glass-panel pointer-events-auto grid h-[min(90dvh,840px)] w-full max-w-[1160px] grid-cols-[18.5rem_minmax(0,1fr)] overflow-hidden rounded-xl border border-[color:var(--ui-border-strong)] text-[color:var(--ui-text-primary)] shadow-[0_36px_100px_var(--ui-shadow)]">
-          <aside className="flex min-h-0 flex-col border-r border-[color:var(--ui-separator)] bg-[color:var(--ui-surface-glass-soft)] p-4 backdrop-blur-3xl lg:p-5">
+        <section className="ui-panel pointer-events-auto grid h-[min(90dvh,840px)] w-full max-w-[1160px] grid-cols-[18.5rem_minmax(0,1fr)] overflow-hidden rounded-[var(--ui-radius-sheet)]">
+          <aside className="flex min-h-0 flex-col border-r border-[color:var(--ui-separator)] bg-[color:var(--ui-surface-secondary)] p-4 lg:p-5">
             <ProfileIdentity
               displayName={displayName}
               displayEmail={displayEmail}
@@ -196,7 +196,7 @@ export function SettingsManagementShell({
               <button
                 type="button"
                 onClick={onClose}
-                className="liquid-glass-control flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-transform hover:brightness-110 active:scale-[0.96]"
+                className="ui-control flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-transform active:scale-[0.96]"
                 aria-label={t('settings.management.close')}
               >
                 <X size={18} />

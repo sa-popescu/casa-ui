@@ -72,7 +72,7 @@ export function DashboardSaveIndicator({ status, embedded = false }: DashboardSa
 
   return (
     <div
-      className={`${embedded ? '' : 'liquid-glass-control shadow-xl'} pointer-events-none inline-flex min-h-9 items-center rounded-full px-3 py-1.5 text-xs font-semibold transition-[gap] duration-300 ${
+      className={`${embedded ? '' : 'ui-panel'} pointer-events-none inline-flex min-h-9 items-center rounded-full px-3 py-1.5 text-xs font-semibold transition-[gap] duration-300 ${
         showLabel ? 'gap-2' : 'gap-0'
       } ${
         isError

@@ -873,13 +873,13 @@ function SecuritySensorList({ sensors, query, onQueryChange, isEditMode = false,
             {isEditMode ? `${selectedCount}/${totalCount}` : sensors.length}
           </span>
           {isEditMode ? (
-            <button type="button" onClick={onOpenSelector} className="glass-button min-h-11 rounded-full px-3 text-xs font-semibold">
+            <button type="button" onClick={onOpenSelector} className="ui-button min-h-11 px-3 text-xs font-semibold">
               <SlidersHorizontal className="h-3.5 w-3.5" />
               {t('security.action.select')}
             </button>
           ) : null}
           {!isEditMode && hiddenOnMobileCount > 0 ? (
-            <button type="button" onClick={onOpenAll} className="glass-button min-h-11 rounded-full px-3 text-xs font-semibold sm:hidden">
+            <button type="button" onClick={onOpenAll} className="ui-button min-h-11 px-3 text-xs font-semibold sm:hidden">
               {t('security.sensors.more', { count: hiddenOnMobileCount })}
             </button>
           ) : null}
@@ -895,7 +895,7 @@ function SecuritySensorList({ sensors, query, onQueryChange, isEditMode = false,
   );
 }
 
-function SecuritySensorDirectoryPage({ sensors, query, onQueryChange, onBackToOverview, scrollContainerRef }) {
+function SecuritySensorDirectoryPage({ sensors, query, onQueryChange, onBackToOverview }) {
   const { t } = useI18n();
   return (
     <section className="dashboard-content-surface min-h-full rounded-none border-0 bg-transparent">
@@ -903,7 +903,6 @@ function SecuritySensorDirectoryPage({ sensors, query, onQueryChange, onBackToOv
         title={t('security.sensors.pageTitle')}
         subtitle={t('security.sensors.pageSubtitle')}
         onBack={onBackToOverview}
-        scrollContainerRef={scrollContainerRef}
         trailing={<span className="inline-flex shrink-0 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--ui-text-secondary)]">{sensors.length}</span>}
       />
       <div className="px-4 py-5 pb-[calc(var(--app-safe-bottom)+1.25rem)] sm:px-8 sm:py-6">
@@ -927,7 +926,6 @@ function SecurityCameraSection({
   onOpenAll,
   onOpenCamera,
   onBackToOverview,
-  scrollContainerRef,
 }) {
   const { t } = useI18n();
   const visibleCameras = isDedicatedPage ? cameras : cameras.slice(0, previewLimit);
@@ -945,7 +943,6 @@ function SecurityCameraSection({
           title={t('security.cameras.title')}
           subtitle={t('security.cameras.pageSubtitle')}
           onBack={onBackToOverview}
-          scrollContainerRef={scrollContainerRef}
           trailing={<span className="inline-flex shrink-0 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-2.5 py-1 text-[11px] font-semibold text-[color:var(--ui-text-secondary)]">{cameras.length}</span>}
         />
       ) : (
@@ -979,7 +976,7 @@ function SecurityCameraSection({
             <button
               type="button"
               onClick={onOpenSelector}
-              className="glass-button min-h-11 rounded-full px-3 text-xs font-semibold"
+              className="ui-button min-h-11 px-3 text-xs font-semibold"
             >
               <SlidersHorizontal className="h-3.5 w-3.5" />
               {t('security.action.select')}
@@ -989,7 +986,7 @@ function SecurityCameraSection({
             <button
               type="button"
               onClick={isEditMode ? onOpenSelector : onOpenAll}
-              className="glass-button min-h-11 rounded-full px-3 text-xs font-semibold"
+              className="ui-button min-h-11 px-3 text-xs font-semibold"
             >
               {isEditMode
                 ? t('security.cameras.excluded', { count: hiddenCount })
@@ -1188,7 +1185,6 @@ export function SecurityDashboard({
   const [isMobileSecurityEditMode, setIsMobileSecurityEditMode] = useState(false);
   const alarmCommandContextRef = useRef({ available: false, entityId: '' });
   const authSessionActiveRef = useRef(false);
-  const securityDirectoryScrollRef = useRef(null);
   const effectiveSecurityEditMode = canManageSecurity && (isEditMode || isMobileSecurityEditMode);
 
   const availableAlarmEntities = useMemo(
@@ -1928,7 +1924,7 @@ export function SecurityDashboard({
   const isSecurityDirectoryView = isCameraDirectoryView || isSensorDirectoryView;
 
   return (
-    <div ref={isSecurityDirectoryView ? securityDirectoryScrollRef : undefined} className={isSecurityDirectoryView ? 'h-full w-full overflow-y-auto p-0' : 'dashboard-page-scroll'}>
+    <div className={isSecurityDirectoryView ? 'h-full w-full overflow-y-auto p-0' : 'dashboard-page-scroll'}>
       {!isSecurityDirectoryView ? (
         <header className="dashboard-page-content-wide">
           <div className="flex flex-wrap items-start justify-between gap-4">
@@ -1943,7 +1939,7 @@ export function SecurityDashboard({
                   aria-label={t(isMobileSecurityEditMode ? 'security.page.editEnd' : 'security.page.editStart')}
                   aria-pressed={isMobileSecurityEditMode}
                   onClick={() => setIsMobileSecurityEditMode((current) => !current)}
-                  className="liquid-glass-control touch-target-44 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] md:hidden"
+                  className="ui-control touch-target-44 inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] md:hidden"
                 >
                   {isMobileSecurityEditMode ? <Check className="h-4 w-4" /> : <Pencil className="h-4 w-4" />}
                 </button>
@@ -1967,7 +1963,6 @@ export function SecurityDashboard({
             onOpenSelector={() => setIsCameraSelectorOpen(true)}
             onBackToOverview={openSecurityOverviewPage}
             onOpenCamera={setActiveCameraEntityId}
-            scrollContainerRef={securityDirectoryScrollRef}
           />
         </div>
       ) : isSensorDirectoryView ? (
@@ -1977,7 +1972,6 @@ export function SecurityDashboard({
             query={sensorSearchQuery}
             onQueryChange={setSensorSearchQuery}
             onBackToOverview={openSecurityOverviewPage}
-            scrollContainerRef={securityDirectoryScrollRef}
           />
         </div>
       ) : (
@@ -2039,7 +2033,7 @@ export function SecurityDashboard({
                     <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{t('security.settings.deviceConfirmation')}</p>
                     <p className="mt-1 text-xs text-[color:var(--ui-text-secondary)]">{biometricStatus}</p>
                     <div className="mt-3 flex flex-wrap gap-2">
-                      <button type="button" onClick={enrollBiometric} disabled={isBiometricBusy || !biometricAvailable} className="glass-button min-h-11 rounded-xl px-3 text-xs font-semibold">
+                      <button type="button" onClick={enrollBiometric} disabled={isBiometricBusy || !biometricAvailable} className="ui-button min-h-11 px-3 text-xs font-semibold">
                         {isBiometricBusy
                           ? t(deviceAuth.isEnrolled ? 'security.settings.verifying' : 'security.settings.creating')
                           : t(deviceAuth.isEnrolled ? 'security.settings.verifyDevice' : 'security.settings.createPasskey')}
@@ -2185,7 +2179,7 @@ export function SecurityDashboard({
         dismissible={!isAuthBusy}
         footer={
           <div className="grid w-full grid-cols-2 gap-2">
-            <button type="button" onClick={() => setDangerActionState(null)} className="glass-button min-h-11 rounded-full px-4 text-sm font-semibold">
+            <button type="button" onClick={() => setDangerActionState(null)} className="ui-button min-h-11 px-4 text-sm font-semibold">
               {t('security.sos.cancel')}
             </button>
             <button

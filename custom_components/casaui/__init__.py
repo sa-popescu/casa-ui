@@ -14,6 +14,7 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from .client_log import async_register_client_log
 from .const import (
     BABY_PANEL_ICON,
     BABY_PANEL_ROUTE,
@@ -196,6 +197,9 @@ async def async_setup_entry(
     if not domain_data.get("shared_config_registered"):
         async_register_shared_config(hass)
         domain_data["shared_config_registered"] = True
+    if not domain_data.get("client_log_registered"):
+        async_register_client_log(hass)
+        domain_data["client_log_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(

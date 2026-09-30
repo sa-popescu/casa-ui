@@ -12,6 +12,7 @@ There is no longer a localized `Coming soon` gate on any route. The security, au
 
 - Central provider in `src/i18n/I18nProvider.tsx`.
 - Typed catalogs split across the modules in `src/i18n/`, aggregated by `src/i18n/translations.ts`.
+- The app never imports those modules at run time: the build serves each language as its own chunk (`localeCatalogsPlugin` in `vite.config.ts`), `main.tsx` loads the starting one before the first render and `I18nProvider` loads the next before switching. Loaded catalogs live in `src/i18n/catalogStore.ts`; unit tests register all four through `src/test/setupCatalogs.ts`. Authoring is unchanged.
 - Available languages: `it`, `en`, `fr`, `ro`, declared as `SUPPORTED_LOCALES` in `src/i18n/I18nProvider.tsx`. Romanian is complete.
 - English is the default locale (`DEFAULT_LOCALE`) and the first fallback; Italian is the second (`FALLBACK_LOCALES = ['en', 'it']`). A key missing everywhere returns the key itself instead of a blank string.
 - Initial language taken from Home Assistant, then from the browser, with English as the default when neither yields a supported locale.

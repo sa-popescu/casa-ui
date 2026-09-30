@@ -36,9 +36,29 @@ function buildCallApi() {
   });
 }
 
+// The registries as the board's registry service hands them to Rooms.
+const REGISTRIES = {
+  entity: {
+    loaded: true,
+    payload: {
+      entities: Object.keys(HA_STATES).map((entityId) => ({ entity_id: entityId, area_id: AREA_ID, device_id: null })),
+    },
+  },
+  device: { loaded: true, payload: { devices: [] } },
+  floor: { loaded: true, payload: [] },
+};
+
 function renderRoom(callApi = buildCallApi()) {
   const view = render(
-    <RoomsDashboard haConnected canManageRooms haAreas={HA_AREAS} haStates={HA_STATES} onCallApi={callApi} onToggleTile={vi.fn()} />,
+    <RoomsDashboard
+      haConnected
+      canManageRooms
+      haAreas={HA_AREAS}
+      haStates={HA_STATES}
+      onCallApi={callApi}
+      registries={REGISTRIES}
+      onToggleTile={vi.fn()}
+    />,
   );
   return { ...view, callApi };
 }

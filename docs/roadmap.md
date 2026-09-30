@@ -1124,6 +1124,168 @@ Verified on 2026-09-30:
   deletion;
 - ESLint is not in the gate yet.
 
+### Testing layers
+
+State: the third layer was added on 2026-09-30 (step 1 of the "PRO" plan).
+
+Casa UI is tested at three levels, each catching what the one before cannot:
+
+1. Unit tests (`npm run test:unit`, Vitest, `src/**/*.test.*`): models,
+   hooks and components in jsdom, with Home Assistant faked at the function
+   level. Fast, part of `npm run verify` on every push.
+2. Harness e2e (`npm run test:e2e`, Playwright, `tests/*.spec.cjs`): the real
+   app in Chromium inside `dev-harness.html`, which runs the real panel bridge
+   from `docs/home-assistant-panel-bridge.md` with a fake `hass` answering from
+   `tests/fixtures/sample-home.json`. It checks screens, navigation and
+   commands at phone, tablet and desktop widths, but the Python integration,
+   Home Assistant's frontend and its websocket are all stand-ins. Runs on
+   every push (`verify.yml`).
+3. Real Home Assistant e2e (`.github/workflows/real-ha-e2e.yml`,
+   `tests/real-ha/`): the official Home Assistant container (pinned, 2026.9.4)
+   with the `demo` integration and Romanian as the server language, Casa UI
+   staged by `scripts/stage-integration.sh` exactly as a deploy installs it,
+   onboarded and configured through the REST and websocket APIs by
+   `tests/real-ha/provision.cjs`. Playwright then opens `/casaui` signed in as
+   the owner and checks that the panel serves this build, Home is generated
+   from demo devices, a tile switches a demo light in Home Assistant, the
+   detail sheet opens, Rooms, Media, Settings and TV render, the app follows
+   the server language while the browser is en-US, the `casaui/*` websocket
+   commands answer both through the bridge and directly, and the app logs no
+   error in the browser. The job also fails on any error from Casa UI in the
+   Home Assistant log. It runs nightly, on pull requests to `main`, on
+   changes to the suite itself and by hand (workflow_dispatch, with an
+   optional Home Assistant version), and needs Docker, so it only runs in
+   GitHub Actions.
+
+Running layer 3 without Docker: `CASAUI_E2E_TARGET=harness npx playwright test
+--config tests/real-ha/playwright.config.cjs` runs the same specs against the
+dev harness (the checks that need the real integration are skipped), and
+`node --test tests/real-ha/support/*.test.cjs` covers the suite's helpers. When
+a check fails in CI, the artifact holds the Playwright report with screenshots
+and traces, and the whole Home Assistant log; a browser error that is expected
+there and says nothing about Casa UI goes into `KNOWN_BENIGN` in
+`tests/real-ha/support/appErrors.cjs`, with its reason.
+
+### Language catalogs loaded per language
+
+State: done on 2026-09-30 (phase 4).
+
+- the catalogs are still written one module per feature under `src/i18n/`,
+  with all four languages side by side, and `TranslationKey` still comes from
+  them at compile time; nothing changes for whoever edits a string;
+- the build no longer bundles them: `localeCatalogsPlugin` in `vite.config.ts`
+  evaluates `src/i18n/translations.ts` and serves each language as its own
+  lazy chunk (`locale-it`, `locale-en`, `locale-fr`, `locale-ro`); the entry
+  keeps only the error screen strings;
+- `main.tsx` loads the starting language (the device choice, else the
+  browser's) before the first render, so no key ever shows; if Home Assistant
+  chose another language last time, that one is fetched alongside, so the
+  panel switches to it as soon as it reports it;
+- a language change keeps the current language on screen until the next one
+  has arrived; `translateForLocale` stays synchronous for services and models
+  outside React, and answers in the language on screen when asked for one this
+  page never loaded;
+- a failed download at start goes to the error boundary, which reloads once
+  when the cause is a stale build, as it does for a lazy route.
+
+Measured on the production build (raw / gzip):
+
+- entry chunk: 1.31 MB / 339 kB before, 0.54 MB / 169 kB after;
+- one language: 0.18-0.20 MB / 45-50 kB, fetched on demand;
+- what a session downloads before the first render, JS only: 1.31 MB / 339 kB
+  before, about 0.73 MB / 216 kB after;
+- total JS + CSS: unchanged at about 5.15 MB, since all four languages still
+  ship; `scripts/check-bundle-budget.mjs` now has a limit for the entry chunk
+  (0.7 MB warning, 0.9 MB blocking), a per-chunk limit of 1.0 / 1.3 MB instead
+  of 2.5 / 2.9 MB, and a total limit of 5.4 / 6.0 MB instead of 5.4 / 6.6 MB.
+
+Still open: the onboarding catalog (`onboardingTranslations.ts`, about 40 kB for
+the four languages) is still in the entry chunk, and the rooms catalog is in the
+Rooms chunk; both keep their own lookup and could move to the same mechanism.
+
+### Entity store, registries and the MainBoard split
+
+State: done on 2026-09-30 (phase 2).
+
+Home Assistant's states no longer live in React state:
+
+- `src/services/haEntityStore.ts` is an external store read with
+  `useSyncExternalStore`. It keeps what Home Assistant reported (the raw layer,
+  which commands confirm against) and a view with the commands in flight and
+  their feedback laid over it. An entity that did not change keeps its object,
+  so a reading on one sensor re-renders only what shows that sensor;
+- both transports (`useHaPanelBridgeConnection`, `useHaLiveConnection`) write
+  into their own store, and `HaDataProvider` (`src/context/HaDataContext.tsx`)
+  hands the active one to the screens. Components read it with `useEntity`,
+  `useEntities`, `useEntityStates(selector)` and `useHaStates`
+  (`src/hooks/useHaEntities.ts`); the render counts are pinned by
+  `useHaEntities.test.tsx`;
+- the pages that need the whole map (Rooms, Media, Security, Settings, the
+  sheets) subscribe through `WithHaStates`, so the shell around them does not
+  render on a state change; Home reads only its cards' entities through
+  `selectHomeStates`;
+- the command hooks read the store when a command runs instead of closing over
+  a map, and the pending controllers reconcile on `subscribeRaw`.
+
+The registries (entity, device, area, label, floor) come from one service,
+`src/services/haRegistryService.ts`: each kind loads once, when a screen first
+asks for it (`useHaRegistries`), and reloads after its `*_registry_updated`
+event. The live websocket subscribes to those events directly; the panel
+bridge forwards them from protocol 7 (capability `registry_events`, an exact
+allow-list of the five events, batched every 500 ms, see
+`docs/home-assistant-panel-bridge.md`). A five-minute poll, and a refresh when
+the page comes back, remain only as a fallback for older parents. The panel
+script needs to be refreshed on the installation to get protocol 7.
+
+The demo state is gone: `useDashboardState` (1,483 lines, with its invented
+weather, forecasts and user name) was deleted. `useWeatherForecast` reads the
+real weather entity and reports `unavailable` without one and `offline`
+without Home Assistant.
+
+`MainBoard.tsx` went from 8,617 to 435 lines. `MainBoard` connects to Home
+Assistant (`useHaConnection`) and provides the store; `MainBoardShell` inside
+it wires hooks and components that each live in
+`src/components/dashboard/mainboard/`, none over 400 lines:
+
+- connection and access: `useHaConnection`, `useAdminGuards` (the guarded
+  service, API and REST calls), `useOAuthFlow`, `useHaServiceRegistry`;
+- layout and editing: `useBoardEditing` over `useDashboardLayoutState`,
+  `useDashboardPersistence`, `useEditorSession`, `useEditorSessionActions`,
+  `useLayoutMutations`, `useWidgetLiveSync` and `useFavoriteGridProjection`,
+  with the grid rules in `widgetGridRules.ts`, `widgetGridLayout.ts` and
+  `widgetGridGeometry.ts`;
+- commands: `useDeviceCommands` composes the light, fan, climate, cover,
+  vacuum, media, camera and security hooks; the security flow is split into
+  `useAlarmCommands` and `useLockCommands`, moved unchanged, with the keypad
+  state in `useSecurityQuickAuthState`; `entityOverlay.ts` builds what the
+  store lays over the states;
+- navigation and shell: `useShellNavigation`, `useCompactNavItems`,
+  `useActivityInbox`, `useMainGuides`, `homeHeading.ts`, `ShellLayers.tsx`;
+- people and activity: `useProfileMembers`, `useProfileMovement`,
+  `useActivityFeeds`, `useSensorHistory`, `useDetailSelection`;
+- pages and overlays: `MainBoardRoutes` with `ProfileRoute`, `SecurityRoute`
+  and `SettingsRoute`, `MainBoardSheets`, `EditSessionDialogs`,
+  `SecurityQuickAuthLayer`; the lazy loaders are all in
+  `mainBoardWorkspaces.tsx`, and `mainBoardLazyBoundaries.test.ts` now fails
+  when any board file imports a lazy page statically.
+
+Fixed along the way: the layout overrides were written to a module-level
+global during render (`setActiveWidgetTypeLayoutOverrides`, now removed with
+the span proxies that read it), and the guarded API call was missing `t` in
+its dependencies. The panel bridge now translates its messages through a ref,
+so the language catalog arriving after the first paint no longer rejects the
+requests in flight.
+
+Still open:
+
+- a light that turns on still grows its card in the saved layout, which can
+  reorder compact Home tiles; decide whether the compact Home should ignore
+  that growth;
+- the `__dashboard_pending_*` attributes the overlay writes are read only for
+  the lock; the others could go;
+- onboarding still fetches the registries once on its own, outside the
+  service.
+
 ## Gate for the sellable beta
 
 The beta can be distributed commercially when all these points are satisfied:

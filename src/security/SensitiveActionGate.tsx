@@ -145,13 +145,12 @@ export function SensitiveActionGateProvider({
         size="sm"
         zIndex={285}
         showCloseButton={false}
-        backdropClassName="bg-black/75 backdrop-blur-3xl"
         footer={
           <>
             <button
               type="button"
               onClick={() => settlePending(false)}
-              className="glass-button rounded-xl px-4 py-2.5 text-sm text-white/70"
+              className="ui-button px-4 py-2.5 text-sm"
             >
               {t('platform.gate.cancel')}
             </button>
@@ -159,26 +158,26 @@ export function SensitiveActionGateProvider({
               type="button"
               onClick={() => { void confirmPending(); }}
               disabled={!canConfirm || isConfirming}
-              className="glass-button rounded-xl border-blue-300/45 bg-blue-500/18 px-4 py-2.5 text-sm font-semibold text-blue-50 disabled:cursor-not-allowed disabled:opacity-45"
+              className="ui-button ui-button-primary px-4 py-2.5 text-sm font-semibold"
             >
               {isConfirming ? t('auth.checking') : t('auth.confirm')}
             </button>
           </>
         }
       >
-        <p className="text-xs leading-relaxed text-white/55">{t('platform.gate.note')}</p>
+        <p className="text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">{t('platform.gate.note')}</p>
         {expectedPhrase ? (
           <label className="mt-4 block">
-            <span className="text-xs font-medium text-white/65">
+            <span className="text-xs font-medium text-[color:var(--ui-text-secondary)]">
               {phrasePromptBefore}
-              <strong className="text-white">{expectedPhrase}</strong>
+              <strong className="text-[color:var(--ui-text-primary)]">{expectedPhrase}</strong>
               {phrasePromptAfter}
             </span>
             <input
               value={phraseInput}
               onChange={(event) => setPhraseInput(event.target.value)}
               autoComplete="off"
-              className="mt-2 w-full rounded-xl border border-white/12 bg-white/[0.06] px-3 py-2.5 text-sm text-white outline-none focus:border-blue-300/55"
+              className="ui-input mt-2 w-full rounded-xl px-3 py-2.5 text-sm outline-none"
             />
           </label>
         ) : null}

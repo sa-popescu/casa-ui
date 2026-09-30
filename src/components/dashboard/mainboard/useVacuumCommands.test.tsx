@@ -15,27 +15,29 @@ const vacuumWidget = {
   layout: { i: 'vacuum-card', x: 0, y: 0, w: 2, h: 1 },
 } as Widget;
 
-function createHarness(overrides: Record<string, unknown> = {}) {
+function createHarness({
+  haStates = {},
+  haStatesForUi = {},
+  ...overrides
+}: { haStates?: MockEntityStateMap; haStatesForUi?: MockEntityStateMap; [key: string]: unknown } = {}) {
   const runHaCoordinatedCommand = vi.fn(async (_args: HaCoordinatedCommandArgs) => true);
   const reportUnconfirmedCommand = vi.fn();
   const callHaService = vi.fn(async () => true);
   const run = vi.fn(async (_request: DeviceCommandRequest) => true);
-  const setWidgets = vi.fn();
-  const updateWidget = vi.fn();
-  const vacuumReturnToBaseTimeoutRef = { current: {} as Record<string, number> };
+  // What Home Assistant reported (raw) and what the interface shows.
+  const store = {
+    getRawEntity: (entityId: string) => haStates[entityId],
+    getEntity: (entityId: string) => haStatesForUi[entityId],
+  };
 
   const props = {
     activeWidget: vacuumWidget,
     isHaConnected: true,
-    haStates: {} as MockEntityStateMap,
-    haStatesForUi: {} as MockEntityStateMap,
-    setWidgets,
-    updateWidget,
+    store,
     commandCoordinator: { run },
     callHaService,
     runHaCoordinatedCommand,
     reportUnconfirmedCommand,
-    vacuumReturnToBaseTimeoutRef,
     ...overrides,
   };
 
@@ -47,8 +49,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     reportUnconfirmedCommand,
     callHaService,
     run,
-    setWidgets,
-    updateWidget,
   };
 }
 
@@ -105,8 +105,6 @@ describe('useVacuumCommands', () => {
     });
 
     expect(context.runHaCoordinatedCommand).not.toHaveBeenCalled();
-    expect(context.updateWidget).not.toHaveBeenCalled();
-    expect(context.setWidgets).not.toHaveBeenCalled();
   });
 
   it('toggles between pause and start based on the current state', () => {

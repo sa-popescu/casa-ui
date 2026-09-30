@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { HassEntities } from 'home-assistant-js-websocket';
 import { mapHassEntitiesToMock, normalizeHassUrl } from '../services/haLive';
+import { createHaEntityStore } from '../services/haEntityStore';
+import { registryKindForEvent, type HaRegistryKind } from '../services/haRegistryService';
 import { useI18n } from '../i18n/I18nProvider';
-import type { MockEntityStateMap } from '../types/ha';
 import type { HaArea, HaConnectionStatus } from './useHaLiveConnection';
 import {
   HA_SHARED_HOUSE_CONFIGURATION_KEY,
@@ -32,6 +33,13 @@ import {
   isSharedDocumentId,
   type SharedDocumentId,
 } from '../services/haSharedDocuments';
+import {
+  CLIENT_LOG_LIST_TYPE,
+  CLIENT_LOG_REPORT_TYPE,
+  isValidClientLogListMessage,
+  isValidClientLogReportMessage,
+} from '../services/clientLogProtocol';
+import { useClientLogTransport } from './useClientLogTransport';
 
 type HaPanelPayloadBase = {
   type: string;
@@ -95,6 +103,13 @@ type HaPanelCallRestResultPayload = HaPanelPayloadBase & {
   result?: unknown;
 };
 
+// Protocol 7: which registries Home Assistant reported as changed, by event
+// type only; the rows are read again through the call-api allow-list.
+type HaPanelRegistryUpdatedPayload = HaPanelPayloadBase & {
+  type: 'ha-panel-registry-updated';
+  eventTypes?: unknown;
+};
+
 export type HaRestMethod = 'GET' | 'POST' | 'DELETE';
 
 type PendingRequestRecord = {
@@ -125,7 +140,19 @@ const PANEL_BRIDGE_CAPABILITIES = new Set([
   'heartbeat_ping',
   'live_areas',
   'shared_documents',
+  'registry_events',
 ]);
+
+// The registries whose change a parent may report (protocol 7), each once.
+export function parsePanelRegistryEventKinds(value: unknown): HaRegistryKind[] {
+  if (!Array.isArray(value)) return [];
+  const kinds = new Set<HaRegistryKind>();
+  for (const entry of value.slice(0, 16)) {
+    const kind = registryKindForEvent(entry);
+    if (kind) kinds.add(kind);
+  }
+  return [...kinds];
+}
 
 // The single path the dashboard may ask Home Assistant to sign: the signaling
 // socket of the WebRTC Camera integration. Mirrors WEBRTC_SIGNALING_PATH in
@@ -142,9 +169,24 @@ export function parsePanelBridgeCapabilities(value: unknown) {
   );
 }
 
+/**
+ * The language Casa UI should follow from the panel's locale: the one chosen
+ * in the user's Home Assistant profile, else the server language, else what
+ * Home Assistant is showing (the browser's language). Older parent scripts
+ * send only the locale object or a plain string.
+ */
 export function parsePanelLocale(value: unknown): string | null {
   if (typeof value === 'string' && value.trim().length > 0) {
     return value.trim();
+  }
+  if (value && typeof value === 'object') {
+    const { selected_language: selected, server_language: server } = value as {
+      selected_language?: unknown;
+      server_language?: unknown;
+    };
+    for (const candidate of [selected, server]) {
+      if (typeof candidate === 'string' && candidate.trim().length > 0) return candidate.trim();
+    }
   }
   if (
     value &&
@@ -202,6 +244,10 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // integration (see validatePanelApiMessage and haSharedDocuments.ts).
   SHARED_DOCUMENT_GET_TYPE,
   SHARED_DOCUMENT_SET_TYPE,
+  // Client error reports: any user sends, administrators list (see
+  // validatePanelApiMessage and clientLogProtocol.ts).
+  CLIENT_LOG_REPORT_TYPE,
+  CLIENT_LOG_LIST_TYPE,
 ]);
 
 // The shape each shared document must have to be written, like the parent's
@@ -394,6 +440,15 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // of that kind (or null to clear it) and the fingerprint it was based on.
     return isValidSharedDocumentWrite(message);
   }
+  if (message.type === CLIENT_LOG_REPORT_TYPE) {
+    // Exactly { type, reports }: 1-20 reports, each exactly the documented
+    // fields within their limits (4 KB, no query strings in the route).
+    return isValidClientLogReportMessage(message);
+  }
+  if (message.type === CLIENT_LOG_LIST_TYPE) {
+    // Exactly { type }.
+    return isValidClientLogListMessage(message);
+  }
   if (message.type === 'frontend/set_user_data') {
     // Only the `core` object, only in a shape that keeps `default_panel` to a
     // panel url_path. Every other user-data key — `theme`, `sidebar`,
@@ -479,18 +534,25 @@ function createRequestId(prefix: string) {
 
 export function useHaPanelBridgeConnection() {
   const { t } = useI18n();
+  // Messages are translated through a ref: the catalogs load after the first
+  // paint, and a new `t` must not rebuild the bridge's callbacks or reject the
+  // requests in flight.
+  const tRef = useRef(t);
+  useEffect(() => {
+    tRef.current = t;
+  }, [t]);
   const [status, setStatus] = useState<HaConnectionStatus>('disconnected');
   const [error, setError] = useState<string | null>(null);
-  const [haStates, setHaStates] = useState<MockEntityStateMap>({});
+  // Home Assistant's states go to the store, never to React state: a change
+  // reaches the components that show that entity and nothing else.
+  const [store] = useState(createHaEntityStore);
   const [haAreas, setHaAreas] = useState<HaArea[]>([]);
-  const [lastUpdatedAt, setLastUpdatedAt] = useState<number | null>(null);
   const [isManagedByParent, setIsManagedByParent] = useState(false);
   const [isPaused, setIsPaused] = useState(false);
   const [bridgeProtocolVersion, setBridgeProtocolVersion] = useState<number | null>(null);
   const [bridgeCapabilities, setBridgeCapabilities] = useState<string[]>([]);
   const [locale, setLocale] = useState<string | null>(null);
   const hassUrlRef = useRef<string>(typeof window !== 'undefined' ? window.location.origin : '');
-  const rawStatesRef = useRef<Record<string, unknown>>({});
   const pendingRequestsRef = useRef<Map<string, PendingRequestRecord>>(new Map());
   const lastBridgeMessageAtRef = useRef(Date.now());
   // Read by the request gate: a command queued behind a render must see the
@@ -499,6 +561,7 @@ export function useHaPanelBridgeConnection() {
   statusRef.current = status;
   const capabilitiesRef = useRef<string[]>([]);
   capabilitiesRef.current = bridgeCapabilities;
+  const registryListenersRef = useRef<Set<(kind: HaRegistryKind) => void>>(new Set());
 
   const isInIframe = useMemo(() => {
     if (typeof window === 'undefined') {
@@ -544,7 +607,7 @@ export function useHaPanelBridgeConnection() {
       payload: Record<string, unknown>,
     ) => {
       if (!isInIframe || !isManagedByParent || isPaused || statusRef.current !== 'connected') {
-        return Promise.reject(new Error(t('platform.bridge.unavailable')));
+        return Promise.reject(new Error(tRef.current('platform.bridge.unavailable')));
       }
       const validPayload = type === 'ha-panel-call-service'
         ? validatePanelServiceRequest(payload.domain, payload.service, payload.serviceData)
@@ -552,13 +615,13 @@ export function useHaPanelBridgeConnection() {
           ? validatePanelRestRequest(payload.method, payload.path, payload.data)
           : validatePanelApiMessage(payload.message);
       if (!validPayload) {
-        return Promise.reject(new Error(t('platform.bridge.requestRejected')));
+        return Promise.reject(new Error(tRef.current('platform.bridge.requestRejected')));
       }
 
       const requestId = createRequestId(type);
       return new Promise<TResponse>((resolve, reject) => {
         const timeoutId = globalThis.setTimeout(() => {
-          rejectPendingRequest(requestId, new BridgeRequestTimeoutError(t('platform.bridge.requestTimeout')));
+          rejectPendingRequest(requestId, new BridgeRequestTimeoutError(tRef.current('platform.bridge.requestTimeout')));
         }, REQUEST_TIMEOUT_MS);
         pendingRequestsRef.current.set(requestId, {
           resolve: (value) => resolve(value as TResponse),
@@ -572,11 +635,11 @@ export function useHaPanelBridgeConnection() {
           ...payload,
         });
         if (!posted) {
-          rejectPendingRequest(requestId, new Error(t('platform.bridge.postFailed')));
+          rejectPendingRequest(requestId, new Error(tRef.current('platform.bridge.postFailed')));
         }
       });
     },
-    [isInIframe, isManagedByParent, isPaused, postToParent, rejectPendingRequest, t],
+    [isInIframe, isManagedByParent, isPaused, postToParent, rejectPendingRequest],
   );
 
   const applySnapshot = useCallback((payload: HaPanelSnapshotPayload) => {
@@ -587,17 +650,17 @@ export function useHaPanelBridgeConnection() {
 
     const stateMap = toObjectMap(payload.states);
     if (stateMap) {
-      rawStatesRef.current = stateMap;
-      setHaStates((current) =>
-        mapHassEntitiesToMock(stateMap as unknown as HassEntities, hassUrlRef.current, current),
+      // Every entity is mapped again, and the store keeps the object of each
+      // one that did not change, so a resync wakes nothing up for them.
+      store.replace(
+        mapHassEntitiesToMock(stateMap as unknown as HassEntities, hassUrlRef.current, store.getRawSnapshot()),
       );
     }
 
     if (payload.areas !== undefined) {
       setHaAreas(parseAreaRegistryPayload(payload.areas));
     }
-    setLastUpdatedAt(Date.now());
-  }, []);
+  }, [store]);
 
   const applyStateChanged = useCallback((payload: HaPanelStateChangedPayload) => {
     const entityId = typeof payload.entityId === 'string' ? payload.entityId.trim() : '';
@@ -606,16 +669,7 @@ export function useHaPanelBridgeConnection() {
     }
 
     if (payload.state === null || payload.state === undefined) {
-      delete rawStatesRef.current[entityId];
-      setHaStates((current) => {
-        if (!Object.prototype.hasOwnProperty.call(current, entityId)) {
-          return current;
-        }
-        const next = { ...current };
-        delete next[entityId];
-        return next;
-      });
-      setLastUpdatedAt(Date.now());
+      store.patch({}, [entityId]);
       return;
     }
 
@@ -623,22 +677,16 @@ export function useHaPanelBridgeConnection() {
       return;
     }
 
-    rawStatesRef.current[entityId] = payload.state;
-    setHaStates((current) => {
-      const mapped = mapHassEntitiesToMock(
+    store.patch(
+      mapHassEntitiesToMock(
         { [entityId]: payload.state } as unknown as HassEntities,
         hassUrlRef.current,
-        current,
-      );
-      return {
-        ...current,
-        ...mapped,
-      };
-    });
-    setLastUpdatedAt(Date.now());
-  }, []);
+        store.getRawSnapshot(),
+      ),
+    );
+  }, [store]);
 
-  // A batch of changes becomes one state update, so the dashboard renders
+  // A batch of changes becomes one store update, so its subscribers render
   // once per burst of Home Assistant events instead of once per entity.
   const applyStatesChanged = useCallback((payload: HaPanelStatesChangedPayload) => {
     if (!Array.isArray(payload.changes)) {
@@ -652,27 +700,38 @@ export function useHaPanelBridgeConnection() {
       if (!HA_ENTITY_ID_PATTERN.test(entityId)) continue;
       if (change.state === null || change.state === undefined) {
         removed.push(entityId);
-        delete rawStatesRef.current[entityId];
       } else if (isRecord(change.state)) {
         updated[entityId] = change.state;
-        rawStatesRef.current[entityId] = change.state;
       }
     }
     if (removed.length === 0 && Object.keys(updated).length === 0) {
       return;
     }
-    setHaStates((current) => {
-      const mapped = Object.keys(updated).length > 0
-        ? mapHassEntitiesToMock(updated as unknown as HassEntities, hassUrlRef.current, current)
-        : {};
-      const next = { ...current, ...mapped };
-      for (const entityId of removed) {
-        delete next[entityId];
-      }
-      return next;
-    });
-    setLastUpdatedAt(Date.now());
-  }, []);
+    const mapped = Object.keys(updated).length > 0
+      ? mapHassEntitiesToMock(updated as unknown as HassEntities, hassUrlRef.current, store.getRawSnapshot())
+      : {};
+    store.patch(mapped, removed);
+  }, [store]);
+
+  // Asks the parent to forward registry changes (protocol 7). The parent
+  // subscribes once per Home Assistant connection, so asking again after a
+  // resync is harmless and covers a reloaded panel.
+  const requestRegistryEvents = useCallback(() => {
+    if (registryListenersRef.current.size === 0) return;
+    if (!capabilitiesRef.current.includes('registry_events')) return;
+    postToParent({ type: 'ha-panel-subscribe-registry-events' });
+  }, [postToParent]);
+
+  const subscribeRegistryEvents = useCallback(
+    (listener: (kind: HaRegistryKind) => void) => {
+      registryListenersRef.current.add(listener);
+      if (statusRef.current === 'connected') requestRegistryEvents();
+      return () => {
+        registryListenersRef.current.delete(listener);
+      };
+    },
+    [requestRegistryEvents],
+  );
 
   // Home Assistant's own connection, as the parent reports it (protocol 6).
   // While it is down the dashboard says so and refuses commands, instead of
@@ -681,12 +740,12 @@ export function useHaPanelBridgeConnection() {
     (connected: unknown) => {
       if (connected === false) {
         setStatus('reconnecting');
-        setError(t('platform.bridge.haReconnecting'));
+        setError(tRef.current('platform.bridge.haReconnecting'));
         return false;
       }
       return true;
     },
-    [t],
+    [],
   );
 
   useEffect(() => {
@@ -728,7 +787,8 @@ export function useHaPanelBridgeConnection() {
             ? Number(contextPayload.bridgeProtocolVersion)
             : null,
         );
-        setBridgeCapabilities(parsePanelBridgeCapabilities(contextPayload.capabilities));
+        capabilitiesRef.current = parsePanelBridgeCapabilities(contextPayload.capabilities);
+        setBridgeCapabilities(capabilitiesRef.current);
         setLocale(parsePanelLocale(contextPayload.locale));
         setIsManagedByParent(true);
         if (isPaused) {
@@ -765,6 +825,15 @@ export function useHaPanelBridgeConnection() {
         return;
       }
 
+      if (payload.type === 'ha-panel-registry-updated') {
+        if (isPaused) {
+          return;
+        }
+        const kinds = parsePanelRegistryEventKinds((payload as HaPanelRegistryUpdatedPayload).eventTypes);
+        kinds.forEach((kind) => registryListenersRef.current.forEach((listener) => listener(kind)));
+        return;
+      }
+
       if (payload.type === 'ha-panel-states-changed') {
         if (isPaused) {
           return;
@@ -785,12 +854,14 @@ export function useHaPanelBridgeConnection() {
             ? Number(snapshotPayload.bridgeProtocolVersion)
             : null,
         );
-        setBridgeCapabilities(parsePanelBridgeCapabilities(snapshotPayload.capabilities));
+        capabilitiesRef.current = parsePanelBridgeCapabilities(snapshotPayload.capabilities);
+        setBridgeCapabilities(capabilitiesRef.current);
         setLocale(parsePanelLocale(snapshotPayload.locale));
         applySnapshot(snapshotPayload);
         if (applyHaConnection(snapshotPayload.connected)) {
           setStatus('connected');
           setError(null);
+          requestRegistryEvents();
         }
         return;
       }
@@ -819,7 +890,7 @@ export function useHaPanelBridgeConnection() {
           const message =
             typeof resultPayload.error === 'string' && resultPayload.error.trim().length > 0
               ? resultPayload.error
-              : t('platform.connection.requestFailed');
+              : tRef.current('platform.connection.requestFailed');
           rejectPendingRequest(requestId, new Error(message));
         }
         return;
@@ -838,7 +909,7 @@ export function useHaPanelBridgeConnection() {
           const message =
             typeof resultPayload.error === 'string' && resultPayload.error.trim().length > 0
               ? resultPayload.error
-              : t('platform.connection.requestFailed');
+              : tRef.current('platform.connection.requestFailed');
           rejectPendingRequest(requestId, new Error(message));
         }
         return;
@@ -856,7 +927,7 @@ export function useHaPanelBridgeConnection() {
           const message =
             typeof resultPayload.error === 'string' && resultPayload.error.trim().length > 0
               ? resultPayload.error
-              : t('platform.connection.requestFailed');
+              : tRef.current('platform.connection.requestFailed');
           rejectPendingRequest(requestId, new Error(message));
         }
       }
@@ -876,6 +947,7 @@ export function useHaPanelBridgeConnection() {
     isPaused,
     postToParent,
     rejectPendingRequest,
+    requestRegistryEvents,
     resolvePendingRequest,
     t,
   ]);
@@ -901,10 +973,10 @@ export function useHaPanelBridgeConnection() {
       const heartbeatStatus = resolvePanelBridgeHeartbeatStatus(elapsed);
       if (heartbeatStatus === 'offline') {
         setStatus('offline');
-        setError(t('platform.bridge.offline'));
+        setError(tRef.current('platform.bridge.offline'));
       } else if (heartbeatStatus === 'reconnecting') {
         setStatus('reconnecting');
-        setError(t('platform.bridge.reconnecting'));
+        setError(tRef.current('platform.bridge.reconnecting'));
       }
       ping();
     };
@@ -920,22 +992,22 @@ export function useHaPanelBridgeConnection() {
       window.clearInterval(intervalId);
       document.removeEventListener('visibilitychange', onVisible);
     };
-  }, [isInIframe, isManagedByParent, isPaused, postToParent, t]);
+  }, [isInIframe, isManagedByParent, isPaused, postToParent]);
 
   useEffect(() => {
     return () => {
       pendingRequestsRef.current.forEach((pending, requestId) => {
         pendingRequestsRef.current.delete(requestId);
         globalThis.clearTimeout(pending.timeoutId);
-        pending.reject(new Error(t('platform.bridge.closed')));
+        pending.reject(new Error(tRef.current('platform.bridge.closed')));
       });
     };
-  }, [t]);
+  }, []);
 
   const connect = useCallback(async () => {
     if (!isInIframe || !isManagedByParent) {
       setStatus('error');
-      setError(t('platform.bridge.notInPage'));
+      setError(tRef.current('platform.bridge.notInPage'));
       return;
     }
     setIsPaused(false);
@@ -943,24 +1015,23 @@ export function useHaPanelBridgeConnection() {
     setError(null);
     lastBridgeMessageAtRef.current = Date.now();
     postToParent({ type: 'ha-panel-request-sync' });
-  }, [isInIframe, isManagedByParent, postToParent, t]);
+  }, [isInIframe, isManagedByParent, postToParent]);
 
   const disconnect = useCallback(() => {
     setIsPaused(true);
     setStatus('disconnected_by_user');
     setError(null);
-    setHaStates({});
+    store.clear();
     setHaAreas([]);
-    setLastUpdatedAt(null);
     setBridgeProtocolVersion(null);
     setBridgeCapabilities([]);
     setLocale(null);
-  }, []);
+  }, [store]);
 
   const callService = useCallback(
     async (domain: string, service: string, serviceData: Record<string, unknown>) => {
       if (!validatePanelServiceRequest(domain, service, serviceData)) {
-        setError(t('platform.bridge.serviceRequestInvalid'));
+        setError(tRef.current('platform.bridge.serviceRequestInvalid'));
         return false;
       }
       try {
@@ -976,11 +1047,11 @@ export function useHaPanelBridgeConnection() {
           // Sent, not yet answered: the device state will confirm or not.
           return true;
         }
-        setError(requestError instanceof Error ? requestError.message : t('platform.connection.requestFailed'));
+        setError(requestError instanceof Error ? requestError.message : tRef.current('platform.connection.requestFailed'));
         return false;
       }
     },
-    [sendRequest, t],
+    [sendRequest],
   );
 
   const callApi = useCallback(
@@ -989,7 +1060,7 @@ export function useHaPanelBridgeConnection() {
       options?: { reportError?: boolean; throwOnError?: boolean },
     ) => {
       if (!validatePanelApiMessage(message)) {
-        const validationError = new Error(t('platform.bridge.apiTypeNotAllowed'));
+        const validationError = new Error(tRef.current('platform.bridge.apiTypeNotAllowed'));
         if (options?.reportError !== false) {
           setError(validationError.message);
         }
@@ -1006,7 +1077,7 @@ export function useHaPanelBridgeConnection() {
         return response;
       } catch (requestError) {
         if (options?.reportError !== false) {
-          setError(requestError instanceof Error ? requestError.message : t('platform.connection.requestFailed'));
+          setError(requestError instanceof Error ? requestError.message : tRef.current('platform.connection.requestFailed'));
         }
         if (options?.throwOnError) {
           throw requestError;
@@ -1014,7 +1085,7 @@ export function useHaPanelBridgeConnection() {
         return null;
       }
     },
-    [sendRequest, t],
+    [sendRequest],
   );
 
   const callRest = useCallback(
@@ -1023,10 +1094,10 @@ export function useHaPanelBridgeConnection() {
       // Without it the request would simply never be answered, so it is refused
       // here with a reason the workspace can show.
       if (!bridgeCapabilities.includes('automation_config')) {
-        throw new Error(t('platform.bridge.restChannelMissing'));
+        throw new Error(tRef.current('platform.bridge.restChannelMissing'));
       }
       if (!validatePanelRestRequest(method, path, data)) {
-        throw new Error(t('platform.bridge.restRequestNotAllowed'));
+        throw new Error(tRef.current('platform.bridge.restRequestNotAllowed'));
       }
       const payload: Record<string, unknown> = { method, path };
       if (method === 'POST') {
@@ -1034,8 +1105,16 @@ export function useHaPanelBridgeConnection() {
       }
       return sendRequest<TResponse>('ha-panel-call-rest', payload);
     },
-    [bridgeCapabilities, sendRequest, t],
+    [bridgeCapabilities, sendRequest],
   );
+
+  // Client error reports travel over the bridge while it is up.
+  useClientLogTransport({
+    source: 'bridge',
+    status,
+    enabled: isInIframe && isManagedByParent && !isPaused,
+    callApi,
+  });
 
   return {
     isManagedByParent,
@@ -1047,12 +1126,14 @@ export function useHaPanelBridgeConnection() {
     supportsAutomationConfig: bridgeCapabilities.includes('automation_config'),
     supportsWebrtcSigning: bridgeCapabilities.includes('webrtc_signing'),
     supportsRadioStream: bridgeCapabilities.includes('radio_stream'),
+    // Parents from protocol 7 forward Home Assistant's registry events.
+    supportsRegistryEvents: bridgeCapabilities.includes('registry_events'),
+    subscribeRegistryEvents,
     hassUrl: hassUrlRef.current,
     status,
     error,
-    haStates,
+    store,
     haAreas,
-    lastUpdatedAt,
     connect,
     disconnect,
     callService,

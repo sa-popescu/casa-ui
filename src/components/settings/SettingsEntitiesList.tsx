@@ -393,7 +393,7 @@ export function SettingsEntitiesList({
         <button
           type="button"
           onClick={() => setVisibleCount((current) => current + PAGE_SIZE)}
-          className="liquid-glass-selection mx-auto mt-4 flex min-h-11 items-center justify-center rounded-full px-5 text-sm font-semibold"
+          className="ui-selected mx-auto mt-4 flex min-h-11 items-center justify-center rounded-xl px-5 text-sm font-semibold"
         >
           {t('settings.entities.showMore', { count: Math.min(PAGE_SIZE, filteredEntities.length - visibleCount) })}
         </button>

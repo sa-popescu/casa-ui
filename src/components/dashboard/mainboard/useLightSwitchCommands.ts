@@ -1,7 +1,8 @@
 import { useEffect, useRef } from 'react';
 import type React from 'react';
 import type { GridItem, Widget } from '../../../types/dashboardModels';
-import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
+import type { MockEntityState } from '../../../types/ha';
+import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import {
@@ -81,7 +82,7 @@ export function useLightSwitchCommands({
   activeWidget,
   isEditMode,
   isHaConnected,
-  haStatesForUi,
+  store,
   commandCoordinator,
   pending,
   callHaService,
@@ -96,7 +97,8 @@ export function useLightSwitchCommands({
   activeWidget: Widget | undefined;
   isEditMode: boolean;
   isHaConnected: boolean;
-  haStatesForUi: MockEntityStateMap;
+  // Read when a command runs: the states as the interface shows them.
+  store: Pick<HaEntityStore, 'getEntity'>;
   commandCoordinator: CommandCoordinator;
   pending: PendingController;
   callHaService: (
@@ -211,7 +213,7 @@ export function useLightSwitchCommands({
     };
 
     if (isHaConnected && entityId) {
-      const liveEntity = haStatesForUi[entityId];
+      const liveEntity = store.getEntity(entityId);
       const currentIsOn =
         typeof liveEntity?.toggleOn === 'boolean'
           ? liveEntity.toggleOn
@@ -272,7 +274,7 @@ export function useLightSwitchCommands({
       }));
     };
 
-    const liveEntity = entityId && isHaConnected ? haStatesForUi[entityId] : undefined;
+    const liveEntity = entityId && isHaConnected ? store.getEntity(entityId) : undefined;
     const currentIsOn =
       typeof liveEntity?.toggleOn === 'boolean'
         ? liveEntity.toggleOn
@@ -391,7 +393,7 @@ export function useLightSwitchCommands({
   const setLightColorTemp = (kelvin: number, options?: LightCommandOptions) => {
     const targetWidget = activeWidget;
     const entityId = targetWidget?.kind === 'light' ? targetWidget.entityId : undefined;
-    const liveEntity = entityId && isHaConnected ? haStatesForUi[entityId] : undefined;
+    const liveEntity = entityId && isHaConnected ? store.getEntity(entityId) : undefined;
     const capabilities = resolveLightCapabilities(liveEntity);
     const safeKelvin = clamp(
       Math.round(kelvin),
@@ -445,7 +447,7 @@ export function useLightSwitchCommands({
     const safeHue = clamp(Math.round(hs[0]), 0, 360);
     const safeSat = clamp(Math.round(hs[1]), 0, 100);
     if (isHaConnected && entityId) {
-      const capabilities = resolveLightCapabilities(haStatesForUi[entityId]);
+      const capabilities = resolveLightCapabilities(store.getEntity(entityId));
       const preferredColorMode = capabilities.preferredColorMode ?? 'hs';
       pending.setLightPowerPendingIfChanged(entityId, true);
       pending.setLightColorPending(entityId, [safeHue, safeSat]);

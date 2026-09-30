@@ -206,7 +206,7 @@ export function IrrigationMobileOverview({
             <div className="flex items-center gap-2">
               <p className="min-w-0 flex-1 truncate text-[10px] font-semibold uppercase tracking-[0.15em] text-[color:var(--ui-text-tertiary)]">{t('irrigation.system')}</p>
               {onConfigure ? (
-                <button type="button" onClick={onConfigure} className="liquid-glass-control -my-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.configure')}>
+                <button type="button" onClick={onConfigure} className="ui-control -my-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full" aria-label={t('irrigation.configure')}>
                   <Settings2 className="h-4 w-4" />
                 </button>
               ) : null}
@@ -330,7 +330,7 @@ export function IrrigationZonesEmptyState({ onAddZone }: ZonesEmptyStateProps) {
       data-testid="irrigation-zones-empty"
       className="flex min-h-[12.25rem] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--ui-border)] px-6 py-8 text-center"
     >
-      <span className="liquid-glass-control flex h-12 w-12 items-center justify-center rounded-full">
+      <span className="ui-control flex h-12 w-12 items-center justify-center rounded-full">
         <Sprout className="h-5 w-5 text-[color:var(--ui-text-secondary)]" />
       </span>
       <h3 className="mt-4 text-base font-semibold text-[color:var(--ui-text-primary)]">{t('irrigation.zones.emptyTitle')}</h3>
@@ -339,7 +339,7 @@ export function IrrigationZonesEmptyState({ onAddZone }: ZonesEmptyStateProps) {
         <button
           type="button"
           onClick={onAddZone}
-          className="liquid-glass-control mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold"
+          className="ui-button mt-4 min-h-11 gap-2 px-4 text-xs font-semibold"
         >
           <Plus className="h-4 w-4" /> {t('irrigation.zones.emptyAction')}
         </button>

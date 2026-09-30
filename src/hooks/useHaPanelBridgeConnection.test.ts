@@ -8,6 +8,7 @@ import {
   validatePanelRestRequest,
   validatePanelServiceRequest,
 } from './useHaPanelBridgeConnection';
+import { sampleClientLogReport } from '../services/clientLogProtocol.fixture';
 
 describe('Home Assistant panel bridge schema', () => {
   it('accepts only valid service names and object payloads', () => {
@@ -179,6 +180,23 @@ describe('Home Assistant panel bridge schema', () => {
     expect(parsePanelBridgeCapabilities(['shared_documents'])).toEqual(['shared_documents']);
   });
 
+  it('passes the client error report commands in their exact shapes only', () => {
+    const report = sampleClientLogReport();
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: [report] })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: Array(20).fill(report) })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/list' })).toBe(true);
+
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: [] })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: Array(21).fill(report) })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: [report], user_id: 'someone' })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: [{ ...report, route: '/x?token=abc' }] })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: [{ ...report, states: {} }] })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: [{ ...report, message: 'x'.repeat(501) }] })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/report', reports: 'all' })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/list', limit: 500 })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/client_log/clear' })).toBe(false);
+  });
+
   it('mirrors the parent REST allow-list, so either end can refuse', () => {
     const permitted = 'config/automation/config/hall_light_off_m1a2b3';
 
@@ -267,6 +285,10 @@ describe('Home Assistant panel bridge schema', () => {
     expect(parsePanelLocale({ language: 'fr-FR' })).toBe('fr-FR');
     expect(parsePanelLocale({ language: '' })).toBeNull();
     expect(parsePanelLocale(null)).toBeNull();
+    // The profile's choice, then the server language, win over the browser's.
+    expect(parsePanelLocale({ language: 'en', selected_language: null, server_language: 'ro' })).toBe('ro');
+    expect(parsePanelLocale({ language: 'en', selected_language: 'fr', server_language: 'ro' })).toBe('fr');
+    expect(parsePanelLocale({ language: 'en', selected_language: null, server_language: null })).toBe('en');
   });
   it('lets the panel write the default-panel preference and nothing else in user data', () => {
     // The one write this app is allowed: the `core` object, carrying a panel

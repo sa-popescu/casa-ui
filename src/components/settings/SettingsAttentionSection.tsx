@@ -294,7 +294,7 @@ export function SettingsAttentionSection({
               <button
                 type="button"
                 onClick={() => setPendingConfirm('showAll')}
-                className="liquid-glass-selection inline-flex min-h-11 shrink-0 items-center justify-center rounded-full px-4 text-sm font-semibold"
+                className="ui-selected inline-flex min-h-11 shrink-0 items-center justify-center rounded-xl px-4 text-sm font-semibold"
               >
                 {t('settings.attention.showAgain')}
               </button>
@@ -340,7 +340,7 @@ export function SettingsAttentionSection({
           <button
             type="button"
             onClick={() => setPendingConfirm('restore')}
-            className="liquid-glass-control inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-sm font-semibold text-[color:var(--ui-text-primary)]"
+            className="ui-button min-h-11 shrink-0 gap-2 px-4 text-sm font-semibold"
           >
             <RotateCcw size={16} />
             {t('settings.attention.restoreRecommended')}

@@ -3,13 +3,13 @@ import { describe, expect, it, vi } from 'vitest';
 import { GlassSlider } from './GlassSlider';
 
 describe('GlassSlider', () => {
-  it('renders the shared glass track and calculates its progress', () => {
+  it('renders the shared solid track and calculates its progress', () => {
     const onChange = vi.fn();
     const { container, getByRole } = render(
       <GlassSlider min={0} max={200} value={50} aria-label="Volume" onChange={onChange} />,
     );
 
-    expect(container.firstElementChild?.classList.contains('liquid-glass-control')).toBe(true);
+    expect(container.firstElementChild?.classList.contains('ui-control')).toBe(true);
     expect(container.querySelector('span')?.getAttribute('style')).toContain('width: 25%');
 
     const slider = getByRole('slider', { name: 'Volume' });

@@ -62,7 +62,7 @@ export type DeviceHealthSnapshot = {
 };
 
 export type BuildDeviceHealthOptions = {
-  locale?: AppLocale;
+  locale: AppLocale;
   connected: boolean;
   states: MockEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
@@ -258,7 +258,7 @@ export function buildDeviceHealthSnapshots({
   areas = [],
   widgets = [],
   batteryWarningThreshold = 20,
-  locale = 'it',
+  locale,
 }: BuildDeviceHealthOptions): DeviceHealthSnapshot[] {
   const areaById = new Map(areas.map((area) => [area.area_id, area.name]));
   const entriesByDevice = new Map<string, HaEntityRegistryEntry[]>();

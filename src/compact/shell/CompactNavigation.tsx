@@ -4,7 +4,6 @@ import { DetailSheet } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { formatBadgeCount } from './ShellActivity';
 import './shell.css';
-import './skin.css';
 
 // One destination or action in the navigation. The shell builds these from
 // the app's routes; the components only draw them.

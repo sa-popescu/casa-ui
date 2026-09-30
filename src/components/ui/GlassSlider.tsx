@@ -68,7 +68,7 @@ export const GlassSlider = React.forwardRef<HTMLInputElement, GlassSliderProps>(
   return (
     <div
       className={clsx(
-        'liquid-glass-control relative w-full overflow-hidden !rounded-full focus-within:ring-2 focus-within:ring-[color:var(--ui-focus-ring)]',
+        'ui-control relative w-full overflow-hidden !rounded-full focus-within:ring-2 focus-within:ring-[color:var(--ui-focus-ring)]',
         compact ? 'h-7' : 'h-10',
         disabled && 'opacity-45',
         className,
@@ -82,7 +82,7 @@ export const GlassSlider = React.forwardRef<HTMLInputElement, GlassSliderProps>(
       <span
         aria-hidden="true"
         className={clsx(
-          'pointer-events-none absolute top-1/2 rounded-full bg-white shadow-[0_2px_8px_rgba(0,0,0,0.32),inset_0_1px_0_rgba(255,255,255,0.9)] transition-[left] duration-150',
+          'pointer-events-none absolute top-1/2 rounded-full bg-white shadow-[0_1px_3px_var(--ui-shadow)] transition-[left] duration-150',
           compact ? 'h-5 w-5' : 'h-8 w-8',
           thumbClassName,
         )}

@@ -1,11 +1,27 @@
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
 const PANEL_ELEMENT_NAME = 'ha-dashboard-builder-panel';
+const DEPLOY_SCRIPT = 'scripts/deploy-to-homeassistant.sh';
 
 function readProjectFile(relativePath: string) {
   return readFileSync(resolve(process.cwd(), relativePath), 'utf8');
+}
+
+// The file names in a Python tuple of string literals or of constants
+// defined in the same source, e.g. CACHE_KEY_FILES = (INDEX_FILE, ...).
+function pythonTuple(source: string, name: string) {
+  const tuple = source.match(new RegExp(`^${name} = \\(([^)]*)\\)`, 'm'))?.[1] ?? '';
+  return tuple
+    .split(',')
+    .map((item) => item.trim())
+    .filter(Boolean)
+    .map((item) => item.match(/^"([^"]*)"$/)?.[1] ?? source.match(new RegExp(`^${item} = "([^"]*)"`, 'm'))?.[1]);
+}
+
+function pythonConstant(source: string, name: string) {
+  return source.match(new RegExp(`^${name} = (.+)$`, 'm'))?.[1].trim();
 }
 
 describe('Home Assistant panel distribution contract', () => {
@@ -36,9 +52,75 @@ describe('Home Assistant panel distribution contract', () => {
     // automatic update, which is exactly what this project moved away from.
     expect(existsSync(resolve(process.cwd(), 'hacs.json'))).toBe(false);
 
-    const deployScript = readProjectFile('scripts/deploy-to-homeassistant.sh');
+    const deployScript = readProjectFile(DEPLOY_SCRIPT);
     expect(deployScript).toContain('/config/custom_components');
     expect(deployScript).toContain('Backing up the current install');
+  });
+
+  it('checks every deploy and rolls a failed one back', () => {
+    const deployScript = readProjectFile(DEPLOY_SCRIPT);
+    const frontendFiles = readProjectFile('custom_components/casaui/frontend_files.py');
+    const viteConfig = readProjectFile('vite.config.ts');
+
+    // Strict mode, and nothing that could print the Supervisor token.
+    expect(deployScript).toContain('set -euo pipefail');
+    expect(deployScript).not.toMatch(/^\s*set -[a-z]*x/m);
+    // Messages may name the variable, but never expand it (bash) or print
+    // the value the helper holds (Python).
+    expect(deployScript).not.toMatch(/\b(?:echo|printf)\b[^\n]*\$\{?SUPERVISOR_TOKEN/);
+    expect(deployScript).not.toMatch(/\bprint\([^\n]*\bTOKEN\b/);
+    // The remote half runs with stdin from /dev/null, so no command it starts
+    // can read the rest of the script that ssh feeds to bash.
+    expect(deployScript).toContain('main "$@" </dev/null');
+
+    for (const option of ['--build', '--restart', '--dry-run']) {
+      expect(deployScript).toContain(option);
+    }
+    // The exit codes are documented at the top.
+    for (const code of [0, 1, 2, 3, 4, 5, 6, 255]) {
+      expect(deployScript).toMatch(new RegExp(`^#\\s+${code}\\s{2,}\\S`, 'm'));
+    }
+
+    // A backup before the swap, and the failed version kept after a rollback.
+    expect(deployScript).toContain('casaui-backup-$STAMP.tar.gz');
+    expect(deployScript).toContain('casaui-failed-$STAMP.tar.gz');
+    expect(deployScript).toContain('trap on_exit EXIT');
+
+    // The check fetches the frontend from Core itself and every chunk Vite's
+    // manifest lists, so the build has to keep emitting that manifest.
+    expect(deployScript).toContain('FRONTEND_ORIGIN = "http://homeassistant:8123"');
+    expect(deployScript).toContain('".vite", "manifest.json"');
+    expect(viteConfig).toMatch(/\bmanifest: true\b/);
+
+    // It expects the cache key the integration registers.
+    expect(pythonTuple(deployScript, 'CACHE_KEY_FILES')).toEqual(pythonTuple(frontendFiles, 'CACHE_KEY_FILES'));
+    expect(pythonConstant(deployScript, 'CACHE_KEY_HEX_DIGITS')).toBe(
+      pythonConstant(frontendFiles, 'CACHE_KEY_HEX_DIGITS'),
+    );
+    expect(pythonConstant(deployScript, 'STATIC_URL_PATH')).toBe(
+      pythonConstant(readProjectFile('custom_components/casaui/const.py'), 'STATIC_URL_PATH'),
+    );
+
+    // Each read-only call names a command the integration defines.
+    const integrationDirectory = 'custom_components/casaui';
+    const integration = readdirSync(resolve(process.cwd(), integrationDirectory))
+      .filter((name) => name.endsWith('.py'))
+      .map((name) => readProjectFile(`${integrationDirectory}/${name}`))
+      .join('\n');
+    const readOnlyCalls = deployScript.match(/^READ_ONLY_CALLS = \(([\s\S]*?)^\)/m)?.[1] ?? '';
+    const commands = [...new Set([...readOnlyCalls.matchAll(/"type": "(casaui\/[\w/]+)"/g)].map((match) => match[1]))];
+    expect(commands).toContain('casaui/radio/stations');
+    for (const command of commands) {
+      expect(integration).toContain(`"${command}"`);
+    }
+
+    // Browser error reports are logged under the name the check sets apart.
+    const clientLogPath = `${integrationDirectory}/client_log.py`;
+    if (existsSync(resolve(process.cwd(), clientLogPath))) {
+      expect(pythonConstant(readProjectFile(clientLogPath), 'FRONTEND_LOGGER_NAME')).toBe(
+        pythonConstant(deployScript, 'BROWSER_REPORT_LOGGER'),
+      );
+    }
   });
 
   it('keeps the upstream attribution the licence requires', () => {

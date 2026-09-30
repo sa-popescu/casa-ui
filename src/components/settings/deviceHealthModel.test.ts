@@ -4,6 +4,7 @@ import { buildDeviceHealthSnapshots, summarizeDeviceHealth } from './deviceHealt
 describe('deviceHealthModel', () => {
   it('groups related entities and resolves health signals without inventing telemetry', () => {
     const devices = buildDeviceHealthSnapshots({
+      locale: 'it',
       connected: true,
       states: {
         'lock.front_door': {
@@ -89,6 +90,7 @@ describe('deviceHealthModel', () => {
 
   it('uses explicit connectivity and availability to identify unavailable devices', () => {
     const devices = buildDeviceHealthSnapshots({
+      locale: 'it',
       connected: true,
       states: {
         'light.porch': { state: 'unavailable' },
@@ -115,6 +117,7 @@ describe('deviceHealthModel', () => {
 
   it('fails closed when Home Assistant is disconnected', () => {
     const devices = buildDeviceHealthSnapshots({
+      locale: 'it',
       connected: false,
       states: {
         'light.kitchen': { state: 'on' },

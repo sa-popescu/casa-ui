@@ -49,10 +49,10 @@ export function GlassDropdown({
           <Listbox.Button
             aria-label={label ? undefined : ariaLabel}
             className={clsx(
-              'liquid-glass-control btn-premium flex w-full items-center justify-between text-left font-medium text-[color:var(--ui-text-primary)] outline-none transition duration-200 hover:brightness-110 focus:!border-[color:var(--ui-focus-ring)] focus:ring-2 focus:ring-[color:var(--ui-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+              'ui-control btn-premium flex w-full items-center justify-between text-left font-medium text-[color:var(--ui-text-primary)] outline-none transition duration-200 focus:!border-[color:var(--ui-focus-ring)] focus:ring-2 focus:ring-[color:var(--ui-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
               size === 'compact'
                 ? 'gap-2 rounded-xl px-2.5 py-2 text-xs'
-                : 'gap-3 rounded-2xl px-3.5 py-2.5 text-sm',
+                : 'gap-3 rounded-xl px-3.5 py-2.5 text-sm',
               buttonClassName,
             )}
           >
@@ -77,7 +77,7 @@ export function GlassDropdown({
               portal
               style={{ zIndex: portalZIndex }}
               className={clsx(
-                'liquid-glass-navigation glass-scrollbar max-h-64 w-[var(--button-width)] origin-top overflow-auto rounded-2xl p-1.5 text-sm text-[color:var(--ui-text-primary)] outline-none',
+                'ui-panel glass-scrollbar max-h-64 w-[var(--button-width)] origin-top overflow-auto rounded-xl p-1.5 text-sm text-[color:var(--ui-text-primary)] outline-none',
                 optionsClassName,
               )}
             >
@@ -87,7 +87,7 @@ export function GlassDropdown({
                   value={option}
                   className={({ focus, selected: isSelected }) =>
                     clsx(
-                      'relative cursor-pointer select-none rounded-xl px-3 py-2.5 pr-9 transition-colors duration-150',
+                      'relative cursor-pointer select-none rounded-lg px-3 py-2.5 pr-9 transition-colors duration-150',
                       focus && 'bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-primary)]',
                       isSelected ? 'font-medium text-[color:var(--ui-text-primary)]' : 'text-[color:var(--ui-text-secondary)]',
                     )

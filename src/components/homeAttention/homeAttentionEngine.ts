@@ -44,7 +44,7 @@ export type BuildHomeAttentionItemsOptions = {
   now?: number;
   batteryWarningThreshold?: number;
   openingWarningMinutes?: number;
-  locale?: AppLocale;
+  locale: AppLocale;
 };
 
 const SAFETY_DEVICE_CLASSES = new Set([
@@ -150,7 +150,7 @@ export function buildHomeAttentionItems({
   now = Date.now(),
   batteryWarningThreshold = 20,
   openingWarningMinutes = 10,
-  locale = 'it',
+  locale,
 }: BuildHomeAttentionItemsOptions): HomeAttentionItem[] {
   const t = (key: Parameters<typeof translateForLocale>[1], parameters?: Parameters<typeof translateForLocale>[2]) =>
     translateForLocale(locale, key, parameters);

@@ -8,6 +8,7 @@ import {
 } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import { getSafeStorage, safeGetItem, safeSetItem } from '../../services/safeStorage';
+import { reportClientRenderError } from '../../services/clientLog';
 
 interface ErrorBoundaryProps {
   children: React.ReactNode;
@@ -75,6 +76,9 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
   componentDidCatch(error: unknown, errorInfo: React.ErrorInfo) {
     // Keep console diagnostics for local debugging.
     console.error('Unhandled UI error:', error, errorInfo);
+    // And tell Home Assistant. The report is queued in storage at once, so it
+    // survives the reload below; a stale build is reported as chunk_load.
+    reportClientRenderError(error, errorInfo.componentStack);
 
     // A stale build fixes itself with one reload. Do it without asking, but
     // only once per tab: if the reload lands on the same failure the build is
@@ -107,19 +111,19 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
       const stale = this.state.isStaleBuild;
 
       return (
-        <div className="apple-bg-main flex min-h-screen items-center justify-center px-4 text-slate-100">
-          <div className="liquid-glass-panel w-full max-w-lg rounded-xl p-6">
-            <div className="text-xs uppercase tracking-[0.24em] text-rose-300">
+        <div className="apple-bg-main flex min-h-screen items-center justify-center px-4 text-[color:var(--ui-text-primary)]">
+          <div className="ui-panel w-full max-w-lg p-6">
+            <div className="text-xs uppercase tracking-[0.24em] text-[color:var(--ui-danger)]">
               {t(stale ? 'error.updated.eyebrow' : 'error.eyebrow')}
             </div>
-            <h2 className="mt-2 text-2xl font-semibold text-white">
+            <h2 className="mt-2 text-2xl font-semibold text-[color:var(--ui-text-primary)]">
               {t(stale ? 'error.updated.title' : 'error.title')}
             </h2>
-            <p className="mt-3 text-sm leading-6 text-slate-300">
+            <p className="mt-3 text-sm leading-6 text-[color:var(--ui-text-secondary)]">
               {t(stale ? 'error.updated.description' : 'error.description')}
             </p>
             {this.state.errorMessage && !stale ? (
-              <div className="liquid-glass-card mt-4 px-3 py-2 text-xs text-slate-300">
+              <div className="mt-4 rounded-lg border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] px-3 py-2 text-xs text-[color:var(--ui-text-secondary)]">
                 {this.state.errorMessage}
               </div>
             ) : null}
@@ -128,7 +132,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
                 <button
                   type="button"
                   onClick={this.handleResetView}
-                  className="rounded-2xl border border-white/10 bg-white/[0.04] px-4 py-2 text-sm text-slate-200 transition-colors hover:bg-white/[0.08]"
+                  className="ui-button"
                 >
                   {t('error.retryView')}
                 </button>
@@ -136,7 +140,7 @@ export class ErrorBoundary extends React.Component<ErrorBoundaryProps, ErrorBoun
               <button
                 type="button"
                 onClick={this.handleReload}
-                className="rounded-2xl border border-sky-400/30 bg-sky-400/15 px-4 py-2 text-sm font-medium text-sky-100 transition-colors hover:bg-sky-400/25"
+                className="ui-button ui-button-primary"
               >
                 {t(stale ? 'error.updated.reload' : 'error.reload')}
               </button>

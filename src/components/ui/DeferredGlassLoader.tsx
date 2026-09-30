@@ -36,9 +36,9 @@ export function DeferredGlassLoader({
       aria-busy="true"
       className={
         overlay
-          ? `fixed inset-0 z-[230] flex items-center justify-center transition-[background-color,backdrop-filter] duration-200 motion-reduce:transition-none ${
+          ? `fixed inset-0 z-[230] flex items-center justify-center transition-[background-color] duration-200 motion-reduce:transition-none ${
               isVisible
-                ? 'pointer-events-auto bg-[color:var(--ui-scrim)] backdrop-blur-xl'
+                ? 'pointer-events-auto bg-[color:var(--ui-scrim)]'
                 : 'pointer-events-auto bg-transparent'
             }`
           : 'flex h-full min-h-0 flex-1 items-center justify-center'

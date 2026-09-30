@@ -58,7 +58,7 @@ export function GlassSearchFilterBar({
     <>
       <div className={clsx('min-w-0', className)}>
         <div className="flex min-w-0 items-center gap-2.5">
-          <div className="liquid-glass-control flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-2xl px-3.5 md:min-h-11">
+          <div className="ui-control flex min-h-12 min-w-0 flex-1 items-center gap-2.5 rounded-xl px-3.5 md:min-h-11">
             <Search
               size={17}
               aria-hidden="true"
@@ -77,7 +77,7 @@ export function GlassSearchFilterBar({
               <button
                 type="button"
                 onClick={() => onQueryChange('')}
-                className="glass-icon-button -mr-1 h-8 w-8 shrink-0"
+                className="ui-icon-button -mr-1 h-8 w-8 shrink-0"
                 aria-label={t('common.clearSearch')}
               >
                 <X size={14} />
@@ -89,7 +89,7 @@ export function GlassSearchFilterBar({
             <button
               type="button"
               onClick={() => setIsFilterSheetOpen(true)}
-              className="liquid-glass-control relative flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl text-[color:var(--ui-text-primary)] md:hidden"
+              className="ui-control relative flex h-12 w-12 shrink-0 items-center justify-center rounded-xl text-[color:var(--ui-text-primary)] md:hidden"
               aria-label={
                 activeFilters.length > 0
                   ? t('common.filtersActive', { count: activeFilters.length })
@@ -120,7 +120,7 @@ export function GlassSearchFilterBar({
               <button
                 type="button"
                 onClick={onReset}
-                className="liquid-glass-control min-h-11 shrink-0 rounded-2xl px-3.5 text-xs font-semibold text-[color:var(--ui-text-secondary)]"
+                className="ui-control min-h-11 shrink-0 rounded-xl px-3.5 text-xs font-semibold text-[color:var(--ui-text-secondary)]"
               >
                 {t('common.reset')}
               </button>
@@ -138,7 +138,7 @@ export function GlassSearchFilterBar({
                   onClick={() =>
                     filter.onChange(filter.defaultValue ?? filter.options[0]?.id ?? '')
                   }
-                  className="liquid-glass-control inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-[color:var(--ui-text-secondary)]"
+                  className="ui-control inline-flex min-h-8 shrink-0 items-center gap-1.5 rounded-full px-3 text-[11px] font-semibold text-[color:var(--ui-text-secondary)]"
                   aria-label={t('common.removeFilter', { label: filter.label })}
                 >
                   {selectedOption(filter)?.name ?? filter.label}
@@ -172,14 +172,14 @@ export function GlassSearchFilterBar({
               type="button"
               onClick={onReset}
               disabled={!hasActiveCriteria}
-              className="liquid-glass-control min-h-12 rounded-2xl px-4 text-sm font-semibold text-[color:var(--ui-text-secondary)] disabled:opacity-40"
+              className="ui-control min-h-12 rounded-xl px-4 text-sm font-semibold text-[color:var(--ui-text-secondary)] disabled:opacity-40"
             >
               {t('common.reset')}
             </button>
             <button
               type="button"
               onClick={() => setIsFilterSheetOpen(false)}
-              className="liquid-glass-selection min-h-12 min-w-0 rounded-2xl px-4 text-sm font-semibold"
+              className="ui-selected min-h-12 min-w-0 rounded-xl px-4 text-sm font-semibold"
             >
               {resolvedResultLabel(resultCount)}
             </button>

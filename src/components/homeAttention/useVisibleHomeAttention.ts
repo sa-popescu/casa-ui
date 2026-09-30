@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
+import { sameStringList, useEntityStates } from '../../hooks/useHaEntities';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { MockEntityStateMap } from '../../types/ha';
 import type { Widget } from '../../types/dashboardModels';
@@ -17,7 +18,6 @@ import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurati
 
 export type VisibleHomeAttentionInput = {
   connected: boolean;
-  states: MockEntityStateMap;
   entityRegistry?: HaEntityRegistryEntry[];
   deviceRegistry?: HaDeviceRegistryEntry[];
   areas?: HomeAttentionArea[];
@@ -27,13 +27,39 @@ export type VisibleHomeAttentionInput = {
   sync?: { callApi?: DashboardHaApiCaller | null; canWrite: boolean; userId: string };
 };
 
+function selectEntityIds(states: MockEntityStateMap) {
+  return Object.keys(states);
+}
+
+function sameAttentionItems(left: HomeAttentionItem[], right: HomeAttentionItem[]) {
+  if (left === right) return true;
+  if (left.length !== right.length) return false;
+  return left.every((item, index) => {
+    const other = right[index];
+    return (
+      item.id === other.id &&
+      item.severity === other.severity &&
+      item.category === other.category &&
+      item.title === other.title &&
+      item.description === other.description &&
+      item.entityId === other.entityId &&
+      item.deviceId === other.deviceId &&
+      item.deviceName === other.deviceName &&
+      item.areaId === other.areaId &&
+      item.areaName === other.areaName &&
+      item.activeSince === other.activeSince &&
+      item.value === other.value
+    );
+  });
+}
+
 // What needs the household's attention right now: the engine's items, filtered
 // by the user's preferences and by what they snoozed or chose to ignore. The
 // Home status line and the Activity inbox read the same list, so they can
-// never disagree about how many things are wrong.
+// never disagree about how many things are wrong. The states are read from the
+// store, and the board renders again only when the list itself changes.
 export function useVisibleHomeAttention({
   connected,
-  states,
   entityRegistry = [],
   deviceRegistry = [],
   areas = [],
@@ -47,7 +73,8 @@ export function useVisibleHomeAttention({
   // Pruning drops the dismissals of items that are gone. Before Home Assistant
   // has sent its states every item is "gone", so pruning then wiped every
   // dismissal on each reload; it waits for a connected, populated snapshot.
-  const hasStates = connected && Object.keys(states).length > 0;
+  const entityIds = useEntityStates(selectEntityIds, sameStringList);
+  const hasStates = connected && entityIds.length > 0;
   const syncOptions = {
     connected: connected && Boolean(sync),
     callApi: sync?.callApi,
@@ -64,8 +91,8 @@ export function useVisibleHomeAttention({
     return () => window.clearInterval(interval);
   }, []);
 
-  const candidateItems = useMemo(
-    () =>
+  const selectCandidateItems = useCallback(
+    (states: MockEntityStateMap) =>
       preferences.enabled
         ? buildHomeAttentionItems({
             connected,
@@ -80,13 +107,14 @@ export function useVisibleHomeAttention({
             locale,
           }).filter((item) => preferences.categories[item.category])
         : [],
-    [areas, connected, deviceRegistry, entityRegistry, locale, now, preferences, states, widgets],
+    [areas, connected, deviceRegistry, entityRegistry, locale, now, preferences, widgets],
   );
+  const candidateItems = useEntityStates(selectCandidateItems, sameAttentionItems);
 
   useEffect(() => {
     if (!hasStates) return;
-    pruneSuppressions(candidateItems, new Set(Object.keys(states)), now);
-  }, [candidateItems, hasStates, now, pruneSuppressions, states]);
+    pruneSuppressions(candidateItems, new Set(entityIds), now);
+  }, [candidateItems, entityIds, hasStates, now, pruneSuppressions]);
 
   const items = useMemo(
     () => candidateItems.filter((item) => !isHomeAttentionItemSuppressed(item, suppressions, now)),

@@ -144,7 +144,7 @@ function CandidateRow({
             type="button"
             onClick={onRequestConfirm}
             disabled={!selectedAreaId || busy}
-            className="glass-button min-h-10 w-full shrink-0 justify-center rounded-full px-4 text-xs font-semibold disabled:cursor-not-allowed disabled:opacity-45 sm:w-auto"
+            className="ui-button min-h-10 w-full shrink-0 px-4 text-xs font-semibold sm:w-auto"
           >
             {busy ? <Loader2 size={14} className="animate-spin" /> : null}
             <span>{busy ? t('settings.deviceAreas.saving') : t('settings.deviceAreas.assign')}</span>
@@ -155,7 +155,7 @@ function CandidateRow({
       {confirming && selectedOption ? (
         // The review step: it says exactly what is about to change, and nothing
         // reaches Home Assistant until this is confirmed.
-        <div className="mt-3 rounded-2xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3.5 py-3">
+        <div className="mt-3 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] px-3.5 py-3">
           <p className="text-xs font-semibold text-[color:var(--ui-text-primary)]">
             {t('settings.deviceAreas.confirmTitle', {
               device: candidate.name,
@@ -170,7 +170,7 @@ function CandidateRow({
               type="button"
               onClick={onConfirm}
               disabled={busy}
-              className="glass-button min-h-9 rounded-full px-3.5 text-xs font-semibold disabled:opacity-45"
+              className="ui-button min-h-9 px-3.5 text-xs font-semibold"
             >
               {t('settings.deviceAreas.confirm')}
             </button>
@@ -345,13 +345,13 @@ export function SettingsDeviceAreaAssistant({
             animate={{ opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0, y: 12, scale: 0.985 }}
             transition={{ duration: 0.24, ease: [0.22, 1, 0.36, 1] }}
-            className="liquid-glass-panel relative z-10 flex h-[100dvh] w-full min-h-0 max-w-none flex-col overflow-hidden rounded-none border-0 text-[color:var(--ui-text-primary)] md:h-auto md:max-h-[calc(100dvh-4rem)] md:w-full md:max-w-xl md:rounded-xl md:border"
+            className="ui-panel relative z-10 flex h-[100dvh] w-full min-h-0 max-w-none flex-col overflow-hidden rounded-none border-0 md:h-auto md:max-h-[calc(100dvh-4rem)] md:w-full md:max-w-xl md:rounded-[var(--ui-radius-sheet)] md:border"
           >
             <div className="shrink-0 border-b border-[color:var(--ui-border)] px-5 pb-4 pt-[calc(var(--app-safe-top)+1.25rem)] sm:px-6 md:pt-6">
               <button
                 type="button"
                 onClick={onClose}
-                className="glass-button min-h-10 w-fit rounded-full px-3 text-xs font-semibold"
+                className="ui-button min-h-10 w-fit px-3 text-xs font-semibold"
               >
                 <ArrowLeft size={15} />
                 <span className="truncate">{t('settings.deviceAreas.back')}</span>
@@ -420,11 +420,11 @@ export function SettingsDeviceAreaAssistant({
               ) : null}
 
               {areaOptions.length === 0 ? (
-                <p className="mt-6 rounded-2xl border border-[color:var(--ui-border)] px-4 py-6 text-center text-xs text-[color:var(--ui-text-secondary)]">
+                <p className="mt-6 rounded-xl border border-[color:var(--ui-border)] px-4 py-6 text-center text-xs text-[color:var(--ui-text-secondary)]">
                   {t('settings.deviceAreas.noRooms')}
                 </p>
               ) : report.candidates.length === 0 ? (
-                <p className="mt-6 rounded-2xl border border-[color:var(--ui-border)] px-4 py-6 text-center text-xs text-[color:var(--ui-text-secondary)]">
+                <p className="mt-6 rounded-xl border border-[color:var(--ui-border)] px-4 py-6 text-center text-xs text-[color:var(--ui-text-secondary)]">
                   {t('settings.deviceAreas.empty')}
                 </p>
               ) : (

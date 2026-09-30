@@ -125,13 +125,13 @@ function EmptyConsumption({ status, onOpenSettings }: Pick<IrrigationConsumption
       : t('irrigation.consumption.retryDescription');
   return (
     <div className="flex min-h-[17rem] flex-col items-center justify-center rounded-xl border border-dashed border-[color:var(--ui-border)] px-6 text-center">
-      <span className="liquid-glass-control flex h-12 w-12 items-center justify-center rounded-full">
+      <span className="ui-control flex h-12 w-12 items-center justify-center rounded-full">
         <Droplets className="h-5 w-5 text-[color:var(--ui-text-secondary)]" />
       </span>
       <h3 className="mt-4 text-base font-semibold">{title}</h3>
       <p className="mt-1 max-w-sm text-xs leading-5 text-[color:var(--ui-text-secondary)]">{description}</p>
       {status === 'empty' && onOpenSettings ? (
-        <button type="button" onClick={onOpenSettings} className="liquid-glass-control mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold">
+        <button type="button" onClick={onOpenSettings} className="ui-button mt-4 min-h-11 gap-2 px-4 text-xs font-semibold">
           <Settings2 className="h-4 w-4" /> {t('irrigation.consumption.configureMeter')}
         </button>
       ) : null}

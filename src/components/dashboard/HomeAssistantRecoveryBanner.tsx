@@ -57,7 +57,6 @@ export function HomeAssistantRecoveryBanner({
         eyebrow={t('home.connection.protected')}
         title={t('home.connection.loginAgain')}
         description={t('home.connection.reauthDescription')}
-        backdropClassName="!bg-black/55 !backdrop-blur-3xl"
         footer={(
           <GlassButton size="md" variant="primary" onClick={onReconnect} className="w-full justify-center">
             <LogIn size={16} />
@@ -82,10 +81,10 @@ export function HomeAssistantRecoveryBanner({
     <section
       role="alert"
       aria-live="assertive"
-      className="liquid-glass-navigation fixed inset-x-3 bottom-[calc(var(--app-safe-bottom)+5.25rem)] z-[230] mx-auto max-w-xl p-3.5 text-[color:var(--ui-text-primary)] sm:p-4 md:bottom-auto md:top-5"
+      className="ui-panel fixed inset-x-3 bottom-[calc(var(--app-safe-bottom)+5.25rem)] z-[230] mx-auto max-w-xl p-3.5 text-[color:var(--ui-text-primary)] sm:p-4 md:bottom-auto md:top-5"
     >
       <div className="flex items-start gap-3">
-        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-rose-300/24 bg-rose-500/12 text-rose-300">
+        <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-[color:color-mix(in_srgb,var(--ui-danger)_32%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_10%,transparent)] text-[color:var(--ui-danger)]">
           <StatusIcon size={18} />
         </span>
         <div className="min-w-0 flex-1">

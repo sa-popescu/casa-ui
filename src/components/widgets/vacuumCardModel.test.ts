@@ -16,6 +16,7 @@ const widget: Widget = {
 describe('buildVacuumCardModel', () => {
   it('uses enriched device data and chooses the state-aware action', () => {
     const model = buildVacuumCardModel({
+      locale: 'it',
       widget,
       liveEntity: {
         state: 'cleaning',
@@ -53,7 +54,7 @@ describe('buildVacuumCardModel', () => {
   });
 
   it('does not invent values or capabilities for a real entity', () => {
-    const model = buildVacuumCardModel({ widget, liveEntity: { state: 'idle', rawAttributes: {} } });
+    const model = buildVacuumCardModel({ widget, liveEntity: { state: 'idle', rawAttributes: {} }, locale: 'it' });
 
     expect(model.batteryLevel).toBeUndefined();
     expect(model.cleanedArea).toBeUndefined();
@@ -64,6 +65,7 @@ describe('buildVacuumCardModel', () => {
 
   it('surfaces errors without offering a blind start action', () => {
     const model = buildVacuumCardModel({
+      locale: 'it',
       widget,
       liveEntity: { state: 'error', rawAttributes: { error: 'Ruota bloccata' } },
     });

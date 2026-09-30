@@ -7,7 +7,7 @@ The `name` value in `configuration.yaml` must be exactly `ha-dashboard-builder-p
 ## Updated panel JS
 
 ```js
-const PANEL_BRIDGE_PROTOCOL_VERSION = 6;
+const PANEL_BRIDGE_PROTOCOL_VERSION = 7;
 const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "shared_configuration",
   "app_configurations",
@@ -22,10 +22,22 @@ const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "heartbeat_ping",
   "live_areas",
   "shared_documents",
+  "registry_events",
 ]);
 // State changes are gathered this long and sent as one message, so a burst
 // of events re-renders the dashboard once instead of once per entity.
 const STATE_BATCH_MS = 200;
+// The only Home Assistant events the app may hear about, and only their type:
+// it reads the registry again through ALLOWED_WS_TYPES when one changes.
+const REGISTRY_EVENT_TYPES = Object.freeze([
+  "area_registry_updated",
+  "device_registry_updated",
+  "entity_registry_updated",
+  "floor_registry_updated",
+  "label_registry_updated",
+]);
+// Home Assistant sends one event per changed row; they are forwarded together.
+const REGISTRY_EVENT_BATCH_MS = 500;
 const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "auth/sign_path", "config/auth/list", "get_services",
   "weather/get_forecasts", "call_service", "history/history_during_period",
@@ -44,6 +56,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/radio/stations", "casaui/radio/favorite",
   "casaui/tv/session",
   "casaui/config/get", "casaui/config/set",
+  "casaui/client_log/report", "casaui/client_log/list",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -130,6 +143,46 @@ const SHARED_DOCUMENT_FINGERPRINT = /^[0-9a-f]{64}$/;
 // The integration refuses larger documents; the bridge does not pass them on.
 const SHARED_DOCUMENT_MAX_CHARS = 1048576;
 const hasOnlyKeys = (message, keys) => Object.keys(message).every((key) => keys.includes(key));
+// Casa UI's client error reports: exactly the fields and limits the
+// integration takes (custom_components/casaui/client_reports.py).
+const CLIENT_LOG_LEVELS = new Set(["error", "warning"]);
+const CLIENT_LOG_KINDS = new Set(["crash", "unhandled", "chunk_load", "bridge", "command", "render"]);
+const CLIENT_LOG_REPORT_KEYS = Object.freeze([
+  "level", "kind", "message", "stack", "version", "route", "user_agent", "device",
+  "count", "first_seen", "last_seen",
+]);
+const CLIENT_LOG_MAX_REPORTS = 20;
+const CLIENT_LOG_MAX_REPORT_BYTES = 4096;
+const CLIENT_LOG_VERSION = /^[0-9A-Za-z.+_-]{1,40}$/;
+// A path only: no query string or fragment can reach Home Assistant's log.
+const CLIENT_LOG_ROUTE = /^\/[A-Za-z0-9/_:.-]{0,119}$/;
+const CLIENT_LOG_USER_AGENT = /^[A-Za-z0-9 ./_()-]{1,80}$/;
+const CLIENT_LOG_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/;
+const isClientLogTimestamp = (value) =>
+  typeof value === "string" && CLIENT_LOG_TIMESTAMP.test(value) && Number.isFinite(Date.parse(value));
+const isValidClientLogReport = (report) => {
+  if (!isRecord(report)) return false;
+  if (Object.keys(report).length !== CLIENT_LOG_REPORT_KEYS.length) return false;
+  if (!CLIENT_LOG_REPORT_KEYS.every((key) => Object.prototype.hasOwnProperty.call(report, key))) return false;
+  if (!CLIENT_LOG_LEVELS.has(report.level) || !CLIENT_LOG_KINDS.has(report.kind)) return false;
+  if (typeof report.message !== "string" || !report.message.trim() || report.message.length > 500) return false;
+  if (report.stack !== null &&
+    !(typeof report.stack === "string" && report.stack.length <= 2000 && report.stack.split("\n").length <= 40)) {
+    return false;
+  }
+  if (typeof report.version !== "string" || !CLIENT_LOG_VERSION.test(report.version)) return false;
+  if (typeof report.route !== "string" || !CLIENT_LOG_ROUTE.test(report.route)) return false;
+  if (typeof report.user_agent !== "string" || !CLIENT_LOG_USER_AGENT.test(report.user_agent)) return false;
+  if (report.device !== null && !(typeof report.device === "string" && report.device.length <= 60)) return false;
+  if (!Number.isSafeInteger(report.count) || report.count < 1 || report.count > 100000) return false;
+  if (!isClientLogTimestamp(report.first_seen) || !isClientLogTimestamp(report.last_seen)) return false;
+  if (Date.parse(report.first_seen) > Date.parse(report.last_seen)) return false;
+  try {
+    return new TextEncoder().encode(JSON.stringify(report)).length <= CLIENT_LOG_MAX_REPORT_BYTES;
+  } catch {
+    return false;
+  }
+};
 const isValidSharedDocumentWrite = (message) => {
   if (!SHARED_DOCUMENTS.has(message.document)) return false;
   if (!hasOnlyKeys(message, ["type", "document", "value", "expected_fingerprint"])) return false;
@@ -213,6 +266,16 @@ const isValidWsMessage = (message) => {
     // of that kind (or null to clear it) and the fingerprint it was based on.
     return isValidSharedDocumentWrite(message);
   }
+  if (message.type === "casaui/client_log/report") {
+    // Exactly { type, reports }: 1-20 client error reports of the shape above.
+    return hasOnlyKeys(message, ["type", "reports"]) && Array.isArray(message.reports) &&
+      message.reports.length >= 1 && message.reports.length <= CLIENT_LOG_MAX_REPORTS &&
+      message.reports.every(isValidClientLogReport);
+  }
+  if (message.type === "casaui/client_log/list") {
+    // Exactly { type }; the integration answers administrators only.
+    return hasOnlyKeys(message, ["type"]);
+  }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});
 };
@@ -268,6 +331,10 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._lastAreasSource = null;
     this._lastContextKey = "";
     this._batchTimer = null;
+    this._registryConnection = null;
+    this._registryUnsubscribes = [];
+    this._registryEvents = new Set();
+    this._registryTimer = null;
     this._onMessage = this._onMessage.bind(this);
   }
 
@@ -302,6 +369,57 @@ class HaDashboardBuilderPanel extends HTMLElement {
       clearTimeout(this._batchTimer);
       this._batchTimer = null;
     }
+    this._unsubscribeRegistryEvents();
+  }
+
+  // Subscribes to REGISTRY_EVENT_TYPES once per Home Assistant connection. The
+  // websocket library renews the subscriptions itself after a reconnect.
+  async _subscribeRegistryEvents() {
+    const connection = this._hass?.connection;
+    if (!connection || typeof connection.subscribeEvents !== "function") return;
+    if (this._registryConnection === connection) return;
+    this._unsubscribeRegistryEvents();
+    this._registryConnection = connection;
+    const unsubscribes = [];
+    this._registryUnsubscribes = unsubscribes;
+    for (const eventType of REGISTRY_EVENT_TYPES) {
+      try {
+        const unsubscribe = await connection.subscribeEvents(() => this._queueRegistryEvent(eventType), eventType);
+        if (this._registryUnsubscribes !== unsubscribes) {
+          void Promise.resolve().then(() => unsubscribe()).catch(() => undefined);
+          return;
+        }
+        unsubscribes.push(unsubscribe);
+      } catch {
+        // Not allowed for this user or not known to this Home Assistant: the
+        // app keeps what it loaded.
+      }
+    }
+  }
+
+  _unsubscribeRegistryEvents() {
+    for (const unsubscribe of this._registryUnsubscribes) {
+      void Promise.resolve().then(() => unsubscribe()).catch(() => undefined);
+    }
+    this._registryUnsubscribes = [];
+    this._registryConnection = null;
+    this._registryEvents.clear();
+    if (this._registryTimer) {
+      clearTimeout(this._registryTimer);
+      this._registryTimer = null;
+    }
+  }
+
+  _queueRegistryEvent(eventType) {
+    if (!REGISTRY_EVENT_TYPES.includes(eventType)) return;
+    this._registryEvents.add(eventType);
+    if (this._registryTimer) return;
+    this._registryTimer = setTimeout(() => {
+      this._registryTimer = null;
+      const eventTypes = [...this._registryEvents];
+      this._registryEvents.clear();
+      if (eventTypes.length > 0) this._postToIframe({ type: "ha-panel-registry-updated", eventTypes });
+    }, REGISTRY_EVENT_BATCH_MS);
   }
 
   _render() {
@@ -344,16 +462,29 @@ class HaDashboardBuilderPanel extends HTMLElement {
     return this._hass?.connected !== false;
   }
 
+  // hass.locale.language is the browser's language while the user's profile
+  // is left on "default"; the app prefers the profile choice, then the server
+  // language, so it matches how the household set up Home Assistant.
+  _panelLocale() {
+    if (!this._hass) return null;
+    return {
+      ...(this._hass.locale ?? {}),
+      selected_language: this._hass.selectedLanguage ?? null,
+      server_language: this._hass.config?.language ?? null,
+    };
+  }
+
   _postContext(force = true) {
     if (!this._hass) return;
     const connected = this._haConnected();
-    const key = `${connected}|${JSON.stringify(this._hass.locale ?? null)}`;
+    const locale = this._panelLocale();
+    const key = `${connected}|${JSON.stringify(locale)}`;
     if (!force && key === this._lastContextKey) return;
     this._lastContextKey = key;
     this._postToIframe({
       type: "ha-panel-context",
       hassUrl: window.location.origin,
-      locale: this._hass.locale ?? null,
+      locale,
       connected,
       bridgeProtocolVersion: PANEL_BRIDGE_PROTOCOL_VERSION,
       capabilities: PANEL_BRIDGE_CAPABILITIES,
@@ -393,7 +524,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._postToIframe({
       type: "ha-panel-snapshot",
       hassUrl: window.location.origin,
-      locale: this._hass.locale ?? null,
+      locale: this._panelLocale(),
       connected: this._haConnected(),
       bridgeProtocolVersion: PANEL_BRIDGE_PROTOCOL_VERSION,
       capabilities: PANEL_BRIDGE_CAPABILITIES,
@@ -469,6 +600,12 @@ class HaDashboardBuilderPanel extends HTMLElement {
 
     if (payload.type === "ha-panel-request-route") {
       this._postRoute();
+      return;
+    }
+
+    // The app wants to hear when a registry changes (protocol 7).
+    if (payload.type === "ha-panel-subscribe-registry-events") {
+      await this._subscribeRegistryEvents();
       return;
     }
 
@@ -577,6 +714,7 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
   - `ha-panel-call-api-result`
   - `ha-panel-call-rest-result`
   - `ha-panel-route`
+  - `ha-panel-registry-updated`
 - Iframe -> parent:
   - `ha-panel-ready`
   - `ha-panel-request-sync`
@@ -584,6 +722,7 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
   - `ha-panel-call-api`
   - `ha-panel-call-rest`
   - `ha-panel-request-route`
+  - `ha-panel-subscribe-registry-events`
 
 The bridge accepts messages only from the `contentWindow` of the iframe and from the same origin, and validates request ID, domain, service, payload and an allowlist of the WebSocket types actually used.
 
@@ -647,6 +786,17 @@ Moving the documents takes one release:
 
 The reset marker (`premium-home.dashboard-reset.v1`) stays in the frontend system data.
 
+## Client error reports
+
+When Casa UI breaks on a wall tablet or a phone, Home Assistant hears about it. The app collects what went wrong (`src/services/clientLog.ts`) and the Casa UI integration writes it to Home Assistant's log under `custom_components.casaui.frontend`, so it shows in Settings › System › Logs:
+
+- `casaui/client_log/report` with `{ reports }` (any signed-in user) takes 1 to 20 reports and answers `{ accepted, rejected, throttled }`. A report is exactly `{ level, kind, message, stack, version, route, user_agent, device, count, first_seen, last_seen }`: `level` is `error` or `warning`; `kind` one of `render` (the error screen replaced the app), `crash` (an uncaught exception), `unhandled` (an unhandled promise rejection), `chunk_load` (a lazy chunk or language file did not load), `bridge` (the connection keeps dropping) or `command` (the same device command keeps failing); `message` one line of at most 500 characters; `stack` null or at most 2000 characters and 40 lines; `route` a path without query or fragment; `user_agent` a browser family such as `Chrome 131 / Android 14`; `device` null or a label of at most 60 characters; `count` 1 to 100000; the two times ISO 8601 with a time zone; the whole report at most 4 KB of UTF-8 JSON;
+- `casaui/client_log/list` with nothing else (an administrator) answers `{ reports, totals }`: the last 200 reports kept in memory since Home Assistant started, newest first, each with `received_at`, `user_id` and `user_name`, and the accepted, rejected and throttled totals. It is the Casa UI log on Settings › Advanced ("Jurnal Casa UI" in Romanian).
+
+The parent passes `casaui/client_log/report` only as exactly `{ type, reports }` with every report of that shape, and `casaui/client_log/list` only as exactly `{ type }`. The dashboard refuses the same messages on its side, and the integration checks every report again, drops an invalid one on its own (`rejected`), and takes at most 60 reports at once per user (then 6 a minute) and 240 for the whole house (then 30 a minute); the rest is `throttled` and mentioned once in the log.
+
+What a report may carry is decided before it leaves the device, and again by the integration: no origins (a remote access host names the house), no query strings or fragments with parameters, nothing after `token=` or `code=` on its line, no other secret assignments, bearer tokens, JWTs or long opaque ids, and never entity states or other data of the house, only an error's message and stack frames. The app deduplicates by kind, message and first stack frame, sends about 10 seconds after a new problem and the same problem at most every 5 minutes, and keeps up to 40 waiting in `localStorage` (`casaui.clientLog.queue.v1`) for the next start, since a page that is going away cannot send with Home Assistant's authentication. An integration or a parent that does not know the commands (`Unknown command.`, `call-api message not allowed.`) stops the reporting until the next start, and the queue waits for an updated install. No capability is advertised for this.
+
 ## Protocol 6: connection, batching, heartbeat
 
 - The context and snapshot messages carry `connected`, Home Assistant's own websocket state (`hass.connected`). While it is false the dashboard shows that Home Assistant is reconnecting and refuses commands; otherwise the frontend would queue them and run them minutes later, long after the dashboard reported a failure. A context message never demotes a working connection: it arrives with every Home Assistant update.
@@ -656,6 +806,17 @@ The reset marker (`premium-home.dashboard-reset.v1`) stays in the frontend syste
 - The app iframe is created with `allow="fullscreen; encrypted-media; autoplay; picture-in-picture"` for the TV and camera views.
 
 The capabilities are `ha_connection`, `batched_states`, `heartbeat_ping` and `live_areas`. The dashboard keeps accepting the older per-entity `ha-panel-state-changed` and answers an older parent with `ha-panel-request-sync` heartbeats.
+
+## Protocol 7: registry events
+
+The app keeps one copy of Home Assistant's registries (entities, devices, labels, floors, areas) and used to poll them. From protocol 7 the parent tells it when one changed:
+
+- the app sends `ha-panel-subscribe-registry-events` once it is connected, and again after a resynchronization; the message carries nothing;
+- the parent subscribes, once per Home Assistant connection, to exactly the five events in `REGISTRY_EVENT_TYPES` (`area_registry_updated`, `device_registry_updated`, `entity_registry_updated`, `floor_registry_updated`, `label_registry_updated`), which Home Assistant lets any signed-in user subscribe to. No other event type can be requested: the message names none, and the list is fixed in the parent;
+- it forwards `ha-panel-registry-updated` with `eventTypes`, the types seen in the last 500 ms, and nothing of the event's data. The app accepts only the same five types and reads the changed registry again through `config/*_registry/list`, which is already on the allow-list;
+- the subscriptions end when the panel element is removed.
+
+The capability is `registry_events`. With an older parent the app keeps a slow poll (every five minutes, and when the page comes back into view). With the direct websocket the app subscribes to the same five events itself.
 
 ## Deep links
 

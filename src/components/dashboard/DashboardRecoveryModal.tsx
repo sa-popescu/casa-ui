@@ -36,7 +36,6 @@ export function DashboardRecoveryModal({
       eyebrow={t('home.recovery.eyebrow')}
       title={t('home.recovery.title')}
       description={t('home.recovery.description')}
-      backdropClassName="!bg-black/55 !backdrop-blur-3xl"
       footerClassName="grid grid-cols-1 gap-2 sm:grid-cols-2"
       footer={
         <>

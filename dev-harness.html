@@ -58,6 +58,9 @@
     'casaui.app-configurations.v1': snapshot['frontend/get_system_data:casaui.app-configurations.v1']?.value ?? null,
   };
   let coreUserData = {};
+  // The Casa UI integration's client error reports (custom_components/casaui/
+  // client_log.py), kept here so the Casa UI log on Advanced has something to show.
+  const clientReports = [];
   const user = snapshot.user ?? { id: 'dev-user', name: 'Andrei', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
 
   // The Casa UI integration's shared documents (custom_components/casaui/
@@ -143,6 +146,15 @@
       case 'frontend/set_system_data': systemData[message.key] = message.value; log('saved', message.key); return null;
       case 'casaui/config/get': return sharedSnapshot(message.document);
       case 'casaui/config/set': return writeSharedDocument(message);
+      case 'casaui/client_log/report': {
+        const receivedAt = new Date().toISOString();
+        clientReports.unshift(...message.reports.map((report) => ({ ...report, received_at: receivedAt, user_id: user.id, user_name: user.name })));
+        clientReports.splice(200);
+        log('client reports', message.reports);
+        return { accepted: message.reports.length, rejected: 0, throttled: 0 };
+      }
+      case 'casaui/client_log/list':
+        return { reports: clientReports, totals: { accepted: clientReports.length, rejected: 0, throttled: 0 } };
       case 'frontend/get_user_data': return { value: coreUserData };
       case 'frontend/set_user_data': coreUserData = message.value; return null;
       case 'history/history_during_period': return {};

@@ -232,19 +232,6 @@
   box-shadow: none;
 }
 
-.cx-sec-ptz .glass-button {
-  border: 1px solid var(--ui-border-strong);
-  background: var(--ui-surface-primary);
-  box-shadow: none;
-  -webkit-backdrop-filter: none;
-  backdrop-filter: none;
-}
-
-.cx-sec-ptz .glass-button::before,
-.cx-sec-ptz .glass-button::after {
-  display: none;
-}
-
 /* SOS: red outline until confirmed, then the red button does it. */
 .cx-sec-sos {
   border-color: var(--ui-danger);

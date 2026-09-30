@@ -494,7 +494,6 @@ export function GuidedSetupOverlay({
       headerClassName="guided-setup-header !pr-0"
       bodyClassName="guided-setup-body !mt-5 md:!mt-6"
       footerClassName="guided-setup-footer border-t border-[color:var(--ui-border)]"
-      backdropClassName="!bg-[color:var(--ui-scrim)]"
       footer={(
         <>
           <SetupSecondaryButton onClick={onDismiss} className="guided-setup-skip">{skipLabel ?? t('guide.skip')}</SetupSecondaryButton>
@@ -528,7 +527,6 @@ export function GuidedSetupOverlay({
           })}
         </nav>
         <section className="onboarding-card relative flex min-h-[18rem] min-w-0 flex-col justify-center overflow-hidden p-5 sm:p-7 lg:min-h-0 lg:p-8">
-          <div className="pointer-events-none absolute -right-16 -top-20 h-52 w-52 rounded-full bg-[rgb(var(--ui-accent-rgb)/0.09)] blur-3xl" aria-hidden />
           <motion.div key={`${heading}-${safeStepIndex}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} className="relative">
             <span className="onboarding-choice-icon !h-12 !w-12 !rounded-[1rem] sm:!h-14 sm:!w-14"><CurrentIcon size={22} strokeWidth={1.8} /></span>
             <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.17em] text-[color:var(--ui-text-secondary)]">{t('guide.step.number', { number: safeStepIndex + 1 })}</p>

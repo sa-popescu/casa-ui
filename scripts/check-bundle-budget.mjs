@@ -1,9 +1,11 @@
 import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
-const DIST_DIR = path.resolve('dist/assets');
+// Usage: node scripts/check-bundle-budget.mjs [outDir]   (default: dist)
+const DIST_DIR = path.resolve(process.argv[2] ?? 'dist', 'assets');
 
-const scriptBudget = { warning: 2_500_000, blocking: 2_900_000 };
+// The largest chunk is the lazy Home workspace, about 0.76 MB.
+const scriptBudget = { warning: 1_000_000, blocking: 1_300_000 };
 const budgets = {
   '.js': scriptBudget,
   // MapLibre ships as ES modules kept under their own names (assets/vendor/maplibre).
@@ -11,17 +13,19 @@ const budgets = {
   '.css': { warning: 550_000, blocking: 700_000 },
 };
 
-// The total covers every lazy route plus the complete IT/EN/FR/RO catalogs.
-// Per-chunk limits stay strict; the multilingual payload is allowed globally.
-//
-// All four catalogs currently ship inside the entry chunk, which is roughly
-// 285 kB of raw JavaScript per language. Splitting them so a session loads only
-// its active language would cut the entry chunk by more than half and let these
-// numbers come back down; see docs/roadmap.md.
-//
-// The limit also makes room for Shaka Player (about 0.5 MB, the DASH build),
-// which the TV page fetches only when a channel starts playing.
-const totalBudget = { warning: 5_400_000, blocking: 6_600_000 };
+// The entry chunk is what every session downloads before the first render,
+// together with one language. It is about 0.54 MB now that each language is
+// its own chunk (locale-<xx>-<hash>.js, about 0.18-0.20 MB each); it was 1.31 MB
+// with the four catalogs inside. A catalog imported statically again would put
+// them all back here, and this limit stops that.
+const ENTRY_CHUNK = /^index-[\w-]+\.js$/;
+const entryBudget = { warning: 700_000, blocking: 900_000 };
+
+// The total covers every lazy route, all four language chunks (a session
+// fetches one, or two when Home Assistant's language differs from the
+// browser's) and Shaka Player (about 0.5 MB, the DASH build), which the TV page
+// fetches only when a channel starts playing. It is about 5.15 MB.
+const totalBudget = { warning: 5_400_000, blocking: 6_000_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
 
@@ -59,8 +63,7 @@ let hasWarning = false;
 
 console.log('Bundle budget (raw sizes):');
 for (const file of measuredFiles) {
-  const extension = path.extname(file.name);
-  const budget = budgets[extension];
+  const budget = ENTRY_CHUNK.test(file.name) ? entryBudget : budgets[path.extname(file.name)];
   let status = 'OK';
 
   if (file.size > budget.blocking) {

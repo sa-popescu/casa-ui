@@ -33,7 +33,7 @@ export function SettingsSectionNavigation({
   onSelect,
 }: SettingsSectionNavigationProps) {
   return (
-    <div className="mt-2 overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass-soft)] p-1 shadow-[inset_0_1px_0_rgba(255,255,255,0.16)]">
+    <div className="mt-2 overflow-hidden rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-1">
       {sections.map((section) => {
         const isActive = activeSection === section.id;
         const SectionIcon = SECTION_ICONS[section.icon];
@@ -44,9 +44,9 @@ export function SettingsSectionNavigation({
             type="button"
             onClick={() => onSelect(section.id)}
             aria-current={isActive ? 'page' : undefined}
-            className={`relative flex w-full items-center gap-3 rounded-[1.05rem] border px-3 py-2.5 text-left transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.99] ${
+            className={`relative flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-[background-color,border-color,color,box-shadow,transform] duration-200 active:scale-[0.99] ${
               isActive
-                ? 'liquid-glass-selection border-[color:rgb(var(--ui-accent-rgb)/0.46)] text-[color:var(--ui-text-primary)] shadow-[0_8px_20px_var(--ui-shadow-soft)]'
+                ? 'ui-selected border-transparent text-[color:var(--ui-text-primary)]'
                 : 'border-transparent text-[color:var(--ui-text-primary)] hover:bg-[color:var(--ui-fill-tertiary)]'
             } ${isCompactViewport ? 'min-h-[3.65rem] py-3' : ''}`}
           >

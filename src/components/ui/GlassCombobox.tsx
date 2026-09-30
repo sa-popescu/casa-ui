@@ -32,12 +32,12 @@ const CLASSES = {
   glass: {
     label: 'mb-2 block text-xs font-medium text-[color:var(--ui-text-secondary)]',
     input:
-      'liquid-glass-control btn-premium flex w-full rounded-2xl px-3.5 py-2.5 pr-10 text-left text-sm font-medium text-[color:var(--ui-text-primary)] outline-none transition duration-200 placeholder:text-[color:var(--ui-text-tertiary)] focus:border-[color:var(--ui-focus-ring)] focus:ring-2 focus:ring-[color:var(--ui-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
+      'ui-control btn-premium flex w-full rounded-xl px-3.5 py-2.5 pr-10 text-left text-sm font-medium text-[color:var(--ui-text-primary)] outline-none transition duration-200 placeholder:text-[color:var(--ui-text-tertiary)] focus:border-[color:var(--ui-focus-ring)] focus:ring-2 focus:ring-[color:var(--ui-focus-ring)] disabled:cursor-not-allowed disabled:opacity-50',
     button:
       'absolute inset-y-0 right-0 inline-flex w-10 items-center justify-center text-[color:var(--ui-text-tertiary)] transition-colors hover:text-[color:var(--ui-text-primary)]',
     options:
-      'liquid-glass-navigation glass-scrollbar z-50 max-h-64 w-[var(--input-width)] origin-top overflow-auto rounded-2xl p-1.5 text-sm text-[color:var(--ui-text-primary)] outline-none transition duration-150 ease-out data-[closed]:-translate-y-1 data-[closed]:scale-[0.98] data-[closed]:opacity-0',
-    option: 'relative cursor-pointer select-none rounded-xl px-3 py-2.5 pr-9 transition-colors duration-150',
+      'ui-panel glass-scrollbar z-50 max-h-64 w-[var(--input-width)] origin-top overflow-auto rounded-xl p-1.5 text-sm text-[color:var(--ui-text-primary)] outline-none transition duration-150 ease-out data-[closed]:-translate-y-1 data-[closed]:scale-[0.98] data-[closed]:opacity-0',
+    option: 'relative cursor-pointer select-none rounded-lg px-3 py-2.5 pr-9 transition-colors duration-150',
   },
   compact: {
     label: 'mb-2 block text-[0.8125rem] font-semibold text-[color:var(--ui-text-secondary)]',

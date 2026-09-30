@@ -105,7 +105,7 @@ export function IrrigationConfigurationPage({
   return (
     <div className="mx-auto w-full max-w-[76rem] px-3 pb-[calc(var(--app-safe-bottom)+6rem)] pt-[calc(var(--app-safe-top)+1rem)] sm:px-6 sm:pb-[calc(var(--app-safe-bottom)+6rem)] sm:pt-[calc(var(--app-safe-top)+1.5rem)] md:pb-6 md:pt-6 lg:px-8">
       {onBack ? (
-        <button type="button" onClick={onBack} className="liquid-glass-control mb-4 inline-flex min-h-11 items-center gap-2 rounded-full px-3.5 text-xs font-semibold md:hidden">
+        <button type="button" onClick={onBack} className="ui-button mb-4 min-h-11 gap-2 px-3.5 text-xs font-semibold md:hidden">
           <ChevronLeft className="h-4 w-4" /> {t('irrigation.config.back')}
         </button>
       ) : null}
@@ -117,7 +117,7 @@ export function IrrigationConfigurationPage({
         </div>
         <div className="flex shrink-0 flex-col items-end gap-2">
           <StatusPill status={status} revision={revision} />
-          <button type="button" onClick={handleSave} disabled={saveDisabled} className="liquid-glass-control hidden min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold disabled:opacity-40 md:inline-flex">
+          <button type="button" onClick={handleSave} disabled={saveDisabled} className="ui-button hidden min-h-11 gap-2 px-4 text-xs font-semibold disabled:opacity-40 md:inline-flex">
             {status === 'saving' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />} {t('irrigation.config.save')}
           </button>
         </div>
@@ -128,7 +128,7 @@ export function IrrigationConfigurationPage({
       ) : (
         <div className="mt-5 flex flex-col gap-3 rounded-xl border border-[color:rgb(var(--ui-accent-rgb)/0.2)] bg-[color:rgb(var(--ui-accent-rgb)/0.08)] p-4 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex min-w-0 items-start gap-3"><Sparkles className="mt-0.5 h-4 w-4 shrink-0 text-[color:var(--ui-accent)]" /><div><p className="text-sm font-semibold">{t('irrigation.config.suggestions')}</p><p className="mt-0.5 text-xs leading-4 text-[color:var(--ui-text-secondary)]">{t('irrigation.config.suggestionsDescription')}</p></div></div>
-          <button type="button" onClick={handleApplySuggestions} className="liquid-glass-control inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-full px-4 text-xs font-semibold"><Sparkles className="h-4 w-4" />{t('irrigation.config.completeSources')}</button>
+          <button type="button" onClick={handleApplySuggestions} className="ui-button min-h-11 shrink-0 gap-2 px-4 text-xs font-semibold"><Sparkles className="h-4 w-4" />{t('irrigation.config.completeSources')}</button>
         </div>
       )}
 
@@ -161,11 +161,11 @@ export function IrrigationConfigurationPage({
       </section>
 
       <section className="mt-4 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-primary)] p-4 shadow-[var(--ui-shadow-card)] sm:p-5" aria-live="polite">
-        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--app-workspace-accent)]" /><div><h2 className="text-lg font-semibold tracking-[-0.025em]">{t('irrigation.config.verify')}</h2><p className="mt-0.5 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.config.verifyDescription')}</p></div></div><button type="button" onClick={() => setShowVerification(true)} className="liquid-glass-control min-h-11 rounded-full px-4 text-xs font-semibold">{t('irrigation.config.verifyNow')}</button></div>
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex items-start gap-3"><BadgeCheck className="mt-0.5 h-5 w-5 shrink-0 text-[color:var(--app-workspace-accent)]" /><div><h2 className="text-lg font-semibold tracking-[-0.025em]">{t('irrigation.config.verify')}</h2><p className="mt-0.5 text-xs text-[color:var(--ui-text-secondary)]">{t('irrigation.config.verifyDescription')}</p></div></div><button type="button" onClick={() => setShowVerification(true)} className="ui-button min-h-11 px-4 text-xs font-semibold">{t('irrigation.config.verifyNow')}</button></div>
         {showVerification ? <VerificationResults issues={validationIssues} errorCount={errorCount} warningCount={warningCount} /> : null}
       </section>
 
-      <div data-testid="irrigation-mobile-save-dock" className="fixed inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.75rem)] z-40 md:hidden"><button type="button" onClick={handleSave} disabled={saveDisabled} className="liquid-glass-navigation flex min-h-12 w-full items-center justify-center gap-2 rounded-full px-5 text-sm font-semibold disabled:opacity-45">{status === 'saving' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{hasUnsavedChanges ? t('irrigation.config.save') : t('irrigation.config.saved')}</button></div>
+      <div data-testid="irrigation-mobile-save-dock" className="fixed inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.75rem)] z-40 md:hidden"><button type="button" onClick={handleSave} disabled={saveDisabled} className="ui-button ui-button-primary min-h-12 w-full gap-2 px-5 text-sm font-semibold shadow-[0_8px_24px_var(--ui-shadow-soft)] disabled:opacity-45">{status === 'saving' ? <LoaderCircle className="h-4 w-4 animate-spin" /> : <Save className="h-4 w-4" />}{hasUnsavedChanges ? t('irrigation.config.save') : t('irrigation.config.saved')}</button></div>
     </div>
   );
 }

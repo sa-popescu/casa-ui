@@ -824,7 +824,6 @@ function ZoneConfigModal({
       size="lg"
       zIndex={170}
       closeLabel={t('irrigation.program.close')}
-      backdropClassName="bg-[color:var(--ui-scrim)]"
       footer={
         <>
           <button
@@ -2425,7 +2424,7 @@ function IrrigationDashboardView({
               title={t('irrigation.route.zonesTitle')}
               description={t('irrigation.route.zonesDescription')}
               action={canConfigureApps ? (
-                <button type="button" onClick={() => handleWorkspaceNavigation('zonesManagement')} className="liquid-glass-control inline-flex min-h-10 items-center gap-2 rounded-full px-3.5 text-xs font-semibold" aria-label={t('irrigation.action.manageZones')}>
+                <button type="button" onClick={() => handleWorkspaceNavigation('zonesManagement')} className="ui-button min-h-10 gap-2 px-3.5 text-xs font-semibold" aria-label={t('irrigation.action.manageZones')}>
                   <Settings2 className="h-4 w-4" />
                   <span className="hidden sm:inline">{t('irrigation.action.manage')}</span>
                 </button>
@@ -2440,7 +2439,7 @@ function IrrigationDashboardView({
                 title={t('irrigation.route.calendarTitle')}
                 description={t('irrigation.route.calendarDescription')}
                 action={canConfigureApps ? (
-                  <button type="button" onClick={() => handleWorkspaceNavigation('configuration')} className="liquid-glass-control flex h-10 w-10 items-center justify-center rounded-full" aria-label={t('irrigation.configure')}>
+                  <button type="button" onClick={() => handleWorkspaceNavigation('configuration')} className="ui-control flex h-10 w-10 items-center justify-center rounded-full" aria-label={t('irrigation.configure')}>
                     <Settings2 className="h-4 w-4" />
                   </button>
                 ) : null}

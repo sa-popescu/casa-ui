@@ -324,6 +324,13 @@ export const italianTranslations = {
 
 export type TranslationKey = keyof typeof italianTranslations;
 
+/**
+ * One language as the app receives it at run time. The app never imports this
+ * module: the build serves each language of TRANSLATIONS as its own chunk (see
+ * localeCatalogsPlugin in vite.config.ts), so only the types here reach it.
+ */
+export type LocaleCatalog = Readonly<Record<TranslationKey, string>>;
+
 export const englishTranslations: Record<TranslationKey, string> = {
   'language.name.it': 'Italiano',
   'language.name.en': 'English',

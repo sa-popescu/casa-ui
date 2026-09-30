@@ -1,6 +1,8 @@
 import React from 'react';
 import { useI18n } from '../i18n/I18nProvider';
 import type { HaArea } from './useHaLiveConnection';
+import { useEntityStates } from './useHaEntities';
+import { useHaRegistries } from './useHaRegistries';
 import { useRoomProperties } from './useRoomProperties';
 import type { DashboardLayoutConfiguration } from '../services/dashboardConfigurationRepository';
 import {
@@ -8,32 +10,29 @@ import {
   type DashboardGeneratorInput,
   type DashboardGeneratorPlan,
 } from '../services/dashboardGenerator';
-import { applyGeneratedPlan, hasGeneratedSections, isPlaceholderDashboard } from '../services/dashboardGeneration';
+import { applyGeneratedPlan, isPlaceholderDashboard } from '../services/dashboardGeneration';
+import type { HaEntityStore } from '../services/haEntityStore';
 import type { DashboardHaApiCaller } from '../services/haDashboardConfigurationRepository';
-import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../services/haRegistryPresentation';
+import type { HaRegistryKind } from '../services/haRegistryService';
 import type { PropertyFloorInput } from '../services/roomProperties';
-import { getSafeStorage, safeGetItem, safeSetItem } from '../services/safeStorage';
 import type { MockEntityStateMap } from '../types/ha';
 
 /**
  * Builds Home out of the rooms Home Assistant already describes.
  *
- * Three entry points, one rule each:
+ * Two entry points, one rule each:
  *
  * - An empty Home, meaning no section and no card bound to an entity, is built
  *   and saved without asking, once per page load. There is nothing to protect.
- * - A Home someone arranged, with nothing generated on it yet, gets an offer
- *   (the banner). Accepting adds the generated sections under what is there.
  * - In edit mode the toolbar can rebuild the generated sections. That goes
  *   through the editor's own history, so it can be undone, and it is saved
  *   when edit mode is left, like any other edit.
  *
  * The scope is the home selected on the Rooms page. With two homes on one
  * instance, one Home page for both would be two apartments pretending to be
- * one building.
+ * one building. The registries come from the registry service and the states
+ * from the store, read when a plan is made.
  */
-
-const BANNER_DISMISSED_STORAGE_KEY = 'casaui.home-generator.banner-dismissed.v1';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 
@@ -43,9 +42,7 @@ type UseDashboardGenerationOptions = {
   isConnected: boolean;
   callApi?: DashboardHaApiCaller;
   areas: readonly HaArea[];
-  entityRegistry: readonly HaEntityRegistryEntry[];
-  deviceRegistry: readonly HaDeviceRegistryEntry[];
-  states: MockEntityStateMap;
+  store: HaEntityStore;
   layout: DashboardLayoutConfiguration;
   /** The authoritative layout has been loaded from Home Assistant and can be written. */
   persistenceReady: boolean;
@@ -57,7 +54,7 @@ type UseDashboardGenerationOptions = {
   onNotify: (kind: 'info' | 'alert', message: string) => void;
 };
 
-export type DashboardGenerationBanner = { rooms: number; cards: number };
+const GENERATION_REGISTRIES: readonly HaRegistryKind[] = ['entity', 'device', 'floor'];
 
 function parseFloors(payload: unknown): PropertyFloorInput[] {
   if (!Array.isArray(payload)) return [];
@@ -85,8 +82,8 @@ function describePlan(plan: DashboardGeneratorPlan, t: Translate): string {
   return parts.join(' ');
 }
 
-function readBannerDismissed(): boolean {
-  return safeGetItem(getSafeStorage(), BANNER_DISMISSED_STORAGE_KEY) === '1';
+function selectHasStates(states: MockEntityStateMap) {
+  return Object.keys(states).length > 0;
 }
 
 export function useDashboardGeneration({
@@ -95,9 +92,7 @@ export function useDashboardGeneration({
   isConnected,
   callApi,
   areas,
-  entityRegistry,
-  deviceRegistry,
-  states,
+  store,
   layout,
   persistenceReady,
   isEditMode,
@@ -107,36 +102,13 @@ export function useDashboardGeneration({
   onNotify,
 }: UseDashboardGenerationOptions) {
   const { t } = useI18n();
-  const [floors, setFloors] = React.useState<PropertyFloorInput[]>([]);
-  const [floorsLoaded, setFloorsLoaded] = React.useState(false);
-  const [isBusy, setIsBusy] = React.useState(false);
-  const [bannerDismissed, setBannerDismissed] = React.useState(readBannerDismissed);
   const autoAttemptedRef = React.useRef(false);
-
-  React.useEffect(() => {
-    if (!isConnected || !callApi) {
-      setFloors([]);
-      setFloorsLoaded(false);
-      return;
-    }
-    let cancelled = false;
-    void (async () => {
-      try {
-        const payload = await callApi({ type: 'config/floor_registry/list' }, { reportError: false });
-        if (!cancelled) setFloors(parseFloors(payload));
-      } catch (error) {
-        // Without floors every area belongs to one home, which is still the
-        // right dashboard for an installation that only has one.
-        console.warn('[CasaUI:generator] floor registry unavailable', error);
-        if (!cancelled) setFloors([]);
-      } finally {
-        if (!cancelled) setFloorsLoaded(true);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [callApi, isConnected]);
+  const { entities: entityRegistry, devices: deviceRegistry, registries } = useHaRegistries(GENERATION_REGISTRIES);
+  const floorPayload = registries.floor.payload;
+  const floors = React.useMemo(() => parseFloors(floorPayload), [floorPayload]);
+  // Without floors every area belongs to one home, which is still the right
+  // dashboard for an installation that only has one.
+  const floorsLoaded = registries.floor.loaded;
 
   const propertyAreas = React.useMemo(
     () => areas.map((area) => ({ area_id: area.area_id, floor_id: area.floor_id ?? null })),
@@ -155,16 +127,23 @@ export function useDashboardGeneration({
   });
   const allowedAreaIds = properties.length > 1 ? selectedProperty?.areaIds ?? null : null;
 
-  const generatorInput = React.useMemo<DashboardGeneratorInput>(
-    () => ({ areas, devices: deviceRegistry, entities: entityRegistry, states, allowedAreaIds }),
-    [allowedAreaIds, areas, deviceRegistry, entityRegistry, states],
+  // The generator's input as of now: the states are read from the store when
+  // a plan is made, not on every change.
+  const inputRef = React.useRef<Omit<DashboardGeneratorInput, 'states'>>({
+    areas,
+    devices: deviceRegistry,
+    entities: entityRegistry,
+    allowedAreaIds,
+  });
+  inputRef.current = { areas, devices: deviceRegistry, entities: entityRegistry, allowedAreaIds };
+  const buildPlan = React.useCallback(
+    () => generateDashboardPlan({ ...inputRef.current, states: store.getSnapshot() }),
+    [store],
   );
-  const inputRef = React.useRef(generatorInput);
-  inputRef.current = generatorInput;
   const layoutRef = React.useRef(layout);
   layoutRef.current = layout;
 
-  const hasStates = React.useMemo(() => Object.keys(states).length > 0, [states]);
+  const hasStates = useEntityStates(selectHasStates, Object.is, { store });
   const ready =
     canEditDashboard &&
     isConnected &&
@@ -176,60 +155,41 @@ export function useDashboardGeneration({
     deviceRegistry.length > 0 &&
     hasStates;
   const placeholder = isPlaceholderDashboard(layout.sections, layout.widgets);
-  const generatedPresent = hasGeneratedSections(layout.sections);
 
-  const composeAndPublish = React.useCallback(
-    async (trigger: 'auto' | 'banner') => {
-      const plan = generateDashboardPlan(inputRef.current);
-      if (plan.cardCount === 0) {
-        if (trigger === 'banner') onNotify('info', t('home.generator.nothing'));
-        return;
-      }
-      const current = layoutRef.current;
-      const next = applyGeneratedPlan(
-        current,
-        plan,
-        isPlaceholderDashboard(current.sections, current.widgets) ? 'replace' : 'merge',
-      );
-      onApply(next);
-      setIsBusy(true);
-      try {
-        const result = await onPublish(next);
-        if (result.ok) {
-          onNotify('info', describePlan(plan, t));
-        } else {
-          console.warn('[CasaUI:generator] Home Assistant did not confirm the generated layout', result);
-          onNotify('alert', t('home.generator.saveFailed'));
-        }
-      } catch (error) {
-        console.error('[CasaUI:generator] publishing the generated layout failed', error);
+  const composeAndPublish = React.useCallback(async () => {
+    const plan = buildPlan();
+    if (plan.cardCount === 0) {
+      return;
+    }
+    const current = layoutRef.current;
+    const next = applyGeneratedPlan(
+      current,
+      plan,
+      isPlaceholderDashboard(current.sections, current.widgets) ? 'replace' : 'merge',
+    );
+    onApply(next);
+    try {
+      const result = await onPublish(next);
+      if (result.ok) {
+        onNotify('info', describePlan(plan, t));
+      } else {
+        console.warn('[CasaUI:generator] Home Assistant did not confirm the generated layout', result);
         onNotify('alert', t('home.generator.saveFailed'));
-      } finally {
-        setIsBusy(false);
       }
-    },
-    [onApply, onNotify, onPublish, t],
-  );
+    } catch (error) {
+      console.error('[CasaUI:generator] publishing the generated layout failed', error);
+      onNotify('alert', t('home.generator.saveFailed'));
+    }
+  }, [buildPlan, onApply, onNotify, onPublish, t]);
 
   React.useEffect(() => {
     if (!ready || isEditMode || !placeholder || autoAttemptedRef.current) return;
     autoAttemptedRef.current = true;
-    void composeAndPublish('auto');
+    void composeAndPublish();
   }, [composeAndPublish, isEditMode, placeholder, ready]);
 
-  const offerBanner = ready && !isEditMode && !placeholder && !generatedPresent && !bannerDismissed;
-  const bannerPlan = React.useMemo(
-    () => (offerBanner ? generateDashboardPlan(generatorInput) : null),
-    [generatorInput, offerBanner],
-  );
-
-  const build = React.useCallback(() => {
-    if (isBusy) return;
-    void composeAndPublish('banner');
-  }, [composeAndPublish, isBusy]);
-
   const regenerate = React.useCallback(() => {
-    const plan = generateDashboardPlan(inputRef.current);
+    const plan = buildPlan();
     if (plan.cardCount === 0) {
       onNotify('info', t('home.generator.nothing'));
       return;
@@ -240,26 +200,14 @@ export function useDashboardGeneration({
       applyGeneratedPlan(current, plan, isPlaceholderDashboard(current.sections, current.widgets) ? 'replace' : 'merge'),
     );
     onNotify('info', describePlan(plan, t));
-  }, [onApply, onBeginEdit, onNotify, t]);
-
-  const dismissBanner = React.useCallback(() => {
-    safeSetItem(getSafeStorage(), BANNER_DISMISSED_STORAGE_KEY, '1');
-    setBannerDismissed(true);
-  }, []);
-
-  const banner: DashboardGenerationBanner | null =
-    bannerPlan && bannerPlan.cardCount > 0 ? { rooms: bannerPlan.rooms.length, cards: bannerPlan.cardCount } : null;
+  }, [buildPlan, onApply, onBeginEdit, onNotify, t]);
 
   return {
-    banner,
-    isBusy,
     // The home the generated dashboard is for, and its floors, for the
     // compact shell's header.
     selectedProperty,
     floors,
     canRegenerate: ready && isEditMode,
-    build,
     regenerate,
-    dismissBanner,
   };
 }

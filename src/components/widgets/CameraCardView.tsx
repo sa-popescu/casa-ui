@@ -95,7 +95,7 @@ export function CameraCardView({
       data-camera-tone={model.tone}
       data-camera-variant={layoutVariant}
     >
-      <div className="liquid-glass-card camera-card__surface">
+      <div className="camera-card__surface">
         <div className="camera-card__visual" aria-hidden="true">
           {hasVisual ? (
             <img

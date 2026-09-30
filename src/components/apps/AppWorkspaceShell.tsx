@@ -72,9 +72,9 @@ export function AppWorkspaceShell({
         aria-current={isActive ? 'page' : undefined}
         onClick={() => onNavigationChange(item.id)}
         className={clsx(
-          'group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors 2xl:h-12 2xl:w-12 2xl:rounded-2xl',
+          'group relative flex h-11 w-11 shrink-0 items-center justify-center rounded-xl transition-colors 2xl:h-12 2xl:w-12',
           isActive
-            ? 'liquid-glass-selection text-[color:var(--app-workspace-accent)]'
+            ? 'ui-selected text-[color:var(--app-workspace-accent)]'
             : 'text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-tertiary)] hover:text-[color:var(--ui-text-primary)]',
           item.disabled && 'cursor-not-allowed opacity-40',
         )}
@@ -101,7 +101,7 @@ export function AppWorkspaceShell({
     >
       <aside
         data-testid="app-workspace-sidebar"
-        className="liquid-glass-panel relative z-50 hidden h-full min-h-0 w-[3.75rem] shrink-0 flex-col items-center py-5 md:flex lg:w-[4.25rem] 2xl:w-20 2xl:py-7"
+        className="ui-panel relative z-50 hidden h-full min-h-0 w-[3.75rem] shadow-none shrink-0 flex-col items-center py-5 md:flex lg:w-[4.25rem] 2xl:w-20 2xl:py-7"
         aria-label={t('apps.shell.sidebar', { app: appName })}
       >
         <div
@@ -133,7 +133,7 @@ export function AppWorkspaceShell({
         <button
           type="button"
           onClick={onBack}
-          className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)] hover:text-[color:var(--ui-text-primary)] 2xl:h-12 2xl:w-12 2xl:rounded-2xl"
+          className="group flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)] hover:text-[color:var(--ui-text-primary)] 2xl:h-12 2xl:w-12"
           aria-label={resolvedBackLabel}
           title={resolvedBackLabel}
         >
@@ -147,14 +147,14 @@ export function AppWorkspaceShell({
             'z-30 flex min-h-[calc(var(--app-safe-top)+4.5rem)] shrink-0 items-center gap-3 px-3 pt-[var(--app-safe-top)] md:hidden',
             mobileHeaderOverlay
               ? 'absolute inset-x-0 top-0 bg-gradient-to-b from-black/45 via-black/15 to-transparent text-white'
-              : 'liquid-glass-navigation relative rounded-none border-x-0 border-t-0',
+              : 'relative border-b border-[color:var(--ui-separator)] bg-[color:var(--ui-bg-canvas)]',
           )}
         >
           {!mobileBackInNavigation ? <button
             type="button"
             onClick={onBack}
             className={clsx(
-              'liquid-glass-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
+              'ui-control flex h-11 w-11 shrink-0 items-center justify-center rounded-full',
               mobileHeaderOverlay && '!border-white/25 !bg-black/20 !text-white',
             )}
             aria-label={resolvedBackLabel}
@@ -162,7 +162,7 @@ export function AppWorkspaceShell({
             <LogOut className="h-[1.1rem] w-[1.1rem]" />
           </button> : null}
           <span className={clsx(
-            'flex h-10 w-10 shrink-0 items-center justify-center rounded-[0.9rem] border',
+            'flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border',
             mobileHeaderOverlay ? 'border-white/25 bg-black/20' : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-secondary)]',
           )}>
             <AppIcon className={clsx('h-[1.1rem] w-[1.1rem]', mobileHeaderOverlay ? 'text-white' : 'text-[color:var(--app-workspace-accent)]')} />
@@ -188,7 +188,7 @@ export function AppWorkspaceShell({
           {children}
         </main>
 
-        {!mobileNavigationHidden ? <nav className="liquid-glass-navigation absolute inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.65rem)] z-30 grid min-h-14 grid-flow-col auto-cols-fr rounded-xl p-1.5 md:hidden" aria-label={t('apps.shell.navigation', { app: appName })}>
+        {!mobileNavigationHidden ? <nav className="ui-panel absolute inset-x-3 bottom-[calc(var(--app-safe-bottom)+0.65rem)] z-30 grid min-h-14 grid-flow-col auto-cols-fr rounded-xl p-1.5 md:hidden" aria-label={t('apps.shell.navigation', { app: appName })}>
           {mobileNavigationItems.map((item) => {
             const ItemIcon = item.icon;
             const isActive = item.id === activeNavigationId;
@@ -201,7 +201,7 @@ export function AppWorkspaceShell({
                 aria-current={isActive ? 'page' : undefined}
                 onClick={() => onNavigationChange(item.id)}
                 className={clsx(
-                  'flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[1rem] px-1 py-1.5 text-[10px] font-semibold transition-all',
+                  'flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold transition-all',
                   isActive
                     ? 'bg-[color:var(--ui-fill-secondary)] text-[color:var(--app-workspace-accent)] shadow-[var(--ui-shadow-control)]'
                     : 'text-[color:var(--ui-text-secondary)]',
@@ -218,7 +218,7 @@ export function AppWorkspaceShell({
               type="button"
               onClick={onBack}
               aria-label={resolvedBackLabel}
-              className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-[1rem] px-1 py-1.5 text-[10px] font-semibold text-[color:var(--ui-text-secondary)] transition-all active:scale-95"
+              className="flex min-w-0 flex-col items-center justify-center gap-0.5 rounded-lg px-1 py-1.5 text-[10px] font-semibold text-[color:var(--ui-text-secondary)] transition-all active:scale-95"
             >
               <LogOut className="h-[1.05rem] w-[1.05rem]" strokeWidth={2} />
               <span className="max-w-full truncate">{t('apps.shell.exit')}</span>

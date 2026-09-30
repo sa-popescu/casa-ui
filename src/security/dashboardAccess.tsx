@@ -60,6 +60,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   // The integration's compare-and-set write of the same shared documents,
   // admin-only on its side too (custom_components/casaui/shared_store.py).
   'casaui/config/set',
+  // Not a mutation, but the client error reports of the whole house are read
+  // by administrators only (custom_components/casaui/client_log.py).
+  'casaui/client_log/list',
 ]);
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {

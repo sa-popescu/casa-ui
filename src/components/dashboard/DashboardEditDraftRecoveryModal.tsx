@@ -40,7 +40,6 @@ export default function DashboardEditDraftRecoveryModal({
       variant="responsive"
       size="md"
       zIndex={245}
-      backdropClassName="!bg-black/60 !backdrop-blur-3xl"
       footerClassName="grid grid-cols-1 gap-2 sm:grid-cols-2"
       footer={
         <>

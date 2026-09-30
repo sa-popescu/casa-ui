@@ -77,6 +77,7 @@ import {
 } from '../services/supportDiagnostics';
 import SettingsLayoutVersionsSection from '../components/settings/SettingsLayoutVersionsSection';
 import SupportFeedbackSection from '../components/settings/SupportFeedbackSection';
+import SettingsClientLogSection from '../components/settings/SettingsClientLogSection';
 import type {
   DashboardRevisionHistoryStatus,
   DashboardRevisionRecord,
@@ -149,7 +150,8 @@ type SettingsDashboardProps = {
    */
   onCallHaApi?: (
     message: Record<string, unknown>,
-    options?: { reportError?: boolean },
+    // throwOnError lets the Casa UI log tell an older integration from an outage.
+    options?: { reportError?: boolean; throwOnError?: boolean },
   ) => Promise<unknown>;
   navigationRoute?: string;
   onNavigate?: (path: string) => void;
@@ -454,7 +456,7 @@ function BentoCard({
           className={`group flex min-w-0 items-center gap-3 text-left ${onTitleClick ? 'cursor-pointer' : ''}`}
         >
           <span
-            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-[0.85rem] ${
+            className={`inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
               danger
                 ? 'bg-[color:color-mix(in_srgb,var(--ui-danger)_12%,transparent)] text-[color:var(--ui-danger)]'
                 : 'bg-[color:rgb(var(--ui-accent-rgb)/0.12)] text-[color:rgb(var(--ui-accent-rgb)/0.90)]'
@@ -540,7 +542,7 @@ function VitalMeter({
 }) {
   const width = percent === null ? 0 : clamp(percent, 0, 100);
   return (
-    <div className="rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+    <div className="rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
       <div className="flex items-center justify-between gap-2">
         <span className="flex min-w-0 items-center gap-2 text-[11px] font-medium uppercase tracking-[0.1em] text-[color:var(--ui-text-secondary)]">
           <Icon size={13} className="text-[color:var(--ui-text-secondary)]" />
@@ -2021,7 +2023,7 @@ export default function SettingsDashboard({
                   <button
                     type="button"
                     onClick={handleDownloadSupportDiagnostics}
-                    className="liquid-glass-selection mt-4 inline-flex min-h-11 items-center gap-2 rounded-full px-5 text-sm font-semibold"
+                    className="ui-selected mt-4 inline-flex min-h-11 items-center gap-2 rounded-xl px-5 text-sm font-semibold"
                   >
                     <FileJson size={16} />
                     {t('settings.advanced.downloadDiagnostics')}
@@ -2037,6 +2039,9 @@ export default function SettingsDashboard({
                 </div>
               </div>
             </section>
+            {/* What broke on the devices of the house (casaui/client_log/list);
+                the integration answers administrators only. */}
+            <SettingsClientLogSection connected={isConnected} callApi={onCallHaApi} />
           </div>
         )}
       </SettingsDetailShell>
@@ -2316,7 +2321,7 @@ export default function SettingsDashboard({
               ) : null}
 
               {loadAverages.length > 0 ? (
-                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-[1rem] border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
+                <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1.5 rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-glass)] p-3">
                   <span className="flex min-w-0 items-center gap-2 text-[11px] font-medium uppercase tracking-[0.1em] text-[color:var(--ui-text-secondary)]">
                     <Cpu size={13} className="shrink-0" />
                     <span className="truncate">{t('settings.system.loadAverage')}</span>

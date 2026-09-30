@@ -1,7 +1,7 @@
 {
   "name": "casaui",
   "private": true,
-  "version": "0.1.0-beta.28",
+  "version": "0.1.0-beta.29",
   "description": "Casa UI - responsive dashboard and visual builder for Home Assistant",
   "type": "module",
   "engines": {
@@ -13,7 +13,7 @@
     "preview": "vite preview",
     "runtime:check": "node scripts/check-runtime.mjs",
     "check": "tsc --noEmit",
-    "lint": "tsc --noEmit",
+    "lint": "eslint .",
     "i18n:audit": "node scripts/find-untranslated-strings.mjs",
     "i18n:parity": "node scripts/check-locale-parity.mjs",
     "i18n:scope": "node scripts/check-i18n-scope.mjs",
@@ -23,7 +23,7 @@
     "test:e2e": "playwright test",
     "test:all": "npm run test:unit && npm run test:e2e",
     "test:watch": "vitest",
-    "verify": "npm run check && npm run i18n:parity && npm run i18n:audit && npm run i18n:values && npm run test:unit && npm run build && npm run build:budget && npm run audit",
+    "verify": "npm run check && npm run lint && npm run i18n:parity && npm run i18n:audit && npm run i18n:values && npm run test:unit && npm run build && npm run build:budget && npm run audit",
     "deploy": "bash scripts/deploy-to-homeassistant.sh",
     "audit": "node scripts/audit-dependencies.mjs",
     "i18n:values": "node scripts/check-locale-values.mjs"
@@ -40,7 +40,6 @@
     "lucide-react": "^0.546.0",
     "maplibre-gl": "^6.11.2",
     "react": "^19.2.7",
-    "react-colorful": "^5.6.1",
     "react-dom": "^19.2.7",
     "react-router": "^8.3.0",
     "recharts": "^3.8.1",
@@ -49,16 +48,21 @@
     "vite": "^6.2.0"
   },
   "devDependencies": {
+    "@eslint/js": "^9.39.5",
     "@playwright/test": "^1.60.0",
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@types/node": "^22.20.1",
     "autoprefixer": "^10.4.21",
+    "eslint": "^9.39.5",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.12.0",
     "jsdom": "^26.1.0",
     "tailwindcss": "^4.1.14",
     "typescript": "~5.8.2",
+    "typescript-eslint": "^8.71.0",
     "vite": "^6.2.0",
-    "vitest": "^3.2.4"
+    "vitest": "^4.1.11"
   },
   "overrides": {
     "tsx": "4.23.1"

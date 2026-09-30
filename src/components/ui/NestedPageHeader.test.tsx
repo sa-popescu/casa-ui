@@ -42,21 +42,13 @@ describe('NestedPageHeader', () => {
     existingControl.remove();
   });
 
-  it('reveals the glass material progressively while its parent scrolls', () => {
-    render(
-      <div data-testid="scroll-parent">
-        <NestedPageHeader title="Sicurezza" onBack={vi.fn()} />
-      </div>,
-    );
+  it('scrolls with its page instead of pinning a translucent layer over it', () => {
+    render(<NestedPageHeader title="Sicurezza" backLabel="Impostazioni" onBack={vi.fn()} />);
 
-    const parent = screen.getByTestId('scroll-parent');
     const header = screen.getByTestId('nested-page-header');
-    parent.scrollTop = 24;
-    fireEvent.scroll(parent);
-    expect(header.getAttribute('data-glass-progress')).toBe('0.50');
-
-    parent.scrollTop = 48;
-    fireEvent.scroll(parent);
-    expect(header.getAttribute('data-glass-progress')).toBe('1.00');
+    expect(header.className).not.toMatch(/\bsticky\b/);
+    expect(header.hasAttribute('data-glass-progress')).toBe(false);
+    expect(header.querySelector('[class*="backdrop-blur"]')).toBeNull();
+    expect(screen.getByRole('button', { name: 'Impostazioni' }).className).toContain('ui-control');
   });
 });
