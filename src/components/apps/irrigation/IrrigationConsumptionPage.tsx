@@ -49,7 +49,7 @@ type IrrigationConsumptionPageProps = {
 const NO_VALUE = '—';
 
 /** Null when there is no figure, so the caller can say so instead of printing one. */
-function formatLiters(value: number | null, compact = false, locale = 'it') {
+function formatLiters(value: number | null, compact: boolean, locale: string) {
   if (value === null || !Number.isFinite(value)) return null;
   return `${value.toLocaleString(locale, { maximumFractionDigits: compact ? 0 : 1 })} L`;
 }

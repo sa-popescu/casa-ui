@@ -12,7 +12,7 @@ import type { MockEntityStateMap } from '../../types/ha';
 import {
   buildMediaSurfaceModel,
   resolveMediaDeduplicationKeys,
-  resolveTransferTargets,
+  resolveMediaGroupingOptions,
 } from './mediaSurfaceModel';
 
 /**
@@ -213,27 +213,29 @@ describe('media surface model', () => {
     expect(spotify?.targets.grouping).toBeUndefined();
   });
 
-  it('only offers a transfer to players that can actually receive one', () => {
-    const television = model.groups.find((group) => group.name === 'Bravia KD-55');
-    expect(resolveTransferTargets(model, television?.id ?? '')).toEqual([
-      {
-        groupId: 'device:device-speaker',
-        entityId: 'media_player.kitchen_speaker',
-        name: 'Kitchen speaker',
-        areaName: 'Bucătărie',
-      },
-    ]);
+  it('offers no speaker groups to a player that never declared the feature', () => {
+    expect(resolveMediaGroupingOptions(model, 'media_player.bravia')).toBeNull();
+    expect(resolveMediaGroupingOptions(model, 'media_player.bravia_remote')).toBeNull();
+    expect(resolveMediaGroupingOptions(model, 'media_player.spotify')).toBeNull();
   });
 
   it('groups by area, with the players that have none last', () => {
-    expect(model.areaSections.map((section) => section.areaName)).toEqual([
-      'Bucătărie',
-      'Sufragerie',
-      null,
-    ]);
+    expect(model.areaSections.map((section) => section.areaName)).toEqual(['Bucătărie', null]);
     expect(model.areaSections.at(-1)?.groups.map((group) => group.id)).toEqual([
       'entity:media_player.spotify',
     ]);
+  });
+
+  it('shows a playing player once: under "Now playing", not again in its room', () => {
+    const inRooms = model.areaSections.flatMap((section) => section.groups.map((group) => group.id));
+    const playing = model.activeGroups.map((group) => group.id);
+
+    expect(playing).toEqual(['device:device-bravia']);
+    expect(inRooms).not.toContain('device:device-bravia');
+    // Every card that answers is drawn exactly once.
+    expect([...playing, ...inRooms].sort()).toEqual(
+      model.groups.filter((group) => !model.offlineGroups.includes(group)).map((group) => group.id).sort(),
+    );
   });
 
   it('inherits the area from the entity that has one when its twin does not', () => {
@@ -246,5 +248,99 @@ describe('media surface model', () => {
     expect(empty.hasAnyPlayer).toBe(false);
     expect(empty.groups).toEqual([]);
     expect(empty.areaSections).toEqual([]);
+  });
+});
+
+describe('speaker groups', () => {
+  const grouping = MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE | MEDIA_FEATURE_GROUPING;
+  const states: MockEntityStateMap = {
+    'media_player.living': {
+      state: 'playing',
+      supportedFeatures: grouping,
+      mediaTitle: 'Sixteen Tons',
+      rawAttributes: { group_members: ['media_player.living'] },
+    },
+    'media_player.kitchen': { state: 'idle', supportedFeatures: grouping, rawAttributes: {} },
+    'media_player.bedroom': { state: 'off', supportedFeatures: grouping, rawAttributes: {} },
+    'media_player.office': { state: 'unavailable', supportedFeatures: grouping, rawAttributes: {} },
+    'media_player.chromecast': { state: 'idle', supportedFeatures: grouping, rawAttributes: {} },
+    'media_player.tv': { state: 'idle', supportedFeatures: MEDIA_FEATURE_PLAY, rawAttributes: {} },
+  };
+  const entityRegistry = [
+    entity('media_player.living', 'device-living', 'sonos', 'living'),
+    entity('media_player.kitchen', 'device-kitchen', 'sonos', 'kitchen'),
+    entity('media_player.bedroom', 'device-bedroom', 'sonos'),
+    entity('media_player.office', 'device-office', 'sonos'),
+    entity('media_player.chromecast', 'device-cast', 'cast'),
+    entity('media_player.tv', 'device-tv', 'sonos'),
+  ];
+  const deviceRegistry = [
+    device('device-living', 'Living speaker'),
+    device('device-kitchen', 'Kitchen speaker'),
+    device('device-bedroom', 'Bedroom speaker'),
+    device('device-office', 'Office speaker'),
+    device('device-cast', 'Chromecast'),
+    device('device-tv', 'Television'),
+  ];
+  const areas = [
+    { area_id: 'living', name: 'Sufragerie' },
+    { area_id: 'kitchen', name: 'Bucătărie' },
+  ];
+
+  const build = (overrides: MockEntityStateMap = {}) =>
+    buildMediaSurfaceModel({ states: { ...states, ...overrides }, entityRegistry, deviceRegistry, areas });
+
+  it('lets a playing player move or add its music to the rooms that can take it', () => {
+    const options = resolveMediaGroupingOptions(build(), 'media_player.living');
+
+    expect(options).toMatchObject({ source: 'media_player.living', isPlaying: true, isGrouped: false, groupedWith: [] });
+    // Idle and off players answer and can join. The unreachable one, the one
+    // on another integration and the one without the feature cannot.
+    expect(options?.targets).toEqual([
+      { groupId: 'device:device-bedroom', entityId: 'media_player.bedroom', name: 'Bedroom speaker', areaName: undefined },
+      { groupId: 'device:device-kitchen', entityId: 'media_player.kitchen', name: 'Kitchen speaker', areaName: 'Bucătărie' },
+    ]);
+  });
+
+  it('offers nowhere to send the music while nothing plays', () => {
+    const options = resolveMediaGroupingOptions(build(), 'media_player.kitchen');
+
+    expect(options).toMatchObject({ source: 'media_player.kitchen', isPlaying: false, isGrouped: false });
+    expect(options?.targets).toEqual([]);
+  });
+
+  it('names the company of a grouped player and leaves its members out of the targets', () => {
+    const members = ['media_player.living', 'media_player.kitchen'];
+    const grouped = build({
+      'media_player.living': { state: 'playing', supportedFeatures: grouping, rawAttributes: { group_members: members } },
+      'media_player.kitchen': { state: 'playing', supportedFeatures: grouping, rawAttributes: { group_members: members } },
+    });
+
+    const living = resolveMediaGroupingOptions(grouped, 'media_player.living');
+    expect(living).toMatchObject({ isGrouped: true, groupedWith: ['Kitchen speaker'] });
+    expect(living?.targets.map((target) => target.entityId)).toEqual(['media_player.bedroom']);
+
+    const kitchen = resolveMediaGroupingOptions(grouped, 'media_player.kitchen');
+    expect(kitchen).toMatchObject({ source: 'media_player.kitchen', isGrouped: true, groupedWith: ['Living speaker'] });
+  });
+
+  it('keeps a paused group leavable but offers no move until it plays again', () => {
+    const paused = build({
+      'media_player.living': {
+        state: 'paused',
+        supportedFeatures: grouping,
+        rawAttributes: { group_members: ['media_player.living', 'media_player.kitchen'] },
+      },
+    });
+
+    expect(resolveMediaGroupingOptions(paused, 'media_player.living')).toMatchObject({
+      isPlaying: false,
+      isGrouped: true,
+      targets: [],
+    });
+  });
+
+  it('offers nothing for a player that does not answer', () => {
+    expect(resolveMediaGroupingOptions(build(), 'media_player.office')).toBeNull();
   });
 });

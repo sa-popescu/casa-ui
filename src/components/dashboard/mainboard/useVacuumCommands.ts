@@ -4,14 +4,20 @@ import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useDeviceCommandCoordinator } from '../../../hooks/useDeviceCommandCoordinator';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
-import type { VacuumRelatedEntityActionRequest } from '../../settings/VacuumControls';
 import {
   VACUUM_COMMAND_TTL_MS,
   VACUUM_RETURN_TO_BASE_TTL_MS,
   normalizeVacuumState,
-  translateVacuumState,
 } from './mainBoardVacuumModel';
 import { normalizeLower, toFiniteNumber, toTrimmedString } from './mainBoardValueUtils';
+
+// A command for one of the vacuum's other entities (a switch, a mode, a level
+// or a button of the same device).
+export type VacuumRelatedEntityActionRequest = {
+  entityId: string;
+  action: 'toggle' | 'select' | 'number' | 'press';
+  value?: string | number | boolean;
+};
 
 type CommandCoordinator = Pick<ReturnType<typeof useDeviceCommandCoordinator>, 'run'>;
 

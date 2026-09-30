@@ -5,6 +5,7 @@ import React, {
   useMemo,
   useState,
 } from 'react';
+import { readDocumentLocale, translateForLocale } from '../i18n/I18nProvider';
 
 const NOTIFICATION_TYPES = ['info', 'warning', 'alert'];
 const MAX_NOTIFICATIONS = 40;
@@ -29,7 +30,7 @@ function normalizeMessage(message) {
   if (typeof message === 'string' && message.trim().length > 0) {
     return message.trim();
   }
-  return 'Hai una nuova notifica.';
+  return translateForLocale(readDocumentLocale(), 'notifications.item.default');
 }
 
 export function NotificationProvider({ children }) {

@@ -15,6 +15,10 @@ import {
   createDashboardResetMarker,
 } from '../services/dashboardReset';
 import { acknowledgeAuthoritativeDashboardReset } from '../services/dashboardResetClient';
+import {
+  createFakeSharedDocumentServer,
+  type FakeSharedDocumentServer,
+} from '../services/haSharedDocuments.fixture';
 
 function buildDashboard(title = 'Initial'): DashboardLayoutConfiguration {
   return {
@@ -841,5 +845,191 @@ describe('useHaDashboardLayoutPersistence shared presentation settings', () => {
       }))).resolves.toMatchObject({ ok: false, code: 'server_unauthorized' });
     });
     expect(store.document.revision).toBe(1);
+  });
+});
+
+describe('useHaDashboardLayoutPersistence and publications that raced', () => {
+  beforeEach(() => {
+    window.localStorage.clear();
+    window.sessionStorage.clear();
+  });
+
+  // A save of the layout that is on screen confirms the hydration, as MainBoard
+  // does, so the next save is an edit and not the loaded layout normalised.
+  async function confirmHydration(result: { current: { saveNow: () => Promise<unknown> } }) {
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
+    });
+  }
+
+  // Another device's publication of the same revision number, which the
+  // frontend system data's check-then-write let through.
+  function theirsAt(base: SharedHouseConfiguration, title: string) {
+    return { ...base, updatedByUserId: 'tablet', dashboard: buildDashboard(title) };
+  }
+
+  it('takes a same-revision document with other content as a remote change', async () => {
+    let stored = buildDocument(buildDashboard('Version 1'));
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === 'frontend/get_system_data') {
+        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
+      }
+      if (message.type === 'frontend/set_system_data') {
+        if (message.key !== HA_DASHBOARD_REVISION_HISTORY_KEY) stored = message.value as SharedHouseConfiguration;
+        return undefined;
+      }
+      throw new Error('Unknown command.');
+    });
+    const onHydrate = vi.fn();
+    const { result, rerender } = renderHook(
+      ({ dashboard }) => useHaDashboardLayoutPersistence({
+        active: true,
+        autoSaveEnabled: false,
+        isConnected: true,
+        canManage: true,
+        userId: 'owner',
+        callApi,
+        dashboard,
+        onHydrate,
+        remoteCheckIntervalMs: 60_000,
+      }),
+      { initialProps: { dashboard: buildDashboard('Version 1') } },
+    );
+    await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
+
+    stored = theirsAt(stored, 'Theirs');
+    await act(async () => {
+      await expect(result.current.checkForRemoteUpdate()).resolves.toBe(true);
+    });
+    expect(onHydrate).toHaveBeenLastCalledWith(expect.objectContaining({
+      sections: [expect.objectContaining({ title: 'Theirs' })],
+    }));
+    // Nothing new the second time: the same document is not reported again.
+    rerender({ dashboard: buildDashboard('Theirs') });
+    await act(async () => {
+      await expect(result.current.checkForRemoteUpdate()).resolves.toBe(false);
+    });
+    await confirmHydration(result);
+
+    // The next publication builds on their document instead of replacing it.
+    rerender({ dashboard: buildDashboard('Mine, after theirs') });
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
+    });
+    expect(stored.revision).toBe(2);
+    expect(stored.dashboard.sections[0]?.title).toBe('Mine, after theirs');
+  });
+
+  it('does not publish over a same-revision document it has not seen yet', async () => {
+    let stored = buildDocument(buildDashboard('Version 1'));
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === 'frontend/get_system_data') {
+        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
+      }
+      if (message.type === 'frontend/set_system_data') {
+        if (message.key !== HA_DASHBOARD_REVISION_HISTORY_KEY) stored = message.value as SharedHouseConfiguration;
+        return undefined;
+      }
+      throw new Error('Unknown command.');
+    });
+    const { result, rerender } = renderHook(
+      ({ dashboard }) => useHaDashboardLayoutPersistence({
+        active: true,
+        autoSaveEnabled: false,
+        deferRemoteUpdates: true,
+        isConnected: true,
+        canManage: true,
+        userId: 'owner',
+        callApi,
+        dashboard,
+        onHydrate: vi.fn(),
+        remoteCheckIntervalMs: 60_000,
+      }),
+      { initialProps: { dashboard: buildDashboard('Version 1') } },
+    );
+    await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
+    await confirmHydration(result);
+
+    const theirs = theirsAt(stored, 'Theirs');
+    stored = theirs;
+    rerender({ dashboard: buildDashboard('My draft') });
+    await act(async () => {
+      await expect(result.current.saveNow()).resolves.toMatchObject({ ok: false, code: 'server_conflict' });
+    });
+    expect(stored).toBe(theirs);
+    expect(result.current.pendingRemoteUpdate).toMatchObject({ revision: 1, updatedByUserId: 'tablet' });
+  });
+
+  describe('through the Casa UI integration', () => {
+    function mountOn(server: FakeSharedDocumentServer, editing = false) {
+      const callApi = vi.fn(async (message: Record<string, unknown>) => {
+        const answer = server.handle(message);
+        if (answer !== null) return answer;
+        if (message.type === 'frontend/get_system_data' && message.key === HA_DASHBOARD_RESET_MARKER_KEY) {
+          return { value: null };
+        }
+        throw new Error(`the integration path must not use ${String(message.type)}`);
+      });
+      const onHydrate = vi.fn();
+      const hook = renderHook(
+        ({ dashboard }) => useHaDashboardLayoutPersistence({
+          active: true,
+          autoSaveEnabled: false,
+          deferRemoteUpdates: editing,
+          isConnected: true,
+          canManage: true,
+          userId: 'owner',
+          callApi,
+          dashboard,
+          onHydrate,
+          remoteCheckIntervalMs: 60_000,
+        }),
+        { initialProps: { dashboard: buildDashboard('Version 1') } },
+      );
+      return { ...hook, callApi, onHydrate };
+    }
+
+    it('publishes and archives with compare-and-set', async () => {
+      const server = createFakeSharedDocumentServer({ shared_house: buildDocument(buildDashboard('Version 1')) });
+      const { result, rerender, callApi } = mountOn(server);
+      await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
+      await confirmHydration(result);
+
+      rerender({ dashboard: buildDashboard('Version 2') });
+      await act(async () => {
+        await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
+      });
+
+      const stored = server.value('shared_house') as SharedHouseConfiguration;
+      expect(stored.revision).toBe(2);
+      expect(stored.dashboard.sections[0]?.title).toBe('Version 2');
+      expect(server.value('dashboard_revisions')).toMatchObject({ entries: [expect.objectContaining({ revision: 1 })] });
+      expect(result.current.serverRevision).toBe(2);
+      expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    });
+
+    it('loses a simultaneous publication without overwriting the winner', async () => {
+      const initial = buildDocument(buildDashboard('Version 1'));
+      const server = createFakeSharedDocumentServer({ shared_house: initial });
+      const { result, rerender } = mountOn(server, true);
+      await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
+      await confirmHydration(result);
+
+      // The tablet publishes revision 2 between this device's last read and its write.
+      const theirs = createNextSharedHouseConfiguration(
+        initial,
+        { dashboard: buildDashboard('Tablet'), security: initial.security, rooms: initial.rooms },
+        'tablet',
+      );
+      server.beforeNextWrite(() => server.put('shared_house', theirs), 'shared_house');
+      rerender({ dashboard: buildDashboard('Phone') });
+      await act(async () => {
+        await expect(result.current.saveNow()).resolves.toMatchObject({ ok: false, code: 'server_conflict' });
+      });
+
+      expect(server.value('shared_house')).toMatchObject({ revision: 2, updatedByUserId: 'tablet' });
+      expect((server.value('shared_house') as SharedHouseConfiguration).dashboard.sections[0]?.title).toBe('Tablet');
+      expect(result.current.pendingRemoteUpdate).toMatchObject({ revision: 2, updatedByUserId: 'tablet' });
+    });
   });
 });

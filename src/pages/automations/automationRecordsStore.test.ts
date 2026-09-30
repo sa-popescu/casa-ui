@@ -16,6 +16,7 @@ import {
   type AutomationRecord,
 } from './automationRecordsStore';
 import { STORAGE_KEY } from './utils';
+import { createFakeSharedDocumentServer } from '../../services/haSharedDocuments.fixture';
 
 function record(id: string, updatedAt: number, extra: Partial<AutomationRecord> = {}): AutomationRecord {
   return {
@@ -216,6 +217,40 @@ describe('useAutomationRecordsStore', () => {
     expect(result.current.records.map((entry) => entry.id).sort()).toEqual(['a', 'phone', 'tablet']);
   });
 
+  it('merges with a change that reached the Casa UI integration between its read and its write', async () => {
+    const server = createFakeSharedDocumentServer({
+      app_configurations: sharedDocument({ [AUTOMATIONS_BUILDER_APP_ID]: { records: [record('a', 10)], deleted: {} } }),
+    });
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      const answer = server.handle(message);
+      if (answer !== null) return answer;
+      throw new Error(`the integration path must not use ${String(message.type)}`);
+    });
+    const { result } = renderHook(() =>
+      useAutomationRecordsStore({ connected: true, callApi, canWrite: true, userId: 'admin-id' }),
+    );
+    await waitFor(() => expect(result.current.syncState).toBe('shared'));
+
+    // The tablet's save lands after the phone read revision 1 and before it writes.
+    server.beforeNextWrite(
+      () => server.put(
+        'app_configurations',
+        sharedDocument({ [AUTOMATIONS_BUILDER_APP_ID]: { records: [record('a', 10), record('tablet', 30)], deleted: {} } }, 2),
+      ),
+      'app_configurations',
+    );
+    act(() => result.current.updateRecords((current) => [record('phone', 40), ...current]));
+
+    await waitFor(() => expect(server.state.writes).toBe(1));
+    await waitFor(() => expect(result.current.syncState).toBe('shared'));
+    const stored = readSharedAutomationRecords(
+      (server.value('app_configurations') as SharedAppConfigurationsDocument).apps,
+    );
+    expect(stored?.records.map((entry) => entry.id).sort()).toEqual(['a', 'phone', 'tablet']);
+    expect(server.state.conflicts).toBe(1);
+    expect(result.current.records.map((entry) => entry.id).sort()).toEqual(['a', 'phone', 'tablet']);
+  });
+
   it('gives a member the shared list to read and keeps their browser’s records for an administrator', async () => {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify([record('legacy', 5)]));
     const ha = fakeHomeAssistant(
@@ -233,6 +268,8 @@ describe('useAutomationRecordsStore', () => {
     const ha = fakeHomeAssistant(null);
     ha.callApi.mockImplementation(async (message: Record<string, unknown>) => {
       if (message.type === 'frontend/get_system_data') return { value: null };
+      // An integration without the shared document store: the system data path.
+      if (message.type === 'casaui/config/get') throw new Error('Unknown command.');
       throw new Error('Server error');
     });
     const { result } = mountStore(ha, true);

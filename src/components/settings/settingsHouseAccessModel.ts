@@ -1,3 +1,5 @@
+import { readDocumentLocale, translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
+
 export type HouseAccessView = 'overview' | 'members' | 'share';
 
 export type ProfileHouseMember = {
@@ -48,17 +50,18 @@ export function resolveDashboardShareRoleKey(
   return 'member';
 }
 
-export function resolveDashboardShareRoleLabel(roleKey: DashboardShareRoleKey) {
-  if (roleKey === 'creator') {
-    return 'Creatore';
-  }
-  if (roleKey === 'admin') {
-    return 'Admin';
-  }
-  return 'Membro';
+export function resolveDashboardShareRoleLabel(
+  roleKey: DashboardShareRoleKey,
+  locale: AppLocale = readDocumentLocale(),
+) {
+  return translateForLocale(locale, `settings.access.role.${roleKey}`);
 }
 
-export function normalizeHouseMembers(houseMembers: readonly ProfileHouseMember[]) {
+/** Members are listed alphabetically in the language the interface is showing. */
+export function normalizeHouseMembers(
+  houseMembers: readonly ProfileHouseMember[],
+  locale: string = readDocumentLocale(),
+) {
   return houseMembers
     .reduce<ProfileHouseMember[]>((collection, member) => {
       const memberId = typeof member.id === 'string' ? member.id.trim() : '';
@@ -83,7 +86,7 @@ export function normalizeHouseMembers(houseMembers: readonly ProfileHouseMember[
       if (second.isCurrent === true && first.isCurrent !== true) {
         return 1;
       }
-      return first.name.localeCompare(second.name, 'it-IT');
+      return first.name.localeCompare(second.name, locale);
     });
 }
 

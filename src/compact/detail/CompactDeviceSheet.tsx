@@ -1,7 +1,8 @@
 import { useMemo, useState } from 'react';
-import { SlidersHorizontal } from 'lucide-react';
 import { DetailSheet } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
+import type { HaArea } from '../../hooks/useHaLiveConnection';
+import { buildMediaSurfaceModel, resolveMediaGroupingOptions } from '../../pages/media/mediaSurfaceModel';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import type { Widget } from '../../types/dashboardModels';
 import type { MockEntityStateMap } from '../../types/ha';
@@ -16,6 +17,7 @@ import { FanDetail, type FanCommands } from './FanDetail';
 import { NumberDetail, SelectDetail, type NumberCommands, type SelectCommands } from './HelperDetails';
 import { LightDetail, type LightCommands } from './LightDetail';
 import { findRelatedEntities } from './relatedEntities';
+import { linkedEntityIds } from './linkedEntities';
 import { SensorDetail } from './SensorDetail';
 import { VacuumDetail, type VacuumCommands } from './VacuumDetail';
 import { AlarmDetail, type AlarmCommands } from './AlarmDetail';
@@ -28,7 +30,7 @@ import { findLockSensors, lockSensorEntityIds } from './lockModel';
 import { SirenDetail, ValveDetail, type SirenCommands, type ValveCommands } from './ValveSirenDetails';
 import './detail.css';
 
-// The device kinds with a compact detail. Everything else keeps its full panel.
+// The device kinds with a compact detail.
 const COMPACT_KINDS = new Set<Widget['kind']>([
   'climate',
   'light',
@@ -49,10 +51,6 @@ const COMPACT_KINDS = new Set<Widget['kind']>([
   'alarm',
   'camera',
 ]);
-
-// Kinds the old side panel has nothing for: their compact detail is all there
-// is, so it offers no "All controls".
-const WITHOUT_FULL_PANEL = new Set<Widget['kind']>(['action', 'number', 'select', 'humidifier', 'water_heater', 'valve', 'siren', 'lock', 'alarm', 'camera']);
 
 export function hasCompactDetail(widget: Widget | null | undefined): widget is Widget {
   return Boolean(widget && COMPACT_KINDS.has(widget.kind));
@@ -137,20 +135,23 @@ type CompactDeviceSheetProps = {
   deviceRegistry: HaDeviceRegistryEntry[];
   commands: CompactDeviceCommands;
   onClose: () => void;
-  onShowAllControls: () => void;
   // Present for administrators: moves the device to another room.
   room?: DetailRoomControl;
   // A sensor's last 24 hours, oldest first; undefined while it loads.
   history?: number[];
+  // The same for a switch's power meter (the card's own setting).
+  consumptionHistory?: number[];
   // A lock's or an alarm's recent changes, as MainBoard loads them.
   activity?: DetailActivity;
   // Reads Home Assistant's recorder: a camera's recent events.
   callApi?: HaApiCaller;
+  // Room names for a player's speaker groups.
+  areas?: HaArea[];
 };
 
 // A device's detail as the redesign draws it: the controls people use every
-// day, the device's own extra switches and readings, and a way to the full
-// panel for everything else.
+// day, then the device's own extra switches, settings and readings, and the
+// ones its card links to it.
 export function CompactDeviceSheet({
   widget,
   roomName,
@@ -159,15 +160,20 @@ export function CompactDeviceSheet({
   deviceRegistry,
   commands,
   onClose,
-  onShowAllControls,
   room,
   history,
+  consumptionHistory,
   activity,
   callApi,
+  areas,
 }: CompactDeviceSheetProps) {
   const { t, formatNumber, formatDate } = useI18n();
   const entity = states[widget.entityId];
   const presentation = describeTile(widget, entity, t, (value, options) => formatNumber(value, options));
+  const linkedKey = linkedEntityIds(widget).join('|');
+  const linkedIds = useMemo(() => (linkedKey ? linkedKey.split('|') : []), [linkedKey]);
+  const consumptionId = widget.kind === 'switch' ? widget.switchConsumptionEntityId?.trim() : undefined;
+  const consumption = consumptionId ? states[consumptionId] : undefined;
   const related = useMemo(
     () =>
       findRelatedEntities({
@@ -181,8 +187,9 @@ export function CompactDeviceSheet({
         // A camera keeps privacy, detection and recording among dozens of
         // settings, chosen before the list is cut short.
         pick: widget.kind === 'camera' ? pickCameraControls : undefined,
+        linkedEntityIds: linkedIds,
       }),
-    [deviceRegistry, entityRegistry, formatDate, formatNumber, states, t, widget.entityId, widget.kind],
+    [deviceRegistry, entityRegistry, formatDate, formatNumber, linkedIds, states, t, widget.entityId, widget.kind],
   );
   const subtitle = roomName ? `${roomName} · ${presentation.status}` : presentation.status;
   // A vacuum shows its battery next to its state, so the reading is not repeated.
@@ -198,8 +205,19 @@ export function CompactDeviceSheet({
   );
   // The lock shows its door and battery itself.
   const shownIds = lockSensors ? lockSensorEntityIds(lockSensors) : null;
-  const shownReadings = shownIds ? readings.filter((reading) => !shownIds.has(reading.entityId)) : readings;
+  // A switch shows its power meter above, so it is not listed again.
+  const shownReadings = readings.filter(
+    (reading) => !shownIds?.has(reading.entityId) && reading.entityId !== consumptionId,
+  );
   const { toggles, settings } = related;
+  // A player's speaker groups, worked out as the Media page does, so a
+  // television reached through several integrations is still one player.
+  const canGroupMedia = widget.kind === 'media' && Boolean(commands.media.onGroup);
+  const mediaGrouping = useMemo(() => {
+    if (!canGroupMedia) return null;
+    const model = buildMediaSurfaceModel({ states, entityRegistry, deviceRegistry, areas });
+    return resolveMediaGroupingOptions(model, widget.entityId);
+  }, [areas, canGroupMedia, deviceRegistry, entityRegistry, states, widget.entityId]);
 
   const panel = (() => {
     if (!entity || presentation.unavailable) return null;
@@ -213,18 +231,27 @@ export function CompactDeviceSheet({
       case 'cover':
         return <CoverDetail entity={entity} commands={commands.cover} />;
       case 'media':
-        return <MediaDetail entity={entity} commands={commands.media} />;
+        return <MediaDetail entity={entity} commands={commands.media} grouping={mediaGrouping} />;
       case 'switch':
         return (
-          <PowerButton
-            isOn={presentation.isOn}
-            onLabel={t('compact.detail.turnOn')}
-            offLabel={t('compact.detail.turnOff')}
-            onClick={commands.toggleSwitch}
-          />
+          <>
+            <PowerButton
+              isOn={presentation.isOn}
+              onLabel={t('compact.detail.turnOn')}
+              offLabel={t('compact.detail.turnOff')}
+              onClick={commands.toggleSwitch}
+            />
+            {consumptionId && consumption ? (
+              <DetailSection title={t('detailExtras.consumption')}>
+                <SensorDetail entityId={consumptionId} entity={consumption} history={consumptionHistory} />
+              </DetailSection>
+            ) : null}
+          </>
         );
       case 'vacuum':
-        return commands.vacuum ? <VacuumDetail entity={entity} commands={commands.vacuum} battery={related.battery?.level} /> : null;
+        return commands.vacuum ? (
+          <VacuumDetail entity={entity} commands={commands.vacuum} battery={related.battery?.level} name={presentation.name} />
+        ) : null;
       case 'sensor':
         return <SensorDetail entityId={widget.entityId} entity={entity} history={history} />;
       case 'action':
@@ -294,12 +321,6 @@ export function CompactDeviceSheet({
           </DetailSection>
         ) : null}
         {room ? <RoomPicker room={room} /> : null}
-        {WITHOUT_FULL_PANEL.has(widget.kind) ? null : (
-          <button type="button" className="cx-secondary-button cx-detail-more" onClick={onShowAllControls}>
-            <SlidersHorizontal size={16} aria-hidden="true" />
-            {t('compact.detail.allControls')}
-          </button>
-        )}
       </div>
     </DetailSheet>
   );

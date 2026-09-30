@@ -1,7 +1,7 @@
 {
   "name": "casaui",
   "private": true,
-  "version": "0.1.0-beta.27",
+  "version": "0.1.0-beta.28",
   "description": "Casa UI - responsive dashboard and visual builder for Home Assistant",
   "type": "module",
   "engines": {
@@ -42,7 +42,6 @@
     "react": "^19.2.7",
     "react-colorful": "^5.6.1",
     "react-dom": "^19.2.7",
-    "react-grid-layout": "^2.2.2",
     "react-router": "^8.3.0",
     "recharts": "^3.8.1",
     "shaka-player": "^5.2.12",
@@ -54,7 +53,6 @@
     "@testing-library/jest-dom": "^6.6.3",
     "@testing-library/react": "^16.2.0",
     "@types/node": "^22.20.1",
-    "@types/react-grid-layout": "^1.3.6",
     "autoprefixer": "^10.4.21",
     "jsdom": "^26.1.0",
     "tailwindcss": "^4.1.14",

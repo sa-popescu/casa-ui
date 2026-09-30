@@ -12,6 +12,7 @@ import {
 } from '../services/dashboardConfigurationRepository';
 import {
   createHaDashboardConfigurationRepository,
+  isSameSharedHouseConfiguration,
   type DashboardHaApiCaller,
 } from '../services/haDashboardConfigurationRepository';
 import { createLocalDashboardConfigurationCache } from '../services/localDashboardConfigurationCache';
@@ -464,13 +465,21 @@ export function useHaDashboardLayoutPersistence({
         return false;
       }
       const currentRevision = documentRef.current?.revision ?? 0;
-      if (result.document.revision <= currentRevision) return false;
+      // An older revision is a read that started before this device's own
+      // publication landed. The same revision is nothing new only if it is the
+      // same document: with other content it is another device's publication
+      // of that revision, which this device must take instead of later
+      // overwriting it with its own next revision.
+      if (result.document.revision < currentRevision) return false;
+      const diverged = result.document.revision === currentRevision;
+      if (diverged && isSameSharedHouseConfiguration(result.document, documentRef.current)) return false;
       const isOwnPublication = result.document.publication?.originClientId === clientIdRef.current;
       const isEquivalentLayout = dashboardSignature(result.document.dashboard) ===
         dashboardSignature(dashboardRef.current);
       console.info('[DomusUI:persistence] remote-check:newer', {
         currentRevision,
         serverRevision: result.document.revision,
+        diverged,
         isOwnPublication,
         isEquivalentLayout,
         deferred: deferRemoteUpdatesRef.current,
@@ -621,7 +630,7 @@ export function useHaDashboardLayoutPersistence({
       setStatus({ phase: 'saving' });
       const latestBeforeArchive = await repository.loadSharedHouseConfiguration();
       if (latestBeforeArchive.status === 'found') {
-        if (latestBeforeArchive.document.revision !== current.revision) {
+        if (!isSameSharedHouseConfiguration(latestBeforeArchive.document, current)) {
           if (dashboardSignature(latestBeforeArchive.document.dashboard) === signature) {
             console.info('[DomusUI:persistence] persist:already-published', {
               localRevision: current.revision,
@@ -677,7 +686,7 @@ export function useHaDashboardLayoutPersistence({
             : 'error',
         );
       }
-      const result = await repository.saveSharedHouseConfiguration(next, current.revision);
+      const result = await repository.saveSharedHouseConfiguration(next, current.revision, current);
       pendingLocalPublicationRef.current = null;
       if (result.status === 'saved') {
         documentRef.current = result.document;
@@ -752,7 +761,7 @@ export function useHaDashboardLayoutPersistence({
   ): SharedHouseConfiguration | null => {
     const current = documentRef.current;
     if (!current) return null;
-    if (latest.revision === current.revision) return latest;
+    if (isSameSharedHouseConfiguration(latest, current)) return latest;
     if (dashboardSignature(latest.dashboard) === dashboardSignature(current.dashboard)) {
       acknowledgeOwnPublication(latest);
       return latest;
@@ -806,7 +815,7 @@ export function useHaDashboardLayoutPersistence({
           { source: 'edit', originClientId: clientIdRef.current },
         );
         pendingLocalPublicationRef.current = { revision: next.revision, updatedAt: next.updatedAt };
-        const result = await repository.saveSharedHouseConfiguration(next, base.revision);
+        const result = await repository.saveSharedHouseConfiguration(next, base.revision, base);
         pendingLocalPublicationRef.current = null;
         if (result.status === 'saved') {
           // The layout inside is the one already on screen, so nothing is

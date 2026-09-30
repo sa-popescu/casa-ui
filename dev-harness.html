@@ -60,6 +60,53 @@
   let coreUserData = {};
   const user = snapshot.user ?? { id: 'dev-user', name: 'Andrei', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
 
+  // The Casa UI integration's shared documents (custom_components/casaui/
+  // shared_config.py): compare-and-set over the same systemData as the old keys.
+  const SHARED_DOCUMENT_KEYS = {
+    shared_house: 'premium-home.shared-house.v1',
+    dashboard_revisions: 'premium-home.dashboard-revisions.v1',
+    app_configurations: 'casaui.app-configurations.v1',
+  };
+  const sharedRevisions = {};
+  let sharedWriteChain = Promise.resolve();
+  const canonicalJson = (value) => JSON.stringify(value, (key, entry) =>
+    entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(Object.keys(entry).sort().map((name) => [name, entry[name]]))
+      : entry);
+  async function sharedFingerprint(value) {
+    if (value === null || value === undefined) return null;
+    const text = canonicalJson(value);
+    if (crypto.subtle) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+    // Opened over plain http from another machine: no WebCrypto, an FNV stand-in.
+    let hex = '';
+    for (let lane = 0; lane < 8; lane += 1) {
+      let hash = 0x811c9dc5 ^ lane;
+      for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+      hex += hash.toString(16).padStart(8, '0');
+    }
+    return hex;
+  }
+  async function sharedSnapshot(document) {
+    const value = systemData[SHARED_DOCUMENT_KEYS[document]] ?? null;
+    return { document, value, revision: sharedRevisions[document] ?? (value ? 1 : 0), updated_at: null, fingerprint: await sharedFingerprint(value) };
+  }
+  function writeSharedDocument(message) {
+    const run = sharedWriteChain.then(async () => {
+      if (!user.is_admin && !user.is_owner) throw new Error('Unauthorized');
+      const current = await sharedSnapshot(message.document);
+      if (current.fingerprint !== message.expected_fingerprint) return { status: 'conflict', ...current };
+      systemData[SHARED_DOCUMENT_KEYS[message.document]] = message.value;
+      sharedRevisions[message.document] = current.revision + 1;
+      log('saved', message.document);
+      return { status: 'saved', ...(await sharedSnapshot(message.document)) };
+    });
+    sharedWriteChain = run.catch(() => undefined);
+    return run;
+  }
+
   const now = () => new Date().toISOString();
   function setState(entityId, state, attributes = {}) {
     const previous = states[entityId];
@@ -94,6 +141,8 @@
       case 'auth/sign_path': return { path: `${message.path}?authSig=dev-harness` };
       case 'frontend/get_system_data': return { value: systemData[message.key] ?? null };
       case 'frontend/set_system_data': systemData[message.key] = message.value; log('saved', message.key); return null;
+      case 'casaui/config/get': return sharedSnapshot(message.document);
+      case 'casaui/config/set': return writeSharedDocument(message);
       case 'frontend/get_user_data': return { value: coreUserData };
       case 'frontend/set_user_data': coreUserData = message.value; return null;
       case 'history/history_during_period': return {};

@@ -1,3 +1,5 @@
+import type { TranslationKey } from '../../i18n/translations';
+
 export type SettingsManagementSectionId = 'members' | 'ha' | 'panel' | 'config';
 export type SettingsManagementSectionIconKey =
   | 'members'
@@ -7,8 +9,12 @@ export type SettingsManagementSectionIconKey =
 
 export type SettingsManagementSectionDefinition = {
   id: SettingsManagementSectionId;
-  label: string;
-  hint: string;
+  /**
+   * Catalog keys rather than copy, so the registry cannot drift into one
+   * language. A null label is a product name shown as it is everywhere.
+   */
+  labelKey: TranslationKey | null;
+  hintKey: TranslationKey;
   icon: SettingsManagementSectionIconKey;
 };
 
@@ -16,29 +22,46 @@ export const SETTINGS_MANAGEMENT_SECTIONS:
   readonly SettingsManagementSectionDefinition[] = [
     {
       id: 'members',
-      label: 'Casa e accessi',
-      hint: 'Membri, ruoli e condivisione',
+      labelKey: 'settings.management.homeAccess',
+      hintKey: 'settings.management.homeAccessHint',
       icon: 'members',
     },
     {
       id: 'ha',
-      label: 'Home Assistant',
-      hint: 'Connessione live', // i18n-audit-ignore: registry fallback localized by the settings shell.
+      labelKey: null,
+      hintKey: 'settings.management.haHint',
       icon: 'ha',
     },
     {
       id: 'panel',
-      label: 'Pannello e barra laterale',
-      hint: 'Come Casa UI si inserisce in Home Assistant', // i18n-audit-ignore: registry fallback localized by the settings shell.
+      labelKey: 'settings.panel.title',
+      hintKey: 'settings.panel.subtitle',
       icon: 'panel',
     },
     {
       id: 'config',
-      label: 'Dati e backup',
-      hint: 'Backup, ripristino e reset',
+      labelKey: 'settings.config.title',
+      hintKey: 'settings.management.dataHint',
       icon: 'config',
     },
   ];
+
+/** A section with its copy resolved for the current language. */
+export type SettingsManagementSection = SettingsManagementSectionDefinition & {
+  label: string;
+  hint: string;
+};
+
+export function localizeSettingsManagementSections(
+  translate: (key: TranslationKey) => string,
+): SettingsManagementSection[] {
+  return SETTINGS_MANAGEMENT_SECTIONS.map((section) => ({
+    ...section,
+    // Home Assistant is a product name and reads the same in every language.
+    label: section.labelKey ? translate(section.labelKey) : 'Home Assistant',
+    hint: translate(section.hintKey),
+  }));
+}
 
 export function isSettingsManagementSection(
   sectionId: string | undefined,

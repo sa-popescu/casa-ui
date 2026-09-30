@@ -94,13 +94,15 @@ describe('irrigation configuration intelligence', () => {
   });
 
   it('rounds long numeric entity states only for presentation', () => {
-    expect(formatIrrigationEntityStateLabel('19.123456789')).toBe('19,12');
-    expect(formatIrrigationEntityStateLabel('closed')).toBe('closed');
+    expect(formatIrrigationEntityStateLabel('19.123456789', 'it')).toBe('19,12');
+    expect(formatIrrigationEntityStateLabel('19.123456789', 'en')).toBe('19.12');
+    expect(formatIrrigationEntityStateLabel('closed', 'it')).toBe('closed');
+    expect(formatIrrigationEntityStateLabel('', 'it')).toBe('—');
     expect(getIrrigationEntityMetadata('sensor.precise', {
       'sensor.precise': {
         state: '1234.5678901',
         rawAttributes: { unit_of_measurement: 'L' },
       },
-    }).stateLabel).toBe('1.234,57');
+    }, 'it').stateLabel).toBe('1.234,57');
   });
 });

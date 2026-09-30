@@ -290,7 +290,7 @@ export function buildDeviceHealthSnapshots({
             config: normalize(entry.entityCategory) === 'config',
           };
         })
-        .sort((left, right) => left.name.localeCompare(right.name, 'it'));
+        .sort((left, right) => left.name.localeCompare(right.name, locale));
       // A device's health is about the entities it exists to provide. A firmware
       // placeholder or a diagnostic reading being unavailable is normal on a
       // Zigbee bulb and there is nothing the user can do about it, so counting
@@ -414,7 +414,7 @@ export function buildDeviceHealthSnapshots({
         operational: 3,
       };
       return order[left.status] - order[right.status] ||
-        left.name.localeCompare(right.name, 'it', { sensitivity: 'base' });
+        left.name.localeCompare(right.name, locale, { sensitivity: 'base' });
     });
 }
 

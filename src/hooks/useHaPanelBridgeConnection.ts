@@ -24,6 +24,14 @@ import {
   HA_FRONTEND_CORE_USER_DATA_KEY,
   isHaFrontendCoreUserData,
 } from '../services/haShellPreferences';
+import {
+  SHARED_DOCUMENT_GET_TYPE,
+  SHARED_DOCUMENT_MAX_CHARS,
+  SHARED_DOCUMENT_SET_TYPE,
+  isSharedDocumentFingerprint,
+  isSharedDocumentId,
+  type SharedDocumentId,
+} from '../services/haSharedDocuments';
 
 type HaPanelPayloadBase = {
   type: string;
@@ -116,6 +124,7 @@ const PANEL_BRIDGE_CAPABILITIES = new Set([
   'batched_states',
   'heartbeat_ping',
   'live_areas',
+  'shared_documents',
 ]);
 
 // The single path the dashboard may ask Home Assistant to sign: the signaling
@@ -189,7 +198,44 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'casaui/radio/favorite',
   // A session with the Casa UI TV relay, new or renewed (see validatePanelApiMessage).
   'casaui/tv/session',
+  // Casa UI's shared documents, read and written with compare-and-set by the
+  // integration (see validatePanelApiMessage and haSharedDocuments.ts).
+  SHARED_DOCUMENT_GET_TYPE,
+  SHARED_DOCUMENT_SET_TYPE,
 ]);
+
+// The shape each shared document must have to be written, like the parent's
+// SHARED_DOCUMENTS in the bridge doc.
+const HA_PANEL_SHARED_DOCUMENT_PARSERS: Record<SharedDocumentId, (value: unknown) => boolean> = {
+  shared_house: (value) => parseSharedHouseConfiguration(value) !== null,
+  dashboard_revisions: (value) =>
+    isRecord(value) &&
+    Array.isArray(value.entries) &&
+    value.entries.length <= 4 &&
+    parseDashboardRevisionHistory(value) !== null,
+  app_configurations: (value) => parseSharedAppConfigurationsDocument(value) !== null,
+};
+
+function hasOnlyKeys(message: Record<string, unknown>, keys: readonly string[]) {
+  return Object.keys(message).every((key) => keys.includes(key));
+}
+
+function isValidSharedDocumentWrite(message: Record<string, unknown>) {
+  if (!isSharedDocumentId(message.document)) return false;
+  if (!hasOnlyKeys(message, ['type', 'document', 'value', 'expected_fingerprint'])) return false;
+  if (!('value' in message) || !('expected_fingerprint' in message)) return false;
+  if (message.expected_fingerprint !== null && !isSharedDocumentFingerprint(message.expected_fingerprint)) {
+    return false;
+  }
+  if (message.value === null) return true;
+  if (!HA_PANEL_SHARED_DOCUMENT_PARSERS[message.document](message.value)) return false;
+  try {
+    const encoded = JSON.stringify(message.value);
+    return typeof encoded === 'string' && encoded.length <= SHARED_DOCUMENT_MAX_CHARS;
+  } catch {
+    return false;
+  }
+}
 
 // The one kind of item a radio favourite may name. Mirrors LIBRARY_RADIO_URI
 // in the bridge doc.
@@ -338,6 +384,15 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
         (typeof message.session === 'string' && HA_PANEL_TV_SESSION_ID.test(message.session))) &&
       Object.keys(message).every((key) => key === 'type' || key === 'session')
     );
+  }
+  if (message.type === SHARED_DOCUMENT_GET_TYPE) {
+    // Exactly { type, document }, for one of the three shared documents.
+    return isSharedDocumentId(message.document) && hasOnlyKeys(message, ['type', 'document']);
+  }
+  if (message.type === SHARED_DOCUMENT_SET_TYPE) {
+    // Exactly { type, document, value, expected_fingerprint }: a whole document
+    // of that kind (or null to clear it) and the fingerprint it was based on.
+    return isValidSharedDocumentWrite(message);
   }
   if (message.type === 'frontend/set_user_data') {
     // Only the `core` object, only in a shape that keeps `default_panel` to a
@@ -517,7 +572,7 @@ export function useHaPanelBridgeConnection() {
           ...payload,
         });
         if (!posted) {
-          rejectPendingRequest(requestId, new Error('Invio richiesta al pannello Home Assistant fallito.'));
+          rejectPendingRequest(requestId, new Error(t('platform.bridge.postFailed')));
         }
       });
     },

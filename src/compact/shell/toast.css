@@ -62,7 +62,7 @@
   flex-shrink: 0;
   display: flex;
   /* Centred on the first line of the title. */
-  margin-top: 0.625rem;
+  margin-top: 0.5rem;
   color: var(--ui-info);
 }
 
@@ -80,7 +80,7 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
-  padding: 0.625rem 0;
+  padding: 0.5rem 0;
 }
 
 .cx-toast__title {

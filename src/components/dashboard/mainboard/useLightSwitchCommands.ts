@@ -1,6 +1,5 @@
 import { useEffect, useRef } from 'react';
 import type React from 'react';
-import type { ActiveDevice } from '../../settings/types';
 import type { GridItem, Widget } from '../../../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
 import type { DeviceCommandRollbackReason } from '../../../hooks/useDeviceCommandCoordinator';
@@ -89,7 +88,6 @@ export function useLightSwitchCommands({
   addNotification,
   updateWidgetWithAutoLayout,
   setWidgets,
-  setActiveDevice,
   resolveLightLayoutForState,
   resolveSwitchLayout,
   resolveAutoWidgetLayoutChanges,
@@ -109,7 +107,6 @@ export function useLightSwitchCommands({
   addNotification: (type: 'alert', message: string) => unknown;
   updateWidgetWithAutoLayout: (id: string, updater: (widget: Widget) => Widget) => void;
   setWidgets: React.Dispatch<React.SetStateAction<Widget[]>>;
-  setActiveDevice: React.Dispatch<React.SetStateAction<ActiveDevice | null>>;
   resolveLightLayoutForState: (widget: Widget, nextIsOn: boolean) => GridItem;
   resolveSwitchLayout: (widget: Widget) => GridItem;
   resolveAutoWidgetLayoutChanges: (previous: Widget[], next: Widget[]) => Widget[];
@@ -273,11 +270,6 @@ export function useLightSwitchCommands({
         value: nextOn ? 1 : 0,
         layout: resolveSwitchLayout(current),
       }));
-      setActiveDevice((current) =>
-        current?.type === 'switch' && current.id === targetWidget.id
-          ? { ...current, status: nextOn ? t('controls.common.on') : t('controls.common.off') }
-          : current,
-      );
     };
 
     const liveEntity = entityId && isHaConnected ? haStatesForUi[entityId] : undefined;

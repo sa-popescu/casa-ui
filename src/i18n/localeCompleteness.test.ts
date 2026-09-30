@@ -5,8 +5,13 @@ import { TRANSLATIONS, type TranslationKey } from './translations';
 const REFERENCE_LOCALE: AppLocale = 'en';
 const referenceKeys = Object.keys(TRANSLATIONS[REFERENCE_LOCALE]) as TranslationKey[];
 
+// A plural expression, '{count, plural, one {…} other {…}}', uses its parameter
+// just like '{count}' does, so both count as that placeholder. Each name is
+// listed once: a locale may repeat a value in its branches or not at all.
 function placeholdersIn(message: string) {
-  return [...message.matchAll(/\{([a-zA-Z0-9_]+)\}/g)].map((match) => match[1]).sort();
+  const names = new Set<string>();
+  for (const match of message.matchAll(/\{([a-zA-Z0-9_]+)(?:\}|,\s*plural,)/g)) names.add(match[1]);
+  return [...names].sort();
 }
 
 describe('translation catalogs', () => {

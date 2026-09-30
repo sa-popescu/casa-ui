@@ -7,7 +7,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type {
-  SettingsManagementSectionDefinition,
+  SettingsManagementSection,
   SettingsManagementSectionIconKey,
   SettingsManagementSectionId,
 } from './settingsManagementRegistry';
@@ -20,7 +20,7 @@ const SECTION_ICONS: Record<SettingsManagementSectionIconKey, LucideIcon> = {
 };
 
 type SettingsSectionNavigationProps = {
-  sections: readonly SettingsManagementSectionDefinition[];
+  sections: readonly SettingsManagementSection[];
   activeSection: SettingsManagementSectionId;
   isCompactViewport: boolean;
   onSelect: (sectionId: SettingsManagementSectionId) => void;

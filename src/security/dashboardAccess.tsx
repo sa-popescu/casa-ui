@@ -57,6 +57,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   'config/device_registry/update',
   'config/entity_registry/update',
   'frontend/set_system_data',
+  // The integration's compare-and-set write of the same shared documents,
+  // admin-only on its side too (custom_components/casaui/shared_store.py).
+  'casaui/config/set',
 ]);
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {

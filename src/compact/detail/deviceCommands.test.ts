@@ -84,4 +84,44 @@ describe('createDeviceCommands', () => {
       ['turn_off', undefined],
     ]);
   });
+
+  it('moves music by joining the target to the playing player, then taking that player out', async () => {
+    const { commands, sent } = setup({});
+    await commands.groupMedia({ kind: 'move', source: 'media_player.living', target: 'media_player.kitchen' });
+    expect(sent.map(({ entityId, service, payload }) => [entityId, service, payload])).toEqual([
+      ['media_player.living', 'join', { group_members: ['media_player.kitchen'] }],
+      ['media_player.living', 'unjoin', undefined],
+    ]);
+    // The leader leaves straight after, so the join counts once accepted.
+    expect(sent[0].confirmation).toBe('service_response');
+    expect(sent[1].confirm?.({ state: 'idle', rawAttributes: { group_members: ['media_player.living'] } })).toBe(true);
+  });
+
+  it('keeps both rooms playing when the move is refused at the join', async () => {
+    const sent: CoordinatedCommand[] = [];
+    const run = vi.fn(async (command: CoordinatedCommand) => {
+      sent.push(command);
+      return false;
+    });
+    const commands = createDeviceCommands({ states: {}, run, t });
+    await expect(
+      commands.groupMedia({ kind: 'move', source: 'media_player.living', target: 'media_player.kitchen' }),
+    ).resolves.toBe(false);
+    expect(sent.map(({ service }) => service)).toEqual(['join']);
+  });
+
+  it('adds a room by joining it, confirmed when the player lists it, and leaves a group with unjoin', async () => {
+    const { commands, sent } = setup({});
+    await commands.groupMedia({ kind: 'add', source: 'media_player.living', target: 'media_player.kitchen' });
+    await commands.groupMedia({ kind: 'leave', source: 'media_player.kitchen' });
+    expect(sent.map(({ entityId, service }) => [entityId, service])).toEqual([
+      ['media_player.living', 'join'],
+      ['media_player.kitchen', 'unjoin'],
+    ]);
+    expect(sent[0].confirmation).toBe('entity_state');
+    expect(sent[0].confirm?.({ state: 'playing', groupMembers: ['media_player.living', 'media_player.kitchen'] })).toBe(true);
+    expect(sent[0].confirm?.({ state: 'playing', groupMembers: ['media_player.living'] })).toBe(false);
+    expect(sent[0].errorMessage).toBe('command.media.join');
+    expect(sent[1].errorMessage).toBe('command.media.leave');
+  });
 });

@@ -13,7 +13,7 @@ import {
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
-import { DetailSheet, SegmentedControl } from '../../components/compact';
+import { DetailSheet, Tabs } from '../../components/compact';
 import { useNotifications } from '../../context/NotificationProvider';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useNowTick } from '../../hooks/useStateDuration';
@@ -38,6 +38,11 @@ import './activity.css';
 
 type InboxTab = 'attention' | 'history';
 
+// Who an Ignore or a Snooze reaches: an administrator's choice is saved in
+// Home Assistant for the whole household, anyone else's stays on this device
+// (homeAttentionSync.ts).
+export type AttentionDismissalScope = 'household' | 'device';
+
 export type ActivityInboxProps = {
   open: boolean;
   onClose: () => void;
@@ -50,9 +55,13 @@ export type ActivityInboxProps = {
     onIgnore: (item: HomeAttentionItem) => void;
     // Ignores every item that can be ignored (critical ones stay).
     onIgnoreAll: () => void;
+    // Unknown, the inbox does not say who is reached.
+    dismissalScope?: AttentionDismissalScope;
   };
   feed: Omit<UseActivityFeedInput, 'isOpen'> & { userNamesById?: Record<string, string> };
 };
+
+type AppNotification = { id: string; type: string; message: string; createdAt: number; read: boolean };
 
 const CATEGORY_ICON: Record<HomeAttentionCategory, LucideIcon> = {
   safety: Droplets,
@@ -71,8 +80,8 @@ const SEVERITY_ICON: Record<HomeAttentionSeverity, LucideIcon> = {
 
 const SNOOZE_PRESETS: HomeAttentionSnoozePreset[] = ['hour', 'evening', 'tomorrow'];
 
-// What the last Ignore or Ignore all hid, so it can be taken back.
-type IgnoredBatch = { ids: string[]; title?: string };
+// What the last Ignore, Ignore all or Snooze hid, so it can be taken back.
+type UndoBatch = { kind: 'ignore' | 'snooze'; ids: string[]; title?: string };
 
 function AttentionRow({
   item,
@@ -80,19 +89,24 @@ function AttentionRow({
   onOpen,
   onSnooze,
   onIgnore,
+  rowRef,
 }: {
   item: HomeAttentionItem;
   now: number;
   onOpen: (item: HomeAttentionItem) => void;
   onSnooze: (item: HomeAttentionItem, preset: HomeAttentionSnoozePreset) => void;
   onIgnore: (item: HomeAttentionItem) => void;
+  rowRef: (element: HTMLLIElement | null) => void;
 }) {
   const { t } = useI18n();
+  const titleId = useId();
   const [isSnoozeOpen, setIsSnoozeOpen] = useState(false);
   const Icon = CATEGORY_ICON[item.category] ?? SEVERITY_ICON[item.severity];
   const duration = formatHomeAttentionDuration(item.activeSince, now);
   const context = item.areaName || item.deviceName || item.entityId;
   const canSuppress = item.severity !== 'critical';
+  // The app opens the entity's card, or the device's page when there is no card.
+  const canOpen = Boolean(item.entityId || item.deviceId);
   const snoozeLabels: Record<HomeAttentionSnoozePreset, string> = {
     hour: t('attention.snooze.hour'),
     evening: t('attention.snooze.evening'),
@@ -100,18 +114,18 @@ function AttentionRow({
   };
 
   return (
-    <li className="cx-inbox-item" data-severity={item.severity}>
+    <li ref={rowRef} className="cx-inbox-item" data-severity={item.severity}>
       <span className="cx-inbox-item__icon" aria-hidden="true">
         <Icon size={16} strokeWidth={2} />
       </span>
       <div className="cx-inbox-item__body">
-        <p className="cx-inbox-item__title">{item.title}</p>
+        <p id={titleId} className="cx-inbox-item__title">{item.title}</p>
         <p className="cx-inbox-item__meta">
           {[item.description, context, duration].filter(Boolean).join(' · ')}
         </p>
         <div className="cx-inbox-item__actions">
-          {item.entityId ? (
-            <button type="button" className="cx-inbox-action" onClick={() => onOpen(item)}>
+          {canOpen ? (
+            <button type="button" className="cx-inbox-action" aria-describedby={titleId} onClick={() => onOpen(item)}>
               {t('compact.activity.open')}
             </button>
           ) : null}
@@ -121,11 +135,12 @@ function AttentionRow({
                 type="button"
                 className="cx-inbox-action"
                 aria-expanded={isSnoozeOpen}
+                aria-describedby={titleId}
                 onClick={() => setIsSnoozeOpen((value) => !value)}
               >
                 {t('compact.activity.snooze')}
               </button>
-              <button type="button" className="cx-inbox-action" onClick={() => onIgnore(item)}>
+              <button type="button" className="cx-inbox-action" aria-describedby={titleId} onClick={() => onIgnore(item)}>
                 {t('compact.activity.ignore')}
               </button>
             </>
@@ -134,7 +149,7 @@ function AttentionRow({
           )}
         </div>
         {isSnoozeOpen ? (
-          <div className="cx-inbox-item__actions" role="group" aria-label={t('compact.activity.snooze')}>
+          <div className="cx-inbox-item__actions" role="group" aria-label={t('attention.snooze.aria', { title: item.title })}>
             {SNOOZE_PRESETS.map((preset) => (
               <button key={preset} type="button" className="cx-inbox-action" onClick={() => onSnooze(item, preset)}>
                 {snoozeLabels[preset]}
@@ -147,16 +162,53 @@ function AttentionRow({
   );
 }
 
-function NotificationsSection() {
+// Reports each notification once it has been at least half on screen.
+// Without IntersectionObserver every notification drawn counts as seen.
+function useSeenNotifications(onSeen: (id: string) => void) {
+  const onSeenRef = useRef(onSeen);
+  onSeenRef.current = onSeen;
+  const observerRef = useRef<IntersectionObserver | null>(null);
+  const idByElement = useRef(new WeakMap<Element, string>());
+
+  useEffect(() => {
+    if (typeof IntersectionObserver === 'undefined') return undefined;
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        if (!entry.isIntersecting) continue;
+        const id = idByElement.current.get(entry.target);
+        if (id) onSeenRef.current(id);
+        observer.unobserve(entry.target);
+      }
+    }, { threshold: 0.5 });
+    observerRef.current = observer;
+    return () => {
+      observer.disconnect();
+      observerRef.current = null;
+    };
+  }, []);
+
+  return (id: string) => (element: HTMLLIElement | null) => {
+    if (!element) return;
+    if (typeof IntersectionObserver === 'undefined') {
+      onSeenRef.current(id);
+      return;
+    }
+    idByElement.current.set(element, id);
+    observerRef.current?.observe(element);
+  };
+}
+
+function NotificationsSection({ onSeen }: { onSeen: (id: string) => void }) {
   const { t, formatDate } = useI18n();
   const { notifications, markAllAsRead, clearNotifications, removeNotification } = useNotifications();
+  const seenRef = useSeenNotifications(onSeen);
   if (notifications.length === 0) return null;
 
   return (
     <section className="flex flex-col gap-2" aria-labelledby="cx-inbox-notifications">
       <div className="cx-section-header">
         <h3 id="cx-inbox-notifications" className="cx-section-header__title">{t('notifications.title')}</h3>
-        <span className="cx-section-header__action flex gap-1">
+        <span className="cx-section-header__action flex gap-2">
           <button type="button" className="cx-link-button" onClick={markAllAsRead}>
             {t('notifications.markAllRead')}
           </button>
@@ -166,8 +218,14 @@ function NotificationsSection() {
         </span>
       </div>
       <ul className="cx-inbox-list">
-        {notifications.map((notification: { id: string; type: string; message: string; createdAt: number; read: boolean }) => (
-          <li key={notification.id} className="cx-inbox-item" data-severity={notification.type === 'alert' ? 'critical' : notification.type === 'warning' ? 'warning' : 'info'} data-read={notification.read || undefined}>
+        {notifications.map((notification: AppNotification) => (
+          <li
+            key={notification.id}
+            ref={notification.read ? undefined : seenRef(notification.id)}
+            className="cx-inbox-item"
+            data-severity={notification.type === 'alert' ? 'critical' : notification.type === 'warning' ? 'warning' : 'info'}
+            data-read={notification.read || undefined}
+          >
             <span className="cx-inbox-item__icon" aria-hidden="true">
               <Bell size={16} strokeWidth={2} />
             </span>
@@ -280,16 +338,20 @@ function HistorySection({ feed, isOpen }: { feed: ActivityInboxProps['feed']; is
 // problems, the app's own notifications and the logbook, a tab apart.
 export function ActivityInbox({ open, onClose, initialTab = 'attention', attention, feed }: ActivityInboxProps) {
   const { t } = useI18n();
-  const { markAllAsRead, unreadCount } = useNotifications();
+  const { markNotificationAsRead } = useNotifications();
   const [tab, setTab] = useState<InboxTab>(initialTab);
   // Ignoring used to be final, and one mistaken tap on "Ignore all" meant
   // turning every alert back on one by one in Settings. The undo goes straight
-  // to the dismissals store that onIgnore and onIgnoreAll write to, so the
-  // inbox needs nothing more from its parent.
+  // to the dismissals store that onIgnore, onIgnoreAll and onSnooze write to,
+  // so the inbox needs nothing more from its parent.
   const { releaseItems } = useHomeAttentionSuppressions();
-  const [lastIgnored, setLastIgnored] = useState<IgnoredBatch | null>(null);
+  const [lastUndo, setLastUndo] = useState<UndoBatch | null>(null);
+  const [restoredId, setRestoredId] = useState<string | null>(null);
   const undoButtonRef = useRef<HTMLButtonElement | null>(null);
+  const attentionPanelRef = useRef<HTMLDivElement | null>(null);
+  const rowsRef = useRef(new Map<string, HTMLLIElement>());
   const undoMessageId = useId();
+  const scope = attention.dismissalScope;
 
   useEffect(() => {
     if (open) setTab(initialTab);
@@ -297,107 +359,162 @@ export function ActivityInbox({ open, onClose, initialTab = 'attention', attenti
 
   // The undo belongs to this visit of the inbox.
   useEffect(() => {
-    if (!open) setLastIgnored(null);
+    if (!open) {
+      setLastUndo(null);
+      setRestoredId(null);
+    }
   }, [open]);
 
   // The button that was pressed is gone with its alert, which would drop the
   // focus to the page; it lands on Undo instead, the one useful next step.
   useEffect(() => {
-    if (lastIgnored) undoButtonRef.current?.focus();
-  }, [lastIgnored]);
+    if (lastUndo) undoButtonRef.current?.focus();
+  }, [lastUndo]);
+
+  // After Undo the alert is back, and focus goes to its first action; if it
+  // did not come back (it cleared meanwhile), to the first thing in the tab.
+  useEffect(() => {
+    if (!restoredId) return;
+    const row = rowsRef.current.get(restoredId);
+    const target = row?.querySelector<HTMLElement>('button')
+      ?? attentionPanelRef.current?.querySelector<HTMLElement>('button');
+    target?.focus();
+    setRestoredId(null);
+  }, [attention.items, restoredId]);
+
+  // Notifications seen during a visit count as read once the inbox closes:
+  // while it is open, the new ones keep standing out. "Mark all read" is there
+  // for the rest.
+  const seenNotificationsRef = useRef(new Set<string>());
+  const markReadRef = useRef(markNotificationAsRead);
+  markReadRef.current = markNotificationAsRead;
+  useEffect(() => {
+    if (!open) return undefined;
+    const seen = seenNotificationsRef.current;
+    return () => {
+      seen.forEach((id) => markReadRef.current(id));
+      seen.clear();
+    };
+  }, [open]);
 
   const handleIgnore = (item: HomeAttentionItem) => {
     attention.onIgnore(item);
-    setLastIgnored({ ids: [item.id], title: item.title });
+    setLastUndo({ kind: 'ignore', ids: [item.id], title: item.title });
   };
 
   const handleIgnoreAll = () => {
     // The same rule onIgnoreAll applies: critical items are never hidden.
     const ids = attention.items.filter((item) => item.severity !== 'critical').map((item) => item.id);
     attention.onIgnoreAll();
-    if (ids.length > 0) setLastIgnored({ ids });
+    if (ids.length > 0) setLastUndo({ kind: 'ignore', ids });
+  };
+
+  const handleSnooze = (item: HomeAttentionItem, preset: HomeAttentionSnoozePreset) => {
+    attention.onSnooze(item, preset);
+    setLastUndo({ kind: 'snooze', ids: [item.id], title: item.title });
   };
 
   const handleUndo = () => {
-    if (lastIgnored) releaseItems(lastIgnored.ids);
-    setLastIgnored(null);
+    if (lastUndo) {
+      releaseItems(lastUndo.ids);
+      setRestoredId(lastUndo.ids[0] ?? null);
+    }
+    setLastUndo(null);
   };
 
-  // Opening the attention tab is reading the notifications on it.
-  useEffect(() => {
-    if (open && tab === 'attention' && unreadCount > 0) markAllAsRead();
-  }, [markAllAsRead, open, tab, unreadCount]);
+  const undoMessage = (batch: UndoBatch) => {
+    if (batch.kind === 'snooze') return t('compact.activity.snoozed', { title: batch.title ?? '' });
+    return batch.ids.length === 1 && batch.title
+      ? t('attention.ignored.one', { title: batch.title })
+      : t('attention.ignored.many', { count: batch.ids.length });
+  };
 
   const attentionLabel = attention.items.length > 0
     ? `${t('compact.activity.tab.attention')} · ${attention.items.length}`
     : t('compact.activity.tab.attention');
+  const canSuppressSome = attention.items.some((item) => item.severity !== 'critical');
 
   return (
     <DetailSheet open={open} onClose={onClose} title={t('compact.activity.title')} closeLabel={t('activity.close')}>
-      <SegmentedControl<InboxTab>
+      <Tabs<InboxTab>
         label={t('compact.activity.title')}
         value={tab}
         onChange={setTab}
-        options={[
+        tabs={[
           { value: 'attention', label: attentionLabel },
           { value: 'history', label: t('compact.activity.tab.history') },
         ]}
-      />
-
-      {tab === 'attention' ? (
-        <div className="flex flex-col gap-5">
-          {lastIgnored ? (
-            <div className="cx-inbox-undo" role="status">
-              <p id={undoMessageId} className="cx-inbox-undo__text">
-                {lastIgnored.ids.length === 1 && lastIgnored.title
-                  ? t('attention.ignored.one', { title: lastIgnored.title })
-                  : t('attention.ignored.many', { count: lastIgnored.ids.length })}
-              </p>
-              <button
-                ref={undoButtonRef}
-                type="button"
-                className="cx-inbox-action"
-                aria-describedby={undoMessageId}
-                onClick={handleUndo}
-              >
-                {t('attention.undo')}
-              </button>
-            </div>
-          ) : null}
-          {attention.items.length === 0 ? (
-            <p className="cx-inbox-empty">{t('compact.activity.attention.empty')}</p>
-          ) : (
-            <>
-            {attention.items.some((item) => item.severity !== 'critical') && attention.items.length > 1 ? (
-              <div className="cx-inbox-actions">
-                <button type="button" className="cx-header-button" onClick={handleIgnoreAll}>
-                  <CheckCheck size={16} aria-hidden="true" />
-                  {t('compact.activity.ignoreAll')}
+      >
+        {tab === 'attention' ? (
+          <div ref={attentionPanelRef} className="flex flex-col gap-4">
+            {lastUndo ? (
+              <div className="cx-inbox-undo" role="status">
+                <p id={undoMessageId} className="cx-inbox-undo__text">
+                  {undoMessage(lastUndo)}
+                  {scope ? (
+                    <>
+                      <br />
+                      {t(scope === 'household' ? 'compact.activity.hiddenFor.household' : 'compact.activity.hiddenFor.device')}
+                    </>
+                  ) : null}
+                </p>
+                <button
+                  ref={undoButtonRef}
+                  type="button"
+                  className="cx-inbox-action"
+                  aria-describedby={undoMessageId}
+                  onClick={handleUndo}
+                >
+                  {t('attention.undo')}
                 </button>
               </div>
             ) : null}
-            <ul className="cx-inbox-list">
-              {attention.items.map((item) => (
-                <AttentionRow
-                  key={item.id}
-                  item={item}
-                  now={attention.now}
-                  onOpen={(target) => {
-                    onClose();
-                    attention.onOpenItem(target);
-                  }}
-                  onSnooze={attention.onSnooze}
-                  onIgnore={handleIgnore}
-                />
-              ))}
-            </ul>
-            </>
-          )}
-          <NotificationsSection />
-        </div>
-      ) : (
-        <HistorySection feed={feed} isOpen={open && tab === 'history'} />
-      )}
+            {attention.items.length === 0 ? (
+              <p className="cx-inbox-empty">{t('compact.activity.attention.empty')}</p>
+            ) : (
+              <>
+                {canSuppressSome && (scope || attention.items.length > 1) ? (
+                  <div className="cx-inbox-actions">
+                    {scope ? (
+                      <p className="cx-inbox-scope">
+                        {t(scope === 'household' ? 'compact.activity.scope.household' : 'compact.activity.scope.device')}
+                      </p>
+                    ) : null}
+                    {attention.items.length > 1 ? (
+                      <button type="button" className="cx-header-button" onClick={handleIgnoreAll}>
+                        <CheckCheck size={16} aria-hidden="true" />
+                        {t('compact.activity.ignoreAll')}
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+                <ul className="cx-inbox-list">
+                  {attention.items.map((item) => (
+                    <AttentionRow
+                      key={item.id}
+                      item={item}
+                      now={attention.now}
+                      rowRef={(element) => {
+                        if (element) rowsRef.current.set(item.id, element);
+                        else rowsRef.current.delete(item.id);
+                      }}
+                      onOpen={(target) => {
+                        onClose();
+                        attention.onOpenItem(target);
+                      }}
+                      onSnooze={handleSnooze}
+                      onIgnore={handleIgnore}
+                    />
+                  ))}
+                </ul>
+              </>
+            )}
+            <NotificationsSection onSeen={(id) => seenNotificationsRef.current.add(id)} />
+          </div>
+        ) : (
+          <HistorySection feed={feed} isOpen={open && tab === 'history'} />
+        )}
+      </Tabs>
     </DetailSheet>
   );
 }

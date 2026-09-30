@@ -17,7 +17,24 @@ describe('security auth rate limiting', () => {
 
     expect(status.isLocked).toBe(true);
     expect(status.failedCount).toBe(3);
-    expect(formatAuthRateLimitMessage(status)).toContain('Riprova tra');
+    expect(formatAuthRateLimitMessage(status, 'it')).toBe('Troppi tentativi non riusciti. Riprova tra 30s.');
+    expect(formatAuthRateLimitMessage(status, 'ro')).toBe('Prea multe încercări eșuate. Încearcă din nou peste 30s.');
+  });
+
+  it('words the lock in the language the interface is showing', () => {
+    const now = 1_000;
+    let state = recordAuthFailure(undefined, now);
+    for (let attempt = 1; attempt < 5; attempt += 1) state = recordAuthFailure(state, now + attempt);
+    const status = getAuthRateLimitStatus(state, now + 5);
+
+    expect(formatAuthRateLimitMessage(status, 'en')).toBe('Too many failed attempts. Try again in 5 min.');
+    document.documentElement.dataset.domusLocale = 'fr';
+    try {
+      expect(formatAuthRateLimitMessage(status)).toBe('Trop de tentatives échouées. Réessayez dans 5 min.');
+    } finally {
+      delete document.documentElement.dataset.domusLocale;
+    }
+    expect(formatAuthRateLimitMessage(getAuthRateLimitStatus(recordAuthSuccess(), now))).toBe('');
   });
 
   it('hard-locks after five failed attempts', () => {

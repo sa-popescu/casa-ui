@@ -245,7 +245,7 @@ export function GuidedSetupOverlay({
   isOpen,
   tag,
   heading,
-  description = 'Scopri le funzioni essenziali e inizia a personalizzare la tua esperienza.',
+  description,
   steps,
   onDismiss,
   onStepChange,
@@ -483,7 +483,7 @@ export function GuidedSetupOverlay({
       onClose={onDismiss}
       title={heading}
       eyebrow={tag}
-      description={description}
+      description={description ?? t('guide.description.default')}
       size="xl"
       variant="responsive"
       showCloseButton={false}
@@ -514,7 +514,7 @@ export function GuidedSetupOverlay({
         <div className="onboarding-progress-track mt-2" aria-hidden><span style={{ width: `${progress}%` }} /></div>
       </div>
       <div className="grid min-h-0 gap-5 lg:h-full lg:grid-cols-[14.5rem_minmax(0,1fr)]">
-        <nav className="hidden min-h-0 space-y-2 overflow-y-auto pr-1 lg:block" aria-label="Passaggi configurazione guidata">
+        <nav className="hidden min-h-0 space-y-2 overflow-y-auto pr-1 lg:block" aria-label={t('guide.stepsAria')}>
           {safeSteps.map((step, index) => {
             const StepIcon = step.icon ?? Sparkles;
             const active = index === safeStepIndex;

@@ -48,7 +48,6 @@ function openSheet(target: Widget, states: MockEntityStateMap, entityRegistry: H
       deviceRegistry={[{ id: 'device-1', name: 'Front door' }]}
       commands={handlers}
       onClose={vi.fn()}
-      onShowAllControls={vi.fn()}
     />,
   );
   return { sheet: screen.getByRole('dialog'), handlers };

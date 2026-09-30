@@ -411,7 +411,9 @@ function isEntityUnavailableState(state) {
 function formatEntityName(entityId) {
   const source = (entityId.split('.').pop() ?? entityId).replace(/_/g, ' ').trim();
   if (!source) {
-    return 'Entita';
+    // An id with nothing after the domain has no name to show; the raw id is
+    // the most honest label and needs no translation.
+    return entityId.trim() || '—';
   }
   return source.charAt(0).toUpperCase() + source.slice(1);
 }

@@ -75,6 +75,8 @@ export type MediaSurfaceGroup = {
   activityRank: number;
   isActive: boolean;
   groupMembers: string[];
+  /** The integration behind the grouping entity: only its own players can join it. */
+  groupingPlatform?: string;
 };
 
 export type MediaAreaSection = {
@@ -428,6 +430,7 @@ function buildGroup({
   ].sort();
 
   const activityRank = resolveActivityRank(primary.state);
+  const targets = resolveCommandTargets(members, states);
 
   return {
     id: key,
@@ -441,12 +444,15 @@ function buildGroup({
     members,
     primary,
     capabilities: mergeMediaCapabilities(members),
-    targets: resolveCommandTargets(members, states),
+    targets,
     integrations,
     mergeEvidence: resolveMergeEvidence(decisions),
     activityRank,
     isActive: activityRank <= ACTIVE_RANK_LIMIT,
     groupMembers: [...new Set(members.flatMap((member) => member.metadata.groupMembers))],
+    groupingPlatform: targets.grouping
+      ? toTrimmedString(entityRegistryById.get(targets.grouping)?.platform)
+      : undefined,
   };
 }
 
@@ -504,8 +510,9 @@ export function buildMediaSurfaceModel({
   const sectionIndexByKey = new Map<string, number>();
   groups.forEach((group) => {
     // A player that does not answer is listed once at the end of the page
-    // instead of taking a full card with controls in its room.
-    if (group.activityRank >= OFFLINE_RANK_FROM) return;
+    // instead of taking a full card with controls in its room, and one that
+    // plays already has its card under "Now playing".
+    if (group.activityRank >= OFFLINE_RANK_FROM || group.isActive) return;
     const sectionKey = group.areaId ?? '';
     const existingIndex = sectionIndexByKey.get(sectionKey);
     if (existingIndex !== undefined) {
@@ -542,19 +549,87 @@ export function buildMediaSurfaceModel({
 }
 
 /**
- * The players a currently playing card can hand over to: every other card that
- * declared GROUPING, flattened to the entity that has to receive `join`.
+ * What a player's detail can do with speaker groups. `join` is addressed to
+ * the player that keeps the music and lists the ones that follow it, so:
+ *
+ * - move: the target joins, then the source leaves (the music changes room);
+ * - add: the target joins, the source keeps playing;
+ * - leave: the source leaves the group it is in.
  */
-export function resolveTransferTargets(model: MediaSurfaceModel, sourceGroupId: string) {
-  return model.groups
-    .filter(
-      (group) =>
-        group.id !== sourceGroupId && Boolean(group.targets.grouping) && group.activityRank < OFFLINE_RANK_FROM,
-    )
-    .map((group) => ({
-      groupId: group.id,
-      entityId: group.targets.grouping as string,
-      name: group.name,
-      areaName: group.areaName,
-    }));
+export type MediaGroupAction =
+  | { kind: 'move'; source: string; target: string }
+  | { kind: 'add'; source: string; target: string }
+  | { kind: 'leave'; source: string };
+
+export type MediaGroupTarget = {
+  groupId: string;
+  /** The entity that receives the music. */
+  entityId: string;
+  name: string;
+  areaName?: string;
+};
+
+export type MediaGroupingOptions = {
+  /** The entity that receives `join` and `unjoin` for the opened player. */
+  source: string;
+  isPlaying: boolean;
+  /** Names of the players this one plays together with right now. */
+  groupedWith: string[];
+  isGrouped: boolean;
+  /** Where the music can move or be added: only while it plays. */
+  targets: MediaGroupTarget[];
+};
+
+const PLAYING_RANK_LIMIT = ACTIVITY_RANK_BY_STATE.buffering;
+
+/**
+ * The grouping choices for the player behind `entityId`, or null when it
+ * declared no GROUPING feature (or does not answer). Targets are the other
+ * players that declared it, answer, are not already in the group, and come
+ * from the same integration: Home Assistant only joins a Sonos to a Sonos.
+ */
+export function resolveMediaGroupingOptions(
+  model: MediaSurfaceModel,
+  entityId: string,
+): MediaGroupingOptions | null {
+  const group = model.groups.find((candidate) => candidate.entityIds.includes(entityId));
+  const source = group?.targets.grouping;
+  if (!group || !source || group.activityRank >= OFFLINE_RANK_FROM) return null;
+
+  const members = new Set(group.groupMembers);
+  const isMember = (candidate: MediaSurfaceGroup) =>
+    candidate.entityIds.some((candidateId) => members.has(candidateId));
+  const others = model.groups.filter((candidate) => candidate.id !== group.id);
+  const joined = others.filter(isMember);
+  // group_members lists the player itself too; anything beyond it is company.
+  const isGrouped = [...members].some((memberId) => !group.entityIds.includes(memberId));
+  const isPlaying = group.activityRank <= PLAYING_RANK_LIMIT;
+
+  const targets = isPlaying
+    ? others
+        .filter(
+          (candidate) =>
+            Boolean(candidate.targets.grouping) &&
+            candidate.activityRank < OFFLINE_RANK_FROM &&
+            !isMember(candidate) &&
+            (!group.groupingPlatform ||
+              !candidate.groupingPlatform ||
+              candidate.groupingPlatform === group.groupingPlatform),
+        )
+        .map((candidate) => ({
+          groupId: candidate.id,
+          entityId: candidate.targets.grouping as string,
+          name: candidate.name,
+          areaName: candidate.areaName,
+        }))
+        .sort((left, right) => left.name.localeCompare(right.name))
+    : [];
+
+  return {
+    source,
+    isPlaying,
+    groupedWith: joined.map((candidate) => candidate.name),
+    isGrouped,
+    targets,
+  };
 }

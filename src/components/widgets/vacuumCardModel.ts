@@ -240,7 +240,7 @@ export function buildVacuumCardModel({
 
   return {
     ...capabilities,
-    title: toVacuumString(attributes.friendly_name) ?? widget.title ?? 'Robot aspirapolvere',
+    title: toVacuumString(attributes.friendly_name) ?? widget.title ?? translateForLocale(locale, 'vacuum.fallback'),
     entityId: widget.entityId,
     state,
     stateLabel,

@@ -48,7 +48,6 @@ function createHarness(overrides: Record<string, unknown> = {}) {
     addNotification: vi.fn(),
     updateWidgetWithAutoLayout,
     setWidgets: vi.fn(),
-    setActiveDevice: vi.fn(),
     resolveLightLayoutForState: (widget: Widget) => widget.layout,
     resolveSwitchLayout: (widget: Widget) => widget.layout,
     resolveAutoWidgetLayoutChanges: (_previous: Widget[], next: Widget[]) => next,

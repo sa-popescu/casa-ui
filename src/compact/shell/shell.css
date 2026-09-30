@@ -60,9 +60,9 @@
 .cx-sidebar__brand {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--ui-space-2);
   min-height: 3.25rem;
-  padding: 0 0.625rem;
+  padding: 0 var(--ui-space-3);
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-tile);
   background: var(--ui-surface-primary);
@@ -126,7 +126,7 @@
 
 .cx-nav-divider {
   height: 1px;
-  margin: 0.25rem 0.625rem;
+  margin: 0.25rem var(--ui-space-3);
   background: var(--ui-separator);
 }
 
@@ -142,8 +142,8 @@
   align-items: center;
   gap: 0.75rem;
   width: 100%;
-  min-height: 2.5rem;
-  padding: 0 0.625rem;
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-3);
   border: 0;
   border-radius: 0.5625rem;
   background: transparent;
@@ -244,10 +244,10 @@
 .cx-sidebar__user {
   display: flex;
   align-items: center;
-  gap: 0.625rem;
+  gap: var(--ui-space-3);
   width: 100%;
   min-height: 3rem;
-  padding: 0.5rem 0.625rem 0;
+  padding: 0.5rem var(--ui-space-3) 0;
   border: 0;
   border-top: 1px solid var(--ui-separator);
   background: transparent;
@@ -588,6 +588,10 @@
   gap: 0.5rem;
   overflow-x: auto;
   scrollbar-width: none;
+  /* Room above and below for the chips' 44 px targets and focus rings,
+     which a row that scrolls would otherwise clip. */
+  padding-block: 0.25rem;
+  margin-block: -0.25rem;
 }
 
 @media (max-width: 767px) {
@@ -601,9 +605,12 @@
 .cx-skip-link {
   position: absolute;
   left: 0.75rem;
-  top: -3rem;
+  top: -3.5rem;
   z-index: 400;
-  padding: 0.5rem 0.75rem;
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
   border-radius: var(--ui-radius-control);
   background: var(--ui-accent-strong);
   color: var(--ui-accent-contrast);

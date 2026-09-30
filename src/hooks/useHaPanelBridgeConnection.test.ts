@@ -117,6 +117,68 @@ describe('Home Assistant panel bridge schema', () => {
     expect(validatePanelApiMessage({ type: 'call_service', domain: 'light!', service: 'turn_on' })).toBe(false);
   });
 
+  it('passes the shared document commands in their exact shapes only', () => {
+    const fingerprint = 'ab'.repeat(32);
+    const house = {
+      schema: 'premium-home-house-configuration',
+      version: 1,
+      revision: 2,
+      updatedAt: '2026-09-30T08:00:00.000Z',
+      updatedByUserId: 'owner-1',
+      dashboard: { storageVersion: 14, sections: [], widgets: [] },
+      security: {},
+      rooms: {},
+    };
+    const apps = {
+      schema: 'casaui-app-configurations',
+      version: 1,
+      revision: 3,
+      updatedAt: '2026-09-30T08:00:00.000Z',
+      updatedByUserId: 'owner-1',
+      apps: { 'tv.digitv': { favourites: [] } },
+    };
+    const history = {
+      schema: 'premium-home-dashboard-revision-history',
+      version: 1,
+      updatedAt: '2026-09-30T08:00:00.000Z',
+      entries: [],
+    };
+
+    for (const document of ['shared_house', 'dashboard_revisions', 'app_configurations']) {
+      expect(validatePanelApiMessage({ type: 'casaui/config/get', document })).toBe(true);
+      expect(validatePanelApiMessage({ type: 'casaui/config/set', document, value: null, expected_fingerprint: fingerprint })).toBe(true);
+    }
+    expect(validatePanelApiMessage({ type: 'casaui/config/get', document: 'another-app.secret' })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/config/get', document: 'shared_house', key: 'x' })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/config/get' })).toBe(false);
+
+    const set = (document: string, value: unknown, expected: unknown = fingerprint) =>
+      validatePanelApiMessage({ type: 'casaui/config/set', document, value, expected_fingerprint: expected });
+    expect(set('shared_house', house)).toBe(true);
+    expect(set('shared_house', house, null)).toBe(true);
+    expect(set('app_configurations', apps)).toBe(true);
+    expect(set('dashboard_revisions', history)).toBe(true);
+    // A document of another kind, a malformed one, or one far too large.
+    expect(set('shared_house', apps)).toBe(false);
+    expect(set('app_configurations', { ...apps, apps: [] })).toBe(false);
+    expect(set('dashboard_revisions', { ...history, entries: [1, 2, 3, 4, 5] })).toBe(false);
+    expect(set('app_configurations', { ...apps, apps: { big: 'x'.repeat(1_100_000) } })).toBe(false);
+    // A fingerprint that is not the integration's, or missing altogether.
+    expect(set('shared_house', house, 'ABCD')).toBe(false);
+    expect(set('shared_house', house, fingerprint.toUpperCase())).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/config/set', document: 'shared_house', value: house })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/config/set', document: 'shared_house', expected_fingerprint: null })).toBe(false);
+    // No extra field rides along.
+    expect(validatePanelApiMessage({
+      type: 'casaui/config/set', document: 'shared_house', value: null, expected_fingerprint: null, force: true,
+    })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/config/delete', document: 'shared_house' })).toBe(false);
+  });
+
+  it('recognises the shared documents capability of a newer panel bridge', () => {
+    expect(parsePanelBridgeCapabilities(['shared_documents'])).toEqual(['shared_documents']);
+  });
+
   it('mirrors the parent REST allow-list, so either end can refuse', () => {
     const permitted = 'config/automation/config/hall_light_off_m1a2b3';
 

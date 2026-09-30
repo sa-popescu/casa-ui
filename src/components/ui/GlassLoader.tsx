@@ -1,5 +1,6 @@
 import { useId, type ReactNode } from 'react';
 import clsx from 'clsx';
+import { useI18n } from '../../i18n/I18nProvider';
 
 export type GlassLoaderSize = 'xs' | 'sm' | 'md' | 'lg';
 
@@ -22,8 +23,9 @@ export function GlassLoader({
   ariaLabel,
   className,
 }: GlassLoaderProps) {
+  const { t } = useI18n();
   const gradientId = `glass-loader-gradient-${useId().replace(/:/g, '')}`;
-  const statusLabel = ariaLabel ?? (typeof label === 'string' ? label : 'Caricamento');
+  const statusLabel = ariaLabel ?? (typeof label === 'string' ? label : t('common.loading'));
 
   return (
     <div

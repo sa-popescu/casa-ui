@@ -90,8 +90,9 @@ test('phone controls keep 44 px touch targets and sheets hand focus back', async
   await expect(inbox).toBeFocused();
   await page.keyboard.press('Escape');
   await expect(inbox).toBeHidden();
-  // Opening the inbox clears its count, and the button's name with it, so
-  // the check is that focus went back to the header button that opened it.
+  // Closing the inbox marks the notifications seen in it as read, which
+  // changes its count and the button's name with it, so the check is that
+  // focus went back to the header button that opened it.
   const frame = await appFrame(page);
   await expect
     .poll(() => frame.evaluate(() => {

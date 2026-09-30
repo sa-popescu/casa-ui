@@ -3,16 +3,21 @@
  *
  * Ordered the way the question is actually asked: what is playing, where it is
  * playing, and what can be done about it. A player that is idle or off never
- * becomes the headline; it waits in its room below.
+ * becomes the headline; it waits in its room below, and a player that plays
+ * is shown once, under "Now playing", not again in its room.
  *
  * Nothing on this page is invented. Artwork, titles, artists, positions and
  * volumes are drawn only when Home Assistant reported them, and every gap says
  * which reading is missing rather than filling in a placeholder. Commands go
  * through the coordinated transport, so they are no-ops while Home Assistant
  * is unreachable instead of pretending to have worked.
+ *
+ * Speaker groups (moving the music to another room) live in the player's
+ * detail sheet, which every card opens.
  */
 import React from 'react';
 import {
+  ChevronRight,
   MonitorSpeaker,
   Music2,
   Pause,
@@ -21,23 +26,21 @@ import {
   Radio,
   Repeat,
   Repeat1,
-  Send,
   Shuffle,
   SkipBack,
   SkipForward,
-  SlidersHorizontal,
   Speaker,
   Tv,
-  Unlink,
   Volume2,
   VolumeX,
   type LucideIcon,
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
+import { SectionHeader } from '../components/compact';
 import GlassDropdown, { type GlassDropdownOption } from '../components/ui/GlassDropdown';
-import GlassSlider from '../components/ui/GlassSlider';
 import { useMediaEntityCommands } from '../components/dashboard/mainboard/useMediaCommands';
+import { RangeField } from '../compact/detail/DetailParts';
 import { RadioSection } from '../compact/radio/RadioSection';
 import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { HaCoordinatedCommandArgs } from '../components/dashboard/mainboard/useMediaCommands';
@@ -46,11 +49,7 @@ import type { HaArea } from '../hooks/useHaLiveConnection';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../services/haRegistryPresentation';
 import type { MockEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
-import {
-  buildMediaSurfaceModel,
-  resolveTransferTargets,
-  type MediaSurfaceGroup,
-} from './media/mediaSurfaceModel';
+import { buildMediaSurfaceModel, type MediaSurfaceGroup } from './media/mediaSurfaceModel';
 
 type MediaDashboardProps = {
   haConnected: boolean;
@@ -60,14 +59,13 @@ type MediaDashboardProps = {
   haDeviceRegistry?: HaDeviceRegistryEntry[];
   /** The coordinated command transport owned by the dashboard shell. */
   runHaCoordinatedCommand?: (args: HaCoordinatedCommandArgs) => Promise<boolean>;
-  /** Opens a player's detail sheet, where its room can be changed too. */
+  /** Opens a player's detail sheet: its room and speaker groups are changed there. */
   onOpenPlayer?: (entityId: string) => void;
 };
 
 type MediaCommands = ReturnType<typeof useMediaEntityCommands>;
 
-const HEADER_COMPACT_SCROLL_PX = 48;
-const CARD_CLASS = 'media-surface flex min-w-0 flex-col gap-4 p-4 sm:p-5';
+const CARD_CLASS = 'media-surface flex min-w-0 flex-col gap-4 p-4';
 const CONTROL_BUTTON_CLASS =
   'liquid-glass-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-35';
 
@@ -188,7 +186,7 @@ function TransportControls({
   }
 
   return (
-    <div className="flex items-center gap-2">
+    <div className="flex flex-wrap items-center gap-2">
       {targets.previous ? (
         <button
           type="button"
@@ -235,11 +233,7 @@ function TransportControls({
       {targets.shuffle ? (
         <button
           type="button"
-          className={cn(
-            CONTROL_BUTTON_CLASS,
-            'h-10 w-10',
-            primary.shuffleEnabled && 'text-[color:var(--ui-accent)]',
-          )}
+          className={cn(CONTROL_BUTTON_CLASS, primary.shuffleEnabled && 'text-[color:var(--ui-accent)]')}
           disabled={disabled}
           aria-label={t('media.control.shuffle')}
           aria-pressed={primary.shuffleEnabled}
@@ -253,11 +247,7 @@ function TransportControls({
       {targets.repeat ? (
         <button
           type="button"
-          className={cn(
-            CONTROL_BUTTON_CLASS,
-            'h-10 w-10',
-            primary.repeatMode !== 'off' && 'text-[color:var(--ui-accent)]',
-          )}
+          className={cn(CONTROL_BUTTON_CLASS, primary.repeatMode !== 'off' && 'text-[color:var(--ui-accent)]')}
           disabled={disabled}
           aria-label={
             primary.repeatMode === 'one'
@@ -285,7 +275,7 @@ function VolumeControl({
   commands: MediaCommands;
   disabled: boolean;
 }) {
-  const { t } = useI18n();
+  const { t, formatNumber } = useI18n();
   const { targets, primary } = group;
   const volumeLevel = primary.metadata.volumeLevel;
 
@@ -306,13 +296,14 @@ function VolumeControl({
   }
 
   const isMuted = primary.metadata.volumeMuted === true;
+  const formatPercent = (value: number) => `${formatNumber(value, { maximumFractionDigits: 0 })}%`;
 
   return (
-    <div className="flex items-center gap-3">
+    <div className="flex items-end gap-3">
       {targets.mute ? (
         <button
           type="button"
-          className={cn(CONTROL_BUTTON_CLASS, 'h-10 w-10')}
+          className={CONTROL_BUTTON_CLASS}
           disabled={disabled}
           aria-label={isMuted ? t('media.control.unmute') : t('media.control.mute')}
           aria-pressed={isMuted}
@@ -321,28 +312,26 @@ function VolumeControl({
         >
           {isMuted ? <VolumeX size={16} /> : <Volume2 size={16} />}
         </button>
-      ) : (
-        <Volume2 size={16} className="shrink-0 text-[color:var(--ui-text-tertiary)]" />
-      )}
-
-      {targets.volume ? (
-        <GlassSlider
-          className="min-w-0 flex-1"
-          variant="compact"
-          min={0}
-          max={100}
-          value={volumeLevel}
-          disabled={disabled}
-          aria-label={t('media.control.volumeAria', { name: group.name })}
-          onChange={(event) =>
-            commands.setEntityVolume(targets.volume as string, Number(event.target.value))
-          }
-        />
       ) : null}
 
-      <span className="w-10 shrink-0 text-right text-xs font-semibold tabular-nums text-[color:var(--ui-text-secondary)]">
-        {volumeLevel}%
-      </span>
+      {targets.volume ? (
+        // Follows the finger and sends one command on release.
+        <div className="min-w-0 flex-1">
+          <RangeField
+            label={t('media.control.volume')}
+            ariaLabel={t('media.control.volumeAria', { name: group.name })}
+            value={volumeLevel}
+            format={formatPercent}
+            disabled={disabled}
+            onCommit={(value) => commands.setEntityVolume(targets.volume as string, value)}
+          />
+        </div>
+      ) : (
+        <span className="flex min-h-11 items-center gap-2 text-[0.8125rem] font-semibold text-[color:var(--ui-text-secondary)]">
+          {t('media.control.volume')}
+          <span className="tabular-nums text-[color:var(--ui-text-primary)]">{formatPercent(volumeLevel)}</span>
+        </span>
+      )}
     </div>
   );
 }
@@ -365,36 +354,39 @@ function ProgressRow({
     return <MissingValue label={t('media.card.positionMissing')} />;
   }
 
-  const position = metadata.position ?? 0;
+  const duration = metadata.duration;
+  const position = Math.min(metadata.position ?? 0, duration);
   const seekTarget = group.targets.seek;
+  const formatElapsed = (value: number) =>
+    t('media.progress.elapsed', { position: formatClock(value), duration: formatClock(duration) });
+
+  if (seekTarget) {
+    return (
+      <RangeField
+        label={t('media.control.position')}
+        ariaLabel={t('media.control.progressAria', { name: group.name })}
+        value={position}
+        max={duration}
+        format={formatElapsed}
+        disabled={disabled}
+        // The position moves with the clock; only a new report from Home
+        // Assistant lets go of where the slider was dropped.
+        settleKey={metadata.positionUpdatedAt}
+        onCommit={(value) => commands.seekEntityPosition(seekTarget, value, duration)}
+      />
+    );
+  }
 
   return (
-    <div className="flex flex-col gap-1.5">
-      {seekTarget ? (
-        <GlassSlider
-          variant="compact"
-          min={0}
-          max={metadata.duration}
-          value={position}
-          disabled={disabled}
-          aria-label={t('media.control.progressAria', { name: group.name })}
-          onChange={(event) =>
-            commands.seekEntityPosition(seekTarget, Number(event.target.value), metadata.duration)
-          }
+    <div className="flex flex-col gap-2">
+      <div className="h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--ui-fill-tertiary)]">
+        <div
+          className="h-full rounded-full bg-[color:var(--ui-accent)]"
+          style={{ width: `${group.primary.progressPercent}%` }}
         />
-      ) : (
-        <div className="h-1.5 w-full overflow-hidden rounded-full bg-[color:var(--ui-fill-tertiary)]">
-          <div
-            className="h-full rounded-full bg-[color:var(--ui-accent)]"
-            style={{ width: `${group.primary.progressPercent}%` }}
-          />
-        </div>
-      )}
+      </div>
       <span className="text-[11px] font-medium tabular-nums text-[color:var(--ui-text-tertiary)]">
-        {t('media.progress.elapsed', {
-          position: formatClock(position),
-          duration: formatClock(metadata.duration),
-        })}
+        {formatElapsed(position)}
       </span>
     </div>
   );
@@ -425,95 +417,20 @@ function SourceControl({
     : null;
 
   return (
-    <div className="flex flex-col gap-1.5">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)]">
+    <div className="flex flex-col gap-2">
+      <span className="text-[0.8125rem] font-semibold text-[color:var(--ui-text-secondary)]">
         {t('media.control.source')}
       </span>
       <GlassDropdown
         options={options}
         selected={selected}
         size="compact"
+        buttonClassName="min-h-11"
         disabled={disabled}
         ariaLabel={t('media.control.sourceAria', { name: group.name })}
         placeholder={t('media.control.sourcePlaceholder')}
         onChange={(option) => commands.selectEntitySource(targets.source as string, option.id)}
       />
-    </div>
-  );
-}
-
-function TransferControl({
-  group,
-  targets,
-  commands,
-  disabled,
-}: {
-  group: MediaSurfaceGroup;
-  targets: ReturnType<typeof resolveTransferTargets>;
-  commands: MediaCommands;
-  disabled: boolean;
-}) {
-  const { t } = useI18n();
-  const groupingTarget = group.targets.grouping;
-
-  // Grouping is offered only where the player declared the GROUPING feature.
-  // Everywhere else the affordance is absent rather than disabled.
-  if (!groupingTarget) {
-    return null;
-  }
-
-  const joinedCount = Math.max(0, group.groupMembers.length - 1);
-
-  return (
-    <div className="flex flex-col gap-2 border-t border-[color:var(--ui-separator)] pt-3">
-      <span className="text-[11px] font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)]">
-        {t('media.transfer.title')}
-      </span>
-
-      {joinedCount > 0 ? (
-        <span className="text-xs font-medium text-[color:var(--ui-text-secondary)]">
-          {joinedCount === 1
-            ? t('media.card.groupedWithOne', { count: joinedCount })
-            : t('media.card.groupedWithMany', { count: joinedCount })}
-        </span>
-      ) : null}
-
-      {targets.length > 0 ? (
-        <>
-          <p className="text-[11px] leading-relaxed text-[color:var(--ui-text-tertiary)]">
-            {t('media.transfer.hint')}
-          </p>
-          <div className="flex flex-wrap gap-2">
-            {targets.map((target) => (
-              <button
-                key={target.groupId}
-                type="button"
-                className="glass-button inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-xs font-semibold active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
-                disabled={disabled}
-                aria-label={t('media.transfer.action', { name: target.name })}
-                onClick={() => commands.joinEntityToPlayer(groupingTarget, target.entityId)}
-              >
-                <Send size={14} />
-                <span className="max-w-[10rem] truncate">{target.name}</span>
-              </button>
-            ))}
-          </div>
-        </>
-      ) : (
-        <MissingValue label={t('media.transfer.none')} />
-      )}
-
-      {joinedCount > 0 ? (
-        <button
-          type="button"
-          className="glass-button inline-flex min-h-11 w-fit items-center gap-2 rounded-full px-4 text-xs font-semibold active:scale-95 disabled:cursor-not-allowed disabled:opacity-35"
-          disabled={disabled}
-          onClick={() => commands.unjoinEntity(groupingTarget)}
-        >
-          <Unlink size={14} />
-          {t('media.transfer.leave')}
-        </button>
-      ) : null}
     </div>
   );
 }
@@ -564,15 +481,16 @@ function PlayerCard({
   group,
   variant,
   commands,
-  transferTargets,
   disabled,
+  showArea = false,
   onOpen,
 }: {
   group: MediaSurfaceGroup;
   variant: 'hero' | 'compact';
   commands: MediaCommands;
-  transferTargets: ReturnType<typeof resolveTransferTargets>;
   disabled: boolean;
+  /** Off in the room sections, whose heading already names the room. */
+  showArea?: boolean;
   onOpen?: (entityId: string) => void;
 }) {
   const { t } = useI18n();
@@ -582,6 +500,9 @@ function PlayerCard({
   // What is playing matters only while something plays; an idle player
   // saying "no title reported" was only noise.
   const showMissingTitle = group.isActive;
+  const status = showArea && group.areaName
+    ? `${group.areaName} · ${group.primary.displayStateLabel}`
+    : group.primary.displayStateLabel;
 
   const identity = (
     <>
@@ -592,26 +513,30 @@ function PlayerCard({
             {group.name}
           </span>
           <span className="truncate text-xs font-medium text-[color:var(--ui-text-secondary)]">
-            {group.primary.displayStateLabel}
+            {status}
           </span>
         </span>
+      ) : null}
+      {!isHero && openDetail ? (
+        <ChevronRight size={18} aria-hidden="true" className="shrink-0 text-[color:var(--ui-text-tertiary)]" />
       ) : null}
     </>
   );
 
   return (
     <article
-      className={cn(CARD_CLASS, 'relative', isHero && 'sm:flex-row sm:items-start sm:gap-6')}
+      className={cn(CARD_CLASS, isHero && 'sm:flex-row sm:items-start sm:gap-6')}
       data-testid={`media-card-${group.id}`}
       aria-label={group.name}
     >
+      {/* The card's one way into the detail: room, source and speaker groups. */}
       {openDetail ? (
         <button
           type="button"
           onClick={openDetail}
           className={cn(
-            'flex min-w-0 gap-4 rounded-xl text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-2 focus-visible:outline-[color:var(--ui-focus-ring)]',
-            isHero ? 'sm:flex-col sm:items-center' : 'items-center pr-10',
+            'flex min-h-11 min-w-0 gap-4 rounded-[var(--ui-radius-tile)] text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ui-focus-ring)]',
+            isHero ? 'self-start sm:flex-col sm:items-center' : 'items-center',
           )}
           aria-label={t('compact.media.openPlayer', { name: group.name })}
         >
@@ -622,27 +547,17 @@ function PlayerCard({
           {identity}
         </div>
       )}
-      {openDetail ? (
-        <button
-          type="button"
-          onClick={openDetail}
-          className="absolute right-3 top-3 inline-flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] transition-colors hover:bg-[color:var(--ui-fill-secondary)] hover:text-[color:var(--ui-text-primary)]"
-          aria-label={t('compact.media.playerSettings')}
-          title={t('compact.media.playerSettings')}
-        >
-          <SlidersHorizontal size={16} />
-        </button>
-      ) : null}
 
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {isHero ? (
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-[11px] font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)]">
+            <span className="truncate text-xs font-semibold text-[color:var(--ui-text-secondary)]">
               {group.areaName ?? t('media.area.unassigned')} · {group.primary.displayStateLabel}
             </span>
-            <h2 className="truncate text-xl font-semibold text-[color:var(--ui-text-primary)] sm:text-2xl">
+            {/* Below the 22 px page title: the track is content, not a heading of the page. */}
+            <h3 className="truncate text-lg font-semibold leading-snug text-[color:var(--ui-text-primary)]">
               {metadata.title ?? group.name}
-            </h2>
+            </h3>
             {metadata.title || !showMissingTitle ? null : <MissingValue label={t('media.card.titleMissing')} />}
             {metadata.artist ? (
               <p className="truncate text-sm font-medium text-[color:var(--ui-text-secondary)]">
@@ -678,21 +593,6 @@ function PlayerCard({
         <VolumeControl group={group} commands={commands} disabled={disabled} />
         {isHero ? <SourceControl group={group} commands={commands} disabled={disabled} /> : null}
         <MergeNote group={group} />
-        <TransferControl
-          group={group}
-          targets={transferTargets}
-          commands={commands}
-          disabled={disabled}
-        />
-        {openDetail && !group.areaId ? (
-          <button
-            type="button"
-            onClick={openDetail}
-            className="inline-flex min-h-9 w-fit items-center gap-1.5 rounded-full border border-[color:var(--ui-border-strong)] px-3.5 text-xs font-semibold text-[color:var(--ui-text-primary)] transition-colors hover:bg-[color:var(--ui-fill-tertiary)]"
-          >
-            {t('compact.media.chooseRoom')}
-          </button>
-        ) : null}
       </div>
     </article>
   );
@@ -760,7 +660,7 @@ export function MediaDashboard({
             <span className="inline-flex h-14 w-14 items-center justify-center rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)]">
               <Music2 size={24} />
             </span>
-            <h1 className="mt-5 text-2xl font-semibold tracking-tight text-[color:var(--ui-text-primary)]">
+            <h1 className="dashboard-page-title mt-4 font-semibold tracking-tight text-[color:var(--ui-text-primary)]">
               {t('media.empty.title')}
             </h1>
             <p className="mt-2 max-w-md text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">
@@ -772,10 +672,12 @@ export function MediaDashboard({
     );
   }
 
+  // One count per card, the way the page draws them: a television reached
+  // through three integrations is one player.
   const playerLabel =
-    model.playerCount === 1
-      ? t('media.summary.playersOne', { count: model.playerCount })
-      : t('media.summary.playersMany', { count: model.playerCount });
+    model.cardCount === 1
+      ? t('media.summary.playersOne', { count: model.cardCount })
+      : t('media.summary.playersMany', { count: model.cardCount });
   const activeLabel =
     model.activeCount === 0
       ? t('media.summary.activeNone')
@@ -808,7 +710,7 @@ export function MediaDashboard({
         </header>
 
         {!haConnected ? (
-          <section className="media-surface mt-5 flex flex-col gap-1 p-4">
+          <section className="media-surface mt-4 flex flex-col gap-1 p-4">
             <h2 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
               {t('media.offline.title')}
             </h2>
@@ -818,12 +720,8 @@ export function MediaDashboard({
           </section>
         ) : null}
 
-        <RadioSection />
-
-        <section className="mt-6 flex flex-col gap-3" aria-label={t('media.section.nowPlaying')}>
-          <h2 className="pl-1 text-sm font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)] sm:pl-0">
-            {t('media.section.nowPlaying')}
-          </h2>
+        <section className="mt-6 flex flex-col gap-3" aria-labelledby="media-now-playing-title">
+          <SectionHeader id="media-now-playing-title" title={t('media.section.nowPlaying')} />
 
           {headline ? (
             <>
@@ -831,7 +729,6 @@ export function MediaDashboard({
                 group={headline}
                 variant="hero"
                 commands={commands}
-                transferTargets={resolveTransferTargets(model, headline.id)}
                 disabled={controlsDisabled}
                 onOpen={onOpenPlayer}
               />
@@ -843,8 +740,8 @@ export function MediaDashboard({
                       group={group}
                       variant="compact"
                       commands={commands}
-                      transferTargets={resolveTransferTargets(model, group.id)}
                       disabled={controlsDisabled}
+                      showArea
                       onOpen={onOpenPlayer}
                     />
                   ))}
@@ -852,7 +749,7 @@ export function MediaDashboard({
               ) : null}
             </>
           ) : (
-            <div className="media-surface flex flex-col gap-1 p-5">
+            <div className="media-surface flex flex-col gap-1 p-4">
               <h3 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
                 {t('media.nowPlaying.emptyTitle')}
               </h3>
@@ -863,53 +760,54 @@ export function MediaDashboard({
           )}
         </section>
 
-        <section className="mt-8 flex flex-col gap-5 pb-6" aria-label={t('media.section.rooms')}>
-          <h2 className="pl-1 text-sm font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)] sm:pl-0">
-            {t('media.section.rooms')}
-          </h2>
+        {/* The radio comes after what already plays, never above it. */}
+        <RadioSection />
 
-          {model.areaSections.map((section) => {
-            const count = section.groups.reduce((total, group) => total + group.entityIds.length, 0);
-            return (
-              <div key={section.areaId ?? 'unassigned'} className="flex flex-col gap-3">
-                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pl-1 sm:pl-0">
-                  <h3 className="text-base font-semibold text-[color:var(--ui-text-primary)]">
-                    {section.areaName ?? t('media.area.unassigned')}
-                  </h3>
-                  <span className="text-xs font-medium text-[color:var(--ui-text-tertiary)]">
-                    {count === 1
-                      ? t('media.area.playersOne', { count })
-                      : t('media.area.playersMany', { count })}
-                  </span>
-                  {section.areaId === null ? (
+        {model.areaSections.length > 0 ? (
+          <section className="mt-8 flex flex-col gap-4 pb-6" aria-labelledby="media-rooms-title">
+            <SectionHeader id="media-rooms-title" title={t('media.section.rooms')} />
+
+            {model.areaSections.map((section) => {
+              // Cards, not entities: the count matches what is drawn below it.
+              const count = section.groups.length;
+              return (
+                <div key={section.areaId ?? 'unassigned'} className="flex flex-col gap-3">
+                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pl-1 sm:pl-0">
+                    <h3 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
+                      {section.areaName ?? t('media.area.unassigned')}
+                    </h3>
                     <span className="text-xs font-medium text-[color:var(--ui-text-tertiary)]">
-                      {t('media.area.unassignedHint')}
+                      {count === 1
+                        ? t('media.area.playersOne', { count })
+                        : t('media.area.playersMany', { count })}
                     </span>
-                  ) : null}
+                    {section.areaId === null ? (
+                      <span className="text-xs font-medium text-[color:var(--ui-text-tertiary)]">
+                        {t('media.area.unassignedHint')}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                    {section.groups.map((group) => (
+                      <PlayerCard
+                        key={group.id}
+                        group={group}
+                        variant="compact"
+                        commands={commands}
+                        disabled={controlsDisabled}
+                        onOpen={onOpenPlayer}
+                      />
+                    ))}
+                  </div>
                 </div>
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {section.groups.map((group) => (
-                    <PlayerCard
-                      key={group.id}
-                      group={group}
-                      variant="compact"
-                      commands={commands}
-                      transferTargets={resolveTransferTargets(model, group.id)}
-                      disabled={controlsDisabled}
-                      onOpen={onOpenPlayer}
-                    />
-                  ))}
-                </div>
-              </div>
-            );
-          })}
-        </section>
+              );
+            })}
+          </section>
+        ) : null}
 
         {model.offlineGroups.length > 0 ? (
-          <section className="flex flex-col gap-3 pb-6" aria-label={t('media.section.unreachable')}>
-            <h2 className="pl-1 text-sm font-semibold uppercase tracking-wide text-[color:var(--ui-text-tertiary)] sm:pl-0">
-              {t('media.section.unreachable')}
-            </h2>
+          <section className="mt-2 flex flex-col gap-3 pb-6" aria-labelledby="media-unreachable-title">
+            <SectionHeader id="media-unreachable-title" title={t('media.section.unreachable')} />
             <div className="media-surface flex flex-col gap-3 p-4">
               <p className="text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">
                 {t('media.unreachable.description')}
@@ -921,7 +819,7 @@ export function MediaDashboard({
                       type="button"
                       disabled={!onOpenPlayer}
                       onClick={() => onOpenPlayer?.(group.primary.entityId)}
-                      className="inline-flex min-h-8 min-w-0 max-w-full items-baseline gap-1.5 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-1 text-xs transition-colors hover:border-[color:var(--ui-border-strong)] disabled:cursor-default"
+                      className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] px-4 text-xs transition-colors hover:border-[color:var(--ui-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ui-focus-ring)] disabled:cursor-default"
                     >
                       <span className="truncate font-medium text-[color:var(--ui-text-primary)]">{group.name}</span>
                       {group.areaName ? (

@@ -1,4 +1,5 @@
 import { getSafeStorage, safeGetItem, safeSetItem } from './safeStorage';
+import { readDocumentLocale, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
 
 export type AuthAttemptState = {
   failedCount: number;
@@ -83,16 +84,21 @@ export function recordAuthSuccess(): AuthAttemptState {
   return INITIAL_AUTH_ATTEMPT_STATE;
 }
 
-export function formatAuthRateLimitMessage(status: AuthRateLimitStatus) {
+/**
+ * Only the wording is localized here; when the lock applies and for how long
+ * is decided above and does not depend on the language. Callers outside React
+ * get the language the interface is showing.
+ */
+export function formatAuthRateLimitMessage(status: AuthRateLimitStatus, locale: AppLocale = readDocumentLocale()) {
   if (!status.isLocked) {
     return '';
   }
   const totalSeconds = Math.max(1, Math.ceil(status.remainingMs / 1000));
   if (totalSeconds < 60) {
-    return `Troppi tentativi non riusciti. Riprova tra ${totalSeconds}s.`;
+    return translateForLocale(locale, 'security.auth.rateLimitSeconds', { seconds: totalSeconds });
   }
   const minutes = Math.ceil(totalSeconds / 60);
-  return `Troppi tentativi non riusciti. Riprova tra ${minutes} min.`;
+  return translateForLocale(locale, 'security.auth.rateLimitMinutes', { minutes });
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

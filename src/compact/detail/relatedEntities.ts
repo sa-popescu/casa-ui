@@ -45,7 +45,47 @@ type RelatedInput = {
   // runs before the settings are cut to a short list, so a wanted setting is
   // never lost behind unwanted ones.
   pick?: <T extends { entityId: string; label: string }>(items: T[]) => T[];
+  // Entities the card links to its detail, from any device. They are listed
+  // after the device's own, and never cut from the short lists.
+  linkedEntityIds?: string[];
 };
+
+// The registries, indexed once per list Home Assistant sends: a detail sheet
+// asks for its siblings on every state update, and scanning thousands of
+// registry entries each time is what that used to cost. The lists are
+// replaced, never changed in place, so an index lives as long as its list.
+type EntityRegistryIndex = {
+  byEntityId: Map<string, HaEntityRegistryEntry>;
+  byDeviceId: Map<string, HaEntityRegistryEntry[]>;
+};
+
+const entityIndexes = new WeakMap<HaEntityRegistryEntry[], EntityRegistryIndex>();
+const deviceIndexes = new WeakMap<HaDeviceRegistryEntry[], Map<string, HaDeviceRegistryEntry>>();
+
+export function indexEntityRegistry(entityRegistry: HaEntityRegistryEntry[]): EntityRegistryIndex {
+  let index = entityIndexes.get(entityRegistry);
+  if (!index) {
+    index = { byEntityId: new Map(), byDeviceId: new Map() };
+    for (const entry of entityRegistry) {
+      index.byEntityId.set(entry.entityId, entry);
+      if (!entry.deviceId) continue;
+      const siblings = index.byDeviceId.get(entry.deviceId);
+      if (siblings) siblings.push(entry);
+      else index.byDeviceId.set(entry.deviceId, [entry]);
+    }
+    entityIndexes.set(entityRegistry, index);
+  }
+  return index;
+}
+
+function indexDeviceRegistry(deviceRegistry: HaDeviceRegistryEntry[]) {
+  let index = deviceIndexes.get(deviceRegistry);
+  if (!index) {
+    index = new Map(deviceRegistry.map((entry) => [entry.id, entry]));
+    deviceIndexes.set(deviceRegistry, index);
+  }
+  return index;
+}
 
 // "GreeAC Panel light" → "Panel light": the device's name is already the
 // sheet's title, so it would only repeat on every row.
@@ -124,15 +164,18 @@ export function findRelatedEntities({
   formatDate,
   now,
   pick,
+  linkedEntityIds = [],
 }: RelatedInput): RelatedEntities {
-  const own = entityRegistry.find((entry) => entry.entityId === entityId);
-  if (!own?.deviceId) return { toggles: [], readings: [], settings: [] };
-  const device = deviceRegistry.find((entry) => entry.id === own.deviceId);
+  const registry = indexEntityRegistry(entityRegistry);
+  const own = registry.byEntityId.get(entityId);
+  if (!own?.deviceId) {
+    return appendLinked({ toggles: [], readings: [], settings: [] }, entityId, linkedEntityIds, entityRegistry, states, format, t, formatDate, now);
+  }
+  const device = indexDeviceRegistry(deviceRegistry).get(own.deviceId);
   const deviceName = device?.nameByUser || device?.name;
 
-  const siblings = entityRegistry.filter(
+  const siblings = (registry.byDeviceId.get(own.deviceId) ?? []).filter(
     (entry) =>
-      entry.deviceId === own.deviceId &&
       entry.entityId !== entityId &&
       !entry.disabledBy &&
       !entry.hiddenBy &&
@@ -171,10 +214,68 @@ export function findRelatedEntities({
     const setting = settingFor(domain, entry, entity, labelOf(entry), t);
     if (setting) settings.push(setting);
   }
-  return {
-    toggles: pick ? pick(toggles) : toggles,
-    readings,
-    settings: (pick ? pick(settings) : settings).slice(0, MAX_SETTINGS),
-    battery,
-  };
+  return appendLinked(
+    {
+      toggles: pick ? pick(toggles) : toggles,
+      readings,
+      settings: (pick ? pick(settings) : settings).slice(0, MAX_SETTINGS),
+      battery,
+    },
+    entityId,
+    linkedEntityIds,
+    entityRegistry,
+    states,
+    format,
+    t,
+    formatDate,
+    now,
+  );
+}
+
+// The card's linked entities, under their own names (they may belong to any
+// device), after what the device itself offers and without repeating it.
+function appendLinked(
+  related: RelatedEntities,
+  entityId: string,
+  linkedEntityIds: string[],
+  entityRegistry: HaEntityRegistryEntry[],
+  states: MockEntityStateMap,
+  format: RelatedInput['format'],
+  t: RelatedInput['t'],
+  formatDate: RelatedInput['formatDate'],
+  now: RelatedInput['now'],
+): RelatedEntities {
+  if (linkedEntityIds.length === 0) return related;
+  const shown = new Set([
+    entityId,
+    ...related.toggles.map((item) => item.entityId),
+    ...related.readings.map((item) => item.entityId),
+    ...related.settings.map((item) => item.entityId),
+  ]);
+  const toggles = [...related.toggles];
+  const readings = [...related.readings];
+  const settings = [...related.settings];
+  for (const linkedId of linkedEntityIds) {
+    if (shown.has(linkedId)) continue;
+    shown.add(linkedId);
+    const entity = states[linkedId];
+    if (!entity || isEntityUnavailable(linkedId, entity.state)) continue;
+    const domain = linkedId.split('.')[0];
+    const friendly = entity.rawAttributes?.friendly_name;
+    const label = typeof friendly === 'string' && friendly.trim() ? friendly.trim() : linkedId;
+    if (TOGGLE_DOMAINS.has(domain)) {
+      toggles.push({ entityId: linkedId, label, isOn: entity.state === 'on' });
+      continue;
+    }
+    if (READING_DOMAINS.has(domain)) {
+      const reading = describeSensorReading(linkedId, entity, { t, formatNumber: format, formatDate, now });
+      readings.push({ entityId: linkedId, label, value: joinReading(reading) });
+      continue;
+    }
+    // Chosen by the owner, so a configuration button counts as everyday here.
+    const entry = indexEntityRegistry(entityRegistry).byEntityId.get(linkedId);
+    const setting = settingFor(domain, { ...(entry ?? { entityId: linkedId }), entityCategory: undefined }, entity, label, t);
+    if (setting) settings.push(setting);
+  }
+  return { ...related, toggles, readings, settings };
 }

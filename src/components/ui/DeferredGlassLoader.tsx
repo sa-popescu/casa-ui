@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import GlassLoader from './GlassLoader';
+import { useI18n } from '../../i18n/I18nProvider';
 
 type DeferredGlassLoaderProps = {
   label: string;
@@ -10,10 +11,12 @@ type DeferredGlassLoaderProps = {
 
 export function DeferredGlassLoader({
   label,
-  description = 'Carichiamo soltanto gli strumenti necessari.',
+  description,
   delayMs = 200,
   overlay = false,
 }: DeferredGlassLoaderProps) {
+  const { t } = useI18n();
+  const resolvedDescription = description ?? t('home.loading.tools');
   const [isVisible, setIsVisible] = useState(delayMs <= 0);
 
   useEffect(() => {
@@ -48,7 +51,7 @@ export function DeferredGlassLoader({
         aria-hidden={!isVisible}
       >
         {isVisible ? (
-          <GlassLoader size="md" label={label} description={description} />
+          <GlassLoader size="md" label={label} description={resolvedDescription} />
         ) : null}
       </div>
     </div>

@@ -1,10 +1,11 @@
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
-import type { MockEntityStateMap } from '../../types/ha';
+import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import { pickWeatherEntityId, pickWeatherSection } from '../../services/weatherEntityRanking';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { isOutdoorArea } from './outdoorArea';
+import { countPeople, listPeople } from './peopleModel';
 import { describeTile, roomReadingKind, type TilePresentation, type TileConnection, type Translate } from './tileModel';
 
 export type HomeTile = {
@@ -39,6 +40,18 @@ export type HomeView = {
 
 type FormatNumber = (value: number, options?: Intl.NumberFormatOptions) => string;
 
+type CachedTile = { widget: Widget; entity: MockEntityState | undefined; connection: TileConnection; tile: HomeTile };
+
+// The tiles of the last build, reused while their card, their entity and the
+// connection are the very same objects: an event about one lamp leaves every
+// other tile as it was, so React.memo can skip drawing it again. Made per
+// language, since a tile's words depend on it.
+export type HomeTileCache = { tiles: Map<string, CachedTile> };
+
+export function createHomeTileCache(): HomeTileCache {
+  return { tiles: new Map() };
+}
+
 export type HomeViewInput = {
   sections: DashboardSection[];
   widgets: Widget[];
@@ -49,6 +62,7 @@ export type HomeViewInput = {
   // Entities Home Assistant hides or disables; their cards are left out.
   hiddenEntityIds?: ReadonlySet<string>;
   connection?: TileConnection;
+  cache?: HomeTileCache;
 };
 
 // The widget types that stand for something a person switches on. Readings and
@@ -94,15 +108,27 @@ export function buildHomeView({
   format,
   hiddenEntityIds,
   connection = 'connected',
+  cache,
 }: HomeViewInput): HomeView {
   const availableWidgets = hiddenEntityIds && hiddenEntityIds.size > 0
     ? allWidgets.filter((widget) => !hiddenEntityIds.has(widget.entityId))
     : allWidgets;
   const widgets = availableWidgets.filter((widget) => !widget.compactHidden);
   const areaById = new Map(areas.map((area) => [area.area_id, area]));
+  const previousTiles = cache?.tiles;
+  const nextTiles = new Map<string, CachedTile>();
   const tileOf = (widget: Widget): HomeTile => {
-    const presentation = describeTile(widget, states[widget.entityId], t, format, connection);
-    return { widget, presentation, wide: isWide(widget, presentation) };
+    const entity = states[widget.entityId];
+    const cached = previousTiles?.get(widget.id);
+    if (cached && cached.widget === widget && cached.entity === entity && cached.connection === connection) {
+      nextTiles.set(widget.id, cached);
+      return cached.tile;
+    }
+    const presentation = describeTile(widget, entity, t, format, connection);
+    const tile = { widget, presentation, wide: isWide(widget, presentation) };
+    // A command in flight or just failed is timed: described afresh each build.
+    if (!presentation.command) nextTiles.set(widget.id, { widget, entity, connection, tile });
+    return tile;
   };
   const formatTemperature = (value: number) => `${format(value, { maximumFractionDigits: 1 })}°`;
   const formatPercent = (value: number) => `${format(value, { maximumFractionDigits: 0 })}%`;
@@ -175,6 +201,8 @@ export function buildHomeView({
 
   const allTiles = groups.flatMap((group) => group.tiles);
   const seenOn = new Set<string>();
+  // A player counts only while it plays (its tile is "on" only then), not
+  // while it sits idle or paused.
   const onNow = allTiles.filter((tile) => {
     if (!SWITCHABLE_KINDS.has(tile.widget.kind) || !tile.presentation.isOn || tile.presentation.unavailable) return false;
     if (tile.widget.kind === 'cover') return false;
@@ -189,10 +217,7 @@ export function buildHomeView({
     return true;
   });
 
-  const persons = Object.entries(states).filter(([entityId]) => entityId.startsWith('person.'));
-  const people = persons.length > 0
-    ? { home: persons.filter(([, entity]) => entity.state === 'home').length, total: persons.length }
-    : null;
+  const people = countPeople(listPeople(states));
 
   // The same pick the weather detail makes (MainBoard's weatherConfigSection).
   const weatherSection = pickWeatherSection(sections);
@@ -212,5 +237,38 @@ export function buildHomeView({
     .map(tileOf)
     .sort((first, second) => first.presentation.name.localeCompare(second.presentation.name));
 
+  if (cache) cache.tiles = nextTiles;
   return { pinned, onNow, groups, hidden, weatherEntityId, weatherUnit, people, indoor };
+}
+
+// The part of Home Assistant's states that Home reads: its cards' entities,
+// the rooms' climate sensors, the people, the weather and the sun. Built on
+// each update and compared entity by entity with the previous selection, which
+// comes back unchanged when the update was about something Home does not show
+// (a power sensor on no card), so the view is not built again for it.
+export function selectHomeStates(
+  states: MockEntityStateMap,
+  widgets: Widget[],
+  areas: HaArea[],
+  previous?: MockEntityStateMap,
+): MockEntityStateMap {
+  const selected: MockEntityStateMap = {};
+  const take = (entityId: string | null | undefined) => {
+    if (!entityId) return;
+    const entity = states[entityId];
+    if (entity) selected[entityId] = entity;
+  };
+  for (const widget of widgets) take(widget.entityId);
+  for (const area of areas) {
+    take(area.temperature_entity_id);
+    take(area.humidity_entity_id);
+  }
+  take('sun.sun');
+  for (const entityId of Object.keys(states)) {
+    if (entityId.startsWith('person.') || entityId.startsWith('weather.')) selected[entityId] = states[entityId];
+  }
+  if (!previous) return selected;
+  const keys = Object.keys(selected);
+  if (keys.length !== Object.keys(previous).length) return selected;
+  return keys.every((entityId) => previous[entityId] === selected[entityId]) ? previous : selected;
 }

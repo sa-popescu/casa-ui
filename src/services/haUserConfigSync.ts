@@ -60,7 +60,10 @@ function listSyncableStorageKeys(storage: Storage) {
     }
     keys.push(key);
   }
-  keys.sort((first, second) => first.localeCompare(second, 'it-IT'));
+  // Storage keys are identifiers, not copy: a fixed locale keeps the order the
+  // same on every device whatever language it shows. English and the Italian
+  // this used to name share the root collation, so the order is unchanged.
+  keys.sort((first, second) => first.localeCompare(second, 'en'));
   return keys;
 }
 

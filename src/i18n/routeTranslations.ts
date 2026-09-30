@@ -28,7 +28,7 @@ export const routeTranslations = {
     'route.loading.description': 'Se încarcă locuința și comenzile ei.',
     'route.comingSoon.eyebrow': 'Casa UI',
     'route.comingSoon.title': 'În curând',
-    'route.comingSoon.description': 'Această secțiune este încă în traducere. Va fi disponibilă în limba dvs. într-o actualizare viitoare.',
+    'route.comingSoon.description': 'Această secțiune este încă în traducere. Va fi disponibilă în limba ta într-o actualizare viitoare.',
     'route.comingSoon.back': 'Înapoi la Acasă',
   },
 } as const;

@@ -1,7 +1,11 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import SettingsSectionNavigation from './SettingsSectionNavigation';
-import { SETTINGS_MANAGEMENT_SECTIONS } from './settingsManagementRegistry';
+import { translateForLocale } from '../../i18n/I18nProvider';
+import { localizeSettingsManagementSections } from './settingsManagementRegistry';
+
+// The expectations below read the Italian copy, so resolve the sections in Italian.
+const SECTIONS = localizeSettingsManagementSections((key) => translateForLocale('it', key));
 
 afterEach(cleanup);
 
@@ -10,7 +14,7 @@ describe('SettingsSectionNavigation', () => {
     const onSelect = vi.fn();
     render(
       <SettingsSectionNavigation
-        sections={SETTINGS_MANAGEMENT_SECTIONS}
+        sections={SECTIONS}
         activeSection="members"
         isCompactViewport={false}
         onSelect={onSelect}
@@ -30,7 +34,7 @@ describe('SettingsSectionNavigation', () => {
     const onSelect = vi.fn();
     render(
       <SettingsSectionNavigation
-        sections={SETTINGS_MANAGEMENT_SECTIONS}
+        sections={SECTIONS}
         activeSection="members"
         isCompactViewport={false}
         onSelect={onSelect}
@@ -44,7 +48,7 @@ describe('SettingsSectionNavigation', () => {
   it('keeps compact navigation concise without dropping accessible labels', () => {
     render(
       <SettingsSectionNavigation
-        sections={SETTINGS_MANAGEMENT_SECTIONS}
+        sections={SECTIONS}
         activeSection="members"
         isCompactViewport
         onSelect={vi.fn()}

@@ -1,5 +1,50 @@
 # Changelog
 
+## 0.1.0-beta.28 - 2026-09-30
+
+### Added
+
+- Card settings in the compact UI: in Home's edit mode each card has a
+  settings sheet (name, device, linked controls, a lock's battery, a
+  switch's power meter, and for locks and alarms the code settings behind
+  the same permission and confirmation as before). Weather has its own
+  settings sheet (service, unit, forecast kind and days).
+- Shared documents with compare-and-set: the dashboard layout, its revision
+  archive and the app configurations now live in the integration
+  (`casaui/config/get`, `casaui/config/set`, `.storage/casaui_*`), and a
+  write only lands if nobody changed the document in between. The current
+  documents are imported on first use and mirrored back for one release.
+- Media: speaker groups in the player detail ("Mută aici", "Adaugă camera",
+  "Scoate din grup"); light effects, climate humidity and swing, media
+  mute/shuffle/repeat/sound mode and vacuum spot and room cleaning in the
+  compact details.
+- People open a detail from Home; Activity has real tabs, Open for device
+  alerts, Snooze undo and says who an ignore applies to; sheets close by
+  dragging down on phones.
+
+### Changed
+
+- Every device detail opens from any page (Media, Security, Activity,
+  toasts, search).
+- Media lists each player once, "Now playing" first, one button per card;
+  sliders send once on release.
+- The Consumption editor is a compact sheet.
+- Romanian copy uses "tu" throughout and correct plurals ("20 de posturi");
+  the remaining Italian strings are translated and the audit catches new
+  ones.
+- Accessibility: 44 px targets across the compact UI, labelled controls,
+  visible focus and focus return, checked by a new Playwright spec.
+- Home renders only the tiles that changed; number and date formatters are
+  cached.
+
+### Removed
+
+- The old panel system: RightSidebarManager, ContextSidebar, the
+  settings/*Controls panels, the old widget cards, the grid builder and
+  GridTestView, react-grid-layout, and about 700 translation keys only they
+  used. MainBoard went from 11,760 to 8,617 lines; the bundle from 6.17 to
+  5.15 MB.
+
 ## 0.1.0-beta.27 - 2026-09-30
 
 ### Added

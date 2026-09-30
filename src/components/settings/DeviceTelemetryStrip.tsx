@@ -1,4 +1,5 @@
 import React from 'react';
+import { useI18n } from '../../i18n/I18nProvider';
 
 export type DeviceTelemetryStripItem = {
   id: string;
@@ -16,12 +17,13 @@ const TONE_CLASS: Record<NonNullable<DeviceTelemetryStripItem['tone']>, string> 
 };
 
 export function DeviceTelemetryStrip({ items }: { items: DeviceTelemetryStripItem[] }) {
+  const { t } = useI18n();
   if (items.length === 0) return null;
 
   return (
     <div
       className="dashboard-content-surface-soft grid grid-cols-[repeat(auto-fit,minmax(7rem,1fr))] gap-px overflow-hidden rounded-xl p-1"
-      aria-label="Informazioni dispositivo"
+      aria-label={t('common.deviceInfo')}
     >
       {items.map((item) => (
         <div key={item.id} className="flex min-w-0 items-center gap-2.5 rounded-[0.9rem] px-2.5 py-2">

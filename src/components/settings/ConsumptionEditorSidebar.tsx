@@ -1,5 +1,5 @@
 import React from 'react';
-import { Plus, Trash2, X } from 'lucide-react';
+import { Gauge, Plus, RotateCcw, Trash2 } from 'lucide-react';
 import type {
   ConsumptionCardId,
   ConsumptionEntityConfig,
@@ -7,8 +7,10 @@ import type {
   MeasuredApplianceConfig,
   MeasuredApplianceField,
 } from '../../hooks/useConsumptionConfig';
+import { DetailSheet, SegmentedControl } from '../compact';
 import GlassCombobox from '../ui/GlassCombobox';
 import { useI18n } from '../../i18n/I18nProvider';
+import './consumptionEditor.css';
 
 type Translate = ReturnType<typeof useI18n>['t'];
 type TranslationKeyOf = Parameters<Translate>[0];
@@ -85,6 +87,10 @@ const CARD_OPTIONS: Array<{ id: ConsumptionCardId; labelKey: TranslationKeyOf }>
   { id: 'appliances', labelKey: 'settings.consumption.appliances' },
 ];
 
+// The suggestion list opens in a portal; above the compact sheet (201) and
+// below the app's dialogs.
+const SUGGESTIONS_Z_INDEX = 220;
+
 function EntityField({
   label,
   value,
@@ -99,10 +105,15 @@ function EntityField({
   onChange: (value: string) => void;
 }) {
   return (
-    <label className="block">
-      <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">{label}</p>
-      <GlassCombobox value={value} options={entitySuggestions} onChange={onChange} placeholder={placeholder} />
-    </label>
+    <GlassCombobox
+      variant="compact"
+      label={label}
+      value={value}
+      options={entitySuggestions}
+      onChange={onChange}
+      placeholder={placeholder}
+      portalZIndex={SUGGESTIONS_Z_INDEX}
+    />
   );
 }
 
@@ -120,34 +131,34 @@ function ApplianceEditor({
   onRemoveAppliance: (applianceId: string) => void;
 }) {
   const { t, formatNumber } = useI18n();
+  const titleId = React.useId();
   const removeLabel = t('settings.consumption.appliance.remove');
 
   return (
-    <div className="dashboard-content-surface space-y-4 rounded-2xl p-4">
-      <div className="flex items-center justify-between gap-2">
-        <p className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
+    <section className="cx-consumption-editor__group" aria-labelledby={titleId}>
+      <div className="cx-consumption-editor__group-head">
+        <h3 id={titleId} className="cx-consumption-editor__group-title">
           {t('settings.consumption.appliance.title', { position: formatNumber(position) })}
-        </p>
+        </h3>
         <button
           type="button"
           onClick={() => onRemoveAppliance(appliance.id)}
-          className="glass-button inline-flex h-8 w-8 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] transition-colors hover:text-[color:var(--ui-text-primary)]"
+          className="cx-consumption-editor__icon-button"
           aria-label={removeLabel}
+          aria-describedby={titleId}
           title={removeLabel}
         >
-          <Trash2 size={14} aria-hidden="true" />
+          <Trash2 size={16} aria-hidden="true" />
         </button>
       </div>
 
-      <label className="block">
-        <p className="mb-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-          {t('settings.consumption.field.applianceLabel')}
-        </p>
+      <label className="cx-consumption-editor__field">
+        <span className="cx-consumption-editor__label">{t('settings.consumption.field.applianceLabel')}</span>
         <input
           type="text"
           value={appliance.label}
           onChange={(event) => onUpdateApplianceField(appliance.id, 'label', event.target.value)}
-          className="w-full rounded-xl border border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] px-3 py-2 text-sm text-[color:var(--ui-text-primary)] outline-none transition-colors focus:border-[color:var(--ui-border-strong)]"
+          className="cx-consumption-editor__input"
         />
       </label>
 
@@ -161,11 +172,12 @@ function ApplianceEditor({
           onChange={(nextValue) => onUpdateApplianceField(appliance.id, item.field, nextValue)}
         />
       ))}
-    </div>
+    </section>
   );
 }
 
-export function ConsumptionEditorSidebar({
+// The fields themselves, the same in the phone sheet and the desktop panel.
+function ConsumptionEditorBody({
   selectedCardId,
   onSelectCard,
   config,
@@ -176,10 +188,9 @@ export function ConsumptionEditorSidebar({
   onAddAppliance,
   onRemoveAppliance,
   onResetConfig,
-  variant = 'sidebar',
-  onClose,
 }: ConsumptionEditorSidebarProps) {
   const { t } = useI18n();
+  const sourcesId = React.useId();
   const entitySuggestions = haEntityIds.filter(
     (entityId) =>
       entityId.startsWith('sensor.') ||
@@ -188,121 +199,110 @@ export function ConsumptionEditorSidebar({
       entityId.startsWith('utility_meter.'),
   );
   const activeCardId = selectedCardId ?? 'building';
-  const isSheet = variant === 'sheet';
 
   return (
-    <aside
-      className={
-        isSheet
-          ? 'flex h-full min-h-0 w-full flex-col p-3 pt-1 sm:p-4'
-          : 'liquid-glass-panel h-full min-h-0 w-[clamp(17rem,28vw,25rem)] shrink-0 rounded-xl p-5'
-      }
-    >
-      <div className="flex items-start justify-between gap-3">
-        <div>
-          <p className="text-xs uppercase tracking-[0.2em] text-[color:var(--ui-text-tertiary)]">
-            {t('settings.consumption.configuration')}
-          </p>
-          <h3 className="mt-2 text-xl font-semibold">{t('settings.consumption.details')}</h3>
-        </div>
-        <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onResetConfig}
-            className="glass-button rounded-xl px-3 py-2 text-xs uppercase tracking-[0.16em] text-[color:var(--ui-text-secondary)] transition-colors"
-          >
-            {t('settings.consumption.reset')}
-          </button>
-          {onClose ? (
-            <button
-              type="button"
-              onClick={onClose}
-              className="glass-button inline-flex h-9 w-9 items-center justify-center rounded-full text-[color:var(--ui-text-secondary)] transition-colors hover:text-[color:var(--ui-text-primary)]"
-              aria-label={t('settings.consumption.close')}
-              title={t('settings.consumption.close')}
-            >
-              <X size={15} aria-hidden="true" />
-            </button>
-          ) : null}
-        </div>
-      </div>
+    <div className="cx-consumption-editor">
+      <SegmentedControl
+        label={t('consumption.editor.card')}
+        options={CARD_OPTIONS.map((item) => ({ value: item.id, label: t(item.labelKey) }))}
+        value={activeCardId}
+        onChange={onSelectCard}
+      />
 
-      <div className="mt-5 grid grid-cols-2 gap-2">
-        {CARD_OPTIONS.map((item) => {
-          const active = activeCardId === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onSelectCard(item.id)}
-              className={`rounded-xl border px-3 py-2 text-xs uppercase tracking-[0.16em] transition-colors ${
-                active
-                  ? 'liquid-glass-selection border-[color:var(--ui-border-strong)] text-[color:var(--ui-text-primary)]'
-                  : 'border-[color:var(--ui-border)] bg-[color:var(--ui-fill-tertiary)] text-[color:var(--ui-text-secondary)] hover:bg-[color:var(--ui-fill-secondary)]'
-              }`}
-            >
-              {t(item.labelKey)}
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="mt-5 flex h-[calc(100%-9.5rem)] min-h-0 flex-col">
-        <div className="glass-scrollbar space-y-5 overflow-y-auto pr-1">
-          {activeCardId === 'building' ? (
-            <div className="dashboard-content-surface space-y-4 rounded-2xl p-4">
-              <p className="text-[11px] uppercase tracking-[0.16em] text-[color:var(--ui-text-tertiary)]">
-                {t('settings.consumption.sources')}
-              </p>
-              {BUILDING_FIELDS.map((item) => (
-                <EntityField
-                  key={item.field}
-                  label={t(item.labelKey)}
-                  value={config[item.field]}
-                  placeholder={item.placeholder}
-                  entitySuggestions={entitySuggestions}
-                  onChange={(nextValue) => onUpdateConfigField(item.field, nextValue)}
-                />
-              ))}
-            </div>
+      {activeCardId === 'building' ? (
+        <section className="cx-consumption-editor__group" aria-labelledby={sourcesId}>
+          <h3 id={sourcesId} className="cx-consumption-editor__group-title">
+            {t('settings.consumption.sources')}
+          </h3>
+          {BUILDING_FIELDS.map((item) => (
+            <EntityField
+              key={item.field}
+              label={t(item.labelKey)}
+              value={config[item.field]}
+              placeholder={item.placeholder}
+              entitySuggestions={entitySuggestions}
+              onChange={(nextValue) => onUpdateConfigField(item.field, nextValue)}
+            />
+          ))}
+        </section>
+      ) : (
+        <>
+          {config.appliances.length === 0 ? (
+            <p className="cx-consumption-editor__empty">{t('settings.consumption.appliance.empty')}</p>
           ) : (
-            <>
-              {config.appliances.length === 0 ? (
-                <div className="dashboard-content-surface rounded-2xl border-dashed p-4">
-                  <p className="text-sm text-[color:var(--ui-text-secondary)]">
-                    {t('settings.consumption.appliance.empty')}
-                  </p>
-                </div>
-              ) : (
-                config.appliances.map((appliance, index) => (
-                  <ApplianceEditor
-                    key={appliance.id}
-                    appliance={appliance}
-                    position={index + 1}
-                    entitySuggestions={entitySuggestions}
-                    onUpdateApplianceField={onUpdateApplianceField}
-                    onRemoveAppliance={onRemoveAppliance}
-                  />
-                ))
-              )}
-
-              <button
-                type="button"
-                onClick={onAddAppliance}
-                className="glass-button flex w-full items-center justify-center gap-2 rounded-xl px-3 py-2.5 text-sm font-medium text-[color:var(--ui-text-primary)] transition-colors"
-              >
-                <Plus size={15} aria-hidden="true" />
-                {t('settings.consumption.appliance.add')}
-              </button>
-            </>
+            config.appliances.map((appliance, index) => (
+              <ApplianceEditor
+                key={appliance.id}
+                appliance={appliance}
+                position={index + 1}
+                entitySuggestions={entitySuggestions}
+                onUpdateApplianceField={onUpdateApplianceField}
+                onRemoveAppliance={onRemoveAppliance}
+              />
+            ))
           )}
-        </div>
 
-        <p className="mt-4 text-[11px] text-[color:var(--ui-text-tertiary)]">
-          {haConnected && entitySuggestions.length > 0
-            ? t('settings.consumption.suggestions')
-            : t('settings.consumption.noSuggestions')}
-        </p>
+          <button type="button" onClick={onAddAppliance} className="cx-consumption-editor__button">
+            <Plus size={16} aria-hidden="true" />
+            {t('settings.consumption.appliance.add')}
+          </button>
+        </>
+      )}
+
+      <p className="cx-consumption-editor__hint">
+        {haConnected && entitySuggestions.length > 0
+          ? t('settings.consumption.suggestions')
+          : t('settings.consumption.noSuggestions')}
+      </p>
+
+      <button
+        type="button"
+        onClick={onResetConfig}
+        className="cx-consumption-editor__button cx-consumption-editor__reset"
+      >
+        <RotateCcw size={16} aria-hidden="true" />
+        {t('settings.consumption.reset')}
+      </button>
+    </div>
+  );
+}
+
+/**
+ * Which Home Assistant entities feed the Consumption page. On a phone it is a
+ * compact sheet opened in edit mode; on wider screens a panel beside the page.
+ */
+export function ConsumptionEditorSidebar(props: ConsumptionEditorSidebarProps) {
+  const { variant = 'sidebar', onClose } = props;
+  const { t } = useI18n();
+  const titleId = React.useId();
+
+  if (variant === 'sheet') {
+    return (
+      <>
+        <DetailSheet
+          open
+          onClose={onClose ?? (() => undefined)}
+          title={t('settings.consumption.details')}
+          subtitle={t('settings.consumption.configuration')}
+          icon={Gauge}
+          closeLabel={t('settings.consumption.close')}
+        >
+          <ConsumptionEditorBody {...props} />
+        </DetailSheet>
+      </>
+    );
+  }
+
+  return (
+    <aside className="cx-consumption-panel" aria-labelledby={titleId}>
+      <header className="cx-consumption-panel__header">
+        <span className="cx-consumption-panel__eyebrow">{t('settings.consumption.configuration')}</span>
+        <h2 id={titleId} className="cx-consumption-panel__title">
+          {t('settings.consumption.details')}
+        </h2>
+      </header>
+      <div className="cx-consumption-panel__body">
+        <ConsumptionEditorBody {...props} />
       </div>
     </aside>
   );

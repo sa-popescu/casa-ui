@@ -38,7 +38,6 @@ There is no longer a localized `Coming soon` gate on any route. The security, au
 
 - `scripts/check-locale-parity.mjs` checks that every locale block in the `src/i18n` modules exposes the same keys. Run it with `npm run i18n:parity`. It is part of `npm run verify`.
 - `scripts/find-untranslated-strings.mjs` finds interface copy still hardcoded in Italian anywhere under `src/`. Run it with `npm run i18n:audit`. It supersedes `scripts/check-i18n-scope.mjs`, which only covered a handful of directories and a short word list, and so missed whole files. The older script is still reachable as `npm run i18n:scope`.
-- `scripts/check-builder-detail-copy.mjs` checks the builder sidebar's source-string map in `src/i18n/builderDetailCopy.ts`, reporting Italian builder strings that reach `translateBuilderDetail` without a matching entry, which would render as Italian in every other language.
 - `src/i18n/localeCompleteness.test.ts` fails the suite on a missing key, a blank message, or a dropped interpolation placeholder, and also asserts the English-then-Italian fallback order.
 
 ## Checks already passed

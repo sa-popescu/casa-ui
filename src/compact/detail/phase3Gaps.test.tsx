@@ -70,7 +70,6 @@ function openSheet(target: Widget, states: MockEntityStateMap, options: SheetOpt
       deviceRegistry={[{ id: 'device-1', name: 'Entrance' }]}
       commands={handlers}
       onClose={vi.fn()}
-      onShowAllControls={vi.fn()}
       activity={options.activity}
       callApi={options.callApi}
     />,
@@ -320,7 +319,6 @@ describe('camera events', () => {
         deviceRegistry={[]}
         commands={commands()}
         onClose={vi.fn()}
-        onShowAllControls={vi.fn()}
         callApi={callApi}
       />
     );

@@ -1,0 +1,162 @@
+"""Casa UI's shared documents in Home Assistant: storage and websocket commands.
+
+* ``casaui/config/get`` ``{document}`` (any signed-in user) answers the document
+  as stored: ``{document, value, revision, updated_at, fingerprint}``, with
+  ``value`` and ``fingerprint`` null while there is none.
+* ``casaui/config/set`` ``{document, value, expected_fingerprint}`` (an
+  administrator) stores ``value``, or clears the document when it is null, only
+  if the document still has ``expected_fingerprint`` (null: "there was none").
+  It answers ``{status: "saved" | "conflict", document, value, revision,
+  updated_at, fingerprint}``: the new document, or the one that is stored and
+  was not replaced.
+
+``document`` is ``shared_house`` (the dashboard layout with the security and
+rooms settings), ``dashboard_revisions`` (the archive of earlier layouts) or
+``app_configurations``. The logic is in shared_store.py; this module gives it
+Home Assistant Stores under .storage/casaui_* and the frontend system data key
+each document came from.
+"""
+
+from __future__ import annotations
+
+from typing import Any
+
+import voluptuous as vol
+
+from homeassistant.components import websocket_api
+from homeassistant.core import HomeAssistant
+from homeassistant.helpers.storage import Store
+
+from .const import DOMAIN
+from .shared_store import (
+    DOCUMENT_IDS,
+    DOCUMENT_SPECS,
+    CallbackLegacyLocation,
+    DocumentPermissionError,
+    InvalidDocumentError,
+    LegacyUnavailableError,
+    SharedDocumentStore,
+)
+
+STORAGE_VERSION = 1
+DATA_STORES = "shared_documents"
+FINGERPRINT_REGEX = r"^[0-9a-f]{64}$"
+
+
+class _HomeAssistantBackend:
+    """One document's file under .storage/."""
+
+    def __init__(self, hass: HomeAssistant, key: str) -> None:
+        # Written through a temporary file: a crash mid-write leaves the
+        # previous document, never half of one.
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, key, atomic_writes=True)
+
+    async def async_load(self) -> Any:
+        return await self._store.async_load()
+
+    async def async_save(self, data: dict[str, Any]) -> None:
+        await self._store.async_save(data)
+
+
+async def _async_frontend_system_store(hass: HomeAssistant) -> Any:
+    """Home Assistant's frontend system data, where the documents used to live.
+
+    Not a public API, which is acceptable for a one-release move: if it is
+    gone, the first import is refused with "not supported" and the dashboard
+    keeps using frontend/get_system_data and set_system_data as before, rather
+    than finding an empty store.
+    """
+    from homeassistant.components.frontend.storage import (  # noqa: PLC0415
+        async_system_store,
+    )
+
+    return await async_system_store(hass)
+
+
+def _legacy_location(hass: HomeAssistant, key: str) -> CallbackLegacyLocation:
+    async def read() -> Any:
+        system_store = await _async_frontend_system_store(hass)
+        return system_store.data.get(key)
+
+    async def write(value: Any) -> None:
+        system_store = await _async_frontend_system_store(hass)
+        await system_store.async_set_item(key, value)
+
+    return CallbackLegacyLocation(read, write)
+
+
+def _store(hass: HomeAssistant, document_id: str) -> SharedDocumentStore:
+    return hass.data[DOMAIN][DATA_STORES][document_id]
+
+
+def _send_store_error(
+    connection: websocket_api.ActiveConnection, msg_id: int, document_id: str, error: Exception
+) -> None:
+    """The refusals the dashboard tells apart (see haSharedDocuments.ts)."""
+    if isinstance(error, DocumentPermissionError):
+        connection.send_error(msg_id, websocket_api.ERR_UNAUTHORIZED, str(error))
+    elif isinstance(error, LegacyUnavailableError):
+        # "Not supported" makes the dashboard fall back to the old location.
+        connection.send_error(msg_id, websocket_api.ERR_NOT_SUPPORTED, f"Not supported yet: {error}")
+    else:
+        connection.send_error(
+            msg_id, websocket_api.ERR_INVALID_FORMAT, f"The {document_id} document was refused: {error}"
+        )
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "casaui/config/get",
+        vol.Required("document"): vol.In(DOCUMENT_IDS),
+    }
+)
+@websocket_api.async_response
+async def _ws_config_get(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    document_id = msg["document"]
+    try:
+        record = await _store(hass, document_id).async_read()
+    except (LegacyUnavailableError, InvalidDocumentError) as error:
+        _send_store_error(connection, msg["id"], document_id, error)
+        return
+    connection.send_result(msg["id"], record.snapshot(document_id))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): "casaui/config/set",
+        vol.Required("document"): vol.In(DOCUMENT_IDS),
+        vol.Required("value"): vol.Any(None, dict),
+        vol.Required("expected_fingerprint"): vol.Any(None, vol.All(str, vol.Match(FINGERPRINT_REGEX))),
+    }
+)
+@websocket_api.async_response
+async def _ws_config_set(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    document_id = msg["document"]
+    try:
+        # Who may write is decided per document in shared_store.DOCUMENT_SPECS
+        # (an administrator for all three), before anything is read or stored.
+        outcome = await _store(hass, document_id).async_write(
+            msg["value"], msg["expected_fingerprint"], connection.user
+        )
+    except (DocumentPermissionError, InvalidDocumentError, LegacyUnavailableError) as error:
+        _send_store_error(connection, msg["id"], document_id, error)
+        return
+    connection.send_result(msg["id"], {"status": outcome.status, **outcome.record.snapshot(document_id)})
+
+
+def async_register_shared_config(hass: HomeAssistant) -> None:
+    """Create the document stores and register the commands, once per start."""
+    hass.data.setdefault(DOMAIN, {})[DATA_STORES] = {
+        document_id: SharedDocumentStore(
+            spec,
+            _HomeAssistantBackend(hass, spec.storage_key),
+            _legacy_location(hass, spec.legacy_key),
+        )
+        for document_id, spec in DOCUMENT_SPECS.items()
+    }
+    websocket_api.async_register_command(hass, _ws_config_get)
+    websocket_api.async_register_command(hass, _ws_config_set)

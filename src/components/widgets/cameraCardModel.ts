@@ -54,13 +54,14 @@ function isUnavailableState(value: string) {
   return ['unavailable', 'unknown', 'error', 'problem', 'disconnected', 'offline'].includes(value);
 }
 
-function resolveStatusLabel(state: string, fallback?: string) {
+function resolveStatusLabel(state: string, t: Translate, fallback?: string) {
+  // REC is the recording mark cameras use in every language.
   if (state === 'recording') return 'REC';
-  if (state === 'streaming') return 'Live';
-  if (state === 'idle') return 'Idle';
-  if (state === 'off') return 'Spenta';
-  if (isUnavailableState(state)) return 'Offline';
-  return fallback?.trim() || 'Online';
+  if (state === 'streaming') return t('detail.camera.live');
+  if (state === 'idle') return t('compact.state.idle');
+  if (state === 'off') return t('compact.state.off');
+  if (isUnavailableState(state)) return t('settings.status.offline');
+  return fallback?.trim() || t('camera.online');
 }
 
 function resolveTone(state: string): CameraCardTone {
@@ -120,7 +121,7 @@ export function buildCameraCardModel(
   const isRecording = state === 'recording' || toBoolean(attributes.is_recording) === true;
   const isStreaming = state === 'streaming' || toBoolean(attributes.is_streaming) === true;
   const semanticState = isRecording ? 'recording' : isStreaming ? 'streaming' : state;
-  const statusLabel = resolveStatusLabel(semanticState, widget.status);
+  const statusLabel = resolveStatusLabel(semanticState, t, widget.status);
   const tone = isAvailable ? resolveTone(semanticState) : 'offline';
   const imageUrl =
     toTrimmedString(liveEntity?.imageUrl) ??

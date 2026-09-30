@@ -20,7 +20,8 @@ describe('DeviceTelemetryStrip', () => {
         ]}
       />,
     );
-    expect(getByLabelText('Informazioni dispositivo')).toBeTruthy();
+    // No provider in this test, so the strip speaks the neutral default locale.
+    expect(getByLabelText('Device information')).toBeTruthy();
     expect(getByText('Connessione')).toBeTruthy();
     expect(getByText('Connessa')).toBeTruthy();
   });

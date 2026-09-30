@@ -4,7 +4,6 @@ import { ExperienceGate } from './components/onboarding/ExperienceGate';
 import { usePanelDeepLink } from './hooks/usePanelDeepLink';
 import { BABY_MONITOR_ROUTE, readStandaloneRoute } from './navigation/standaloneRoutes';
 
-const GridTestView = import.meta.env.DEV ? React.lazy(() => import('./pages/GridTestView')) : null;
 const CompactPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/CompactPreview')) : null;
 const BabyMonitorPage = React.lazy(() => import('./pages/BabyMonitorPage'));
 
@@ -53,16 +52,6 @@ export default function App() {
           data-testid="app-shell"
         >
           <Routes>
-            {GridTestView ? (
-              <Route
-                path="/grid-test/*"
-                element={
-                  <Suspense fallback={null}>
-                    <GridTestView />
-                  </Suspense>
-                }
-              />
-            ) : null}
             {CompactPreview ? (
               <Route
                 path="/compact-preview"

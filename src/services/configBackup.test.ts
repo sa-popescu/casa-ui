@@ -181,3 +181,13 @@ describe('config backup security filtering', () => {
     expect(window.localStorage.getItem('third.party.key')).toBe('keep-me');
   });
 });
+
+describe('parseDashboardBackup errors', () => {
+  it('explains a rejected file in the language the interface is showing', () => {
+    expect(() => parseDashboardBackup('not json', 'ro')).toThrow('Fișierul selectat nu conține JSON valid.');
+    expect(() => parseDashboardBackup('[]', 'en')).toThrow('The backup format is not valid.');
+    expect(() => parseDashboardBackup(JSON.stringify({ schema: BACKUP_SCHEMA, version: 9 }), 'it')).toThrow(
+      'Versione backup non supportata: 9.',
+    );
+  });
+});

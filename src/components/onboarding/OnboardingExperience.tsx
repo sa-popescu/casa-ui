@@ -47,6 +47,7 @@ import {
   parseSharedHouseConfiguration,
   type SharedHouseConfiguration,
 } from '../../services/dashboardConfigurationRepository';
+import { createHaSharedDocumentsClient } from '../../services/haSharedDocuments';
 import {
   resolveOAuthReturnPath,
   validateHaOAuthCallbackState,
@@ -150,6 +151,21 @@ async function probeSharedHouseConfiguration(
     options?: { reportError?: boolean; throwOnError?: boolean },
   ) => Promise<T | null>,
 ): Promise<SharedConfigurationProbeResult> {
+  // The Casa UI integration keeps the layout itself when it can; an older one
+  // leaves it in the frontend system data.
+  const shared = await settleSetupRequest(
+    createHaSharedDocumentsClient({
+      callApi: (message, options) => callApi<unknown>(message, options),
+      isConnected: () => true,
+    }).read('shared_house'),
+  );
+  if (shared?.status === 'ok') {
+    if (shared.snapshot.value === null) return { status: 'empty' };
+    const document = parseSharedHouseConfiguration(shared.snapshot.value);
+    return document ? { status: 'found', document } : { status: 'invalid' };
+  }
+  if (shared?.status !== 'fallback') return { status: 'unavailable' };
+
   const response = await settleSetupRequest(callApi<unknown>({
     type: 'frontend/get_system_data',
     key: HA_SHARED_HOUSE_CONFIGURATION_KEY,

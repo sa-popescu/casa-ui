@@ -1,4 +1,5 @@
 import type { DashboardHaApiCaller } from './haDashboardConfigurationRepository';
+import { HaSharedDocumentsClient } from './haSharedDocuments';
 
 export const HA_APP_CONFIGURATIONS_KEY = 'casaui.app-configurations.v1';
 export const IRRIGATION_CONFIGURATION_CACHE_KEY = 'ha.dashboard.appgallery.irrigation.config.v1';
@@ -84,10 +85,61 @@ export function parseSharedAppConfigurationsDocument(value: unknown): SharedAppC
   };
 }
 
+/** A load, with what a compare-and-set write based on it has to name. */
+type LoadedWithBase = {
+  result: AppConfigurationsLoadResult;
+  transport: 'integration' | 'legacy';
+  fingerprint: string | null;
+};
+
+function parseStoredDocument(value: Record<string, unknown> | null): AppConfigurationsLoadResult {
+  if (value === null) return { status: 'empty' };
+  const document = parseSharedAppConfigurationsDocument(value);
+  return document ? { status: 'found', document } : { status: 'error', reason: 'invalid_document' };
+}
+
+/**
+ * Every app's settings in one shared document. Through the Casa UI
+ * integration a save is a compare-and-set on the document it was based on, so
+ * two devices saving at once cannot both win: the later one gets a conflict
+ * with the other's document, and each caller merges its own app's change into
+ * it (homeAttentionSync, useTvConfiguration, automationRecordsStore...).
+ * Without the integration's commands the frontend system data is used as
+ * before, with its check-then-write.
+ */
 export class HaAppConfigurationsRepository {
-  constructor(private readonly options: RepositoryOptions) {}
+  private readonly documents: HaSharedDocumentsClient;
+
+  constructor(private readonly options: RepositoryOptions) {
+    this.documents = new HaSharedDocumentsClient({
+      callApi: (message, callOptions) => options.callApi(message, callOptions),
+      isConnected: () => options.isConnected(),
+    });
+  }
 
   async load(): Promise<AppConfigurationsLoadResult> {
+    return (await this.loadWithBase()).result;
+  }
+
+  private async loadWithBase(): Promise<LoadedWithBase> {
+    if (!this.options.isConnected()) {
+      return { result: { status: 'offline' }, transport: 'legacy', fingerprint: null };
+    }
+    const shared = await this.documents.read('app_configurations');
+    if (shared.status === 'ok') {
+      return {
+        result: parseStoredDocument(shared.snapshot.value),
+        transport: 'integration',
+        fingerprint: shared.snapshot.fingerprint,
+      };
+    }
+    if (shared.status !== 'fallback') {
+      return { result: shared, transport: 'integration', fingerprint: null };
+    }
+    return { result: await this.loadFromSystemData(), transport: 'legacy', fingerprint: null };
+  }
+
+  private async loadFromSystemData(): Promise<AppConfigurationsLoadResult> {
     if (!this.options.isConnected()) return { status: 'offline' };
     try {
       const response = await this.options.callApi(
@@ -116,7 +168,8 @@ export class HaAppConfigurationsRepository {
     if (!this.options.isConnected()) return { status: 'offline' };
     if (!this.options.canManage()) return { status: 'unauthorized' };
 
-    const current = await this.load();
+    const loaded = await this.loadWithBase();
+    const current = loaded.result;
     if (current.status === 'found') {
       if (expectedRevision === null || current.document.revision !== expectedRevision) {
         return { status: 'conflict', current: current.document };
@@ -138,6 +191,23 @@ export class HaAppConfigurationsRepository {
         [appId]: configuration,
       },
     };
+
+    if (loaded.transport === 'integration') {
+      // Stored only if nobody saved since the load above; otherwise the caller
+      // gets their document and merges its change into it.
+      const written = await this.documents.write('app_configurations', document, loaded.fingerprint);
+      if (written.status === 'saved' || written.status === 'conflict') {
+        const stored = parseStoredDocument(written.status === 'saved' ? written.snapshot.value : written.current.value);
+        if (stored.status === 'error') return stored;
+        if (written.status === 'conflict') {
+          return { status: 'conflict', current: stored.status === 'found' ? stored.document : null };
+        }
+        return stored.status === 'found'
+          ? { status: 'saved', document: stored.document }
+          : { status: 'error', reason: 'write_not_confirmed' };
+      }
+      return written;
+    }
 
     try {
       await this.options.callApi(

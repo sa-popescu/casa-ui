@@ -100,9 +100,15 @@ export type DashboardConfigurationSubscription = () => void;
 export interface DashboardConfigurationRepository {
   readonly kind: DashboardConfigurationRepositoryKind;
   loadSharedHouseConfiguration(): Promise<DashboardConfigurationLoadResult>;
+  /**
+   * Publishes `document` on top of `expectedRevision`. With `expectedDocument`
+   * (the document the change was made on) a stored document of the same
+   * revision but other content is a conflict too, not a base to overwrite.
+   */
   saveSharedHouseConfiguration(
     document: SharedHouseConfiguration,
     expectedRevision: number | null,
+    expectedDocument?: SharedHouseConfiguration | null,
   ): Promise<DashboardConfigurationSaveResult>;
   subscribeSharedHouseConfiguration?(
     listener: (document: SharedHouseConfiguration) => void,

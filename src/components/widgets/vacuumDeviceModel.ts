@@ -1,5 +1,6 @@
 import type { MockEntityState } from '../../types/ha';
 import { toVacuumFiniteNumber, toVacuumString } from './vacuumCardModel';
+import { readDocumentLocale } from '../../i18n/I18nProvider';
 
 export type VacuumDeviceInfo = {
   id?: string;
@@ -218,6 +219,8 @@ export function enrichVacuumEntity(
 export function parseVacuumMappedAreas(
   options: Record<string, unknown> | undefined,
   areaNames: Map<string, string>,
+  /** Areas are listed alphabetically in this language. */
+  locale: string = readDocumentLocale(),
 ): VacuumMappedArea[] {
   const vacuumOptions = isRecord(options?.vacuum) ? options.vacuum : undefined;
   const areaMapping = isRecord(vacuumOptions?.area_mapping) ? vacuumOptions.area_mapping : undefined;
@@ -228,7 +231,7 @@ export function parseVacuumMappedAreas(
       name: areaNames.get(id) ?? id.replace(/[_-]+/g, ' '),
       segmentIds: toStringArray(rawSegments),
     }))
-    .sort((first, second) => first.name.localeCompare(second.name, 'it-IT'));
+    .sort((first, second) => first.name.localeCompare(second.name, locale));
 }
 
 export function isVacuumSecondaryControl(entity: VacuumRelatedEntityInfo) {

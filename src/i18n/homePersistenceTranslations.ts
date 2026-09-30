@@ -3,9 +3,9 @@ export const homePersistenceTranslations = {
   en: { 'home.persistence.unauthorized': 'Home Assistant rejected the save: sign in with an Owner or Administrator account.', 'home.persistence.bridgeMismatch': 'The app and panel bridge versions do not match. Copy ha-dashboard-builder-panel.js from the same release, update module_url, then restart Home Assistant.', 'home.persistence.bridgeUnconfirmed': 'The panel bridge did not confirm the save. Check the console and the panel module_url configuration.', 'home.persistence.unconfirmed': 'Home Assistant did not confirm the save. Check the connection and try again.' },
   fr: { 'home.persistence.unauthorized': 'Home Assistant a refusé l’enregistrement : connectez-vous avec un compte Propriétaire ou Administrateur.', 'home.persistence.bridgeMismatch': 'Les versions de l’application et du pont du panneau ne correspondent pas. Copiez ha-dashboard-builder-panel.js de la même version, mettez module_url à jour, puis redémarrez Home Assistant.', 'home.persistence.bridgeUnconfirmed': 'Le pont du panneau n’a pas confirmé l’enregistrement. Vérifiez la console et la configuration module_url du panneau.', 'home.persistence.unconfirmed': 'Home Assistant n’a pas confirmé l’enregistrement. Vérifiez la connexion et réessayez.' },
   ro: {
-    'home.persistence.unauthorized': 'Home Assistant a respins salvarea: autentificați-vă cu un cont de Proprietar sau Administrator.',
-    'home.persistence.bridgeMismatch': 'Versiunile aplicației și ale punții de panou nu corespund. Copiați ha-dashboard-builder-panel.js din aceeași versiune, actualizați module_url, apoi reporniți Home Assistant.',
-    'home.persistence.bridgeUnconfirmed': 'Puntea de panou nu a confirmat salvarea. Verificați consola și configurația module_url a panoului.',
-    'home.persistence.unconfirmed': 'Home Assistant nu a confirmat salvarea. Verificați conexiunea și încercați din nou.',
+    'home.persistence.unauthorized': 'Home Assistant a respins salvarea: autentifică-te cu un cont de Proprietar sau Administrator.',
+    'home.persistence.bridgeMismatch': 'Versiunile aplicației și ale punții de panou nu corespund. Copiază ha-dashboard-builder-panel.js din aceeași versiune, actualizează module_url, apoi repornește Home Assistant.',
+    'home.persistence.bridgeUnconfirmed': 'Puntea de panou nu a confirmat salvarea. Verifică consola și configurația module_url a panoului.',
+    'home.persistence.unconfirmed': 'Home Assistant nu a confirmat salvarea. Verifică conexiunea și încearcă din nou.',
   },
 } as const;

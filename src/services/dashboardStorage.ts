@@ -337,7 +337,10 @@ function compactLayoutsUp(layouts: GridItem[], cols: number): GridItem[] {
     if (firstX !== secondX) {
       return firstX - secondX;
     }
-    return first.i.localeCompare(second.i, 'it-IT');
+    // Card ids are identifiers, not copy: a fixed locale keeps the tie-break the
+    // same on every device whatever language it shows. English and the Italian
+    // this used to name share the root collation, so the order is unchanged.
+    return first.i.localeCompare(second.i, 'en');
   });
 
   ordered.forEach((item) => {

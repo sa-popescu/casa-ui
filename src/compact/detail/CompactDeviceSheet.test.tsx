@@ -68,7 +68,6 @@ function commands(): CompactDeviceCommands {
 describe('CompactDeviceSheet', () => {
   it('drives an air conditioner: set point by its own step, power, mode, fan and related switches', () => {
     const handlers = commands();
-    const onShowAllControls = vi.fn();
     renderLocalized(
       <CompactDeviceSheet
         widget={aircon}
@@ -78,7 +77,6 @@ describe('CompactDeviceSheet', () => {
         deviceRegistry={deviceRegistry}
         commands={handlers}
         onClose={vi.fn()}
-        onShowAllControls={onShowAllControls}
       />,
     );
 
@@ -103,8 +101,8 @@ describe('CompactDeviceSheet', () => {
     fireEvent.click(within(sheet).getByRole('switch', { name: 'Panel light' }));
     expect(handlers.toggleRelated).toHaveBeenCalledWith('switch.gree_panel_light', false);
 
-    fireEvent.click(within(sheet).getByRole('button', { name: 'All controls' }));
-    expect(onShowAllControls).toHaveBeenCalledTimes(1);
+    // The old side panel is gone: the compact detail is the whole detail.
+    expect(within(sheet).queryByRole('button', { name: 'All controls' })).toBeNull();
   });
 
   it('only covers the kinds it knows', () => {

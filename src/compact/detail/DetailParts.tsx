@@ -162,6 +162,8 @@ export function RangeField({
   onCommit,
   ends,
   disabled = false,
+  settleKey,
+  ariaLabel,
 }: {
   label: string;
   value: number;
@@ -172,6 +174,12 @@ export function RangeField({
   onCommit: (value: number) => void;
   ends?: [string, string];
   disabled?: boolean;
+  // What marks a new reading from Home Assistant; the value itself unless
+  // given. A seek bar's value moves with the clock, so it passes the time
+  // the position was reported instead.
+  settleKey?: string | number;
+  // For a page with several sliders of the same kind: whose volume it is.
+  ariaLabel?: string;
 }) {
   const [draft, setDraft] = useState(value);
   const [isInteracting, setIsInteracting] = useState(false);
@@ -189,11 +197,15 @@ export function RangeField({
   const onCommitRef = useRef(onCommit);
   onCommitRef.current = onCommit;
 
-  // A new value from Home Assistant replaces whatever the slider was holding.
   useEffect(() => {
     valueRef.current = value;
-    setHeld(null);
   }, [value]);
+
+  // A new reading from Home Assistant replaces whatever the slider was holding.
+  const settledOn = settleKey ?? value;
+  useEffect(() => {
+    setHeld(null);
+  }, [settledOn]);
 
   const commit = () => {
     if (commitTimerRef.current !== undefined) {
@@ -254,6 +266,8 @@ export function RangeField({
         step={step}
         value={shown}
         disabled={disabled}
+        aria-label={ariaLabel}
+        aria-valuetext={format(shown)}
         onPointerDown={() => {
           pointerDownRef.current = true;
           draftRef.current = shown;

@@ -48,6 +48,8 @@ describe('dashboard capability policy', () => {
     expect(isDashboardAdministrativeApiMessage({ type: 'config/area_registry/update' })).toBe(true);
     expect(isDashboardAdministrativeApiMessage({ type: 'frontend/set_system_data' })).toBe(true);
     expect(isDashboardAdministrativeApiMessage({ type: 'frontend/get_system_data' })).toBe(false);
+    expect(isDashboardAdministrativeApiMessage({ type: 'casaui/config/set' })).toBe(true);
+    expect(isDashboardAdministrativeApiMessage({ type: 'casaui/config/get' })).toBe(false);
     expect(isDashboardAdministrativeApiMessage({ type: 'config/area_registry/list' })).toBe(false);
     expect(isDashboardRestartService('homeassistant', 'restart')).toBe(true);
     expect(isDashboardRestartService('homeassistant', 'update_entity')).toBe(false);

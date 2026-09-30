@@ -7,7 +7,7 @@ import DeferredGlassLoader from '../ui/DeferredGlassLoader';
 import SettingsManagementShell from './SettingsManagementShell';
 import SettingsSectionNavigation from './SettingsSectionNavigation';
 import {
-  SETTINGS_MANAGEMENT_SECTIONS,
+  localizeSettingsManagementSections,
   resolveSettingsManagementSection,
   type SettingsManagementSectionId,
 } from './settingsManagementRegistry';
@@ -107,25 +107,7 @@ export function SettingsManagementPanel({
   onCallHaApi,
 }: SettingsManagementPanelProps) {
   const { t } = useI18n();
-  const localizedSections = SETTINGS_MANAGEMENT_SECTIONS.map((section) => ({
-    ...section,
-    label:
-      section.id === 'members'
-        ? t('settings.management.homeAccess')
-        : section.id === 'ha'
-          ? 'Home Assistant'
-          : section.id === 'panel'
-            ? t('settings.panel.title')
-            : t('settings.config.title'),
-    hint:
-      section.id === 'members'
-        ? t('settings.management.homeAccessHint')
-        : section.id === 'ha'
-          ? t('settings.management.haHint')
-          : section.id === 'panel'
-            ? t('settings.panel.subtitle')
-            : t('settings.management.dataHint'),
-  }));
+  const localizedSections = localizeSettingsManagementSections(t);
   const resolvedInitialSection =
     resolveSettingsManagementSection(initialSection);
   const [activeSection, setActiveSection] =
@@ -183,7 +165,7 @@ export function SettingsManagementPanel({
   const activeSectionMeta =
     localizedSections.find(
       (section) => section.id === activeSection,
-    ) ?? SETTINGS_MANAGEMENT_SECTIONS[0];
+    ) ?? localizedSections[0];
   const membersTitle = activeSection === 'members' ? resolveMembersTitle(houseAccessView, t) : '';
   const detailTitle = membersTitle || activeSectionMeta.label;
   const detailSubtitle = membersTitle

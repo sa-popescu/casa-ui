@@ -6,3 +6,5 @@ export { StatusChip } from './StatusChip';
 export { Switch } from './Switch';
 export { SegmentedControl, type SegmentedOption } from './SegmentedControl';
 export { DetailSheet } from './DetailSheet';
+export { Tabs, type TabOption } from './Tabs';
+export { announcePolite } from './announce';

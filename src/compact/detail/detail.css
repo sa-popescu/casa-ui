@@ -104,7 +104,7 @@
 .cx-option-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
-  gap: 0.375rem;
+  gap: var(--ui-space-2);
 }
 
 .cx-option {
@@ -114,13 +114,15 @@
   justify-content: center;
   gap: 0.25rem;
   min-height: 3.625rem;
-  padding: 0.25rem;
+  /* Little side padding: at the 12 px caption size a fifth of a phone is
+     just wide enough for "Ventilație". */
+  padding: 0.25rem 0.125rem;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-tile);
   background: var(--ui-surface-primary);
   color: var(--ui-text-secondary);
   font: inherit;
-  font-size: 0.71875rem;
+  font-size: var(--ui-type-caption);
   font-weight: 500;
   line-height: 1.15;
   text-align: center;
@@ -140,11 +142,15 @@
 /* A row of choices that scrolls sideways when it does not fit. */
 .cx-choice-row {
   display: flex;
-  gap: 0.375rem;
+  gap: var(--ui-space-2);
   overflow-x: auto;
   scrollbar-width: none;
   margin-right: calc(var(--ui-space-4) * -1);
   padding-right: var(--ui-space-4);
+  /* Room for the chips' 44 px targets and focus rings, which the scrolling
+     row would otherwise clip. */
+  padding-block: var(--ui-space-1);
+  margin-block: calc(var(--ui-space-1) * -1);
 }
 
 .cx-choice-row::-webkit-scrollbar {
@@ -165,10 +171,11 @@
 }
 
 /* A slider with its label and value on one line above it. */
+/* The input is 44 px tall, a target a finger finds; the track is drawn in
+   its middle, so the input brings its own spacing to the rows around it. */
 .cx-range {
   display: flex;
   flex-direction: column;
-  gap: 0.5rem;
 }
 
 .cx-range__head {
@@ -186,6 +193,7 @@
 
 .cx-range input[type="range"] {
   width: 100%;
+  height: 2.75rem;
   margin: 0;
   accent-color: var(--ui-accent-strong);
 }
@@ -376,4 +384,59 @@
 
 .cx-room-note--error {
   color: var(--ui-danger);
+}
+
+/* Speaker groups in a player's detail: one row per room the music can reach,
+   the actions wrapping under the name when the sheet is narrow. */
+.cx-media-group__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
+  padding: 0.5rem 0.875rem;
+  border-bottom: 1px solid var(--ui-separator);
+}
+
+.cx-media-group__row:last-child {
+  border-bottom: 0;
+}
+
+.cx-media-group__name {
+  flex: 1 1 8rem;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cx-media-group__title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.cx-media-group__area {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-media-group__actions {
+  display: flex;
+  flex-shrink: 0;
+  gap: 0.5rem;
+}
+
+.cx-media-group__note {
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+.cx-media-group__leave {
+  align-self: flex-start;
 }

@@ -1,5 +1,6 @@
 import { COMMAND_TIMEOUTS } from '../../components/dashboard/mainboard/commandFeedbackModel';
 import type { TranslationKey } from '../../i18n/translations';
+import type { MediaGroupAction } from '../../pages/media/mediaSurfaceModel';
 import type { MockEntityState, MockEntityStateMap } from '../../types/ha';
 
 // The commands behind the tiles and details of scenes, helpers and the
@@ -46,6 +47,11 @@ function numberOf(value: unknown): number | undefined {
 
 function near(value: number | undefined, expected: number, tolerance = 0.01) {
   return value !== undefined && Math.abs(value - expected) <= tolerance;
+}
+
+function groupMembersOf(entity: MockEntityState | undefined): string[] {
+  const members = entity?.groupMembers ?? attribute(entity, 'group_members');
+  return Array.isArray(members) ? members.filter((member): member is string => typeof member === 'string') : [];
 }
 
 export function createDeviceCommands({
@@ -110,7 +116,45 @@ export function createDeviceCommands({
       confirm: (entity) => entity?.state !== 'opening' && entity?.state !== 'closing',
     });
 
+  // `join` goes to the player that keeps the music; the member follows it.
+  // Before a move the join is confirmed by Home Assistant accepting it: the
+  // leader leaves straight after, so its member list never shows the pair.
+  const joinMedia = (leader: string, member: string, confirmation: 'entity_state' | 'service_response') =>
+    run({
+      key: `media-group-join-${member}`,
+      entityId: leader,
+      domain: 'media_player',
+      service: 'join',
+      payload: { group_members: [member] },
+      timeoutMs: COMMAND_TIMEOUTS.media,
+      confirmation,
+      confirm: (entity) => groupMembersOf(entity).includes(member),
+      errorMessage: t('command.media.join'),
+    });
+
+  const unjoinMedia = (entityId: string) =>
+    run({
+      key: 'media-group-unjoin',
+      entityId,
+      domain: 'media_player',
+      service: 'unjoin',
+      timeoutMs: COMMAND_TIMEOUTS.media,
+      confirm: (entity) => groupMembersOf(entity).length <= 1,
+      errorMessage: t('command.media.leave'),
+    });
+
+  // Moving the music is two steps: the source leaves only once Home Assistant
+  // accepted the join, so a refused join never leaves both rooms silent.
+  const groupMedia = async (action: MediaGroupAction): Promise<boolean> => {
+    if (action.kind === 'leave') return unjoinMedia(action.source);
+    if (action.kind === 'add') return joinMedia(action.source, action.target, 'entity_state');
+    const joined = await joinMedia(action.source, action.target, 'service_response');
+    return joined ? unjoinMedia(action.source) : false;
+  };
+
   return {
+    groupMedia,
+
     runAction,
 
     stopScript: (entityId: string) =>

@@ -1,3 +1,5 @@
+import { readDocumentLocale } from '../../../i18n/I18nProvider';
+
 export type IrrigationConfigurationZone = {
   id: string;
   name: string;
@@ -62,9 +64,11 @@ function entityAttributes(entity: IrrigationEntityState | null | undefined) {
   return entity?.rawAttributes ?? entity?.attributes ?? {};
 }
 
-export function formatIrrigationEntityStateLabel(value: unknown, locale = 'it') {
+/** Numbers are formatted for the language the interface is showing. */
+export function formatIrrigationEntityStateLabel(value: unknown, locale: string = readDocumentLocale()) {
   const source = `${value ?? ''}`.trim();
-  if (!source) return 'N/D';
+  // A dash reads as 'no value' in every language, so it needs no translation.
+  if (!source) return '—';
   const normalized = source.replace(',', '.');
   if (!/^[+-]?(?:\d+(?:\.\d+)?|\.\d+)(?:e[+-]?\d+)?$/i.test(normalized)) return source;
   const numericValue = Number(normalized);
@@ -78,6 +82,7 @@ export function formatIrrigationEntityStateLabel(value: unknown, locale = 'it') 
 export function getIrrigationEntityMetadata(
   entityId: string,
   states: Record<string, IrrigationEntityState>,
+  locale: string = readDocumentLocale(),
 ) {
   const normalizedId = entityId.trim();
   const entity = states[normalizedId];
@@ -98,6 +103,7 @@ export function getIrrigationEntityMetadata(
       /^[-+]?(?:\d+(?:[.,]\d+)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(state)
         ? state
         : rawStateLabel,
+      locale,
     ),
     unit,
     deviceClass,
@@ -241,7 +247,7 @@ export function validateIrrigationConfiguration(
     issues.push({ severity: 'error', code: 'invalid_max_duration', message: 'Maximum duration must be between 5 and 60 minutes.' });
   }
   if (config.rainSensorEnabled && !config.rainSensorEntityId.trim()) {
-    issues.push({ severity: 'error', code: 'missing_rain_sensor', field: 'rainSensorEntityId', message: 'La protezione pioggia richiede un sensore associato.' });
+    issues.push({ severity: 'error', code: 'missing_rain_sensor', field: 'rainSensorEntityId', message: 'Rain protection needs a linked sensor.' });
   }
 
   const expectedDomains: Record<IrrigationConfigurationField, string> = {

@@ -28,6 +28,11 @@ import {
   type DashboardResetProgressReporter,
 } from './dashboardReset';
 import { HA_APP_CONFIGURATIONS_KEY } from './haAppConfigurationsRepository';
+import {
+  HaSharedDocumentsClient,
+  type SharedDocumentFailure,
+  type SharedDocumentId,
+} from './haSharedDocuments';
 
 export type DashboardHaApiCaller = (
   message: Record<string, unknown>,
@@ -64,6 +69,51 @@ export type HaDashboardResetMarkerLoadResult =
 
 type HaStoredValueResponse = { value: unknown };
 type PersistenceLogLevel = 'info' | 'warn' | 'error';
+
+/**
+ * A stored document as read, before it is parsed: `value` is null when there
+ * is none. `fingerprint` is what a compare-and-set write based on this read
+ * has to name; it exists only when the integration answered.
+ */
+type RawDocumentRead =
+  | {
+      status: 'value';
+      value: unknown;
+      transport: 'integration' | 'legacy';
+      fingerprint: string | null;
+    }
+  | SharedDocumentFailure;
+
+type SharedHouseRead = {
+  result: DashboardConfigurationLoadResult;
+  transport: 'integration' | 'legacy';
+  fingerprint: string | null;
+};
+
+/** Thrown inside the reset to leave it with the failure it met. */
+class ResetStepError extends Error {
+  constructor(readonly result: SharedDocumentFailure) {
+    super(result.status);
+  }
+}
+
+/**
+ * The identity of a shared house document: two reads of the same revision
+ * with a different fingerprint are two different documents, which is what a
+ * write that lost a race leaves behind in the frontend system data.
+ */
+export function sharedHouseConfigurationFingerprint(document: SharedHouseConfiguration) {
+  return createCanonicalJsonFingerprint(document);
+}
+
+export function isSameSharedHouseConfiguration(
+  left: SharedHouseConfiguration | null,
+  right: SharedHouseConfiguration | null,
+) {
+  if (left === null || right === null) return left === right;
+  return left.revision === right.revision &&
+    sharedHouseConfigurationFingerprint(left) === sharedHouseConfigurationFingerprint(right);
+}
 
 function logPersistence(
   level: PersistenceLogLevel,
@@ -174,55 +224,104 @@ function confirmationMismatchReasons(
 export class HaDashboardConfigurationRepository implements DashboardConfigurationRepository {
   readonly kind = 'home_assistant' as const;
 
-  constructor(private readonly options: HaDashboardConfigurationRepositoryOptions) {}
+  /**
+   * The layout, its archive and the app configurations live in the Casa UI
+   * integration's store, written with compare-and-set, when the integration
+   * offers it. The first read finds that out; without it they stay in the
+   * frontend system data. The reset marker always stays there.
+   */
+  private readonly documents: HaSharedDocumentsClient;
 
-  private async readRaw(): Promise<DashboardConfigurationLoadResult> {
-    if (!this.options.isConnected()) {
-      logPersistence('warn', 'read:skipped', { reason: 'offline' });
-      return { status: 'offline' };
-    }
+  constructor(private readonly options: HaDashboardConfigurationRepositoryOptions) {
+    this.documents = new HaSharedDocumentsClient({
+      callApi: (message, callOptions) => options.callApi(message, callOptions),
+      isConnected: () => options.isConnected(),
+    });
+  }
+
+  private currentTransport(): 'integration' | 'legacy' {
+    return this.documents.transport === 'integration' ? 'integration' : 'legacy';
+  }
+
+  private async readSystemData(key: string): Promise<RawDocumentRead> {
+    if (!this.options.isConnected()) return { status: 'offline' };
     try {
       const response = await this.options.callApi(
-        {
-          type: 'frontend/get_system_data',
-          key: HA_SHARED_HOUSE_CONFIGURATION_KEY,
-        },
+        { type: 'frontend/get_system_data', key },
         { reportError: false, throwOnError: true },
       );
       if (response === null || response === undefined) {
         logPersistence('warn', 'read:empty-transport-response', {
+          key,
           responseType: response === null ? 'null' : 'undefined',
         });
         return this.options.isConnected() ? { status: 'unsupported' } : { status: 'offline' };
       }
       if (!hasStoredValue(response)) {
         logPersistence('error', 'read:invalid-response', {
+          key,
           responseType: Array.isArray(response) ? 'array' : typeof response,
         });
         return { status: 'error', reason: 'invalid_response' };
       }
-      if (response.value === null || response.value === undefined) {
-        logPersistence('info', 'read:empty-store');
-        return { status: 'empty' };
-      }
-      const document = parseSharedHouseConfiguration(response.value);
-      logPersistence(document ? 'info' : 'error', document ? 'read:found' : 'read:invalid-document', {
-        revision: document?.revision ?? null,
-        storageVersion: document?.dashboard.storageVersion ?? null,
-      });
-      return document
-        ? { status: 'found', document }
-        : { status: 'error', reason: 'invalid_document' };
+      return { status: 'value', value: response.value ?? null, transport: 'legacy', fingerprint: null };
     } catch (error) {
       const status = classifyFailure(error, this.options.isConnected());
-      logPersistence(status === 'error' ? 'error' : 'warn', 'read:failed', {
-        status,
-        reason: failureMessage(error) || 'unknown',
-      });
       return status === 'error'
         ? { status, reason: failureMessage(error) || undefined }
         : { status };
     }
+  }
+
+  private async readDocument(document: SharedDocumentId, legacyKey: string): Promise<RawDocumentRead> {
+    if (!this.options.isConnected()) return { status: 'offline' };
+    const shared = await this.documents.read(document);
+    if (shared.status === 'ok') {
+      return {
+        status: 'value',
+        value: shared.snapshot.value,
+        transport: 'integration',
+        fingerprint: shared.snapshot.fingerprint,
+      };
+    }
+    if (shared.status !== 'fallback') return shared;
+    return this.readSystemData(legacyKey);
+  }
+
+  private async readSharedHouse(): Promise<SharedHouseRead> {
+    if (!this.options.isConnected()) {
+      logPersistence('warn', 'read:skipped', { reason: 'offline' });
+      return { result: { status: 'offline' }, transport: this.currentTransport(), fingerprint: null };
+    }
+    const raw = await this.readDocument('shared_house', HA_SHARED_HOUSE_CONFIGURATION_KEY);
+    if (raw.status !== 'value') {
+      logPersistence(raw.status === 'error' ? 'error' : 'warn', 'read:failed', {
+        status: raw.status,
+        reason: raw.status === 'error' ? raw.reason ?? 'unknown' : raw.status,
+      });
+      return { result: raw, transport: this.currentTransport(), fingerprint: null };
+    }
+    if (raw.value === null) {
+      logPersistence('info', 'read:empty-store', { transport: raw.transport });
+      return { result: { status: 'empty' }, transport: raw.transport, fingerprint: raw.fingerprint };
+    }
+    const document = parseSharedHouseConfiguration(raw.value);
+    logPersistence(document ? 'info' : 'error', document ? 'read:found' : 'read:invalid-document', {
+      revision: document?.revision ?? null,
+      storageVersion: document?.dashboard.storageVersion ?? null,
+      transport: raw.transport,
+    });
+    return {
+      result: document
+        ? { status: 'found', document }
+        : { status: 'error', reason: 'invalid_document' },
+      transport: raw.transport,
+      fingerprint: raw.fingerprint,
+    };
+  }
+
+  private async readRaw(): Promise<DashboardConfigurationLoadResult> {
+    return (await this.readSharedHouse()).result;
   }
 
   loadSharedHouseConfiguration(): Promise<DashboardConfigurationLoadResult> {
@@ -280,31 +379,28 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
     return false;
   }
 
-  async loadDashboardRevisionHistory(): Promise<DashboardRevisionHistoryLoadResult> {
-    if (!this.options.isConnected()) return { status: 'offline' };
-    try {
-      const response = await this.options.callApi(
-        {
-          type: 'frontend/get_system_data',
-          key: HA_DASHBOARD_REVISION_HISTORY_KEY,
-        },
-        { reportError: false, throwOnError: true },
-      );
-      if (response === null || response === undefined) {
-        return this.options.isConnected() ? { status: 'unsupported' } : { status: 'offline' };
-      }
-      if (!hasStoredValue(response)) return { status: 'error', reason: 'invalid_response' };
-      if (response.value === null || response.value === undefined) return { status: 'empty' };
-      const document = parseDashboardRevisionHistory(response.value);
-      return document
-        ? { status: 'found', document }
-        : { status: 'error', reason: 'invalid_document' };
-    } catch (error) {
-      const status = classifyFailure(error, this.options.isConnected());
-      return status === 'error'
-        ? { status, reason: failureMessage(error) || undefined }
-        : { status };
+  private async readRevisionHistory(): Promise<{
+    result: DashboardRevisionHistoryLoadResult;
+    transport: 'integration' | 'legacy';
+    fingerprint: string | null;
+  }> {
+    const raw = await this.readDocument('dashboard_revisions', HA_DASHBOARD_REVISION_HISTORY_KEY);
+    if (raw.status !== 'value') return { result: raw, transport: this.currentTransport(), fingerprint: null };
+    if (raw.value === null) {
+      return { result: { status: 'empty' }, transport: raw.transport, fingerprint: raw.fingerprint };
     }
+    const document = parseDashboardRevisionHistory(raw.value);
+    return {
+      result: document
+        ? { status: 'found', document }
+        : { status: 'error', reason: 'invalid_document' },
+      transport: raw.transport,
+      fingerprint: raw.fingerprint,
+    };
+  }
+
+  async loadDashboardRevisionHistory(): Promise<DashboardRevisionHistoryLoadResult> {
+    return (await this.readRevisionHistory()).result;
   }
 
   async archiveDashboardRevision(
@@ -313,17 +409,37 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
     if (!this.options.isConnected()) return { status: 'offline' };
     if (!this.options.canManageSharedConfiguration()) return { status: 'unauthorized' };
 
-    const current = await this.loadDashboardRevisionHistory();
-    if (
-      current.status !== 'found' &&
-      current.status !== 'empty'
-    ) {
-      return current;
+    const record = sanitizeForTransport(document);
+    // Through the integration another device archiving at the same moment is
+    // a conflict, and the snapshot is added on top of theirs instead.
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      const current = await this.readRevisionHistory();
+      if (current.result.status !== 'found' && current.result.status !== 'empty') {
+        return current.result;
+      }
+      const nextHistory = archiveDashboardRevision(
+        current.result.status === 'found' ? current.result.document : null,
+        record,
+      );
+      if (current.transport === 'legacy') {
+        return this.writeRevisionHistoryToSystemData(nextHistory, document.revision);
+      }
+      const written = await this.documents.write('dashboard_revisions', nextHistory, current.fingerprint);
+      if (written.status === 'saved') {
+        const archived = parseDashboardRevisionHistory(written.snapshot.value);
+        return archived
+          ? { status: 'archived', document: archived }
+          : { status: 'error', reason: 'invalid_document' };
+      }
+      if (written.status !== 'conflict') return written;
     }
-    const nextHistory = archiveDashboardRevision(
-      current.status === 'found' ? current.document : null,
-      sanitizeForTransport(document),
-    );
+    return { status: 'error', reason: 'history_conflict' };
+  }
+
+  private async writeRevisionHistoryToSystemData(
+    nextHistory: ReturnType<typeof archiveDashboardRevision>,
+    archivedRevision: number,
+  ): Promise<DashboardRevisionArchiveResult> {
     try {
       await this.options.callApi(
         {
@@ -345,7 +461,7 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
       const verified = await this.loadDashboardRevisionHistory();
       if (
         verified.status === 'found' &&
-        verified.document.entries.some((entry) => entry.revision === document.revision)
+        verified.document.entries.some((entry) => entry.revision === archivedRevision)
       ) {
         return { status: 'archived', document: verified.document };
       }
@@ -408,6 +524,18 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
       );
     };
 
+    // Through the integration when it has the document store (which also
+    // clears the old location), otherwise in the frontend system data.
+    const clearDocument = async (
+      document: SharedDocumentId,
+      key: Parameters<typeof clearKey>[0],
+    ) => {
+      const cleared = await this.documents.clear(document);
+      if (cleared.status === 'cleared') return;
+      if (cleared.status !== 'fallback') throw new ResetStepError(cleared);
+      await clearKey(key);
+    };
+
     const writeMarker = async (marker: DashboardResetMarker) => {
       await this.options.callApi(
         {
@@ -426,11 +554,19 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
       reportProgress?.('publishing_reset');
       await writeMarker(pendingMarker);
       reportProgress?.('clearing_history');
-      await clearKey(HA_DASHBOARD_REVISION_HISTORY_KEY);
-      await clearKey(HA_APP_CONFIGURATIONS_KEY);
+      await clearDocument('dashboard_revisions', HA_DASHBOARD_REVISION_HISTORY_KEY);
+      await clearDocument('app_configurations', HA_APP_CONFIGURATIONS_KEY);
       reportProgress?.('clearing_shared_configuration');
-      await clearKey(HA_SHARED_HOUSE_CONFIGURATION_KEY);
+      await clearDocument('shared_house', HA_SHARED_HOUSE_CONFIGURATION_KEY);
     } catch (error) {
+      if (error instanceof ResetStepError) {
+        logPersistence(error.result.status === 'error' ? 'error' : 'warn', 'reset:clear-failed', {
+          operationId,
+          status: error.result.status,
+          reason: error.result.status === 'error' ? error.result.reason ?? 'unknown' : error.result.status,
+        });
+        return error.result;
+      }
       const status = classifyFailure(error, this.options.isConnected());
       logPersistence(status === 'error' ? 'error' : 'warn', 'reset:transport-failed', {
         operationId,
@@ -498,9 +634,49 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
     return { status: 'error', reason: 'reset_not_confirmed' };
   }
 
+  /**
+   * The write itself when the integration keeps the document: stored only if
+   * it still has the fingerprint the preflight read, in one step on the
+   * server. The answer is the stored document, so there is nothing to verify
+   * afterwards.
+   */
+  private async compareAndSetSharedHouse(
+    operationId: string,
+    safeDocument: SharedHouseConfiguration,
+    expectedFingerprint: string | null,
+  ): Promise<DashboardConfigurationSaveResult> {
+    const written = await this.documents.write('shared_house', safeDocument, expectedFingerprint);
+    if (written.status !== 'saved' && written.status !== 'conflict') {
+      logPersistence(written.status === 'error' ? 'error' : 'warn', 'save:transport-failed', {
+        operationId,
+        status: written.status,
+        reason: written.status === 'error' ? written.reason ?? 'unknown' : written.status,
+      });
+      return written;
+    }
+    const value = written.status === 'saved' ? written.snapshot.value : written.current.value;
+    const stored = value === null ? null : parseSharedHouseConfiguration(value);
+    if (value !== null && !stored) {
+      logPersistence('error', 'save:invalid-document', { operationId, stage: written.status });
+      return { status: 'error', reason: 'invalid_document' };
+    }
+    if (written.status === 'conflict') {
+      logPersistence('warn', 'save:conflict', {
+        operationId,
+        expectedRevision: safeDocument.revision,
+        currentRevision: stored?.revision ?? null,
+      });
+      return { status: 'conflict', current: stored };
+    }
+    if (!stored) return { status: 'error', reason: 'write_not_confirmed' };
+    logPersistence('info', 'save:confirmed', { operationId, revision: stored.revision, attempts: 1 });
+    return { status: 'saved', document: stored };
+  }
+
   async saveSharedHouseConfiguration(
     document: SharedHouseConfiguration,
     expectedRevision: number | null,
+    expectedDocument?: SharedHouseConfiguration | null,
   ): Promise<DashboardConfigurationSaveResult> {
     const operationId = `save-${Date.now().toString(36)}`;
     logPersistence('info', 'save:start', {
@@ -534,20 +710,32 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
       return { status: 'error', reason: 'invalid_revision' };
     }
 
-    const currentResult = await this.readRaw();
+    const preflight = await this.readSharedHouse();
+    const currentResult = preflight.result;
     logPersistence('info', 'save:preflight', {
       operationId,
       status: currentResult.status,
       currentRevision: currentResult.status === 'found' ? currentResult.document.revision : null,
+      transport: preflight.transport,
     });
     if (currentResult.status === 'found') {
       if (expectedRevision === null || currentResult.document.revision !== expectedRevision) {
+        return { status: 'conflict', current: currentResult.document };
+      }
+      if (expectedDocument && !isSameSharedHouseConfiguration(currentResult.document, expectedDocument)) {
+        // The same revision with other content: another device published it
+        // while this one believed its own copy was current.
+        logPersistence('warn', 'save:diverged', { operationId, revision: expectedRevision });
         return { status: 'conflict', current: currentResult.document };
       }
     } else if (currentResult.status === 'empty') {
       if (expectedRevision !== null) return { status: 'conflict', current: null };
     } else {
       return currentResult;
+    }
+
+    if (preflight.transport === 'integration') {
+      return this.compareAndSetSharedHouse(operationId, safeDocument, preflight.fingerprint);
     }
 
     try {

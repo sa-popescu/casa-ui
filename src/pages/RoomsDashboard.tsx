@@ -32,7 +32,7 @@ import {
 } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { GRID_ENGINE_BREAKPOINTS } from '../components/dashboard/DashboardGrid';
+import { GRID_ENGINE_BREAKPOINTS } from '../components/dashboard/gridBreakpoints';
 import type { GridEngineBreakpoint } from '../components/dashboard/dashboardBreakpointConfig';
 import { RoomSensorStrip, type RoomSensorStripItem } from '../components/rooms/RoomSensorStrip';
 import { disambiguateEntityLabels, resolveEntityReading } from '../services/roomReadings';

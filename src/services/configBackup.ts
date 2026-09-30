@@ -4,6 +4,7 @@ import {
 } from './widgetSecrets';
 import { REAL_DASHBOARD_RECOVERY_STORAGE_KEY } from './dashboardRuntime';
 import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
+import { readDocumentLocale, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
 
 const BACKUP_SCHEMA = 'ha-dashboard-builder-backup';
 const BACKUP_VERSION = 1;
@@ -201,16 +202,22 @@ export function serializeDashboardBackup(payload: DashboardBackupPayload) {
   return JSON.stringify(payload, null, 2);
 }
 
-export function parseDashboardBackup(raw: string): DashboardBackupPayload {
+/**
+ * The errors thrown here reach the person restoring the file, so they are
+ * worded in the language the interface is showing.
+ */
+export function parseDashboardBackup(raw: string, locale: AppLocale = readDocumentLocale()): DashboardBackupPayload {
+  const fail = (key: Parameters<typeof translateForLocale>[1], parameters?: Parameters<typeof translateForLocale>[2]) =>
+    new Error(translateForLocale(locale, key, parameters));
   let parsed: unknown;
   try {
     parsed = JSON.parse(raw);
   } catch {
-    throw new Error('Il file selezionato non contiene JSON valido.');
+    throw fail('settings.backup.error.invalidJson');
   }
 
   if (!isRecord(parsed)) {
-    throw new Error('Formato backup non valido.');
+    throw fail('settings.backup.error.invalidFormat');
   }
 
   const schema = parsed.schema;
@@ -219,10 +226,10 @@ export function parseDashboardBackup(raw: string): DashboardBackupPayload {
   const strictEntries = normalizeBackupEntries(parsed.entries);
   if (schema === BACKUP_SCHEMA && version === BACKUP_VERSION) {
     if (typeof exportedAt !== 'string' || exportedAt.trim().length === 0) {
-      throw new Error('Il backup non contiene la data di esportazione.');
+      throw fail('settings.backup.error.missingDate');
     }
     if (!strictEntries || Object.keys(strictEntries).length === 0) {
-      throw new Error('Il backup non contiene configurazioni dashboard ripristinabili.');
+      throw fail('settings.backup.error.noEntries');
     }
     return {
       schema: BACKUP_SCHEMA,
@@ -246,12 +253,12 @@ export function parseDashboardBackup(raw: string): DashboardBackupPayload {
   }
 
   if (schema !== BACKUP_SCHEMA) {
-    throw new Error('Formato backup non riconosciuto.');
+    throw fail('settings.backup.error.unknownFormat');
   }
   if (version !== BACKUP_VERSION) {
-    throw new Error(`Versione backup non supportata: ${String(version)}.`);
+    throw fail('settings.backup.error.unsupportedVersion', { version: String(version) });
   }
-  throw new Error('Il backup non contiene configurazioni dashboard ripristinabili.');
+  throw fail('settings.backup.error.noEntries');
 }
 
 export function clearManagedDashboardStorage(storage: Storage) {

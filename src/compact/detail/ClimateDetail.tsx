@@ -8,6 +8,7 @@ import {
   DetailSection,
   OptionGrid,
   PowerButton,
+  RangeField,
   numberAttribute,
   optionLabel,
   stringAttribute,
@@ -22,9 +23,15 @@ export type ClimateCommands = {
   onFanMode: (mode: string) => void;
   onPreset: (preset: string) => void;
   onSwing: (swing: string) => void;
+  onSwingHorizontal?: (swing: string) => void;
+  // Units that dry the air to a target humidity.
+  onHumidity?: (percent: number) => void;
   // Heat-cool mode: the low and the high set point together.
   onRange?: (low: number, high: number) => void;
 };
+
+// Home Assistant's ClimateEntityFeature.TARGET_HUMIDITY.
+const CLIMATE_TARGET_HUMIDITY = 4;
 
 const MODE_ICONS: Record<string, LucideIcon> = {
   cool: Snowflake,
@@ -67,6 +74,10 @@ export function ClimateDetail({ entity, commands }: { entity: MockEntityState; c
   const fanModes = stringList(attributes?.fan_modes);
   const presets = stringList(attributes?.preset_modes);
   const swings = stringList(attributes?.swing_modes);
+  const horizontalSwings = stringList(attributes?.swing_horizontal_modes);
+  const features = entity.supportedFeatures ?? numberAttribute(attributes, 'supported_features') ?? 0;
+  const targetHumidity = numberAttribute(attributes, 'humidity');
+  const canSetHumidity = (features & CLIMATE_TARGET_HUMIDITY) !== 0 && targetHumidity !== undefined && Boolean(commands.onHumidity);
   const onRange = commands.onRange;
   // In heat-cool the unit keeps the room between two set points and reports
   // no single one.
@@ -165,6 +176,29 @@ export function ClimateDetail({ entity, commands }: { entity: MockEntityState; c
             onChange={commands.onSwing}
           />
         </DetailSection>
+      ) : null}
+
+      {horizontalSwings.length > 1 && commands.onSwingHorizontal ? (
+        <DetailSection title={t('detailExtras.swingHorizontal')}>
+          <ChoiceRow
+            label={t('detailExtras.swingHorizontal')}
+            options={horizontalSwings.map((swing) => ({ value: swing, label: label(swing) }))}
+            value={stringAttribute(attributes, 'swing_horizontal_mode')}
+            onChange={commands.onSwingHorizontal}
+          />
+        </DetailSection>
+      ) : null}
+
+      {canSetHumidity && targetHumidity !== undefined && commands.onHumidity ? (
+        <RangeField
+          label={t('detailExtras.humidity')}
+          value={targetHumidity}
+          min={numberAttribute(attributes, 'min_humidity') ?? 30}
+          max={numberAttribute(attributes, 'max_humidity') ?? 99}
+          step={numberAttribute(attributes, 'target_humidity_step') ?? 1}
+          format={(value) => `${formatNumber(value, { maximumFractionDigits: 0 })}%`}
+          onCommit={commands.onHumidity}
+        />
       ) : null}
     </>
   );

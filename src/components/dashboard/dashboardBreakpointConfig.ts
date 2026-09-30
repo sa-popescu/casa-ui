@@ -1,4 +1,4 @@
-import { GRID_ENGINE_BREAKPOINTS } from './DashboardGrid';
+import { GRID_ENGINE_BREAKPOINTS } from './gridBreakpoints';
 import type { WidgetKind } from '../../types/dashboardModels';
 import {
   DASHBOARD_GRID_BREAKPOINT_ORDER,

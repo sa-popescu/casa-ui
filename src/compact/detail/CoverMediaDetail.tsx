@@ -1,7 +1,10 @@
 import { ArrowDown, ArrowUp, Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
+import type { MediaGroupAction, MediaGroupingOptions } from '../../pages/media/mediaSurfaceModel';
 import type { MockEntityState } from '../../types/ha';
 import { ChoiceRow, DetailSection, PowerButton, RangeField, numberAttribute, stringAttribute, stringList } from './DetailParts';
+import { MediaGroupSection } from './MediaGroupSection';
+import { MediaExtras, type MediaExtraCommands } from './MediaExtras';
 
 export type CoverCommands = {
   onOpen: () => void;
@@ -100,9 +103,19 @@ export type MediaCommands = {
   onVolume: (percent: number) => void;
   onPower: () => void;
   onSource: (source: string) => void;
-};
+  // Speaker groups; without it the detail offers none.
+  onGroup?: (action: MediaGroupAction) => Promise<boolean> | void;
+} & MediaExtraCommands;
 
-export function MediaDetail({ entity, commands }: { entity: MockEntityState; commands: MediaCommands }) {
+export function MediaDetail({
+  entity,
+  commands,
+  grouping,
+}: {
+  entity: MockEntityState;
+  commands: MediaCommands;
+  grouping?: MediaGroupingOptions | null;
+}) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const isOff = entity.state === 'off' || entity.state === 'standby';
@@ -149,6 +162,8 @@ export function MediaDetail({ entity, commands }: { entity: MockEntityState; com
         />
       ) : null}
 
+      {!isOff ? <MediaExtras entity={entity} commands={commands} /> : null}
+
       {!isOff && sources.length > 1 ? (
         <DetailSection title={t('compact.detail.source')}>
           <ChoiceRow
@@ -159,6 +174,8 @@ export function MediaDetail({ entity, commands }: { entity: MockEntityState; com
           />
         </DetailSection>
       ) : null}
+
+      {!isOff && grouping && commands.onGroup ? <MediaGroupSection grouping={grouping} onGroup={commands.onGroup} /> : null}
 
       {!isOff ? (
         <PowerButton isOn onLabel={t('compact.detail.turnOn')} offLabel={t('compact.detail.turnOff')} onClick={commands.onPower} />

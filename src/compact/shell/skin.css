@@ -271,3 +271,10 @@
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
 }
+
+/* The row of room chips scrolls sideways; room above and below keeps the
+   chips' 44 px targets (compact.css, "Hit areas") and focus rings unclipped. */
+.cx-root div:has(> nav > .rooms-room-chip) {
+  padding-block: 0.25rem;
+  margin-block: -0.25rem;
+}

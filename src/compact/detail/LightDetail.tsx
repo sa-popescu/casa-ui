@@ -1,16 +1,21 @@
+import { useEffect, useRef } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import type { MockEntityState } from '../../types/ha';
-import { DetailSection, PowerButton, RangeField, numberAttribute, stringList } from './DetailParts';
+import { DetailSection, PowerButton, RangeField, numberAttribute, stringAttribute, stringList } from './DetailParts';
+import { SelectField } from './DeviceParts';
+import './detailExtras.css';
 
 export type LightCommands = {
   onPower: () => void;
   onBrightness: (percent: number) => void;
   onColorTemp: (kelvin: number) => void;
   onColor: (hs: [number, number]) => void;
+  // The light's own effects (a WLED preset, a colour loop), when it has any.
+  onEffect?: (effect: string) => void;
 };
 
-// A few colours one tap away; the full picker stays in "All controls".
+// A few colours one tap away, and the system colour picker for any other.
 const SWATCHES: Array<{ key: TranslationKey; hs: [number, number]; css: string }> = [
   { key: 'controls.light.color.amber', hs: [36, 90], css: 'hsl(36 95% 55%)' },
   { key: 'controls.light.color.blue', hs: [220, 80], css: 'hsl(220 85% 58%)' },
@@ -26,6 +31,61 @@ function matchesSwatch(current: [number, number] | undefined, swatch: [number, n
   if (!current) return false;
   const hueDistance = Math.abs(current[0] - swatch[0]) % 360;
   return Math.min(hueDistance, 360 - hueDistance) <= 12 && Math.abs(current[1] - swatch[1]) <= 15;
+}
+
+// Home Assistant's hs_color is HSV hue (0–360) and saturation (0–100); the
+// picker speaks hex at full value.
+export function hsToHex([hue, saturation]: [number, number]): string {
+  const s = Math.min(100, Math.max(0, saturation)) / 100;
+  const channel = (n: number) => {
+    const k = (n + hue / 60) % 6;
+    const value = 1 - s * Math.max(0, Math.min(k, 4 - k, 1));
+    return Math.round(value * 255).toString(16).padStart(2, '0');
+  };
+  return `#${channel(5)}${channel(3)}${channel(1)}`;
+}
+
+export function hexToHs(hex: string): [number, number] | undefined {
+  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
+  if (!match) return undefined;
+  const value = Number.parseInt(match[1], 16);
+  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => channel / 255);
+  const max = Math.max(r, g, b);
+  const delta = max - Math.min(r, g, b);
+  let hue = 0;
+  if (delta > 0) {
+    if (max === r) hue = 60 * (((g - b) / delta) % 6);
+    else if (max === g) hue = 60 * ((b - r) / delta + 2);
+    else hue = 60 * ((r - g) / delta + 4);
+  }
+  if (hue < 0) hue += 360;
+  const saturation = max === 0 ? 0 : (delta / max) * 100;
+  return [Math.round(hue), Math.round(saturation)];
+}
+
+// The native colour input reports every step of a drag as input; the light
+// gets one command, when the picker closes on a colour.
+function CustomColorInput({ value, label, onPick }: { value: string; label: string; onPick: (hex: string) => void }) {
+  const ref = useRef<HTMLInputElement | null>(null);
+  const onPickRef = useRef(onPick);
+  onPickRef.current = onPick;
+  // Follows the light's colour, except while the picker is in use.
+  useEffect(() => {
+    const input = ref.current;
+    if (input && document.activeElement !== input) input.value = value;
+  }, [value]);
+  useEffect(() => {
+    const input = ref.current;
+    if (!input) return;
+    const handleChange = () => onPickRef.current(input.value);
+    input.addEventListener('change', handleChange);
+    return () => input.removeEventListener('change', handleChange);
+  }, []);
+  return (
+    <label className="cx-swatch cx-swatch--custom" title={label}>
+      <input ref={ref} type="color" defaultValue={value} aria-label={label} />
+    </label>
+  );
 }
 
 function readHs(value: unknown): [number, number] | undefined {
@@ -48,6 +108,8 @@ export function LightDetail({ entity, commands }: { entity: MockEntityState; com
   const kelvin = numberAttribute(attributes, 'color_temp_kelvin') ?? Math.round((minKelvin + maxKelvin) / 2);
   // A white light has no current colour, so no swatch shows as chosen.
   const currentHs = isOn && COLOR_MODES.has(String(attributes?.color_mode ?? '')) ? readHs(attributes?.hs_color) : undefined;
+  const effects = stringList(attributes?.effect_list);
+  const effect = stringAttribute(attributes, 'effect');
 
   return (
     <>
@@ -91,8 +153,32 @@ export function LightDetail({ entity, commands }: { entity: MockEntityState; com
                 aria-label={t('compact.detail.setColor', { color: t(swatch.key) })}
               />
             ))}
+            <CustomColorInput
+              value={currentHs ? hsToHex(currentHs) : '#ffffff'}
+              label={t('detailExtras.customColor')}
+              onPick={(hex) => {
+                const hs = hexToHs(hex);
+                if (hs) commands.onColor(hs);
+              }}
+            />
           </div>
         </DetailSection>
+      ) : null}
+
+      {effects.length > 0 && commands.onEffect ? (
+        <ul className="cx-detail-list">
+          <li className="cx-detail-list__row">
+            <span className="cx-detail-list__label">{t('detailExtras.effect')}</span>
+            <SelectField
+              label={t('detailExtras.effect')}
+              value={effect ?? ''}
+              options={effects.map((name) => ({ value: name, label: name }))}
+              onChange={(name) => {
+                if (name) commands.onEffect?.(name);
+              }}
+            />
+          </li>
+        </ul>
       ) : null}
     </>
   );

@@ -1,5 +1,5 @@
 import type { DashboardGridBreakpoint } from '../../types/widgetTypeLayout';
-import { GRID_ENGINE_BREAKPOINTS } from './DashboardGrid';
+import { GRID_ENGINE_BREAKPOINTS } from './gridBreakpoints';
 
 export const DASHBOARD_VIEWPORT_PREVIEW_MODES = ['auto', 'desktop', 'tablet', 'compact', 'mobile'] as const;
 export type DashboardViewportPreviewMode = (typeof DASHBOARD_VIEWPORT_PREVIEW_MODES)[number];

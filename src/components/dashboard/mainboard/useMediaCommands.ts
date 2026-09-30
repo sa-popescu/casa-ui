@@ -1,7 +1,6 @@
 import type { Widget, GridItem } from '../../../types/dashboardModels';
 import type { MockEntityState, MockEntityStateMap } from '../../../types/ha';
 import type { useDashboardState } from '../../../hooks/useDashboardState';
-import type { MediaPlayRequest } from '../../settings/MediaControls';
 import { useI18n } from '../../../i18n/I18nProvider';
 import {
   MEDIA_COMMAND_TTL_MS,
@@ -27,6 +26,14 @@ type SpeakerActions = Pick<
   | 'setSpeakerOutputDevice'
   | 'toggleSpeakerGroupMember'
 >;
+
+// Something to play on a player: Home Assistant's play_media call.
+export type MediaPlayRequest = {
+  mediaContentId: string;
+  mediaContentType: string;
+  enqueue?: 'add' | 'next' | 'play' | 'replace';
+  announce?: boolean;
+};
 
 type ContextSpeakerLike = {
   durationSeconds?: number;
@@ -875,46 +882,6 @@ export function useMediaEntityCommands({
     });
   };
 
-  /**
-   * `join` is addressed to the player that keeps playing, and the members
-   * listed follow it. That is why sending the living room to the kitchen calls
-   * the service on the living room.
-   */
-  const joinEntityToPlayer = (leaderEntityId: string, memberEntityId: string) => {
-    const member = memberEntityId.trim();
-    if (!member) {
-      return;
-    }
-    run({
-      key: `media-group-join-${member}`,
-      entityId: leaderEntityId,
-      domain: 'media_player',
-      service: 'join',
-      payload: { group_members: [member] },
-      timeoutMs: MEDIA_COMMAND_TTL_MS,
-      confirm: (entity) => {
-        const members = entity?.groupMembers ?? toStringArray(entity?.rawAttributes?.group_members);
-        return members.includes(member);
-      },
-      errorMessage: t('command.media.join'),
-    });
-  };
-
-  const unjoinEntity = (entityId: string) => {
-    run({
-      key: 'media-group-unjoin',
-      entityId,
-      domain: 'media_player',
-      service: 'unjoin',
-      timeoutMs: MEDIA_COMMAND_TTL_MS,
-      confirm: (entity) => {
-        const members = entity?.groupMembers ?? toStringArray(entity?.rawAttributes?.group_members);
-        return members.length <= 1;
-      },
-      errorMessage: t('command.media.leave'),
-    });
-  };
-
   return {
     toggleEntityPlayback,
     toggleEntityPower,
@@ -926,7 +893,5 @@ export function useMediaEntityCommands({
     toggleEntityShuffle,
     cycleEntityRepeatMode,
     selectEntitySource,
-    joinEntityToPlayer,
-    unjoinEntity,
   };
 }

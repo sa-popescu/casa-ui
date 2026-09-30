@@ -304,7 +304,9 @@ function describeEntityTile(
       const deviceClass = stringAttribute(entity, 'device_class');
       return {
         ...base,
-        isOn: !off,
+        // "On" is playing: an idle or paused player is not on under "On now",
+        // and its icon offers to play, not to pause.
+        isOn: playing,
         status: playing
           ? title ? t('compact.state.playingTitle', { title }) : t('compact.state.playing')
           : paused ? t('compact.state.paused') : off ? t('compact.state.off') : t('compact.state.on'),

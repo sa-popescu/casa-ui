@@ -68,7 +68,6 @@ function renderSheet(
       deviceRegistry={[{ id: 'device', name: 'Device' }]}
       commands={handlers}
       onClose={vi.fn()}
-      onShowAllControls={vi.fn()}
       history={options.history}
     />,
   );
@@ -81,7 +80,7 @@ describe('compact details for the added kinds', () => {
       'scene.movie': { state: new Date(Date.now() - 5 * 60_000).toISOString() },
     });
     expect(sheet.textContent).toContain('Last activated 5 minutes ago');
-    // Only an action here: no "All controls" to a panel that has nothing.
+    // Only an action here, and no way to a full panel: there is none.
     expect(within(sheet).queryByRole('button', { name: 'All controls' })).toBeNull();
     await act(async () => {
       fireEvent.click(within(sheet).getByRole('button', { name: 'Activate' }));

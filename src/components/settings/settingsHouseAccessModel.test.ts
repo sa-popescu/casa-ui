@@ -20,11 +20,22 @@ describe('settingsHouseAccessModel', () => {
     expect(members[1]?.name).toBe('Zoe');
   });
 
+  it('sorts members by the alphabet of the language the interface is showing', () => {
+    const members = [
+      { id: 'a', name: 'Șerban' },
+      { id: 'b', name: 'Sorin' },
+    ];
+    // Romanian puts Ș after S; the neutral order treats it as a plain S.
+    expect(normalizeHouseMembers(members, 'ro').map((member) => member.name)).toEqual(['Sorin', 'Șerban']);
+    expect(normalizeHouseMembers(members, 'en').map((member) => member.name)).toEqual(['Șerban', 'Sorin']);
+  });
+
   it('maps Home Assistant role labels to the sharing contract', () => {
     expect(resolveDashboardShareRoleKey('Owner')).toBe('creator');
     expect(resolveDashboardShareRoleKey('Amministratore Admin')).toBe('admin');
     expect(resolveDashboardShareRoleKey('Utente')).toBe('member');
-    expect(resolveDashboardShareRoleLabel('creator')).toBe('Creatore');
+    expect(resolveDashboardShareRoleLabel('creator', 'it')).toBe('Creatore');
+    expect(resolveDashboardShareRoleLabel('member', 'ro')).toBe('Membru');
   });
 
   it('round-trips a valid role-scoped sharing payload', () => {

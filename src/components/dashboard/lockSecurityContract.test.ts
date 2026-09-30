@@ -26,12 +26,19 @@ describe('lock command security contract', () => {
     expect(mainBoard).toContain("requestAuthenticatedLockAction(targetWidget, 'open'");
   });
 
-  it('does not pass the stored code directly from LockControls to sensitive actions', () => {
-    const controls = readSource('src/components/settings/LockControls.tsx');
+  it('does not pass a stored code from the lock detail or the card settings to sensitive actions', () => {
+    const detail = readSource('src/compact/detail/LockDetail.tsx');
+    const settings = readSource('src/compact/detail/CardSettingsSheet.tsx');
+    const mainBoard = readSource('src/components/dashboard/MainBoard.tsx');
 
-    expect(controls).toContain('onUnlock()');
-    expect(controls).toContain('onOpen()');
-    expect(controls).not.toContain('onUnlock(actionCode)');
-    expect(controls).not.toContain('onOpen(actionCode)');
+    // The detail's unlock and open take no code: MainBoard's protected flow
+    // asks for it, or for a device confirmation.
+    expect(detail).toContain('onUnlock: () => void;');
+    expect(detail).toContain('onOpen: () => void;');
+    expect(mainBoard).toContain('onUnlock: () => void unlockDoorFromContext(),');
+    expect(mainBoard).toContain('onOpen: () => void openDoorFromContext(),');
+    // The settings only store codes; they never run a lock command.
+    expect(settings).toContain('setWidgetSecrets(');
+    expect(settings).not.toMatch(/unlockDoor|openDoor|lockDoor|callHaService/);
   });
 });

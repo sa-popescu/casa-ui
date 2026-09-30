@@ -52,7 +52,7 @@ export function SettingsHouseAccessSection({
   currentUserName,
   currentUserRole,
 }: SettingsHouseAccessSectionProps) {
-  const { t } = useI18n();
+  const { t, locale } = useI18n();
   const dashboardSecurity = useDashboardSecurity();
   const importInputRef = useRef<HTMLInputElement | null>(null);
   const [shareFeedback, setShareFeedback] = useState<Feedback>({
@@ -60,7 +60,7 @@ export function SettingsHouseAccessSection({
     text: '',
   });
 
-  const members = normalizeHouseMembers(houseMembers);
+  const members = normalizeHouseMembers(houseMembers, locale);
   const visibleMembers = members.slice(0, 4);
   const hiddenMembersCount = Math.max(0, members.length - visibleMembers.length);
   const currentRoleKey = resolveDashboardShareRoleKey(currentUserRole);

@@ -111,5 +111,11 @@ export function useVisibleHomeAttention({
     suppressItems(items, 'until_change');
   }, [items, suppressItems]);
 
-  return { items, now, snooze, ignore, ignoreAll };
+  // Who an Ignore or a Snooze reaches, for the inbox to say so: the household
+  // when this user's choices are written to Home Assistant, which takes an
+  // administrator and a connection, this device otherwise.
+  const dismissalScope: 'household' | 'device' =
+    syncOptions.connected && syncOptions.canWrite && Boolean(syncOptions.callApi) ? 'household' : 'device';
+
+  return { items, now, snooze, ignore, ignoreAll, dismissalScope };
 }

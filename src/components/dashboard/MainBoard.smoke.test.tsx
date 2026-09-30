@@ -130,6 +130,52 @@ describe('MainBoard smoke', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Ceiling lamp' })).toBeNull());
   }, 30_000);
 
+  it('opens a player’s detail from the Media page', async () => {
+    renderBoard();
+    await findRoom('Living room');
+
+    fireEvent.click(sidebarButton('Media'));
+    fireEvent.click(await screen.findByRole('button', { name: 'Open Television' }, { timeout: LOAD_TIMEOUT }));
+    const sheet = await screen.findByRole('dialog', { name: 'Television' });
+    expect(within(sheet).getByTestId('compact-device-detail')).toBeTruthy();
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close device panel' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Television' })).toBeNull());
+  }, 60_000);
+
+  it('edits a card’s settings from Home’s edit mode, through the edit session', async () => {
+    renderBoard();
+    await findRoom('Living room');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Settings for Ceiling lamp' }, { timeout: LOAD_TIMEOUT }));
+    const sheet = await screen.findByRole('dialog', { name: 'Ceiling lamp' });
+    expect(within(sheet).getByTestId('card-settings')).toBeTruthy();
+
+    fireEvent.change(within(sheet).getByLabelText('Name'), { target: { value: 'Big lamp' } });
+    expect(await screen.findByRole('dialog', { name: 'Big lamp' })).toBeTruthy();
+    // Unsaved until the session is saved, like every other edit.
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+
+    fireEvent.click(within(screen.getByRole('dialog', { name: 'Big lamp' })).getByRole('button', { name: 'Close card settings' }));
+    await waitFor(() => expect(screen.queryByTestId('card-settings')).toBeNull());
+  }, 60_000);
+
+  it('sets the weather’s unit from Home’s edit mode, even on a layout with no weather section yet', async () => {
+    renderBoard();
+    await findRoom('Living room');
+
+    fireEvent.click(await screen.findByRole('button', { name: 'Edit' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Weather' }, { timeout: LOAD_TIMEOUT }));
+    const sheet = await screen.findByTestId('weather-settings');
+    const fahrenheit = within(sheet).getByRole('radio', { name: '°F' });
+    expect(fahrenheit.getAttribute('aria-checked')).toBe('false');
+
+    fireEvent.click(fahrenheit);
+    await waitFor(() => expect(within(screen.getByTestId('weather-settings')).getByRole('radio', { name: '°F' }).getAttribute('aria-checked')).toBe('true'));
+    expect(screen.getByText('Unsaved changes')).toBeTruthy();
+  }, 60_000);
+
   it('keeps the tiles but takes their toggles away while offline', async () => {
     renderBoard();
     const kitchen = await findRoom('Kitchen');

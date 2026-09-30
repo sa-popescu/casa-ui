@@ -1,4 +1,4 @@
-import type { SensorConnectionState } from '../../settings/types';
+export type SensorConnectionState = 'online' | 'offline' | 'unknown';
 import type { Widget } from '../../../types/dashboardModels';
 import type { MockEntityState } from '../../../types/ha';
 import {

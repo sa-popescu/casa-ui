@@ -31,7 +31,7 @@ type UpdatesCenterModalProps = {
   canManage: boolean;
   /** update.install — installs the available update. */
   onInstall: (entityId: string) => Promise<boolean>;
-  /** update.skip — marks the currently available update as skipped ("Rimanda"). */
+  /** update.skip — marks the currently available update as skipped (the Skip action). */
   onSkip: (entityId: string) => Promise<boolean>;
   onUpdateAll: () => void;
 };
@@ -39,10 +39,10 @@ type UpdatesCenterModalProps = {
 type Pending = { id: string; action: 'install' | 'skip' } | null;
 
 /**
- * "Centro Aggiornamenti" secondary page.
+ * Updates centre secondary page.
  * Desktop: centered overlay. Mobile: full-screen page with a back arrow.
  * Shows only the components with an update available; tap a card to expand
- * it and reveal the "Rimanda" (update.skip) / "Aggiorna" (update.install) actions.
+ * it and reveal the Skip (update.skip) and Update (update.install) actions.
  * Services follow the official Home Assistant `update` integration (called over
  * the WebSocket API via call_service).
  */

@@ -21,6 +21,7 @@ const PANEL_BRIDGE_CAPABILITIES = Object.freeze([
   "batched_states",
   "heartbeat_ping",
   "live_areas",
+  "shared_documents",
 ]);
 // State changes are gathered this long and sent as one message, so a burst
 // of events re-renders the dashboard once instead of once per entity.
@@ -42,6 +43,7 @@ const ALLOWED_WS_TYPES = new Set([
   "config/floor_registry/delete",
   "casaui/radio/stations", "casaui/radio/favorite",
   "casaui/tv/session",
+  "casaui/config/get", "casaui/config/set",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -117,6 +119,34 @@ const isValidAppConfigurations = (value) =>
   typeof value.updatedAt === "string" && Number.isFinite(Date.parse(value.updatedAt)) &&
   typeof value.updatedByUserId === "string" &&
   isRecord(value.apps);
+// The Casa UI integration's shared documents, each with the shape it must have.
+const SHARED_DOCUMENTS = new Map([
+  ["shared_house", isValidSharedHouseDocument],
+  ["dashboard_revisions", isValidDashboardRevisionHistory],
+  ["app_configurations", isValidAppConfigurations],
+]);
+// The SHA-256 the integration answers for a stored document, sent back on a write.
+const SHARED_DOCUMENT_FINGERPRINT = /^[0-9a-f]{64}$/;
+// The integration refuses larger documents; the bridge does not pass them on.
+const SHARED_DOCUMENT_MAX_CHARS = 1048576;
+const hasOnlyKeys = (message, keys) => Object.keys(message).every((key) => keys.includes(key));
+const isValidSharedDocumentWrite = (message) => {
+  if (!SHARED_DOCUMENTS.has(message.document)) return false;
+  if (!hasOnlyKeys(message, ["type", "document", "value", "expected_fingerprint"])) return false;
+  if (!("value" in message) || !("expected_fingerprint" in message)) return false;
+  const fingerprint = message.expected_fingerprint;
+  if (fingerprint !== null && !(typeof fingerprint === "string" && SHARED_DOCUMENT_FINGERPRINT.test(fingerprint))) {
+    return false;
+  }
+  if (message.value === null) return true;
+  if (!SHARED_DOCUMENTS.get(message.document)(message.value)) return false;
+  try {
+    const encoded = JSON.stringify(message.value);
+    return typeof encoded === "string" && encoded.length <= SHARED_DOCUMENT_MAX_CHARS;
+  } catch {
+    return false;
+  }
+};
 const isValidCoreUserData = (value) => {
   if (!isRecord(value)) return false;
   const fields = Object.keys(value);
@@ -174,6 +204,15 @@ const isValidWsMessage = (message) => {
     return (message.session === undefined || (typeof message.session === "string" && TV_SESSION_ID.test(message.session))) &&
       Object.keys(message).every((key) => key === "type" || key === "session");
   }
+  if (message.type === "casaui/config/get") {
+    // Exactly { type, document }, for one of the three shared documents.
+    return SHARED_DOCUMENTS.has(message.document) && hasOnlyKeys(message, ["type", "document"]);
+  }
+  if (message.type === "casaui/config/set") {
+    // Exactly { type, document, value, expected_fingerprint }: a whole document
+    // of that kind (or null to clear it) and the fingerprint it was based on.
+    return isValidSharedDocumentWrite(message);
+  }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});
 };
@@ -195,6 +234,14 @@ const restErrorMessage = (error) => {
     if (typeof error.error === "string" && error.error.trim()) return error.error.trim();
   }
   return "The Home Assistant REST request failed.";
+};
+// A websocket command rejects with Home Assistant's { code, message }, not with
+// an Error. The message ("Unknown command.", "Unauthorized") is what tells the
+// dashboard an older integration from a refusal, so it is passed on.
+const wsErrorMessage = (error) => {
+  if (error instanceof Error && error.message.trim()) return error.message.trim();
+  if (isRecord(error) && typeof error.message === "string" && error.message.trim()) return error.message.trim();
+  return "The Home Assistant API request failed.";
 };
 const isValidRestRequest = (method, path, data) => {
   if (typeof method !== "string" || !REST_METHODS.has(method)) return false;
@@ -479,7 +526,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
           type: "ha-panel-call-api-result",
           requestId,
           ok: false,
-          error: error instanceof Error ? error.message : "The Home Assistant API request failed.",
+          error: wsErrorMessage(error),
         });
       }
       return;
@@ -578,6 +625,27 @@ The TV section of the Media page plays the channels of the DigiTV add-on on the 
 - `/api/casaui/tv/<session>/...`, which relays the add-on's own API for that session and nothing else: the channel list, the guide, a channel's stream links, its DASH manifest and segments, and its Widevine licence. Every link in those answers is rewritten to lead back through the same session, so Shaka fetches everything from Home Assistant's own origin and the page's CSP needs no extra origin.
 
 A `<video>` element and Shaka cannot send the Home Assistant token, so the session id in the path is the credential: 256 random bits, bound to the user who asked for it, kept in memory only (a Home Assistant restart forgets it and the page asks again) and refused once that user is deactivated. No path is signed, so `auth/sign_path` is unchanged. An older panel file refuses the command, and the TV page then says it cannot start through Home Assistant.
+
+## Shared documents
+
+Three documents are shared by every device of the house: the dashboard layout with the security and rooms settings (`shared_house`), the archive of the four previous layouts (`dashboard_revisions`) and the app configurations (`app_configurations`: attention dismissals and preferences, automations, TV favourites, room properties, light lockouts). They used to be written with `frontend/set_system_data`, which stores whatever it gets. Two devices that both read revision N could both publish N+1, and the later one silently replaced the other's edits.
+
+The Casa UI integration now keeps them itself (`.storage/casaui_shared_house`, `casaui_dashboard_revisions`, `casaui_app_configurations`) and writes them with compare-and-set:
+
+- `casaui/config/get` with `{ document }` answers `{ document, value, revision, updated_at, fingerprint }`. `fingerprint` is the SHA-256 of the document's canonical JSON, and `value` and `fingerprint` are null while there is no document. Any signed-in user may read, as with `frontend/get_system_data`;
+- `casaui/config/set` with `{ document, value, expected_fingerprint }` stores `value` (null clears the document, which the dashboard reset does) only if the document still has `expected_fingerprint` (null: there was none). The check and the write happen under one lock per document. It answers `{ status: "saved" | "conflict", document, value, revision, updated_at, fingerprint }`: the new document, or the stored one that was not replaced, which the dashboard merges with (the attention dismissals, automations, TV favourites and the layout editor each have their own merge). Only a Home Assistant administrator may write, as `frontend/set_system_data` required; members keep their own choices on their device as before. The integration also checks the shape of each document, that a new layout or app configuration continues the stored revision, and a 1 MiB limit.
+
+The parent passes `casaui/config/get` only as exactly `{ type, document }` and `casaui/config/set` only as exactly `{ type, document, value, expected_fingerprint }`, with `document` one of the three names, `expected_fingerprint` null or 64 lower-case hex characters, and `value` null or a document of that kind (the same checks as `frontend/set_system_data` makes for its key) of at most 1 MiB of JSON. The dashboard refuses the same messages on its side, and `casaui/config/set` is administrative there like `frontend/set_system_data`. The parent advertises `shared_documents`.
+
+Errors of websocket commands now reach the dashboard with Home Assistant's own message (`Unknown command.`, `Unauthorized`) instead of a generic text, since Home Assistant rejects with `{ code, message }` rather than an `Error`.
+
+Moving the documents takes one release:
+
+- on its first access the integration imports each document from the frontend system data key it used to live under, once. If that store cannot be read, the command answers "not supported" and nothing is written, so the dashboard keeps using the old keys rather than an empty store;
+- every write is copied back to the old key, so a Casa UI still open in a tab from before the update, and a rollback, see current data. A write such a tab makes there is taken over when it is the next revision of the stored document, and otherwise replaced by the stored one; an empty or damaged old key never clears the store;
+- a dashboard whose integration answers `Unknown command.`, or whose parent is older and refuses the types, uses `frontend/get_system_data` and `frontend/set_system_data` as before. It decides on its first read and never switches on a write.
+
+The reset marker (`premium-home.dashboard-reset.v1`) stays in the frontend system data.
 
 ## Protocol 6: connection, batching, heartbeat
 
