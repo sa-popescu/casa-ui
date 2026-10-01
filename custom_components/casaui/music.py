@@ -3,20 +3,24 @@
 Websocket commands, for any signed-in user (nothing here is administrative):
 
 * ``casaui/music/browse`` ``{kind, page, limit?, favorite?}`` pages through the
-  library's artists, albums, tracks, playlists or radios, ``limit`` (at most
-  50) at a time, in name order, optionally favourites only;
+  library's artists, albums, tracks, playlists, radios or podcasts, ``limit``
+  (at most 50) at a time, in name order, optionally favourites only;
 * ``casaui/music/search`` ``{query, limit?}`` searches the library;
 * ``casaui/music/item`` ``{uri, page?, limit?}`` answers one item with its
-  tracks, a page at a time (an album's, a playlist's or an artist's, plus an
-  artist's albums);
-* ``casaui/music/play`` ``{uris, player, mode}`` plays up to 50 items now,
-  next or at the end of the queue of one Music Assistant player;
+  tracks or episodes, a page at a time (an album's, a playlist's or an
+  artist's tracks, plus an artist's albums; a podcast's episodes, newest
+  first);
+* ``casaui/music/play`` ``{uris, player, mode, start?}`` plays up to 50 items
+  now, next or at the end of the queue of one Music Assistant player; with
+  ``start`` (a track), one album or playlist plays now from that track on;
 * ``casaui/music/queue`` ``{player, page?, limit?}`` answers what the player
   plays and what comes next;
 * ``casaui/music/queue_command`` ``{player, command}`` skips forward or back,
   or clears the player's queue;
 * ``casaui/music/favorite`` ``{uri, favorite}`` marks a library item as a
-  favourite in Music Assistant or takes the mark off.
+  favourite in Music Assistant or takes the mark off;
+* ``casaui/music/played`` ``{uri, played}`` marks a podcast episode as played
+  or as not played in Music Assistant.
 
 Everything goes through the Music Assistant client of Home Assistant's own
 Music Assistant integration (``entry.runtime_data.mass``), which radio.py
@@ -26,18 +30,29 @@ actions (``music_assistant.play_media``, ``media_player.media_next_track``,
 Assistant checks the user's permission on the player, Music Assistant plays
 as the linked Music Assistant user, and the logbook names who did it.
 
+The one exception is playing an album or a playlist from one of its tracks:
+``music_assistant.play_media`` has no field for the track to start from, so
+that call goes to the client's ``player_queues.play_media`` with
+``start_item``, after the same checks (the user's control of the player, a
+Music Assistant player, loaded providers). It names the Home Assistant user
+the same way the action does (by provider link, softly), so Music Assistant
+plays as the linked user, and a logbook entry with the caller's context
+names who did it.
+
 Items are named by Music Assistant URIs: ``library://<kind>/<id>`` for the
 library, ``<provider instance>://<kind>/<id>`` for a track of a playlist or
-an album that is not in the library. Only the five kinds the page shows are
-accepted, only providers Music Assistant has loaded, and a player only when it
-is a media player of the Music Assistant integration that exists in Music
-Assistant. Covers are paths on Home Assistant (music_images.py).
+an album that is not in the library and for a podcast's episodes (they are
+never library items). Only the kinds the page shows are accepted, only
+providers Music Assistant has loaded, and a player only when it is a media
+player of the Music Assistant integration that exists in Music Assistant.
+Covers are paths on Home Assistant (music_images.py).
 """
 
 from __future__ import annotations
 
 import asyncio
 from collections.abc import Callable
+from datetime import date, datetime
 import logging
 import re
 from typing import Any
@@ -74,8 +89,10 @@ PLAY_TYPE = "casaui/music/play"
 QUEUE_TYPE = "casaui/music/queue"
 QUEUE_COMMAND_TYPE = "casaui/music/queue_command"
 FAVORITE_TYPE = "casaui/music/favorite"
+PLAYED_TYPE = "casaui/music/played"
 
-MEDIA_KINDS = ("artist", "album", "track", "playlist", "radio")
+EPISODE_KIND = "podcast_episode"
+MEDIA_KINDS = ("artist", "album", "track", "playlist", "radio", "podcast", EPISODE_KIND)
 # The browse kinds and the Music Assistant client method that lists each.
 BROWSE_KINDS: dict[str, tuple[str, str]] = {
     "artists": ("artist", "get_library_artists"),
@@ -83,9 +100,32 @@ BROWSE_KINDS: dict[str, tuple[str, str]] = {
     "tracks": ("track", "get_library_tracks"),
     "playlists": ("playlist", "get_library_playlists"),
     "radios": ("radio", "get_library_radios"),
+    "podcasts": ("podcast", "get_library_podcasts"),
 }
-SEARCH_GROUPS = (("artists", "artists"), ("albums", "albums"), ("tracks", "tracks"), ("playlists", "playlists"), ("radios", "radio"))
+# Each answer group of a search: the attribute of Music Assistant's
+# SearchResults it comes from and the one kind it may hold.
+SEARCH_GROUPS = (
+    ("artists", "artists", "artist"),
+    ("albums", "albums", "album"),
+    ("tracks", "tracks", "track"),
+    ("playlists", "playlists", "playlist"),
+    ("radios", "radio", "radio"),
+    ("podcasts", "podcasts", "podcast"),
+)
+SEARCH_MEDIA_TYPES = ["artist", "album", "track", "playlist", "radio", "podcast"]
+# What a list of tracks (an album's, a playlist's, an artist's) shows, as
+# before podcasts: a playlist's episode or audiobook is left out of it.
+TRACK_LIST_KINDS = ("artist", "album", "track", "playlist", "radio")
 PLAY_MODES = ("play", "next", "add")
+# What may start "from a track": the containers Music Assistant's start_item
+# applies to, and the mode that plays them right away.
+START_CONTAINER_KINDS = ("album", "playlist")
+START_MODE = "play"
+# Music Assistant's auth provider type for Home Assistant users
+# (music_assistant_models.auth.AuthProviderType.HOME_ASSISTANT).
+MA_HOME_ASSISTANT_PROVIDER = "homeassistant"
+# Home Assistant's logbook listens for this event (logbook.async_log_entry fires it).
+LOGBOOK_ENTRY_EVENT = "logbook_entry"
 # What each queue command asks the player for, as Home Assistant actions.
 QUEUE_COMMANDS: dict[str, str] = {
     "next": "media_next_track",
@@ -93,11 +133,13 @@ QUEUE_COMMANDS: dict[str, str] = {
     "clear": "clear_playlist",
 }
 
-LIBRARY_URI = re.compile(r"library://(artist|album|track|playlist|radio)/(\d{1,12})")
+LIBRARY_URI = re.compile(r"library://(artist|album|track|playlist|radio|podcast)/(\d{1,12})")
 # A provider instance ("spotify--Ab12cD34", "filesystem_local--x1", "builtin")
-# and its own item id, which may be a path or an address (a builtin radio).
+# and its own item id, which may be a path or an address (a builtin radio, a
+# podcast feed). A podcast's episodes only ever have a provider URI.
 PROVIDER_URI = re.compile(
-    r"([a-z0-9_]{1,40}(?:--[A-Za-z0-9]{1,40})?)://(artist|album|track|playlist|radio)/([^\x00-\x1f\x7f]{1,512})"
+    r"([a-z0-9_]{1,40}(?:--[A-Za-z0-9]{1,40})?)://"
+    r"(artist|album|track|playlist|radio|podcast_episode|podcast)/([^\x00-\x1f\x7f]{1,512})"
 )
 PARENT_SEGMENT = re.compile(r"(?:^|/)\.\.(?:/|$)")
 MAX_URI_LENGTH = 600
@@ -112,8 +154,9 @@ MAX_SEARCH_LIMIT = 25
 MAX_QUERY_LENGTH = 100
 MAX_PLAY_URIS = 50
 # A playlist longer than this lists its first tracks only; playing it still
-# plays all of them.
+# plays all of them. A podcast lists this many of its newest episodes.
 MAX_LISTED_TRACKS = 1000
+MAX_LISTED_EPISODES = MAX_LISTED_TRACKS
 MAX_ARTIST_ALBUMS = 50
 MAX_ARTISTS_PER_ITEM = 5
 MAX_NAME_LENGTH = 300
@@ -147,6 +190,12 @@ class MusicUnauthorizedError(MusicError):
     code = "unauthorized"
 
 
+class InvalidMusicRequestError(MusicError):
+    """Fields that are each valid but do not go together."""
+
+    code = "invalid_format"
+
+
 # ── Validation ──────────────────────────────────────────────────────────────
 
 
@@ -169,6 +218,12 @@ def parse_library_uri(value: Any) -> tuple[str, str] | None:
         return None
     match = LIBRARY_URI.fullmatch(value)
     return (match.group(1), match.group(2)) if match else None
+
+
+def uri_kind(value: Any) -> str | None:
+    """The kind a URI the library may name stands for, else None."""
+    parsed = parse_uri(value)
+    return parsed[1] if parsed else None
 
 
 def clean_query(value: Any) -> str | None:
@@ -199,7 +254,26 @@ def _boolean(value: Any) -> bool:
 
 def _uri(value: Any) -> str:
     if parse_uri(value) is None:
-        raise vol.Invalid("expected a Music Assistant artist, album, track, playlist or radio URI")
+        raise vol.Invalid("expected a Music Assistant artist, album, track, playlist, radio or podcast URI")
+    return value
+
+
+def _item_uri(value: Any) -> str:
+    """An item that has a page of its own: anything but a single episode."""
+    if uri_kind(value) in (None, EPISODE_KIND):
+        raise vol.Invalid("expected a Music Assistant artist, album, track, playlist, radio or podcast URI")
+    return value
+
+
+def _track_uri(value: Any) -> str:
+    if uri_kind(value) != "track":
+        raise vol.Invalid("expected a Music Assistant track URI")
+    return value
+
+
+def _episode_uri(value: Any) -> str:
+    if uri_kind(value) != EPISODE_KIND:
+        raise vol.Invalid("expected a Music Assistant podcast episode URI")
     return value
 
 
@@ -297,6 +371,28 @@ def resolve_player(hass: HomeAssistant, mass: Any, user: Any, entity_id: str, po
     return player_id
 
 
+def active_queue_id(mass: Any, player_id: str) -> str:
+    """The queue a play request goes to, chosen as Home Assistant's own
+    Music Assistant media player does: the queue of the player's active
+    source when there is one, else the player's own queue."""
+    player = mass.players.get(player_id)
+    source = getattr(player, "active_source", None)
+    queue = mass.player_queues.get(source) if isinstance(source, str) and source else None
+    queue_id = getattr(queue, "queue_id", None)
+    return queue_id if isinstance(queue_id, str) and queue_id else player_id
+
+
+def linked_user(context: Any) -> dict[str, Any] | None:
+    """The caller as Music Assistant's user argument, as Home Assistant's own
+    Music Assistant media player names it: the Music Assistant user linked to
+    this Home Assistant user, or (not required) the integration's own account
+    when there is none. Nothing else is impersonated."""
+    user_id = getattr(context, "user_id", None)
+    if not isinstance(user_id, str) or not user_id:
+        return None
+    return {"provider": MA_HOME_ASSISTANT_PROVIDER, "user_id": user_id, "required": False}
+
+
 # ── Answers ─────────────────────────────────────────────────────────────────
 
 
@@ -326,6 +422,51 @@ def _positive_int(value: Any) -> int | None:
     if isinstance(value, float) and value.is_integer():
         value = int(value)
     return value if isinstance(value, int) and value > 0 else None
+
+
+def release_date(item: Any) -> date | None:
+    """The day an item (an episode) came out, from its metadata."""
+    value = getattr(getattr(item, "metadata", None), "release_date", None)
+    if isinstance(value, str):
+        try:
+            value = datetime.fromisoformat(value.strip())
+        except ValueError:
+            return None
+    if isinstance(value, datetime):
+        return value.date()
+    if isinstance(value, date):
+        return value
+    return None
+
+
+def _episode_position(item: Any) -> int:
+    position = getattr(item, "position", 0)
+    return position if isinstance(position, int) and not isinstance(position, bool) else 0
+
+
+def newest_first(episodes: list[Any]) -> list[Any]:
+    """A podcast's episodes, the newest first: by release day, then by the
+    position Music Assistant gives them (the newest has the highest)."""
+    return sorted(
+        episodes,
+        key=lambda episode: (
+            (release_date(episode) or date.min).toordinal(),
+            _episode_position(episode),
+        ),
+        reverse=True,
+    )
+
+
+def episode_progress(item: Any, duration: int | None) -> tuple[bool, int | None]:
+    """(played, seconds to resume at) of an episode, as Music Assistant
+    reports them for the integration's account. An episode played to the end
+    has no resume point."""
+    played = getattr(item, "fully_played", None) is True
+    resume_ms = _positive_int(getattr(item, "resume_position_ms", None))
+    resume = resume_ms // 1000 if resume_ms is not None and not played else None
+    if resume is not None and (resume <= 0 or (duration is not None and resume >= duration)):
+        resume = None
+    return played, resume
 
 
 class MusicSerializer:
@@ -364,7 +505,8 @@ class MusicSerializer:
             return None
         album = getattr(item, "album", None) if kind == "track" else None
         year = getattr(item, "year", None) if kind == "album" else None
-        return {
+        duration = _positive_int(getattr(item, "duration", None)) if kind in ("track", EPISODE_KIND) else None
+        entry: dict[str, Any] = {
             "uri": uri,
             "kind": kind,
             "name": name,
@@ -372,13 +514,25 @@ class MusicSerializer:
             "artists": _names(getattr(item, "artists", None)) if kind in ("album", "track") else [],
             "album": _text(getattr(album, "name", None)) if album is not None else None,
             "year": year if isinstance(year, int) and not isinstance(year, bool) and 0 < year < 10000 else None,
-            "duration": _positive_int(getattr(item, "duration", None)) if kind == "track" else None,
+            "duration": duration,
             "favorite": getattr(item, "favorite", False) is True,
             "image": self.image(item),
         }
+        if kind == "podcast":
+            entry["publisher"] = _text(getattr(item, "publisher", None))
+        if kind == EPISODE_KIND:
+            released = release_date(item)
+            played, resume = episode_progress(item, duration)
+            entry["date"] = released.isoformat() if released else None
+            entry["played"] = played
+            entry["resume"] = resume
+        return entry
 
-    def items(self, items: Any) -> list[dict[str, Any]]:
-        return [entry for entry in (self.item(item) for item in items or []) if entry is not None]
+    def items(self, items: Any, kinds: str | tuple[str, ...] | None = None) -> list[dict[str, Any]]:
+        """The items that serialise, only those of `kinds` when it is given."""
+        wanted = (kinds,) if isinstance(kinds, str) else kinds
+        entries = (self.item(item) for item in items or [])
+        return [entry for entry in entries if entry is not None and (wanted is None or entry["kind"] in wanted)]
 
     def queue_item(self, queue_item: Any) -> dict[str, Any] | None:
         if queue_item is None:
@@ -421,7 +575,7 @@ def _page_answer(entries: list[dict[str, Any]], page: int, limit: int, has_more:
 async def async_browse(
     mass: Any, serializer: MusicSerializer, kind: str, page: int, limit: int, favorite: bool
 ) -> dict[str, Any]:
-    _media_type, method = BROWSE_KINDS[kind]
+    media_type, method = BROWSE_KINDS[kind]
     # One more than a page says whether there is a next one.
     items = await getattr(mass.music, method)(
         favorite=True if favorite else None,
@@ -433,20 +587,20 @@ async def async_browse(
     return {
         "kind": kind,
         "favorite": favorite,
-        **_page_answer(serializer.items(items[:limit]), page, limit, len(items) > limit),
+        **_page_answer(serializer.items(items[:limit], media_type), page, limit, len(items) > limit),
     }
 
 
 async def async_search(mass: Any, serializer: MusicSerializer, query: str, limit: int) -> dict[str, Any]:
     results = await mass.music.search(
         query,
-        media_types=["artist", "album", "track", "playlist", "radio"],
+        media_types=list(SEARCH_MEDIA_TYPES),
         limit=limit,
         library_only=True,
     )
     answer: dict[str, Any] = {"query": query}
-    for key, attribute in SEARCH_GROUPS:
-        answer[key] = serializer.items(list(getattr(results, attribute, None) or [])[:limit])
+    for key, attribute, kind in SEARCH_GROUPS:
+        answer[key] = serializer.items(list(getattr(results, attribute, None) or [])[:limit], kind)
     return answer
 
 
@@ -462,7 +616,7 @@ async def async_item(
     if entry is None or entry["kind"] != kind:
         raise UnknownItemError("Music Assistant has no such item.")
     item_id, provider = getattr(item, "item_id", None), getattr(item, "provider", None)
-    answer: dict[str, Any] = {"item": entry, "tracks": None, "albums": None}
+    answer: dict[str, Any] = {"item": entry, "tracks": None, "albums": None, "episodes": None}
     tracks: list[Any] | None = None
     if kind == "album":
         tracks = list(await mass.music.get_album_tracks(item_id, provider) or [])
@@ -470,16 +624,26 @@ async def async_item(
         tracks = list(await mass.music.get_playlist_tracks(item_id, provider) or [])
     elif kind == "artist":
         albums = list(await mass.music.get_artist_albums(item_id, provider) or [])
-        answer["albums"] = serializer.items(albums[:MAX_ARTIST_ALBUMS])
+        answer["albums"] = serializer.items(albums[:MAX_ARTIST_ALBUMS], "album")
         tracks = list(await mass.music.get_artist_tracks(item_id, provider) or [])
+    elif kind == "podcast":
+        # Music Assistant hands every episode at once (the provider caches its
+        # feed); they are put newest first here and answered a page at a time.
+        episodes = newest_first(list(await mass.music.get_podcast_episodes(item_id, provider) or []))
+        answer["episodes"] = _list_page(serializer, episodes[:MAX_LISTED_EPISODES], EPISODE_KIND, page, limit)
     if tracks is not None:
-        tracks = tracks[:MAX_LISTED_TRACKS]
-        start = page * limit
-        answer["tracks"] = {
-            **_page_answer(serializer.items(tracks[start : start + limit]), page, limit, start + limit < len(tracks)),
-            "total": len(tracks),
-        }
+        answer["tracks"] = _list_page(serializer, tracks[:MAX_LISTED_TRACKS], TRACK_LIST_KINDS, page, limit)
     return answer
+
+
+def _list_page(
+    serializer: MusicSerializer, entries: list[Any], kinds: str | tuple[str, ...], page: int, limit: int
+) -> dict[str, Any]:
+    start = page * limit
+    return {
+        **_page_answer(serializer.items(entries[start : start + limit], kinds), page, limit, start + limit < len(entries)),
+        "total": len(entries),
+    }
 
 
 async def async_queue(
@@ -514,20 +678,77 @@ async def async_queue(
     }
 
 
+def check_start(uris: list[str], mode: str, start: str | None) -> None:
+    """A start track goes with exactly one album or playlist, played now."""
+    if start is None:
+        return
+    if (
+        mode != START_MODE
+        or len(uris) != 1
+        or uri_kind(uris[0]) not in START_CONTAINER_KINDS
+        or uri_kind(start) != "track"
+    ):
+        raise InvalidMusicRequestError("A start track goes with one album or playlist played now.")
+
+
 async def async_play(
-    hass: HomeAssistant, mass: Any, user: Any, context: Any, entity_id: str, uris: list[str], mode: str
+    hass: HomeAssistant,
+    mass: Any,
+    user: Any,
+    context: Any,
+    entity_id: str,
+    uris: list[str],
+    mode: str,
+    start: str | None = None,
 ) -> None:
-    for uri in uris:
+    check_start(uris, mode, start)
+    for uri in [*uris, *([start] if start else [])]:
         check_uri_provider(mass, uri)
-    resolve_player(hass, mass, user, entity_id, POLICY_CONTROL)
+    player_id = resolve_player(hass, mass, user, entity_id, POLICY_CONTROL)
+    if start is None:
+        async with asyncio.timeout(PLAY_TIMEOUT_SECONDS):
+            await hass.services.async_call(
+                MUSIC_ASSISTANT_DOMAIN,
+                "play_media",
+                {"entity_id": entity_id, "media_id": list(uris), "enqueue": mode},
+                blocking=True,
+                context=context,
+            )
+        return
+    await async_play_from(hass, mass, context, entity_id, player_id, uris[0], start)
+
+
+async def async_play_from(
+    hass: HomeAssistant, mass: Any, context: Any, entity_id: str, player_id: str, container: str, start: str
+) -> None:
+    """One album or playlist from one of its tracks on, so the rest follows.
+
+    Music Assistant's own way: player_queues/play_media with start_item, which
+    queues the tracks from that one on. music_assistant.play_media has no field
+    for it, so the client is called directly, the way Home Assistant's Music
+    Assistant media player calls it (the same queue, the caller as the linked
+    user); async_play has checked the player and the providers first.
+    """
     async with asyncio.timeout(PLAY_TIMEOUT_SECONDS):
-        await hass.services.async_call(
-            MUSIC_ASSISTANT_DOMAIN,
-            "play_media",
-            {"entity_id": entity_id, "media_id": list(uris), "enqueue": mode},
-            blocking=True,
-            context=context,
+        await mass.player_queues.play_media(
+            active_queue_id(mass, player_id),
+            media=[container],
+            option=START_MODE,
+            start_item=start,
+            user=linked_user(context),
         )
+    kind = uri_kind(container)
+    # The logbook names who did it, as it does for the action.
+    hass.bus.async_fire(
+        LOGBOOK_ENTRY_EVENT,
+        {
+            "name": "Casa UI",
+            "message": f"played the {kind} from a chosen track",
+            "domain": MUSIC_ASSISTANT_DOMAIN,
+            "entity_id": entity_id,
+        },
+        context=context,
+    )
 
 
 async def async_queue_command(
@@ -549,6 +770,25 @@ async def async_set_favorite(mass: Any, uri: str, favorite: bool) -> None:
         await mass.music.add_item_to_favorites(uri)
     else:
         await mass.music.remove_item_from_favorites(kind, item_id)
+
+
+async def async_set_played(mass: Any, uri: str, played: bool) -> None:
+    """Marks one podcast episode as played, or as not played (which also
+    forgets where it stopped), in Music Assistant's play log for the
+    integration's account, the one whose progress the episode lists show."""
+    _provider, kind, _item_id = check_uri_provider(mass, uri)
+    if kind != EPISODE_KIND:
+        raise UnknownItemError("Only podcast episodes can be marked as played.")
+    try:
+        episode = await mass.music.get_item_by_uri(uri)
+    except Exception as error:  # noqa: BLE001 - reported as an unknown item
+        raise UnknownItemError("Music Assistant has no such episode.") from error
+    if _kind(episode) != EPISODE_KIND:
+        raise UnknownItemError("Music Assistant has no such episode.")
+    if played:
+        await mass.music.mark_item_played(episode, fully_played=True)
+    else:
+        await mass.music.mark_item_unplayed(episode)
 
 
 # ── Websocket commands ──────────────────────────────────────────────────────
@@ -636,7 +876,7 @@ async def _ws_search(hass: HomeAssistant, connection: websocket_api.ActiveConnec
 @websocket_api.websocket_command(
     {
         vol.Required("type"): ITEM_TYPE,
-        vol.Required("uri"): _uri,
+        vol.Required("uri"): _item_uri,
         vol.Optional("page"): _whole(0, MAX_LISTED_TRACKS),
         vol.Optional("limit"): _whole(1, MAX_PAGE_SIZE),
     }
@@ -662,6 +902,7 @@ async def _ws_item(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         vol.Required("uris"): _uris,
         vol.Required("player"): _player,
         vol.Required("mode"): _one_of(PLAY_MODES),
+        vol.Optional("start"): _track_uri,
     }
 )
 @websocket_api.async_response
@@ -669,9 +910,19 @@ async def _ws_play(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     async def work() -> dict[str, Any]:
         mass = music_assistant_client(hass)
         await async_play(
-            hass, mass, connection.user, connection.context(msg), msg["player"], msg["uris"], msg["mode"]
+            hass,
+            mass,
+            connection.user,
+            connection.context(msg),
+            msg["player"],
+            msg["uris"],
+            msg["mode"],
+            msg.get("start"),
         )
-        return {"player": msg["player"], "mode": msg["mode"], "count": len(msg["uris"])}
+        answer: dict[str, Any] = {"player": msg["player"], "mode": msg["mode"], "count": len(msg["uris"])}
+        if "start" in msg:
+            answer["start"] = msg["start"]
+        return answer
 
     await _async_answer(connection, msg, work)
 
@@ -736,6 +987,22 @@ async def _ws_favorite(hass: HomeAssistant, connection: websocket_api.ActiveConn
     await _async_answer(connection, msg, work)
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): PLAYED_TYPE,
+        vol.Required("uri"): _episode_uri,
+        vol.Required("played"): _boolean,
+    }
+)
+@websocket_api.async_response
+async def _ws_played(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> dict[str, Any]:
+        await async_set_played(music_assistant_client(hass), msg["uri"], msg["played"])
+        return {"uri": msg["uri"], "played": msg["played"]}
+
+    await _async_answer(connection, msg, work)
+
+
 class MusicImageHttpView(HomeAssistantView):
     """/api/casaui/music/image/<session>/<image id>: one cover, see music_images.py."""
 
@@ -752,7 +1019,7 @@ class MusicImageHttpView(HomeAssistantView):
         return await self._handler.async_handle(session, image_id)
 
 
-COMMANDS = (_ws_browse, _ws_search, _ws_item, _ws_play, _ws_queue, _ws_queue_command, _ws_favorite)
+COMMANDS = (_ws_browse, _ws_search, _ws_item, _ws_play, _ws_queue, _ws_queue_command, _ws_favorite, _ws_played)
 
 
 def async_register_music(hass: HomeAssistant) -> None:

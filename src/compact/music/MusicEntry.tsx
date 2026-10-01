@@ -7,19 +7,24 @@ import { formatMusicDuration, musicItemOpens, musicSubtitle, musicTitle, type Mu
 
 type MusicEntryProps = {
   item: MusicItem;
-  // An artist, an album or a playlist opens its page; anything else plays.
+  // An artist, an album, a playlist or a podcast opens its page; anything
+  // else plays.
   onOpen: (item: MusicItem) => void;
   // A numbered song of an album.
   position?: number;
+  // A song of an album or a playlist: the tap plays that from this song on,
+  // and the "…" keeps playing this song alone.
+  onPlayFrom?: (item: MusicItem) => void;
 };
 
 /**
  * One item of the library: a card with its cover in a grid (tablets and
  * desktops), a row on phones and in song lists (music.css decides). The main
- * button opens an artist, album or playlist and plays a song or a station
- * now; the "…" beside it has the other ways to play and the favourite.
+ * button opens an artist, album, playlist or podcast and plays a song or a
+ * station now (in an album or a playlist, from that song on); the "…" beside
+ * it has the other ways to play and the favourite.
  */
-export function MusicEntry({ item, onOpen, position }: MusicEntryProps) {
+export function MusicEntry({ item, onOpen, position, onPlayFrom }: MusicEntryProps) {
   const { t } = useI18n();
   const actions = useMusicActions();
   const name = musicTitle(item);
@@ -27,22 +32,21 @@ export function MusicEntry({ item, onOpen, position }: MusicEntryProps) {
   const duration = formatMusicDuration(item.duration);
   const favorite = actions.isFavorite(item);
   const opens = musicItemOpens(item.kind);
-  const label = [
-    opens ? t('music.action.open', { name }) : t('music.action.play', { name }),
-    subtitle,
-    favorite ? t('music.favorite.marker') : null,
-  ]
-    .filter(Boolean)
-    .join(', ');
+  const action = opens
+    ? t('music.action.open', { name })
+    : onPlayFrom
+      ? t('music.action.playFromNamed', { name })
+      : t('music.action.play', { name });
+  const label = [action, subtitle, favorite ? t('music.favorite.marker') : null].filter(Boolean).join(', ');
+  const activate = () => {
+    if (opens) onOpen(item);
+    else if (onPlayFrom) onPlayFrom(item);
+    else void actions.play([item.uri], 'play');
+  };
 
   return (
     <li className="cx-music-entry" data-kind={item.kind}>
-      <button
-        type="button"
-        className="cx-music-entry__main"
-        aria-label={label}
-        onClick={() => (opens ? onOpen(item) : void actions.play([item.uri], 'play'))}
-      >
+      <button type="button" className="cx-music-entry__main" aria-label={label} onClick={activate}>
         {position !== undefined ? (
           <span className="cx-music-entry__position" aria-hidden="true">
             {position}
@@ -61,7 +65,7 @@ export function MusicEntry({ item, onOpen, position }: MusicEntryProps) {
           </span>
         ) : null}
       </button>
-      <MusicItemMenu item={item} />
+      <MusicItemMenu item={item} onPlayFrom={onPlayFrom ? () => onPlayFrom(item) : undefined} />
     </li>
   );
 }

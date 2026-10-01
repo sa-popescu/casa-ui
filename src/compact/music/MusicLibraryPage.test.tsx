@@ -1,6 +1,7 @@
 import { act, cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import { at } from '../../test/must';
 import type { RadioPlayer } from '../radio/radioModel';
 import MusicLibraryPage from './MusicLibraryPage';
 
@@ -26,12 +27,27 @@ const item = (kind: string, n: number, extra: Record<string, unknown> = {}) => (
   image: n % 2 ? cover(n) : null,
   ...extra,
 });
-const LIBRARY: Record<'albums' | 'artists' | 'playlists' | 'tracks', ReturnType<typeof item>[]> = {
+const LIBRARY: Record<'albums' | 'artists' | 'playlists' | 'tracks' | 'podcasts', ReturnType<typeof item>[]> = {
   albums: Array.from({ length: 45 }, (_, index) => item('album', index + 1)),
   artists: [item('artist', 1), item('artist', 2)],
   playlists: [item('playlist', 1)],
   tracks: [item('track', 1), item('track', 2, { favorite: true })],
+  podcasts: [item('podcast', 1, { publisher: 'Studio 1' }), item('podcast', 2, { publisher: null })],
 };
+// A podcast's episodes as the integration answers them: newest first; the
+// second was half heard, the third played.
+const episode = (n: number, extra: Record<string, unknown> = {}) => ({
+  ...item('podcast_episode', n, { name: `Episode ${n}`, duration: 1800, image: null }),
+  uri: `spotify--Ab12://podcast_episode/ep${n}`,
+  date: `2026-09-${String((n % 28) + 1).padStart(2, '0')}`,
+  played: false,
+  resume: null,
+  ...extra,
+});
+const EPISODES = Array.from({ length: 60 }, (_, index) => {
+  const n = 60 - index;
+  return episode(n, n === 59 ? { resume: 600 } : n === 58 ? { played: true } : {});
+});
 
 let failures: Record<string, string>;
 
@@ -47,9 +63,20 @@ function fakeApi() {
       return { kind: message.kind, favorite: message.favorite === true, page, limit, items: pool.slice(page * limit, page * limit + limit), has_more: pool.length > (page + 1) * limit };
     }
     if (type === 'casaui/music/search') {
-      return { query: message.query, artists: [], albums: [LIBRARY.albums[0]], playlists: [], tracks: [LIBRARY.tracks[0]], radios: [item('radio', 51, { name: 'Radio ZU' })] };
+      return { query: message.query, artists: [], albums: [LIBRARY.albums[0]], playlists: [], tracks: [LIBRARY.tracks[0]], radios: [item('radio', 51, { name: 'Radio ZU' })], podcasts: [LIBRARY.podcasts[0]] };
     }
     if (type === 'casaui/music/item') {
+      if (String(message.uri).startsWith('library://podcast/')) {
+        const page = Number(message.page ?? 0);
+        const limit = Number(message.limit);
+        const items = message.uri === 'library://podcast/1' ? EPISODES : [];
+        return {
+          item: LIBRARY.podcasts.find((entry) => entry.uri === message.uri),
+          tracks: null,
+          albums: null,
+          episodes: { items: items.slice(page * limit, page * limit + limit), page, limit, has_more: items.length > (page + 1) * limit, total: items.length },
+        };
+      }
       if (message.uri === 'library://artist/1') {
         return { item: LIBRARY.artists[0], albums: [LIBRARY.albums[2]], tracks: { items: [LIBRARY.tracks[0]], page: 0, limit: 50, has_more: false, total: 1 } };
       }
@@ -91,6 +118,7 @@ const sent = (callApi: ReturnType<typeof fakeApi>, type: string) =>
 
 beforeEach(() => {
   vi.useFakeTimers();
+  vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
   window.localStorage.clear();
   window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
   players = [
@@ -106,7 +134,9 @@ afterEach(() => {
   window.localStorage.clear();
 });
 
-describe('Music library', () => {
+// Each case clicks through several sheets; under a full parallel run the
+// default 5 s per test is not always enough.
+describe('Music library', { timeout: 20_000 }, () => {
   it('pages through albums with their covers', async () => {
     const { callApi } = renderPage();
     await flush();
@@ -219,6 +249,7 @@ describe('Music library', () => {
     });
     expect(sent(callApi, 'casaui/music/search')).toEqual([{ type: 'casaui/music/search', query: 'zu', limit: 12 }]);
     expect(screen.getByRole('region', { name: 'Radio' })).toBeTruthy();
+    expect(within(screen.getByRole('region', { name: 'Podcasts' })).getByRole('button', { name: 'Open Podcast 1, Studio 1' })).toBeTruthy();
     expect(screen.queryByRole('group', { name: 'What to show' })).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Play Radio ZU' }));
     await flush();
@@ -293,5 +324,132 @@ describe('Music library', () => {
     expect(within(views).getByRole('button', { name: 'Library' }).getAttribute('aria-current')).toBe('page');
     fireEvent.click(within(views).getByRole('button', { name: 'Now playing' }));
     expect(onNavigate).toHaveBeenLastCalledWith('/media');
+  });
+
+  it('plays an album from a tapped song on, and one song alone from its menu', async () => {
+    const { callApi } = renderPage();
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: /^Open Album 5,/ }));
+    await flush();
+    const sheet = screen.getByRole('dialog', { name: 'Album 5' });
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Play from Track 2, Ana Blandiana · Album 1, Favourite' }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/play')).toEqual([
+      { type: 'casaui/music/play', uris: ['library://album/5'], player: TV, mode: 'play', start: 'library://track/2' },
+    ]);
+    expect(screen.getByText('Playing on Living Room TV')).toBeTruthy();
+
+    fireEvent.click(within(sheet).getByRole('button', { name: 'More for Track 1' }));
+    const menu = screen.getByRole('menu', { name: 'Track 1' });
+    expect(within(menu).getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual([
+      'Play from here',
+      'Play only this song',
+      'Play next',
+      'Add to queue',
+      'Add to favourites',
+    ]);
+    expect(document.activeElement?.textContent).toBe('Play from here');
+    // Escape closes the menu, not the sheet around it.
+    fireEvent.keyDown(document.activeElement as Element, { key: 'Escape' });
+    expect(screen.queryByRole('menu')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Album 5' })).toBeTruthy();
+    expect(document.activeElement).toBe(within(sheet).getByRole('button', { name: 'More for Track 1' }));
+    fireEvent.click(within(sheet).getByRole('button', { name: 'More for Track 1' }));
+    fireEvent.click(within(screen.getByRole('menu', { name: 'Track 1' })).getByRole('menuitem', { name: 'Play only this song' }));
+    await flush();
+    fireEvent.click(within(sheet).getByRole('button', { name: 'More for Track 1' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Play from here' }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/play').slice(1)).toEqual([
+      { type: 'casaui/music/play', uris: ['library://track/1'], player: TV, mode: 'play' },
+      { type: 'casaui/music/play', uris: ['library://album/5'], player: TV, mode: 'play', start: 'library://track/1' },
+    ]);
+
+    // The songs of an artist play one at a time: Music Assistant starts albums and playlists only.
+    fireEvent.click(within(sheet).getByRole('button', { name: 'Close' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Artists' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Artist 1' }));
+    await flush();
+    const artist = screen.getByRole('dialog', { name: 'Artist 1' });
+    fireEvent.click(within(within(artist).getByRole('region', { name: 'Songs' })).getByRole('button', { name: /^Play Track 1,/ }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/play').at(-1)).toEqual({ type: 'casaui/music/play', uris: ['library://track/1'], player: TV, mode: 'play' });
+  });
+
+  it('says an older integration cannot play from a song', async () => {
+    failures['casaui/music/play'] = 'call-api message not allowed.';
+    renderPage();
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: /^Open Album 5,/ }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: /^Play from Track 1,/ }));
+    await flush();
+    expect(screen.getByText('Update the Casa UI integration to browse the music library.')).toBeTruthy();
+  });
+
+  it('lists podcasts and opens one on its newest episodes', async () => {
+    const { callApi } = renderPage();
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Podcasts' }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/browse').at(-1)).toEqual({ type: 'casaui/music/browse', kind: 'podcasts', page: 0, limit: 40 });
+    const list = screen.getByRole('region', { name: 'Podcasts' });
+    expect(within(list).getByRole('button', { name: 'Open Podcast 2' })).toBeTruthy();
+    // The menu of a podcast has the favourite only: its episodes are what plays.
+    fireEvent.click(within(list).getByRole('button', { name: 'More for Podcast 1' }));
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Add to favourites']);
+    fireEvent.keyDown(screen.getByRole('menu', { name: 'Podcast 1' }), { key: 'Escape' });
+
+    fireEvent.click(within(list).getByRole('button', { name: 'Open Podcast 1, Studio 1' }));
+    await flush();
+    const sheet = screen.getByRole('dialog', { name: 'Podcast 1' });
+    expect(within(sheet).getByText('Studio 1 · 60 episodes')).toBeTruthy();
+    expect(within(sheet).queryByRole('button', { name: 'Play now' })).toBeNull();
+    expect(within(sheet).getByRole('button', { name: 'Add to favourites' })).toBeTruthy();
+    const episodes = within(sheet).getByRole('region', { name: 'Episodes' });
+    const rows = within(episodes).getAllByRole('listitem');
+    expect(rows).toHaveLength(50);
+    const labels = rows.slice(0, 3).map((row) => at(within(row).getAllByRole('button'), 0).getAttribute('aria-label'));
+    expect(at(labels, 0)).toMatch(/^Play Episode 60, .+ · 30:00$/);
+    expect(at(labels, 1)).toMatch(/^Continue Episode 59, .+ · 30:00 · 20 min left$/);
+    expect(at(labels, 2)).toMatch(/^Play Episode 58, .+ · 30:00 · Played$/);
+    expect(at(rows, 2).getAttribute('data-state')).toBe('played');
+
+    fireEvent.click(within(episodes).getByRole('button', { name: /^Continue Episode 59,/ }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/play').at(-1)).toEqual({ type: 'casaui/music/play', uris: ['spotify--Ab12://podcast_episode/ep59'], player: TV, mode: 'play' });
+
+    fireEvent.click(within(episodes).getByRole('button', { name: 'More for Episode 59' }));
+    expect(screen.getAllByRole('menuitem').map((entry) => entry.textContent)).toEqual(['Continue', 'Play next', 'Add to queue', 'Mark as played']);
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as played' }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/played')).toEqual([{ type: 'casaui/music/played', uri: 'spotify--Ab12://podcast_episode/ep59', played: true }]);
+    expect(within(episodes).getByRole('button', { name: /^Play Episode 59, .+ · Played$/ })).toBeTruthy();
+
+    failures['casaui/music/played'] = 'boom';
+    fireEvent.click(within(episodes).getByRole('button', { name: 'More for Episode 58' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Mark as not played' }));
+    await flush();
+    expect(screen.getByText('Music Assistant did not save the change.')).toBeTruthy();
+    expect(within(episodes).getByRole('button', { name: /^Play Episode 58, .+ · Played$/ })).toBeTruthy();
+
+    fireEvent.click(within(episodes).getByRole('button', { name: 'Show more' }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/item').at(-1)).toEqual({ type: 'casaui/music/item', uri: 'library://podcast/1', page: 1, limit: 50 });
+    expect(within(episodes).getAllByRole('listitem')).toHaveLength(60);
+    expect(within(episodes).queryByRole('button', { name: 'Show more' })).toBeNull();
+  });
+
+  it('says when Music Assistant lists no episodes', async () => {
+    renderPage();
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Podcasts' }));
+    await flush();
+    fireEvent.click(screen.getByRole('button', { name: 'Open Podcast 2' }));
+    await flush();
+    const sheet = screen.getByRole('dialog', { name: 'Podcast 2' });
+    expect(within(sheet).getByText('Music Assistant lists no episodes for this podcast right now.')).toBeTruthy();
+    expect(within(sheet).getByText('0 episodes')).toBeTruthy();
   });
 });

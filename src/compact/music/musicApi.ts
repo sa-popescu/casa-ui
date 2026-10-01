@@ -4,6 +4,7 @@ import {
   MUSIC_FAVORITE_TYPE,
   MUSIC_ITEM_TYPE,
   MUSIC_PLAY_TYPE,
+  MUSIC_PLAYED_TYPE,
   MUSIC_QUEUE_COMMAND_TYPE,
   MUSIC_QUEUE_TYPE,
   MUSIC_SEARCH_TYPE,
@@ -65,11 +66,19 @@ export function createMusicApi(callApi: () => DashboardHaApiCaller) {
     async play(uris: string[], player: string, mode: MusicPlayMode): Promise<void> {
       await ask({ type: MUSIC_PLAY_TYPE, uris, player, mode });
     },
+    /** One album or playlist, now, from one of its tracks on. */
+    async playFrom(container: string, start: string, player: string): Promise<void> {
+      await ask({ type: MUSIC_PLAY_TYPE, uris: [container], player, mode: 'play', start });
+    },
     async queueCommand(player: string, command: MusicQueueCommand): Promise<void> {
       await ask({ type: MUSIC_QUEUE_COMMAND_TYPE, player, command });
     },
     async favorite(uri: string, favorite: boolean): Promise<void> {
       await ask({ type: MUSIC_FAVORITE_TYPE, uri, favorite });
+    },
+    /** A podcast episode marked as played, or as not played. */
+    async played(uri: string, played: boolean): Promise<void> {
+      await ask({ type: MUSIC_PLAYED_TYPE, uri, played });
     },
   };
 }

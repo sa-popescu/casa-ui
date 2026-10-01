@@ -49,6 +49,9 @@ NOTICE.md); the beta entries below have the details.
   and issue templates. `NOTICE.md` and `THIRD_PARTY_NOTICES.md` record the
   licences.
 - A Casa UI icon of its own.
+- Music library: play an album or playlist from the tapped track ("Redă de
+  aici"), and podcasts with their episodes, resume position and played
+  marks (`casaui/music/played`).
 
 ### Changed
 

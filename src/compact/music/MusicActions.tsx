@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { MusicPlayMode } from '../../services/musicProtocol';
 import type { RadioPlayer } from '../radio/radioModel';
 import type { MusicApi } from './musicApi';
-import { readStoredMusicPlayer, resolveMusicPlayer, storeMusicPlayer } from './musicModel';
+import { classifyMusicError, readStoredMusicPlayer, resolveMusicPlayer, storeMusicPlayer } from './musicModel';
 
 export type MusicNotice = { tone: 'info' | 'error'; text: string };
 
@@ -13,8 +13,13 @@ type MusicActionsValue = {
   player: RadioPlayer | null;
   choosePlayer: (entityId: string) => void;
   play: (uris: string[], mode: MusicPlayMode) => Promise<boolean>;
+  // An album or a playlist, now, from one of its tracks on.
+  playFrom: (container: string, start: string) => Promise<boolean>;
   isFavorite: (item: { uri: string; favorite: boolean }) => boolean;
   toggleFavorite: (item: { uri: string; favorite: boolean }) => void;
+  // An episode's played mark as changed on this page, or undefined.
+  playedMark: (uri: string) => boolean | undefined;
+  setPlayed: (uri: string, played: boolean) => void;
   notice: MusicNotice | null;
   // Bumped after each play, so an open queue shows what was just added.
   playCount: number;
@@ -26,13 +31,15 @@ const MusicActionsContext = createContext<MusicActionsValue | null>(null);
 /**
  * What every part of the library shares: where it plays (a Music Assistant
  * player, remembered on this device), playing now, next or at the end of the
- * queue, the favourites changed here (so every list agrees at once), and the
+ * queue (an album or a playlist also from one of its tracks), the favourites
+ * and episode marks changed here (so every list agrees at once), and the
  * short notice that says what happened.
  */
 export function MusicActionsProvider({ api, players, children }: { api: MusicApi; players: RadioPlayer[]; children: ReactNode }) {
   const { t } = useI18n();
   const [chosen, setChosen] = useState<string | null>(() => readStoredMusicPlayer());
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
+  const [playedMarks, setPlayedMarks] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<MusicNotice | null>(null);
   const [playCount, setPlayCount] = useState(0);
   const noticeTimer = useRef<number | null>(null);
@@ -60,16 +67,19 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
     storeMusicPlayer(entityId);
   }, []);
 
-  const play = useCallback(
-    async (uris: string[], mode: MusicPlayMode) => {
+  // Sends one play request to the chosen player and says how it went.
+  const send = useCallback(
+    async (mode: MusicPlayMode, request: (entityId: string) => Promise<void>) => {
       if (!player) {
         say({ tone: 'error', text: t('music.notice.noPlayer') });
         return false;
       }
       try {
-        await api.play(uris, player.entityId, mode);
-      } catch {
-        say({ tone: 'error', text: t('music.notice.failed') });
+        await request(player.entityId);
+      } catch (error) {
+        // An older integration or panel file refuses a request it does not know.
+        const outdated = classifyMusicError(error) === 'outdated';
+        say({ tone: 'error', text: t(outdated ? 'music.problem.outdated' : 'music.notice.failed') });
         return false;
       }
       const key = mode === 'next' ? 'music.notice.next' : mode === 'add' ? 'music.notice.added' : 'music.notice.playing';
@@ -77,7 +87,17 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
       setPlayCount((count) => count + 1);
       return true;
     },
-    [api, player, say, t],
+    [player, say, t],
+  );
+
+  const play = useCallback(
+    (uris: string[], mode: MusicPlayMode) => send(mode, (entityId) => api.play(uris, entityId, mode)),
+    [api, send],
+  );
+
+  const playFrom = useCallback(
+    (container: string, start: string) => send('play', (entityId) => api.playFrom(container, start, entityId)),
+    [api, send],
   );
 
   const isFavorite = useCallback(
@@ -97,9 +117,27 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
     [api, favorites, say, t],
   );
 
+  const playedMark = useCallback((uri: string) => playedMarks[uri], [playedMarks]);
+
+  const setPlayed = useCallback(
+    (uri: string, played: boolean) => {
+      const before = playedMarks[uri];
+      setPlayedMarks((current) => ({ ...current, [uri]: played }));
+      api.played(uri, played).catch(() => {
+        setPlayedMarks((current) =>
+          before === undefined
+            ? Object.fromEntries(Object.entries(current).filter(([key]) => key !== uri))
+            : { ...current, [uri]: before },
+        );
+        say({ tone: 'error', text: t('music.notice.playedFailed') });
+      });
+    },
+    [api, playedMarks, say, t],
+  );
+
   const value = useMemo<MusicActionsValue>(
-    () => ({ players, player, choosePlayer, play, isFavorite, toggleFavorite, notice, playCount }),
-    [choosePlayer, isFavorite, notice, play, playCount, player, players, toggleFavorite],
+    () => ({ players, player, choosePlayer, play, playFrom, isFavorite, toggleFavorite, playedMark, setPlayed, notice, playCount }),
+    [choosePlayer, isFavorite, notice, play, playCount, playFrom, playedMark, player, players, setPlayed, toggleFavorite],
   );
   return <MusicActionsContext.Provider value={value}>{children}</MusicActionsContext.Provider>;
 }

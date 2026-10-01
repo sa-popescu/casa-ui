@@ -1,8 +1,11 @@
 import {
   isMusicLibraryUri,
   isMusicUri,
+  musicUriKind,
   MUSIC_BROWSE_KINDS,
+  MUSIC_URI_KINDS,
   type MusicBrowseKind,
+  type MusicUriKind,
 } from '../../services/musicProtocol';
 import { isRecord } from '../../utils/values';
 
@@ -12,7 +15,7 @@ import { isRecord } from '../../utils/values';
  * shape is dropped rather than drawn.
  */
 
-export type MusicKind = 'artist' | 'album' | 'track' | 'playlist' | 'radio';
+export type MusicKind = MusicUriKind;
 
 export type MusicItem = {
   uri: string;
@@ -22,12 +25,19 @@ export type MusicItem = {
   artists: string[];
   album: string | null;
   year: number | null;
-  // Seconds, for a track.
+  // Seconds, for a track or an episode.
   duration: number | null;
   favorite: boolean;
   // A path on Home Assistant (/api/casaui/music/image/...); the page's CSP
   // lets no other image source through.
   image: string | null;
+  // A podcast's publisher.
+  publisher: string | null;
+  // An episode: the day it came out (YYYY-MM-DD), whether it was played to
+  // the end, and the second it continues at.
+  date: string | null;
+  played: boolean;
+  resume: number | null;
 };
 
 export type MusicPage = { items: MusicItem[]; page: number; limit: number; hasMore: boolean };
@@ -39,9 +49,16 @@ export type MusicSearchAnswer = {
   playlists: MusicItem[];
   tracks: MusicItem[];
   radios: MusicItem[];
+  podcasts: MusicItem[];
 };
 export type MusicTrackPage = MusicPage & { total: number };
-export type MusicItemAnswer = { item: MusicItem; tracks: MusicTrackPage | null; albums: MusicItem[] | null };
+export type MusicItemAnswer = {
+  item: MusicItem;
+  tracks: MusicTrackPage | null;
+  albums: MusicItem[] | null;
+  // A podcast's episodes, the newest first.
+  episodes: MusicTrackPage | null;
+};
 
 export type MusicQueueEntry = {
   id: string;
@@ -64,14 +81,15 @@ export type MusicQueueAnswer = {
   hasMore: boolean;
 };
 
-export const MUSIC_KINDS: readonly MusicKind[] = ['artist', 'album', 'track', 'playlist', 'radio'];
-// Which browse list holds each kind, and the other way round.
-export const BROWSE_KIND_OF: Record<MusicKind, MusicBrowseKind> = {
+export const MUSIC_KINDS: readonly MusicKind[] = MUSIC_URI_KINDS;
+// Which browse list holds each kind (an episode is in none).
+export const BROWSE_KIND_OF: Record<Exclude<MusicKind, 'podcast_episode'>, MusicBrowseKind> = {
   artist: 'artists',
   album: 'albums',
   track: 'tracks',
   playlist: 'playlists',
   radio: 'radios',
+  podcast: 'podcasts',
 };
 
 const IMAGE_PATH = /^\/api\/casaui\/music\/image\/[A-Za-z0-9_-]{43}\/[0-9a-f]{64}$/;
@@ -100,11 +118,17 @@ export function musicImagePath(value: unknown): string | null {
   return typeof value === 'string' && IMAGE_PATH.test(value) ? value : null;
 }
 
+const EPISODE_DATE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
+
 export function parseMusicItem(value: unknown): MusicItem | null {
   if (!isRecord(value)) return null;
   const kind = MUSIC_KINDS.find((candidate) => candidate === value.kind);
   const name = text(value.name);
-  if (!kind || !name || !isMusicUri(value.uri)) return null;
+  // The kind must be the one the URI names: playing from a track and marking
+  // an episode played rely on it.
+  if (!kind || !name || !isMusicUri(value.uri) || musicUriKind(value.uri) !== kind) return null;
+  const episode = kind === 'podcast_episode';
+  const played = episode && value.played === true;
   return {
     uri: value.uri,
     kind,
@@ -116,16 +140,20 @@ export function parseMusicItem(value: unknown): MusicItem | null {
     duration: whole(value.duration, 1),
     favorite: value.favorite === true,
     image: musicImagePath(value.image),
+    publisher: kind === 'podcast' ? text(value.publisher) : null,
+    date: episode && typeof value.date === 'string' && EPISODE_DATE.test(value.date) ? value.date : null,
+    played,
+    resume: episode && !played ? whole(value.resume, 1) : null,
   };
 }
 
-function parseItems(value: unknown): MusicItem[] {
+function parseItems(value: unknown, kind?: MusicKind): MusicItem[] {
   if (!Array.isArray(value)) return [];
   const seen = new Set<string>();
   const items: MusicItem[] = [];
   for (const candidate of value) {
     const item = parseMusicItem(candidate);
-    if (item && !seen.has(item.uri)) {
+    if (item && (kind === undefined || item.kind === kind) && !seen.has(item.uri)) {
       seen.add(item.uri);
       items.push(item);
     }
@@ -133,17 +161,25 @@ function parseItems(value: unknown): MusicItem[] {
   return items;
 }
 
-function parsePage(value: Record<string, unknown>): MusicPage | null {
+function parsePage(value: Record<string, unknown>, kind?: MusicKind): MusicPage | null {
   const page = whole(value.page);
   const limit = whole(value.limit, 1);
   if (page === null || limit === null || !Array.isArray(value.items)) return null;
-  return { items: parseItems(value.items), page, limit, hasMore: value.has_more === true };
+  return { items: parseItems(value.items, kind), page, limit, hasMore: value.has_more === true };
+}
+
+function parseListPage(value: unknown, kind?: MusicKind): MusicTrackPage | null {
+  if (!isRecord(value)) return null;
+  const page = parsePage(value, kind);
+  const total = whole(value.total);
+  return page && total !== null ? { ...page, total } : null;
 }
 
 export function parseMusicBrowse(payload: unknown): MusicBrowseAnswer | null {
   if (!isRecord(payload)) return null;
   const kind = MUSIC_BROWSE_KINDS.find((candidate) => candidate === payload.kind);
-  const page = parsePage(payload);
+  const itemKind = MUSIC_KINDS.find((candidate) => candidate !== 'podcast_episode' && BROWSE_KIND_OF[candidate] === kind);
+  const page = parsePage(payload, itemKind);
   if (!kind || !page) return null;
   return { ...page, kind, favorite: payload.favorite === true };
 }
@@ -152,11 +188,13 @@ export function parseMusicSearch(payload: unknown): MusicSearchAnswer | null {
   if (!isRecord(payload) || typeof payload.query !== 'string') return null;
   return {
     query: payload.query,
-    artists: parseItems(payload.artists),
-    albums: parseItems(payload.albums),
-    playlists: parseItems(payload.playlists),
-    tracks: parseItems(payload.tracks),
-    radios: parseItems(payload.radios),
+    artists: parseItems(payload.artists, 'artist'),
+    albums: parseItems(payload.albums, 'album'),
+    playlists: parseItems(payload.playlists, 'playlist'),
+    tracks: parseItems(payload.tracks, 'track'),
+    radios: parseItems(payload.radios, 'radio'),
+    // An older integration answers no podcasts.
+    podcasts: parseItems(payload.podcasts, 'podcast'),
   };
 }
 
@@ -164,13 +202,12 @@ export function parseMusicItemAnswer(payload: unknown): MusicItemAnswer | null {
   if (!isRecord(payload)) return null;
   const item = parseMusicItem(payload.item);
   if (!item) return null;
-  let tracks: MusicTrackPage | null = null;
-  if (isRecord(payload.tracks)) {
-    const page = parsePage(payload.tracks);
-    const total = whole(payload.tracks.total);
-    if (page && total !== null) tracks = { ...page, total };
-  }
-  return { item, tracks, albums: Array.isArray(payload.albums) ? parseItems(payload.albums) : null };
+  return {
+    item,
+    tracks: parseListPage(payload.tracks),
+    albums: Array.isArray(payload.albums) ? parseItems(payload.albums, 'album') : null,
+    episodes: item.kind === 'podcast' ? parseListPage(payload.episodes, 'podcast_episode') : null,
+  };
 }
 
 function parseQueueEntry(value: unknown): MusicQueueEntry | null {
@@ -229,18 +266,75 @@ export function musicTitle(item: Pick<MusicItem, 'name' | 'version'>): string {
     : item.name;
 }
 
-/** The line under a name: artists and album for a track, artists and year for an album. */
-export function musicSubtitle(item: Pick<MusicItem, 'kind' | 'artists' | 'album' | 'year'>): string | null {
+/**
+ * The line under a name: artists and album for a track, artists and year for
+ * an album, the publisher for a podcast.
+ */
+export function musicSubtitle(item: Pick<MusicItem, 'kind' | 'artists' | 'album' | 'year' | 'publisher'>): string | null {
   const parts: string[] = [];
   if (item.artists.length > 0) parts.push(item.artists.join(', '));
   if (item.kind === 'track' && item.album) parts.push(item.album);
   if (item.kind === 'album' && item.year) parts.push(String(item.year));
+  if (item.kind === 'podcast' && item.publisher) parts.push(item.publisher);
   return parts.length > 0 ? parts.join(' · ') : null;
 }
 
-// Items with a page of their own: the sheet lists their tracks.
+// Items with a page of their own: the sheet lists their tracks or episodes.
 export function musicItemOpens(kind: MusicKind) {
-  return kind === 'artist' || kind === 'album' || kind === 'playlist';
+  return kind === 'artist' || kind === 'album' || kind === 'playlist' || kind === 'podcast';
+}
+
+// What the "…" of an item offers: a podcast plays from its episodes, so it
+// only has the favourite.
+export function musicItemPlays(kind: MusicKind) {
+  return kind !== 'podcast';
+}
+
+// ── Podcast episodes ──────────────────────────────────────────────────────
+
+export type EpisodeProgress = {
+  state: 'new' | 'started' | 'played';
+  // Whole minutes still to hear, for an episode that was started.
+  minutesLeft: number | null;
+  // How much was heard, 0 to 1, for an episode that was started.
+  fraction: number | null;
+};
+
+/**
+ * Where an episode stands. `playedOverride` is a mark just changed on this
+ * page: played, or not played (which also forgets where it stopped).
+ */
+export function episodeProgress(
+  item: Pick<MusicItem, 'duration' | 'played' | 'resume'>,
+  playedOverride?: boolean,
+): EpisodeProgress {
+  if (playedOverride !== undefined) return { state: playedOverride ? 'played' : 'new', minutesLeft: null, fraction: null };
+  if (item.played) return { state: 'played', minutesLeft: null, fraction: null };
+  if (item.resume === null) return { state: 'new', minutesLeft: null, fraction: null };
+  if (item.duration === null || item.resume >= item.duration) return { state: 'started', minutesLeft: null, fraction: null };
+  return {
+    state: 'started',
+    minutesLeft: Math.max(1, Math.ceil((item.duration - item.resume) / 60)),
+    fraction: item.resume / item.duration,
+  };
+}
+
+const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
+
+/**
+ * An episode's day, short: "12 Sep" this year, "12 Sep 2025" before. The day
+ * is a calendar date, so it is read and shown in UTC and never shifts.
+ */
+export function formatEpisodeDate(
+  value: string | null,
+  formatDate: (value: Date | number, options?: Intl.DateTimeFormatOptions) => string,
+  now: Date = new Date(),
+): string | null {
+  const match = value ? DAY.exec(value) : null;
+  if (!match) return null;
+  const day = Date.UTC(Number(match[1]), Number(match[2]) - 1, Number(match[3]));
+  const sameYear = new Date(day).getUTCFullYear() === now.getUTCFullYear();
+  return formatDate(day, { day: 'numeric', month: 'short', ...(sameYear ? {} : { year: 'numeric' }), timeZone: 'UTC' });
 }
 
 export function canFavoriteMusicItem(item: Pick<MusicItem, 'uri'>) {

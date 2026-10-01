@@ -12,6 +12,7 @@ export const MUSIC_PLAY_TYPE = 'casaui/music/play';
 export const MUSIC_QUEUE_TYPE = 'casaui/music/queue';
 export const MUSIC_QUEUE_COMMAND_TYPE = 'casaui/music/queue_command';
 export const MUSIC_FAVORITE_TYPE = 'casaui/music/favorite';
+export const MUSIC_PLAYED_TYPE = 'casaui/music/played';
 
 export const MUSIC_MESSAGE_TYPES = [
   MUSIC_BROWSE_TYPE,
@@ -21,9 +22,10 @@ export const MUSIC_MESSAGE_TYPES = [
   MUSIC_QUEUE_TYPE,
   MUSIC_QUEUE_COMMAND_TYPE,
   MUSIC_FAVORITE_TYPE,
+  MUSIC_PLAYED_TYPE,
 ] as const;
 
-export const MUSIC_BROWSE_KINDS = ['artists', 'albums', 'playlists', 'tracks', 'radios'] as const;
+export const MUSIC_BROWSE_KINDS = ['artists', 'albums', 'playlists', 'tracks', 'radios', 'podcasts'] as const;
 export type MusicBrowseKind = (typeof MUSIC_BROWSE_KINDS)[number];
 export const MUSIC_PLAY_MODES = ['play', 'next', 'add'] as const;
 export type MusicPlayMode = (typeof MUSIC_PLAY_MODES)[number];
@@ -38,22 +40,44 @@ export const MUSIC_MAX_QUERY_LENGTH = 100;
 export const MUSIC_MAX_PLAY_URIS = 50;
 const MUSIC_MAX_URI_LENGTH = 600;
 
-// Mirrors LIBRARY_URI, PROVIDER_URI and PLAYER_ENTITY in the bridge doc.
-const LIBRARY_URI = /^library:\/\/(?:artist|album|track|playlist|radio)\/\d{1,12}$/;
+// Mirrors LIBRARY_URI, PROVIDER_URI and PLAYER_ENTITY in the bridge doc. A
+// podcast's episodes are never library items, so they only have a provider URI.
+const LIBRARY_URI = /^library:\/\/(artist|album|track|playlist|radio|podcast)\/\d{1,12}$/;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
-const PROVIDER_URI = /^([a-z0-9_]{1,40}(?:--[A-Za-z0-9]{1,40})?):\/\/(?:artist|album|track|playlist|radio)\/([^\u0000-\u001f\u007f]{1,512})$/;
+const PROVIDER_URI = /^([a-z0-9_]{1,40}(?:--[A-Za-z0-9]{1,40})?):\/\/(artist|album|track|playlist|radio|podcast_episode|podcast)\/([^\u0000-\u001f\u007f]{1,512})$/;
 const PARENT_SEGMENT = /(?:^|\/)\.\.(?:\/|$)/;
 const PLAYER_ENTITY = /^media_player\.[a-z0-9_]{1,200}$/;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
+export const MUSIC_URI_KINDS = ['artist', 'album', 'track', 'playlist', 'radio', 'podcast', 'podcast_episode'] as const;
+export type MusicUriKind = (typeof MUSIC_URI_KINDS)[number];
+// What can play from one of its tracks on (Music Assistant's start_item).
+const START_CONTAINER_KINDS: readonly MusicUriKind[] = ['album', 'playlist'];
+
+/** The kind a URI the library may name stands for, or null for anything else. */
+export function musicUriKind(value: unknown): MusicUriKind | null {
+  if (typeof value !== 'string' || value.length > MUSIC_MAX_URI_LENGTH) return null;
+  let kind: string | undefined = LIBRARY_URI.exec(value)?.[1];
+  if (kind === undefined) {
+    const match = PROVIDER_URI.exec(value);
+    const provider = match?.[1];
+    const path = match?.[3];
+    if (provider !== undefined && path !== undefined && provider !== 'library' && !PARENT_SEGMENT.test(path)) {
+      kind = match?.[2];
+    }
+  }
+  return MUSIC_URI_KINDS.find((candidate) => candidate === kind) ?? null;
+}
+
 export function isMusicUri(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length > MUSIC_MAX_URI_LENGTH) return false;
-  if (LIBRARY_URI.test(value)) return true;
-  const match = PROVIDER_URI.exec(value);
-  const provider = match?.[1];
-  const path = match?.[2];
-  return provider !== undefined && path !== undefined && provider !== 'library' && !PARENT_SEGMENT.test(path);
+  return musicUriKind(value) !== null;
+}
+
+/** An album or a playlist, which can play from one of its tracks on. */
+export function canPlayMusicFrom(uri: unknown): boolean {
+  const kind = musicUriKind(uri);
+  return kind !== null && START_CONTAINER_KINDS.includes(kind);
 }
 
 export function isMusicLibraryUri(value: unknown): value is string {
@@ -108,20 +132,26 @@ export function isValidMusicMessage(message: Record<string, unknown>): boolean {
       return (
         hasOnlyKeys(message, ['type', 'uri'], ['page', 'limit']) &&
         isMusicUri(message.uri) &&
+        musicUriKind(message.uri) !== 'podcast_episode' &&
         optionalWhole(message, 'page', 0, MUSIC_MAX_ITEM_PAGE) &&
         optionalWhole(message, 'limit', 1, MUSIC_MAX_PAGE_SIZE)
       );
     case MUSIC_PLAY_TYPE: {
       const uris = message.uris;
-      return (
-        hasOnlyKeys(message, ['type', 'uris', 'player', 'mode']) &&
+      const valid =
+        hasOnlyKeys(message, ['type', 'uris', 'player', 'mode'], ['start']) &&
         Array.isArray(uris) &&
         uris.length >= 1 &&
         uris.length <= MUSIC_MAX_PLAY_URIS &&
         uris.every(isMusicUri) &&
         new Set(uris).size === uris.length &&
         isMusicPlayerEntity(message.player) &&
-        (MUSIC_PLAY_MODES as readonly unknown[]).includes(message.mode)
+        (MUSIC_PLAY_MODES as readonly unknown[]).includes(message.mode);
+      // A start track goes with exactly one album or playlist, played now.
+      return (
+        valid &&
+        (message.start === undefined ||
+          (message.mode === 'play' && uris.length === 1 && canPlayMusicFrom(uris[0]) && musicUriKind(message.start) === 'track'))
       );
     }
     case MUSIC_QUEUE_TYPE:
@@ -142,6 +172,12 @@ export function isValidMusicMessage(message: Record<string, unknown>): boolean {
         hasOnlyKeys(message, ['type', 'uri', 'favorite']) &&
         isMusicLibraryUri(message.uri) &&
         typeof message.favorite === 'boolean'
+      );
+    case MUSIC_PLAYED_TYPE:
+      return (
+        hasOnlyKeys(message, ['type', 'uri', 'played']) &&
+        musicUriKind(message.uri) === 'podcast_episode' &&
+        typeof message.played === 'boolean'
       );
     default:
       return false;

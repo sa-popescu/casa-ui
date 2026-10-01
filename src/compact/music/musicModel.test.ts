@@ -1,10 +1,15 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { canPlayMusicFrom, musicUriKind } from '../../services/musicProtocol';
 import { at } from '../../test/must';
 import {
   appendMusicPage,
   canFavoriteMusicItem,
   classifyMusicError,
+  episodeProgress,
+  formatEpisodeDate,
   formatMusicDuration,
+  musicItemOpens,
+  musicItemPlays,
   musicMonogram,
   musicSubtitle,
   musicTitle,
@@ -53,11 +58,18 @@ describe('music items', () => {
       duration: null,
       favorite: false,
       image: COVER,
+      publisher: null,
+      date: null,
+      played: false,
+      resume: null,
     });
   });
 
   it('drops what it cannot trust', () => {
     expect(parseMusicItem(raw({ kind: 'podcast' }))).toBeNull();
+    // The kind must be the one the URI names.
+    expect(parseMusicItem(raw({ kind: 'track' }))).toBeNull();
+    expect(parseMusicItem(raw({ kind: 'audiobook', uri: 'library://audiobook/1' }))).toBeNull();
     expect(parseMusicItem(raw({ uri: 'https://example.com/a.mp3' }))).toBeNull();
     expect(parseMusicItem(raw({ name: '   ' }))).toBeNull();
     expect(parseMusicItem(null)).toBeNull();
@@ -80,7 +92,9 @@ describe('music items', () => {
     });
     expect(answer?.items.map((item) => item.uri)).toEqual(['library://album/12', 'library://album/13']);
     expect(answer).toMatchObject({ kind: 'albums', page: 1, limit: 40, hasMore: true, favorite: false });
-    expect(parseMusicBrowse({ kind: 'podcasts', page: 0, limit: 40, items: [] })).toBeNull();
+    expect(parseMusicBrowse({ kind: 'audiobooks', page: 0, limit: 40, items: [] })).toBeNull();
+    // A list holds its own kind only.
+    expect(parseMusicBrowse({ kind: 'artists', page: 0, limit: 40, items: [raw()] })?.items).toEqual([]);
     expect(parseMusicBrowse({ kind: 'albums', page: -1, limit: 40, items: [] })).toBeNull();
   });
 
@@ -182,5 +196,96 @@ describe('music presentation', () => {
     expect(resolveMusicPlayer([], null)).toBeNull();
     window.localStorage.setItem('casaui.music.player.v1', 'light.kitchen');
     expect(readStoredMusicPlayer()).toBeNull();
+  });
+});
+
+describe('podcasts', () => {
+  const EPISODE = 'spotify--Ab12://podcast_episode/512ojhOuo1ktJprKbVcKyQ';
+  const podcast = (overrides: Record<string, unknown> = {}) =>
+    raw({ uri: 'library://podcast/3', kind: 'podcast', name: 'Zi de zi', artists: [], year: null, publisher: 'Studio Unu', ...overrides });
+  const episode = (overrides: Record<string, unknown> = {}) =>
+    raw({ uri: EPISODE, kind: 'podcast_episode', name: 'Episodul 12', artists: [], year: null, duration: 1800, date: '2026-09-12', played: false, resume: null, ...overrides });
+
+  it('names the kinds by their URIs', () => {
+    expect(musicUriKind('library://podcast/3')).toBe('podcast');
+    expect(musicUriKind(EPISODE)).toBe('podcast_episode');
+    expect(musicUriKind('spotify--Ab12://podcast/x')).toBe('podcast');
+    expect(musicUriKind('library://podcast_episode/1')).toBeNull();
+    expect(musicUriKind('library://audiobook/1')).toBeNull();
+    expect(musicUriKind('podcastfeed--a1://podcast_episode/../x')).toBeNull();
+    expect(canPlayMusicFrom('library://album/1')).toBe(true);
+    expect(canPlayMusicFrom('spotify--Ab12://playlist/p')).toBe(true);
+    expect(canPlayMusicFrom('library://artist/1')).toBe(false);
+    expect(canPlayMusicFrom('library://podcast/3')).toBe(false);
+  });
+
+  it('reads a podcast with its publisher', () => {
+    const item = parseMusicItem(podcast());
+    expect(item).toMatchObject({ kind: 'podcast', publisher: 'Studio Unu', date: null, played: false, resume: null });
+    expect(musicSubtitle(item as MusicItem)).toBe('Studio Unu');
+    expect(musicItemOpens('podcast')).toBe(true);
+    expect(musicItemPlays('podcast')).toBe(false);
+    expect(musicItemPlays('podcast_episode')).toBe(true);
+    expect(canFavoriteMusicItem({ uri: 'library://podcast/3' })).toBe(true);
+    expect(canFavoriteMusicItem({ uri: EPISODE })).toBe(false);
+    // Only a podcast has a publisher.
+    expect(parseMusicItem(raw({ publisher: 'X' }))?.publisher).toBeNull();
+  });
+
+  it('reads an episode: day, played and where it stopped', () => {
+    expect(parseMusicItem(episode({ resume: 600 }))).toMatchObject({ kind: 'podcast_episode', duration: 1800, date: '2026-09-12', played: false, resume: 600, publisher: null });
+    // Played to the end: no resume point.
+    expect(parseMusicItem(episode({ played: true, resume: 600 }))).toMatchObject({ played: true, resume: null });
+    expect(parseMusicItem(episode({ date: '2026-13-01' }))?.date).toBeNull();
+    expect(parseMusicItem(episode({ date: '12/09/2026' }))?.date).toBeNull();
+    expect(parseMusicItem(episode({ played: 'yes', resume: -5 }))).toMatchObject({ played: false, resume: null });
+    // Fields of an episode mean nothing on a track.
+    expect(parseMusicItem(raw({ uri: 'library://track/4', kind: 'track', date: '2026-09-12', played: true, resume: 60 }))).toMatchObject({ date: null, played: false, resume: null });
+  });
+
+  it('reads a podcast with a page of its episodes', () => {
+    const answer = parseMusicItemAnswer({
+      item: podcast(),
+      tracks: null,
+      albums: null,
+      episodes: { items: [episode(), episode(), raw({ uri: 'library://track/4', kind: 'track' }), episode({ uri: 'spotify--Ab12://podcast_episode/b' })], page: 0, limit: 50, has_more: true, total: 2392 },
+    });
+    expect(answer?.episodes).toMatchObject({ total: 2392, hasMore: true, page: 0 });
+    expect(answer?.episodes?.items.map((item) => item.uri)).toEqual([EPISODE, 'spotify--Ab12://podcast_episode/b']);
+    expect(answer?.tracks).toBeNull();
+    // Only a podcast has episodes; an older integration sends none.
+    expect(parseMusicItemAnswer({ item: raw(), tracks: null, albums: null, episodes: { items: [episode()], page: 0, limit: 50, has_more: false, total: 1 } })?.episodes).toBeNull();
+    expect(parseMusicItemAnswer({ item: podcast(), tracks: null, albums: null })?.episodes).toBeNull();
+  });
+
+  it('finds podcasts, each search group holding its own kind', () => {
+    const answer = parseMusicSearch({ query: 'zi', artists: [], albums: [podcast()], playlists: [], tracks: [], radios: [], podcasts: [podcast(), raw()] });
+    expect(answer?.albums).toEqual([]);
+    expect(answer?.podcasts.map((item) => item.uri)).toEqual(['library://podcast/3']);
+    expect(parseMusicSearch({ query: 'zi' })?.podcasts).toEqual([]);
+  });
+
+  it('says where an episode stands', () => {
+    const item = (overrides: Partial<MusicItem>) => ({ duration: 1800, played: false, resume: null, ...overrides });
+    expect(episodeProgress(item({}))).toEqual({ state: 'new', minutesLeft: null, fraction: null });
+    expect(episodeProgress(item({ resume: 600 }))).toEqual({ state: 'started', minutesLeft: 20, fraction: 600 / 1800 });
+    expect(episodeProgress(item({ resume: 1790 }))).toMatchObject({ minutesLeft: 1 });
+    expect(episodeProgress(item({ resume: 600, duration: null }))).toEqual({ state: 'started', minutesLeft: null, fraction: null });
+    expect(episodeProgress(item({ played: true }))).toEqual({ state: 'played', minutesLeft: null, fraction: null });
+    // A mark changed on the page wins, and forgets where it stopped.
+    expect(episodeProgress(item({ resume: 600 }), false)).toEqual({ state: 'new', minutesLeft: null, fraction: null });
+    expect(episodeProgress(item({}), true).state).toBe('played');
+  });
+
+  it('dates an episode by its calendar day', () => {
+    // What the app's formatDate is asked for: the day itself (in UTC, so no
+    // time zone moves it) and the year only when it is not this one.
+    const formatDate = (value: Date | number, options?: Intl.DateTimeFormatOptions) =>
+      `${new Date(value).toISOString().slice(0, 10)} ${JSON.stringify(options)}`;
+    const now = new Date(Date.UTC(2026, 9, 1, 12));
+    expect(formatEpisodeDate('2026-09-12', formatDate, now)).toBe('2026-09-12 {"day":"numeric","month":"short","timeZone":"UTC"}');
+    expect(formatEpisodeDate('2025-12-31', formatDate, now)).toBe('2025-12-31 {"day":"numeric","month":"short","year":"numeric","timeZone":"UTC"}');
+    expect(formatEpisodeDate(null, formatDate, now)).toBeNull();
+    expect(formatEpisodeDate('soon', formatDate, now)).toBeNull();
   });
 });

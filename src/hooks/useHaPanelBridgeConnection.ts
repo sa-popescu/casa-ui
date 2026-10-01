@@ -290,8 +290,10 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   NOTIFICATIONS_TEST_TYPE,
   NOTIFICATIONS_HISTORY_TYPE,
   NOTIFICATIONS_SUMMARY_TYPE,
-  // The Music Assistant library: any user browses, searches, plays and reads
-  // or skips a player's queue (see validatePanelApiMessage and musicProtocol.ts).
+  // The Music Assistant library: any user browses, searches, plays (an album
+  // or playlist also from one of its tracks), reads or skips a player's queue
+  // and marks podcast episodes played (see validatePanelApiMessage and
+  // musicProtocol.ts).
   ...MUSIC_MESSAGE_TYPES,
 ]);
 

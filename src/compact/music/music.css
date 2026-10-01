@@ -484,3 +484,74 @@
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: -2px;
 }
+
+/* ── Podcast episodes ──────────────────────────────────────────────────── */
+
+/* Where an episode stands, in the place of a cover: play on the soft media
+   tone when new, on the solid one when started (the one to continue), a
+   check on the off tone once played. */
+.cx-music-episode__glyph {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  border: 1px solid var(--ui-tone-media-border);
+  border-radius: 50%;
+  background: var(--ui-tone-media-bg);
+  color: var(--ui-tone-media-text);
+}
+
+.cx-music-episode[data-state="started"] .cx-music-episode__glyph {
+  border-color: var(--ui-tone-media-icon-bg);
+  background: var(--ui-tone-media-icon-bg);
+  color: var(--ui-tone-media-icon);
+}
+
+.cx-music-episode[data-state="played"] .cx-music-episode__glyph {
+  border-color: transparent;
+  background: var(--ui-tone-off-icon-bg);
+  color: var(--ui-tone-off-icon);
+}
+
+.cx-music-episode .cx-music-entry__main {
+  min-height: 4.25rem;
+  padding-left: 0.625rem;
+}
+
+/* Titles of episodes are long: two lines, then an ellipsis. */
+.cx-music-episode__name {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--ui-type-name);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.cx-music-episode[data-state="played"] .cx-music-episode__name {
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+}
+
+/* How much of a started episode was heard. */
+.cx-music-episode__bar {
+  display: block;
+  max-width: 12rem;
+  height: 4px;
+  margin-top: 4px;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-music-episode__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-tone-media-icon-bg);
+}

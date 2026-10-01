@@ -2,20 +2,23 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { ChevronLeft, ListEnd, ListPlus, Play, RotateCcw, Star } from 'lucide-react';
 import { DetailSheet } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
+import { canPlayMusicFrom } from '../../services/musicProtocol';
 import { useMusicActions } from './MusicActions';
 import type { MusicApi } from './musicApi';
 import { MusicArtwork } from './MusicArtwork';
 import { MusicEntry } from './MusicEntry';
+import { MusicEpisodeList } from './MusicEpisodes';
 import {
   appendMusicPage,
   canFavoriteMusicItem,
+  musicItemPlays,
   musicSubtitle,
   musicTitle,
   type MusicItem,
+  type MusicItemAnswer,
   type MusicTrackPage,
 } from './musicModel';
 
-type Loaded = { item: MusicItem; albums: MusicItem[] | null; tracks: MusicTrackPage | null };
 type Status = 'loading' | 'ready' | 'error';
 
 type MusicDetailSheetProps = {
@@ -28,17 +31,24 @@ type MusicDetailSheetProps = {
   onClose: () => void;
 };
 
+// A next page added to the one shown, each entry once.
+function withNextPage(shown: MusicTrackPage | null, next: MusicTrackPage | null): MusicTrackPage | null {
+  return shown && next ? { ...next, items: appendMusicPage(shown.items, next.items) } : shown;
+}
+
 /**
- * An artist, album or playlist: its cover, play it now, next or at the end
- * of the queue, its favourite, and its songs a page at a time (an artist's
- * albums too, which open in the same sheet).
+ * An artist, album, playlist or podcast: its cover, play it now, next or at
+ * the end of the queue, its favourite, and its songs a page at a time (an
+ * artist's albums too, which open in the same sheet). A song of an album or
+ * a playlist plays the rest from there. A podcast lists its episodes, the
+ * newest first, which play one at a time.
  */
 export function MusicDetailSheet({ api, stack, onOpen, onBack, onClose }: MusicDetailSheetProps) {
   const { t } = useI18n();
   const actions = useMusicActions();
   const current = stack[stack.length - 1] ?? null;
   const uri = current?.uri ?? null;
-  const [loaded, setLoaded] = useState<Loaded | null>(null);
+  const [loaded, setLoaded] = useState<MusicItemAnswer | null>(null);
   const [status, setStatus] = useState<Status>('loading');
   const [loadingMore, setLoadingMore] = useState(false);
   const request = useRef(0);
@@ -65,18 +75,17 @@ export function MusicDetailSheet({ api, stack, onOpen, onBack, onClose }: MusicD
   }, [load]);
 
   const loadMore = () => {
-    const tracks = loaded?.tracks;
-    if (!uri || !tracks?.hasMore || loadingMore) return;
+    const shown = loaded?.tracks ?? loaded?.episodes;
+    if (!uri || !shown?.hasMore || loadingMore) return;
     const id = request.current;
     setLoadingMore(true);
     api
-      .item(uri, tracks.page + 1)
+      .item(uri, shown.page + 1)
       .then((answer) => {
-        if (id !== request.current || !answer.tracks) return;
-        const next = answer.tracks;
+        if (id !== request.current) return;
         setLoaded((previous) =>
-          previous?.tracks
-            ? { ...previous, tracks: { ...next, items: appendMusicPage(previous.tracks.items, next.items) } }
+          previous
+            ? { ...previous, tracks: withNextPage(previous.tracks, answer.tracks), episodes: withNextPage(previous.episodes, answer.episodes) }
             : previous,
         );
       })
@@ -88,12 +97,19 @@ export function MusicDetailSheet({ api, stack, onOpen, onBack, onClose }: MusicD
   const item = loaded?.item ?? current;
   const name = musicTitle(item);
   const tracks = loaded?.tracks ?? null;
+  const episodes = loaded?.episodes ?? null;
   const favorite = actions.isFavorite(item);
-  const subtitle = [musicSubtitle(item), tracks ? t('music.detail.trackCount', { count: tracks.total }) : null]
+  const subtitle = [
+    musicSubtitle(item),
+    tracks ? t('music.detail.trackCount', { count: tracks.total }) : null,
+    episodes ? t('music.detail.episodeCount', { count: episodes.total }) : null,
+  ]
     .filter(Boolean)
     .join(' · ');
   const previous = stack.length > 1 ? stack[stack.length - 2] : null;
   const disabled = !actions.player;
+  // In an album or a playlist, a song plays the rest from there.
+  const playFrom = canPlayMusicFrom(item.uri) ? (track: MusicItem) => void actions.playFrom(item.uri, track.uri) : undefined;
 
   return (
     <DetailSheet open onClose={onClose} title={name} subtitle={subtitle || undefined} tone="media" closeLabel={t('music.detail.close')}>
@@ -107,18 +123,22 @@ export function MusicDetailSheet({ api, stack, onOpen, onBack, onClose }: MusicD
         <div className="cx-music-hero">
           <MusicArtwork name={item.name} image={item.image} kind={item.kind} className="cx-music-art--hero" />
           <div className="cx-music-hero__actions">
-            <button type="button" className="cx-music-button cx-music-button--primary" disabled={disabled} onClick={() => void actions.play([item.uri], 'play')}>
-              <Play size={16} fill="currentColor" aria-hidden="true" />
-              {t('music.action.playNow')}
-            </button>
-            <button type="button" className="cx-music-button" disabled={disabled} onClick={() => void actions.play([item.uri], 'next')}>
-              <ListPlus size={16} aria-hidden="true" />
-              {t('music.action.playNext')}
-            </button>
-            <button type="button" className="cx-music-button" disabled={disabled} onClick={() => void actions.play([item.uri], 'add')}>
-              <ListEnd size={16} aria-hidden="true" />
-              {t('music.action.addToQueue')}
-            </button>
+            {musicItemPlays(item.kind) ? (
+              <>
+                <button type="button" className="cx-music-button cx-music-button--primary" disabled={disabled} onClick={() => void actions.play([item.uri], 'play')}>
+                  <Play size={16} fill="currentColor" aria-hidden="true" />
+                  {t('music.action.playNow')}
+                </button>
+                <button type="button" className="cx-music-button" disabled={disabled} onClick={() => void actions.play([item.uri], 'next')}>
+                  <ListPlus size={16} aria-hidden="true" />
+                  {t('music.action.playNext')}
+                </button>
+                <button type="button" className="cx-music-button" disabled={disabled} onClick={() => void actions.play([item.uri], 'add')}>
+                  <ListEnd size={16} aria-hidden="true" />
+                  {t('music.action.addToQueue')}
+                </button>
+              </>
+            ) : null}
             {canFavoriteMusicItem(item) ? (
               <button type="button" className="cx-music-button" aria-pressed={favorite} onClick={() => actions.toggleFavorite(item)}>
                 <Star size={16} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
@@ -156,7 +176,13 @@ export function MusicDetailSheet({ api, stack, onOpen, onBack, onClose }: MusicD
             {tracks.items.length === 0 ? <p className="cx-music-note">{t('music.detail.noTracks')}</p> : null}
             <ul className="cx-music-list">
               {tracks.items.map((track, index) => (
-                <MusicEntry key={track.uri} item={track} onOpen={onOpen} position={item.kind === 'album' ? index + 1 : undefined} />
+                <MusicEntry
+                  key={track.uri}
+                  item={track}
+                  onOpen={onOpen}
+                  position={item.kind === 'album' ? index + 1 : undefined}
+                  onPlayFrom={track.kind === 'track' ? playFrom : undefined}
+                />
               ))}
             </ul>
             {tracks.hasMore ? (
@@ -169,6 +195,8 @@ export function MusicDetailSheet({ api, stack, onOpen, onBack, onClose }: MusicD
             ) : null}
           </section>
         ) : null}
+
+        {episodes ? <MusicEpisodeList episodes={episodes} loadingMore={loadingMore} onMore={loadMore} /> : null}
       </div>
     </DetailSheet>
   );

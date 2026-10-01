@@ -24,14 +24,15 @@ export type MusicLibraryPageProps = {
 };
 
 const NO_PLAYERS: RadioPlayer[] = [];
-const KINDS: readonly Exclude<MusicBrowseKind, 'radios'>[] = ['albums', 'artists', 'playlists', 'tracks'];
-const SEARCH_GROUPS = ['artists', 'albums', 'playlists', 'tracks', 'radios'] as const;
+const KINDS: readonly Exclude<MusicBrowseKind, 'radios'>[] = ['albums', 'artists', 'playlists', 'tracks', 'podcasts'];
+const SEARCH_GROUPS = ['artists', 'albums', 'playlists', 'podcasts', 'tracks', 'radios'] as const;
 
 /**
  * The Library tab of Media (/media?tab=library): the owner's Music Assistant
  * library, browsed by kind or searched, with covers, played now, next or at
  * the end of the queue of a chosen Music Assistant player, and that player's
- * queue. Radio has its own page; the Radio choice leads there.
+ * queue. Podcasts open on their episodes. Radio has its own page; the Radio
+ * choice leads there.
  */
 export default function MusicLibraryPage({ connected, callApi, onNavigate }: MusicLibraryPageProps) {
   const radio = useRadioPlayer();
