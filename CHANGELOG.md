@@ -3,8 +3,8 @@
 ## 1.0.0 - 2026-10-01
 
 The first public release, installable through HACS. It sums up what changed
-since Casa UI started from Domus UI 0.1.0-beta.14 on 8 September 2026 (see
-NOTICE.md); the beta entries below have the details.
+since Casa UI started on 8 September 2026 (see NOTICE.md for its
+origins); the beta entries below have the details.
 
 ### The journey so far
 
