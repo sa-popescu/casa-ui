@@ -5,8 +5,7 @@ import type { TvStreamUrls } from './tvModel';
  * channel is played on this device, how Shaka is configured, which errors are
  * worth another attempt, and how often.
  *
- * The configuration mirrors the DigiTV add-on's own panel
- * (/addons/digitv_m3u/index.html on the Home Assistant host), which is tuned
+ * The configuration mirrors the DigiTV add-on's own player page, which is tuned
  * for the add-on's proxy: a quick start, a long buffer ahead to absorb proxy
  * jitter, short retries, and a Widevine setup that lets every device pick its
  * own security level.

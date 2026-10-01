@@ -4,15 +4,35 @@ import { ConsumptionDashboardPage } from './Consumi';
 import {
   createConsumptionDashboardData,
   DEFAULT_CONSUMPTION_CONFIG,
+  type ConsumptionEntityConfig,
+  type MeasuredApplianceConfig,
 } from '../hooks/useConsumptionConfig';
 import { at } from '../test/must';
 
 afterEach(cleanup);
 
-const OZONE_PLUG = at(DEFAULT_CONSUMPTION_CONFIG.appliances, 0);
+/** Two measuring plugs, as a user would add them in the editor. */
+const OZONE_PLUG: MeasuredApplianceConfig = {
+  id: 'ozone-purifier',
+  label: '',
+  powerEntityId: 'sensor.socket_ozonepurifier_current_consumption',
+  todayEnergyEntityId: 'sensor.socket_ozonepurifier_today_s_consumption',
+  monthEnergyEntityId: 'sensor.socket_ozonepurifier_this_month_s_consumption',
+};
+const LITTER_PLUG: MeasuredApplianceConfig = {
+  id: 'litter-box',
+  label: '',
+  powerEntityId: 'sensor.litter_box_power',
+  todayEnergyEntityId: '',
+  monthEnergyEntityId: '',
+};
+const CONFIG_WITH_PLUGS: ConsumptionEntityConfig = {
+  ...DEFAULT_CONSUMPTION_CONFIG,
+  appliances: [OZONE_PLUG, LITTER_PLUG],
+};
 
 function measuredData() {
-  return createConsumptionDashboardData(DEFAULT_CONSUMPTION_CONFIG, {
+  return createConsumptionDashboardData(CONFIG_WITH_PLUGS, {
     [OZONE_PLUG.powerEntityId]: { state: '1840', unit: 'W', rawAttributes: { device_class: 'power' } },
   });
 }

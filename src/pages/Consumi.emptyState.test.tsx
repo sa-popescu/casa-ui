@@ -4,6 +4,8 @@ import { ConsumptionDashboardPage } from './Consumi';
 import {
   createConsumptionDashboardData,
   DEFAULT_CONSUMPTION_CONFIG,
+  type ConsumptionEntityConfig,
+  type MeasuredApplianceConfig,
 } from '../hooks/useConsumptionConfig';
 import { at } from '../test/must';
 
@@ -23,8 +25,25 @@ const FABRICATED_VALUES = ['5.2', '50.0', '87.3', '94.8', '12.4', '2.16', '240']
  */
 const EBLOC_UNKNOWN_SENTINEL = 'Necunoscut';
 
-const OZONE_PLUG = at(DEFAULT_CONSUMPTION_CONFIG.appliances, 0);
-const LITTER_PLUG = at(DEFAULT_CONSUMPTION_CONFIG.appliances, 1);
+/** Two measuring plugs, as a user would add them in the editor. */
+const OZONE_PLUG: MeasuredApplianceConfig = {
+  id: 'ozone-purifier',
+  label: '',
+  powerEntityId: 'sensor.socket_ozonepurifier_current_consumption',
+  todayEnergyEntityId: 'sensor.socket_ozonepurifier_today_s_consumption',
+  monthEnergyEntityId: 'sensor.socket_ozonepurifier_this_month_s_consumption',
+};
+const LITTER_PLUG: MeasuredApplianceConfig = {
+  id: 'litter-box',
+  label: '',
+  powerEntityId: 'sensor.litter_box_power',
+  todayEnergyEntityId: '',
+  monthEnergyEntityId: '',
+};
+const CONFIG_WITH_PLUGS: ConsumptionEntityConfig = {
+  ...DEFAULT_CONSUMPTION_CONFIG,
+  appliances: [OZONE_PLUG, LITTER_PLUG],
+};
 
 describe('Consumption page with nothing configured', () => {
   // Rendered without an I18nProvider, so the page falls back to the default
@@ -60,7 +79,7 @@ describe('Consumption page with nothing configured', () => {
 
 describe('Consumption page with only what this home measures', () => {
   it('shows the plug that reports power and leaves the rest empty', () => {
-    const data = createConsumptionDashboardData(DEFAULT_CONSUMPTION_CONFIG, {
+    const data = createConsumptionDashboardData(CONFIG_WITH_PLUGS, {
       [OZONE_PLUG.powerEntityId]: {
         state: '18',
         unit: 'W',
@@ -91,11 +110,11 @@ describe('Consumption page with only what this home measures', () => {
   });
 
   it('keeps a measured zero visibly different from a missing reading', () => {
-    const data = createConsumptionDashboardData(DEFAULT_CONSUMPTION_CONFIG, {
+    const data = createConsumptionDashboardData(CONFIG_WITH_PLUGS, {
       [LITTER_PLUG.powerEntityId]: {
         state: '0',
         unit: 'W',
-        rawAttributes: { device_class: 'power', friendly_name: 'Litiera Akos' },
+        rawAttributes: { device_class: 'power', friendly_name: 'Litiera Zoe' },
       },
     });
 
@@ -112,7 +131,7 @@ describe('Consumption page with only what this home measures', () => {
   });
 
   it('reads the unit the plug reports rather than assuming watts', () => {
-    const data = createConsumptionDashboardData(DEFAULT_CONSUMPTION_CONFIG, {
+    const data = createConsumptionDashboardData(CONFIG_WITH_PLUGS, {
       [OZONE_PLUG.powerEntityId]: { state: '1.4', unit: 'kW', rawAttributes: { device_class: 'power' } },
       [OZONE_PLUG.monthEnergyEntityId]: {
         state: '3.5',

@@ -19,9 +19,12 @@ from .client_log import async_register_client_log
 from .const import (
     BABY_PANEL_ICON,
     BABY_PANEL_ROUTE,
-    BABY_PANEL_TITLE,
     BABY_PANEL_URL_PATH,
+    CONF_BABY_MONITOR_PANEL,
+    CONF_BABY_MONITOR_TITLE,
+    DEFAULT_BABY_MONITOR_TITLE,
     DOMAIN,
+    LEGACY_BABY_MONITOR_TITLE,
     PANEL_ICON,
     PANEL_TITLE,
     PANEL_URL_PATH,
@@ -42,7 +45,7 @@ from .notifications import (
 )
 from .music import async_register_music
 from .radio import async_register_radio
-from .shared_config import async_register_shared_config
+from .shared_config import async_migrate_reset_marker, async_register_shared_config
 from .tv import async_register_tv
 
 _LOGGER = logging.getLogger(__name__)
@@ -120,7 +123,7 @@ def _panel_options(
     return options
 
 
-async def _register_baby_panel(hass: HomeAssistant, build: FrontendBuild) -> None:
+async def _register_baby_panel(hass: HomeAssistant, build: FrontendBuild, title: str) -> None:
     """Register the baby monitor's own sidebar entry at /bebe.
 
     embed_iframe keeps the panel alive while the page is hidden: Home
@@ -137,7 +140,7 @@ async def _register_baby_panel(hass: HomeAssistant, build: FrontendBuild) -> Non
         return
     options = _panel_options(
         BABY_PANEL_URL_PATH,
-        BABY_PANEL_TITLE,
+        title,
         BABY_PANEL_ICON,
         {
             "app_url": f"{STATIC_URL_PATH}/index.html?v={build.cache_key}&route={BABY_PANEL_ROUTE}",
@@ -159,6 +162,32 @@ async def _register_baby_panel(hass: HomeAssistant, build: FrontendBuild) -> Non
 async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
     """Set up Casa UI."""
     return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Bring an entry made by an earlier release up to the current version.
+
+    Version 1 registered the baby monitor's sidebar entry on every install.
+    From version 2 it is an option, off for new installs; an install that
+    already had the entry keeps it, under the title it had.
+    """
+    if entry.version > 2:
+        # Made by a newer Casa UI; this release cannot know what changed.
+        return False
+    if entry.version == 1:
+        options = {
+            CONF_BABY_MONITOR_PANEL: True,
+            CONF_BABY_MONITOR_TITLE: LEGACY_BABY_MONITOR_TITLE,
+            **entry.options,
+        }
+        hass.config_entries.async_update_entry(entry, options=options, version=2)
+        _LOGGER.info("Casa UI's config entry moved to version 2; the baby monitor keeps its sidebar entry")
+    return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Apply changed options (the baby monitor's sidebar entry) by reloading."""
+    await hass.config_entries.async_reload(entry.entry_id)
 
 
 async def async_setup_entry(
@@ -211,6 +240,10 @@ async def async_setup_entry(
     if not domain_data.get("shared_config_registered"):
         async_register_shared_config(hass)
         domain_data["shared_config_registered"] = True
+    if not domain_data.get("reset_marker_migrated"):
+        # Once per start: the dashboard reset marker's pre-1.0 key name.
+        await async_migrate_reset_marker(hass)
+        domain_data["reset_marker_migrated"] = True
     if not domain_data.get("client_log_registered"):
         async_register_client_log(hass)
         domain_data["client_log_registered"] = True
@@ -252,7 +285,10 @@ async def async_setup_entry(
         # reason on the integrations page instead of a traceback in the log.
         raise ConfigEntryError(str(error)) from error
 
-    await _register_baby_panel(hass, build)
+    if entry.options.get(CONF_BABY_MONITOR_PANEL, False):
+        title = str(entry.options.get(CONF_BABY_MONITOR_TITLE) or DEFAULT_BABY_MONITOR_TITLE)
+        await _register_baby_panel(hass, build, title)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
     # The house modes' triggers follow the entry; their store and commands
     # stay for the whole start (a reload detaches and attaches them again).
     await async_start_modes(hass)

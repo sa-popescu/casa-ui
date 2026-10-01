@@ -11,6 +11,24 @@
       "single_instance_allowed": "Casa UI is already configured."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Casa UI options",
+        "description": "Optional sidebar entries. Changes apply right away.",
+        "data": {
+          "baby_monitor_panel": "Baby monitor in the sidebar",
+          "baby_monitor_title": "Sidebar title of the baby monitor"
+        },
+        "data_description": {
+          "baby_monitor_panel": "Shows the baby monitor as its own sidebar entry at /bebe. It needs the WebRTC Camera integration and a go2rtc stream named bebe (see the documentation)."
+        }
+      }
+    },
+    "error": {
+      "invalid_title": "The title cannot be empty or longer than 40 characters."
+    }
+  },
   "entity": {
     "select": {
       "house_mode": {

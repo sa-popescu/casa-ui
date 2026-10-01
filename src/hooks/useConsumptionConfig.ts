@@ -149,33 +149,10 @@ const EBLOC_NO = 'Nu';
 const MAX_TRACKED_RECEIPTS = 60;
 
 /**
- * The plugs this apartment measures. They are starting points, exactly like the
- * generic ids the previous model shipped: on an installation without them every
- * field resolves to null and the appliance is left out entirely.
+ * No plug is assumed: entity ids differ on every installation, so the list
+ * starts empty and the user adds the plugs that measure power in the editor.
  */
-const DEFAULT_APPLIANCES: MeasuredApplianceConfig[] = [
-  {
-    id: 'ozone-purifier',
-    label: '',
-    powerEntityId: 'sensor.socket_ozonepurifier_current_consumption',
-    todayEnergyEntityId: 'sensor.socket_ozonepurifier_today_s_consumption',
-    monthEnergyEntityId: 'sensor.socket_ozonepurifier_this_month_s_consumption',
-  },
-  {
-    id: 'litter-box',
-    label: '',
-    powerEntityId: 'sensor.litiera_akos_power',
-    todayEnergyEntityId: '',
-    monthEnergyEntityId: '',
-  },
-  {
-    id: 'air-filter',
-    label: '',
-    powerEntityId: 'sensor.light_air_base_filter_power',
-    todayEnergyEntityId: '',
-    monthEnergyEntityId: '',
-  },
-];
+const DEFAULT_APPLIANCES: MeasuredApplianceConfig[] = [];
 
 /**
  * The entity ids the e-bloc.ro integration creates. Unlike the appliance plugs

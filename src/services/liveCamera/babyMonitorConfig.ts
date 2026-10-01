@@ -1,15 +1,15 @@
-// The baby monitor is one specific camera in this installation, played the
-// same way as the Lovelace `bebe-camera` page so both behave identically.
+// The baby monitor is one camera, played the same way as a Lovelace view
+// that uses bebe-live-card, so both behave identically.
 //
 // The stream is the named go2rtc stream "bebe", defined in /config/go2rtc.yaml
-// on the Home Assistant host. The Lovelace page uses the same name, so go2rtc
-// keeps a single RTSP connection to the Tapo camera whichever screen watches.
-// Neither dashboard carries the camera password: only go2rtc.yaml does.
+// on the Home Assistant host. A Lovelace view that uses the same name shares
+// go2rtc's single RTSP connection to the camera, whichever screen watches.
+// Casa UI never carries the camera password: only go2rtc.yaml does.
 
 export const BABY_MONITOR_STREAM_NAME = 'bebe';
 
-// bebe-live-card options, identical to the Lovelace bebe-camera view. See the
-// header of /config/www/bebe-live-card.js for what each one does.
+// bebe-live-card options, the same a Lovelace view would use. See the header
+// of /config/www/bebe-live-card.js for what each one does.
 export const BABY_MONITOR_WATCHDOG = {
   refreshMinutes: 60,
   stallSeconds: 6,

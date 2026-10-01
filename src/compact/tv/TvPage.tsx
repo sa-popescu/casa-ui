@@ -36,7 +36,7 @@ export type TvPageProps = {
 const NO_CHANNELS: TvChannel[] = [];
 
 /**
- * TV: the channels of the owner's DigiTV add-on, what is on each, favourites,
+ * TV: the channels of the DigiTV add-on, what is on each, favourites,
  * and a player. Everything goes through Home Assistant's relay, so it works
  * wherever Home Assistant does; when it cannot, the page says why plainly.
  * A device without Widevine (iPhone, iPad) plays only the channels with an

@@ -11,6 +11,24 @@
       "single_instance_allowed": "Casa UI este deja configurat."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opțiuni Casa UI",
+        "description": "Intrări opționale în bara laterală. Modificările se aplică imediat.",
+        "data": {
+          "baby_monitor_panel": "Monitorul pentru bebeluș în bara laterală",
+          "baby_monitor_title": "Titlul monitorului în bara laterală"
+        },
+        "data_description": {
+          "baby_monitor_panel": "Afișează monitorul pentru bebeluș ca intrare separată în bara laterală, la /bebe. Are nevoie de integrarea WebRTC Camera și de un flux go2rtc numit bebe (vezi documentația)."
+        }
+      }
+    },
+    "error": {
+      "invalid_title": "Titlul nu poate fi gol sau mai lung de 40 de caractere."
+    }
+  },
   "entity": {
     "select": {
       "house_mode": {

@@ -1,7 +1,8 @@
 """The DigiTV relay behind Casa UI's TV page, free of Home Assistant imports.
 
-The TV page plays the channels of the owner's DigiTV add-on (local_digitv_m3u
-on the Home Assistant host). The add-on answers on the home network only, so
+The TV page plays the channels of a DigiTV add-on installed on the Home
+Assistant host (any add-on whose slug ends in digitv_m3u). The add-on answers
+on the home network only, so
 the page reaches it through Home Assistant instead: it asks for a session over
 the websocket (tv.py) and then fetches the channel list, the guide, manifests,
 segments and licences under /api/casaui/tv/<session>/..., which this module

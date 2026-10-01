@@ -11,6 +11,24 @@
       "single_instance_allowed": "Casa UI è già configurato."
     }
   },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Opzioni di Casa UI",
+        "description": "Voci facoltative nella barra laterale. Le modifiche si applicano subito.",
+        "data": {
+          "baby_monitor_panel": "Baby monitor nella barra laterale",
+          "baby_monitor_title": "Titolo del baby monitor nella barra laterale"
+        },
+        "data_description": {
+          "baby_monitor_panel": "Mostra il baby monitor come voce a sé nella barra laterale, su /bebe. Richiede l'integrazione WebRTC Camera e uno stream go2rtc chiamato bebe (vedi la documentazione)."
+        }
+      }
+    },
+    "error": {
+      "invalid_title": "Il titolo non può essere vuoto né superare i 40 caratteri."
+    }
+  },
   "entity": {
     "select": {
       "house_mode": {
