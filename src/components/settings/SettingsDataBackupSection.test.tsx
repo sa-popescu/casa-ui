@@ -1,0 +1,135 @@
+import { cleanup, fireEvent, render as renderTestingLibrary, screen, waitFor } from '@testing-library/react';
+import type { ComponentProps, ReactElement } from 'react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import {
+  DashboardSecurityProvider,
+  createDashboardSecurityValue,
+} from '../../security/dashboardAccess';
+import { SensitiveActionGateProvider } from '../../security/SensitiveActionGate';
+import SettingsDataBackupSection from './SettingsDataBackupSection';
+
+const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
+beforeEach(() => window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'it'));
+afterEach(() => {
+  cleanup();
+  window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
+});
+
+const ownerSecurity = createDashboardSecurityValue({
+  haStatus: 'connected',
+  user: { id: 'owner-1', isOwner: true },
+});
+
+const limitedSecurity = createDashboardSecurityValue({
+  haStatus: 'connected',
+  user: { id: 'limited-1' },
+});
+
+const baseProps = {
+  onDownloadBackup: vi.fn(),
+  onRestoreBackup: vi.fn(async () => undefined),
+  onResetAll: vi.fn(async () => undefined),
+  onOpenLayoutVersions: undefined as (() => void) | undefined,
+};
+
+function renderSection({
+  security = ownerSecurity,
+  props = {},
+}: {
+  security?: typeof ownerSecurity;
+  props?: Partial<ComponentProps<typeof SettingsDataBackupSection>>;
+} = {}) {
+  return render(
+    <DashboardSecurityProvider value={security}>
+      <SensitiveActionGateProvider user={{ id: security.user?.id ?? 'test-user' }}>
+        <SettingsDataBackupSection {...baseProps} {...props} />
+      </SensitiveActionGateProvider>
+    </DashboardSecurityProvider>,
+  );
+}
+
+describe('SettingsDataBackupSection', () => {
+  it('shows administrative actions only when the centralized policy allows them', () => {
+    renderSection({ security: limitedSecurity });
+
+    expect(screen.queryByRole('button', { name: 'Esporta la configurazione' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ripristina da file' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reset totale' })).toBeNull();
+  });
+
+  it('exports the Casa UI configuration through the parent, and leaves developer mode to Advanced', () => {
+    const onDownloadBackup = vi.fn();
+    renderSection({ props: { onDownloadBackup } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Esporta la configurazione' }));
+
+    expect(onDownloadBackup).toHaveBeenCalledTimes(1);
+    // One developer switch in the app, on Settings › Advanced.
+    expect(screen.queryByRole('switch')).toBeNull();
+    // "Backup" here would be confused with Home Assistant's own backups.
+    expect(screen.getByText(/I backup di Home Assistant sono nella pagina Sistema/)).toBeTruthy();
+  });
+
+  it('opens the shared layout version history from data settings', () => {
+    const onOpenLayoutVersions = vi.fn();
+    renderSection({ props: { onOpenLayoutVersions } });
+
+    fireEvent.click(screen.getByRole('button', { name: /Versioni del layout/ }));
+    expect(onOpenLayoutVersions).toHaveBeenCalledTimes(1);
+  });
+
+  it('requires sensitive confirmation before restoring a backup', async () => {
+    const onRestoreBackup = vi.fn(async () => undefined);
+    const { container } = renderSection({ props: { onRestoreBackup } });
+    const fileInput = container.querySelector<HTMLInputElement>('input[type="file"]');
+    const file = new File(['{"version":1}'], 'backup.json', { type: 'application/json' });
+
+    expect(fileInput).toBeTruthy();
+    fireEvent.change(fileInput as HTMLInputElement, { target: { files: [file] } });
+
+    expect(await screen.findByRole('heading', { name: 'Ripristinare questo backup?' })).toBeTruthy();
+    expect(onRestoreBackup).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Conferma' }));
+    await waitFor(() => expect(onRestoreBackup).toHaveBeenCalledWith(file));
+  });
+
+  it('requires the RESET phrase before invoking a total reset', async () => {
+    const onResetAll = vi.fn(async () => undefined);
+    renderSection({ props: { onResetAll } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset totale' }));
+    expect(await screen.findByRole('heading', { name: 'Ripristinare Casa UI?' })).toBeTruthy();
+
+    const confirmButton = screen.getByRole('button', { name: 'Conferma' });
+    expect(confirmButton.hasAttribute('disabled')).toBe(true);
+    fireEvent.change(screen.getByRole('textbox'), { target: { value: 'RESET' } });
+    fireEvent.click(confirmButton);
+
+    await waitFor(() => expect(onResetAll).toHaveBeenCalledTimes(1));
+  });
+
+  it('shows non-dismissible reset progress reported by the persistence layer', async () => {
+    let releaseReset: (() => void) | undefined;
+    const onResetAll = vi.fn(async (reportProgress?: (stage: 'clearing_history') => void) => {
+      reportProgress?.('clearing_history');
+      await new Promise<void>((resolve) => {
+        releaseReset = resolve;
+      });
+    });
+    renderSection({ props: { onResetAll } });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Reset totale' }));
+    fireEvent.change(await screen.findByRole('textbox'), { target: { value: 'RESET' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Conferma' }));
+
+    expect(await screen.findByRole('heading', { name: 'Ripristino di Casa UI' })).toBeTruthy();
+    expect(screen.getByText('Eliminazione delle versioni')).toBeTruthy();
+    expect(screen.getByRole('progressbar', { name: 'Avanzamento reset' }).getAttribute('aria-valuenow'))
+      .toBe('35');
+    expect(screen.queryByRole('button', { name: /chiudi/i })).toBeNull();
+
+    releaseReset?.();
+  });
+});

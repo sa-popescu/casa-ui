@@ -1,0 +1,20 @@
+node_modules/
+build/
+dist/
+release-artifacts/
+coverage/
+test-results/
+playwright-report/
+tmp/
+.tmp_behance/
+.DS_Store
+__pycache__/
+*.py[cod]
+*.log
+.env*
+
+# Scratch space for locale extraction and translation work
+.i18n-work/
+
+# Local snapshots of a real Home Assistant for the dev harness; personal data.
+dev-fixtures/

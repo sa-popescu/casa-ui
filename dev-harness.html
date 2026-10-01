@@ -1,0 +1,332 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Casa UI dev harness</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #0e0f11; }
+</style>
+</head>
+<body>
+<!--
+  Development only: Vite serves this page from the project root but never
+  builds it (only index.html is an entry). It plays Home Assistant's part for
+  the dashboard: it runs the real panel bridge from docs/home-assistant-panel-bridge.md
+  with a fake `hass` answering from dev-fixtures/ha-snapshot.json, a read-only
+  snapshot of a real installation (gitignored, personal data).
+
+  Query parameters:
+    ?route=/bebe        the Home Assistant route below the panel
+    ?appearance=light   forces the app appearance
+    ?app=/some/path     the app URL loaded in the iframe (default "/")
+    ?fixture=/tests/fixtures/sample-home.json
+                        another same-origin snapshot; the Playwright suite uses
+                        this committed, invented one
+-->
+<script type="module">
+  const params = new URLSearchParams(location.search);
+  const log = (...args) => console.info('[harness]', ...args);
+
+  // Only snapshots served by this dev server, never another origin.
+  const fixtureUrl = new URL(params.get('fixture') ?? '/dev-fixtures/ha-snapshot.json', location.origin);
+  if (fixtureUrl.origin !== location.origin) throw new Error('dev harness: the fixture must be same-origin');
+
+  const [doc, snapshot] = await Promise.all([
+    fetch('/docs/home-assistant-panel-bridge.md').then((response) => response.text()),
+    fetch(fixtureUrl.pathname).then((response) => {
+      if (!response.ok) throw new Error(`${fixtureUrl.pathname} is missing`);
+      return response.json();
+    }),
+  ]);
+
+  const bridgeSource = doc.match(/```js\r?\n([\s\S]*?)\r?\n```/)[1];
+  await import(URL.createObjectURL(new Blob([bridgeSource], { type: 'text/javascript' })));
+
+  // The dashboard in the iframe shares this origin's storage: mark setup done.
+  localStorage.setItem('ha.dashboard.setupJourney.v2', JSON.stringify({ version: 2, phase: 'done', mode: 'real', updatedAt: Date.now() }));
+  localStorage.setItem('ha.dashboard.runtimeMode.v1', 'real');
+  localStorage.setItem('ha.dashboard.onboarding.welcome.v1', 'done');
+  localStorage.setItem('ha.dashboard.onboarding.context.v1', 'done');
+  if (params.get('appearance')) {
+    localStorage.setItem('ha.dashboard.theme', params.get('appearance'));
+  }
+
+  let states = Object.fromEntries(snapshot.get_states.map((state) => [state.entity_id, state]));
+  // What Casa UI still keeps in the frontend system data: the dashboard reset
+  // marker, the one key the panel bridge passes.
+  const systemData = {};
+  // Home Assistant keeps each user-data key apart: core (default_panel) and
+  // casaui_shell (the account's sidebar choice) are the two the bridge passes.
+  const userData = { core: {} };
+  // The Casa UI integration's client error reports (custom_components/casaui/
+  // client_log.py), kept here so the Casa UI log on Advanced has something to show.
+  const clientReports = [];
+  const user = snapshot.user ?? { id: 'dev-user', name: 'Sam', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
+
+  // The Casa UI integration's shared documents (custom_components/casaui/
+  // shared_config.py), with its compare-and-set. A snapshot keeps what
+  // casaui/config/get answered under "casaui/config/get:<document>".
+  const sharedDocuments = Object.fromEntries(
+    ['shared_house', 'dashboard_revisions', 'app_configurations']
+      .map((document) => [document, snapshot[`casaui/config/get:${document}`]?.value ?? null]),
+  );
+  const sharedRevisions = {};
+  let sharedWriteChain = Promise.resolve();
+  const canonicalJson = (value) => JSON.stringify(value, (key, entry) =>
+    entry && typeof entry === 'object' && !Array.isArray(entry)
+      ? Object.fromEntries(Object.keys(entry).sort().map((name) => [name, entry[name]]))
+      : entry);
+  async function sharedFingerprint(value) {
+    if (value === null || value === undefined) return null;
+    const text = canonicalJson(value);
+    if (crypto.subtle) {
+      const digest = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
+      return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, '0')).join('');
+    }
+    // Opened over plain http from another machine: no WebCrypto, an FNV stand-in.
+    let hex = '';
+    for (let lane = 0; lane < 8; lane += 1) {
+      let hash = 0x811c9dc5 ^ lane;
+      for (let index = 0; index < text.length; index += 1) hash = Math.imul(hash ^ text.charCodeAt(index), 0x01000193) >>> 0;
+      hex += hash.toString(16).padStart(8, '0');
+    }
+    return hex;
+  }
+  async function sharedSnapshot(document) {
+    const value = sharedDocuments[document] ?? null;
+    return { document, value, revision: sharedRevisions[document] ?? (value ? 1 : 0), updated_at: null, fingerprint: await sharedFingerprint(value) };
+  }
+  function writeSharedDocument(message) {
+    const run = sharedWriteChain.then(async () => {
+      if (!user.is_admin && !user.is_owner) throw new Error('Unauthorized');
+      const current = await sharedSnapshot(message.document);
+      if (current.fingerprint !== message.expected_fingerprint) return { status: 'conflict', ...current };
+      sharedDocuments[message.document] = message.value;
+      sharedRevisions[message.document] = current.revision + 1;
+      log('saved', message.document);
+      return { status: 'saved', ...(await sharedSnapshot(message.document)) };
+    });
+    sharedWriteChain = run.catch(() => undefined);
+    return run;
+  }
+
+  // The Casa UI integration's music library (custom_components/casaui/
+  // music.py), an invented one: enough to page, open, search and queue. Cover
+  // paths have the integration's shape; nothing serves them here, so the
+  // dashboard shows monograms unless a test answers the paths.
+  const MUSIC_COVER = (n) => `/api/casaui/music/image/${'h'.repeat(43)}/${n.toString(16).padStart(64, '0')}`;
+  const MUSIC_ARTISTS = ['Lumen Drift', 'Ana Voinea', 'The Northern Wires', 'Sora Alba', 'Kestrel Bay', 'Mircea Ilie', 'Paper Lanterns', 'Velvet Harbour', 'Dor de Mare', 'Quiet Satellites', 'Ioana Pop', 'Cedar & Salt'];
+  const MUSIC_ALBUM_NAMES = ['Nopți de vară', 'Blue Hour', 'Harbour Lights', 'Drumul spre casă', 'Glass Garden', 'Morning Static', 'Orașul de cretă', 'Low Tide', 'Silver Lining', 'Ferestre', 'North by Night', 'Ceasul de nisip', 'Paper Moons', 'Salt & Signal', 'Lumini pe apă', 'Far Fields', 'Între două ploi', 'Afterglow', 'Tăcerea verde', 'Signal Fires', 'Pași în zăpadă', 'Soft Machines', 'Vânt de est', 'Open Water'];
+  const MUSIC_TRACK_NAMES = ['Aproape', 'Neon Rain', 'Casa de pe deal', 'Slow Orbit', 'Iarna asta', 'Tidewater', 'Umbre', 'Paper Planes', 'Seara târziu', 'Glasshouse'];
+  const musicItem = (kind, n, name, extra = {}) => ({ uri: `library://${kind}/${n}`, kind, name, version: null, artists: [], album: null, year: null, duration: null, favorite: false, image: MUSIC_COVER(n + kind.length * 1000), ...extra });
+  const musicLibrary = {
+    artists: MUSIC_ARTISTS.map((name, index) => musicItem('artist', index + 1, name, { favorite: index === 1 })),
+    albums: MUSIC_ALBUM_NAMES.map((name, index) => musicItem('album', index + 1, name, { artists: [MUSIC_ARTISTS[index % MUSIC_ARTISTS.length]], year: 2008 + (index % 15), favorite: index % 7 === 2 })),
+    playlists: ['Duminică dimineața', 'Focus', 'Road Trip', 'Cina cu prieteni', 'Late Night Jazz', 'Copiii dorm'].map((name, index) => musicItem('playlist', index + 1, name, { favorite: index === 0 })),
+    tracks: Array.from({ length: 30 }, (_, index) => musicItem('track', index + 1, MUSIC_TRACK_NAMES[index % 10] + (index >= 10 ? ` ${Math.floor(index / 10) + 1}` : ''), { artists: [MUSIC_ARTISTS[index % MUSIC_ARTISTS.length]], album: MUSIC_ALBUM_NAMES[index % MUSIC_ALBUM_NAMES.length], duration: 150 + ((index * 37) % 180), favorite: index % 9 === 0 })),
+    radios: [musicItem('radio', 51, 'Radio ZU'), musicItem('radio', 53, 'Radio Guerilla', { favorite: true })],
+    podcasts: [['Zi de zi', 'Studio Unu'], ['Cafeaua de dimineață', 'Radio Cafenea'], ['Știință pe scurt', 'Laboratorul Deschis'], ['Long Read Weekly', 'Harbour Press'], ['Grădina de sâmbătă', 'Casa Verde'], ['Night Signals', 'Quiet Satellites']].map(([name, publisher], index) => musicItem('podcast', index + 1, name, { publisher, favorite: index === 2 })),
+  };
+  // A podcast's episodes, newest first: one a few days, the second one half
+  // heard, the fourth and fifth played.
+  const MUSIC_EPISODE_TOPICS = ['Ce aducem acasă din oraș', 'Somnul și ecranele', 'Cum alegem o bicicletă', 'Piața de duminică', 'De ce ne place ploaia', 'Vecinii și zgomotul', 'O casă mai caldă cu mai puțin', 'Grădini pe balcon', 'Trenul de noapte', 'Lumina de iarnă'];
+  const musicEpisodes = (podcast) => Array.from({ length: 75 }, (_, index) => {
+    const number = 75 - index;
+    const day = new Date(Date.UTC(2026, 8, 30) - index * 3 * 86400000).toISOString().slice(0, 10);
+    const duration = 1500 + ((number * 211) % 2100);
+    return { uri: `podcastfeed--dev1://podcast_episode/${podcast.uri.split('/').pop()}-${number}`, kind: 'podcast_episode', name: `#${number} ${MUSIC_EPISODE_TOPICS[number % MUSIC_EPISODE_TOPICS.length]}`, version: null, artists: [], album: null, year: null, duration, favorite: false, image: podcast.image, date: day, played: index === 3 || index === 4, resume: index === 1 ? Math.round(duration * 0.4) : null };
+  });
+  const musicEpisodesOf = new Map(musicLibrary.podcasts.map((podcast) => [podcast.uri, musicEpisodes(podcast)]));
+  const musicQueue = { items: musicLibrary.tracks.slice(0, 8), current: 2 };
+  const musicPage = (items, page, limit) => ({ items: items.slice(page * limit, page * limit + limit), page, limit, has_more: items.length > (page + 1) * limit });
+  const musicFind = (uri) => [...Object.values(musicLibrary), ...musicEpisodesOf.values()].flat().find((entry) => entry.uri === uri);
+  const musicAlbumTracks = (item) => {
+    const tracks = item.kind === 'album' ? musicLibrary.tracks.filter((track) => track.album === item.name).concat(musicLibrary.tracks.slice(0, 6)) : musicLibrary.tracks.slice(0, 14);
+    return tracks.filter((track, index) => tracks.indexOf(track) === index);
+  };
+  function musicAnswer(message) {
+    const limit = message.limit ?? 40;
+    const page = message.page ?? 0;
+    if (message.type === 'casaui/music/browse') {
+      const all = musicLibrary[message.kind] ?? [];
+      return { kind: message.kind, favorite: message.favorite === true, ...musicPage(message.favorite ? all.filter((entry) => entry.favorite) : all, page, limit) };
+    }
+    if (message.type === 'casaui/music/search') {
+      const query = message.query.trim().toLowerCase();
+      const match = (entry) => entry.name.toLowerCase().includes(query) || entry.artists.some((name) => name.toLowerCase().includes(query));
+      return { query: message.query, ...Object.fromEntries(Object.entries(musicLibrary).map(([kind, items]) => [kind, items.filter(match).slice(0, limit)])) };
+    }
+    if (message.type === 'casaui/music/item') {
+      const item = musicFind(message.uri);
+      if (!item) throw new Error('Music Assistant has no such item.');
+      if (item.kind === 'artist') {
+        const albums = musicLibrary.albums.filter((album) => album.artists.includes(item.name));
+        const tracks = musicLibrary.tracks.filter((track) => track.artists.includes(item.name));
+        return { item, albums, tracks: { ...musicPage(tracks, page, limit), total: tracks.length } };
+      }
+      if (item.kind === 'album' || item.kind === 'playlist') {
+        const unique = musicAlbumTracks(item);
+        return { item, albums: null, tracks: { ...musicPage(unique, page, limit), total: unique.length }, episodes: null };
+      }
+      if (item.kind === 'podcast') {
+        const episodes = musicEpisodesOf.get(item.uri) ?? [];
+        return { item, albums: null, tracks: null, episodes: { ...musicPage(episodes, page, limit), total: episodes.length } };
+      }
+      return { item, albums: null, tracks: null, episodes: null };
+    }
+    if (message.type === 'casaui/music/queue') {
+      const entry = (track, index) => ({ id: `q${index}`, name: track.name, uri: track.uri, artists: track.artists, album: track.album, duration: track.duration, image: track.image });
+      const upcoming = musicQueue.items.slice(musicQueue.current + 1).map((track, index) => entry(track, musicQueue.current + 1 + index));
+      const current = musicQueue.items[musicQueue.current];
+      return { player: message.player, available: true, state: current ? 'playing' : 'idle', shuffle: false, repeat: 'off', total: musicQueue.items.length, current_index: current ? musicQueue.current : null, current: current ? entry(current, musicQueue.current) : null, ...musicPage(upcoming, page, limit) };
+    }
+    if (message.type === 'casaui/music/play') {
+      // With start: one album or playlist from that track on, as Music Assistant's start_item.
+      const fromStart = (entry) => {
+        const tracks = musicAlbumTracks(entry);
+        return tracks.slice(Math.max(0, tracks.findIndex((track) => track.uri === message.start)));
+      };
+      const played = message.uris.map(musicFind).filter(Boolean).flatMap((entry) => (message.start ? fromStart(entry) : entry.kind === 'track' || entry.kind === 'podcast_episode' ? [entry] : musicLibrary.tracks.slice(0, 4)));
+      if (message.mode === 'add') musicQueue.items.push(...played);
+      else musicQueue.items.splice(musicQueue.current + (message.mode === 'next' ? 1 : 0), message.mode === 'next' ? 0 : 1, ...played);
+      return { player: message.player, mode: message.mode, count: message.uris.length, ...(message.start ? { start: message.start } : {}) };
+    }
+    if (message.type === 'casaui/music/queue_command') {
+      if (message.command === 'clear') musicQueue.items = [];
+      else musicQueue.current = Math.max(0, Math.min(musicQueue.items.length - 1, musicQueue.current + (message.command === 'next' ? 1 : -1)));
+      return { player: message.player, command: message.command };
+    }
+    if (message.type === 'casaui/music/favorite') {
+      const item = musicFind(message.uri);
+      if (item) item.favorite = message.favorite;
+      return { uri: message.uri, favorite: message.favorite };
+    }
+    if (message.type === 'casaui/music/played') {
+      const episode = musicFind(message.uri);
+      if (!episode) throw new Error('Music Assistant has no such episode.');
+      episode.played = message.played;
+      episode.resume = null;
+      return { uri: message.uri, played: message.played };
+    }
+    throw new Error('Unknown command.');
+  }
+
+  const now = () => new Date().toISOString();
+  function setState(entityId, state, attributes = {}) {
+    const previous = states[entityId];
+    if (!previous) return;
+    states = { ...states, [entityId]: { ...previous, state, attributes: { ...previous.attributes, ...attributes }, last_changed: now(), last_updated: now() } };
+  }
+
+  // Enough of Home Assistant's behaviour for the controls to react.
+  function applyService(domain, service, data = {}) {
+    const ids = [].concat(data.entity_id ?? data.target?.entity_id ?? []);
+    for (const entityId of ids) {
+      const current = states[entityId];
+      if (!current) continue;
+      if (service === 'turn_on') setState(entityId, domain === 'climate' ? (current.attributes.hvac_modes?.find((mode) => mode !== 'off') ?? 'auto') : 'on', data.brightness_pct ? { brightness: Math.round(data.brightness_pct * 2.55) } : {});
+      else if (service === 'turn_off') setState(entityId, 'off');
+      else if (service === 'toggle') setState(entityId, current.state === 'on' ? 'off' : 'on');
+      else if (service === 'set_temperature') setState(entityId, current.state, { temperature: data.temperature });
+      else if (service === 'set_hvac_mode') setState(entityId, data.hvac_mode);
+      else if (service === 'set_percentage') setState(entityId, data.percentage > 0 ? 'on' : 'off', { percentage: data.percentage });
+      else if (service === 'media_play') setState(entityId, 'playing');
+      else if (service === 'media_pause') setState(entityId, 'paused');
+    }
+  }
+
+  const forecastSnapshot = (kind) => snapshot[`weather/get_forecasts:${kind}`] ?? snapshot['weather/get_forecasts:daily'];
+
+  async function callWS(message) {
+    const key = message.type === 'frontend/get_system_data' || message.type === 'frontend/set_system_data'
+      ? `${message.type}:${message.key}` : message.type;
+    switch (message.type) {
+      case 'auth/current_user': return user;
+      case 'auth/list':
+      case 'config/auth/list': return [user];
+      case 'auth/sign_path': return { path: `${message.path}?authSig=dev-harness` };
+      case 'frontend/get_system_data': return { value: systemData[message.key] ?? null };
+      case 'frontend/set_system_data': systemData[message.key] = message.value; log('saved', message.key); return null;
+      case 'casaui/config/get': return sharedSnapshot(message.document);
+      case 'casaui/config/set': return writeSharedDocument(message);
+      case 'casaui/client_log/report': {
+        const receivedAt = new Date().toISOString();
+        clientReports.unshift(...message.reports.map((report) => ({ ...report, received_at: receivedAt, user_id: user.id, user_name: user.name })));
+        clientReports.splice(200);
+        log('client reports', message.reports);
+        return { accepted: message.reports.length, rejected: 0, throttled: 0 };
+      }
+      case 'casaui/client_log/list':
+        return { reports: clientReports, totals: { accepted: clientReports.length, rejected: 0, throttled: 0 } };
+      case 'frontend/get_user_data': return { value: userData[message.key] ?? null };
+      case 'frontend/set_user_data': userData[message.key] = message.value; return null;
+      case 'history/history_during_period': return {};
+      case 'logbook/get_events': return [];
+      // By kind when the snapshot has that kind (hourly for Home's strip), else the daily one.
+      case 'weather/get_forecasts': return forecastSnapshot(message.forecast_type)?.response ?? {};
+      // The Casa UI integration's radio list, from the snapshot when it has one.
+      case 'casaui/radio/stations': return snapshot['casaui/radio/stations'] ?? {
+        stations: [
+          { uri: 'library://radio/51', name: 'Radio ZU', logo: null, favorite: false },
+          { uri: 'library://radio/58', name: 'Europa FM Romania', logo: null, favorite: false },
+          { uri: 'library://radio/53', name: 'Radio Guerilla', logo: null, favorite: true },
+          { uri: 'library://radio/47', name: 'Radio România Actualități', logo: null, favorite: false },
+          { uri: 'library://radio/15', name: 'SomaFM: Groove Salad', logo: null, favorite: false },
+        ],
+      };
+      // The music library, from the invented one above.
+      case 'casaui/music/browse':
+      case 'casaui/music/search':
+      case 'casaui/music/item':
+      case 'casaui/music/queue':
+      case 'casaui/music/play':
+      case 'casaui/music/queue_command':
+      case 'casaui/music/favorite':
+      case 'casaui/music/played':
+        log('music', message.type);
+        return musicAnswer(message);
+      case 'call_service': {
+        if (message.domain === 'weather' && message.service === 'get_forecasts') {
+          return forecastSnapshot(message.service_data?.type);
+        }
+        applyService(message.domain, message.service, { ...(message.service_data ?? {}), target: message.target });
+        panel.hass = buildHass();
+        return { context: { id: 'dev' } };
+      }
+      default:
+        if (key in snapshot) return snapshot[key];
+        log('unanswered websocket call', message);
+        throw new Error(`dev harness: no answer for ${message.type}`);
+    }
+  }
+
+  function buildHass() {
+    return {
+      states,
+      locale: { language: params.get('language') ?? 'ro' },
+      user,
+      callWS,
+      connection: { connected: true, sendMessagePromise: callWS },
+      async callService(domain, service, data) {
+        log('service', domain, service, data);
+        applyService(domain, service, data);
+        panel.hass = buildHass();
+      },
+      async callApi(method, path) {
+        log('rest', method, path);
+        throw { error: 'dev harness has no REST', status_code: 501 };
+      },
+    };
+  }
+
+  const panel = document.createElement('ha-dashboard-builder-panel');
+  panel.hass = buildHass();
+  panel.route = { prefix: '/casaui', path: params.get('route') ?? '' };
+  panel.panel = { config: { app_url: params.get('app') ?? '/' } };
+  document.body.appendChild(panel);
+  window.__harness = { panel, applyService, get states() { return states; } };
+  log('ready', Object.keys(states).length, 'states');
+</script>
+</body>
+</html>

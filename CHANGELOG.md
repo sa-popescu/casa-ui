@@ -1,0 +1,560 @@
+# Changelog
+
+## 1.0.0 - 2026-10-01
+
+The first public release, installable through HACS. It sums up what changed
+since Casa UI started on 8 September 2026 (see NOTICE.md for its
+origins); the beta entries below have the details.
+
+### The journey so far
+
+- Four complete languages, English, Romanian, Italian and French, with
+  English as the default and locale aware dates, numbers and weather. Every
+  page is reachable in every language.
+- A compact interface instead of the glass one: Home generated from your Home
+  Assistant areas as one grid of tiles per room, simple editing in place,
+  details in a side or bottom sheet, one navigation per screen size, one
+  Activity inbox, solid surfaces and the Geist typeface. The freeform card
+  builder and the old panels are gone.
+- Nothing invented: the demo mode and every source of made up device data
+  were removed, so an empty house looks empty and a missing reading says so.
+- Shared documents in the integration: the layout, its archive and the app
+  configurations live in `.storage/casaui_*`, written with compare and set so
+  two devices cannot overwrite each other's edits.
+- New pages and features: Media and Radio with Music Assistant (stations,
+  favourites, sleep timer, the music library and the queue), an optional TV
+  page through Home Assistant, house modes with a select entity and an
+  action, actionable notifications run by the integration, house health,
+  energy from Home Assistant's statistics, wall tablet mode, a showcase Home
+  with weather and lights, and compact details for every kind of device.
+- Reliability: commands confirmed against Home Assistant, late confirmation
+  for cloud devices, an entity store that re-renders only what changed,
+  registries reloaded on Home Assistant's own events, client error reports in
+  the Home Assistant log, and a deploy script that checks its own result and
+  rolls back.
+- Quality gates: strict TypeScript, ESLint without warnings, about 2,250 unit
+  tests, a Playwright suite on an invented house, and a nightly run in a real
+  Home Assistant container.
+
+### Added in 1.0.0
+
+- HACS support: `hacs.json`, a release workflow that builds `casaui.zip` (the
+  integration with its built app) and attaches it with `SHA256SUMS`, and HACS
+  validation in CI.
+- An options flow: the baby monitor's own sidebar entry is now optional, off
+  for a new install, with a title you choose. An existing install keeps its
+  entry (config entry version 2).
+- Documentation for people installing Casa UI: a new README, installation,
+  feature status, release checklist, architecture notes, contributing guide
+  and issue templates. `NOTICE.md` and `THIRD_PARTY_NOTICES.md` record the
+  licences.
+- A Casa UI icon of its own.
+- Music library: play an album or playlist from the tapped track ("Redă de
+  aici"), and podcasts with their episodes, resume position and played
+  marks (`casaui/music/played`).
+
+### Changed
+
+- Keys and names inherited from the original project have Casa UI names. Each
+  moves once, by itself: the language and edit draft keys in the browser, the
+  dashboard reset marker in Home Assistant's frontend system data, and the
+  schema names of the stored layout and archive, which are rewritten with the
+  next save. See docs/update-and-rollback.md before rolling back past 1.0.0.
+- The consumption page starts with no measuring plugs; add yours in its
+  editor.
+- Home Assistant 2026.3 or newer is required.
+
+### Fixed
+
+- `services.yaml` was never installed, so the `casaui.activate_mode` action
+  had no description in Home Assistant.
+- The manifest declares `hassio` as an after dependency, as hassfest
+  requires.
+
+### Removed
+
+- Test data and documents tied to a single installation.
+- A background image whose licence did not allow redistribution.
+
+## 0.1.0-beta.32 - 2026-10-01
+
+### Changed
+
+- The Casa UI integration is required for the shared documents: the
+  beta.28-31 legacy mirror to Home Assistant's frontend system data and the
+  frontend's system-data fallback are removed. The old keys are imported
+  once, read-only, into a store that is still empty, and otherwise left in
+  place (see docs/update-and-rollback.md). Without the integration's
+  commands Casa UI says so instead of saving elsewhere. The panel bridge
+  allows system data only for the dashboard reset marker.
+- TypeScript also runs with `noUncheckedIndexedAccess`; ESLint has no
+  warnings left; `WeatherForecastEntry` replaces `MockWeatherForecastEntry`
+  and the deprecated `Mock*` entity aliases are gone.
+
+### Fixed
+
+- `downsampleNumberSeries` returned `[undefined]` for a single point.
+- The panel distribution contract test passed without checking when a
+  Python constant was missing.
+
+## 0.1.0-beta.31 - 2026-09-30
+
+### Added
+
+- Radio has its own page and menu entry after TV (`/media?tab=radio`): the
+  playing station with volume, favourite and sleep timer, where to play,
+  search, favourites, recently played and all stations. Media keeps a short
+  radio shelf.
+- Music library on Media ("Acum | Bibliotecă"): the Music Assistant library
+  (artists, albums, playlists, tracks) with search, covers, play now / play
+  next / add to queue on a chosen player, the player's queue with next,
+  previous and clear, and favourites. Seven `casaui/music/*` commands; covers
+  come through `/api/casaui/music/image/<session>/<id>` (only ids an answer
+  handed out, only MA's own image proxy, bounded cache).
+- Members see the notification rules read-only (Settings › Casa mea ›
+  Notificări, `casaui/notifications/summary`).
+
+### Changed
+
+- TypeScript runs with `strict`, `noUnusedLocals`, `noUnusedParameters`,
+  `noFallthroughCasesInSwitch` and `noImplicitOverride`; shared value helpers
+  live in `src/utils`; live Home Assistant data is typed `HaEntityState`
+  (the `Mock*` names remain as deprecated aliases for one release).
+- Rules that watch every battery or safety sensor skip hidden and disabled
+  entities.
+
+### Fixed
+
+- Irrigation errors (offline, command rejected, save failed) showed as info
+  notifications because they used an unknown type; they are alerts again.
+
+## 0.1.0-beta.30 - 2026-09-30
+
+### Added
+
+- Home is the showcase page: a hero with a large clock, the greeting and the
+  chosen weather (animated icon, feels-like, high/low, humidity, wind, rain,
+  UV, sunrise/sunset and the extra readings a weather service publishes as
+  sensors, such as frost, air quality or pollen), a 24 h forecast strip, a Lights panel with every
+  light in Home Assistant by room and "Stinge tot" with undo, and a glance row
+  (who is home, what needs attention, power right now).
+- House modes ("Acasă", "Plecat", "Noapte", "Vacanță", editable): mode
+  buttons on Home, an editor in Settings › Casa mea › Moduri, and
+  `select.casaui_mod_casa` plus `casaui.activate_mode` run by the
+  integration; optional automatic switching (everyone away, first arrival,
+  time or sun). Modes never unlock, and "all climate" leaves out devices
+  that are not room climate.
+- House health (Settings › Casa mea): batteries, devices and integrations
+  not answering, the Zigbee network by link quality, the dongle's automatic
+  recovery history and available updates, with one Activity item when
+  something is critical. Media players that are simply off are listed but
+  not counted.
+- Actionable notifications (Settings › Administrare › Notificări): rules
+  run by the integration (left open, left on, stopped answering, low
+  battery, leak/smoke/CO, custom) with buttons on the phone that are
+  single-use, expire and only work for the people notified.
+- Energy on the Consumption page: kWh and cost per day, week, month and
+  year from Home Assistant's statistics, comparisons, top consumers, power
+  right now, a day/night tariff, and an Activity item for unusual use.
+- Wall-tablet mode (per device): screensaver with clock, weather and quick
+  buttons, night dimming (Fully Kiosk brightness when available), wake on
+  touch or a motion sensor, a kept-awake screen, the last known home shown
+  instantly on reload or during an outage, and larger tiles.
+- TV on iPhone and iPad: devices without Widevine play the channels that
+  have an official clear stream through the TV add-on's HLS proxy and the
+  relay; protected channels stay
+  listed, dimmed, with the reason and a "Doar ce merge pe acest dispozitiv"
+  filter.
+
+### Fixed
+
+- A fresh install, where Home Assistant holds no shared layout yet, builds
+  Home from Home Assistant's areas and publishes it as the first shared
+  layout (compare-and-set against "no document", or the old system data key
+  when the integration lacks the store), instead of showing an empty Home
+  until someone enters edit mode. A browser that still holds a layout of its
+  own keeps the explicit transfer, and an existing layout is never replaced.
+- The account's sidebar choice (`casaui_shell`, exactly `{ hide_sidebar }`)
+  now passes the panel bridge. Both allow-lists refused every user-data key
+  but `core`, so hiding Home Assistant's sidebar never reached the other
+  devices.
+
+## 0.1.0-beta.29 - 2026-09-30
+
+### Added
+
+- Error reports: crashes, unhandled errors, failed chunk loads, bridge drop
+  loops and repeated command failures on any device are sent (redacted,
+  deduplicated, rate-limited) to Home Assistant's log under
+  `custom_components.casaui.frontend` (`casaui/client_log/report`), and
+  admins see them in Settings › Advanced › "Jurnal Casa UI"
+  (`casaui/client_log/list`).
+- The deploy script checks every deploy (entry loaded, panel version, every
+  asset served with the right type, the release's websocket commands, no new
+  Casa UI errors in the Core log) and rolls back on failure; `--restart`
+  restarts Core itself and waits for ZHA; `--dry-run` checks without
+  installing.
+- A nightly GitHub Actions job installs Casa UI into a real Home Assistant
+  (demo integration, Romanian) and drives it with Playwright.
+- The weather detail says when the chosen weather service is not answering
+  and another one is shown in its place.
+
+### Changed
+
+- An entity store (useSyncExternalStore with per-entity subscriptions) feeds
+  the pages, so a state change re-renders only what reads it; registries load
+  once and follow Home Assistant's registry events (bridge protocol 7).
+  MainBoard went from 8,617 to 435 lines, split into focused hooks.
+- Languages load on demand: the entry chunk went from 1.31 MB to 0.54 MB.
+- Casa UI follows the language chosen in the Home Assistant profile, else the
+  server language, before the browser's.
+- A weather service that is chosen but not answering gives way to the best
+  available one.
+- A light turning on no longer grows its card and reorders Home.
+- One visual material: the remaining glass styles and skin.css are gone;
+  confirmation dialogs are readable in the light theme.
+- ESLint runs in `npm run verify` and CI.
+
+### Removed
+
+- The demo lamp, climate and speaker state (useDashboardState) and their
+  fallbacks; react-colorful.
+
+## 0.1.0-beta.28 - 2026-09-30
+
+### Added
+
+- Card settings in the compact UI: in Home's edit mode each card has a
+  settings sheet (name, device, linked controls, a lock's battery, a
+  switch's power meter, and for locks and alarms the code settings behind
+  the same permission and confirmation as before). Weather has its own
+  settings sheet (service, unit, forecast kind and days).
+- Shared documents with compare-and-set: the dashboard layout, its revision
+  archive and the app configurations now live in the integration
+  (`casaui/config/get`, `casaui/config/set`, `.storage/casaui_*`), and a
+  write only lands if nobody changed the document in between. The current
+  documents are imported on first use and mirrored back for one release.
+- Media: speaker groups in the player detail ("Mută aici", "Adaugă camera",
+  "Scoate din grup"); light effects, climate humidity and swing, media
+  mute/shuffle/repeat/sound mode and vacuum spot and room cleaning in the
+  compact details.
+- People open a detail from Home; Activity has real tabs, Open for device
+  alerts, Snooze undo and says who an ignore applies to; sheets close by
+  dragging down on phones.
+
+### Changed
+
+- Every device detail opens from any page (Media, Security, Activity,
+  toasts, search).
+- Media lists each player once, "Now playing" first, one button per card;
+  sliders send once on release.
+- The Consumption editor is a compact sheet.
+- Romanian copy uses "tu" throughout and correct plurals ("20 de posturi");
+  the remaining Italian strings are translated and the audit catches new
+  ones.
+- Accessibility: 44 px targets across the compact UI, labelled controls,
+  visible focus and focus return, checked by a new Playwright spec.
+- Home renders only the tiles that changed; number and date formatters are
+  cached.
+
+### Removed
+
+- The old panel system: RightSidebarManager, ContextSidebar, the
+  settings/*Controls panels, the old widget cards, the grid builder and
+  GridTestView, react-grid-layout, and about 700 translation keys only they
+  used. MainBoard went from 11,760 to 8,617 lines; the bundle from 6.17 to
+  5.15 MB.
+
+## 0.1.0-beta.27 - 2026-09-30
+
+### Added
+
+- TV through Home Assistant: the TV page asks the integration for a session
+  (`casaui/tv/session`) and plays everything through
+  `/api/casaui/tv/<session>/…`, so it works away from home and the DigiTV
+  add-on's token never reaches a browser. The integration finds the add-on
+  and its token through the Supervisor; there is nothing to set up.
+- Compact details for every device kind: lock (with recent activity), alarm
+  panel (arm modes, keypad, SOS behind a confirmation, recent activity),
+  camera (live view while open, PTZ, recent detections and clips), weather,
+  vacuum, sensors with a 24 h sparkline, scenes, scripts and buttons,
+  numbers and selects, humidifier, water heater, valve and siren. Scenes,
+  scripts, helpers, humidifiers, water heaters, valves and sirens can now be
+  generated as cards (existing homes get them after Regenerate).
+- Visible toasts for commands Home Assistant refused or never confirmed, for
+  late confirmations and for the connection dropping and coming back.
+- Radio: retry, volume on phones and on Music Assistant players, favourites
+  saved in Music Assistant (`casaui/radio/favorite`), a sleep timer, recently
+  played, working lock-screen controls and space reserved for the mini
+  player.
+- Search and a one-tap Activity bell on phones; badges read as counts.
+- Automated gate: a GitHub Actions workflow runs `npm run verify` and the
+  Playwright suite, a MainBoard smoke test and a refreshed e2e suite.
+
+### Changed
+
+- Rooms uses the same tiles, commands and details as Home. Its editors are
+  proper dialogs, and a Select button replaces long-press.
+- Settings grouped as "Casa mea", "Pentru mine" and "Administrare", without
+  duplicate or placeholder pages; the theme moved to Settings › Aspect; the
+  connection page in the panel shows status and Reconnect only.
+- Security, Consumption and Irrigation restyled; sensors are labelled by
+  type; Events come from the Home Assistant logbook; Consumption setup no
+  longer dead-ends on phones; `dark:` styles follow the app theme.
+- Automations: records stored in Home Assistant, each automation listed
+  once, the list first and the builder in a sheet.
+- The baby monitor opens over the app instead of replacing it (radio keeps
+  playing, Back returns where you were), holds a screen wake lock, uses
+  plain words for parents, shows only when set up, and its PTZ works from
+  the keyboard.
+- The alarm keypad restyled; its Romanian copy uses "tu".
+- Covers and valves stop when tapped while moving instead of reversing;
+  sliders keep their value until Home Assistant confirms.
+
+### Removed
+
+- Unused modules (old notification panel, activity center, profile chip,
+  side panel, and others) and the matter-js and js-yaml packages.
+
+## 0.1.0-beta.26 - 2026-09-29
+
+### Added
+
+- TV page, next to Media: the channels of the DigiTV add-on in Casa UI's own
+  style, with the programme on now, favourites, search and a player sheet
+  (fullscreen and picture in picture). Shaka Player is loaded only when a
+  channel starts. The service address and token are set once by an
+  administrator and kept in Home Assistant; the service answers on the home
+  network only, and the page says so when it cannot be reached.
+- Cards hidden on Home are kept with their settings and listed in edit mode,
+  where they can be shown again. Rebuilding the dashboard keeps pins, wide
+  cards, hidden cards, per-card settings and the order inside each room.
+- Security settings and the devices hidden in Rooms are stored in Home
+  Assistant, so every device shows the same choices.
+- Attention preferences are shared through Home Assistant too; dismissing an
+  alert from the inbox can be undone.
+
+### Changed
+
+- Taps show their progress on the tile: waiting, "slow device" after the
+  usual timeout (cloud devices get 20 s) and a visible failure. A second tap
+  is blocked while one is in flight.
+- While Home Assistant is loading or unreachable, tiles say so instead of
+  "Unavailable" and offer no toggle.
+- Locks, garage doors and gates open their detail instead of toggling from
+  the tile; in Rooms, locking stays one tap, unlocking goes through the detail.
+- Installing updates, rebooting the host and creating or restoring backups
+  need the new "system maintenance" permission.
+- Security lists sensors that do not answer first, as "Unavailable".
+- Panel bridge protocol 6: the panel reports Home Assistant's own connection
+  state, batches state changes, answers a heartbeat and sends area changes
+  live. A hidden tab no longer marks the connection as lost.
+- Frontend files are cached by version plus content hash, and index.html is
+  never cached, so a deploy is picked up on the next load.
+- The deploy script swaps the install in atomically and, when only the
+  frontend changed, reloads the Casa UI entry instead of restarting Core.
+
+### Security
+
+- Radio logos and the radio stream relay only connect to public addresses,
+  checked at every redirect.
+
+## 0.1.0-beta.25 - 2026-09-29
+
+### Fixed
+
+- Most radio logos were missing: a logo larger than one network chunk was
+  read cut short and could not be decoded. Downloads are now read whole
+  (55 of the 60 stations have a logo; the rest show a monogram).
+
+## 0.1.0-beta.24 - 2026-09-29
+
+### Fixed
+
+- Radio station logos never showed: the dashboard's Content Security Policy
+  allows images only from Home Assistant or as data: URIs. Home Assistant now
+  fetches each logo (Music Assistant's image, else the Radio Browser
+  favicon), renders it as a 96 px WebP, keeps it on disk and sends it inside
+  the station list. Stations without a logo get a coloured monogram, and the
+  list refreshes by itself while the first logos are being fetched.
+- The mini player showed a broken image for stations with a logo.
+
+### Changed
+
+- Your own library stations are always shown in full; only SomaFM's long
+  list folds.
+
+## 0.1.0-beta.23 - 2026-09-29
+
+### Changed
+
+- The Casa UI panel is registered with `embed_iframe`, like the baby
+  monitor's: Home Assistant no longer drops it after five minutes with the
+  page hidden, so radio on this device keeps playing on a locked phone or in
+  a background tab.
+
+## 0.1.0-beta.22 - 2026-09-29
+
+### Fixed
+
+- Radio on this device: when the address Music Assistant has for a station
+  is dead or HLS, the relay tries the station's other Radio Browser entries
+  (Europa FM, Radio ZU), keeps the one that worked first, and looks them up
+  again only when all fail.
+
+## 0.1.0-beta.21 - 2026-09-29
+
+### Added
+
+- Radio on the Media page: the stations of the Music Assistant library,
+  played on this device or on a Music Assistant player. On this device the
+  stream goes through a relay in the Casa UI integration (plain http and
+  Shoutcast stations play inside the https dashboard), reconnects by itself
+  when it drops, keeps playing across pages and shows on the lock screen.
+  A mini player shows what plays, where, and stops it.
+- Every Media player opens its detail sheet, and the detail sheet can move
+  a device to another room (administrators).
+- System status shows the real CPU temperature, ping latency, public IP,
+  internet status, load average, swap, host traffic, speed test, power
+  supply, Zigbee coordinator and Home Assistant versions.
+
+### Changed
+
+- The panel bridge is at protocol 5 (`radio_stream`): it may sign the radio
+  relay of one library station and list the stations.
+- Idle Media players no longer say "no title reported" or "no controls";
+  a player that is off gets a power button.
+
+### Fixed
+
+- System status took add-on sensors for the host (RAM 6%), the router's
+  public IP for the local one, the speed test's failure value as latency
+  (1 800 000 ms) and the backup manager's state as the last backup.
+- The critical zone buttons were unreadable in the light theme.
+
+## 0.1.0-beta.20 - 2026-09-29
+
+### Added
+
+- The weather detail lists the sensors named after the weather entity
+  (for example air quality, PM2.5 and PM10, pollen, frost risk, alerts).
+
+### Changed
+
+- Ozone counts as a reading when Casa UI picks the weather entity, so a
+  richer weather entity wins over a plainer one.
+
+## 0.1.0-beta.19 - 2026-09-29
+
+### Fixed
+
+- The weather forecast is asked only in the kinds the entity serves; the
+  others failed in Home Assistant and filled its log every ten minutes.
+
+## 0.1.0-beta.18 - 2026-09-29
+
+### Added
+
+- Settings lists each ignored or snoozed alert, with a button to turn it
+  back on.
+
+### Changed
+
+- Ignored and snoozed alerts are kept in Home Assistant, so the choice holds
+  on every device and browser. Ignore now lasts until you turn the alert back
+  on, even if the problem clears and comes back.
+- Stronger contrast in both themes: darker secondary text, visible borders,
+  a canvas one step darker behind the cards.
+- Rooms on a wide screen stacks its sections in columns, with no holes
+  beside a tall section; empty sections take one line.
+- Weather picks the entity that has a forecast and the most readings when
+  none was chosen.
+
+### Fixed
+
+- The current room chip lost its label on hover.
+- The floor chooser and the room management screens were unreadable in the
+  light theme.
+- Two or three switches in a room were squeezed to a few letters at tablet
+  width.
+- Settings pages scrolled under a transparent header; the header now
+  scrolls away with the page.
+
+## 0.1.0-beta.17 - 2026-09-28
+
+### Added
+
+- Ignore all in the Activity inbox.
+- The people chip on Home opens who is home and where the others are.
+- Profile lists your personal devices by name and place, with a way to
+  choose them in Home Assistant.
+
+### Changed
+
+- Rooms and Media headers scroll away with the page instead of pinning and
+  shrinking over the content.
+- Entities hidden or disabled in Home Assistant are left out of Home and
+  Media.
+
+### Fixed
+
+- Ignored or snoozed alerts no longer come back after a reload or a Home
+  Assistant restart.
+- Personal devices were never found: the person's trackers are read from
+  `device_trackers`.
+
+## 0.1.0-beta.16 - 2026-09-28
+
+### Added
+
+- Device details in the compact style: a big set point with mode, fan and
+  swing choices for air conditioners, brightness, colour temperature and a few
+  colours for lights, speeds, modes and direction for fans, open, stop, close
+  and position for covers, playback, volume and source for players. The
+  device's own extra switches and readings are listed below, and All controls
+  opens the full panel.
+- Search on Home (Ctrl K) finds a device or a room and opens it.
+- The sidebar names the home it shows and its rooms; phones show it under
+  the title. The weather chip says what the weather is.
+
+### Changed
+
+- The labelled sidebar starts at 1280 px; tablets get the icon rail.
+- Rooms picks the room from a row of chips, and empty sections take one line.
+- The version change makes browsers load the new interface instead of a
+  cached copy of the previous one.
+
+## 0.1.0-beta.15 - 2026-09-28
+
+### Added
+
+- The baby monitor plays in Casa UI through the same player as its Lovelace
+  page (webrtc-camera wrapped by `bebe-live-card`), from the named go2rtc stream
+  `bebe`, with sound, the frame watchdog and seamless reconnects.
+- A `Bebe` entry in the Home Assistant sidebar, at `/bebe`, opens Casa UI
+  straight on the camera. It is registered as an embedded panel so Home
+  Assistant does not unload it after five minutes in the background.
+
+### Changed
+
+- A new, compact interface. Home is generated from your Home Assistant areas
+  as one grid of tiles per room, where the icon switches a device and the
+  rest of the tile opens its details; editing is reorder, pin, wide and hide,
+  in place. There is one navigation per screen size (sidebar, icon rail, tab
+  bar with More), one Activity inbox for alerts and history, solid surfaces
+  and the Geist typeface. Profile now lives in Settings, and background
+  themes are gone with the glass. The freeform card builder is retired.
+- The panel bridge is at protocol 4: it may have `/api/webrtc/ws` signed and
+  nothing else, and forwards the panel route for deep links.
+- MapLibre 6.11.2 and js-yaml 4.3.2 clear the release audit; MapLibre ships as
+  its own three modules under `assets/vendor/maplibre`.
+
+### Fixed
+
+- `npm run deploy` works on a laptop where application control blocks Git for
+  Windows' own `tar`.
+
+## Earlier releases
+
+Releases up to 0.1.0-beta.14 belong to the original project Casa UI was
+started from; see [NOTICE.md](NOTICE.md).

@@ -1,0 +1,62 @@
+/* Controls the compact details took over from the old side panel: a light's
+   custom colour, a player's mute, shuffle and repeat, a vacuum's rooms and map. */
+
+/* The system colour picker, drawn as one more swatch with a rainbow ring. */
+.cx-swatch--custom {
+  position: relative;
+  display: inline-flex;
+  overflow: hidden;
+  background: conic-gradient(from 0deg, hsl(0 85% 58%), hsl(60 85% 55%), hsl(120 70% 45%), hsl(180 75% 45%), hsl(240 80% 60%), hsl(300 75% 58%), hsl(360 85% 58%));
+}
+
+.cx-swatch--custom input[type="color"] {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+.cx-swatch--custom:focus-within {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+/* A row of buttons that wraps on a phone instead of squeezing its labels. */
+.cx-extras-button-row {
+  grid-auto-flow: row;
+  grid-template-columns: repeat(auto-fit, minmax(8.5rem, 1fr));
+}
+
+/* On, in the look of a chosen chip. */
+.cx-extras-toggle[aria-pressed="true"] {
+  border: 1.5px solid var(--ui-accent);
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+}
+
+/* Rooms to pick for the vacuum: chips that wrap, several can be on. */
+.cx-extras-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cx-extras-wide {
+  width: 100%;
+  margin-top: 0.75rem;
+}
+
+.cx-extras-map {
+  display: block;
+  width: 100%;
+  max-height: 20rem;
+  object-fit: contain;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-secondary);
+}

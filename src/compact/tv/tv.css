@@ -1,0 +1,625 @@
+/* TV: the channel grid, the player and the setup form. Everything reads the
+   --ui-* tokens except the screen itself: the video area and the logo plates
+   are black in both appearances, like a TV (many channel logos are drawn
+   light, for the provider's dark app). */
+
+/* ── Page ──────────────────────────────────────────────────────────────── */
+
+.cx-tv-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  gap: 0.75rem;
+}
+
+.cx-tv-search {
+  box-sizing: border-box;
+  display: flex;
+  flex: 1 1 18rem;
+  align-items: center;
+  gap: 0.5rem;
+  min-width: 0;
+  max-width: 32rem;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-tv-search:focus-within {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+.cx-tv-search input {
+  flex: 1 1 auto;
+  min-width: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.cx-tv-search input::-webkit-search-cancel-button {
+  cursor: pointer;
+}
+
+.cx-tv-resume {
+  display: flex;
+  flex: 0 1 18rem;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.875rem 0.25rem 0.25rem;
+  border: 1px solid var(--ui-tone-media-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-media-bg);
+  color: var(--ui-tone-media-icon);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-tv-resume__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cx-tv-resume__label {
+  font-size: var(--ui-type-caption);
+  color: var(--ui-tone-media-text);
+}
+
+.cx-tv-resume__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-tv-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+}
+
+.cx-tv-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(16rem, 100%), 1fr));
+  gap: var(--ui-tile-gap);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* ── Channel tile ──────────────────────────────────────────────────────── */
+
+.cx-tv-channel {
+  box-sizing: border-box;
+  display: flex;
+  align-items: stretch;
+  min-width: 0;
+  height: 4.25rem;
+  overflow: hidden;
+  border: 1px solid var(--ui-tone-off-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-off-bg);
+  color: var(--ui-text-primary);
+}
+
+.cx-tv-channel:hover {
+  border-color: var(--ui-border-strong);
+}
+
+/* The channel last watched on this device. */
+.cx-tv-channel[data-last] {
+  border-color: var(--ui-tone-media-border);
+  background: var(--ui-tone-media-bg);
+}
+
+/* A channel this device cannot play (no Widevine): still listed, dimmed, and
+   its second line says so. The star keeps working. */
+.cx-tv-channel[data-unplayable] {
+  background: var(--ui-surface-primary);
+}
+
+.cx-tv-channel[data-unplayable] .cx-tv-logo {
+  opacity: 0.45;
+  filter: grayscale(1);
+}
+
+.cx-tv-channel[data-unplayable] .cx-tv-channel__name {
+  color: var(--ui-text-secondary);
+}
+
+.cx-tv-channel__play {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  padding: 0 0.25rem 0 0.625rem;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-tv-channel__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cx-tv-channel__name,
+.cx-tv-channel__now {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  line-height: 1.3;
+}
+
+.cx-tv-channel__name {
+  font-size: var(--ui-type-name);
+  font-weight: 600;
+}
+
+.cx-tv-channel__now {
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+.cx-tv-channel__favourite {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  cursor: pointer;
+}
+
+.cx-tv-channel__favourite:hover {
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-primary);
+}
+
+.cx-tv-channel__favourite[aria-pressed="true"] {
+  color: var(--ui-warning);
+}
+
+/* ── Logo and programme progress ───────────────────────────────────────── */
+
+.cx-tv-logo {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 3.5rem;
+  height: 2.25rem;
+  overflow: hidden;
+  border-radius: 0.5rem;
+  background: #000;
+  color: #fff;
+}
+
+.cx-tv-logo img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+}
+
+.cx-tv-logo--monogram {
+  font-size: 0.8125rem;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+}
+
+.cx-tv-progress {
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--ui-fill-secondary);
+}
+
+.cx-tv-progress > span {
+  display: block;
+  height: 100%;
+  background: var(--ui-tone-media-icon);
+}
+
+/* ── Notes, notices, buttons ───────────────────────────────────────────── */
+
+.cx-tv-note {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-tv-note--error {
+  color: var(--ui-danger);
+}
+
+/* What plays on this device and what does not (no Widevine). */
+.cx-tv-device-note {
+  box-sizing: border-box;
+  display: flex;
+  align-items: flex-start;
+  gap: 0.625rem;
+  max-width: 48rem;
+  margin: 0;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--ui-tone-media-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-media-bg);
+  color: var(--ui-text-primary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.cx-tv-device-note__icon {
+  flex-shrink: 0;
+  margin-top: 1px;
+  color: var(--ui-tone-media-icon);
+}
+
+.cx-tv-filter {
+  box-sizing: border-box;
+  display: inline-flex;
+  flex: 0 1 auto;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.cx-tv-filter:focus-within {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 1px;
+}
+
+.cx-tv-filter input {
+  width: 1.125rem;
+  height: 1.125rem;
+  margin: 0;
+  accent-color: var(--ui-accent-strong);
+  cursor: pointer;
+}
+
+.cx-tv-notice {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.75rem;
+  max-width: 36rem;
+  padding: 1rem 1.125rem 1.125rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.cx-tv-notice[data-tone="warning"] {
+  border-color: var(--ui-tone-warning-border);
+}
+
+.cx-tv-notice__icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--ui-tile-icon);
+  height: var(--ui-tile-icon);
+  border-radius: var(--ui-radius-tile);
+  background: var(--cx-tile-icon-bg);
+  color: var(--cx-tile-icon);
+}
+
+.cx-tv-notice__text {
+  margin: 0;
+  font-size: 0.9375rem;
+  line-height: 1.45;
+  color: var(--ui-text-primary);
+}
+
+.cx-tv-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-tv-button:hover {
+  background: var(--ui-surface-secondary);
+}
+
+.cx-tv-button--primary,
+.cx-tv-button--primary:hover {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-strong);
+  color: var(--ui-accent-contrast);
+}
+
+.cx-tv-button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+
+/* ── Player ────────────────────────────────────────────────────────────── */
+
+.cx-tv-scrim {
+  position: fixed;
+  inset: 0;
+  /* The same layer as the compact detail sheets, below the app's modals. */
+  z-index: 200;
+  background: var(--ui-scrim);
+  animation: cx-fade-in 160ms ease-out;
+}
+
+.cx-tv-player {
+  position: fixed;
+  z-index: 201;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+}
+
+.cx-tv-player:focus {
+  outline: none;
+}
+
+/* Phones: the whole screen, the picture at the top. */
+@media (max-width: 767px) {
+  .cx-tv-player {
+    inset: 0;
+    padding: var(--app-safe-top) 0 calc(var(--app-safe-bottom) + 1rem);
+    animation: cx-slide-up 200ms ease-out;
+  }
+}
+
+/* Tablets and desktops: a window over the page, sized so the 16:9 picture
+   and its controls fit the height. */
+@media (min-width: 768px) {
+  .cx-tv-player {
+    top: 50%;
+    left: 50%;
+    width: min(60rem, calc(100vw - 3rem), calc((100dvh - 14rem) * 16 / 9));
+    min-width: min(28rem, calc(100vw - 3rem));
+    max-height: calc(100dvh - 3rem);
+    padding-bottom: 1rem;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sheet);
+    box-shadow: 0 20px 60px var(--ui-shadow);
+    transform: translate(-50%, -50%);
+    animation: cx-fade-in 160ms ease-out;
+  }
+}
+
+.cx-tv-player__frame {
+  position: relative;
+  flex-shrink: 0;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: #000;
+  color: #fff;
+}
+
+@media (min-width: 768px) {
+  .cx-tv-player__frame {
+    border-radius: var(--ui-radius-sheet) var(--ui-radius-sheet) 0 0;
+  }
+}
+
+.cx-tv-player__frame:fullscreen,
+.cx-tv-player__frame[data-fullscreen] {
+  width: 100%;
+  height: 100%;
+  aspect-ratio: auto;
+  border-radius: 0;
+}
+
+.cx-tv-player__video {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  background: #000;
+}
+
+.cx-tv-player__overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border: 0;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font: inherit;
+  font-size: 0.9375rem;
+  text-align: center;
+}
+
+.cx-tv-player__tap {
+  background: rgb(0 0 0 / 0.35);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-tv-player__tap-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 4rem;
+  height: 4rem;
+  padding-left: 4px;
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.18);
+}
+
+.cx-tv-player__message {
+  max-width: 28rem;
+  margin: 0;
+  line-height: 1.45;
+}
+
+.cx-tv-player__overlay .cx-tv-button {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.cx-tv-player__leave-fullscreen {
+  position: absolute;
+  top: 1rem;
+  right: 1rem;
+  background: rgb(0 0 0 / 0.55);
+  color: #fff;
+}
+
+.cx-tv-spinner {
+  width: 2.5rem;
+  height: 2.5rem;
+  box-sizing: border-box;
+  border: 3px solid rgb(255 255 255 / 0.2);
+  border-top-color: #fff;
+  border-radius: 999px;
+  animation: cx-tv-spin 0.8s linear infinite;
+}
+
+@keyframes cx-tv-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+.cx-tv-player__bar,
+.cx-tv-player__controls {
+  padding: 0 1rem;
+}
+
+@media (min-width: 768px) {
+  .cx-tv-player__bar,
+  .cx-tv-player__controls {
+    padding: 0 1.25rem;
+  }
+}
+
+.cx-tv-player__bar {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+}
+
+.cx-tv-player__titles {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cx-tv-player__name {
+  margin: 0;
+  font-size: 1.0625rem;
+  font-weight: 650;
+  line-height: 1.3;
+}
+
+.cx-tv-player__now {
+  font-size: 0.875rem;
+  line-height: 1.35;
+}
+
+.cx-tv-player__next {
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+}
+
+.cx-tv-player__controls {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.cx-tv-player__spacer {
+  flex: 1 1 auto;
+}
+
+.cx-tv-player .cx-icon-button[aria-pressed="true"] {
+  background: var(--ui-tone-media-bg);
+  color: var(--ui-tone-media-text);
+}
+
+.cx-tv-player .cx-icon-button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
+
+/* ── Focus and motion ──────────────────────────────────────────────────── */
+
+.cx-tv-resume:focus-visible,
+.cx-tv-channel__play:focus-visible,
+.cx-tv-channel__favourite:focus-visible,
+.cx-tv-button:focus-visible,
+.cx-tv-player__tap:focus-visible,
+.cx-tv-player .cx-icon-button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-tv-player,
+  .cx-tv-scrim {
+    animation: none;
+  }
+
+  .cx-tv-spinner {
+    animation-duration: 2.4s;
+  }
+}

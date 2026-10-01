@@ -1,0 +1,35 @@
+# Home Assistant for the real Home Assistant suite (.github/workflows/real-ha-e2e.yml).
+# The workflow copies this file into an empty /config, stages Casa UI under
+# custom_components/casaui, starts the official container and runs
+# tests/real-ha/provision.cjs, which onboards it and adds the Casa UI entry.
+
+homeassistant:
+  name: Casa UI e2e
+  # The server language Casa UI must follow; the browser runs in en-US.
+  language: ro
+  country: RO
+  currency: RON
+  time_zone: Europe/Bucharest
+  unit_system: metric
+  # Bucharest, so sun, weather and the onboarding's weather entry have a place.
+  latitude: 44.4268
+  longitude: 26.1025
+  elevation: 80
+
+# What Casa UI talks to, listed instead of default_config: no Bluetooth, USB,
+# DHCP or network discovery on a CI runner, so the log stays about Casa UI.
+frontend:
+config:
+history:
+logbook:
+person:
+sun:
+
+# Lights, switches, climate, covers, media players, weather, sensors, locks,
+# an alarm panel and more, all simulated.
+demo:
+
+logger:
+  default: info
+  logs:
+    custom_components.casaui: debug

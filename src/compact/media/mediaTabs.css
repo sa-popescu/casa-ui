@@ -1,0 +1,23 @@
+/* The Media page's two views (now playing, library), links in a segmented
+   look: the current one marked like a chosen option. */
+
+.cx-media-tabs {
+  max-width: 24rem;
+}
+
+.cx-media-tabs .cx-segmented__option {
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.cx-media-tabs .cx-segmented__option[aria-current="page"] {
+  border-color: var(--ui-accent);
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+  font-weight: 600;
+}
+
+.cx-media-tabs .cx-segmented__option:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}

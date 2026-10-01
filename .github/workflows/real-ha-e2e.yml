@@ -1,0 +1,170 @@
+name: Real Home Assistant e2e
+
+# Casa UI installed in a real Home Assistant (the official container, with the
+# demo integration and Romanian as the server language), driven through its
+# sidebar panel by Playwright. It catches what the unit tests and the
+# dev-harness suite cannot: a websocket command missing from the bridge
+# allow-list, an integration that fails to import or set up, a panel that
+# does not load, a language that does not follow Home Assistant.
+# docs/architecture.md ("Testing layers") describes the three test layers.
+#
+# Debugging a failure: the step that failed says what broke; the provisioning
+# step prints every stage; on failure the Diagnostics step shows the container
+# and the end of the Home Assistant log, and the artifact holds the Playwright
+# report (screenshots, video, trace) and the whole Home Assistant log.
+
+on:
+  schedule:
+    # Nightly at 02:30 UTC. Scheduled runs use this file as it is on main.
+    - cron: '30 2 * * *'
+  workflow_dispatch:
+    inputs:
+      ha_version:
+        description: Home Assistant container tag to test against (empty for the pinned one)
+        required: false
+        default: ''
+  pull_request:
+    branches:
+      - main
+  # A change to the suite itself runs it on its own branch, before main.
+  push:
+    paths:
+      - .github/workflows/real-ha-e2e.yml
+      - tests/real-ha/**
+      - scripts/stage-integration.sh
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless.
+concurrency:
+  group: real-ha-e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  # The latest patch of the series the house runs. Bump it on purpose, after
+  # the house has moved, so a failure points at Casa UI and not at an upgrade.
+  HA_VERSION: ${{ inputs.ha_version || '2026.9.4' }}
+  HA_IMAGE: ghcr.io/home-assistant/home-assistant
+  CASAUI_E2E_HA_URL: http://localhost:8123
+
+jobs:
+  real-ha:
+    name: Casa UI in Home Assistant
+    # Pinned rather than ubuntu-latest, which moves to a new release on
+    # 2026-10-19: the job depends on Docker and on Playwright's system packages.
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # .nvmrc holds Node 22, whose built-in WebSocket the suite's client uses.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # Outside the workspace: auth.json (the throwaway owner's tokens) can
+      # never end up in an artifact. The log directory is uploaded on failure.
+      - name: Set the paths of this run
+        run: |
+          if [[ ! "$HA_VERSION" =~ ^[A-Za-z0-9._-]+$ ]]; then
+            echo "::error::The ha_version input is not a container tag."
+            exit 1
+          fi
+          echo "HA_CONFIG=$RUNNER_TEMP/ha-config" >> "$GITHUB_ENV"
+          echo "CASAUI_E2E_STATE_DIR=$RUNNER_TEMP/casaui-real-ha" >> "$GITHUB_ENV"
+          echo "HA_LOGS=$GITHUB_WORKSPACE/test-results/ha-logs" >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Unit-test the suite's helpers
+        run: node --test tests/real-ha/support/*.test.cjs
+
+      - name: Build the frontend
+        run: npm run build
+
+      # The same files scripts/deploy-to-homeassistant.sh installs on the house.
+      - name: Prepare /config with the staged integration
+        run: |
+          mkdir -p "$HA_CONFIG" "$HA_LOGS"
+          cp tests/real-ha/ha-config/configuration.yaml "$HA_CONFIG/"
+          bash scripts/stage-integration.sh "$HA_CONFIG/custom_components"
+
+      - name: Pull Home Assistant ${{ env.HA_VERSION }}
+        run: docker pull "$HA_IMAGE:$HA_VERSION"
+
+      - name: Start Home Assistant
+        id: start-ha
+        run: |
+          docker run --detach --name homeassistant \
+            --publish 8123:8123 \
+            --volume "$HA_CONFIG:/config" \
+            --env TZ=Europe/Bucharest \
+            "$HA_IMAGE:$HA_VERSION"
+
+      # While Home Assistant starts.
+      - name: Install Chromium
+        run: npx playwright install --with-deps chromium
+
+      # Waits for Home Assistant, onboards it, adds the Casa UI entry, puts demo
+      # devices into rooms. Prints each stage and nothing secret.
+      - name: Onboard Home Assistant and add Casa UI
+        run: node tests/real-ha/provision.cjs
+
+      - name: Run the real Home Assistant specs
+        run: npx playwright test --config tests/real-ha/playwright.config.cjs
+
+      # Runs even when the specs failed: an error Casa UI logged is often why.
+      - name: Check the Home Assistant log for Casa UI errors
+        if: always() && steps.start-ha.outcome == 'success'
+        run: |
+          docker logs homeassistant > "$HA_LOGS/home-assistant.docker.log" 2>&1
+          if [[ -f "$HA_CONFIG/home-assistant.log" ]]; then
+            cp "$HA_CONFIG/home-assistant.log" "$HA_LOGS/"
+          fi
+          node tests/real-ha/check-ha-log.cjs "$HA_LOGS/home-assistant.docker.log"
+
+      - name: Diagnostics
+        if: failure() && steps.start-ha.outcome == 'success'
+        run: |
+          echo "::group::Container"
+          docker ps --all --filter name=homeassistant
+          docker inspect --format 'status={{.State.Status}} exit={{.State.ExitCode}} started={{.State.StartedAt}}' homeassistant || true
+          echo "::endgroup::"
+          echo "::group::Onboarding status"
+          curl --silent --show-error --max-time 10 "$CASAUI_E2E_HA_URL/api/onboarding" || true
+          echo
+          echo "::endgroup::"
+          echo "::group::Installed integration"
+          ls -la "$HA_CONFIG/custom_components/casaui" || true
+          echo "::endgroup::"
+          echo "::group::The test home (setup.json)"
+          cat "$CASAUI_E2E_STATE_DIR/setup.json" || true
+          echo "::endgroup::"
+          echo "::group::Last 200 lines of the Home Assistant log"
+          docker logs --tail 200 homeassistant 2>&1 || true
+          echo "::endgroup::"
+
+      # The report's traces hold the access token of this run's Home Assistant,
+      # which stops existing with the job.
+      - name: Upload the Playwright report and the Home Assistant log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: real-ha-e2e-${{ github.run_attempt }}
+          path: |
+            playwright-report/real-ha/
+            test-results/real-ha/
+            test-results/ha-logs/
+          if-no-files-found: ignore
+          retention-days: 7
+
+      - name: Stop Home Assistant
+        if: always() && steps.start-ha.outcome == 'success'
+        run: docker stop homeassistant

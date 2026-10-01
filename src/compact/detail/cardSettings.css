@@ -1,0 +1,83 @@
+/* Card and weather settings: labelled fields and explained switches, in the
+   compact detail's look (solid surfaces, 12 px radius, 44 px targets). */
+
+.cx-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cx-field + .cx-field,
+.cx-field + .cx-setting-switch,
+.cx-setting-switch + .cx-field,
+.cx-setting-switch + .cx-setting-switch {
+  margin-top: 1rem;
+}
+
+.cx-field__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-field__input {
+  width: 100%;
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+}
+
+.cx-field__input::placeholder {
+  color: var(--ui-text-tertiary);
+}
+
+.cx-field__input:focus-visible,
+.cx-settings-unlock:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.cx-field__hint {
+  margin: 0;
+  font-size: var(--ui-type-caption);
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.cx-setting-switch {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  min-height: 2.75rem;
+}
+
+.cx-setting-switch__text {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.cx-setting-switch__label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-setting-switch__hint {
+  font-size: var(--ui-type-caption);
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.cx-settings-unlock {
+  width: 100%;
+  margin-bottom: 0.5rem;
+}

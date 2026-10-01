@@ -1,0 +1,14 @@
+{
+  "domain": "casaui",
+  "name": "Casa UI",
+  "after_dependencies": ["hassio"],
+  "codeowners": ["@sa-popescu"],
+  "config_flow": true,
+  "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
+  "documentation": "https://github.com/sa-popescu/casa-ui",
+  "integration_type": "service",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/sa-popescu/casa-ui/issues",
+  "single_config_entry": true,
+  "version": "1.0.0"
+}

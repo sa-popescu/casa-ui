@@ -1,0 +1,138 @@
+name: Release
+
+# Builds the casaui.zip that HACS installs (hacs.json: zip_release) and
+# attaches it, with its SHA-256, to the GitHub release.
+#
+# - A published release builds its tag and uploads to it.
+# - A pushed v* tag builds and checks the same way, and uploads too if a
+#   release for the tag already exists; otherwise the zip stays a workflow
+#   artifact, so a tag can be tried before the release is written.
+# - Run by hand with a tag to rebuild the assets of an existing release.
+#
+# The zip holds exactly what scripts/stage-integration.sh stages, which is
+# what scripts/deploy-to-homeassistant.sh installs: the integration's files at
+# the top level and the built frontend in frontend/. The repository does not
+# commit the build, so a release without the zip cannot be installed.
+
+on:
+  release:
+    types: [published]
+  push:
+    tags:
+      - 'v*'
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The release tag to build and attach (for example v1.0.0)
+        required: true
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  package:
+    name: Build and attach casaui.zip
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      # gh release upload.
+      contents: write
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag || github.ref_name }}
+    steps:
+      - name: Check the tag
+        run: |
+          if [[ ! "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.]+)?$ ]]; then
+            echo "::error::$TAG is not a release tag such as v1.0.0."
+            exit 1
+          fi
+
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+
+      # .nvmrc holds the Node version the project builds with.
+      - name: Set up Node
+        uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      # The four places a release names its version have to agree with the tag,
+      # or HACS would offer one version and Home Assistant report another.
+      - name: Check the version
+        run: |
+          expected="${TAG#v}"
+          package="$(node -p "require('./package.json').version")"
+          lock="$(node -p "require('./package-lock.json').version")"
+          manifest="$(node -p "require('./custom_components/casaui/manifest.json').version")"
+          constant="$(sed -nE 's/^VERSION = "([^"]+)".*/\1/p' custom_components/casaui/const.py)"
+          status=0
+          for pair in "package.json=$package" "package-lock.json=$lock" "manifest.json=$manifest" "const.py=$constant"; do
+            if [[ "${pair#*=}" != "$expected" ]]; then
+              echo "::error::${pair%%=*} says ${pair#*=}, the tag says $expected."
+              status=1
+            fi
+          done
+          exit "$status"
+
+      - name: Install dependencies
+        run: npm ci
+
+      # Type-check, lint, locales, unit tests, build, bundle budget, audit.
+      - name: npm run verify
+        run: npm run verify
+
+      - name: Stage the integration
+        run: bash scripts/stage-integration.sh "$RUNNER_TEMP/stage"
+
+      - name: Zip it
+        run: |
+          cd "$RUNNER_TEMP/stage/casaui"
+          # Fixed timestamps and sorted entries, so the same commit gives the
+          # same bytes.
+          find . -exec touch -h -d '1980-01-01T00:00:00Z' {} +
+          find . -type f -printf '%P\n' | LC_ALL=C sort | zip -X -q -D "$RUNNER_TEMP/casaui.zip" -@
+          cd "$RUNNER_TEMP"
+          sha256sum casaui.zip > SHA256SUMS
+          unzip -l casaui.zip | tail -n 1
+          cat SHA256SUMS
+
+      - name: Check the zip
+        run: |
+          listing="$(unzip -Z1 "$RUNNER_TEMP/casaui.zip")"
+          for required in manifest.json __init__.py services.yaml strings.json brand/icon.png frontend/index.html frontend/ha-dashboard-builder-panel.js; do
+            if ! grep -qx "$required" <<<"$listing"; then
+              echo "::error::casaui.zip has no $required."
+              exit 1
+            fi
+          done
+          if grep -E '(^|/)(__pycache__|\.vite)/' <<<"$listing" | grep -v '^frontend/\.vite/manifest\.json$' | grep -q .; then
+            echo "::error::casaui.zip holds files it should not."
+            exit 1
+          fi
+
+      - name: Keep the zip as an artifact
+        uses: actions/upload-artifact@v7
+        with:
+          name: casaui-${{ env.TAG }}
+          path: |
+            ${{ runner.temp }}/casaui.zip
+            ${{ runner.temp }}/SHA256SUMS
+          retention-days: 30
+
+      - name: Attach to the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if ! gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            echo "No release for $TAG yet; the zip is kept as a workflow artifact only."
+            exit 0
+          fi
+          gh release upload "$TAG" "$RUNNER_TEMP/casaui.zip" "$RUNNER_TEMP/SHA256SUMS" --clobber --repo "$GITHUB_REPOSITORY"

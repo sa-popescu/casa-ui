@@ -1,0 +1,29 @@
+name: HACS
+
+# HACS's own checks of the repository: hacs.json, the integration's manifest
+# and brand icon, and the repository's description, topics and issues. The
+# repository checks need a public repository, so expect them to fail while it
+# is private.
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    # Weekly, so a change on HACS's side shows up before a release does.
+    - cron: '15 3 * * 1'
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    name: HACS validation
+    runs-on: ubuntu-24.04
+    steps:
+      - name: HACS validation
+        uses: hacs/action@main
+        with:
+          category: integration

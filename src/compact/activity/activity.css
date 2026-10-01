@@ -1,0 +1,197 @@
+/* The Activity inbox: attention items, app notifications and the logbook. */
+
+.cx-inbox-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-inbox-item {
+  --cx-inbox-accent: var(--ui-accent-text);
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.cx-inbox-item[data-severity="critical"] {
+  --cx-inbox-accent: var(--ui-danger);
+  border-color: color-mix(in srgb, var(--ui-danger) 40%, var(--ui-border));
+}
+
+.cx-inbox-item[data-severity="warning"] {
+  --cx-inbox-accent: var(--ui-warning);
+}
+
+.cx-inbox-item[data-read] {
+  opacity: 0.7;
+}
+
+.cx-inbox-item__icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-secondary);
+  color: var(--cx-inbox-accent);
+}
+
+.cx-inbox-item__body {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cx-inbox-item__title {
+  margin: 0;
+  font-size: var(--ui-type-name);
+  font-weight: 600;
+  line-height: 1.35;
+}
+
+.cx-inbox-item__meta {
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  line-height: 1.35;
+  color: var(--ui-text-secondary);
+}
+
+/* Rows of actions 8 px apart, so their 44 px targets (compact.css) meet
+   without overlapping. */
+.cx-inbox-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-1);
+}
+
+.cx-inbox-item__pinned {
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  color: var(--ui-danger);
+}
+
+.cx-inbox-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 2.25rem;
+  min-height: 2.25rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: var(--ui-type-caption);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.cx-inbox-action:hover,
+.cx-inbox-action[aria-expanded="true"] {
+  background: var(--ui-surface-secondary);
+}
+
+.cx-inbox-action:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.cx-inbox-empty {
+  margin: 0;
+  padding: 2rem 0.5rem;
+  text-align: center;
+  font-size: var(--ui-type-body);
+  color: var(--ui-text-secondary);
+}
+
+.cx-inbox-day {
+  margin: 0;
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.cx-history-row {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.75rem;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-primary);
+  border: 1px solid var(--ui-border);
+}
+
+.cx-history-row__time {
+  flex-shrink: 0;
+  padding-top: 1px;
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+
+.cx-history-row__text {
+  margin: 0;
+  font-size: var(--ui-type-body);
+  line-height: 1.4;
+}
+
+/* Filter chips use the chip look with a selected state. */
+.cx-chip[data-selected] {
+  border-color: var(--ui-accent);
+  background: var(--ui-tone-cool-bg);
+  color: var(--ui-accent-text);
+  font-weight: 600;
+}
+
+/* One action for the whole list, above it, with who an Ignore reaches. */
+.cx-inbox-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: var(--ui-space-2) var(--ui-space-3);
+}
+
+.cx-inbox-scope {
+  flex: 1 1 12rem;
+  min-width: 0;
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  line-height: 1.35;
+  color: var(--ui-text-secondary);
+}
+
+/* The last Ignore, with a way back until the inbox closes. */
+.cx-inbox-undo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding: 0.5rem 0.5rem 0.5rem 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-secondary);
+}
+
+.cx-inbox-undo__text {
+  min-width: 0;
+  margin: 0;
+  font-size: var(--ui-type-meta);
+  line-height: 1.35;
+  color: var(--ui-text-secondary);
+  overflow-wrap: anywhere;
+}

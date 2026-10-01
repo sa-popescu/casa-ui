@@ -1,0 +1,432 @@
+/* Wall tablet mode: the screensaver, the night layer, the marker for old
+   states, the long-press button and the bigger tiles. Solid surfaces and the
+   --ui-* tokens only, in both appearances. */
+
+/* ── Screensaver ───────────────────────────────────────────────────────── */
+
+/* Above every layer of the app (sheets 200, modals 230 to 500) and below the
+   baby monitor (1000), which it must never cover. */
+.cx-screensaver {
+  position: fixed;
+  inset: 0;
+  z-index: 600;
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: calc(env(safe-area-inset-top, 0px) + var(--ui-space-8)) var(--ui-space-8)
+    calc(env(safe-area-inset-bottom, 0px) + 4.5rem);
+  overflow: hidden;
+  background: var(--ui-bg-canvas);
+  color: var(--ui-text-primary);
+  font-family: var(--ui-font-system);
+  outline: none;
+  cursor: default;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  animation: cx-screensaver-in 700ms ease-out both;
+}
+
+.cx-screensaver__content {
+  display: grid;
+  gap: var(--ui-space-8);
+  /* Room on both sides for the walk against burn-in (28 px either way). */
+  width: min(calc(100% - 4rem), 76rem);
+  transform: translate(var(--cx-shift-x, 0px), var(--cx-shift-y, 0px));
+  transition: transform 4s ease-in-out;
+}
+
+/* A landscape tablet: the time on the left, the home on the right. */
+@media (orientation: landscape) and (min-width: 56rem) {
+  .cx-screensaver__content {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    align-items: center;
+    column-gap: 4rem;
+  }
+
+  .cx-screensaver__actions {
+    grid-column: 1 / -1;
+  }
+}
+
+.cx-screensaver__time {
+  min-width: 0;
+}
+
+.cx-screensaver__clock {
+  display: block;
+  font-size: clamp(4.5rem, 13vw, 11.5rem);
+  font-weight: 300;
+  line-height: 0.95;
+  letter-spacing: -0.045em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-screensaver__date {
+  margin: var(--ui-space-3) 0 0;
+  font-size: clamp(1.375rem, 2.6vw, 2.375rem);
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+}
+
+.cx-screensaver__stale {
+  display: inline-block;
+  margin: var(--ui-space-4) 0 0;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-tone-warning-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-warning-bg);
+  color: var(--ui-tone-warning-text);
+  font-size: clamp(1rem, 1.5vw, 1.25rem);
+  font-weight: 600;
+}
+
+.cx-screensaver__facts {
+  display: grid;
+  gap: var(--ui-space-6);
+  min-width: 0;
+}
+
+.cx-screensaver__fact {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-rows: auto auto;
+  column-gap: var(--ui-space-4);
+  align-items: center;
+}
+
+.cx-screensaver__fact-icon {
+  grid-row: 1 / span 2;
+  width: clamp(2.5rem, 4vw, 3.5rem);
+  height: clamp(2.5rem, 4vw, 3.5rem);
+  color: var(--ui-text-secondary);
+}
+
+.cx-screensaver__fact-value {
+  font-size: clamp(2rem, 4.2vw, 3.5rem);
+  font-weight: 500;
+  line-height: 1.05;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-screensaver__fact-label {
+  font-size: clamp(1.0625rem, 1.7vw, 1.5rem);
+  color: var(--ui-text-secondary);
+}
+
+.cx-screensaver__attention {
+  display: grid;
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  font-size: clamp(1.0625rem, 1.7vw, 1.5rem);
+}
+
+.cx-screensaver__attention[data-tone="warning"] {
+  border-color: var(--ui-tone-warning-border);
+  background: var(--ui-tone-warning-bg);
+}
+
+.cx-screensaver__attention-title,
+.cx-screensaver__notifications {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  margin: 0;
+  font-weight: 600;
+}
+
+.cx-screensaver__attention[data-tone="warning"] .cx-screensaver__attention-title {
+  color: var(--ui-tone-warning-text);
+}
+
+.cx-screensaver__attention-icon {
+  flex-shrink: 0;
+  width: 1.25em;
+  height: 1.25em;
+}
+
+.cx-screensaver__attention-list {
+  display: grid;
+  gap: var(--ui-space-1);
+  margin: 0;
+  padding: 0 0 0 var(--ui-space-6);
+  color: var(--ui-text-primary);
+}
+
+.cx-screensaver__notifications {
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+}
+
+.cx-screensaver__actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr));
+  gap: var(--ui-space-3);
+}
+
+.cx-screensaver__action {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  min-height: 4.5rem;
+  padding: 0 var(--ui-space-4);
+  border: 1px solid var(--cx-tile-border, var(--ui-border));
+  border-radius: var(--ui-radius-tile);
+  background: var(--cx-tile-bg, var(--ui-surface-primary));
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 1.125rem;
+  font-weight: 600;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cx-screensaver__action:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cx-screensaver__action[aria-busy="true"] {
+  opacity: 0.75;
+}
+
+.cx-screensaver__action:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.cx-screensaver__action-icon {
+  flex-shrink: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border-radius: var(--ui-radius-tile);
+  background: var(--cx-tile-icon-bg, var(--ui-fill-tertiary));
+  color: var(--cx-tile-icon, var(--ui-text-secondary));
+}
+
+.cx-screensaver__action--baby .cx-screensaver__action-icon {
+  background: var(--ui-tone-media-icon-bg);
+  color: var(--ui-tone-media-icon);
+}
+
+.cx-screensaver__action-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-screensaver__hint {
+  position: absolute;
+  left: 50%;
+  bottom: calc(env(safe-area-inset-bottom, 0px) + var(--ui-space-6));
+  margin: 0;
+  transform: translateX(-50%);
+  color: var(--ui-text-tertiary);
+  font-size: 1rem;
+  white-space: nowrap;
+}
+
+/* The night: a dark layer at reduced opacity, since a web page cannot turn
+   the backlight down. Taps go through to the screensaver underneath. */
+.cx-night-dim {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background: #000;
+  opacity: 0.62;
+  pointer-events: none;
+  animation: cx-night-dim-in 2s ease-out both;
+}
+
+@keyframes cx-screensaver-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes cx-night-dim-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 0.62;
+  }
+}
+
+/* Phones and narrow portrait screens: one column, smaller margins. */
+@media (max-width: 40rem) {
+  .cx-screensaver {
+    padding-left: var(--ui-space-4);
+    padding-right: var(--ui-space-4);
+    align-items: flex-start;
+    overflow-y: auto;
+  }
+
+  .cx-screensaver__content {
+    gap: var(--ui-space-6);
+  }
+
+  .cx-screensaver__actions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-screensaver,
+  .cx-night-dim {
+    animation: none;
+  }
+
+  .cx-screensaver__content {
+    transition: none;
+  }
+}
+
+/* ── Old states marker ─────────────────────────────────────────────────── */
+
+/* Phones: above the tab bar. Wider screens: the bottom corner, clear of the
+   connection banner at the top. Never in the way of a tap. */
+.cx-stale-marker {
+  position: fixed;
+  z-index: 225;
+  left: 50%;
+  bottom: calc(var(--app-safe-bottom, 0px) + var(--cx-tabbar-height, 4rem) + var(--ui-space-2));
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  max-width: calc(100vw - 2rem);
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-tone-warning-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-tone-warning-bg);
+  color: var(--ui-tone-warning-text);
+  box-shadow: var(--ui-shadow-soft);
+  font-family: var(--ui-font-system);
+  font-size: var(--ui-type-meta);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.cx-stale-marker__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cx-stale-marker__age {
+  font-weight: 600;
+}
+
+.cx-stale-marker__note {
+  color: var(--ui-text-secondary);
+  font-size: var(--ui-type-caption);
+}
+
+@media (min-width: 48rem) {
+  .cx-stale-marker {
+    left: auto;
+    right: var(--ui-space-6);
+    bottom: calc(var(--app-safe-bottom, 0px) + var(--ui-space-6) + var(--cx-radio-mini-space, 0px));
+    transform: none;
+  }
+}
+
+/* ── Long press ────────────────────────────────────────────────────────── */
+
+.cx-long-press {
+  position: relative;
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.cx-long-press__button {
+  overflow: hidden;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* The hold fills the button from the left, so the finger sees it working. */
+.cx-long-press__button::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: var(--ui-fill-secondary);
+  transform: scaleX(0);
+  transform-origin: left center;
+  pointer-events: none;
+}
+
+.cx-long-press__button[data-holding]::before {
+  transform: scaleX(1);
+  transition: transform 800ms linear;
+}
+
+.cx-long-press__button > * {
+  position: relative;
+}
+
+.cx-long-press__hint {
+  position: absolute;
+  top: calc(100% + var(--ui-space-2));
+  right: 0;
+  z-index: 20;
+  width: max-content;
+  max-width: 16rem;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-bg-elevated);
+  color: var(--ui-text-primary);
+  box-shadow: var(--ui-shadow-soft);
+  font-size: var(--ui-type-meta);
+  pointer-events: none;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-long-press__button[data-holding]::before {
+    transition: none;
+  }
+}
+
+/* ── Tablet mode on the app ────────────────────────────────────────────── */
+
+/* Bigger tiles: taller rows and a 56 px icon well, easier to hit from a step
+   away. Tokens only, so every tile and room grid follows. */
+.cx-app[data-tablet-tiles="large"] {
+  --ui-tile-height: 5.5rem; /* 88 */
+  --ui-tile-height-compact: 5rem; /* 80 */
+  --ui-tile-icon: 3.5rem; /* 56 */
+  --ui-tile-min-width: 13rem; /* 208 */
+  --ui-tile-padding: 1rem;
+  --ui-tile-gap: 0.75rem;
+  --ui-type-name: 1rem;
+  --ui-type-meta: 0.875rem;
+}
+
+/* No keyboard on a wall: its shortcut hints are noise there. */
+.cx-app[data-wall-tablet] kbd {
+  display: none;
+}
+
+/* Tap targets of the steppers grow with the tiles. */
+.cx-app[data-tablet-tiles="large"] .cx-stepper-button {
+  min-width: 3rem;
+  min-height: 3rem;
+}

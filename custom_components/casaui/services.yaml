@@ -1,0 +1,8 @@
+# Casa UI actions. Names and descriptions are in strings.json.
+activate_mode:
+  fields:
+    mode_id:
+      required: true
+      example: away
+      selector:
+        text:

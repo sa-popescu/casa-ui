@@ -1,0 +1,53 @@
+import { describe, expect, it } from 'vitest';
+import {
+  createDashboardRoleSharePayload,
+  normalizeHouseMembers,
+  parseDashboardRoleSharePayload,
+  resolveDashboardShareRoleKey,
+  resolveDashboardShareRoleLabel,
+} from './settingsHouseAccessModel';
+
+describe('settingsHouseAccessModel', () => {
+  it('normalizes, deduplicates and prioritizes the current house member', () => {
+    const members = normalizeHouseMembers([
+      { id: ' user-2 ', name: ' Zoe ' },
+      { id: 'user-1', name: 'Elena', isCurrent: true },
+      { id: 'user-2', name: 'Duplicato' },
+      { id: '', name: 'Ignorato' },
+    ]);
+
+    expect(members.map((member) => member.id)).toEqual(['user-1', 'user-2']);
+    expect(members[1]?.name).toBe('Zoe');
+  });
+
+  it('sorts members by the alphabet of the language the interface is showing', () => {
+    const members = [
+      { id: 'a', name: 'Șerban' },
+      { id: 'b', name: 'Sorin' },
+    ];
+    // Romanian puts Ș after S; the neutral order treats it as a plain S.
+    expect(normalizeHouseMembers(members, 'ro').map((member) => member.name)).toEqual(['Sorin', 'Șerban']);
+    expect(normalizeHouseMembers(members, 'en').map((member) => member.name)).toEqual(['Șerban', 'Sorin']);
+  });
+
+  it('maps Home Assistant role labels to the sharing contract', () => {
+    expect(resolveDashboardShareRoleKey('Owner')).toBe('creator');
+    expect(resolveDashboardShareRoleKey('Amministratore Admin')).toBe('admin');
+    expect(resolveDashboardShareRoleKey('Utente')).toBe('member');
+    expect(resolveDashboardShareRoleLabel('creator', 'it')).toBe('Creatore');
+    expect(resolveDashboardShareRoleLabel('member', 'ro')).toBe('Membru');
+  });
+
+  it('round-trips a valid role-scoped sharing payload', () => {
+    const payload = createDashboardRoleSharePayload({
+      roleKey: 'admin',
+      roleLabel: 'Admin',
+      createdBy: 'Elena',
+      createdAt: '2026-07-29T12:00:00.000Z',
+      data: { preferences: { compact: true } },
+    });
+
+    expect(parseDashboardRoleSharePayload(JSON.stringify(payload))).toEqual(payload);
+    expect(parseDashboardRoleSharePayload('{"schema":"unknown"}')).toBeNull();
+  });
+});

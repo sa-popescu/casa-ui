@@ -1,0 +1,51 @@
+{
+  "title": "Casa UI",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Configurer Casa UI",
+        "description": "Ajoutez Casa UI à la barre latérale. L’application utilise le compte Home Assistant actuel pour l’identité, les autorisations et les commandes."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Casa UI est déjà configuré."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Options de Casa UI",
+        "description": "Entrées facultatives de la barre latérale. Les modifications s'appliquent tout de suite.",
+        "data": {
+          "baby_monitor_panel": "Babyphone dans la barre latérale",
+          "baby_monitor_title": "Titre du babyphone dans la barre latérale"
+        },
+        "data_description": {
+          "baby_monitor_panel": "Affiche le babyphone comme entrée à part dans la barre latérale, sur /bebe. Il faut l'intégration WebRTC Camera et un flux go2rtc nommé bebe (voir la documentation)."
+        }
+      }
+    },
+    "error": {
+      "invalid_title": "Le titre ne peut pas être vide ni dépasser 40 caractères."
+    }
+  },
+  "entity": {
+    "select": {
+      "house_mode": {
+        "name": "Mode maison"
+      }
+    }
+  },
+  "services": {
+    "activate_mode": {
+      "name": "Activer un mode maison",
+      "description": "Met la maison dans l’un des modes configurés dans Casa UI (Maison, Absent, Nuit, Vacances ou un autre) et exécute ses actions.",
+      "fields": {
+        "mode_id": {
+          "name": "Mode",
+          "description": "L’identifiant du mode (par exemple away) ou son nom tel que l’entité Mode maison l’affiche."
+        }
+      }
+    }
+  }
+}

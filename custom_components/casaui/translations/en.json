@@ -1,0 +1,51 @@
+{
+  "title": "Casa UI",
+  "config": {
+    "step": {
+      "user": {
+        "title": "Set up Casa UI",
+        "description": "Add Casa UI to the sidebar. It uses the current Home Assistant account for identity, permissions and commands."
+      }
+    },
+    "abort": {
+      "single_instance_allowed": "Casa UI is already configured."
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "title": "Casa UI options",
+        "description": "Optional sidebar entries. Changes apply right away.",
+        "data": {
+          "baby_monitor_panel": "Baby monitor in the sidebar",
+          "baby_monitor_title": "Sidebar title of the baby monitor"
+        },
+        "data_description": {
+          "baby_monitor_panel": "Shows the baby monitor as its own sidebar entry at /bebe. It needs the WebRTC Camera integration and a go2rtc stream named bebe (see the documentation)."
+        }
+      }
+    },
+    "error": {
+      "invalid_title": "The title cannot be empty or longer than 40 characters."
+    }
+  },
+  "entity": {
+    "select": {
+      "house_mode": {
+        "name": "House mode"
+      }
+    }
+  },
+  "services": {
+    "activate_mode": {
+      "name": "Activate house mode",
+      "description": "Puts the house into one of the modes set up in Casa UI (Home, Away, Night, Vacation or another one) and runs its actions.",
+      "fields": {
+        "mode_id": {
+          "name": "Mode",
+          "description": "The id of the house mode (for example away), or its name as the House mode entity shows it."
+        }
+      }
+    }
+  }
+}

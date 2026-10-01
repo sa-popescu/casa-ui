@@ -1,0 +1,312 @@
+"""Casa UI integration."""
+
+from __future__ import annotations
+
+import inspect
+import logging
+from pathlib import Path
+from typing import Any
+
+from homeassistant.components import frontend, panel_custom
+from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import Platform
+from homeassistant.core import HomeAssistant
+from homeassistant.exceptions import ConfigEntryError
+from homeassistant.helpers import config_validation as cv
+from homeassistant.helpers.typing import ConfigType
+
+from .client_log import async_register_client_log
+from .const import (
+    BABY_PANEL_ICON,
+    BABY_PANEL_ROUTE,
+    BABY_PANEL_URL_PATH,
+    CONF_BABY_MONITOR_PANEL,
+    CONF_BABY_MONITOR_TITLE,
+    DEFAULT_BABY_MONITOR_TITLE,
+    DOMAIN,
+    LEGACY_BABY_MONITOR_TITLE,
+    PANEL_ICON,
+    PANEL_TITLE,
+    PANEL_URL_PATH,
+    PANEL_WEB_COMPONENT,
+    STATIC_URL_PATH,
+)
+from .frontend_files import (
+    FrontendBuild,
+    FrontendIndexView,
+    read_frontend_build,
+    static_path_configs,
+)
+from .modes import async_register_modes, async_start_modes, async_stop_modes
+from .notifications import (
+    async_register_notifications,
+    async_start_notifications,
+    async_stop_notifications,
+)
+from .music import async_register_music
+from .radio import async_register_radio
+from .shared_config import async_migrate_reset_marker, async_register_shared_config
+from .tv import async_register_tv
+
+_LOGGER = logging.getLogger(__name__)
+
+CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
+# The house mode select entity (select.py).
+PLATFORMS = [Platform.SELECT]
+
+
+def _frontend_assets_present(frontend_directory: Path) -> bool:
+    """Return whether the packaged frontend is present on disk.
+
+    Runs in an executor: the two stat calls would otherwise block the event
+    loop, which is noticeable when /config lives on a network mount.
+    """
+    return (frontend_directory / "index.html").is_file() and (
+        frontend_directory / "ha-dashboard-builder-panel.js"
+    ).is_file()
+
+
+def _panel_exists(hass: HomeAssistant, frontend_url_path: str) -> bool:
+    """Return whether a panel exists across supported Home Assistant versions."""
+    panel_exists = getattr(frontend, "async_panel_exists", None)
+    if callable(panel_exists):
+        return bool(panel_exists(hass, frontend_url_path))
+
+    panels_key = getattr(frontend, "DATA_PANELS", None)
+    if panels_key is None:
+        return False
+    return frontend_url_path in hass.data.get(panels_key, {})
+
+
+def _remove_panel(hass: HomeAssistant, frontend_url_path: str) -> None:
+    """Remove the sidebar panel, tolerating a panel that is already gone.
+
+    The removal is unconditional on purpose. `_panel_exists` relies on
+    Home Assistant internals that are not part of the public API, so a probe
+    that stops resolving would silently skip the removal and leave the next
+    setup to fail with "Overwriting panel casaui".
+    """
+    remove_panel = frontend.async_remove_panel
+    keyword_arguments: dict[str, Any] = {}
+    if "warn_if_unknown" in inspect.signature(remove_panel).parameters:
+        keyword_arguments["warn_if_unknown"] = False
+    try:
+        remove_panel(hass, frontend_url_path, **keyword_arguments)
+    except (KeyError, ValueError):
+        # The panel was already removed, which is the outcome we wanted.
+        pass
+
+
+def _panel_options(
+    frontend_url_path: str,
+    sidebar_title: str,
+    sidebar_icon: str,
+    config: dict[str, Any],
+    cache_key: str,
+    embed_iframe: bool = False,
+) -> dict[str, Any]:
+    """Build the panel_custom arguments shared by both Casa UI panels."""
+    options: dict[str, Any] = {
+        "frontend_url_path": frontend_url_path,
+        "webcomponent_name": PANEL_WEB_COMPONENT,
+        "module_url": f"{STATIC_URL_PATH}/ha-dashboard-builder-panel.js?v={cache_key}",
+        "sidebar_title": sidebar_title,
+        "sidebar_icon": sidebar_icon,
+        "require_admin": False,
+        "embed_iframe": embed_iframe,
+        "config": config,
+    }
+    if "handle_safe_area" in inspect.signature(
+        panel_custom.async_register_panel
+    ).parameters:
+        options["handle_safe_area"] = True
+    return options
+
+
+async def _register_baby_panel(hass: HomeAssistant, build: FrontendBuild, title: str) -> None:
+    """Register the baby monitor's own sidebar entry at /bebe.
+
+    embed_iframe keeps the panel alive while the page is hidden: Home
+    Assistant removes an ordinary custom panel from the page after five
+    minutes in the background, which would stop the camera's sound, whereas
+    the Lovelace page it replaces keeps playing. A clash with another panel
+    only costs this shortcut, so it is logged rather than failing Casa UI.
+    """
+    if _panel_exists(hass, BABY_PANEL_URL_PATH):
+        _LOGGER.warning(
+            "The '%s' panel path is already in use; the baby monitor has no "
+            "sidebar entry of its own", BABY_PANEL_URL_PATH
+        )
+        return
+    options = _panel_options(
+        BABY_PANEL_URL_PATH,
+        title,
+        BABY_PANEL_ICON,
+        {
+            "app_url": f"{STATIC_URL_PATH}/index.html?v={build.cache_key}&route={BABY_PANEL_ROUTE}",
+            "integration_domain": DOMAIN,
+            "version": build.version,
+        },
+        build.cache_key,
+        embed_iframe=True,
+    )
+    try:
+        await panel_custom.async_register_panel(hass=hass, **options)
+    except ValueError as error:
+        _LOGGER.warning("The baby monitor panel could not be registered: %s", error)
+        return
+    # Remembered so unloading never removes a panel that belongs to someone else.
+    hass.data.setdefault(DOMAIN, {})["baby_panel_registered"] = True
+
+
+async def async_setup(hass: HomeAssistant, config: ConfigType) -> bool:
+    """Set up Casa UI."""
+    return True
+
+
+async def async_migrate_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
+    """Bring an entry made by an earlier release up to the current version.
+
+    Version 1 registered the baby monitor's sidebar entry on every install.
+    From version 2 it is an option, off for new installs; an install that
+    already had the entry keeps it, under the title it had.
+    """
+    if entry.version > 2:
+        # Made by a newer Casa UI; this release cannot know what changed.
+        return False
+    if entry.version == 1:
+        options = {
+            CONF_BABY_MONITOR_PANEL: True,
+            CONF_BABY_MONITOR_TITLE: LEGACY_BABY_MONITOR_TITLE,
+            **entry.options,
+        }
+        hass.config_entries.async_update_entry(entry, options=options, version=2)
+        _LOGGER.info("Casa UI's config entry moved to version 2; the baby monitor keeps its sidebar entry")
+    return True
+
+
+async def _async_options_updated(hass: HomeAssistant, entry: ConfigEntry) -> None:
+    """Apply changed options (the baby monitor's sidebar entry) by reloading."""
+    await hass.config_entries.async_reload(entry.entry_id)
+
+
+async def async_setup_entry(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> bool:
+    """Register the Casa UI static frontend and sidebar panel."""
+    integration_directory = Path(__file__).parent
+    frontend_directory = integration_directory / "frontend"
+
+    assets_present = await hass.async_add_executor_job(
+        _frontend_assets_present, frontend_directory
+    )
+    if not assets_present:
+        # ConfigEntryError, not FileNotFoundError: only the ConfigEntry
+        # exceptions are turned into a readable reason on the integrations page.
+        raise ConfigEntryError(
+            "Casa UI frontend assets are missing. Reinstall the integration from HACS."
+        )
+
+    # Read on every setup, including the reload that follows a frontend-only
+    # deploy, so the panels below are registered with the new cache key.
+    build = await hass.async_add_executor_job(
+        read_frontend_build, integration_directory
+    )
+
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if not domain_data.get("static_registered"):
+        # Static paths and views cannot be unregistered, so they are added
+        # once per Home Assistant start. They serve the directory by its path,
+        # so a deploy that swaps the files in place is picked up as it is.
+        static_paths = await hass.async_add_executor_job(
+            static_path_configs, frontend_directory
+        )
+        await hass.http.async_register_static_paths(static_paths)
+        hass.http.register_view(FrontendIndexView(frontend_directory))
+        domain_data["static_registered"] = True
+
+    # Views and websocket commands cannot be unregistered, so they are added
+    # once per Home Assistant start, not on every reload of the entry.
+    if not domain_data.get("radio_registered"):
+        async_register_radio(hass)
+        domain_data["radio_registered"] = True
+    if not domain_data.get("tv_registered"):
+        async_register_tv(hass)
+        domain_data["tv_registered"] = True
+    if not domain_data.get("music_registered"):
+        # The Music Assistant library's commands and its cover view.
+        async_register_music(hass)
+        domain_data["music_registered"] = True
+    if not domain_data.get("shared_config_registered"):
+        async_register_shared_config(hass)
+        domain_data["shared_config_registered"] = True
+    if not domain_data.get("reset_marker_migrated"):
+        # Once per start: the dashboard reset marker's pre-1.0 key name.
+        await async_migrate_reset_marker(hass)
+        domain_data["reset_marker_migrated"] = True
+    if not domain_data.get("client_log_registered"):
+        async_register_client_log(hass)
+        domain_data["client_log_registered"] = True
+    if not domain_data.get("modes_registered"):
+        # The house modes' commands and the casaui.activate_mode action.
+        async_register_modes(hass)
+        domain_data["modes_registered"] = True
+    if not domain_data.get("notifications_registered"):
+        # The notification rules' store and commands; the rules run per entry.
+        async_register_notifications(hass)
+        domain_data["notifications_registered"] = True
+
+    if _panel_exists(hass, PANEL_URL_PATH):
+        raise ConfigEntryError(
+            "The 'casaui' panel path is already in use. Remove the legacy "
+            "panel_custom entry before setting up the HACS integration."
+        )
+
+    # Embedded for the same reason as the baby monitor: Home Assistant drops an
+    # ordinary custom panel after five minutes with the page hidden (a locked
+    # phone, another tab), which would stop the radio playing on this device.
+    panel_options = _panel_options(
+        PANEL_URL_PATH,
+        PANEL_TITLE,
+        PANEL_ICON,
+        {
+            "app_url": f"{STATIC_URL_PATH}/index.html?v={build.cache_key}",
+            "integration_domain": DOMAIN,
+            "version": build.version,
+        },
+        build.cache_key,
+        embed_iframe=True,
+    )
+
+    try:
+        await panel_custom.async_register_panel(hass=hass, **panel_options)
+    except ValueError as error:
+        # Raised when the path is taken. Translate it so the user sees the
+        # reason on the integrations page instead of a traceback in the log.
+        raise ConfigEntryError(str(error)) from error
+
+    if entry.options.get(CONF_BABY_MONITOR_PANEL, False):
+        title = str(entry.options.get(CONF_BABY_MONITOR_TITLE) or DEFAULT_BABY_MONITOR_TITLE)
+        await _register_baby_panel(hass, build, title)
+    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+    # The house modes' triggers follow the entry; their store and commands
+    # stay for the whole start (a reload detaches and attaches them again).
+    await async_start_modes(hass)
+    # The notification rules run while the entry is loaded, app open or not.
+    await async_start_notifications(hass)
+    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    return True
+
+
+async def async_unload_entry(
+    hass: HomeAssistant, entry: ConfigEntry
+) -> bool:
+    """Unload Casa UI and remove its sidebar panels."""
+    if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
+        return False
+    async_stop_modes(hass)
+    await async_stop_notifications(hass)
+    if hass.data.get(DOMAIN, {}).pop("baby_panel_registered", False):
+        _remove_panel(hass, BABY_PANEL_URL_PATH)
+    _remove_panel(hass, PANEL_URL_PATH)
+    return True

@@ -1,0 +1,1849 @@
+@import "tailwindcss";
+@config "../../tailwind.config.js";
+
+/* `dark:` follows the app's appearance (the class MainBoard and
+   useProfileSettings put on <html> and on the shell), not the system setting,
+   so a page stays readable when the two disagree. Portals render under <html>
+   and inherit it too. */
+@custom-variant dark (&:where(.dashboard-theme-dark, .dashboard-theme-dark *));
+
+/* Geist (SIL Open Font License, fonts/geist/OFL.txt), served with the app so
+   it works offline and under the panel's CSP. One variable file per subset:
+   latin-ext carries the Romanian ă, ș and ț, and is only fetched when a page
+   uses them. */
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/geist/geist-latin.woff2") format("woff2");
+  unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA,
+    U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193,
+    U+2212, U+2215, U+FEFF, U+FFFD;
+}
+
+@font-face {
+  font-family: "Geist";
+  font-style: normal;
+  font-weight: 400 700;
+  font-display: swap;
+  src: url("./fonts/geist/geist-latin-ext.woff2") format("woff2");
+  unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF,
+    U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020,
+    U+20A0-20AB, U+20AD-20C0, U+2113, U+2C60-2C7F, U+A720-A7FF;
+}
+
+:root {
+  /* ── Safe-area tokens ────────────────────────────────────────────────────
+     Single source of truth for the device insets (iPhone status bar / notch,
+     home indicator, landscape rounded corners). Every consumer reads the
+     token instead of calling `env()` inline, so there is exactly one place to
+     override them and a hard 0px fallback for engines without `env()`.
+
+     Override point: the app is served inside a same-origin iframe by the Home
+     Assistant custom panel, and `env(safe-area-inset-*)` always resolves to 0
+     in a nested browsing context. `syncSafeAreaInsets()` (see
+     src/utils/safeAreaInsets.ts) re-writes these four properties from the host
+     document at runtime; the `env()` values below stay as the standalone /
+     top-level fallback. */
+  --app-safe-top: env(safe-area-inset-top, 0px);
+  --app-safe-right: env(safe-area-inset-right, 0px);
+  --app-safe-bottom: env(safe-area-inset-bottom, 0px);
+  --app-safe-left: env(safe-area-inset-left, 0px);
+
+  /* Gutter `.dashboard-page-scroll` adds on top of the inset: 20 px, and
+     22 px from 1024 px, as on the compact Home. */
+  --app-page-gutter-top: 1.25rem;
+
+  /* One typeface on every platform: Geist, bundled above. The native stack
+     stays behind it for glyphs Geist lacks and for the moment before the font
+     has loaded. */
+  --ui-font-system: "Geist", -apple-system, BlinkMacSystemFont, system-ui,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji",
+    "Segoe UI Emoji";
+  --ui-font-display: "Geist", -apple-system, BlinkMacSystemFont, system-ui,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+}
+
+@media (min-width: 1024px) {
+  :root {
+    --app-page-gutter-top: 1.375rem;
+  }
+}
+
+@theme {
+  --font-sans: var(--ui-font-system);
+  --font-display: var(--ui-font-display);
+  --font-serif: var(--ui-font-system);
+  --font-mono: var(--ui-font-system);
+}
+
+@layer base {
+  /* Reset universale per l'annientamento delle scrollbar e ottimizzazione mobile */
+  html,
+  body,
+  * {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none !important;
+    -ms-overflow-style: none !important;
+  }
+
+  html::-webkit-scrollbar,
+  body::-webkit-scrollbar,
+  *::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    background: transparent !important;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+
+  html {
+    font-family: var(--ui-font-system);
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body,
+  button,
+  input,
+  textarea,
+  select,
+  code,
+  kbd,
+  samp,
+  pre {
+    font-family: var(--ui-font-system);
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    font-family: var(--ui-font-display);
+  }
+}
+
+@layer components {
+  /* Sfondo dell'app (se non c'è già un wallpaper animato) */
+  .apple-bg-main {
+    background-color: var(--ui-bg-canvas, #000000);
+    color: var(--ui-text-primary, #f5f5f7);
+    @apply antialiased;
+  }
+
+  .apple-bg-main ::selection {
+    background: rgb(var(--ui-accent-rgb, 10 132 255) / 0.28);
+  }
+
+  /* ── Compact material ────────────────────────────────────────────────────
+     Solid fills from the tokens, 12 px corners and no blur: the one material
+     of the compact redesign, for the parts of the app that are not built from
+     the compact components (src/components/compact). */
+
+  /* A layer above the page: a dialog, a menu, a banner, a bottom bar. */
+  .ui-panel {
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-tile);
+    background: var(--ui-surface-primary);
+    color: var(--ui-text-primary);
+    box-shadow: 0 8px 24px var(--ui-shadow-soft);
+  }
+
+  /* A bordered control on a surface: a field, a chip, a small button. */
+  .ui-control {
+    border: 1px solid var(--ui-border-strong);
+    border-radius: var(--ui-radius-tile);
+    background: var(--ui-surface-primary);
+    color: var(--ui-text-primary);
+  }
+
+  :is(button, a).ui-control:not(:disabled):hover {
+    background: var(--ui-surface-secondary);
+  }
+
+  /* The selected option, tab or row. */
+  .ui-selected {
+    background: rgb(var(--ui-accent-rgb) / 0.12);
+    color: var(--ui-accent-text);
+  }
+
+  /* Buttons: secondary by default, with primary, danger and ghost variants. */
+  .ui-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    min-height: 2.75rem;
+    padding: 0.5rem 1rem;
+    border: 1px solid var(--ui-border-strong);
+    border-radius: var(--ui-radius-tile);
+    background: var(--ui-surface-primary);
+    color: var(--ui-text-primary);
+    font-size: 0.875rem;
+    font-weight: 500;
+  }
+
+  .ui-button:not(:disabled):hover {
+    background: var(--ui-surface-secondary);
+  }
+
+  .ui-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .ui-button-primary,
+  .ui-button-primary:not(:disabled):hover {
+    border-color: transparent;
+    background: var(--ui-accent-strong);
+    color: var(--ui-accent-contrast);
+  }
+
+  .ui-button-danger,
+  .ui-button-danger:not(:disabled):hover {
+    border-color: var(--ui-danger);
+    background: var(--ui-surface-primary);
+    color: var(--ui-danger);
+  }
+
+  .ui-button-ghost {
+    border-color: transparent;
+    background: transparent;
+    color: var(--ui-text-secondary);
+  }
+
+  .ui-button-ghost:not(:disabled):hover {
+    background: var(--ui-fill-tertiary);
+    color: var(--ui-text-primary);
+  }
+
+  /* A round icon button; its size is set where it is used. */
+  .ui-icon-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-surface-secondary);
+    color: var(--ui-text-primary);
+  }
+
+  .ui-icon-button:not(:disabled):hover {
+    background: var(--ui-surface-tertiary);
+  }
+
+  .ui-icon-button:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  /* Minimum comfortable pointer target. Grows the hit area of a control that
+     is painted smaller than 44px (compact headers, dense toolbars) without
+     changing its visual size or taking part in layout. */
+  .touch-target-44 {
+    position: relative;
+  }
+
+  .touch-target-44::before {
+    content: "";
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 100%;
+    height: 100%;
+    min-width: 44px;
+    min-height: 44px;
+    transform: translate(-50%, -50%);
+  }
+
+  /* A card on the page, and a group inside a card. */
+  .dashboard-content-surface,
+  .dashboard-content-surface-soft {
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface-primary);
+    color: var(--ui-text-primary);
+  }
+
+  .dashboard-content-surface-soft {
+    background: var(--ui-surface-secondary);
+  }
+
+  /* Segmented control (GlassSegmentSelect): a sunken track with the selected
+     option raised on it. */
+  .segmented-control {
+    position: relative;
+    overflow: hidden;
+    padding: 0.25rem;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-tile);
+    background: var(--ui-fill-tertiary);
+  }
+
+  .segmented-options {
+    display: grid;
+    width: 100%;
+    min-width: 0;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(var(--segmented-option-min, 2.5rem), 1fr);
+    gap: 0.25rem;
+    overflow-x: auto;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
+    touch-action: pan-x;
+    -webkit-overflow-scrolling: touch;
+  }
+
+  .segmented-options::-webkit-scrollbar {
+    display: none;
+  }
+
+  .segmented-options > * {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .segmented-option-active {
+    background: var(--ui-surface-primary);
+    color: var(--ui-text-primary);
+    box-shadow: 0 1px 2px var(--ui-shadow-soft);
+  }
+
+  .segmented-option-inactive {
+    color: var(--ui-text-secondary);
+  }
+
+  .segmented-option-inactive:hover {
+    background: var(--ui-fill-tertiary);
+    color: var(--ui-text-primary);
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .segmented-control button:active {
+      transform: none !important;
+    }
+  }
+
+  :where(
+    button,
+    a[href],
+    input,
+    select,
+    textarea,
+    summary,
+    [role="button"],
+    [role="radio"],
+    [role="switch"],
+    [role="tab"],
+    [tabindex]:not([tabindex="-1"])
+  ):focus-visible {
+    outline: 3px solid var(--ui-focus-ring, rgb(10 132 255 / 0.78));
+    outline-offset: 2px;
+  }
+
+  :where(button, a[href], input, select, textarea, [role="button"]) {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html:focus-within {
+      scroll-behavior: auto !important;
+    }
+
+    *,
+    *::before,
+    *::after {
+      scroll-behavior: auto !important;
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-delay: 0ms !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+
+  /* The switch of the older pages (GlassToggle): a neutral track, the tone's
+     colour when on, as the compact switch. */
+  .ui-switch {
+    position: relative;
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    width: 3.25rem;
+    height: 2rem;
+    padding: 0;
+    border: 0;
+    border-radius: 999px;
+    background: var(--ui-border-strong);
+    transition: background-color 150ms ease;
+  }
+
+  .ui-switch:disabled {
+    cursor: not-allowed;
+    opacity: 0.45;
+  }
+
+  .ui-switch-on {
+    background: var(--ui-success);
+  }
+
+  .ui-switch-accent-on {
+    background: var(--ui-accent-strong);
+  }
+
+  .ui-switch-thumb {
+    position: absolute;
+    left: 3px;
+    width: 1.625rem;
+    height: 1.625rem;
+    border-radius: 999px;
+    background: #ffffff;
+    box-shadow: 0 1px 2px var(--ui-shadow-soft);
+    transition: transform 150ms ease;
+  }
+
+  .ui-text-primary { color: var(--ui-text-primary); }
+  .ui-text-secondary { color: var(--ui-text-secondary); }
+  .ui-text-tertiary { color: var(--ui-text-tertiary); }
+  .ui-text-disabled { color: var(--ui-text-disabled); }
+  .ui-surface-primary { background: var(--ui-surface-primary); }
+  .ui-surface-secondary { background: var(--ui-surface-secondary); }
+  .ui-surface-elevated { background: var(--ui-bg-elevated); }
+  .ui-border { border-color: var(--ui-border); }
+
+  .ui-input {
+    border: 1px solid var(--ui-border-strong);
+    background: var(--ui-surface-primary);
+    color: var(--ui-text-primary);
+  }
+
+  .ui-input::placeholder {
+    color: var(--ui-text-tertiary);
+  }
+
+  .ui-input:focus {
+    border-color: var(--ui-focus-ring);
+    box-shadow: 0 0 0 3px rgb(var(--ui-accent-rgb) / 0.14);
+  }
+
+  /* Feedback touch nativo */
+  .btn-premium {
+    @apply active:scale-95 transition-transform duration-200 ease-out select-none cursor-pointer;
+  }
+
+  .glass-scrollbar {
+    -webkit-overflow-scrolling: touch;
+    scrollbar-gutter: auto;
+    scrollbar-width: none !important;
+    scrollbar-color: transparent transparent;
+    -ms-overflow-style: none !important;
+  }
+
+  .glass-scrollbar::-webkit-scrollbar {
+    display: none !important;
+    width: 0 !important;
+    height: 0 !important;
+  }
+
+  .glass-scrollbar::-webkit-scrollbar-track {
+    background: transparent !important;
+  }
+
+  .glass-scrollbar::-webkit-scrollbar-thumb {
+    background: transparent !important;
+  }
+
+  .glass-scrollbar::-webkit-scrollbar-thumb:hover {
+    background: transparent !important;
+  }
+
+  .hide-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .hide-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  .scrollbar-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .scrollbar-none::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
+  /* Page gutters match the compact Home: 16 / 24 / 28 px. The tab bar's room
+     is reserved by the shell, not by every page. */
+  .dashboard-page-scroll {
+    height: 100%;
+    min-height: 0;
+    width: 100%;
+    overflow-y: auto;
+    padding: calc(var(--app-safe-top) + var(--app-page-gutter-top)) 1rem 2rem;
+    color: var(--dashboard-text, #fff);
+  }
+
+  @media (min-width: 640px) {
+    .dashboard-page-scroll {
+      padding: calc(var(--app-safe-top) + var(--app-page-gutter-top)) 1.5rem 2rem;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .dashboard-page-scroll {
+      padding: calc(var(--app-safe-top) + var(--app-page-gutter-top)) 1.75rem 2.5rem;
+    }
+  }
+
+  .dashboard-page-content {
+    position: relative;
+    z-index: 10;
+    display: flex;
+    min-height: 100%;
+    width: 100%;
+    flex-direction: column;
+  }
+
+  .dashboard-page-content-wide {
+    width: 100%;
+  }
+
+  /* Compact redesign: one page-title size everywhere. The page content, not
+     its heading, is what should fill the screen. */
+  .dashboard-page-title {
+    font-size: var(--ui-type-page);
+    line-height: 1.2;
+    font-weight: 650;
+    letter-spacing: -0.01em;
+    color: var(--ui-text-primary);
+  }
+
+  .dashboard-page-subtitle {
+    margin-top: 0.5rem;
+    max-width: 46rem;
+    font-size: 0.875rem;
+    line-height: 1.625;
+    font-weight: 500;
+    color: var(--ui-text-secondary);
+  }
+
+  @media (min-width: 640px) {
+    .dashboard-page-subtitle {
+      font-size: 0.95rem;
+    }
+  }
+
+  .dashboard-page-eyebrow {
+    font-size: 0.68rem;
+    line-height: 1;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.18em;
+    color: var(--ui-text-tertiary);
+  }
+
+  .glass-loader {
+    display: inline-flex;
+    min-width: 0;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+  }
+
+  .glass-loader__graphic {
+    width: var(--glass-loader-size);
+    height: var(--glass-loader-size);
+    flex: none;
+    overflow: visible;
+    filter: drop-shadow(0 8px 18px rgb(var(--ui-accent-rgb, 10 132 255) / 0.18));
+    transform-origin: center;
+    animation: glass-loader-float 3s ease-in-out infinite;
+  }
+
+  .glass-loader[data-size="xs"] {
+    --glass-loader-size: 1.25rem;
+  }
+
+  .glass-loader[data-size="sm"] {
+    --glass-loader-size: 2rem;
+  }
+
+  .glass-loader[data-size="md"] {
+    --glass-loader-size: 3.5rem;
+  }
+
+  .glass-loader[data-size="lg"] {
+    --glass-loader-size: 5rem;
+  }
+
+  .glass-loader__ring {
+    stroke: rgb(var(--ui-accent-rgb, 10 132 255) / 0.13);
+    transition: stroke 300ms ease;
+  }
+
+  .glass-loader__worm {
+    stroke-dasharray: 44 1111;
+    stroke-dashoffset: 10;
+    filter: drop-shadow(0 0 5px rgb(var(--ui-accent-rgb, 10 132 255) / 0.28));
+    animation: glass-loader-worm 3s cubic-bezier(0.42, 0.17, 0.75, 0.83) infinite;
+  }
+
+  .glass-loader__stop-start {
+    stop-color: rgb(var(--ui-accent-rgb, 10 132 255));
+  }
+
+  .glass-loader__stop-end {
+    stop-color: rgb(var(--ui-accent-secondary-rgb, 90 200 250));
+  }
+
+  .glass-loader__copy {
+    margin-top: 1rem;
+    max-width: 22rem;
+  }
+
+  .glass-loader__label {
+    color: var(--ui-text-primary, #f5f5f7);
+    font-size: 0.875rem;
+    font-weight: 600;
+  }
+
+  .glass-loader__description {
+    margin-top: 0.4rem;
+    color: var(--ui-text-secondary, rgb(235 235 245 / 0.72));
+    font-size: 0.75rem;
+    line-height: 1.55;
+  }
+
+  @keyframes glass-loader-float {
+    0%,
+    100% {
+      transform: translate3d(0, 0, 0) rotate(-1deg) scale(0.99);
+    }
+
+    50% {
+      transform: translate3d(0, -1.5%, 0) rotate(1deg) scale(1.01);
+    }
+  }
+
+  @keyframes glass-loader-worm {
+    from {
+      stroke-dashoffset: 10;
+    }
+
+    25% {
+      stroke-dashoffset: 295;
+    }
+
+    to {
+      stroke-dashoffset: 1165;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .glass-loader__graphic,
+    .glass-loader__worm {
+      animation: none;
+    }
+
+    .glass-loader__worm {
+      stroke-dasharray: 150 1111;
+      stroke-dashoffset: 36;
+    }
+  }
+
+  /* Shared setup/onboarding language: the same solid surfaces as Home. */
+  .onboarding-ambient-light {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 22% 12%, rgb(var(--ui-accent-rgb) / 0.045), transparent 34%),
+      radial-gradient(circle at 82% 86%, rgb(var(--ui-accent-secondary-rgb) / 0.035), transparent 36%);
+  }
+
+  .onboarding-window {
+    display: flex;
+    min-height: min(42rem, calc(100dvh - 3rem));
+    overflow: hidden;
+    border: 1px solid var(--ui-border);
+    border-radius: var(--ui-radius-sheet);
+    color: var(--ui-text-primary);
+    background: var(--ui-panel-bg);
+    box-shadow: 0 8px 30px var(--ui-shadow);
+  }
+
+  .onboarding-primary-button {
+    border-color: transparent !important;
+    background: rgb(var(--ui-accent-rgb)) !important;
+    color: var(--onboarding-accent-foreground) !important;
+    box-shadow: none !important;
+  }
+
+  .onboarding-step-rail {
+    width: 15.5rem;
+    flex-shrink: 0;
+    flex-direction: column;
+    border-right: 1px solid var(--ui-border);
+    padding: 1.75rem;
+    background: var(--ui-surface-glass-soft);
+  }
+
+  .onboarding-step-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    border: 1px solid transparent;
+    border-radius: var(--ui-radius-tile);
+    padding: 0.7rem;
+    color: var(--ui-text-secondary);
+    transition: 180ms ease;
+  }
+
+  .onboarding-step-item-active {
+    border-color: rgb(var(--ui-accent-rgb) / 0.28);
+    color: var(--ui-text-primary);
+    background: rgb(var(--ui-accent-rgb) / 0.12);
+  }
+
+  .onboarding-step-item-complete {
+    color: var(--ui-text-primary);
+  }
+
+  .onboarding-step-icon {
+    display: inline-flex;
+    height: 2rem;
+    width: 2rem;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--ui-border);
+    border-radius: 9999px;
+    background: var(--ui-surface-glass);
+  }
+
+  .onboarding-step-item-active .onboarding-step-icon,
+  .onboarding-step-item-complete .onboarding-step-icon {
+    border-color: rgb(var(--ui-accent-rgb) / 0.36);
+    color: var(--ui-text-primary);
+    background: rgb(var(--ui-accent-rgb) / 0.18);
+  }
+
+  .onboarding-mobile-header {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 0.75rem;
+    border-bottom: 1px solid var(--ui-border);
+    padding: 0.8rem 1rem 0.7rem;
+    background: var(--ui-page-bg);
+  }
+
+  .onboarding-progress-track {
+    grid-column: 1 / -1;
+    height: 0.2rem;
+    overflow: hidden;
+    border-radius: 9999px;
+    background: var(--ui-surface-glass-strong);
+  }
+
+  .onboarding-progress-track > span {
+    display: block;
+    height: 100%;
+    border-radius: inherit;
+    background: rgb(var(--ui-accent-rgb));
+    transition: width 400ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  .onboarding-content {
+    margin: 0 auto;
+    width: 100%;
+    max-width: 48rem;
+    padding: 1.2rem 1rem 1.4rem;
+  }
+
+  .onboarding-step-chip,
+  .onboarding-pill {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid var(--ui-border);
+    border-radius: 9999px;
+    background: var(--ui-surface-glass);
+    color: var(--ui-text-secondary);
+  }
+
+  .onboarding-step-chip {
+    padding: 0.45rem 0.7rem;
+    font-size: 0.64rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+  }
+
+  .onboarding-card,
+  .onboarding-choice-card,
+  .onboarding-notice,
+  .onboarding-input-shell {
+    border: 1px solid var(--ui-border);
+    background: var(--ui-surface-glass-soft);
+  }
+
+  .onboarding-card {
+    border-radius: var(--ui-radius-tile);
+  }
+
+  .onboarding-choice-card {
+    position: relative;
+    min-width: 0;
+    border-radius: var(--ui-radius-tile);
+    padding: 1.2rem;
+    text-align: left;
+    color: var(--ui-text-primary);
+    transition: transform 220ms ease, border-color 220ms ease, background 220ms ease, box-shadow 220ms ease;
+  }
+
+  .onboarding-choice-card:not(:disabled):hover {
+    border-color: rgb(var(--ui-accent-rgb) / 0.38);
+    background: var(--ui-surface-glass);
+  }
+
+  .onboarding-choice-card-active {
+    border-color: rgb(var(--ui-accent-rgb) / 0.48);
+    background: rgb(var(--ui-accent-rgb) / 0.13);
+  }
+
+  .onboarding-choice-icon,
+  .onboarding-notice-icon {
+    display: inline-flex;
+    flex-shrink: 0;
+    align-items: center;
+    justify-content: center;
+    border: 1px solid rgb(var(--ui-accent-rgb) / 0.26);
+    color: var(--ui-text-primary);
+    background: rgb(var(--ui-accent-rgb) / 0.14);
+  }
+
+  .onboarding-choice-icon {
+    height: 2.75rem;
+    width: 2.75rem;
+    border-radius: var(--ui-radius-tile);
+  }
+
+  .onboarding-input-shell {
+    position: relative;
+    border-radius: var(--ui-radius-tile);
+    transition: border-color 180ms ease, background 180ms ease, box-shadow 180ms ease;
+  }
+
+  .onboarding-input-shell:focus-within {
+    border-color: rgb(var(--ui-accent-rgb) / 0.52);
+    background: var(--ui-surface-glass);
+    box-shadow: 0 0 0 3px rgb(var(--ui-accent-rgb) / 0.1);
+  }
+
+  .onboarding-input {
+    height: 3.25rem;
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: var(--ui-text-primary);
+    outline: none;
+  }
+
+  .onboarding-input::placeholder {
+    color: var(--ui-text-secondary);
+    opacity: 0.58;
+  }
+
+  .onboarding-notice {
+    display: flex;
+    align-items: flex-start;
+    gap: 0.8rem;
+    border-radius: var(--ui-radius-tile);
+    padding: 0.95rem;
+  }
+
+  .onboarding-notice-icon {
+    height: 2rem;
+    width: 2rem;
+    border-radius: 0.75rem;
+  }
+
+  .onboarding-notice-success {
+    border-color: rgb(52 211 153 / 0.22);
+    background: rgb(16 185 129 / 0.08);
+  }
+
+  .onboarding-notice-danger {
+    border-color: rgb(251 113 133 / 0.24);
+    background: rgb(244 63 94 / 0.1);
+  }
+
+  .guided-setup-modal {
+    color: var(--ui-text-primary);
+    background: var(--ui-panel-bg);
+  }
+
+  .guided-setup-header h2 {
+    color: var(--ui-text-primary) !important;
+  }
+
+  .guided-setup-header > p {
+    color: var(--ui-text-secondary) !important;
+  }
+
+  .guided-setup-header > p:first-child {
+    color: rgb(var(--ui-accent-rgb)) !important;
+  }
+
+  .guided-setup-footer {
+    flex-direction: column;
+    align-items: stretch !important;
+    gap: 0.6rem !important;
+    padding-top: 1rem !important;
+  }
+
+  .guided-setup-skip,
+  .guided-setup-navigation {
+    width: 100%;
+  }
+
+  .guided-setup-navigation > button:only-child {
+    width: 100%;
+  }
+
+  .guided-setup-progress {
+    margin-bottom: 1.15rem;
+  }
+
+  @media (min-width: 640px) {
+    .onboarding-content {
+      padding: 1.8rem 2rem 2rem;
+    }
+
+    .onboarding-summary-groups {
+      max-height: clamp(10.5rem, 30dvh, 16rem);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+    }
+
+    .onboarding-choice-card {
+      padding: 1.4rem;
+    }
+
+    .guided-setup-footer {
+      flex-direction: row;
+      align-items: center !important;
+      justify-content: space-between !important;
+    }
+
+    .guided-setup-skip,
+    .guided-setup-navigation {
+      width: auto;
+    }
+
+    .guided-setup-navigation > button:only-child {
+      width: auto;
+    }
+  }
+
+  @media (min-width: 1024px) {
+    .onboarding-content {
+      padding: 2rem 2.4rem 2.4rem;
+    }
+
+    .guided-setup-body {
+      overflow: hidden !important;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .onboarding-window {
+      min-height: 100dvh !important;
+      border: 0;
+      border-radius: 0;
+      box-shadow: none;
+    }
+
+    .onboarding-mobile-header {
+      padding-top: max(0.8rem, var(--app-safe-top));
+    }
+
+    .onboarding-content {
+      padding-bottom: calc(12rem + var(--app-safe-bottom));
+    }
+
+    .onboarding-actions {
+      position: fixed;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      z-index: 20;
+      margin: 0;
+      flex-direction: column !important;
+      padding: 0.85rem 1rem calc(0.85rem + var(--app-safe-bottom));
+      background: var(--ui-page-bg);
+      box-shadow: 0 -1px 0 var(--ui-separator);
+    }
+  }
+}
+
+.dashboard-skip-link {
+  position: fixed;
+  top: max(0.5rem, var(--app-safe-top));
+  left: 50%;
+  z-index: 500;
+  min-height: 2.75rem;
+  transform: translate(-50%, calc(-100% - 1rem));
+  border: 1px solid var(--ui-border-strong, rgb(255 255 255 / 0.2));
+  border-radius: 999px;
+  padding: 0.7rem 1rem;
+  background: var(--ui-bg-elevated, #1c1c1e);
+  color: var(--ui-text-primary, #f5f5f7);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 14px 36px var(--ui-shadow, rgb(0 0 0 / 0.38));
+  transition: transform 180ms ease;
+}
+
+.dashboard-skip-link:focus-visible {
+  transform: translate(-50%, 0);
+}
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+html,
+body {
+  touch-action: manipulation;
+}
+
+body {
+  margin: 0;
+  background: var(--ui-bg-canvas, var(--ui-boot-bg, #000000));
+  color: var(--ui-text-primary, var(--ui-boot-text, #f5f5f7));
+  font-family: var(--ui-font-system);
+  touch-action: manipulation;
+  /* Premium typographic baseline (Apple-like): crisp rendering, optical sizing,
+     and tabular figures so live numbers/versions don't jitter as they change. */
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  font-optical-sizing: auto;
+  font-variant-numeric: tabular-nums;
+  text-rendering: optimizeLegibility;
+}
+
+:root {
+  color-scheme: light dark;
+  --ui-boot-bg: #0e0f11;
+  --ui-boot-text: #ecedee;
+
+  /* ── Typographic scale (foundation) ──────────────────────────────────────
+     Apple-like ramp: size / line-height / optical tracking. Use `--ui-font-display`
+     for large titles, `--ui-fs-*` for consistent sizes, and the tracking tokens
+     to keep large text tight and all-caps eyebrows open. Adopt gradually. */
+  --ui-font-display: "Geist", -apple-system, BlinkMacSystemFont, system-ui,
+    "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+  --ui-fs-2xs: 0.6875rem; /* 11px */
+  --ui-fs-xs: 0.75rem; /* 12 */
+  --ui-fs-sm: 0.8125rem; /* 13 */
+  --ui-fs-base: 0.9375rem; /* 15 — Apple UI base */
+  --ui-fs-lg: 1.0625rem; /* 17 */
+  --ui-fs-xl: 1.3125rem; /* 21 */
+  --ui-fs-2xl: 1.75rem; /* 28 */
+  --ui-fs-3xl: 2.25rem; /* 36 */
+  --ui-lh-tight: 1.08;
+  --ui-lh-snug: 1.3;
+  --ui-lh-normal: 1.5;
+  --ui-tracking-tight: -0.022em;
+  --ui-tracking-snug: -0.01em;
+  --ui-tracking-caps: 0.16em;
+
+  /* Unified card title (single source of truth). Sizes stay responsive per card;
+     only weight/tracking/color/case are shared so every card title matches. */
+  --ui-card-title-weight: 600;
+  --ui-card-title-tracking: -0.01em;
+
+  /* ── Compact redesign: type roles ─────────────────────────────────────────
+     Named by role rather than size, so a screen asks for "a section title"
+     and never picks a number. The large value only appears in detail sheets. */
+  --ui-type-page: 1.375rem; /* 22 */
+  --ui-type-section: 0.9375rem; /* 15 */
+  --ui-type-name: 0.875rem; /* 14, device names */
+  --ui-type-body: 0.875rem; /* 14 */
+  --ui-type-meta: 0.78125rem; /* 12.5, status lines */
+  --ui-type-caption: 0.75rem; /* 12 */
+  --ui-type-value: 3.25rem; /* 52, the one big number in a sheet */
+
+  /* Spacing on a 4 px step. Between tiles 8, inside a tile 12, between
+     sections 24, page gutter 16 / 24 / 28 by width. */
+  --ui-space-1: 0.25rem;
+  --ui-space-2: 0.5rem;
+  --ui-space-3: 0.75rem;
+  --ui-space-4: 1rem;
+  --ui-space-6: 1.5rem;
+  --ui-space-8: 2rem;
+
+  /* Three radii: small controls, tiles and buttons, sheets. */
+  --ui-radius-control: 0.5rem;
+  --ui-radius-tile: 0.75rem;
+  --ui-radius-sheet: 1.25rem;
+
+  /* The tile: the one control component on Home. Fixed height, one or two
+     columns wide; the 44 px icon well is also the touch target that toggles. */
+  --ui-tile-height: 4.25rem; /* 68 */
+  --ui-tile-height-compact: 4rem; /* 64 on phones */
+  --ui-tile-padding: 0.75rem;
+  --ui-tile-gap: 0.5rem;
+  --ui-tile-icon: 2.75rem; /* 44 */
+  --ui-tile-min-width: 10.5rem; /* 168: two per row on a 390 px phone */
+}
+
+@media (prefers-color-scheme: light) {
+  :root {
+    --ui-boot-bg: #ededea;
+    --ui-boot-text: #16171a;
+  }
+}
+
+/* Compact redesign palette. Solid surfaces on a warm-neutral canvas; colour
+   is reserved for state (the --ui-tone-* sets) and for the accent. */
+.dashboard-theme-dark {
+  color-scheme: dark;
+  --ui-bg-canvas: #0e0f11;
+  --ui-bg-grouped: #0e0f11;
+  --ui-bg-elevated: #17191c;
+  --ui-panel-bg: #121316;
+  --ui-page-bg: #0e0f11;
+  --ui-surface-primary: #17191c;
+  --ui-surface-secondary: #1f2226;
+  --ui-surface-tertiary: #24272c;
+  /* The older pages' translucent fills, now the solid surfaces. */
+  --ui-surface-glass: var(--ui-surface-primary);
+  --ui-surface-glass-soft: var(--ui-surface-secondary);
+  --ui-surface-glass-strong: var(--ui-surface-primary);
+  --ui-text-primary: #ecedee;
+  --ui-text-secondary: #b4b9c0;
+  --ui-text-tertiary: #9aa0a8;
+  --ui-text-disabled: #6b7179;
+  --ui-border: #2d3137;
+  --ui-border-strong: #3b4047;
+  --ui-separator: #272a2f;
+  --ui-fill-primary: rgb(236 237 238 / 0.14);
+  --ui-fill-secondary: rgb(236 237 238 / 0.1);
+  --ui-fill-tertiary: rgb(236 237 238 / 0.06);
+  --ui-segment-track: #1f2226;
+  --ui-segment-active: #30343a;
+  --ui-accent: #3b82f6;
+  --ui-accent-strong: #2563eb;
+  --ui-accent-rgb: 59 130 246;
+  --ui-accent-secondary-rgb: 90 200 250;
+  --ui-accent-contrast: #ffffff;
+  /* Accent for text and icons on the dark canvas, where #3b82f6 is too dim. */
+  --ui-accent-text: #8fb8ff;
+  --ui-success: #3fb950;
+  --ui-warning: #f0a23b;
+  --ui-danger: #f85149;
+  --ui-danger-contrast: #ffffff;
+  --ui-info: #58a6ff;
+  --ui-focus-ring: rgb(143 184 255 / 0.7);
+  --ui-scrim: rgb(0 0 0 / 0.6);
+  --ui-shadow: rgb(0 0 0 / 0.5);
+  --ui-shadow-soft: rgb(0 0 0 / 0.25);
+
+  /* Tile tones: background, border, icon well, icon, status text. */
+  --ui-tone-off-bg: #17191c;
+  --ui-tone-off-border: #2b2e34;
+  --ui-tone-off-icon-bg: #24272c;
+  --ui-tone-off-icon: #b4b9c0;
+  --ui-tone-off-text: #b4b9c0;
+  --ui-tone-light-bg: #2b2416;
+  --ui-tone-light-border: #4a3b1c;
+  --ui-tone-light-icon-bg: #f5b544;
+  --ui-tone-light-icon: #2a1b00;
+  --ui-tone-light-text: #e2c07a;
+  --ui-tone-power-bg: #11261d;
+  --ui-tone-power-border: #1d4431;
+  --ui-tone-power-icon-bg: #3fb950;
+  --ui-tone-power-icon: #04150a;
+  --ui-tone-power-text: #8fd9a3;
+  --ui-tone-cool-bg: #13233a;
+  --ui-tone-cool-border: #1f3d66;
+  --ui-tone-cool-icon-bg: #58a6ff;
+  --ui-tone-cool-icon: #04121f;
+  --ui-tone-cool-text: #9cc7ff;
+  --ui-tone-heat-bg: #2d1c12;
+  --ui-tone-heat-border: #5a3219;
+  --ui-tone-heat-icon-bg: #ff8a4c;
+  --ui-tone-heat-icon: #2a0e00;
+  --ui-tone-heat-text: #ffb690;
+  --ui-tone-media-bg: #1e1a2e;
+  --ui-tone-media-border: #3a3160;
+  --ui-tone-media-icon-bg: #a78bfa;
+  --ui-tone-media-icon: #150f2a;
+  --ui-tone-media-text: #c9b8ff;
+  --ui-tone-warning-bg: #2a1f10;
+  --ui-tone-warning-border: #5a3d14;
+  --ui-tone-warning-icon-bg: #3a2a12;
+  --ui-tone-warning-icon: #f0a23b;
+  --ui-tone-warning-text: #f6c77a;
+  --ui-tone-unavailable-bg: #141518;
+  --ui-tone-unavailable-border: #3b4047;
+  --ui-tone-unavailable-icon-bg: #1b1d21;
+  --ui-tone-unavailable-icon: #9aa0a8;
+  --ui-tone-unavailable-text: #b4b9c0;
+}
+
+.dashboard-theme-light {
+  color-scheme: light;
+  --ui-bg-canvas: #ededea;
+  --ui-bg-grouped: #ededea;
+  --ui-bg-elevated: #ffffff;
+  --ui-panel-bg: #fafaf9;
+  --ui-page-bg: #ededea;
+  --ui-surface-primary: #ffffff;
+  --ui-surface-secondary: #f0f0ed;
+  --ui-surface-tertiary: #e4e4e0;
+  /* The older pages' translucent fills, now the solid surfaces. */
+  --ui-surface-glass: var(--ui-surface-primary);
+  --ui-surface-glass-soft: var(--ui-surface-secondary);
+  --ui-surface-glass-strong: var(--ui-surface-primary);
+  --ui-text-primary: #16171a;
+  --ui-text-secondary: #464a51;
+  --ui-text-tertiary: #585d65;
+  --ui-text-disabled: #83868e;
+  --ui-border: #d8d8d2;
+  --ui-border-strong: #c2c2bb;
+  --ui-separator: #e2e2dd;
+  --ui-fill-primary: rgb(22 23 26 / 0.12);
+  --ui-fill-secondary: rgb(22 23 26 / 0.085);
+  --ui-fill-tertiary: rgb(22 23 26 / 0.05);
+  --ui-segment-track: #e4e4e0;
+  --ui-segment-active: #ffffff;
+  --ui-accent: #2563eb;
+  --ui-accent-strong: #1d4ed8;
+  --ui-accent-rgb: 37 99 235;
+  --ui-accent-secondary-rgb: 90 200 250;
+  --ui-accent-contrast: #ffffff;
+  --ui-accent-text: #1f5fd1;
+  --ui-success: #1e7b35;
+  --ui-warning: #b45f06;
+  --ui-danger: #c62828;
+  --ui-danger-contrast: #ffffff;
+  --ui-info: #1f5fd1;
+  --ui-focus-ring: rgb(37 99 235 / 0.55);
+  --ui-scrim: rgb(16 17 20 / 0.42);
+  --ui-shadow: rgb(16 17 20 / 0.14);
+  --ui-shadow-soft: rgb(16 17 20 / 0.09);
+
+  --ui-tone-off-bg: #ffffff;
+  --ui-tone-off-border: #d8d8d2;
+  --ui-tone-off-icon-bg: #ebebe7;
+  --ui-tone-off-icon: #464a51;
+  --ui-tone-off-text: #464a51;
+  --ui-tone-light-bg: #fff6e0;
+  --ui-tone-light-border: #f2dda6;
+  --ui-tone-light-icon-bg: #f5b544;
+  --ui-tone-light-icon: #3d2a00;
+  --ui-tone-light-text: #7a4f00;
+  --ui-tone-power-bg: #eaf7ee;
+  --ui-tone-power-border: #cfe9d6;
+  --ui-tone-power-icon-bg: #2e9e47;
+  --ui-tone-power-icon: #ffffff;
+  --ui-tone-power-text: #1e6b32;
+  --ui-tone-cool-bg: #e8f1ff;
+  --ui-tone-cool-border: #c8dbfb;
+  --ui-tone-cool-icon-bg: #2f7cf6;
+  --ui-tone-cool-icon: #ffffff;
+  --ui-tone-cool-text: #1f5fd1;
+  --ui-tone-heat-bg: #fff0e8;
+  --ui-tone-heat-border: #f8d2bd;
+  --ui-tone-heat-icon-bg: #e8622a;
+  --ui-tone-heat-icon: #ffffff;
+  --ui-tone-heat-text: #a6421a;
+  --ui-tone-media-bg: #f3efff;
+  --ui-tone-media-border: #dcd1fb;
+  --ui-tone-media-icon-bg: #7c5ce6;
+  --ui-tone-media-icon: #ffffff;
+  --ui-tone-media-text: #5b3fc4;
+  --ui-tone-warning-bg: #fff4e5;
+  --ui-tone-warning-border: #f5d6a8;
+  --ui-tone-warning-icon-bg: #fce6c4;
+  --ui-tone-warning-icon: #b45f06;
+  --ui-tone-warning-text: #8f4a00;
+  --ui-tone-unavailable-bg: #ecece9;
+  --ui-tone-unavailable-border: #cfcfca;
+  --ui-tone-unavailable-icon-bg: #e1e1dd;
+  --ui-tone-unavailable-icon: #585d65;
+  --ui-tone-unavailable-text: #464a51;
+}
+
+.dashboard-theme-dark,
+.dashboard-theme-light {
+  --dashboard-bg: var(--ui-bg-canvas);
+  --dashboard-text: var(--ui-text-primary);
+}
+
+@media (prefers-contrast: more) {
+  .dashboard-theme-dark {
+    --ui-text-secondary: rgb(255 255 255 / 0.9);
+    --ui-text-tertiary: rgb(255 255 255 / 0.78);
+    --ui-border: rgb(255 255 255 / 0.3);
+    --ui-border-strong: rgb(255 255 255 / 0.44);
+    --ui-separator: rgb(174 174 178 / 0.82);
+    --ui-focus-ring: rgb(100 210 255 / 0.92);
+  }
+
+  .dashboard-theme-light {
+    --ui-text-secondary: #2c2c2e;
+    --ui-text-tertiary: #3a3a3c;
+    --ui-border: rgb(60 60 67 / 0.42);
+    --ui-border-strong: rgb(60 60 67 / 0.58);
+    --ui-separator: rgb(60 60 67 / 0.52);
+    --ui-focus-ring: rgb(0 102 204 / 0.9);
+  }
+}
+
+.dashboard-shell.dashboard-theme-dark,
+.dashboard-shell.dashboard-theme-light {
+  background-color: var(--dashboard-bg);
+}
+
+.dashboard-shell {
+  isolation: isolate;
+  --selection-ring-primary-rgb: var(--ui-accent-rgb);
+  --selection-ring-secondary-rgb: 15 23 42;
+  --selection-ring-outer-rgb: var(--ui-accent-secondary-rgb);
+  --selection-ring-primary-width: 1.5px;
+  --selection-ring-secondary-width: 2.5px;
+  --selection-ring-outer-width: 1px;
+  --selection-ring-primary-alpha: 0.62;
+  --selection-ring-secondary-alpha: 0.22;
+  --selection-ring-outer-alpha: 0.26;
+}
+
+.dashboard-theme-light {
+  --selection-ring-primary-rgb: 37 99 235;
+  --selection-ring-secondary-rgb: 255 255 255;
+  --selection-ring-outer-rgb: 14 165 233;
+  --selection-ring-primary-width: 1.25px;
+  --selection-ring-secondary-width: 2px;
+  --selection-ring-outer-width: 1px;
+  --selection-ring-primary-alpha: 0.52;
+  --selection-ring-secondary-alpha: 0.34;
+  --selection-ring-outer-alpha: 0.22;
+}
+
+.dashboard-background-home-hub {
+  --ui-wallpaper-accent-rgb: 255 184 86;
+  --ui-wallpaper-accent-secondary-rgb: 140 197 255;
+}
+
+.dashboard-background-ocean-mist {
+  --ui-wallpaper-accent-rgb: 122 205 255;
+  --ui-wallpaper-accent-secondary-rgb: 124 138 255;
+}
+
+.dashboard-background-sunset-amber {
+  --ui-wallpaper-accent-rgb: 252 173 71;
+  --ui-wallpaper-accent-secondary-rgb: 236 116 85;
+}
+
+.dashboard-background-forest-glass {
+  --ui-wallpaper-accent-rgb: 108 199 168;
+  --ui-wallpaper-accent-secondary-rgb: 82 140 255;
+}
+
+/*
+ * Onboarding uses Apple's grouped-background hierarchy and a system-level
+ * adaptive accent. It intentionally knows nothing about profile themes or
+ * wallpapers until the user enters the configured dashboard.
+ */
+.onboarding-backdrop.dashboard-theme-dark,
+.onboarding-neutral-scope.dashboard-theme-dark,
+.onboarding-neutral-root.dashboard-theme-dark {
+  --dashboard-bg: #000000;
+  --dashboard-text: #f5f5f7;
+  --ui-bg-canvas: #000000;
+  --ui-bg-grouped: #0a0a0c;
+  --ui-bg-elevated: #1c1c1e;
+  --ui-accent: #f5f5f7;
+  --ui-accent-strong: #e5e5ea;
+  --ui-accent-contrast: #000000;
+  --ui-scrim: rgb(0 0 0 / 0.74);
+  --ui-panel-bg: rgb(10 10 12 / 0.96);
+  --ui-page-bg: rgb(10 10 12 / 0.985);
+  --ui-border: rgb(255 255 255 / 0.105);
+  --ui-border-strong: rgb(255 255 255 / 0.17);
+  --ui-surface-glass-soft: rgb(255 255 255 / 0.07);
+  --ui-surface-glass: rgb(255 255 255 / 0.105);
+  --ui-surface-glass-strong: rgb(255 255 255 / 0.145);
+  --ui-text-primary: rgb(255 255 255 / 0.97);
+  --ui-text-secondary: rgb(235 235 245 / 0.6);
+  --ui-shadow: rgb(0 0 0 / 0.76);
+  --ui-shadow-soft: rgb(0 0 0 / 0.38);
+  --ui-accent-rgb: 245 245 247;
+  --ui-accent-secondary-rgb: 174 174 178;
+  --onboarding-accent-foreground: #000000;
+  background: #000000;
+}
+
+.onboarding-backdrop.dashboard-theme-light,
+.onboarding-neutral-scope.dashboard-theme-light,
+.onboarding-neutral-root.dashboard-theme-light {
+  --dashboard-bg: #f2f2f7;
+  --dashboard-text: #1c1c1e;
+  --ui-bg-canvas: #f2f2f7;
+  --ui-bg-grouped: #f2f2f7;
+  --ui-bg-elevated: #ffffff;
+  --ui-accent: #007aff;
+  --ui-accent-strong: #0066cc;
+  --ui-accent-contrast: #ffffff;
+  --ui-scrim: rgb(28 28 30 / 0.26);
+  --ui-panel-bg: rgb(242 242 247 / 0.97);
+  --ui-page-bg: rgb(242 242 247 / 0.985);
+  --ui-border: rgb(60 60 67 / 0.14);
+  --ui-border-strong: rgb(60 60 67 / 0.22);
+  --ui-surface-glass-soft: rgb(255 255 255 / 0.88);
+  --ui-surface-glass: rgb(255 255 255 / 0.96);
+  --ui-surface-glass-strong: rgb(255 255 255 / 1);
+  --ui-text-primary: rgb(0 0 0 / 0.94);
+  --ui-text-secondary: rgb(60 60 67 / 0.72);
+  --ui-shadow: rgb(28 28 30 / 0.14);
+  --ui-shadow-soft: rgb(28 28 30 / 0.08);
+  --ui-accent-rgb: 0 122 255;
+  --ui-accent-secondary-rgb: 90 200 250;
+  --onboarding-accent-foreground: #ffffff;
+  background: #f2f2f7;
+}
+
+.onboarding-neutral-scope {
+  background: transparent;
+}
+
+/* A neutral scope can be used as an overlay over the configured dashboard.
+ * Keep the adaptive onboarding tokens, but never paint its fullscreen root.
+ * The paired theme selectors above are more specific than the base scope. */
+.onboarding-neutral-scope.dashboard-theme-dark,
+.onboarding-neutral-scope.dashboard-theme-light {
+  background: transparent;
+}
+
+/* The onboarding's palette keeps a few see-through fills; with reduced
+   transparency they turn solid. */
+@media (prefers-reduced-transparency: reduce) {
+  :is(.onboarding-backdrop, .onboarding-neutral-scope, .onboarding-neutral-root):is(.dashboard-theme-dark, .dashboard-theme-light) {
+    --ui-panel-bg: var(--ui-bg-grouped);
+    --ui-page-bg: var(--ui-bg-canvas);
+    --ui-surface-glass: var(--ui-bg-elevated);
+    --ui-surface-glass-soft: var(--ui-bg-elevated);
+    --ui-surface-glass-strong: var(--ui-bg-elevated);
+  }
+}
+
+.onboarding-backdrop.dashboard-shell.dashboard-theme-dark .dashboard-background-layer::before {
+  inset: 0;
+  transform: none;
+  filter: none;
+  opacity: 1;
+  background-image: none;
+  background: linear-gradient(160deg, #000000 0%, #09090b 100%);
+}
+
+.onboarding-backdrop.dashboard-shell.dashboard-theme-light .dashboard-background-layer::before {
+  background: linear-gradient(160deg, #f7f7fa 0%, #eeeef3 100%);
+}
+
+.onboarding-backdrop.dashboard-shell.dashboard-theme-dark .dashboard-background-layer::after {
+  background:
+    radial-gradient(circle at 18% 10%, rgb(255 255 255 / 0.045), transparent 34%),
+    radial-gradient(circle at 82% 88%, rgb(var(--ui-accent-rgb) / 0.04), transparent 38%);
+}
+
+.onboarding-backdrop.dashboard-shell.dashboard-theme-light .dashboard-background-layer::after {
+  background:
+    radial-gradient(circle at 18% 10%, rgb(255 255 255 / 0.78), transparent 36%),
+    radial-gradient(circle at 82% 88%, rgb(var(--ui-accent-rgb) / 0.035), transparent 40%);
+}
+
+.dashboard-background-layer {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+
+.dashboard-background-layer::before {
+  content: "";
+  position: absolute;
+  inset: -16%;
+  z-index: 1;
+  pointer-events: none;
+  filter: blur(72px) saturate(1.18);
+  transform: scale(1.08);
+  opacity: 0.9;
+  background-position: center;
+  background-size: cover;
+}
+
+.dashboard-background-layer::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background:
+    linear-gradient(160deg, rgb(5 8 14 / 0.2) 0%, rgb(5 8 14 / 0.5) 100%),
+    radial-gradient(circle at 8% 12%, rgb(255 255 255 / 0.15), transparent 35%),
+    radial-gradient(circle at 84% 80%, rgb(255 197 123 / 0.14), transparent 36%);
+}
+
+.dashboard-theme-light .dashboard-background-layer::after {
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.24) 0%, rgb(236 242 255 / 0.5) 100%),
+    radial-gradient(circle at 8% 12%, rgb(255 255 255 / 0.45), transparent 35%),
+    radial-gradient(circle at 84% 80%, rgb(255 199 129 / 0.24), transparent 36%);
+}
+
+.dashboard-background-neutral .dashboard-background-layer::before {
+  inset: 0;
+  filter: none;
+  transform: none;
+  opacity: 1;
+  background-color: var(--ui-bg-canvas);
+  background-image: none;
+}
+
+.dashboard-background-neutral .dashboard-background-layer::after {
+  background: none;
+}
+
+.dashboard-background-home-hub .dashboard-background-layer::before {
+  background-image:
+    radial-gradient(circle at 72% 88%, rgb(255 184 86 / 0.52), transparent 40%),
+    radial-gradient(circle at 22% 16%, rgb(140 197 255 / 0.48), transparent 42%),
+    linear-gradient(160deg, rgb(34 52 77 / 0.92), rgb(22 28 42 / 0.86));
+}
+
+.dashboard-background-ocean-mist .dashboard-background-layer::before {
+  background-image:
+    radial-gradient(circle at 22% 24%, rgb(122 205 255 / 0.62), transparent 45%),
+    radial-gradient(circle at 78% 72%, rgb(124 138 255 / 0.5), transparent 44%),
+    linear-gradient(155deg, rgb(14 36 72 / 0.72), rgb(10 24 54 / 0.52));
+}
+
+.dashboard-background-sunset-amber .dashboard-background-layer::before {
+  background-image:
+    radial-gradient(circle at 24% 72%, rgb(252 173 71 / 0.66), transparent 44%),
+    radial-gradient(circle at 78% 28%, rgb(236 116 85 / 0.5), transparent 42%),
+    linear-gradient(160deg, rgb(74 35 24 / 0.7), rgb(44 24 34 / 0.56));
+}
+
+.dashboard-background-forest-glass .dashboard-background-layer::before {
+  background-image:
+    radial-gradient(circle at 19% 31%, rgb(108 199 168 / 0.58), transparent 44%),
+    radial-gradient(circle at 78% 78%, rgb(82 140 255 / 0.46), transparent 42%),
+    linear-gradient(160deg, rgb(17 47 41 / 0.76), rgb(20 29 53 / 0.58));
+}
+
+.profile-background-thumb {
+  background-position: center;
+  background-size: cover;
+  filter: blur(20px) saturate(1.16);
+  transform: scale(1.18);
+}
+
+.profile-background-thumb-home-hub {
+  background-image:
+    radial-gradient(circle at 72% 88%, rgb(255 184 86 / 0.62), transparent 42%),
+    radial-gradient(circle at 22% 16%, rgb(140 197 255 / 0.56), transparent 44%),
+    linear-gradient(160deg, rgb(34 52 77 / 0.94), rgb(22 28 42 / 0.88));
+}
+
+.profile-background-thumb-ocean-mist {
+  background-image:
+    radial-gradient(circle at 22% 24%, rgb(122 205 255 / 0.72), transparent 47%),
+    radial-gradient(circle at 78% 72%, rgb(124 138 255 / 0.58), transparent 46%),
+    linear-gradient(155deg, rgb(14 36 72 / 0.8), rgb(10 24 54 / 0.58));
+}
+
+.scene-car-icon {
+  display: inline-flex;
+  will-change: transform, opacity, filter;
+}
+
+.scene-car-icon-running {
+  animation: scene-car-running 1.05s ease-in-out infinite;
+}
+
+.scene-car-icon-completing {
+  animation: scene-car-exit 620ms cubic-bezier(0.18, 0.9, 0.24, 1) forwards;
+}
+
+@keyframes scene-car-running {
+  0%,
+  100% {
+    transform: translateX(0) rotate(0deg);
+    opacity: 1;
+  }
+  18% {
+    transform: translateX(1.5px) translateY(-0.4px) rotate(1deg);
+  }
+  40% {
+    transform: translateX(3.6px) translateY(0) rotate(1.8deg);
+  }
+  62% {
+    transform: translateX(2.2px) translateY(0.1px) rotate(0.8deg);
+  }
+  82% {
+    transform: translateX(0.8px) translateY(0) rotate(0deg);
+  }
+}
+
+@keyframes scene-car-exit {
+  0% {
+    transform: translateX(0) scale(1);
+    opacity: 1;
+    filter: blur(0);
+  }
+  42% {
+    transform: translateX(7px) translateY(-0.8px) rotate(2deg) scale(1.02);
+    opacity: 0.95;
+    filter: blur(0);
+  }
+  76% {
+    transform: translateX(13px) translateY(-1.5px) rotate(3.2deg) scale(0.94);
+    opacity: 0.35;
+    filter: blur(0.25px);
+  }
+  100% {
+    transform: translateX(18px) translateY(-2px) rotate(4deg) scale(0.9);
+    opacity: 0;
+    filter: blur(0.45px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scene-car-icon-running,
+  .scene-car-icon-completing {
+    animation: none;
+  }
+}
+
+.profile-background-thumb-sunset-amber {
+  background-image:
+    radial-gradient(circle at 24% 72%, rgb(252 173 71 / 0.74), transparent 46%),
+    radial-gradient(circle at 78% 28%, rgb(236 116 85 / 0.58), transparent 44%),
+    linear-gradient(160deg, rgb(74 35 24 / 0.78), rgb(44 24 34 / 0.62));
+}
+
+.profile-background-thumb-forest-glass {
+  background-image:
+    radial-gradient(circle at 19% 31%, rgb(108 199 168 / 0.7), transparent 46%),
+    radial-gradient(circle at 78% 78%, rgb(82 140 255 / 0.54), transparent 44%),
+    linear-gradient(160deg, rgb(17 47 41 / 0.82), rgb(20 29 53 / 0.62));
+}
+
+.profile-background-thumb-neutral {
+  background: var(--ui-bg-canvas);
+}
+
+.rooms-dashboard {
+  color: var(--ui-text-primary);
+}
+
+/* The Rooms and Media page headers scroll with the page; nothing pins itself
+   over the content. */
+.rooms-page-header {
+  position: relative;
+  z-index: 30;
+  align-self: start;
+  isolation: isolate;
+}
+
+.rooms-page-header-surface {
+  position: relative;
+  padding-block: 0.1rem;
+}
+
+.rooms-surface {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+button,
+a,
+input,
+select,
+textarea,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+* {
+  -webkit-touch-callout: none;
+  -webkit-user-select: none;
+  -moz-user-select: none;
+  -ms-user-select: none;
+  user-select: none;
+}
+
+button,
+[role="button"] {
+  touch-action: manipulation;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]) {
+  transition:
+    scale 200ms ease-out,
+    transform 200ms ease-out,
+    background-color 200ms ease-out,
+    border-color 200ms ease-out,
+    box-shadow 200ms ease-out,
+    color 200ms ease-out;
+}
+
+button:not(:disabled):active,
+[role="button"]:not([aria-disabled="true"]):active {
+  scale: 0.95;
+}
+
+@media (hover: none) and (pointer: coarse) {
+  .glass-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .glass-scrollbar::-webkit-scrollbar {
+    display: none;
+    width: 0 !important;
+    height: 0 !important;
+  }
+}
+
+@keyframes compact-drag-arm-wiggle {
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+  22% {
+    transform: translate3d(-1px, 0, 0) rotate(-0.45deg) scale(1.006);
+  }
+  48% {
+    transform: translate3d(1px, 0, 0) rotate(0.45deg) scale(1.008);
+  }
+  74% {
+    transform: translate3d(-0.5px, 0, 0) rotate(-0.22deg) scale(1.004);
+  }
+  100% {
+    transform: translate3d(0, 0, 0) rotate(0deg) scale(1);
+  }
+}
+
+.compact-drag-arm-feedback {
+  animation: compact-drag-arm-wiggle 220ms ease-out both;
+  transform-origin: center center;
+  will-change: transform;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compact-drag-arm-feedback {
+    animation: none;
+  }
+}
+
+.selection-corners {
+  position: relative;
+  isolation: isolate;
+}
+
+.selection-corners::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  border-radius: inherit;
+  z-index: 30;
+  box-shadow:
+    inset 0 0 0 var(--selection-ring-primary-width, 2px) rgb(var(--selection-ring-primary-rgb, 147 197 253) / var(--selection-ring-primary-alpha, 0.95)),
+    inset 0 0 0 var(--selection-ring-secondary-width, 3px) rgb(var(--selection-ring-secondary-rgb, 15 23 42) / var(--selection-ring-secondary-alpha, 0.35)),
+    0 0 0 var(--selection-ring-outer-width, 1px) rgb(var(--selection-ring-outer-rgb, 56 189 248) / var(--selection-ring-outer-alpha, 0.42));
+}
+@keyframes alarm-progress {
+  0% {
+    transform: translateX(-110%);
+  }
+
+  55% {
+    transform: translateX(100%);
+  }
+
+  100% {
+    transform: translateX(220%);
+  }
+}
+
+@keyframes alarm-orb-breathe {
+  0%,
+  100% {
+    opacity: 0.16;
+    transform: scale(0.99);
+  }
+
+  50% {
+    opacity: 0.28;
+    transform: scale(1.035);
+  }
+}
+
+/* Media page
+   ------------------------------------------------------------------------ */
+
+.media-page-header {
+  position: relative;
+  z-index: 30;
+  align-self: start;
+  isolation: isolate;
+}
+
+.media-page-header-surface {
+  position: relative;
+  padding-block: 0.1rem;
+}
+
+.media-surface {
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.media-artwork {
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+}

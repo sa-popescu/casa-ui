@@ -1,0 +1,293 @@
+import {
+  LEGACY_WIDGET_SECRETS_STORAGE_KEY,
+  WIDGET_SECRETS_STORAGE_KEY,
+} from './widgetSecrets';
+import { REAL_DASHBOARD_RECOVERY_STORAGE_KEY } from './dashboardRuntime';
+import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
+import { readDocumentLocale, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
+import { isRecord } from '../utils/values';
+
+const BACKUP_SCHEMA = 'ha-dashboard-builder-backup';
+const BACKUP_VERSION = 1;
+const HA_LIVE_STORAGE_KEY = 'ha-external-dashboard:ha-live:v1';
+const HA_OAUTH_TOKENS_STORAGE_KEY = 'hass_auth_tokens';
+export const DASHBOARD_LAYOUT_STORAGE_KEY = 'ha.dashboard.builder.layout.v1';
+const SECURITY_ALARM_PIN_STORAGE_KEY = 'ha.dashboard.security.alarmPin';
+const LEGACY_DEVICE_AUTH_CREDENTIAL_STORAGE_KEY = 'ha.dashboard.security.biometricCredentialId';
+const DEVICE_AUTH_CREDENTIAL_STORAGE_PREFIX = 'ha.dashboard.deviceAuth.credentialId.';
+const DASHBOARD_SERVER_CACHE_STORAGE_PREFIX = 'ha.dashboard.cache.';
+
+const MANAGED_STORAGE_PREFIXES = ['ha.dashboard.'];
+const MANAGED_STORAGE_KEYS = [HA_LIVE_STORAGE_KEY, HA_OAUTH_TOKENS_STORAGE_KEY];
+const BACKUP_EXCLUDED_STORAGE_KEYS = new Set([
+  SECURITY_ALARM_PIN_STORAGE_KEY,
+  LEGACY_DEVICE_AUTH_CREDENTIAL_STORAGE_KEY,
+  HA_OAUTH_TOKENS_STORAGE_KEY,
+  WIDGET_SECRETS_STORAGE_KEY,
+  LEGACY_WIDGET_SECRETS_STORAGE_KEY,
+  REAL_DASHBOARD_RECOVERY_STORAGE_KEY,
+]);
+const BACKUP_EXCLUDED_STORAGE_PREFIXES = [
+  DEVICE_AUTH_CREDENTIAL_STORAGE_PREFIX,
+  DASHBOARD_SERVER_CACHE_STORAGE_PREFIX,
+];
+const SENSITIVE_WIDGET_FIELDS = ['alarmUnlockCode', 'alarmLocalExtraCode', 'lockCode'] as const;
+
+export type DashboardBackupPayload = {
+  schema: typeof BACKUP_SCHEMA;
+  version: typeof BACKUP_VERSION;
+  exportedAt: string;
+  entries: Record<string, string>;
+};
+
+function normalizeBackupEntries(rawEntries: unknown) {
+  if (!isRecord(rawEntries)) {
+    return null;
+  }
+
+  const entries: Record<string, string> = {};
+  Object.entries(rawEntries).forEach(([key, value]) => {
+    if (!isBackupStorageKey(key)) {
+      return;
+    }
+    if (typeof value === 'string') {
+      entries[key] = sanitizeSensitiveStorageValue(key, value);
+      return;
+    }
+    if (value === undefined) {
+      return;
+    }
+    try {
+      entries[key] = sanitizeSensitiveStorageValue(key, JSON.stringify(value));
+    } catch {
+      // ignore invalid legacy entry values
+    }
+  });
+
+  return entries;
+}
+
+function sanitizeWidgetSecrets(value: unknown): unknown {
+  if (Array.isArray(value)) {
+    return value.map(sanitizeWidgetSecrets);
+  }
+  if (!isRecord(value)) {
+    return value;
+  }
+
+  const sanitized: Record<string, unknown> = {};
+  Object.entries(value).forEach(([key, entryValue]) => {
+    if ((SENSITIVE_WIDGET_FIELDS as readonly string[]).includes(key)) {
+      return;
+    }
+    sanitized[key] = sanitizeWidgetSecrets(entryValue);
+  });
+  return sanitized;
+}
+
+export function sanitizeDashboardLayoutValue(value: string) {
+  try {
+    const parsed = JSON.parse(value) as unknown;
+    return JSON.stringify(sanitizeWidgetSecrets(parsed));
+  } catch {
+    return value;
+  }
+}
+
+function sanitizeSensitiveStorageValue(key: string, value: string) {
+  if (isBackupExcludedStorageKey(key)) {
+    return '';
+  }
+
+  if (key === HA_OAUTH_TOKENS_STORAGE_KEY) {
+    return JSON.stringify({
+      hassUrl: '',
+      clientId: '',
+      expires: 0,
+      refresh_token: '',
+      access_token: '',
+      expires_in: 0,
+    });
+  }
+
+  if (key === DASHBOARD_LAYOUT_STORAGE_KEY) {
+    return sanitizeDashboardLayoutValue(value);
+  }
+
+  if (key !== HA_LIVE_STORAGE_KEY) {
+    return value;
+  }
+
+  try {
+    const parsed = JSON.parse(value) as Record<string, unknown>;
+    const sanitized: Record<string, unknown> = {
+      ...parsed,
+      token: '',
+      rememberToken: false,
+    };
+    if (Object.prototype.hasOwnProperty.call(sanitized, 'refreshToken')) {
+      sanitized.refreshToken = '';
+    }
+    if (Object.prototype.hasOwnProperty.call(sanitized, 'accessToken')) {
+      sanitized.accessToken = '';
+    }
+    return JSON.stringify(sanitized);
+  } catch {
+    return JSON.stringify({
+      url: '',
+      token: '',
+      rememberToken: false,
+    });
+  }
+}
+
+export function isManagedStorageKey(key: string) {
+  if (MANAGED_STORAGE_KEYS.includes(key)) {
+    return true;
+  }
+  return MANAGED_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix));
+}
+
+export function isBackupExcludedStorageKey(key: string) {
+  return (
+    BACKUP_EXCLUDED_STORAGE_KEYS.has(key) ||
+    BACKUP_EXCLUDED_STORAGE_PREFIXES.some((prefix) => key.startsWith(prefix))
+  );
+}
+
+export function isBackupStorageKey(key: string) {
+  return isManagedStorageKey(key) && !isBackupExcludedStorageKey(key);
+}
+
+export function listManagedStorageKeys(storage: Storage) {
+  const keys: string[] = [];
+  for (let index = 0; index < storage.length; index += 1) {
+    const key = storage.key(index);
+    if (!key || !isManagedStorageKey(key)) {
+      continue;
+    }
+    keys.push(key);
+  }
+  keys.sort((a, b) => a.localeCompare(b));
+  return keys;
+}
+
+export function listBackupStorageKeys(storage: Storage) {
+  return listManagedStorageKeys(storage).filter((key) => isBackupStorageKey(key));
+}
+
+export function createDashboardBackupPayload(storage: Storage): DashboardBackupPayload {
+  const keys = listBackupStorageKeys(storage);
+  const entries: Record<string, string> = {};
+
+  keys.forEach((key) => {
+    const value = safeGetItem(storage, key);
+    if (value !== null) {
+      entries[key] = sanitizeSensitiveStorageValue(key, value);
+    }
+  });
+
+  return {
+    schema: BACKUP_SCHEMA,
+    version: BACKUP_VERSION,
+    exportedAt: new Date().toISOString(),
+    entries,
+  };
+}
+
+export function serializeDashboardBackup(payload: DashboardBackupPayload) {
+  return JSON.stringify(payload, null, 2);
+}
+
+/**
+ * The errors thrown here reach the person restoring the file, so they are
+ * worded in the language the interface is showing.
+ */
+export function parseDashboardBackup(raw: string, locale: AppLocale = readDocumentLocale()): DashboardBackupPayload {
+  const fail = (key: Parameters<typeof translateForLocale>[1], parameters?: Parameters<typeof translateForLocale>[2]) =>
+    new Error(translateForLocale(locale, key, parameters));
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(raw);
+  } catch {
+    throw fail('settings.backup.error.invalidJson');
+  }
+
+  if (!isRecord(parsed)) {
+    throw fail('settings.backup.error.invalidFormat');
+  }
+
+  const schema = parsed.schema;
+  const version = parsed.version;
+  const exportedAt = parsed.exportedAt;
+  const strictEntries = normalizeBackupEntries(parsed.entries);
+  if (schema === BACKUP_SCHEMA && version === BACKUP_VERSION) {
+    if (typeof exportedAt !== 'string' || exportedAt.trim().length === 0) {
+      throw fail('settings.backup.error.missingDate');
+    }
+    if (!strictEntries || Object.keys(strictEntries).length === 0) {
+      throw fail('settings.backup.error.noEntries');
+    }
+    return {
+      schema: BACKUP_SCHEMA,
+      version: BACKUP_VERSION,
+      exportedAt,
+      entries: strictEntries,
+    };
+  }
+
+  const legacyEntries = strictEntries ?? normalizeBackupEntries(parsed);
+  if (legacyEntries && Object.keys(legacyEntries).length > 0) {
+    return {
+      schema: BACKUP_SCHEMA,
+      version: BACKUP_VERSION,
+      exportedAt:
+        typeof exportedAt === 'string' && exportedAt.trim().length > 0
+          ? exportedAt
+          : new Date().toISOString(),
+      entries: legacyEntries,
+    };
+  }
+
+  if (schema !== BACKUP_SCHEMA) {
+    throw fail('settings.backup.error.unknownFormat');
+  }
+  if (version !== BACKUP_VERSION) {
+    throw fail('settings.backup.error.unsupportedVersion', { version: String(version) });
+  }
+  throw fail('settings.backup.error.noEntries');
+}
+
+export function clearManagedDashboardStorage(storage: Storage) {
+  const keys = listManagedStorageKeys(storage);
+  // Report what was actually removed: a blocked or failing storage must not
+  // claim entries were cleared when they are still there.
+  let removedCount = 0;
+  keys.forEach((key) => {
+    if (safeRemoveItem(storage, key)) {
+      removedCount += 1;
+    }
+  });
+  return removedCount;
+}
+
+export function restoreDashboardBackup(payload: DashboardBackupPayload, storage: Storage) {
+  const managedEntries = Object.entries(payload.entries).filter(
+    ([key, value]) => isBackupStorageKey(key) && typeof value === 'string',
+  );
+  if (!managedEntries.length) {
+    return 0;
+  }
+
+  clearManagedDashboardStorage(storage);
+  let restoredCount = 0;
+  managedEntries.forEach(([key, value]) => {
+    // Only count entries that really landed, so the caller can tell the user
+    // when a restore silently wrote nothing.
+    if (safeSetItem(storage, key, sanitizeSensitiveStorageValue(key, value))) {
+      restoredCount += 1;
+    }
+  });
+
+  return restoredCount;
+}

@@ -1,0 +1,235 @@
+// Kinds only the compact Home draws: a tile and a compact detail, no card on
+// the old canvas. `action` covers scenes, scripts and buttons (one tap runs
+// them); `number` and `select` cover the helpers and device settings of the
+// same name.
+export const COMPACT_ONLY_WIDGET_KINDS = ['action', 'number', 'select', 'humidifier', 'water_heater', 'valve', 'siren'] as const;
+export type CompactOnlyWidgetKind = (typeof COMPACT_ONLY_WIDGET_KINDS)[number];
+
+export type WidgetKind =
+  | 'light'
+  | 'switch'
+  | 'climate'
+  | 'camera'
+  | 'sensor'
+  | 'media'
+  | 'alarm'
+  | 'vacuum'
+  | 'lock'
+  | 'cover'
+  | 'fan'
+  | 'members'
+  | CompactOnlyWidgetKind;
+export type SectionKind = 'greeting' | 'weather' | 'scenes' | 'stack-vertical' | 'stack-horizontal' | 'stack-grid';
+export type WidgetCatalogDestination =
+  | { type: 'canvas' }
+  | { type: 'stack'; sectionId: string };
+export type WeatherLayoutMode = 'auto' | 'card' | 'chip';
+export type WeatherUnit = 'C' | 'F';
+export type ForecastDensity = 'comfortable' | 'compact';
+export type WeatherForecastType = 'daily' | 'hourly' | 'twice_daily';
+export type WeatherSecondaryInfo =
+  | 'auto'
+  | 'precipitation'
+  | 'wind'
+  | 'humidity'
+  | 'pressure'
+  | 'visibility'
+  | 'uv_index'
+  | 'cloud_coverage'
+  | 'dew_point'
+  | 'condition'
+  | 'range';
+export type SceneKey = 'music' | 'going-out' | 'night' | 'movie' | 'sleep' | 'arrive' | 'morning';
+export type SceneIconKey =
+  | 'music'
+  | 'person'
+  | 'moon'
+  | 'film'
+  | 'car'
+  | 'sun'
+  | 'home'
+  | 'sparkles'
+  | 'bed'
+  | 'coffee'
+  | 'tv'
+  | 'leaf';
+export type SceneActionType = 'script' | 'service';
+
+export type SceneActionConfig = {
+  type?: SceneActionType;
+  scriptEntityId?: string;
+  service?: string;
+  entityId?: string;
+  payloadJson?: string;
+};
+
+export type SceneRunState = {
+  sceneId: SceneKey;
+  startedAt: number;
+  actionType: SceneActionType;
+  scriptEntityId?: string;
+  observedRunning?: boolean;
+};
+
+export const ROOT_CANVAS_COLS = 12;
+export const ROOT_CANVAS_LEGACY_COLS = 6;
+export const ROOT_CANVAS_ROW_UNITS = 2;
+export const ROOT_CANVAS_LEGACY_ROW_UNITS = 1;
+export const GREETING_SECTION_ROWS = 1;
+export const WEATHER_SECTION_BASE_ROWS = 1;
+export const WEATHER_SECTION_CHIP_COLS = 2;
+export const WEATHER_SECTION_CHIP_ROWS = WEATHER_SECTION_BASE_ROWS;
+export const WEATHER_SECTION_CARD_COLS = 4;
+export const WEATHER_SECTION_CARD_ROWS = 2;
+export const SCENES_SECTION_ROWS = 2;
+
+export type GridItem = {
+  i: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
+export interface MicroWidget {
+  id: string;
+  type:
+    | 'value_pill'
+    | 'status_glow'
+    | 'micro_toggle'
+    | 'mini_ring'
+    | 'micro_button'
+    | 'micro_slider'
+    | 'micro_step'
+    | 'micro_superchart';
+  entity: string;
+  label?: string;
+  buttonMode?: 'push' | 'switch' | 'page';
+  buttonHoldWhilePressed?: boolean;
+  buttonPagePath?: string;
+  sliderSendOnRelease?: boolean;
+  superChartType?: 'line' | 'area' | 'bar';
+}
+
+export type Widget = {
+  id: string;
+  kind: WidgetKind;
+  title: string;
+  entityId: string;
+  widgets?: MicroWidget[];
+  isFavorite?: boolean;
+  // Compact Home: shown two tiles wide. Unset follows the default for the
+  // kind (climate is wide, everything else single).
+  compactWide?: boolean;
+  // Compact Home: hidden by the owner. The card is kept, with its settings, so
+  // the choice survives a rebuild and can be undone from edit mode.
+  compactHidden?: boolean;
+  placementPolicy?: 'manual' | 'favorites-auto';
+  alarmRequireAuthToDisarm?: boolean;
+  lockRequireAuthToUnlock?: boolean;
+  activityLogLimit?: number;
+  activityLogHours?: number;
+  sensorBatteryEntityId?: string;
+  sensorStatusEntityId?: string;
+  sensorConnectionEntityId?: string;
+  sensorDisplayPrecision?: number;
+  lockBatteryEntityId?: string;
+  lockConnectionEntityId?: string;
+  switchConsumptionEntityId?: string;
+  vacuumFanSpeed?: string;
+  vacuumMapUrl?: string;
+  vacuumCleanedArea?: number;
+  vacuumCleaningMinutes?: number;
+  coverTiltPosition?: number;
+  status: string;
+  isOn: boolean;
+  value?: number;
+  unit?: string;
+  parentSectionId?: string;
+  layout: GridItem;
+};
+
+export type DashboardSection = {
+  id: string;
+  kind: SectionKind;
+  layout: GridItem;
+  title?: string;
+  subtitle?: string;
+  titleAuto?: boolean;
+  subtitleAuto?: boolean;
+  showWeather?: boolean;
+  weatherLayout?: WeatherLayoutMode;
+  weatherUnit?: WeatherUnit;
+  weatherShowCondition?: boolean;
+  weatherShowPrecipitation?: boolean;
+  weatherShowWind?: boolean;
+  weatherForecastType?: WeatherForecastType;
+  weatherForecastDays?: number;
+  weatherForecastDensity?: ForecastDensity;
+  weatherSecondaryInfo?: WeatherSecondaryInfo;
+  weatherCondition?: string;
+  weatherEntityId?: string;
+  scenes?: SceneKey[];
+  sceneLabels?: Partial<Record<SceneKey, string>>;
+  sceneIcons?: Partial<Record<SceneKey, SceneIconKey>>;
+  sceneActions?: Partial<Record<SceneKey, SceneActionConfig>>;
+  sceneScripts?: Partial<Record<SceneKey, string>>;
+  scenesShowBackground?: boolean;
+  scenesShowBorder?: boolean;
+  stackColumns?: number;
+  stackColumnsMode?: 'auto' | 'manual';
+  stackShowBackground?: boolean;
+  stackShowBorder?: boolean;
+  stackShowHeader?: boolean;
+  stackUseFavoritesGrid?: boolean;
+};
+
+// Catalog order only. The visible name of each entry comes from
+// WIDGET_CATALOG_META / SECTION_CATALOG_META translation keys in GridCanvas,
+// so no label is stored here.
+export const WIDGET_CATALOG: Array<{ kind: WidgetKind }> = [
+  { kind: 'light' },
+  { kind: 'switch' },
+  { kind: 'climate' },
+  { kind: 'camera' },
+  { kind: 'sensor' },
+  { kind: 'media' },
+  { kind: 'alarm' },
+  { kind: 'vacuum' },
+  { kind: 'lock' },
+  { kind: 'cover' },
+  { kind: 'fan' },
+  { kind: 'members' },
+];
+
+export const SECTION_CATALOG: Array<{ kind: SectionKind }> = [
+  { kind: 'greeting' },
+  { kind: 'scenes' },
+  { kind: 'stack-vertical' },
+  { kind: 'stack-horizontal' },
+  { kind: 'stack-grid' },
+];
+
+export const FAVORITES_GRID_TITLE = 'Preferiti';
+
+export function createDefaultSectionLayout(kind: SectionKind, i: string, y: number): GridItem {
+  if (kind === 'greeting') {
+    return { i, x: 0, y, w: ROOT_CANVAS_COLS, h: WEATHER_SECTION_CARD_ROWS };
+  }
+  if (kind === 'weather') {
+    return { i, x: 0, y, w: WEATHER_SECTION_CARD_COLS, h: WEATHER_SECTION_BASE_ROWS };
+  }
+  if (kind === 'scenes') {
+    return { i, x: 0, y, w: 6, h: SCENES_SECTION_ROWS };
+  }
+  if (kind === 'stack-vertical') {
+    return { i, x: 0, y, w: ROOT_CANVAS_COLS, h: 14 };
+  }
+  if (kind === 'stack-horizontal') {
+    return { i, x: 0, y, w: ROOT_CANVAS_COLS, h: 6 };
+  }
+  if (kind === 'stack-grid') {
+    return { i, x: 0, y, w: ROOT_CANVAS_COLS, h: 10 };
+  }
+  return { i, x: 0, y, w: 6, h: ROOT_CANVAS_ROW_UNITS * 2 };
+}

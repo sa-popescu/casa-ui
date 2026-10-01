@@ -1,0 +1,647 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  callService as callHaService,
+  createConnection,
+  createLongLivedTokenAuth,
+  getAuth,
+  subscribeEntities,
+  type Connection,
+} from 'home-assistant-js-websocket';
+import type { HassEntities } from 'home-assistant-js-websocket';
+import {
+  clearHassAuthTokensStorage,
+  loadHassAuthTokensFromStorage,
+  mapHassEntitiesToMock,
+  validateHassUrl,
+  saveHassAuthTokensToStorage,
+} from '../services/haLive';
+import { createHaEntityStore } from '../services/haEntityStore';
+import {
+  HA_REGISTRY_EVENT_TYPES,
+  HA_REGISTRY_KINDS,
+  type HaRegistryKind,
+} from '../services/haRegistryService';
+import {
+  classifyHaConnectionFailure,
+  HA_CONNECTION_OFFLINE_DELAY_MS,
+  HA_CONNECTION_WATCHDOG_INTERVAL_MS,
+  HA_CONNECTION_WATCHDOG_TIMEOUT_MS,
+  isHaAuthenticationFailure,
+  type HaConnectionStatus,
+} from '../services/haConnectionState';
+import { useI18n } from '../i18n/I18nProvider';
+import {
+  validatePanelRestRequest,
+  type HaRestMethod,
+} from './useHaPanelBridgeConnection';
+import { useClientLogTransport } from './useClientLogTransport';
+
+type Translate = ReturnType<typeof useI18n>['t'];
+
+export type { HaConnectionStatus } from '../services/haConnectionState';
+
+type HaLiveConnectionOptions = {
+  url: string;
+  token: string;
+};
+
+export type HaArea = {
+  area_id: string;
+  name: string;
+  aliases?: string[];
+  floor_id?: string | null;
+  humidity_entity_id?: string | null;
+  icon?: string | null;
+  picture?: string;
+  temperature_entity_id?: string | null;
+};
+
+// Coalesce noisy sensor streams. A dashboard does not benefit from repainting
+// the whole canvas eight times per second, especially on large HA registries.
+const HA_ENTITY_UPDATE_INTERVAL_MS = 250;
+
+function parseAreaRegistryPayload(payload: unknown): HaArea[] {
+  if (!Array.isArray(payload)) {
+    return [];
+  }
+  return payload
+    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
+    .map((entry) => {
+      const areaId = typeof entry.area_id === 'string' ? entry.area_id.trim() : '';
+      const name = typeof entry.name === 'string' ? entry.name.trim() : '';
+      const aliases = Array.isArray(entry.aliases)
+        ? entry.aliases.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
+        : undefined;
+      const floorId = typeof entry.floor_id === 'string' && entry.floor_id.trim().length > 0 ? entry.floor_id : null;
+      const humidityEntityId =
+        typeof entry.humidity_entity_id === 'string' && entry.humidity_entity_id.trim().length > 0
+          ? entry.humidity_entity_id
+          : null;
+      const icon = typeof entry.icon === 'string' && entry.icon.trim().length > 0 ? entry.icon : null;
+      const picture = typeof entry.picture === 'string' && entry.picture.trim().length > 0 ? entry.picture : undefined;
+      const temperatureEntityId =
+        typeof entry.temperature_entity_id === 'string' && entry.temperature_entity_id.trim().length > 0
+          ? entry.temperature_entity_id
+          : null;
+      if (!areaId || !name) {
+        return null;
+      }
+      const area: HaArea = {
+        area_id: areaId,
+        name,
+      };
+      if (aliases && aliases.length > 0) {
+        area.aliases = aliases;
+      }
+      area.floor_id = floorId;
+      area.humidity_entity_id = humidityEntityId;
+      area.icon = icon;
+      if (picture) {
+        area.picture = picture;
+      }
+      area.temperature_entity_id = temperatureEntityId;
+      return area;
+    })
+    .filter((entry): entry is HaArea => entry !== null);
+}
+
+// One Home Assistant event on this connection; refused where the connection
+// cannot subscribe (an older library, a test double).
+function subscribeConnectionEvent(connection: Connection, eventType: string, onEvent: () => void) {
+  if (typeof connection.subscribeEvents !== 'function') {
+    return Promise.reject(new Error('Event subscriptions are not available on this connection.'));
+  }
+  return connection.subscribeEvents(onEvent, eventType);
+}
+
+function toHaErrorMessage(error: unknown, t: Translate) {
+  if (isHaAuthenticationFailure(error)) {
+    return t('platform.connection.authRevoked');
+  }
+  if (error instanceof Error && error.message.trim().length > 0) {
+    return error.message;
+  }
+  return t('platform.connection.failed');
+}
+
+export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
+  const { t, locale } = useI18n();
+  const [status, setStatus] = useState<HaConnectionStatus>('disconnected');
+  const [error, setError] = useState<string | null>(null);
+  // States go to the store, as with the panel bridge (see haEntityStore.ts).
+  const [store] = useState(createHaEntityStore);
+  const [haAreas, setHaAreas] = useState<HaArea[]>([]);
+  const connectionRef = useRef<Connection | null>(null);
+  // Who wants to hear about registry changes, and the event subscriptions on
+  // the current connection that serve them.
+  const registryListenersRef = useRef<Set<(kind: HaRegistryKind) => void>>(new Set());
+  const registryUnsubscribesRef = useRef<Array<() => void> | null>(null);
+  const unsubscribeRef = useRef<(() => void) | null>(null);
+  const rawEntitiesRef = useRef<HassEntities>({});
+  const pendingEntitiesRef = useRef<HassEntities | null>(null);
+  const entityUpdateTimeoutRef = useRef<number | null>(null);
+  const statusRef = useRef<HaConnectionStatus>('disconnected');
+  const manualDisconnectRef = useRef(false);
+  // Bumped by every connect() call. A call whose generation is stale lost a
+  // race with a newer one and must close the connection it just opened
+  // rather than overwrite the refs and orphan the live socket.
+  const connectGenerationRef = useRef(0);
+  const removeConnectionListenersRef = useRef<(() => void) | null>(null);
+  const offlineTimeoutRef = useRef<number | null>(null);
+  const watchdogIntervalRef = useRef<number | null>(null);
+  const watchdogInFlightRef = useRef(false);
+
+  const updateStatus = useCallback((nextStatus: HaConnectionStatus) => {
+    statusRef.current = nextStatus;
+    setStatus(nextStatus);
+  }, []);
+
+  const clearOfflineTimeout = useCallback(() => {
+    if (offlineTimeoutRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(offlineTimeoutRef.current);
+    }
+    offlineTimeoutRef.current = null;
+  }, []);
+
+  const clearWatchdog = useCallback(() => {
+    if (watchdogIntervalRef.current !== null && typeof window !== 'undefined') {
+      window.clearInterval(watchdogIntervalRef.current);
+    }
+    watchdogIntervalRef.current = null;
+    watchdogInFlightRef.current = false;
+  }, []);
+
+  const clearPendingEntityUpdate = useCallback(() => {
+    if (entityUpdateTimeoutRef.current !== null && typeof window !== 'undefined') {
+      window.clearTimeout(entityUpdateTimeoutRef.current);
+    }
+    entityUpdateTimeoutRef.current = null;
+    pendingEntitiesRef.current = null;
+  }, []);
+
+  const publishEntitySnapshot = useCallback((entities: HassEntities, hassUrl: string) => {
+    const previousRawEntities = rawEntitiesRef.current;
+    const changedEntities: HassEntities = {};
+    let changed = false;
+
+    Object.entries(entities).forEach(([entityId, entity]) => {
+      if (previousRawEntities[entityId] === entity) {
+        return;
+      }
+      changedEntities[entityId] = entity;
+      changed = true;
+    });
+    const removedEntityIds = Object.keys(previousRawEntities).filter((entityId) => !(entityId in entities));
+    if (removedEntityIds.length > 0) {
+      changed = true;
+    }
+
+    rawEntitiesRef.current = entities;
+    if (!changed) {
+      return;
+    }
+
+    store.patch(mapHassEntitiesToMock(changedEntities, hassUrl, store.getRawSnapshot()), removedEntityIds);
+  }, [store]);
+
+  const queueEntitySnapshot = useCallback(
+    (entities: HassEntities, hassUrl: string) => {
+      pendingEntitiesRef.current = entities;
+      if (entityUpdateTimeoutRef.current !== null) {
+        return;
+      }
+
+      // Publish the initial HA snapshot immediately. Subsequent state_changed
+      // bursts are coalesced so large installations cannot force a complete
+      // dashboard render for every sensor event.
+      if (Object.keys(rawEntitiesRef.current).length === 0) {
+        const initialSnapshot = pendingEntitiesRef.current;
+        pendingEntitiesRef.current = null;
+        if (initialSnapshot) {
+          publishEntitySnapshot(initialSnapshot, hassUrl);
+        }
+        return;
+      }
+
+      entityUpdateTimeoutRef.current = window.setTimeout(() => {
+        entityUpdateTimeoutRef.current = null;
+        const latestSnapshot = pendingEntitiesRef.current;
+        pendingEntitiesRef.current = null;
+        if (latestSnapshot) {
+          publishEntitySnapshot(latestSnapshot, hassUrl);
+        }
+      }, HA_ENTITY_UPDATE_INTERVAL_MS);
+    },
+    [publishEntitySnapshot],
+  );
+
+  const stopRegistryEvents = useCallback(() => {
+    registryUnsubscribesRef.current?.forEach((unsubscribe) => unsubscribe());
+    registryUnsubscribesRef.current = null;
+  }, []);
+
+  // Home Assistant's registry events on this connection, for as long as
+  // someone listens. The library renews them itself after a reconnect.
+  const startRegistryEvents = useCallback((connection: Connection) => {
+    if (registryUnsubscribesRef.current || registryListenersRef.current.size === 0) return;
+    const unsubscribes: Array<() => void> = [];
+    registryUnsubscribesRef.current = unsubscribes;
+    HA_REGISTRY_KINDS.forEach((kind) => {
+      void subscribeConnectionEvent(connection, HA_REGISTRY_EVENT_TYPES[kind], () => {
+        registryListenersRef.current.forEach((listener) => listener(kind));
+      })
+        .then((unsubscribe) => {
+          if (registryUnsubscribesRef.current === unsubscribes) {
+            unsubscribes.push(() => void unsubscribe().catch(() => undefined));
+          } else {
+            void unsubscribe().catch(() => undefined);
+          }
+        })
+        .catch((subscribeError: unknown) => {
+          // A user Home Assistant does not let read this event; the registry
+          // service keeps what it loaded.
+          console.warn('[CasaUI:registry] event subscription refused', HA_REGISTRY_EVENT_TYPES[kind], subscribeError);
+        });
+    });
+  }, []);
+
+  const subscribeRegistryEvents = useCallback(
+    (listener: (kind: HaRegistryKind) => void) => {
+      registryListenersRef.current.add(listener);
+      if (connectionRef.current) startRegistryEvents(connectionRef.current);
+      return () => {
+        registryListenersRef.current.delete(listener);
+        if (registryListenersRef.current.size === 0) stopRegistryEvents();
+      };
+    },
+    [startRegistryEvents, stopRegistryEvents],
+  );
+
+  const teardownConnection = useCallback((clearSnapshots: boolean) => {
+    clearOfflineTimeout();
+    clearWatchdog();
+    clearPendingEntityUpdate();
+    stopRegistryEvents();
+    removeConnectionListenersRef.current?.();
+    removeConnectionListenersRef.current = null;
+    unsubscribeRef.current?.();
+    unsubscribeRef.current = null;
+    connectionRef.current?.close();
+    connectionRef.current = null;
+    if (clearSnapshots) {
+      store.clear();
+      setHaAreas([]);
+      rawEntitiesRef.current = {};
+    }
+  }, [clearOfflineTimeout, clearPendingEntityUpdate, clearWatchdog, stopRegistryEvents, store]);
+
+  const scheduleOfflineState = useCallback(() => {
+    clearOfflineTimeout();
+    if (typeof window === 'undefined') {
+      updateStatus('offline');
+      return;
+    }
+    offlineTimeoutRef.current = window.setTimeout(() => {
+      offlineTimeoutRef.current = null;
+      if (statusRef.current === 'reconnecting') {
+        updateStatus('offline');
+        setError(t('platform.connection.offline'));
+      }
+    }, HA_CONNECTION_OFFLINE_DELAY_MS);
+  }, [clearOfflineTimeout, t, updateStatus]);
+
+  const markTransientDisconnection = useCallback(() => {
+    if (manualDisconnectRef.current || statusRef.current === 'reauth_required') {
+      return;
+    }
+    clearWatchdog();
+    updateStatus('reconnecting');
+    setError(t('platform.connection.reconnecting'));
+    scheduleOfflineState();
+  }, [clearWatchdog, scheduleOfflineState, t, updateStatus]);
+
+  const startWatchdog = useCallback((connection: Connection) => {
+    clearWatchdog();
+    if (typeof window === 'undefined') {
+      return;
+    }
+    watchdogIntervalRef.current = window.setInterval(() => {
+      if (
+        watchdogInFlightRef.current ||
+        connectionRef.current !== connection ||
+        statusRef.current !== 'connected'
+      ) {
+        return;
+      }
+      watchdogInFlightRef.current = true;
+      let timeoutId: number | null = null;
+      const timeout = new Promise<false>((resolve) => {
+        timeoutId = window.setTimeout(() => resolve(false), HA_CONNECTION_WATCHDOG_TIMEOUT_MS);
+      });
+      void Promise.race([
+        connection.ping().then(() => true, () => false),
+        timeout,
+      ]).then((alive) => {
+        if (timeoutId !== null) {
+          window.clearTimeout(timeoutId);
+        }
+        watchdogInFlightRef.current = false;
+        if (!alive && connectionRef.current === connection) {
+          markTransientDisconnection();
+          connection.reconnect(true);
+        }
+      });
+    }, HA_CONNECTION_WATCHDOG_INTERVAL_MS);
+  }, [clearWatchdog, markTransientDisconnection]);
+
+  const disconnect = useCallback(() => {
+    manualDisconnectRef.current = true;
+    teardownConnection(true);
+    updateStatus('disconnected_by_user');
+    setError(null);
+  }, [teardownConnection, updateStatus]);
+
+  const connect = useCallback(async () => {
+    const generation = connectGenerationRef.current + 1;
+    connectGenerationRef.current = generation;
+    const isStale = () => connectGenerationRef.current !== generation;
+    const urlValidation = validateHassUrl(url, locale);
+    const hassUrl = urlValidation.ok ? urlValidation.url : '';
+    const tokenValue = token.trim();
+
+    if (!hassUrl) {
+      setStatus('error');
+      setError(urlValidation.ok === false ? urlValidation.error : t('platform.haLive.urlInvalid'));
+      return;
+    }
+
+    manualDisconnectRef.current = false;
+    teardownConnection(false);
+    updateStatus('connecting');
+    setError(null);
+
+    try {
+      const auth = tokenValue
+        ? createLongLivedTokenAuth(hassUrl, tokenValue)
+        : await getAuth({
+            hassUrl,
+            clientId: typeof window !== 'undefined' ? window.location.origin : null,
+            saveTokens: saveHassAuthTokensToStorage,
+            loadTokens: loadHassAuthTokensFromStorage,
+            limitHassInstance: true,
+          });
+      const connection = await createConnection({ auth, setupRetry: 2 });
+      if (manualDisconnectRef.current || isStale()) {
+        connection.close();
+        return;
+      }
+
+      const handleReady = () => {
+        if (connectionRef.current !== connection || manualDisconnectRef.current) {
+          return;
+        }
+        clearOfflineTimeout();
+        updateStatus('connected');
+        setError(null);
+        startWatchdog(connection);
+      };
+      const handleDisconnected = () => {
+        if (connectionRef.current === connection) {
+          markTransientDisconnection();
+        }
+      };
+      const handleReconnectError = (_connection: Connection, eventData?: unknown) => {
+        if (connectionRef.current !== connection) {
+          return;
+        }
+        if (isHaAuthenticationFailure(eventData)) {
+          clearOfflineTimeout();
+          clearWatchdog();
+          clearHassAuthTokensStorage();
+          updateStatus('reauth_required');
+          setError(t('platform.connection.sessionExpired'));
+          return;
+        }
+        markTransientDisconnection();
+      };
+
+      connection.addEventListener('ready', handleReady);
+      connection.addEventListener('disconnected', handleDisconnected);
+      connection.addEventListener('reconnect-error', handleReconnectError);
+      removeConnectionListenersRef.current = () => {
+        connection.removeEventListener('ready', handleReady);
+        connection.removeEventListener('disconnected', handleDisconnected);
+        connection.removeEventListener('reconnect-error', handleReconnectError);
+      };
+
+      const unsubscribe = subscribeEntities(connection, (entities: HassEntities) => {
+        queueEntitySnapshot(entities, hassUrl);
+      });
+
+      if (manualDisconnectRef.current || isStale()) {
+        unsubscribe();
+        removeConnectionListenersRef.current?.();
+        removeConnectionListenersRef.current = null;
+        connection.close();
+        return;
+      }
+
+      connectionRef.current = connection;
+      unsubscribeRef.current = unsubscribe;
+      clearOfflineTimeout();
+      updateStatus('connected');
+      startWatchdog(connection);
+
+      startRegistryEvents(connection);
+
+      // The entity subscription is the actual connection boundary. Registry
+      // reads are optional and can be unavailable to limited HA users; they
+      // must not downgrade an authenticated, working connection to an error.
+      const loadAreas = () =>
+        connection
+          .sendMessagePromise<unknown>({ type: 'config/area_registry/list' })
+          .then((areaRegistry) => {
+            if (connectionRef.current === connection) {
+              setHaAreas(parseAreaRegistryPayload(areaRegistry));
+            }
+          })
+          .catch(() => {
+            if (connectionRef.current === connection) {
+              setHaAreas([]);
+            }
+          });
+      void loadAreas();
+      // Areas follow renames and deletions, as they do through the panel.
+      void subscribeConnectionEvent(connection, HA_REGISTRY_EVENT_TYPES.area, () => void loadAreas())
+        .then((unsubscribeAreas) => {
+          const removeListeners = removeConnectionListenersRef.current;
+          if (connectionRef.current !== connection) {
+            void unsubscribeAreas().catch(() => undefined);
+            return;
+          }
+          removeConnectionListenersRef.current = () => {
+            removeListeners?.();
+            void unsubscribeAreas().catch(() => undefined);
+          };
+        })
+        .catch(() => undefined);
+    } catch (err) {
+      if (manualDisconnectRef.current) {
+        return;
+      }
+      const failureStatus = classifyHaConnectionFailure(err);
+      if (!tokenValue && failureStatus === 'reauth_required') {
+        clearHassAuthTokensStorage();
+      }
+      updateStatus(failureStatus);
+      setError(toHaErrorMessage(err, t));
+      setHaAreas([]);
+    }
+  }, [clearOfflineTimeout, clearWatchdog, locale, markTransientDisconnection, queueEntitySnapshot, startRegistryEvents, startWatchdog, t, teardownConnection, token, updateStatus, url]);
+
+  const callService = useCallback(
+    async (domain: string, service: string, serviceData: Record<string, unknown>) => {
+      if (
+        statusRef.current !== 'connected' ||
+        !connectionRef.current ||
+        !connectionRef.current.connected
+      ) {
+        setError(t('platform.connection.unavailable'));
+        return false;
+      }
+
+      try {
+        await callHaService(connectionRef.current, domain, service, serviceData);
+        setError(null);
+        return true;
+      } catch (err) {
+        setError(err instanceof Error ? err.message : t('platform.connection.requestFailed'));
+        return false;
+      }
+    },
+    [t],
+  );
+
+  const callApi = useCallback(
+    async <TResponse = unknown>(
+      message: Record<string, unknown>,
+      options?: { reportError?: boolean; throwOnError?: boolean },
+    ) => {
+      if (
+        statusRef.current !== 'connected' ||
+        !connectionRef.current ||
+        !connectionRef.current.connected
+      ) {
+        const connectionError = new Error(t('platform.connection.unavailable'));
+        if (options?.reportError !== false) {
+          setError(connectionError.message);
+        }
+        if (options?.throwOnError) {
+          throw connectionError;
+        }
+        return null;
+      }
+
+      try {
+        const response = await connectionRef.current.sendMessagePromise<TResponse>(
+          message as never,
+        );
+        if (options?.reportError !== false) {
+          setError(null);
+        }
+        return response;
+      } catch (err) {
+        if (options?.reportError !== false) {
+          setError(err instanceof Error ? err.message : t('platform.connection.requestFailed'));
+        }
+        if (options?.throwOnError) {
+          throw err;
+        }
+        return null;
+      }
+    },
+    [t],
+  );
+
+  // Same allow-list as the panel bridge, applied before the request leaves the
+  // app, so the direct connection cannot reach a path the iframe could not.
+  const callRest = useCallback(
+    async <TResponse = unknown,>(method: HaRestMethod, path: string, data?: Record<string, unknown>) => {
+      if (!validatePanelRestRequest(method, path, data)) {
+        throw new Error(t('platform.bridge.restRequestNotAllowed'));
+      }
+      const connection = connectionRef.current;
+      if (statusRef.current !== 'connected' || !connection || !connection.connected) {
+        throw new Error(t('platform.connection.unavailable'));
+      }
+      const auth = connection.options.auth;
+      const baseUrl = auth?.data?.hassUrl ? auth.data.hassUrl.replace(/\/+$/, '') : '';
+      const accessToken = auth?.accessToken ?? '';
+      if (!baseUrl || !accessToken) {
+        throw new Error(t('platform.connection.unavailable'));
+      }
+
+      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
+      if (method === 'POST') {
+        headers['Content-Type'] = 'application/json';
+      }
+
+      let response: Response;
+      try {
+        response = await fetch(`${baseUrl}/api/${path}`, {
+          method,
+          headers,
+          body: method === 'POST' ? JSON.stringify(data) : undefined,
+        });
+      } catch (networkError) {
+        throw new Error(
+          networkError instanceof Error && networkError.message.trim()
+            ? networkError.message.trim()
+            : t('platform.connection.requestFailed'),
+        );
+      }
+
+      let payload: unknown = null;
+      try {
+        payload = await response.json();
+      } catch {
+        payload = null;
+      }
+
+      if (!response.ok) {
+        const message =
+          payload && typeof payload === 'object' && typeof (payload as { message?: unknown }).message === 'string'
+            ? (payload as { message: string }).message.trim()
+            : '';
+        throw new Error(message || `HTTP ${response.status}`);
+      }
+
+      return payload as TResponse;
+    },
+    [t],
+  );
+
+  useEffect(() => () => {
+    manualDisconnectRef.current = true;
+    teardownConnection(false);
+  }, [teardownConnection]);
+
+  // Client error reports travel over this socket while it is up (outside the
+  // Home Assistant panel; inside it the bridge carries them).
+  useClientLogTransport({ source: 'websocket', status, enabled: true, callApi });
+
+  return {
+    status,
+    error,
+    store,
+    haAreas,
+    // The websocket delivers Home Assistant's registry events directly.
+    supportsRegistryEvents: true,
+    subscribeRegistryEvents,
+    connect,
+    disconnect,
+    callService,
+    callApi,
+    callRest,
+  };
+}

@@ -1,0 +1,558 @@
+/* Energy insights on the Consumption page. Solid surfaces, --ui-* tokens only,
+   so light and dark follow the theme; the one data colour is the accent,
+   checked against both surfaces (3:1 or better). */
+
+.cx-energy {
+  --energy-bar: var(--ui-accent);
+  --energy-gap: var(--ui-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--energy-gap);
+  padding: var(--ui-space-4);
+  border-radius: var(--ui-radius-tile);
+}
+
+@media (min-width: 640px) {
+  .cx-energy {
+    --energy-gap: var(--ui-space-6);
+    padding: var(--ui-space-6);
+  }
+}
+
+.cx-energy__head {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-3);
+}
+
+.cx-energy__icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-energy__title {
+  margin: 0;
+  font-size: 1.125rem;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy__subtitle,
+.cx-energy__status {
+  margin: 0.375rem 0 0;
+  max-width: 46rem;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ui-text-secondary);
+}
+
+.cx-energy__status {
+  margin: 0;
+  padding: var(--ui-space-4);
+  border: 1px dashed var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+}
+
+/* Options size to their words, so "Săptămână" fits a phone. */
+.cx-energy-periods {
+  display: flex;
+  gap: var(--ui-space-1);
+  max-width: 28rem;
+  padding: var(--ui-space-1);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-energy-periods > button {
+  flex: 1 1 auto;
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-2);
+  border-color: transparent;
+  border-radius: calc(var(--ui-radius-tile) - 0.25rem);
+  background: transparent;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+}
+
+.cx-energy-periods > button.ui-selected {
+  border-color: var(--ui-border);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font-weight: 600;
+}
+
+.cx-energy__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--energy-gap);
+  transition: opacity 160ms ease-out;
+}
+
+/* A new period loads over the last one, dimmed, never over a skeleton. */
+.cx-energy__body[data-refreshing='true'] {
+  opacity: 0.6;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-energy__body {
+    transition: none;
+  }
+}
+
+.cx-energy-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+}
+
+@media (min-width: 900px) {
+  .cx-energy-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cx-energy-tile {
+  min-width: 0;
+  padding: var(--ui-space-3) var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+}
+
+/* On a phone the first figure takes the whole row. */
+.cx-energy-tile:first-child {
+  grid-column: 1 / -1;
+}
+
+@media (min-width: 900px) {
+  .cx-energy-tile:first-child {
+    grid-column: auto;
+  }
+}
+
+.cx-energy-tile__label {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-energy-tile__value {
+  margin: 0.25rem 0 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  color: var(--ui-text-primary);
+  overflow-wrap: break-word;
+}
+
+@media (min-width: 640px) {
+  .cx-energy-tile__value {
+    font-size: 1.5rem;
+  }
+}
+
+.cx-energy-tile__notes {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  margin-top: var(--ui-space-2);
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.cx-energy-tile__notes p {
+  margin: 0;
+}
+
+.cx-energy-tile__change {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.25rem;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-tile__change svg {
+  margin-top: 0.125rem;
+}
+
+.cx-energy-tile__action {
+  align-self: flex-start;
+  margin-top: var(--ui-space-2);
+}
+
+/* The chart. */
+
+.cx-energy-chart {
+  margin: 0;
+  padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.cx-energy-chart__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+.cx-energy-chart__title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-chart__toggle {
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-3);
+}
+
+.cx-energy-chart__readout {
+  min-height: 2.5rem;
+  margin: var(--ui-space-1) 0 var(--ui-space-2);
+  font-size: 0.875rem;
+  line-height: 1.4;
+  color: var(--ui-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-energy-chart__readout span {
+  color: var(--ui-text-tertiary);
+}
+
+.cx-energy-chart__plot {
+  position: relative;
+  width: 100%;
+  overflow: hidden;
+}
+
+.cx-energy-chart__plot svg {
+  display: block;
+}
+
+.cx-energy-chart__grid {
+  stroke: var(--ui-separator);
+  stroke-width: 1;
+  shape-rendering: crispEdges;
+}
+
+.cx-energy-chart__tick {
+  fill: var(--ui-text-tertiary);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-energy-chart__bar {
+  fill: var(--energy-bar);
+}
+
+/* The bar still filling up (this hour, today, this month). */
+.cx-energy-chart__bar[data-state='current'] {
+  fill-opacity: 0.55;
+}
+
+.cx-energy-chart__band {
+  fill: var(--ui-fill-secondary);
+}
+
+.cx-energy-chart__hits {
+  position: absolute;
+  right: 0;
+  display: flex;
+  touch-action: pan-y;
+}
+
+.cx-energy-chart__hit {
+  flex: 1 1 0;
+  min-width: 0;
+  height: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  cursor: pointer;
+}
+
+.cx-energy-chart__hit:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+.cx-energy-chart__table {
+  width: 100%;
+  margin-top: var(--ui-space-3);
+  border-collapse: collapse;
+  font-size: 0.8125rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-energy-chart__table th,
+.cx-energy-chart__table td {
+  padding: 0.375rem var(--ui-space-2);
+  border-bottom: 1px solid var(--ui-separator);
+  text-align: right;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-chart__table th:first-child {
+  text-align: left;
+  font-weight: 500;
+}
+
+.cx-energy-chart__table thead th {
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+/* Devices, unusual use, tariff. */
+
+.cx-energy__columns {
+  display: grid;
+  gap: var(--energy-gap);
+}
+
+@media (min-width: 900px) {
+  .cx-energy__columns {
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  }
+}
+
+.cx-energy-block {
+  min-width: 0;
+  padding: var(--ui-space-3) var(--ui-space-4) var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--ui-text-secondary);
+}
+
+.cx-energy-block__title {
+  margin: 0 0 var(--ui-space-2);
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-block p {
+  margin: 0;
+}
+
+.cx-energy-block__empty,
+.cx-energy-block__hint {
+  color: var(--ui-text-tertiary);
+}
+
+.cx-energy-block__hint {
+  margin-top: var(--ui-space-2) !important;
+  font-size: 0.8125rem;
+}
+
+.cx-energy-block__status:empty {
+  display: none;
+}
+
+.cx-energy-block__status {
+  margin-top: var(--ui-space-2) !important;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-consumers,
+.cx-energy-findings,
+.cx-energy-tariff__summary,
+.cx-energy__notes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-energy-consumer[data-muted='true'] .cx-energy-consumer__name {
+  color: var(--ui-text-secondary);
+  font-style: italic;
+}
+
+.cx-energy-consumer__line {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--ui-space-3);
+}
+
+.cx-energy-consumer__name {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-consumer__value {
+  flex-shrink: 0;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-primary);
+}
+
+/* A meter: the accent on a lighter step of itself. */
+.cx-energy-consumer__meter {
+  height: 0.5rem;
+  margin-top: 0.375rem;
+  overflow: hidden;
+  border-radius: 999px;
+  background: rgb(var(--ui-accent-rgb) / 0.16);
+}
+
+.cx-energy-consumer__meter > span {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+  background: var(--energy-bar);
+}
+
+.cx-energy-consumer__meta {
+  margin-top: 0.25rem !important;
+  font-size: 0.8125rem;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-energy-finding {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-2);
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-finding svg {
+  margin-top: 0.1875rem;
+}
+
+.cx-energy-finding[data-tone='warning'] svg {
+  color: var(--ui-warning);
+}
+
+.cx-energy-finding[data-tone='calm'] svg {
+  color: var(--ui-success);
+}
+
+.cx-energy-how {
+  margin-top: var(--ui-space-3);
+}
+
+.cx-energy-how summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  cursor: pointer;
+  font-weight: 500;
+  color: var(--ui-accent-text);
+}
+
+.cx-energy-how p + p {
+  margin-top: var(--ui-space-2);
+}
+
+.cx-energy-tariff__summary {
+  gap: var(--ui-space-1);
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-tariff__open {
+  margin-top: var(--ui-space-3);
+}
+
+.cx-energy-tariff__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  max-width: 32rem;
+}
+
+.cx-energy-tariff__night {
+  display: grid;
+  align-items: end;
+  gap: var(--ui-space-3);
+  padding-left: var(--ui-space-4);
+  border-left: 2px solid var(--ui-border);
+}
+
+@media (min-width: 640px) {
+  .cx-energy-tariff__night {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+.cx-energy-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.cx-energy-field label {
+  font-size: 0.8125rem;
+  font-weight: 500;
+  color: var(--ui-text-primary);
+}
+
+.cx-energy-input {
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-3);
+  border-radius: var(--ui-radius-tile);
+  font-size: 1rem;
+}
+
+.cx-energy-input[aria-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+
+.cx-energy-field__error {
+  font-size: 0.8125rem;
+  color: var(--ui-danger);
+}
+
+.cx-energy-check {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 2.75rem;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.cx-energy-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--ui-accent);
+}
+
+.cx-energy-tariff__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.cx-energy__notes {
+  gap: var(--ui-space-1);
+  font-size: 0.75rem;
+  line-height: 1.5;
+  color: var(--ui-text-tertiary);
+}
