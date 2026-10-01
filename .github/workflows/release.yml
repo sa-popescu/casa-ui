@@ -98,7 +98,7 @@ jobs:
           # Fixed timestamps and sorted entries, so the same commit gives the
           # same bytes.
           find . -exec touch -h -d '1980-01-01T00:00:00Z' {} +
-          find . -type f | LC_ALL=C sort | zip -X -q -D "$RUNNER_TEMP/casaui.zip" -@
+          find . -type f -printf '%P\n' | LC_ALL=C sort | zip -X -q -D "$RUNNER_TEMP/casaui.zip" -@
           cd "$RUNNER_TEMP"
           sha256sum casaui.zip > SHA256SUMS
           unzip -l casaui.zip | tail -n 1
