@@ -1,0 +1,20 @@
+name: Idea
+description: Suggest something Casa UI could do.
+labels: [enhancement]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: What you are trying to do
+      description: The situation at home, not the solution yet.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What would help
+  - type: textarea
+    id: devices
+    attributes:
+      label: Devices or integrations involved
+      description: Brands and Home Assistant integrations, if it depends on them.

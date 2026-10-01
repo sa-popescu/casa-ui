@@ -1,8 +1,8 @@
-# Security beta checklist
+# Security checklist
 
 Updated: 2026-08-03
 
-Goal: manually verify the sensitive flows before distributing the beta. This checklist does not make the dashboard a certified security system; it serves to avoid obvious holes in the UX, in local storage, and in backups.
+Goal: manually verify the sensitive flows before a release. This checklist does not make the dashboard a certified security system; it serves to avoid obvious holes in the UX, in local storage, and in backups.
 
 ## Storage and backup
 
@@ -145,12 +145,12 @@ Details and removal criteria: `docs/security-audit-exceptions.md`.
 
 The automated gate does not replace the tests with real Home Assistant users, permissions, codes and devices listed above.
 
-## Beta communication
+## Communication
 
 - [x] The HA connection UI warns that the manual token, if remembered, lives in the browser.
 - [x] The Alarm/Lock UI distinguishes temporary memory from explicit local persistence not protected by a vault.
-- [x] The README declares that the beta is not a certified security system.
-- [x] The README recommends the local installation with a same-origin panel to avoid tokens in the browser.
+- [x] The README declares that Casa UI is not a certified security system.
+- [x] The README recommends the integration's same-origin panel, so no token is stored in the browser.
 
 ## Declared limits
 

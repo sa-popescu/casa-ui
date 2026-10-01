@@ -96,5 +96,5 @@ if (hasBlockingFailure) {
 }
 
 console.log(hasWarning
-  ? 'Bundle budget met, with warnings. Plan the reduction described in docs/roadmap.md.'
+  ? 'Bundle budget met, with warnings. See the bundle budget notes in docs/architecture.md.'
   : 'Bundle budget met.');

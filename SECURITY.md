@@ -1,35 +1,43 @@
-# Casa UI security policy
+# Security policy
 
-Casa UI is in public beta. It is not a certified alarm, security, or safety system, and Home Assistant remains the final authority for identity, permissions, and commands.
+Casa UI is a dashboard on top of Home Assistant. It is not a certified alarm,
+security or safety system, and Home Assistant remains the final authority for
+identity, permissions and commands.
 
 ## Supported versions
 
-Security fixes are applied only to the latest public beta release. Before reporting a problem, confirm that it is still reproducible on the latest version.
+Security fixes go into the latest release. Before reporting, check that the
+problem still happens there.
 
 ## Reporting a vulnerability
 
-Do not open a public issue for vulnerabilities, tokens, PINs, private URLs, or household data.
+Do not open a public issue for a vulnerability, and never post tokens, PINs,
+private addresses or data from your home.
 
-Use **Security -> Report a vulnerability** in this GitHub repository. Include:
+Use Security, Report a vulnerability in this GitHub repository, and include:
 
 - the Casa UI and Home Assistant versions;
-- the installation method;
-- impact and prerequisites;
-- the minimum steps needed to reproduce the issue;
-- a suggested fix, if available;
-- logs already stripped of tokens, PINs, addresses, names, and identifiers.
+- how Casa UI was installed (HACS, the release zip, or from source);
+- the impact and what an attacker needs;
+- the shortest steps that reproduce it;
+- a fix, if you have one in mind;
+- logs with tokens, PINs, addresses, names and identifiers removed.
 
-We aim to acknowledge reports within 72 hours and will coordinate status, remediation, and disclosure privately. We cannot guarantee financial rewards.
+You should get an answer within a week. Status, fix and disclosure are agreed
+privately. There is no bounty.
 
-## Scope
+## What is in scope
 
-Reports are especially relevant when they involve:
+Reports are most useful when they involve:
 
-- bypassing Home Assistant roles or capabilities;
-- exposure of tokens, PINs, passkeys, or sensitive data;
-- commands executed without confirmation or authorization;
-- injection, XSS, unsafe URLs, or unvalidated panel-bridge messages;
-- contamination between Demo mode and a real home;
-- secrets included in backups, synchronization, or diagnostics.
+- getting around Home Assistant's roles, or Casa UI's checks for owners and
+  administrators;
+- a token, PIN, passkey or other sensitive data leaking;
+- a command running without the confirmation or permission it needs;
+- injection, cross site scripting, unsafe URLs, or panel bridge messages that
+  pass without being checked;
+- secrets ending up in backups, error reports or diagnostics.
 
-Browser-local rate limits and audit records are UX safeguards, not immutable server-side controls. See [Security and privacy](docs/security-and-privacy.md) for the complete security model.
+Rate limits and activity records kept in the browser are conveniences, not
+server side controls. The full model is in
+[Security and privacy](docs/security-and-privacy.md).

@@ -1,0 +1,63 @@
+name: Bug report
+description: Something in Casa UI does not work as it should.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting. Please leave out tokens, PINs, addresses, real names and screenshots of your home.
+        A security problem goes through Security, Report a vulnerability instead, never here.
+  - type: input
+    id: casaui-version
+    attributes:
+      label: Casa UI version
+      description: Settings, Advanced in Casa UI, or the version HACS shows.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: ha-version
+    attributes:
+      label: Home Assistant version
+      placeholder: 2026.9.4
+    validations:
+      required: true
+  - type: dropdown
+    id: install
+    attributes:
+      label: How Casa UI is installed
+      options:
+        - HACS
+        - Release zip, by hand
+        - From source
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: Browser or app, and device
+      placeholder: Home Assistant app on Android 14, tablet
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what you expected
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      placeholder: |
+        1. Open Rooms
+        2. Tap the kitchen light
+        3. ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs
+      description: Errors from Settings, Advanced, Casa UI log, or from the Home Assistant log (custom_components.casaui). Check them for personal data first.
+      render: text

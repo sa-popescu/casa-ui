@@ -47,7 +47,8 @@
 #              and run the health check against the version installed now;
 #              nothing is installed, reloaded or restarted
 #
-# The host defaults to "haos" and must be reachable through your ~/.ssh/config.
+# The host defaults to "haos", an alias you define in ~/.ssh/config for the
+# Home Assistant host (the Advanced SSH & Web Terminal add-on, for instance).
 #
 # Exit codes:
 #   0    installed and healthy; or installed with a Core restart left to you
@@ -150,6 +151,8 @@ mkdir -p "$STAGE/casaui"
 cp custom_components/casaui/*.py "$STAGE/casaui/"
 cp custom_components/casaui/manifest.json "$STAGE/casaui/"
 cp custom_components/casaui/strings.json "$STAGE/casaui/"
+# The descriptions of the casaui.* actions (house modes) in Home Assistant.
+cp custom_components/casaui/services.yaml "$STAGE/casaui/"
 mkdir -p "$STAGE/casaui/translations"
 cp custom_components/casaui/translations/*.json "$STAGE/casaui/translations/"
 if [[ -d custom_components/casaui/brand ]]; then
@@ -408,9 +411,9 @@ restart_core() {
   fi
   echo "Waiting for Home Assistant Core's API (up to 6 minutes)…"
   wait_for_core 360 || return 1
-  echo "Waiting for Zigbee (ZHA), up to 8 minutes; a hung dongle is reset by the recovery automation after 2 minutes…"
+  echo "Waiting for Zigbee (ZHA) when the host has it, up to 8 minutes: some Zigbee dongles need a while, or a reset, after a Core restart…"
   if ! wait_for_entry zha ZHA 480; then
-    echo "  ZHA did not come back in time; the recovery automation (zigbee_recuperare_automata) keeps trying. Going on with the Casa UI check." >&2
+    echo "  ZHA did not come back in time. Going on with the Casa UI check." >&2
   fi
   echo "Waiting for Casa UI (up to 3 minutes)…"
   wait_for_entry casaui "Casa UI" 180

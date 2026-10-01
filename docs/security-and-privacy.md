@@ -13,7 +13,7 @@ Casa UI is a client interface for Home Assistant. It is not a certified alarm sy
 
 ## Data stored in the browser
 
-Some preferences and runtime data live in browser storage. Demo mode and the real home use separate spaces. Shared dashboard configuration is persisted through Home Assistant when the installed panel supports it.
+Some preferences and runtime data live in browser storage. The shared dashboard configuration is kept in Home Assistant by the Casa UI integration.
 
 Alarm and Lock PINs/codes:
 
@@ -53,11 +53,11 @@ Restore also sanitizes legacy or manipulated backups before writing any data.
 
 Image, media, iframe, and Home Assistant server URLs pass through shared validation. Production builds apply a Content Security Policy without `unsafe-eval`; production server headers must preserve an equivalent policy.
 
-Cameras, media, and maps may still display personal data supplied by the home. The beta does not send product telemetry by default.
+Cameras, media, and maps may still display personal data supplied by the home. Casa UI sends no product telemetry: nothing leaves your Home Assistant for its authors.
 
 ## Support diagnostics
 
-A report is generated only when the user selects **Download diagnostics**. It contains the app version, runtime mode, connection status, viewport dimensions, and aggregate counts for entities, domains, devices, rooms, cards, and Device Health.
+A report is generated only when the user selects Download diagnostics. It contains the app version, runtime mode, connection status, viewport dimensions, and aggregate counts for entities, domains, devices, rooms, cards, and Device Health.
 
 The generator does not read all of `localStorage` and does not export:
 

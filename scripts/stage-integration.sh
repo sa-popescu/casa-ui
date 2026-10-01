@@ -4,8 +4,10 @@
 #
 # The file list is the one the "Staging the payload" block of
 # scripts/deploy-to-homeassistant.sh copies, so the real Home Assistant
-# end-to-end workflow installs exactly what a deploy would. Keep the two in
-# step (or have the deploy script call this one).
+# end-to-end workflow and the release zip (.github/workflows/release.yml) hold
+# exactly what a deploy installs. Keep the two in step;
+# panelDistributionContract.test.ts checks that both copy every file of the
+# integration.
 #
 # Usage:
 #   scripts/stage-integration.sh <custom_components directory>
@@ -45,6 +47,7 @@ mkdir -p "$STAGE/translations" "$STAGE/frontend"
 cp custom_components/casaui/*.py "$STAGE/"
 cp custom_components/casaui/manifest.json "$STAGE/"
 cp custom_components/casaui/strings.json "$STAGE/"
+cp custom_components/casaui/services.yaml "$STAGE/"
 cp custom_components/casaui/translations/*.json "$STAGE/translations/"
 if [[ -d custom_components/casaui/brand ]]; then
   mkdir -p "$STAGE/brand"

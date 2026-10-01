@@ -1,7 +1,7 @@
 {
   "domain": "casaui",
   "name": "Casa UI",
-  "codeowners": ["@Mattia2399"],
+  "codeowners": ["@sa-popescu"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
   "documentation": "https://github.com/sa-popescu/casa-ui",

@@ -1,72 +1,58 @@
-# Beta release checklist
+# Release checklist
 
-Updated: 2026-09-01
+Updated: 2026-10-01
 
-## Automated gate
+How a Casa UI release is made. HACS installs the `casaui.zip` attached to a
+GitHub release; the repository itself does not hold the built app.
 
-- [x] Minimum Node fixed at 22.22.0.
-- [x] TypeScript without errors.
-- [x] Unit tests green.
-- [x] Production build green.
-- [x] Bundle under the blocking limits.
-- [x] Audit without moderate, high or critical vulnerabilities.
-- [x] Chromium E2E green.
-- [x] Application routes immutable.
-- [x] First panel/iframe setup covered by E2E.
-- [x] Integration structure and local install package validatable in CI.
-- [x] Light/Dark consistency verified on the main and nested routes, without mobile overflow.
+## Before tagging
 
-Command:
+- [ ] `npm run verify` is green: type-check, lint, locales, unit tests, build,
+      bundle budget, dependency audit.
+- [ ] The harness suite is green: `npm run test:e2e`.
+- [ ] The latest Real Home Assistant e2e run on `main` is green (nightly, or run
+      it by hand from the Actions tab).
+- [ ] Hassfest and HACS validation are green.
+- [ ] The version is the same in `package.json`, the root of
+      `package-lock.json` (twice), `custom_components/casaui/manifest.json` and
+      `custom_components/casaui/const.py`. The release workflow refuses a tag
+      that does not match.
+- [ ] `CHANGELOG.md` has a section for the version, in English.
+- [ ] `THIRD_PARTY_NOTICES.md` still matches the dependencies, if they changed.
+- [ ] Nothing personal in the diff: no real names, addresses, entity ids,
+      screenshots or logs of a real home.
 
-```bash
-npm run verify
-```
+## Manual checks on a real Home Assistant
 
-## Mandatory manual testing
-
-- [x] Panel bridge on a real Home Assistant.
-- [ ] Clean local installation on a real Home Assistant.
-- [ ] Update and rollback between two published releases.
-- [ ] External OAuth over HTTPS.
-- [ ] Owner, an Admin who is not the Owner, and a limited user.
+- [ ] Clean install from the release zip, then the first launch.
+- [ ] Update from the previous release, and a rollback to it.
+- [ ] An owner, an administrator who is not the owner, and a member.
 - [ ] Backup and restore on two browsers or devices.
-- [ ] Full reset on real HA: informative confirmation, progress, return to first launch and no rehydration of the old layout on a second device.
-- [ ] Update from a versioned directory and rollback.
-- [ ] Alarm SOS on a mock entity or a safe test installation.
-- [ ] Lock `open` on an entity that exposes the latch.
-- [ ] Transient Lock states and `jammed`.
-- [ ] `/security`: generic error, rate limit and keypad fallback.
-- [ ] CSP smoke test for Camera, Media, Map, OAuth and WebSocket.
-- [ ] Final anti-clipping matrix on the supported breakpoints.
+- [ ] Full reset: confirmation, progress, back to the first launch, and no old
+      layout coming back from a second device.
+- [ ] Locks and alarm on safe test entities, including codes, `open` and
+      `jammed`.
+- [ ] Phone, tablet and desktop layouts, light and dark.
 
-## Package and documentation
+## Making the release
 
-- [x] The current version has a complete section, in English, in `CHANGELOG.md`.
-- [x] The release notes for the current version are produced from `CHANGELOG.md` with verified content.
-- [x] The update preview shows the release notes and the full comparison.
-- [x] README consistent with the real scope.
-- [x] Local installation instructions as the only distributed beta channel.
-- [x] Update and rollback procedure.
-- [x] Security and privacy page.
-- [x] Public roadmap and declared limits.
-- [x] Technical version number `0.1.0-beta.14`.
-- [x] Readable version in the Settings page.
-- [x] Reproducible release archive, file manifest and SHA-256 checksums.
-- [x] Aggregated support diagnostics, free of secrets.
-- [x] GPL-3.0 OSI licence, inherited from the upstream project.
-- [ ] Commercial/Early Access terms.
-- [x] Support and feedback channel with Issues, Discussions, private advisory and local diagnostics.
-- [x] Real desktop/mobile screenshots in the README.
-- [ ] Final video and landing page.
+1. Merge into `main` and wait for its checks.
+2. Tag the merge: `git tag v1.2.3 && git push origin v1.2.3`. The Release
+   workflow builds the zip from the tag and keeps it as a workflow artifact,
+   so you can look at it before anything is public.
+3. Create the GitHub release for the tag, with the changelog section as its
+   notes, and publish it. The workflow runs again and attaches `casaui.zip`
+   and `SHA256SUMS` to the release.
+4. Check that both files are on the release, then install it once through HACS.
 
-## Go/no-go
+To rebuild the files of an existing release, run the Release workflow by hand
+with its tag.
 
-Do not publish if:
+## Do not publish when
 
-- an automated test is red;
-- backup or restore expose secrets;
-- a limited user can modify the dashboard;
-- Alarm/Lock accept an invalid code;
-- panel or OAuth have no recovery path;
-- there is blocking clipping in the default layout;
-- a documented rollback is not available.
+- an automated check is red;
+- a backup or a restore exposes a secret;
+- a member can change the shared layout;
+- a lock or the alarm accepts an invalid code;
+- the default layout clips on a supported screen size;
+- there is no way back to the previous release.

@@ -1,21 +1,22 @@
-# Installation
+# Installing from source
 
-Casa UI is installed by copying the integration onto the Home Assistant host.
-It is not distributed through HACS, so nothing else writes to its directory and
-no automatic update can overwrite local work. Earlier manual `/www` and
-`panel_custom` installations are legacy and are not part of this path.
+For developers, and for anyone who wants to run a build of their own: build
+the app on your computer and install it on the Home Assistant host over SSH,
+with a backup before and a health check after. Most people should install a
+release instead, see [Installation](installation.md).
 
-If the host previously ran the upstream Domus UI, follow
-[Migrating an existing Domus UI install](migration-from-domus-ui.md) first: the
-old integration has to be removed from HACS before Casa UI is installed, or HACS
-will keep reinstating it.
+A HACS install and a source install write the same folder,
+`/config/custom_components/casaui/`. Pick one: HACS will replace a source
+install the next time it updates Casa UI.
 
 ## Requirements
 
-- Home Assistant 2025.1.0 or newer;
+- Home Assistant 2026.3 or newer;
 - an account with Owner or Administrator permissions;
-- SSH access to the host, reachable by name from your `~/.ssh/config`;
-- Node.js on the machine that builds the frontend.
+- SSH access to the host (for example the Advanced SSH & Web Terminal add-on),
+  reachable by a name in your `~/.ssh/config`. The scripts use the name `haos`
+  unless you pass another one;
+- Node.js 22.22 or newer on the machine that builds the frontend.
 
 ## Install
 
@@ -24,7 +25,7 @@ From a checkout of this project:
 ```bash
 npm install
 npm run build
-npm run deploy          # copies to the host in ~/.ssh/config as "haos"
+npm run deploy          # copies to the host named "haos" in ~/.ssh/config
 ssh haos 'ha core restart'
 ```
 
@@ -38,18 +39,11 @@ deploys.
 
 Then:
 
-1. Go to **Settings → Devices and services → Add integration**.
-2. Search for **Casa UI** and confirm.
-3. Open **Casa UI** from the sidebar and complete onboarding.
+1. Go to Settings, Devices and services, Add integration.
+2. Search for Casa UI and confirm.
+3. Open Casa UI from the sidebar.
 
 The integration registers the panel and serves the frontend itself. You do not need to edit `configuration.yaml`, create a token, or copy files to `/config/www`.
-
-## First launch
-
-1. The welcome screen with `Get started` must appear.
-2. Casa UI discovers the home through the already authenticated Home Assistant session, because the panel is served from the same origin.
-3. Even when the home is detected automatically, complete Analysis, Layout, and Organize.
-4. At the end, choose whether to keep the suggested layout or start from an empty canvas.
 
 ## Updating
 
@@ -66,12 +60,12 @@ The integration registers the panel and serves the frontend itself. You do not n
    API and Core keeps running. When any `*.py` file or `manifest.json` changed,
    Core has to restart:
    - without `--restart` the script says so and leaves the restart to you
-     (`ssh haos 'ha core restart'`), because a Core restart often hangs the
-     Zigbee dongle. No health check runs, since Core still runs the old Python;
+     (`ssh haos 'ha core restart'`), because on some hosts a Core restart
+     leaves the Zigbee dongle hung for a while. No health check runs, since Core still runs the old Python;
      after your restart, `npm run deploy -- --dry-run` checks what is installed;
    - with `npm run deploy -- --build --restart` it restarts Core itself, waits for
-     the API, for ZHA (up to 8 minutes, printing progress: the recovery
-     automation resets a hung dongle after 2 minutes) and for Casa UI, then runs
+     the API, for ZHA when the host has it (up to 8 minutes, printing
+     progress) and for Casa UI, then runs
      the health check. If ZHA is still down after 8 minutes it warns and carries
      on, since that is not Casa UI's to fix.
 5. Refresh open Casa UI pages, or fully close and reopen the Home Assistant app.
@@ -164,27 +158,7 @@ the dashboard backup separately if the layout also has to go back.
 
 ## Troubleshooting
 
-### Casa UI does not appear in the integrations list
-
-- Restart Home Assistant after deploying.
-- Clear the browser cache.
-- Confirm that `/config/custom_components/casaui/manifest.json` exists.
-- Check Home Assistant logs for `casaui` errors.
-
-### The panel is black or does not load
-
-- Confirm that `/config/custom_components/casaui/frontend/index.html` exists. If it is missing, the build did not run before the deploy; run `npm run build` and deploy again.
-- Hard-refresh the browser.
-- Check the browser console for failed requests under `/casaui_static/`.
-
-### Edit Mode is unavailable
-
-- Confirm the account has Owner or Administrator permissions in Home Assistant.
-- Confirm the panel is open through Home Assistant rather than a direct URL to the built files, since the panel bridge only works same-origin.
-
-### The sidebar entry survives an uninstall
-
-Home Assistant occasionally keeps a panel registered after a failed unload. Restart Home Assistant; the integration removes the panel unconditionally on unload.
+See [Installation](installation.md#troubleshooting).
 
 ## Building
 

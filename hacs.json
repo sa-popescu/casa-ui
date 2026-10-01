@@ -1,0 +1,8 @@
+{
+  "name": "Casa UI",
+  "render_readme": true,
+  "homeassistant": "2026.3.0",
+  "zip_release": true,
+  "filename": "casaui.zip",
+  "hide_default_branch": true
+}

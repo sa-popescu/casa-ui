@@ -27,7 +27,7 @@ function pythonConstant(source: string, name: string) {
 
 describe('Home Assistant panel distribution contract', () => {
   it('keeps the integration aligned with the registered custom element', () => {
-    const installation = readProjectFile('docs/installation-beta.md');
+    const installation = readProjectFile('docs/installation.md');
     const bridge = readProjectFile('docs/home-assistant-panel-bridge.md');
     const integrationConstants = readProjectFile('custom_components/casaui/const.py');
     const integrationSetup = readProjectFile('custom_components/casaui/__init__.py');
@@ -47,15 +47,44 @@ describe('Home Assistant panel distribution contract', () => {
     expect(viteConfig).toContain("fileName: 'ha-dashboard-builder-panel.js'");
   });
 
-  it('is installed locally rather than through HACS', () => {
-    // The fork is deployed by scripts/deploy-to-homeassistant.sh. A HACS
-    // manifest reappearing would mean the integration can be overwritten by an
-    // automatic update, which is exactly what this project moved away from.
-    expect(existsSync(resolve(process.cwd(), 'hacs.json'))).toBe(false);
+  it('is distributed through HACS as a release zip of the staged integration', () => {
+    // HACS installs casaui.zip from a GitHub release, since the repository
+    // does not commit the built frontend.
+    const hacs = JSON.parse(readProjectFile('hacs.json')) as Record<string, unknown>;
+    expect(hacs).toMatchObject({ name: 'Casa UI', zip_release: true, filename: 'casaui.zip', render_readme: true });
+    expect(String(hacs.homeassistant)).toMatch(/^\d{4}\.\d{1,2}\.\d+$/);
 
+    const manifest = JSON.parse(readProjectFile('custom_components/casaui/manifest.json')) as Record<string, unknown>;
+    for (const key of ['domain', 'name', 'codeowners', 'documentation', 'issue_tracker', 'iot_class', 'integration_type', 'version']) {
+      expect(manifest[key], key).toBeTruthy();
+    }
+    expect(existsSync(resolve(process.cwd(), 'custom_components/casaui/brand/icon.png'))).toBe(true);
+
+    // The release zips what the staging script stages, the same files a
+    // deploy installs.
+    const release = readProjectFile('.github/workflows/release.yml');
+    expect(release).toContain('bash scripts/stage-integration.sh');
+    expect(release).toContain('casaui.zip');
+    expect(release).toContain('npm run verify');
+
+    // Installing from source stays possible, with a backup first.
     const deployScript = readProjectFile(DEPLOY_SCRIPT);
     expect(deployScript).toContain('/config/custom_components');
     expect(deployScript).toContain('Backing up the current install');
+  });
+
+  it('stages every file of the integration, in a deploy and in a release', () => {
+    const integrationDirectory = resolve(process.cwd(), 'custom_components/casaui');
+    const shipped = readdirSync(integrationDirectory, { withFileTypes: true })
+      .filter((entry) => entry.name !== '__pycache__' && entry.name !== 'frontend')
+      .map((entry) => (entry.isDirectory() ? `${entry.name}/` : entry.name))
+      .map((name) => (name.endsWith('.py') ? '*.py' : name));
+    for (const script of [DEPLOY_SCRIPT, 'scripts/stage-integration.sh']) {
+      const source = readProjectFile(script);
+      for (const name of new Set(shipped)) {
+        expect(source, `${script} copies ${name}`).toContain(`custom_components/casaui/${name}`);
+      }
+    }
   });
 
   it('checks every deploy and rolls a failed one back', () => {
@@ -124,10 +153,12 @@ describe('Home Assistant panel distribution contract', () => {
     }
   });
 
-  it('keeps the upstream attribution the licence requires', () => {
+  it('keeps the attribution and the notice of changes the licence requires', () => {
     const notice = readProjectFile('NOTICE.md');
-    expect(notice).toContain('Mattia2399/DomusUI');
+    expect(notice).toContain('Mattia2399');
+    expect(notice).toContain('modified version');
     expect(notice).toContain('GNU General Public License');
     expect(existsSync(resolve(process.cwd(), 'LICENSE'))).toBe(true);
+    expect(existsSync(resolve(process.cwd(), 'THIRD_PARTY_NOTICES.md'))).toBe(true);
   });
 });

@@ -6,7 +6,7 @@ name: Real Home Assistant e2e
 # dev-harness suite cannot: a websocket command missing from the bridge
 # allow-list, an integration that fails to import or set up, a panel that
 # does not load, a language that does not follow Home Assistant.
-# docs/roadmap.md ("Testing") describes the three test layers.
+# docs/architecture.md ("Testing layers") describes the three test layers.
 #
 # Debugging a failure: the step that failed says what broke; the provisioning
 # step prints every stage; on failure the Diagnostics step shows the container
