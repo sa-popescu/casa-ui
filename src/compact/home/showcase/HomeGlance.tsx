@@ -146,6 +146,7 @@ export function HomeGlance({
     rooms.length > 0 ? t('homeGlance.indoor.rooms', { count: rooms.length }) : undefined,
   ].filter(Boolean).join(' · ');
   const attention = attentionItems.length;
+  const firstAttention = attentionItems[0];
 
   return (
     <div className="cx-glance" role="group" aria-label={t('homeGlance.label')}>
@@ -173,8 +174,8 @@ export function HomeGlance({
         tone={attention > 0 ? 'warning' : 'calm'}
         title={t('homeGlance.attention.title')}
         value={attention > 0 ? formatNumber(attention) : t('homeGlance.attention.none')}
-        detail={attention > 0 ? (attention > 1 ? `${attentionItems[0].title} · +${attention - 1}` : attentionItems[0].title) : undefined}
-        label={attention > 0 ? t('homeGlance.attention.open', { count: attention, first: attentionItems[0].title }) : undefined}
+        detail={firstAttention ? (attention > 1 ? `${firstAttention.title} · +${attention - 1}` : firstAttention.title) : undefined}
+        label={firstAttention ? t('homeGlance.attention.open', { count: attention, first: firstAttention.title }) : undefined}
         onClick={onOpenActivity}
       />
       {power}

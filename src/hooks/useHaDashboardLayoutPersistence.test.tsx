@@ -8,13 +8,13 @@ import {
   type SharedHouseConfiguration,
 } from '../services/dashboardConfigurationRepository';
 import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../services/dashboardStorage';
-import { HA_DASHBOARD_REVISION_HISTORY_KEY } from '../services/dashboardRevisionHistory';
 import {
   HA_DASHBOARD_RESET_MARKER_KEY,
   completeDashboardResetMarker,
   createDashboardResetMarker,
 } from '../services/dashboardReset';
 import { acknowledgeAuthoritativeDashboardReset } from '../services/dashboardResetClient';
+import { at } from '../test/must';
 import {
   createFakeSharedDocumentServer,
   type FakeSharedDocumentServer,
@@ -40,26 +40,66 @@ function buildDocument(dashboard = buildDashboard()): SharedHouseConfiguration {
   });
 }
 
+/**
+ * Home Assistant with the Casa UI integration: the shared documents through a
+ * fake of its store, the reset marker in the frontend system data, and
+ * nothing else (any other system data key is a failure). `house` is the
+ * stored layout; setting it is another device publishing. `afterHouseWrite`
+ * runs once a layout write is stored, before Home Assistant answers it.
+ */
+function fakeHomeAssistant(initial: {
+  house?: SharedHouseConfiguration | null;
+  marker?: unknown;
+  afterHouseWrite?: () => Promise<void>;
+} = {}) {
+  const server = createFakeSharedDocumentServer(initial.house ? { shared_house: initial.house } : {});
+  let marker: unknown = initial.marker ?? null;
+  const callApi = vi.fn(async (message: Record<string, unknown>): Promise<unknown> => {
+    const answer = server.handle(message);
+    if (answer !== null) {
+      if (message.type === 'casaui/config/set' && message.document === 'shared_house') await initial.afterHouseWrite?.();
+      return answer;
+    }
+    if (message.key === HA_DASHBOARD_RESET_MARKER_KEY) {
+      if (message.type === 'frontend/get_system_data') return { value: marker };
+      if (message.type === 'frontend/set_system_data') {
+        marker = message.value;
+        return null;
+      }
+    }
+    throw new Error(`Casa UI must not use ${String(message.type)} ${String(message.key ?? '')}`);
+  });
+  return {
+    server,
+    callApi,
+    get house(): SharedHouseConfiguration {
+      return server.value('shared_house') as SharedHouseConfiguration;
+    },
+    set house(value: SharedHouseConfiguration) {
+      server.put('shared_house', value);
+    },
+    /** Another device's reset: the layout is gone. */
+    clearHouse() {
+      server.put('shared_house', null);
+    },
+    set marker(value: unknown) {
+      marker = value;
+    },
+    wroteHouse() {
+      return callApi.mock.calls.some(([message]) => message.type === 'casaui/config/set' && message.document === 'shared_house');
+    },
+  };
+}
+
 describe('useHaDashboardLayoutPersistence', () => {
   beforeEach(() => {
     window.localStorage.clear();
     window.sessionStorage.clear();
   });
 
-  it('hydrates from HA and marks an edit saved only after server verification', async () => {
-    let stored = buildDocument();
-    let storedHistory: unknown = null;
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? storedHistory : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key === HA_DASHBOARD_REVISION_HISTORY_KEY) storedHistory = message.value;
-        else stored = message.value as SharedHouseConfiguration;
-        return undefined;
-      }
-      return null;
-    });
+  it('hydrates from HA and marks an edit saved only after the server stored it', async () => {
+    const ha = fakeHomeAssistant({ house: buildDocument() });
+    const { callApi } = ha;
     const onHydrate = vi.fn();
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
@@ -82,13 +122,14 @@ describe('useHaDashboardLayoutPersistence', () => {
 
     rerender({ dashboard: buildDashboard('Edited') });
     await waitFor(() => expect(result.current.status.phase).toBe('saved'));
-    expect(stored.dashboard.sections[0]?.title).toBe('Edited');
-    expect(stored.revision).toBe(2);
-    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(true);
+    expect(ha.house.dashboard.sections[0]?.title).toBe('Edited');
+    expect(ha.house.revision).toBe(2);
+    expect(ha.wroteHouse()).toBe(true);
   });
 
   it('requires an explicit migration when HA has no Casa UI document', async () => {
-    const callApi = vi.fn(async (_message: Record<string, unknown>) => ({ value: null }));
+    const ha = fakeHomeAssistant();
+    const { callApi } = ha;
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
       active: true,
       isConnected: true,
@@ -103,16 +144,14 @@ describe('useHaDashboardLayoutPersistence', () => {
     await act(async () => {
       await expect(result.current.saveNow()).resolves.toMatchObject({ ok: false, code: 'migration_required' });
     });
-    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(ha.wroteHouse()).toBe(false);
   });
 
   it('recognizes an authoritative reset instead of migrating stale local data', async () => {
     const marker = completeDashboardResetMarker(
       createDashboardResetMarker('owner', 'reset-123456'),
     );
-    const callApi = vi.fn(async (message: Record<string, unknown>) => ({
-      value: message.key === HA_DASHBOARD_RESET_MARKER_KEY ? marker : null,
-    }));
+    const { callApi } = fakeHomeAssistant({ marker });
     const onHydrate = vi.fn();
     const onAuthoritativeReset = vi.fn();
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
@@ -137,9 +176,7 @@ describe('useHaDashboardLayoutPersistence', () => {
       createDashboardResetMarker('owner', 'reset-acknowledged'),
     );
     acknowledgeAuthoritativeDashboardReset(window.localStorage, marker);
-    const callApi = vi.fn(async (message: Record<string, unknown>) => ({
-      value: message.key === HA_DASHBOARD_RESET_MARKER_KEY ? marker : null,
-    }));
+    const { callApi } = fakeHomeAssistant({ marker });
     const onAuthoritativeReset = vi.fn();
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
       active: true,
@@ -157,13 +194,8 @@ describe('useHaDashboardLayoutPersistence', () => {
   });
 
   it('detects a reset from another device during a remote update check', async () => {
-    let stored: SharedHouseConfiguration | null = buildDocument(buildDashboard('Version 1'));
-    let marker: ReturnType<typeof completeDashboardResetMarker> | null = null;
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.key === HA_DASHBOARD_RESET_MARKER_KEY) return { value: marker };
-      if (message.key === HA_DASHBOARD_REVISION_HISTORY_KEY) return { value: null };
-      return { value: stored };
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const onAuthoritativeReset = vi.fn();
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
       active: true,
@@ -179,10 +211,11 @@ describe('useHaDashboardLayoutPersistence', () => {
     }));
 
     await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
-    stored = null;
-    marker = completeDashboardResetMarker(
+    ha.clearHouse();
+    const marker = completeDashboardResetMarker(
       createDashboardResetMarker('other-owner', 'reset-654321'),
     );
+    ha.marker = marker;
     await act(async () => {
       await expect(result.current.checkForRemoteUpdate()).resolves.toBe(true);
     });
@@ -191,7 +224,8 @@ describe('useHaDashboardLayoutPersistence', () => {
 
   it('hydrates a limited user but never attempts an authoritative write', async () => {
     const stored = buildDocument();
-    const callApi = vi.fn(async (_message: Record<string, unknown>) => ({ value: stored }));
+    const ha = fakeHomeAssistant({ house: stored });
+    const { callApi } = ha;
     const onHydrate = vi.fn();
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
@@ -211,17 +245,12 @@ describe('useHaDashboardLayoutPersistence', () => {
     expect(onHydrate).toHaveBeenCalledWith(stored.dashboard);
     rerender({ dashboard: buildDashboard('Forbidden edit') });
     await new Promise((resolve) => window.setTimeout(resolve, 15));
-    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(ha.wroteHouse()).toBe(false);
   });
 
   it('applies a newer Home Assistant revision when the page resumes without a local draft', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
-      }
-      return undefined;
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const onHydrate = vi.fn();
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
       active: true,
@@ -236,9 +265,9 @@ describe('useHaDashboardLayoutPersistence', () => {
     }));
 
     await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
-    stored = createNextSharedHouseConfiguration(
-      stored,
-      { ...stored, dashboard: buildDashboard('Version 2') },
+    ha.house = createNextSharedHouseConfiguration(
+      ha.house,
+      { ...ha.house, dashboard: buildDashboard('Version 2') },
       'other-admin',
     );
     act(() => {
@@ -254,27 +283,18 @@ describe('useHaDashboardLayoutPersistence', () => {
   });
 
   it('does not report its own in-flight publication as a remote update', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    let storedHistory: unknown = null;
     let sharedWriteStarted = false;
     let releaseSharedWrite!: () => void;
     const sharedWriteGate = new Promise<void>((resolve) => {
       releaseSharedWrite = resolve;
     });
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? storedHistory : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key === HA_DASHBOARD_REVISION_HISTORY_KEY) {
-          storedHistory = message.value;
-        } else {
-          stored = message.value as SharedHouseConfiguration;
-          sharedWriteStarted = true;
-          await sharedWriteGate;
-        }
-      }
-      return undefined;
+    const { callApi } = fakeHomeAssistant({
+      house: buildDocument(buildDashboard('Version 1')),
+      // The layout is stored, but Home Assistant answers only once released.
+      afterHouseWrite: async () => {
+        sharedWriteStarted = true;
+        await sharedWriteGate;
+      },
     });
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
@@ -315,13 +335,8 @@ describe('useHaDashboardLayoutPersistence', () => {
   });
 
   it('acknowledges a publication from the same client without showing it as remote', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
-      }
-      return undefined;
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const onHydrate = vi.fn();
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
       active: true,
@@ -339,9 +354,9 @@ describe('useHaDashboardLayoutPersistence', () => {
 
     await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
     const hydrateCallsBeforeCheck = onHydrate.mock.calls.length;
-    stored = createNextSharedHouseConfiguration(
-      stored,
-      { ...stored, dashboard: buildDashboard('Version 2') },
+    ha.house = createNextSharedHouseConfiguration(
+      ha.house,
+      { ...ha.house, dashboard: buildDashboard('Version 2') },
       'owner',
       undefined,
       { source: 'edit', originClientId: 'desktop-client' },
@@ -357,13 +372,8 @@ describe('useHaDashboardLayoutPersistence', () => {
   });
 
   it('treats a newer server revision with the same local layout as already saved', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
-      }
-      return undefined;
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
         active: true,
@@ -389,9 +399,9 @@ describe('useHaDashboardLayoutPersistence', () => {
 
     const draft = buildDashboard('Published draft');
     rerender({ dashboard: draft });
-    stored = createNextSharedHouseConfiguration(
-      stored,
-      { ...stored, dashboard: draft },
+    ha.house = createNextSharedHouseConfiguration(
+      ha.house,
+      { ...ha.house, dashboard: draft },
       'owner',
       undefined,
       { source: 'edit', originClientId: 'different-runtime-id' },
@@ -403,22 +413,12 @@ describe('useHaDashboardLayoutPersistence', () => {
     });
     expect(result.current.serverRevision).toBe(2);
     expect(result.current.pendingRemoteUpdate).toBeNull();
-    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(ha.wroteHouse()).toBe(false);
   });
 
   it('keeps a newer server revision pending while editing and blocks the stale save', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    let storedHistory: unknown = null;
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? storedHistory : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key === HA_DASHBOARD_REVISION_HISTORY_KEY) storedHistory = message.value;
-        else stored = message.value as SharedHouseConfiguration;
-      }
-      return undefined;
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const onHydrate = vi.fn();
     const { result, rerender } = renderHook(
       ({ dashboard, editing }) => useHaDashboardLayoutPersistence({
@@ -437,9 +437,9 @@ describe('useHaDashboardLayoutPersistence', () => {
     );
 
     await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
-    stored = createNextSharedHouseConfiguration(
-      stored,
-      { ...stored, dashboard: buildDashboard('Version 2') },
+    ha.house = createNextSharedHouseConfiguration(
+      ha.house,
+      { ...ha.house, dashboard: buildDashboard('Version 2') },
       'other-admin',
     );
     await act(async () => {
@@ -452,7 +452,7 @@ describe('useHaDashboardLayoutPersistence', () => {
     await act(async () => {
       await expect(result.current.saveNow()).resolves.toMatchObject({ ok: false, code: 'server_conflict' });
     });
-    expect(stored.revision).toBe(2);
+    expect(ha.house.revision).toBe(2);
 
     rerender({ dashboard: buildDashboard('My draft'), editing: false });
     await waitFor(() => expect(result.current.serverRevision).toBe(2));
@@ -463,13 +463,8 @@ describe('useHaDashboardLayoutPersistence', () => {
   });
 
   it('clears a pending conflict when the local draft already matches that revision', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
-      }
-      return undefined;
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
         active: true,
@@ -488,9 +483,9 @@ describe('useHaDashboardLayoutPersistence', () => {
     );
 
     await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
-    stored = createNextSharedHouseConfiguration(
-      stored,
-      { ...stored, dashboard: buildDashboard('Version 2') },
+    ha.house = createNextSharedHouseConfiguration(
+      ha.house,
+      { ...ha.house, dashboard: buildDashboard('Version 2') },
       'owner',
       undefined,
       { source: 'edit', originClientId: 'mobile-client' },
@@ -508,7 +503,6 @@ describe('useHaDashboardLayoutPersistence', () => {
 
   it('ignores live entity fields while confirming hydration and deciding whether to save', async () => {
     const stored = buildDocument();
-    const callApi = vi.fn(async (_message: Record<string, unknown>) => ({ value: stored }));
     const serverDashboard: DashboardLayoutConfiguration = {
       ...stored.dashboard,
       widgets: [{
@@ -524,15 +518,18 @@ describe('useHaDashboardLayoutPersistence', () => {
       }],
     };
     stored.dashboard = serverDashboard;
+    const ha = fakeHomeAssistant({ house: stored });
+    const { callApi } = ha;
+    const serverWidget = at(serverDashboard.widgets, 0);
     const liveDashboard: DashboardLayoutConfiguration = {
       ...serverDashboard,
       widgets: [{
-        ...serverDashboard.widgets[0],
+        ...serverWidget,
         status: 'Accesa',
         isOn: true,
         value: 73,
         // Automatic Light expansion is a render normalization, not an edit.
-        layout: { ...serverDashboard.widgets[0].layout, h: 4 },
+        layout: { ...serverWidget.layout, h: 4 },
       }],
     };
     const { result, rerender } = renderHook(
@@ -554,24 +551,12 @@ describe('useHaDashboardLayoutPersistence', () => {
     await act(async () => {
       await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
     });
-    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(ha.wroteHouse()).toBe(false);
   });
 
   it('transfers the current local layout only after an explicit initialization', async () => {
-    // Written by the mocked API: the cast keeps TypeScript from narrowing it to null.
-    let stored = null as SharedHouseConfiguration | null;
-    let resetMarker: unknown = null;
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_RESET_MARKER_KEY ? resetMarker : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key === HA_DASHBOARD_RESET_MARKER_KEY) resetMarker = message.value;
-        else stored = message.value as SharedHouseConfiguration;
-        return undefined;
-      }
-      return null;
-    });
+    const ha = fakeHomeAssistant();
+    const { callApi } = ha;
     const dashboard = buildDashboard('Local layout');
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
       active: true,
@@ -588,23 +573,12 @@ describe('useHaDashboardLayoutPersistence', () => {
       await expect(result.current.initializeFromCurrentDashboard()).resolves.toMatchObject({ ok: true });
     });
     expect(result.current.loadStatus).toBe('ready');
-    expect(stored?.dashboard.sections[0]?.title).toBe('Local layout');
+    expect(ha.house.dashboard.sections[0]?.title).toBe('Local layout');
   });
 
   it('keeps edits local until saveNow when continuous autosave is disabled', async () => {
-    let stored = buildDocument();
-    let storedHistory: unknown = null;
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? storedHistory : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key === HA_DASHBOARD_REVISION_HISTORY_KEY) storedHistory = message.value;
-        else stored = message.value as SharedHouseConfiguration;
-        return undefined;
-      }
-      return null;
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument() });
+    const { callApi } = ha;
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
         active: true,
@@ -634,23 +608,13 @@ describe('useHaDashboardLayoutPersistence', () => {
     await act(async () => {
       await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
     });
-    expect(stored.dashboard.sections[0]?.title).toBe('Draft');
-    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(true);
+    expect(ha.house.dashboard.sections[0]?.title).toBe('Draft');
+    expect(ha.wroteHouse()).toBe(true);
   });
 
   it('restores an archived layout as a new increasing revision', async () => {
-    let stored = buildDocument(buildDashboard('Original'));
-    let storedHistory: unknown = null;
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? storedHistory : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key === HA_DASHBOARD_REVISION_HISTORY_KEY) storedHistory = message.value;
-        else stored = message.value as SharedHouseConfiguration;
-      }
-      return undefined;
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Original')) });
+    const { callApi } = ha;
     const onHydrate = vi.fn();
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
@@ -680,9 +644,9 @@ describe('useHaDashboardLayoutPersistence', () => {
     await act(async () => {
       await expect(result.current.restoreRevision(1)).resolves.toMatchObject({ ok: true });
     });
-    expect(stored.revision).toBe(3);
-    expect(stored.publication).toMatchObject({ source: 'rollback', restoredFromRevision: 1 });
-    expect(stored.dashboard.sections[0]?.title).toBe('Original');
+    expect(ha.house.revision).toBe(3);
+    expect(ha.house.publication).toMatchObject({ source: 'rollback', restoredFromRevision: 1 });
+    expect(ha.house.dashboard.sections[0]?.title).toBe('Original');
     expect(onHydrate).toHaveBeenLastCalledWith(expect.objectContaining({
       sections: [expect.objectContaining({ title: 'Original' })],
     }));
@@ -691,8 +655,47 @@ describe('useHaDashboardLayoutPersistence', () => {
     await act(async () => {
       await expect(result.current.restoreRevision(1)).resolves.toMatchObject({ ok: true });
     });
-    expect(stored.revision).toBe(4);
-    expect(stored.publication).toMatchObject({ source: 'rollback', restoredFromRevision: 1 });
+    expect(ha.house.revision).toBe(4);
+    expect(ha.house.publication).toMatchObject({ source: 'rollback', restoredFromRevision: 1 });
+  });
+
+  it('says the integration is missing instead of reading or writing anywhere else', async () => {
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === 'casaui/config/get' || message.type === 'casaui/config/set') {
+        throw { code: 'unknown_command', message: 'Unknown command.' };
+      }
+      if (message.type === 'frontend/get_system_data' && message.key === HA_DASHBOARD_RESET_MARKER_KEY) {
+        return { value: null };
+      }
+      throw new Error(`Casa UI must not use ${String(message.type)} ${String(message.key ?? '')}`);
+    });
+    const onHydrate = vi.fn();
+    const { result } = renderHook(() => useHaDashboardLayoutPersistence({
+      active: true,
+      autoSaveEnabled: false,
+      isConnected: true,
+      canManage: true,
+      userId: 'owner',
+      callApi,
+      dashboard: { ...buildDashboard(), sections: [] },
+      onHydrate,
+    }));
+
+    await waitFor(() => expect(result.current.loadStatus).toBe('unsupported'));
+    expect(result.current.status).toMatchObject({ phase: 'error', code: 'server_unsupported' });
+    await act(async () => {
+      await expect(result.current.publishLayout(buildDashboard('Generated'))).resolves.toMatchObject({
+        ok: false,
+        code: 'server_unsupported',
+      });
+      await expect(result.current.initializeFromCurrentDashboard()).resolves.toMatchObject({
+        ok: false,
+        code: 'server_unsupported',
+      });
+    });
+    expect(onHydrate).not.toHaveBeenCalled();
+    expect(callApi.mock.calls.every(([message]) =>
+      message.type === 'casaui/config/get' || message.key === HA_DASHBOARD_RESET_MARKER_KEY)).toBe(true);
   });
 });
 
@@ -702,19 +705,19 @@ describe('useHaDashboardLayoutPersistence shared presentation settings', () => {
     window.sessionStorage.clear();
   });
 
+  // `store.document` is the layout Home Assistant holds; setting it is another
+  // device publishing.
   function createHaStore(initial: SharedHouseConfiguration) {
-    const store = { document: initial };
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : store.document };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key !== HA_DASHBOARD_REVISION_HISTORY_KEY) store.document = message.value as SharedHouseConfiguration;
-        return undefined;
-      }
-      return null;
-    });
-    return { store, callApi };
+    const ha = fakeHomeAssistant({ house: initial });
+    const store = {
+      get document() {
+        return ha.house;
+      },
+      set document(value: SharedHouseConfiguration) {
+        ha.house = value;
+      },
+    };
+    return { store, callApi: ha.callApi };
   }
 
   it('writes security settings on top of the published layout without touching it', async () => {
@@ -863,24 +866,16 @@ describe('useHaDashboardLayoutPersistence and publications that raced', () => {
     });
   }
 
-  // Another device's publication of the same revision number, which the
-  // frontend system data's check-then-write let through.
+  // Another device's publication of the same revision number, as the old
+  // frontend system data's check-then-write let through before the
+  // integration's compare-and-set (a store may still hold one).
   function theirsAt(base: SharedHouseConfiguration, title: string) {
     return { ...base, updatedByUserId: 'tablet', dashboard: buildDashboard(title) };
   }
 
   it('takes a same-revision document with other content as a remote change', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key !== HA_DASHBOARD_REVISION_HISTORY_KEY) stored = message.value as SharedHouseConfiguration;
-        return undefined;
-      }
-      throw new Error('Unknown command.');
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const onHydrate = vi.fn();
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
@@ -898,7 +893,7 @@ describe('useHaDashboardLayoutPersistence and publications that raced', () => {
     );
     await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
 
-    stored = theirsAt(stored, 'Theirs');
+    ha.house = theirsAt(ha.house, 'Theirs');
     await act(async () => {
       await expect(result.current.checkForRemoteUpdate()).resolves.toBe(true);
     });
@@ -917,22 +912,13 @@ describe('useHaDashboardLayoutPersistence and publications that raced', () => {
     await act(async () => {
       await expect(result.current.saveNow()).resolves.toMatchObject({ ok: true });
     });
-    expect(stored.revision).toBe(2);
-    expect(stored.dashboard.sections[0]?.title).toBe('Mine, after theirs');
+    expect(ha.house.revision).toBe(2);
+    expect(ha.house.dashboard.sections[0]?.title).toBe('Mine, after theirs');
   });
 
   it('does not publish over a same-revision document it has not seen yet', async () => {
-    let stored = buildDocument(buildDashboard('Version 1'));
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ? null : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key !== HA_DASHBOARD_REVISION_HISTORY_KEY) stored = message.value as SharedHouseConfiguration;
-        return undefined;
-      }
-      throw new Error('Unknown command.');
-    });
+    const ha = fakeHomeAssistant({ house: buildDocument(buildDashboard('Version 1')) });
+    const { callApi } = ha;
     const { result, rerender } = renderHook(
       ({ dashboard }) => useHaDashboardLayoutPersistence({
         active: true,
@@ -951,13 +937,14 @@ describe('useHaDashboardLayoutPersistence and publications that raced', () => {
     await waitFor(() => expect(result.current.loadStatus).toBe('ready'));
     await confirmHydration(result);
 
-    const theirs = theirsAt(stored, 'Theirs');
-    stored = theirs;
+    const theirs = theirsAt(ha.house, 'Theirs');
+    ha.house = theirs;
     rerender({ dashboard: buildDashboard('My draft') });
     await act(async () => {
       await expect(result.current.saveNow()).resolves.toMatchObject({ ok: false, code: 'server_conflict' });
     });
-    expect(stored).toBe(theirs);
+    expect(ha.house).toEqual(theirs);
+    expect(ha.wroteHouse()).toBe(false);
     expect(result.current.pendingRemoteUpdate).toMatchObject({ revision: 1, updatedByUserId: 'tablet' });
   });
 
@@ -1111,18 +1098,11 @@ describe('useHaDashboardLayoutPersistence on a house without a layout', () => {
     expect(server.value('shared_house')).toMatchObject({ revision: 2 });
   });
 
-  it('publishes the first document through the frontend system data without the integration', async () => {
-    // Written by the mocked API: the cast keeps TypeScript from narrowing it to null.
-    let stored = null as SharedHouseConfiguration | null;
+  it('never publishes the first document to the frontend system data without the integration', async () => {
     const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') {
-        return { value: message.key === HA_DASHBOARD_RESET_MARKER_KEY ? null : stored };
-      }
-      if (message.type === 'frontend/set_system_data') {
-        if (message.key !== HA_DASHBOARD_RESET_MARKER_KEY) stored = message.value as SharedHouseConfiguration;
-        return undefined;
-      }
-      // An integration without the shared documents: not its answer shape.
+      if (message.type === 'frontend/get_system_data') return { value: null };
+      if (message.type === 'frontend/set_system_data') return undefined;
+      // A transport without the shared documents: not the integration's answer.
       return null;
     });
     const { result } = renderHook(() => useHaDashboardLayoutPersistence({
@@ -1136,16 +1116,17 @@ describe('useHaDashboardLayoutPersistence on a house without a layout', () => {
       onHydrate: vi.fn(),
     }));
 
-    await waitFor(() => expect(result.current.loadStatus).toBe('first_run'));
-    const generated = buildDashboard('Generated');
+    await waitFor(() => expect(result.current.loadStatus).toBe('unsupported'));
     await act(async () => {
-      await expect(result.current.publishLayout(generated)).resolves.toMatchObject({ ok: true });
+      await expect(result.current.publishLayout(buildDashboard('Generated'))).resolves.toMatchObject({
+        ok: false,
+        code: 'server_unsupported',
+      });
     });
-
-    expect(stored).toMatchObject({ revision: 1, publication: { source: 'edit' } });
-    expect(stored?.dashboard.sections[0]?.title).toBe('Generated');
-    expect(result.current.loadStatus).toBe('ready');
-    expect(callApi.mock.calls.some(([message]) => message.type === 'casaui/config/set')).toBe(false);
+    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(callApi.mock.calls
+      .filter(([message]) => message.type === 'frontend/get_system_data')
+      .every(([message]) => message.key === HA_DASHBOARD_RESET_MARKER_KEY)).toBe(true);
   });
 
   it('creates the first document when edit mode is entered before Home was generated', async () => {

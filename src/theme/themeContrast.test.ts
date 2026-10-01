@@ -4,14 +4,15 @@ import { describe, expect, it } from 'vitest';
 
 type Rgb = [number, number, number];
 
+function linearChannel(channel: number) {
+  const normalized = channel / 255;
+  return normalized <= 0.04045
+    ? normalized / 12.92
+    : ((normalized + 0.055) / 1.055) ** 2.4;
+}
+
 function luminance([red, green, blue]: Rgb) {
-  const channels = [red, green, blue].map((channel) => {
-    const normalized = channel / 255;
-    return normalized <= 0.04045
-      ? normalized / 12.92
-      : ((normalized + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
+  return 0.2126 * linearChannel(red) + 0.7152 * linearChannel(green) + 0.0722 * linearChannel(blue);
 }
 
 function contrast(foreground: Rgb, background: Rgb) {

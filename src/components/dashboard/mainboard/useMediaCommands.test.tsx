@@ -4,6 +4,7 @@ import { useMediaCommands, type HaCoordinatedCommandArgs } from './useMediaComma
 import { MEDIA_COMMAND_TTL_MS } from './mainBoardMediaModel';
 import type { Widget } from '../../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../../types/ha';
+import { at } from '../../../test/must';
 
 const mediaWidget = {
   id: 'media-card',
@@ -56,7 +57,7 @@ describe('useMediaCommands', () => {
       context.result.current.toggleMediaPlayback(mediaWidget);
     });
 
-    const request = context.runHaCoordinatedCommand.mock.calls[0][0];
+    const request = at(context.runHaCoordinatedCommand.mock.calls, 0)[0];
     expect(request).toMatchObject({ service: 'media_play_pause' });
     expect(request.confirm?.({ state: 'paused' })).toBe(true);
     expect(request.confirm?.({ state: 'playing' })).toBe(false);
@@ -94,7 +95,7 @@ describe('useMediaCommands', () => {
       context.result.current.setMediaVolume(42.4);
     });
 
-    const request = context.runHaCoordinatedCommand.mock.calls[0][0];
+    const request = at(context.runHaCoordinatedCommand.mock.calls, 0)[0];
     expect(request).toMatchObject({
       key: 'media-volume',
       domain: 'media_player',

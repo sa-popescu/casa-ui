@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetTvDeviceSupport } from './tvDeviceSupport';
 import TvPage from './TvPage';
+import { createFakeSharedDocumentServer } from '../../services/haSharedDocuments.fixture';
 
 // A made-up token and session: the real ones never appear in the code base.
 const OLD_TOKEN = 'fake-Token_42';
@@ -21,23 +22,21 @@ function documentWith(tv: unknown, revision = 3) {
   };
 }
 
-// Home Assistant's frontend/get_system_data and set_system_data, in memory,
-// and the Casa UI integration's casaui/tv/session.
+// The Casa UI integration in memory: the shared app configurations
+// (casaui/config/get and set) and casaui/tv/session.
 function homeAssistant(initial: Stored, tv: Record<string, unknown> = { available: true, prefix: PREFIX, expires_at: Math.floor(Date.now() / 1000) + 43_200 }) {
-  let stored = initial;
+  const server = createFakeSharedDocumentServer({ app_configurations: initial });
   let session = tv;
   const callApi = vi.fn(async (message: Record<string, unknown>) => {
-    if (message.type === 'frontend/get_system_data') return { value: stored };
-    if (message.type === 'frontend/set_system_data') {
-      stored = message.value as Stored;
-      return null;
-    }
+    const answer = server.handle(message);
+    if (answer !== null) return answer;
     if (message.type === 'casaui/tv/session') return session;
     throw new Error('unknown command');
   });
   return {
     callApi,
-    stored: () => stored,
+    server,
+    stored: () => server.value('app_configurations') as Stored,
     setSession: (next: Record<string, unknown>) => {
       session = next;
     },
@@ -183,7 +182,8 @@ describe('TvPage through the Home Assistant relay', () => {
   it('says so when the integration does not know the command', async () => {
     const ha = homeAssistant(documentWith(undefined));
     ha.callApi.mockImplementation(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') return { value: null };
+      const answer = ha.server.handle(message);
+      if (answer !== null) return answer;
       throw new Error('Unknown command.');
     });
     render(<TvPage connected callApi={ha.callApi} canConfigure={false} userId="member" />);
@@ -213,7 +213,7 @@ describe('TvPage through the Home Assistant relay', () => {
     channelsAndGuide();
     render(<TvPage connected callApi={ha.callApi} canConfigure={false} userId="member" />);
     expect(await screen.findByRole('region', { name: 'All channels' })).toBeTruthy();
-    expect(ha.callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(ha.callApi.mock.calls.some(([message]) => message.type === 'casaui/config/set')).toBe(false);
   });
 });
 

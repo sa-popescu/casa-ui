@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TileTone } from '../../../components/compact';
+import { at } from '../../../test/must';
 import type { Widget } from '../../../types/dashboardModels';
 import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import type { HomeGroup, HomeTile } from '../homeViewModel';
@@ -76,8 +77,8 @@ describe('buildLightsPanel from Home’s cards (no registry yet)', () => {
   it('groups the card lights by their room in Home’s order, with the lamps on plugs', () => {
     const panel = buildLightsPanel({ ...base, groups, states });
     expect(panel.rooms.map((room) => room.title)).toEqual(['Kitchen', 'Hall']);
-    expect(panel.rooms[0].lights.map((light) => light.tile.widget.entityId)).toEqual(['light.kitchen', 'switch.kitchen_ambient_light']);
-    expect(panel.rooms[1].lights.map((light) => light.tile.widget.entityId)).toEqual(['light.hall_1', 'light.hall_2']);
+    expect(at(panel.rooms, 0).lights.map((light) => light.tile.widget.entityId)).toEqual(['light.kitchen', 'switch.kitchen_ambient_light']);
+    expect(at(panel.rooms, 1).lights.map((light) => light.tile.widget.entityId)).toEqual(['light.hall_1', 'light.hall_2']);
     expect(panel.rooms.flatMap((room) => room.lights).every((light) => light.hasCard)).toBe(true);
   });
 
@@ -91,9 +92,9 @@ describe('buildLightsPanel from Home’s cards (no registry yet)', () => {
 
   it('carries the brightness of a light that is on', () => {
     const panel = buildLightsPanel({ ...base, groups, states });
-    expect(panel.rooms[0].lights[0].brightness).toBe(80);
-    expect(panel.rooms[0].lights[1].brightness).toBeUndefined();
-    expect(panel.rooms[1].lights[0].brightness).toBeUndefined();
+    expect(at(at(panel.rooms, 0).lights, 0).brightness).toBe(80);
+    expect(at(at(panel.rooms, 0).lights, 1).brightness).toBeUndefined();
+    expect(at(at(panel.rooms, 1).lights, 0).brightness).toBeUndefined();
   });
 
   it('is empty without lights', () => {
@@ -187,14 +188,14 @@ describe('buildLightsPanel with the registry: every light Home Assistant knows',
 
   it('keeps Home’s own tile for a card and makes a transient one otherwise', () => {
     const panel = buildLightsPanel({ ...base, groups, states, areas, registry });
-    const kitchen = panel.rooms[0].lights[0];
+    const kitchen = at(at(panel.rooms, 0).lights, 0);
     expect(kitchen.hasCard).toBe(true);
-    expect(kitchen.tile).toBe(groups[0].tiles[0]);
-    const bulb = panel.rooms[1].lights[0];
+    expect(kitchen.tile).toBe(at(at(groups, 0).tiles, 0));
+    const bulb = at(at(panel.rooms, 1).lights, 0);
     expect(bulb.hasCard).toBe(false);
     expect(bulb.tile.widget).toMatchObject({ id: 'transient:light.bulb_04', kind: 'light', entityId: 'light.bulb_04', title: 'Bulb 04' });
     expect(bulb.brightness).toBe(30);
-    expect(panel.rooms[1].lights[2].tile.widget.kind).toBe('switch');
+    expect(at(at(panel.rooms, 1).lights, 2).tile.widget.kind).toBe('switch');
   });
 
   it('counts every light on, card or not, for "all off"', () => {
@@ -242,9 +243,9 @@ describe('lightsPowerCommands ("all off" and its undo)', () => {
       { entityId: 'fan.ceiling_light', domain: 'homeassistant', service: 'turn_off', key: 'lights-all-off' },
     ]);
     expect(commands.every((command) => command.errorMessage === 'Did not confirm' && command.confirmation === 'entity_state')).toBe(true);
-    expect(commands[0].timeoutMs).toBeLessThan(commands[1].timeoutMs);
+    expect(at(commands, 0).timeoutMs).toBeLessThan(at(commands, 1).timeoutMs);
 
-    const confirm = commands[0].confirm!;
+    const confirm = at(commands, 0).confirm!;
     expect(confirm({ state: 'off' })).toBe(true);
     expect(confirm({ state: 'on' })).toBe(false);
     // The optimistic layer's own reading wins over the raw state.
@@ -254,7 +255,7 @@ describe('lightsPowerCommands ("all off" and its undo)', () => {
   it('turns the same devices back on for the undo', () => {
     const commands = lightsPowerCommands(['light.kitchen'], true, 'Did not confirm');
     expect(commands[0]).toMatchObject({ service: 'turn_on', key: 'lights-all-on' });
-    expect(commands[0].confirm!({ state: 'on' })).toBe(true);
-    expect(commands[0].confirm!({ state: 'off' })).toBe(false);
+    expect(at(commands, 0).confirm!({ state: 'on' })).toBe(true);
+    expect(at(commands, 0).confirm!({ state: 'off' })).toBe(false);
   });
 });

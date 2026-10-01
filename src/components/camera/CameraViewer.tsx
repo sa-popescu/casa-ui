@@ -127,7 +127,8 @@ export function CameraViewer({
   const selectRelativeCamera = (offset: number) => {
     if (cameras.length < 2) return;
     const nextIndex = (activeIndex + offset + cameras.length) % cameras.length;
-    onActiveEntityChange(cameras[nextIndex].entityId);
+    const nextCamera = cameras[nextIndex];
+    if (nextCamera) onActiveEntityChange(nextCamera.entityId);
   };
 
   const togglePlayback = () => {

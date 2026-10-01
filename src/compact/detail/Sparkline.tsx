@@ -25,7 +25,8 @@ export function Sparkline({ values, label }: { values: number[]; label: string }
     return [x, y] as const;
   });
   const line = points.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join(' ');
-  const [lastX, lastY] = points[points.length - 1];
+  // At least two points: shorter series returned above.
+  const [lastX, lastY] = points[points.length - 1]!;
   const area = `${PADDING},${HEIGHT} ${line} ${lastX.toFixed(1)},${HEIGHT}`;
 
   return (

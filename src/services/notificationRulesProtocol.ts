@@ -204,7 +204,7 @@ export function isNotificationRecipient(value: unknown): value is string {
 }
 
 export function entityDomain(entityId: string) {
-  return entityId.split('.', 1)[0];
+  return entityId.split('.', 1)[0]!;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { memo, useId, useMemo, useRef, type KeyboardEvent } from 'react';
 import { Droplet } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { HaEntityState, HaEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap, WeatherForecastEntry } from '../../../types/ha';
 import type { TemperatureUnit } from '../../detail/weatherModel';
 import { useMinuteClock } from '../../tablet/useMinuteClock';
 import { weatherConditionKey } from '../weatherCondition';
@@ -23,7 +23,7 @@ export const HourlyForecast = memo(function HourlyForecast({
   entity,
   unit,
 }: {
-  hourly: MockWeatherForecastEntry[] | null;
+  hourly: WeatherForecastEntry[] | null;
   // Only sun.sun, for which hours are night.
   sun: HaEntityState | undefined;
   entity: HaEntityState | undefined;

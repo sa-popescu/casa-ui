@@ -8,6 +8,7 @@ import {
   APP_CONFIGURATIONS_SCHEMA,
   APP_CONFIGURATIONS_VERSION,
 } from '../services/haAppConfigurationsRepository';
+import { createFakeSharedDocumentServer } from '../services/haSharedDocuments.fixture';
 
 const CONFIG_PREFIX = 'config/automation/config/';
 
@@ -44,10 +45,10 @@ const HALL_RECORD = {
   haConfigId: 'hall_light_m1a2b3',
 };
 
-// Home Assistant's frontend system data, kept in memory.
+// The Casa UI integration's shared app configurations, kept in memory.
 function fakeSystemData(records = null) {
-  const state = {
-    document: records
+  const server = createFakeSharedDocumentServer({
+    app_configurations: records
       ? {
           schema: APP_CONFIGURATIONS_SCHEMA,
           version: APP_CONFIGURATIONS_VERSION,
@@ -57,13 +58,15 @@ function fakeSystemData(records = null) {
           apps: { [AUTOMATIONS_BUILDER_APP_ID]: { records, deleted: {} } },
         }
       : null,
+  });
+  const state = {
+    get document() {
+      return server.value('app_configurations');
+    },
   };
   const callApi = vi.fn(async (message) => {
-    if (message.type === 'frontend/get_system_data') return { value: state.document };
-    if (message.type === 'frontend/set_system_data') {
-      state.document = message.value;
-      return null;
-    }
+    const answer = server.handle(message);
+    if (answer !== null) return answer;
     throw new Error('unknown command');
   });
   const shared = () => state.document?.apps[AUTOMATIONS_BUILDER_APP_ID];
@@ -235,7 +238,7 @@ describe('automations workspace', () => {
     expect(workspace.onCallRest).not.toHaveBeenCalled();
     await waitFor(() => expect(workspace.onCallApi).toHaveBeenCalled());
     expect(
-      workspace.onCallApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data'),
+      workspace.onCallApi.mock.calls.some(([message]) => message.type === 'casaui/config/set'),
     ).toBe(false);
   });
 

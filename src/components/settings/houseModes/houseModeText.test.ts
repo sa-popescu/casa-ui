@@ -12,6 +12,7 @@ import {
   toggleActionTarget,
 } from './houseModesEditorModel';
 import { describeHouseModeAction, describeHouseModeTriggers, houseModeSummary, type HouseModeNames } from './houseModeText';
+import { at } from '../../../test/must';
 
 const ro = (key: TranslationKey, params?: Record<string, string | number>) => translateForLocale('ro', key, params);
 const en = (key: TranslationKey, params?: Record<string, string | number>) => translateForLocale('en', key, params);
@@ -25,7 +26,10 @@ const modeName = (modeId: string) => modes.find((mode) => mode.id === modeId)?.n
 
 describe('house modes in words', () => {
   it('describes every kind of action in Romanian', () => {
-    const [home, away, night, vacation] = modes;
+    const home = at(modes, 0);
+    const away = at(modes, 1);
+    const night = at(modes, 2);
+    const vacation = at(modes, 3);
     expect(home.actions.map((action) => describeHouseModeAction(action, names, ro))).toEqual([
       'Aprinde luminile din Hol intrare la 60%',
       'Setează AC Gree: Încălzire, 21,5°',
@@ -37,8 +41,8 @@ describe('house modes in words', () => {
       'Încuie toate încuietorile',
       'Rulează scriptul Plecare',
     ]);
-    expect(describeHouseModeAction(night.actions[1], names, ro)).toBe('Oprește AC Gree');
-    expect(describeHouseModeAction(vacation.actions[0], names, ro)).toBe('Încuie Ușa');
+    expect(describeHouseModeAction(at(night.actions, 1), names, ro)).toBe('Oprește AC Gree');
+    expect(describeHouseModeAction(at(vacation.actions, 0), names, ro)).toBe('Încuie Ușa');
     const legacyUnlock = { kind: 'locks' as const, command: 'unlock' as const, scope: 'entities' as const, targets: ['lock.usa'] };
     expect(describeHouseModeAction(legacyUnlock, names, ro)).toBe('Descuia Ușa (nu mai rulează)');
     expect(houseModeActionIssue(legacyUnlock)).toBe('houseModes.issue.unlockRemoved');
@@ -50,7 +54,10 @@ describe('house modes in words', () => {
   });
 
   it('says when a mode starts by itself, with plurals', () => {
-    const [home, away, night, vacation] = modes;
+    const home = at(modes, 0);
+    const away = at(modes, 1);
+    const night = at(modes, 2);
+    const vacation = at(modes, 3);
     expect(describeHouseModeTriggers(away, modeName, ro)).toEqual([
       'la 10 minute după ce pleacă toată lumea',
       'Doar din: Acasă, Noapte',
@@ -66,9 +73,9 @@ describe('house modes in words', () => {
   });
 
   it('summarises a mode', () => {
-    expect(houseModeSummary(modes[1], ro)).toBe('5 acțiuni · pornește singur');
-    expect(houseModeSummary(modes[3], ro)).toBe('1 acțiune');
-    expect(houseModeSummary({ ...modes[3], actions: [] }, en)).toBe('No actions');
+    expect(houseModeSummary(at(modes, 1), ro)).toBe('5 acțiuni · pornește singur');
+    expect(houseModeSummary(at(modes, 3), ro)).toBe('1 acțiune');
+    expect(houseModeSummary({ ...at(modes, 3), actions: [] }, en)).toBe('No actions');
   });
 });
 

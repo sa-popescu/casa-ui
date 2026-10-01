@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { at } from '../../test/must';
 import {
   appendMusicPage,
   canFavoriteMusicItem,
@@ -95,7 +96,7 @@ describe('music items', () => {
     expect(answer?.albums).toHaveLength(1);
     expect(answer?.playlists).toEqual([]);
     expect(answer?.tracks[0]).toMatchObject({ album: 'Azi', duration: 185 });
-    expect(answer?.radios[0].name).toBe('Radio ZU');
+    expect(at(answer?.radios, 0).name).toBe('Radio ZU');
   });
 
   it('reads an item with a page of its tracks', () => {
@@ -105,7 +106,7 @@ describe('music items', () => {
       albums: null,
     });
     expect(answer?.tracks).toMatchObject({ total: 1000, hasMore: true, page: 0 });
-    expect(answer?.tracks?.items[0].uri).toBe('spotify--Ab12://track/x');
+    expect(at(answer?.tracks?.items, 0).uri).toBe('spotify--Ab12://track/x');
     expect(answer?.albums).toBeNull();
     expect(parseMusicItemAnswer({ item: raw({ kind: 'genre' }) })).toBeNull();
   });
@@ -155,7 +156,7 @@ describe('music presentation', () => {
     const items = [item({}), item({ uri: 'library://album/13' })];
     const changed = withMusicFavorite(items, 'library://album/13', true);
     expect(changed[0]).toBe(items[0]);
-    expect(changed[1].favorite).toBe(true);
+    expect(at(changed, 1).favorite).toBe(true);
     expect(appendMusicPage(items, [item({}), item({ uri: 'library://album/14' })]).map((entry) => entry.uri)).toEqual([
       'library://album/12',
       'library://album/13',

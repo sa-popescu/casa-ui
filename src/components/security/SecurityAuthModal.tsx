@@ -195,8 +195,9 @@ export function SecurityAuthModal({
         panel.focus();
         return;
       }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
+      // Not empty: the empty case returned above.
+      const first = focusable[0]!;
+      const last = focusable[focusable.length - 1]!;
       const active = document.activeElement;
       if (event.shiftKey && (active === first || active === panel || !panel.contains(active))) {
         event.preventDefault();

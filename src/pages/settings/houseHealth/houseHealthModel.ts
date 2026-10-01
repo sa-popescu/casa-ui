@@ -454,12 +454,14 @@ export function buildUnavailableReport(input: HouseHealthInput, lookups = buildL
     const whole = group.deviceId ? group.entities.length >= total : true;
     const sinceValues = group.entities.map((entity) => entity.since).filter((value): value is number => value !== undefined);
     const sinceMs = sinceValues.length > 0 ? Math.min(...sinceValues) : undefined;
-    const firstEntry = lookups.registryByEntity.get(group.entities[0].entityId);
+    // A group only exists once an entity was pushed to it.
+    const firstEntity = group.entities[0]!;
+    const firstEntry = lookups.registryByEntity.get(firstEntity.entityId);
     const mediaOnly = isMediaOnly(lookups, group.deviceId, group.entities.map((entity) => entity.entityId));
     const row: UnavailableDevice = {
       key,
       deviceId: group.deviceId,
-      name: deviceName(device) ?? (group.deviceId ? group.entities[0].name : undefined),
+      name: deviceName(device) ?? (group.deviceId ? firstEntity.name : undefined),
       areaName: group.deviceId ? areaNameFor(lookups, undefined, device) ?? areaNameFor(lookups, firstEntry, device) : undefined,
       unavailable: group.entities
         .map(({ entityId, name }) => ({ entityId, name }))

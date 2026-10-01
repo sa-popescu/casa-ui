@@ -142,7 +142,7 @@ describe('useLastKnownHomeRecorder', () => {
     vi.setSystemTime(NOW + 20_000);
     rerender({ connected: false });
     const last = loadLastKnownHome(window.localStorage, NOW + 20_000);
-    expect(last?.states['light.hall'].state).toBe('off');
+    expect(last?.states['light.hall']?.state).toBe('off');
     expect(last?.savedAt).toBe(NOW + 20_000);
   });
 

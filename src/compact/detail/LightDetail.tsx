@@ -46,10 +46,12 @@ export function hsToHex([hue, saturation]: [number, number]): string {
 }
 
 export function hexToHs(hex: string): [number, number] | undefined {
-  const match = /^#?([0-9a-f]{6})$/i.exec(hex.trim());
-  if (!match) return undefined;
-  const value = Number.parseInt(match[1], 16);
-  const [r, g, b] = [(value >> 16) & 255, (value >> 8) & 255, value & 255].map((channel) => channel / 255);
+  const digits = /^#?([0-9a-f]{6})$/i.exec(hex.trim())?.[1];
+  if (!digits) return undefined;
+  const value = Number.parseInt(digits, 16);
+  const r = ((value >> 16) & 255) / 255;
+  const g = ((value >> 8) & 255) / 255;
+  const b = (value & 255) / 255;
   const max = Math.max(r, g, b);
   const delta = max - Math.min(r, g, b);
   let hue = 0;

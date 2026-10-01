@@ -185,8 +185,8 @@ export function normalizeAreasForSuggestions(
     .map((area) => {
       const normalizedName = normalizeRoomText(area.name);
       const roomWords = roomWordsIn(normalizedName);
-      const isPlainRoomName = [...roomWords].some((key) =>
-        ROOM_WORD_GROUPS[key].some((alias) => normalizeRoomText(alias) === normalizedName),
+      const isPlainRoomName = Object.entries(ROOM_WORD_GROUPS).some(
+        ([key, aliases]) => roomWords.has(key) && aliases.some((alias) => normalizeRoomText(alias) === normalizedName),
       );
       return { areaId: area.area_id, areaName: area.name, normalizedName, roomWords, isPlainRoomName };
     });
@@ -222,9 +222,9 @@ export function suggestAreaFromText(
     // The most specific name wins: a device called "Dormitor Alex speaker"
     // names both "Dormitor" and "Dormitor Alex", and it means the second one.
     const longest = Math.max(...namedAreas.map((area) => area.normalizedName.length));
-    const best = namedAreas.filter((area) => area.normalizedName.length === longest);
-    if (best.length !== 1) return null;
-    return { areaId: best[0].areaId, areaName: best[0].areaName, basis: 'area_name' };
+    const best = onlyItem(namedAreas.filter((area) => area.normalizedName.length === longest));
+    if (!best) return null;
+    return { areaId: best.areaId, areaName: best.areaName, basis: 'area_name' };
   }
 
   const deviceRoomWords = roomWordsIn(haystack);
@@ -233,16 +233,22 @@ export function suggestAreaFromText(
   const matches = areas.filter((area) =>
     [...area.roomWords].some((key) => deviceRoomWords.has(key)),
   );
-  if (matches.length === 1) {
-    return { areaId: matches[0].areaId, areaName: matches[0].areaName, basis: 'room_word' };
+  const onlyMatch = onlyItem(matches);
+  if (onlyMatch) {
+    return { areaId: onlyMatch.areaId, areaName: onlyMatch.areaName, basis: 'room_word' };
   }
   if (matches.length === 0) return null;
 
-  const plain = matches.filter((area) => area.isPlainRoomName);
-  if (plain.length === 1) {
-    return { areaId: plain[0].areaId, areaName: plain[0].areaName, basis: 'room_word' };
+  const plain = onlyItem(matches.filter((area) => area.isPlainRoomName));
+  if (plain) {
+    return { areaId: plain.areaId, areaName: plain.areaName, basis: 'room_word' };
   }
   return null;
+}
+
+/** The single item of a list, or undefined when it holds none or several. */
+function onlyItem<T>(items: readonly T[]): T | undefined {
+  return items.length === 1 ? items[0] : undefined;
 }
 
 function domainOf(entityId: string): string {

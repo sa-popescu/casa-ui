@@ -91,12 +91,12 @@ export function DetailSheet({ open, onClose, title, subtitle, icon: Icon, tone =
       }
       if (event.key !== 'Tab' || !sheet) return;
       const focusable = Array.from(sheet.querySelectorAll<HTMLElement>(FOCUSABLE));
-      if (focusable.length === 0) {
+      const firstElement = focusable[0];
+      const lastElement = focusable[focusable.length - 1];
+      if (!firstElement || !lastElement) {
         event.preventDefault();
         return;
       }
-      const firstElement = focusable[0];
-      const lastElement = focusable[focusable.length - 1];
       const onSheetItself = document.activeElement === sheet;
       if (event.shiftKey && (onSheetItself || document.activeElement === firstElement)) {
         event.preventDefault();

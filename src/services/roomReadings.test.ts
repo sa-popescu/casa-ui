@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import {
   disambiguateEntityLabels,
   hasRecordedHistory,
@@ -77,7 +78,7 @@ describe('disambiguateEntityLabels', () => {
       { entityId: 'sensor.socket_ozone_voltage', name: 'Socket - OzonePurifier Voltage' },
     ]);
     expect(labels.map((entry) => entry.label)).toEqual(['Power', 'Current', 'Voltage']);
-    expect(labels[0].fullName).toBe('Socket - OzonePurifier Power');
+    expect(at(labels, 0).fullName).toBe('Socket - OzonePurifier Power');
   });
 
   it('leaves a shared prefix alone when the difference is only an ordinal', () => {
@@ -101,7 +102,7 @@ describe('disambiguateEntityLabels', () => {
       { entityId: 'sensor.plug_a_power', name: 'Power' },
       { entityId: 'sensor.plug_b_energy', name: 'Power' },
     ]);
-    expect(labels[0].label).toBe('Power · Power');
-    expect(labels[1].label).toBe('Power · Energy');
+    expect(at(labels, 0).label).toBe('Power · Power');
+    expect(at(labels, 1).label).toBe('Power · Energy');
   });
 });

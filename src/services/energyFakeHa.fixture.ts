@@ -8,6 +8,7 @@
 import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
 import type { DashboardHaApiCaller } from './haDashboardConfigurationRepository';
 import { addLocalDays, addLocalMonths, HOUR_MS, startOfLocalDay, startOfLocalHour, startOfLocalMonth } from './energyInsightsModel';
+import { createFakeSharedDocumentServer } from './haSharedDocuments.fixture';
 
 export type FakeRowValue = { change?: number; mean?: number } | null;
 export type FakeSeries = Record<string, (rowStart: number, period: 'hour' | 'day' | 'month') => FakeRowValue>;
@@ -66,7 +67,7 @@ export function createFakeEnergyHa({
   appConfigurations?: Record<string, unknown> | null;
 }) {
   const calls: Array<Record<string, unknown>> = [];
-  let stored = appConfigurations;
+  const sharedDocuments = createFakeSharedDocumentServer({ app_configurations: appConfigurations });
   const callApi: DashboardHaApiCaller = async (message) => {
     calls.push(message);
     if (!validatePanelApiMessage(message)) throw new Error('call-api message not allowed.');
@@ -98,16 +99,12 @@ export function createFakeEnergyHa({
         return result;
       }
       case 'casaui/config/get':
-        // An integration without shared documents: the frontend system data is used.
-        throw Object.assign(new Error('Unknown command.'), { code: 'unknown_command' });
-      case 'frontend/get_system_data':
-        return { value: stored };
-      case 'frontend/set_system_data':
-        stored = message.value as Record<string, unknown> | null;
-        return null;
+      case 'casaui/config/set':
+        // The integration's shared documents: the tariff lives in app_configurations.
+        return sharedDocuments.handle(message);
       default:
         throw new Error(`Unexpected ${String(message.type)}`);
     }
   };
-  return { callApi, calls, appConfigurations: () => stored };
+  return { callApi, calls, appConfigurations: () => sharedDocuments.value('app_configurations') };
 }

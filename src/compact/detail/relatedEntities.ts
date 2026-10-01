@@ -193,7 +193,7 @@ export function findRelatedEntities({
   const settings: DetailSetting[] = [];
   let battery: RelatedEntities['battery'];
   for (const entry of siblings) {
-    const domain = entry.entityId.split('.')[0];
+    const domain = entry.entityId.split('.')[0]!;
     const entity = states[entry.entityId];
     if (!entity || isEntityUnavailable(entry.entityId, entity.state)) continue;
     if (TOGGLE_DOMAINS.has(domain)) {
@@ -260,7 +260,7 @@ function appendLinked(
     shown.add(linkedId);
     const entity = states[linkedId];
     if (!entity || isEntityUnavailable(linkedId, entity.state)) continue;
-    const domain = linkedId.split('.')[0];
+    const domain = linkedId.split('.')[0]!;
     const friendly = entity.rawAttributes?.friendly_name;
     const label = typeof friendly === 'string' && friendly.trim() ? friendly.trim() : linkedId;
     if (TOGGLE_DOMAINS.has(domain)) {

@@ -6,6 +6,7 @@ import type { HaEntityStateMap } from '../../../types/ha';
 import { SAMPLE_FINGERPRINT, sampleDocument, sampleRule } from '../../../services/notificationRulesProtocol.fixture';
 import type { NotificationRule } from '../../../services/notificationRulesProtocol';
 import SettingsNotificationsPage from './SettingsNotificationsPage';
+import { at } from '../../../test/must';
 
 const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
 
@@ -92,9 +93,9 @@ describe('SettingsNotificationsPage', () => {
     fireEvent.click(await screen.findByRole('switch', { name: 'Activează regula Frigider' }));
     await screen.findByText('Regulile au fost salvate.');
     expect(writes).toHaveLength(2);
-    expect(writes[0].expected_fingerprint).toBe(SAMPLE_FINGERPRINT);
-    expect(writes[1].expected_fingerprint).toBe('b'.repeat(64));
-    const rules = (writes[1].value as { rules: NotificationRule[] }).rules;
+    expect(at(writes, 0).expected_fingerprint).toBe(SAMPLE_FINGERPRINT);
+    expect(at(writes, 1).expected_fingerprint).toBe('b'.repeat(64));
+    const rules = (at(writes, 1).value as { rules: NotificationRule[] }).rules;
     expect(rules.map((rule) => [rule.id, rule.enabled])).toEqual([['r1', false], ['r9', true]]);
   });
 
@@ -119,8 +120,8 @@ describe('SettingsNotificationsPage', () => {
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
     await screen.findByText('Regulile au fost salvate.');
-    expect(writes[0].expected_fingerprint).toBeNull();
-    const [rule] = (writes[0].value as { rules: NotificationRule[] }).rules;
+    expect(at(writes, 0).expected_fingerprint).toBeNull();
+    const [rule] = (at(writes, 0).value as { rules: NotificationRule[] }).rules;
     expect(rule).toMatchObject({
       kind: 'left_open',
       entities: ['cover.garage'],

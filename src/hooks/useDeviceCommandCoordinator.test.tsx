@@ -5,6 +5,7 @@ import {
   DEFAULT_SLOW_COMMAND_GRACE_MS,
   useDeviceCommandCoordinator,
 } from './useDeviceCommandCoordinator';
+import { must } from '../test/must';
 
 describe('useDeviceCommandCoordinator', () => {
   afterEach(() => {
@@ -138,9 +139,9 @@ describe('useDeviceCommandCoordinator', () => {
       });
     });
     act(() => vi.advanceTimersByTime(10_000));
-    expect(result.current.statuses['switch.turn_on:switch.fridge_express'].slow).toBeUndefined();
+    expect(must(result.current.statuses['switch.turn_on:switch.fridge_express'], 'the fridge command status').slow).toBeUndefined();
     act(() => vi.advanceTimersByTime(10_001));
-    expect(result.current.statuses['switch.turn_on:switch.fridge_express'].slow).toBe(true);
+    expect(must(result.current.statuses['switch.turn_on:switch.fridge_express'], 'the fridge command status').slow).toBe(true);
   });
 
   it('confirms momentary commands from the accepted service response', async () => {

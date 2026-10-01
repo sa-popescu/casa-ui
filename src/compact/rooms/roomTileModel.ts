@@ -49,7 +49,7 @@ export type RoomRegistryEntity = {
 };
 
 function domainOf(entityId: string) {
-  return entityId.split('.')[0];
+  return entityId.split('.')[0]!;
 }
 
 function rankOf(domain: string) {

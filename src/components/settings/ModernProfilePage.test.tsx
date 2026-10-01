@@ -3,6 +3,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import ModernProfilePage from './ModernProfilePage';
+import { at } from '../../test/must';
 
 const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
 
@@ -109,13 +110,13 @@ describe('ModernProfilePage', () => {
     try {
       render(<ModernProfilePage {...baseProps} navigationRoute="/profile/security" />);
 
-      fireEvent.click(pageRemoveButtons()[0]);
+      fireEvent.click(at(pageRemoveButtons(), 0));
       expect(nativeConfirm).not.toHaveBeenCalled();
       const dialog = screen.getByRole('dialog', { name: 'Rimuovere la conferma sul dispositivo?' });
       fireEvent.click(within(dialog).getByRole('button', { name: 'Annulla' }));
       expect(pageRemoveButtons()).toHaveLength(1);
 
-      fireEvent.click(pageRemoveButtons()[0]);
+      fireEvent.click(at(pageRemoveButtons(), 0));
       const confirmDialog = screen
         .getAllByRole('dialog', { name: 'Rimuovere la conferma sul dispositivo?' })
         .at(-1)!;

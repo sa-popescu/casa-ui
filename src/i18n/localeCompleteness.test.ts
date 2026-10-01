@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { SUPPORTED_LOCALES, translateForLocale, type AppLocale } from './I18nProvider';
 import { TRANSLATIONS, type TranslationKey } from './translations';
+import { must } from '../test/must';
 
 const REFERENCE_LOCALE: AppLocale = 'en';
 const referenceKeys = Object.keys(TRANSLATIONS[REFERENCE_LOCALE]) as TranslationKey[];
@@ -10,7 +11,7 @@ const referenceKeys = Object.keys(TRANSLATIONS[REFERENCE_LOCALE]) as Translation
 // listed once: a locale may repeat a value in its branches or not at all.
 function placeholdersIn(message: string) {
   const names = new Set<string>();
-  for (const match of message.matchAll(/\{([a-zA-Z0-9_]+)(?:\}|,\s*plural,)/g)) names.add(match[1]);
+  for (const match of message.matchAll(/\{([a-zA-Z0-9_]+)(?:\}|,\s*plural,)/g)) names.add(must(match[1], 'a placeholder name'));
   return [...names].sort();
 }
 
@@ -39,7 +40,7 @@ describe('translation catalogs', () => {
 
   it.each(SUPPORTED_LOCALES)('has no blank message in %s', (locale) => {
     const catalog = TRANSLATIONS[locale] as Record<string, string>;
-    const blank = referenceKeys.filter((key) => catalog[key].trim().length === 0);
+    const blank = referenceKeys.filter((key) => must(catalog[key], `${locale} ${key}`).trim().length === 0);
     expect(blank, `${locale} has ${blank.length} blank message(s)`).toEqual([]);
   });
 
@@ -47,8 +48,8 @@ describe('translation catalogs', () => {
     const catalog = TRANSLATIONS[locale] as Record<string, string>;
     const reference = TRANSLATIONS[REFERENCE_LOCALE] as Record<string, string>;
     const mismatched = referenceKeys.filter((key) => {
-      const expected = placeholdersIn(reference[key]).join(',');
-      const actual = placeholdersIn(catalog[key]).join(',');
+      const expected = placeholdersIn(must(reference[key], `${REFERENCE_LOCALE} ${key}`)).join(',');
+      const actual = placeholdersIn(must(catalog[key], `${locale} ${key}`)).join(',');
       return expected !== actual;
     });
     expect(

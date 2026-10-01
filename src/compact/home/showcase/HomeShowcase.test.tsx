@@ -8,6 +8,7 @@ import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../../i18n/I18nProvider';
 import { GENERATED_SECTION_ID_PREFIX } from '../../../services/dashboardGenerator';
 import { createHaEntityStore } from '../../../services/haEntityStore';
 import { createHaRegistryService } from '../../../services/haRegistryService';
+import { at } from '../../../test/must';
 import type { DashboardSection, Widget } from '../../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { ToastViewport } from '../../shell/CommandToasts';
@@ -160,17 +161,17 @@ describe('Home hero', () => {
     const strip = await screen.findByRole('region', { name: 'Next hours' });
     const slots = strip.querySelectorAll('li');
     expect(slots).toHaveLength(24);
-    expect(slots[0].textContent).toContain('Now');
-    expect(slots[0].textContent).toContain('15°');
-    expect(slots[0].textContent).toContain('40%');
-    expect(slots[1].textContent).toContain('21:00');
+    expect(at(slots, 0).textContent).toContain('Now');
+    expect(at(slots, 0).textContent).toContain('15°');
+    expect(at(slots, 0).textContent).toContain('40%');
+    expect(at(slots, 1).textContent).toContain('21:00');
 
     const scrollBy = vi.fn();
     const scrollTo = vi.fn();
     Object.assign(strip, { scrollBy, scrollTo });
     expect(strip.tabIndex).toBe(0);
     fireEvent.keyDown(strip, { key: 'ArrowRight' });
-    expect(scrollBy.mock.calls[0][0].left).toBeGreaterThan(0);
+    expect(at(scrollBy.mock.calls, 0)[0].left).toBeGreaterThan(0);
     fireEvent.keyDown(strip, { key: 'End' });
     expect(scrollTo).toHaveBeenCalledWith({ left: strip.scrollWidth });
   });
@@ -233,7 +234,7 @@ describe('Lights panel', () => {
     expect(all.onSetLightsPower).toHaveBeenCalledWith([lamp, strip], false);
     expect(drafts).toHaveLength(1);
     expect(drafts[0]).toMatchObject({ tone: 'info', title: 'Turning off 2 lights', action: { label: 'Undo' } });
-    drafts[0].action?.run();
+    at(drafts, 0).action?.run();
     expect(all.onSetLightsPower).toHaveBeenLastCalledWith([lamp, strip], true);
   });
 
@@ -316,7 +317,7 @@ describe('Lights panel with the registry', () => {
     fireEvent.click(within(panel).getByRole('button', { name: 'Show all (12)' }));
 
     fireEvent.click(within(panel).getByRole('button', { name: 'Turn on Bulb 2' }));
-    const [targets, on] = vi.mocked(all.onSetLightsPower!).mock.calls[0];
+    const [targets, on] = at(vi.mocked(all.onSetLightsPower!).mock.calls, 0);
     expect(targets.map((target) => target.entityId)).toEqual(['light.bulb_2']);
     expect(on).toBe(true);
     expect(all.onToggleTile).not.toHaveBeenCalled();
@@ -362,7 +363,7 @@ describe('Lights panel with the registry', () => {
   it('turns off every light that is on, card or not', () => {
     const all = renderHome({ states: registryStates, areas, lightRegistry });
     fireEvent.click(screen.getByRole('button', { name: 'Turn all off' }));
-    const [targets, on] = vi.mocked(all.onSetLightsPower!).mock.calls[0];
+    const [targets, on] = at(vi.mocked(all.onSetLightsPower!).mock.calls, 0);
     expect(targets.map((target) => target.entityId)).toEqual(['light.lamp', 'switch.kitchen_ambient_light', 'light.bulb_1']);
     expect(on).toBe(false);
   });

@@ -16,7 +16,7 @@ const cover = (n: number) => `/api/casaui/music/image/${'S'.repeat(43)}/${n.toSt
 const item = (kind: string, n: number, extra: Record<string, unknown> = {}) => ({
   uri: `library://${kind}/${n}`,
   kind,
-  name: `${kind[0].toUpperCase()}${kind.slice(1)} ${n}`,
+  name: `${kind.charAt(0).toUpperCase()}${kind.slice(1)} ${n}`,
   version: null,
   artists: kind === 'album' || kind === 'track' ? ['Ana Blandiana'] : [],
   album: kind === 'track' ? 'Album 1' : null,
@@ -26,7 +26,7 @@ const item = (kind: string, n: number, extra: Record<string, unknown> = {}) => (
   image: n % 2 ? cover(n) : null,
   ...extra,
 });
-const LIBRARY: Record<string, ReturnType<typeof item>[]> = {
+const LIBRARY: Record<'albums' | 'artists' | 'playlists' | 'tracks', ReturnType<typeof item>[]> = {
   albums: Array.from({ length: 45 }, (_, index) => item('album', index + 1)),
   artists: [item('artist', 1), item('artist', 2)],
   playlists: [item('playlist', 1)],
@@ -40,7 +40,7 @@ function fakeApi() {
     const type = String(message.type);
     if (failures[type]) throw new Error(failures[type]);
     if (type === 'casaui/music/browse') {
-      const all = LIBRARY[String(message.kind)] ?? [];
+      const all = new Map(Object.entries(LIBRARY)).get(String(message.kind)) ?? [];
       const limit = Number(message.limit);
       const page = Number(message.page);
       const pool = message.favorite ? all.filter((entry) => entry.favorite) : all;

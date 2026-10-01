@@ -73,8 +73,9 @@ export function useProfileMovement({
   useEffect(() => {
     setMovementPoints(source.basePoints);
     setMovementTimeline(source.baseTimeline);
-    if (source.baseTimeline.length > 0) {
-      setMovementUpdatedLabel(t('home.updatedAt', { time: source.baseTimeline[0].timestampLabel }));
+    const latestEntry = source.baseTimeline[0];
+    if (latestEntry) {
+      setMovementUpdatedLabel(t('home.updatedAt', { time: latestEntry.timestampLabel }));
       return;
     }
     setMovementUpdatedLabel('');

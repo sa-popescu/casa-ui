@@ -181,9 +181,10 @@ function normalizeName(value: string) {
 
 /** How many leading words two word lists share. */
 function commonPrefixLength(left: string[], right: string[]) {
-  const limit = Math.min(left.length, right.length);
   let index = 0;
-  while (index < limit && left[index].toLowerCase() === right[index].toLowerCase()) {
+  for (const word of left) {
+    const other = right[index];
+    if (other === undefined || word.toLowerCase() !== other.toLowerCase()) break;
     index += 1;
   }
   return index;
@@ -237,8 +238,8 @@ export function disambiguateEntityLabels(
 
   // Cluster by the first two words: entities that do not even start alike were
   // never at risk of colliding, and shortening them would only lose meaning.
-  const clusters = new Map<string, number[]>();
-  result.forEach((entry, index) => {
+  const clusters = new Map<string, DisambiguatedLabel[]>();
+  result.forEach((entry) => {
     const words = toWords(entry.fullName);
     if (words.length <= MIN_SHARED_PREFIX_WORDS) return;
     const key = words
@@ -246,27 +247,28 @@ export function disambiguateEntityLabels(
       .map((word) => word.toLowerCase())
       .join(' ');
     const bucket = clusters.get(key);
-    if (bucket) bucket.push(index);
-    else clusters.set(key, [index]);
+    if (bucket) bucket.push(entry);
+    else clusters.set(key, [entry]);
   });
 
-  clusters.forEach((indices) => {
-    if (indices.length < 2) return;
-    const wordsByIndex = indices.map((index) => toWords(result[index].fullName));
-    let shared = wordsByIndex[0].length;
-    for (let position = 1; position < wordsByIndex.length; position += 1) {
-      shared = Math.min(shared, commonPrefixLength(wordsByIndex[0], wordsByIndex[position]));
+  clusters.forEach((entries) => {
+    const members = entries.map((entry) => ({ entry, words: toWords(entry.fullName) }));
+    const [first, ...others] = members;
+    if (!first || others.length === 0) return;
+    let shared = first.words.length;
+    for (const other of others) {
+      shared = Math.min(shared, commonPrefixLength(first.words, other.words));
     }
     if (shared < MIN_SHARED_PREFIX_WORDS) return;
 
-    const remainders = wordsByIndex.map((words) => words.slice(shared).join(' ').trim());
+    const renamed = members.map(({ entry, words }) => ({ entry, remainder: words.slice(shared).join(' ').trim() }));
     const usable =
-      remainders.every((remainder) => remainder.length >= MIN_REMAINDER_LENGTH) &&
-      new Set(remainders.map(normalizeName)).size === remainders.length;
+      renamed.every(({ remainder }) => remainder.length >= MIN_REMAINDER_LENGTH) &&
+      new Set(renamed.map(({ remainder }) => normalizeName(remainder))).size === renamed.length;
     if (!usable) return;
 
-    indices.forEach((index, position) => {
-      result[index].label = remainders[position];
+    renamed.forEach(({ entry, remainder }) => {
+      entry.label = remainder;
     });
   });
 

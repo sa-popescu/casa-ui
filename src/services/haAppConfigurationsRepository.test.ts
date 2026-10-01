@@ -27,17 +27,9 @@ describe('HaAppConfigurationsRepository', () => {
     })).toBeNull();
   });
 
-  it('writes, verifies and reloads a house-wide app configuration', async () => {
-    // Written by the mocked API: the cast keeps TypeScript from narrowing it to null.
-    let stored = null as SharedAppConfigurationsDocument | null;
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') return { value: stored };
-      if (message.type === 'frontend/set_system_data') {
-        stored = message.value as SharedAppConfigurationsDocument;
-        return null;
-      }
-      throw new Error('unsupported');
-    });
+  it('writes and reloads a house-wide app configuration', async () => {
+    const server = createFakeSharedDocumentServer();
+    const callApi = vi.fn(async (message: Record<string, unknown>) => server.handle(message));
     const repository = createHaAppConfigurationsRepository({
       callApi,
       isConnected: () => true,
@@ -52,6 +44,7 @@ describe('HaAppConfigurationsRepository', () => {
     );
 
     expect(saved.status).toBe('saved');
+    const stored = server.value('app_configurations') as SharedAppConfigurationsDocument | null;
     expect(stored?.revision).toBe(1);
     expect(stored?.apps.irrigation).toEqual({ rainSensorEntityId: 'binary_sensor.rain' });
     await expect(repository.load()).resolves.toMatchObject({
@@ -82,7 +75,8 @@ describe('HaAppConfigurationsRepository', () => {
       updatedByUserId: 'other-device',
       apps: { irrigation: { weatherEntityId: 'weather.home' } },
     };
-    const callApi = vi.fn(async (_message: Record<string, unknown>) => ({ value: stored }));
+    const server = createFakeSharedDocumentServer({ app_configurations: stored });
+    const callApi = vi.fn(async (message: Record<string, unknown>) => server.handle(message));
     const repository = createHaAppConfigurationsRepository({
       callApi,
       isConnected: () => true,
@@ -91,7 +85,7 @@ describe('HaAppConfigurationsRepository', () => {
 
     const result = await repository.saveAppConfiguration('irrigation', {}, 2, 'owner-id');
     expect(result.status).toBe('conflict');
-    expect(callApi.mock.calls.some(([message]) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(callApi.mock.calls.some(([message]) => message.type === 'casaui/config/set')).toBe(false);
   });
 });
 
@@ -176,22 +170,16 @@ describe('HaAppConfigurationsRepository through the Casa UI integration', () => 
     expect(server.value('app_configurations')).toBeNull();
   });
 
-  it('keeps using the frontend system data when the integration has no such command', async () => {
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
-    let stored: SharedAppConfigurationsDocument | null = documentAt(2, {});
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') return { value: stored };
-      if (message.type === 'frontend/set_system_data') {
-        stored = message.value as SharedAppConfigurationsDocument;
-        return null;
-      }
-      throw new Error('Unknown command.');
+  it('answers unsupported without the integration, and never uses the frontend system data', async () => {
+    const callApi = vi.fn(async (_message: Record<string, unknown>) => {
+      throw { code: 'unknown_command', message: 'Unknown command.' };
     });
     const repository = createHaAppConfigurationsRepository({ callApi, isConnected: () => true, canManage: () => true });
 
+    await expect(repository.load()).resolves.toEqual({ status: 'unsupported' });
     await expect(repository.saveAppConfiguration('tv.digitv', { favourites: [] }, 2, 'owner-id'))
-      .resolves.toMatchObject({ status: 'saved', document: { revision: 3 } });
-    expect(callApi.mock.calls.filter(([message]) => message.type === 'casaui/config/get')).toHaveLength(1);
-    expect(callApi.mock.calls.some(([message]) => message.type === 'casaui/config/set')).toBe(false);
+      .resolves.toEqual({ status: 'unsupported' });
+    const types = callApi.mock.calls.map(([message]) => message.type);
+    expect(types).toEqual(['casaui/config/get', 'casaui/config/get']);
   });
 });

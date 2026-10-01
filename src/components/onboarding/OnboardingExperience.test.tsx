@@ -96,8 +96,12 @@ describe('OnboardingExperience panel discovery', () => {
 
   it('offers the shared configuration fast path before layout and organization', async () => {
     panelCallApi.mockImplementation(async (message: Record<string, unknown>) => {
-      if (message.type !== 'frontend/get_system_data') return null;
+      if (message.type !== 'casaui/config/get' || message.document !== 'shared_house') return null;
       return {
+        document: 'shared_house',
+        revision: 3,
+        updated_at: '2026-08-26T08:30:00+00:00',
+        fingerprint: 'a'.repeat(64),
         value: {
           schema: 'premium-home-house-configuration',
           version: 1,
@@ -166,5 +170,36 @@ describe('OnboardingExperience panel discovery', () => {
         phase: 'done',
       });
     });
+  });
+
+  it('says the Casa UI integration is missing instead of reading the frontend system data', async () => {
+    panelCallApi.mockImplementation(async (message: Record<string, unknown>) => {
+      if (message.type === 'casaui/config/get') throw new Error('Unknown command.');
+      return null;
+    });
+
+    const initialJourney: SetupJourney = {
+      version: 2,
+      phase: 'scan',
+      connectionMethod: 'panel',
+      hassUrl: 'https://ha.example.test',
+      updatedAt: Date.now(),
+    };
+
+    function Harness() {
+      const [journey, setJourney] = useState(initialJourney);
+      return <OnboardingExperience journey={journey} onJourneyChange={setJourney} />;
+    }
+
+    render(
+      <MemoryRouter initialEntries={['/setup']}>
+        <I18nProvider><Harness /></I18nProvider>
+      </MemoryRouter>,
+    );
+
+    expect(await screen.findByText(/non ha l’integrazione Casa UI di cui questa app ha bisogno/)).toBeTruthy();
+    const types = panelCallApi.mock.calls.map(([message]) => message.type);
+    expect(types).toContain('casaui/config/get');
+    expect(types).not.toContain('frontend/get_system_data');
   });
 });

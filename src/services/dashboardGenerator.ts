@@ -719,7 +719,7 @@ export function generateDashboardPlan(
   const rooms: GeneratedRoom[] = [];
   const emptyAreaNames: string[] = [];
   // Two columns of rooms. Each new room goes under the shorter column.
-  const columnBottoms = [0, 0];
+  const columnBottoms: [number, number] = [0, 0];
   let skippedUnavailableCount = 0;
 
   for (const area of selectAreas(input.areas, input.allowedAreaIds)) {

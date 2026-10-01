@@ -47,7 +47,7 @@ export const SecurityAuthModal = React.lazy(loadSecurityAuthModal);
 export const DashboardRecoveryModal = React.lazy(loadDashboardRecoveryModal);
 
 export function prefetchDashboardWorkspace(path: string) {
-  const normalizedPath = path.trim().toLowerCase().split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/';
+  const normalizedPath = path.trim().toLowerCase().split(/[?#]/, 1)[0]!.replace(/\/+$/, '') || '/';
 
   if (normalizedPath === '/rooms') return void loadRoomsDashboard();
   if (normalizedPath.startsWith('/media')) {

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { DeviceCommandStatus } from '../../hooks/useDeviceCommandCoordinator';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
+import { at, must } from '../../test/must';
 import type { HaEntityStateMap } from '../../types/ha';
 import { CommandToasts, ToastViewport } from './CommandToasts';
 import { CONNECTION_LOST_GRACE_MS } from './commandToastModel';
@@ -82,7 +83,7 @@ describe('ToastViewport', () => {
     expect(onOpenEntity).toHaveBeenCalledWith('light.kitchen');
     expect(onDismiss).toHaveBeenCalledWith('toast-1');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Close notification' })[1]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Close notification' }), 1));
     expect(onDismiss).toHaveBeenCalledWith('toast-2');
   });
 
@@ -152,7 +153,7 @@ describe('CommandToasts', () => {
     act(() => vi.advanceTimersByTime(TOAST_DURATION_MS));
     expect(screen.queryByRole('alert')).toBeNull();
 
-    const late = timedOut(now)['light-toggle'];
+    const late = must(timedOut(now)['light-toggle'], 'light-toggle');
     view.update({
       statuses: {
         'light-toggle': { ...late, phase: 'confirmed', rollbackReason: undefined, late: true, updatedAt: Date.now() },

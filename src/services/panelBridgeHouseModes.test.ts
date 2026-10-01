@@ -3,6 +3,7 @@ import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
 import { isDashboardAdministrativeApiMessage } from '../security/dashboardAccess';
+import { at, must } from '../test/must';
 import { SAMPLE_HOUSE_MODES_FINGERPRINT, sampleHouseModes } from './houseModes.fixture';
 
 // Evaluates the bridge that actually ships (the fenced js block the build
@@ -11,7 +12,7 @@ function loadBridge() {
   const documentation = readFileSync(resolve(process.cwd(), 'docs/home-assistant-panel-bridge.md'), 'utf8');
   const match = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/);
   if (!match) throw new Error('The panel bridge source is missing from the documentation.');
-  const source = match[1].replace(
+  const source = must(match[1], 'the panel bridge source').replace(
     'customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
     'if (!customElements.get("ha-dashboard-builder-panel")) customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
   );
@@ -33,8 +34,8 @@ const set = (value: unknown, extra: Record<string, unknown> = {}) => ({
 const withMode = (index: number, patch: Record<string, unknown>) =>
   modes.map((mode, position) => (position === index ? { ...mode, ...patch } : mode));
 const withAction = (action: unknown) => withMode(0, { actions: [action] });
-const withTriggers = (patch: Record<string, unknown>) => withMode(3, { triggers: { ...modes[3].triggers, ...patch } });
-const { icon: _icon, ...modeWithoutIcon } = modes[0];
+const withTriggers = (patch: Record<string, unknown>) => withMode(3, { triggers: { ...at(modes, 3).triggers, ...patch } });
+const { icon: _icon, ...modeWithoutIcon } = at(modes, 0);
 
 // Every shape both ends must agree on: the parent refuses what the app would.
 const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
@@ -46,7 +47,7 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['activate with a user', { type: 'casaui/modes/activate', mode_id: 'away', user_id: 'someone' }, false],
   ['activate with a lock code', { type: 'casaui/modes/activate', mode_id: 'away', code: '1234' }, false],
   ['set the sample modes', set(modes), true],
-  ['set one mode without actions', set([{ ...modes[0], actions: [], triggers: { ...modes[0].triggers, from_modes: [] } }]), true],
+  ['set one mode without actions', set([{ ...at(modes, 0), actions: [], triggers: { ...at(modes, 0).triggers, from_modes: [] } }]), true],
   ['set with a null fingerprint', set(modes, { expected_fingerprint: null }), false],
   ['set with a short fingerprint', set(modes, { expected_fingerprint: 'abc' }), false],
   ['set without a fingerprint', { type: 'casaui/modes/set', modes }, false],
@@ -63,7 +64,7 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['a name over 40 characters', set(withMode(3, { name: 'x'.repeat(41) })), false],
   ['a name with a line break', set(withMode(3, { name: 'Va\ncanță' })), false],
   ['an unknown icon', set(withMode(3, { icon: 'rocket' })), false],
-  ['31 actions', set(withMode(3, { actions: Array(31).fill(modes[1].actions[0]) })), false],
+  ['31 actions', set(withMode(3, { actions: Array(31).fill(at(modes, 1).actions[0]) })), false],
   ['lights on at 40 %', set(withAction({ kind: 'lights', power: 'on', scope: 'entities', targets: ['light.hol'], brightness: 40 })), true],
   ['a brightness when turning off', set(withAction({ kind: 'lights', power: 'off', scope: 'all', targets: [], brightness: 40 })), false],
   ['brightness 0', set(withAction({ kind: 'lights', power: 'on', scope: 'all', targets: [], brightness: 0 })), false],

@@ -1,5 +1,5 @@
 import type { AuthData, HassEntities } from 'home-assistant-js-websocket';
-import type { HaEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
+import type { HaEntityStateMap, WeatherForecastEntry } from '../types/ha';
 import { translateMediaPlayerState } from '../utils/mediaPlayerState';
 import { sanitizeDynamicUrl } from '../security/safeUrl';
 import {
@@ -155,11 +155,12 @@ function isPrivateIpv4(hostname: string) {
   if (parts.length !== 4 || parts.some((part) => !Number.isInteger(part) || part < 0 || part > 255)) {
     return false;
   }
+  // Exactly four parts, checked above.
   return (
     parts[0] === 10 ||
     parts[0] === 127 ||
     (parts[0] === 169 && parts[1] === 254) ||
-    (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) ||
+    (parts[0] === 172 && parts[1]! >= 16 && parts[1]! <= 31) ||
     (parts[0] === 192 && parts[1] === 168)
   );
 }
@@ -346,7 +347,7 @@ export async function exchangeHaOAuthCode(params: {
       }).toString(),
       signal: requestAbortController.signal,
     });
-  } catch (error) {
+  } catch {
     if (params.signal?.aborted) {
       throw new Error(message(locale, 'platform.haLive.oauthCancelled'));
     }
@@ -433,12 +434,12 @@ function resolveEntityPicture(hassUrl: string, picture: string | undefined) {
   });
 }
 
-function toForecastEntries(value: unknown): MockWeatherForecastEntry[] | undefined {
+function toForecastEntries(value: unknown): WeatherForecastEntry[] | undefined {
   if (!Array.isArray(value)) {
     return undefined;
   }
 
-  const entries: MockWeatherForecastEntry[] = [];
+  const entries: WeatherForecastEntry[] = [];
   value.forEach((item) => {
     if (!item || typeof item !== 'object') {
       return;

@@ -3,6 +3,7 @@
 import { act, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useScreenWakeLock } from './useScreenWakeLock';
+import { at } from '../test/must';
 
 class FakeSentinel {
   released = false;
@@ -58,11 +59,11 @@ describe('useScreenWakeLock', () => {
     const { unmount } = renderHook(() => useScreenWakeLock(true));
     await flush();
     expect(request).toHaveBeenCalledExactlyOnceWith('screen');
-    expect(sentinels[0].released).toBe(false);
+    expect(at(sentinels, 0).released).toBe(false);
 
     unmount();
-    expect(sentinels[0].release).toHaveBeenCalledTimes(1);
-    expect(sentinels[0].released).toBe(true);
+    expect(at(sentinels, 0).release).toHaveBeenCalledTimes(1);
+    expect(at(sentinels, 0).released).toBe(true);
   });
 
   it('asks again when the page becomes visible after the browser dropped the lock', async () => {
@@ -70,14 +71,14 @@ describe('useScreenWakeLock', () => {
     await flush();
 
     setVisibility('hidden');
-    sentinels[0].drop();
+    at(sentinels, 0).drop();
     await flush();
     expect(request).toHaveBeenCalledTimes(1);
 
     setVisibility('visible');
     await flush();
     expect(request).toHaveBeenCalledTimes(2);
-    expect(sentinels[1].released).toBe(false);
+    expect(at(sentinels, 1).released).toBe(false);
   });
 
   it('does not stack locks while one is held', async () => {
@@ -123,7 +124,7 @@ describe('useScreenWakeLock', () => {
     expect(request).toHaveBeenCalledTimes(1);
 
     rerender({ active: false });
-    expect(sentinels[0].released).toBe(true);
+    expect(at(sentinels, 0).released).toBe(true);
   });
 
   it('stays silent when the browser refuses or has no wake lock', async () => {

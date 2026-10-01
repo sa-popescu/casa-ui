@@ -135,7 +135,7 @@ export function findLockSensors({
         if (entry.disabledBy || entry.hiddenBy) return false;
         const entity = states[entry.entityId];
         const deviceClass = entry.deviceClass ?? entity?.rawAttributes?.device_class;
-        return typeof deviceClass === 'string' && DOOR_CLASSES.has(deviceClass) && Boolean(entity) && !isEntityUnavailable(entry.entityId, entity.state);
+        return typeof deviceClass === 'string' && DOOR_CLASSES.has(deviceClass) && entity !== undefined && !isEntityUnavailable(entry.entityId, entity.state);
       })
     : undefined;
 

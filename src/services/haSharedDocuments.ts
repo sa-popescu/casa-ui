@@ -9,9 +9,11 @@ import { isRecord } from '../utils/values';
  * the document as it is now. Two devices can therefore never both publish the
  * same revision: the later one gets the earlier one's document to merge with.
  *
- * An integration without these commands (older install, or no integration in
- * a development setup) keeps the documents in the frontend system data. The
- * repositories detect that on their first read and then use that old path.
+ * The integration is required. When Home Assistant does not know the commands
+ * (the integration is missing, not loaded or older than 0.1.0-beta.28) or the
+ * panel bridge refuses them (an older panel file), every call answers
+ * `unsupported` and the dashboard says so; nothing falls back to the frontend
+ * system data, where the documents lived before.
  */
 
 export const SHARED_DOCUMENT_GET_TYPE = 'casaui/config/get';
@@ -45,8 +47,6 @@ export type SharedDocumentFailure =
 
 export type SharedDocumentReadResult =
   | { status: 'ok'; snapshot: SharedDocumentSnapshot }
-  /** The integration does not offer the commands: use the frontend system data. */
-  | { status: 'fallback' }
   | SharedDocumentFailure;
 
 export type SharedDocumentWriteResult =
@@ -56,7 +56,6 @@ export type SharedDocumentWriteResult =
 
 export type SharedDocumentClearResult =
   | { status: 'cleared' }
-  | { status: 'fallback' }
   | SharedDocumentFailure;
 
 export function isSharedDocumentId(value: unknown): value is SharedDocumentId {
@@ -128,11 +127,7 @@ function failure(error: unknown, connected: boolean): SharedDocumentFailure {
   return status === 'error' ? { status, reason: failureMessage(error) || undefined } : { status };
 }
 
-type Support = 'unknown' | 'available' | 'absent';
-
 export class HaSharedDocumentsClient {
-  private support: Support = 'unknown';
-
   constructor(
     private readonly options: {
       callApi: ApiCaller;
@@ -140,15 +135,7 @@ export class HaSharedDocumentsClient {
     },
   ) {}
 
-  /** Whether reads and writes go through the integration's compare-and-set. */
-  get transport(): 'integration' | 'legacy' | 'unknown' {
-    if (this.support === 'available') return 'integration';
-    if (this.support === 'absent') return 'legacy';
-    return 'unknown';
-  }
-
   async read(document: SharedDocumentId): Promise<SharedDocumentReadResult> {
-    if (this.support === 'absent') return { status: 'fallback' };
     if (!this.options.isConnected()) return { status: 'offline' };
     let response: unknown;
     try {
@@ -157,18 +144,12 @@ export class HaSharedDocumentsClient {
         { reportError: false, throwOnError: true },
       );
     } catch (error) {
-      const result = failure(error, this.options.isConnected());
-      return result.status === 'unsupported' ? this.unsupported() : result;
+      return failure(error, this.options.isConnected());
     }
     const snapshot = parseSharedDocumentSnapshot(response, document);
-    if (snapshot) {
-      this.support = 'available';
-      return { status: 'ok', snapshot };
-    }
     // The integration always answers with the document. Anything else came
-    // from something that is not it: a transport without the command.
-    if (this.support === 'unknown') return this.unsupported();
-    return { status: 'error', reason: 'invalid_response' };
+    // from something that is not this version of it.
+    return snapshot ? { status: 'ok', snapshot } : { status: 'unsupported' };
   }
 
   async write(
@@ -176,9 +157,6 @@ export class HaSharedDocumentsClient {
     value: Record<string, unknown> | null,
     expectedFingerprint: string | null,
   ): Promise<SharedDocumentWriteResult> {
-    // Only after a read proved the integration there: a write never decides
-    // the transport, so a half-known state cannot split one document in two.
-    if (this.support !== 'available') return { status: 'unsupported' };
     if (!this.options.isConnected()) return { status: 'offline' };
     let response: unknown;
     try {
@@ -216,13 +194,6 @@ export class HaSharedDocumentsClient {
       if (written.status !== 'conflict') return written;
     }
     return { status: 'error', reason: 'clear_conflict' };
-  }
-
-  private unsupported(): SharedDocumentReadResult {
-    if (this.support === 'available') return { status: 'unsupported' };
-    this.support = 'absent';
-    console.info('[CasaUI:shared-documents] the Casa UI integration has no shared document store; using the frontend system data');
-    return { status: 'fallback' };
   }
 }
 

@@ -1,5 +1,5 @@
 import type { TranslationKey } from '../../i18n/translations';
-import type { HaEntityState, HaEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
+import type { HaEntityState, HaEntityStateMap, WeatherForecastEntry } from '../../types/ha';
 
 export type ForecastKind = 'hourly' | 'daily' | 'twice_daily';
 
@@ -89,7 +89,7 @@ export type WeatherNow = {
 // missing instead of showing a plausible number.
 export function describeWeatherNow(
   entity: HaEntityState | undefined,
-  daily: MockWeatherForecastEntry[] | null | undefined,
+  daily: WeatherForecastEntry[] | null | undefined,
   now: Date = new Date(),
 ): WeatherNow {
   const attributes = entity?.rawAttributes;
@@ -169,7 +169,7 @@ const COMPASS_KEYS: TranslationKey[] = [
 export function compassKey(bearing: number | string | undefined): TranslationKey | null {
   if (typeof bearing !== 'number' || !Number.isFinite(bearing)) return null;
   const normalized = ((bearing % 360) + 360) % 360;
-  return COMPASS_KEYS[Math.round(normalized / 45) % 8];
+  return COMPASS_KEYS[Math.round(normalized / 45) % 8] ?? null;
 }
 
 export function uvLevelKey(value: number): TranslationKey {
@@ -185,7 +185,7 @@ type FormatDate = (value: Date | number, options?: Intl.DateTimeFormatOptions) =
 
 // "14:00" for an hour, "Today" or "Wed" for a day, "Wed, night" for half a day.
 export function forecastLabel(
-  entry: MockWeatherForecastEntry,
+  entry: WeatherForecastEntry,
   index: number,
   kind: ForecastKind,
   t: Translate,

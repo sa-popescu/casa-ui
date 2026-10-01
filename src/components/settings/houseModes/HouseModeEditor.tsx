@@ -30,7 +30,9 @@ function IconChoice({ value, onChange }: { value: HouseModeIcon; onChange: (icon
     if (step === 0) return;
     event.preventDefault();
     const next = (index + step + HOUSE_MODE_ICONS.length) % HOUSE_MODE_ICONS.length;
-    onChange(HOUSE_MODE_ICONS[next]);
+    const nextIcon = HOUSE_MODE_ICONS[next];
+    if (!nextIcon) return;
+    onChange(nextIcon);
     buttonsRef.current[next]?.focus();
   };
   return (

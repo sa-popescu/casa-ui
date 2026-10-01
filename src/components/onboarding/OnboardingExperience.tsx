@@ -43,7 +43,6 @@ import {
   type SetupScanSummary,
 } from '../../services/setupJourney';
 import {
-  HA_SHARED_HOUSE_CONFIGURATION_KEY,
   parseSharedHouseConfiguration,
   type SharedHouseConfiguration,
 } from '../../services/dashboardConfigurationRepository';
@@ -142,6 +141,8 @@ type SharedConfigurationProbeResult =
   | { status: 'found'; document: SharedHouseConfiguration }
   | { status: 'empty' }
   | { status: 'unavailable' }
+  /** Home Assistant has no Casa UI integration this app can use. */
+  | { status: 'integration_missing' }
   | { status: 'invalid' };
 
 async function probeSharedHouseConfiguration(
@@ -150,8 +151,8 @@ async function probeSharedHouseConfiguration(
     options?: { reportError?: boolean; throwOnError?: boolean },
   ) => Promise<T | null>,
 ): Promise<SharedConfigurationProbeResult> {
-  // The Casa UI integration keeps the layout itself when it can; an older one
-  // leaves it in the frontend system data.
+  // The Casa UI integration keeps the layout; without it there is nothing to
+  // set up on (the frontend system data is no longer read).
   const shared = await settleSetupRequest(
     createHaSharedDocumentsClient({
       callApi: (message, options) => callApi<unknown>(message, options),
@@ -163,25 +164,8 @@ async function probeSharedHouseConfiguration(
     const document = parseSharedHouseConfiguration(shared.snapshot.value);
     return document ? { status: 'found', document } : { status: 'invalid' };
   }
-  if (shared?.status !== 'fallback') return { status: 'unavailable' };
-
-  const response = await settleSetupRequest(callApi<unknown>({
-    type: 'frontend/get_system_data',
-    key: HA_SHARED_HOUSE_CONFIGURATION_KEY,
-  }, { reportError: false, throwOnError: true }));
-
-  if (!response || typeof response !== 'object' || Array.isArray(response)) {
-    return { status: 'unavailable' };
-  }
-  if (!Object.prototype.hasOwnProperty.call(response, 'value')) {
-    return { status: 'unavailable' };
-  }
-  const value = (response as { value?: unknown }).value;
-  if (value === null || value === undefined) {
-    return { status: 'empty' };
-  }
-  const document = parseSharedHouseConfiguration(value);
-  return document ? { status: 'found', document } : { status: 'invalid' };
+  if (shared?.status === 'unsupported') return { status: 'integration_missing' };
+  return { status: 'unavailable' };
 }
 
 function WelcomeStep({ onContinue }: { onContinue: () => void }) {
@@ -307,6 +291,10 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   const [discoveryMinimumElapsed, setDiscoveryMinimumElapsed] = useState(false);
   const usesPanelConnection = journey.connectionMethod === 'panel';
   const activeConnection = usesPanelConnection ? panelConnection : connection;
+  // Both are stable useCallback functions of a connection object that is new on
+  // every render, so the effects below depend on them, not on the object.
+  const connectActive = activeConnection.connect;
+  const callActiveApi = activeConnection.callApi;
   // The scan reads the states once, from the store, when it runs.
   const activeStoreRef = useRef(activeConnection.store);
   const latestHaAreasRef = useRef(activeConnection.haAreas);
@@ -441,7 +429,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
           connectionMethod: 'direct',
         }, onJourneyChange);
         cleanup();
-      } catch (error) {
+      } catch {
         if (!cancelled) {
           window.sessionStorage.removeItem(HA_OAUTH_SESSION_STATE_KEY);
           setFlowError(ot('connection.error.oauth'));
@@ -473,12 +461,12 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       activeConnection.status !== 'disconnected'
     ) return;
     const startId = window.setTimeout(() => {
-      void activeConnection.connect();
+      void connectActive();
     }, 0);
     return () => {
       window.clearTimeout(startId);
     };
-  }, [activeConnection.connect, activeConnection.status, effectivePhase, journey.summary]);
+  }, [activeConnection.status, connectActive, effectivePhase, journey.summary]);
 
   useEffect(() => {
     if (
@@ -492,7 +480,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     setScanStage(ot('scan.stage.sharedSearch'));
     let cancelled = false;
     const scan = async () => {
-      const sharedConfiguration = await probeSharedHouseConfiguration(activeConnection.callApi);
+      const sharedConfiguration = await probeSharedHouseConfiguration(callActiveApi);
       if (cancelled) return;
       if (sharedConfiguration.status === 'found') {
         const { document } = sharedConfiguration;
@@ -512,11 +500,17 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         setScanBusy(false);
         return;
       }
-      if (sharedConfiguration.status === 'invalid' || sharedConfiguration.status === 'unavailable') {
+      if (
+        sharedConfiguration.status === 'invalid' ||
+        sharedConfiguration.status === 'unavailable' ||
+        sharedConfiguration.status === 'integration_missing'
+      ) {
         setScanProbeError(
           sharedConfiguration.status === 'invalid'
             ? ot('scan.error.invalidShared')
-            : ot('scan.error.sharedUnavailable'),
+            : sharedConfiguration.status === 'integration_missing'
+              ? ot('scan.error.integrationMissing')
+              : ot('scan.error.sharedUnavailable'),
         );
         setScanBusy(false);
         return;
@@ -525,10 +519,10 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       setScanProgress((current) => Math.max(current, 18));
       setScanStage(ot('scan.stage.registries'));
       const [currentUserPayload, entityRegistryDisplay, deviceRegistryDisplay, areaRegistry] = await Promise.all([
-        settleSetupRequest(activeConnection.callApi<unknown>({ type: 'auth/current_user' }, { reportError: false })),
-        settleSetupRequest(activeConnection.callApi<unknown>({ type: 'config/entity_registry/list_for_display' }, { reportError: false })),
-        settleSetupRequest(activeConnection.callApi<unknown>({ type: 'config/device_registry/list_for_display' }, { reportError: false })),
-        settleSetupRequest(activeConnection.callApi<unknown>({ type: 'config/area_registry/list' }, { reportError: false })),
+        settleSetupRequest(callActiveApi<unknown>({ type: 'auth/current_user' }, { reportError: false })),
+        settleSetupRequest(callActiveApi<unknown>({ type: 'config/entity_registry/list_for_display' }, { reportError: false })),
+        settleSetupRequest(callActiveApi<unknown>({ type: 'config/device_registry/list_for_display' }, { reportError: false })),
+        settleSetupRequest(callActiveApi<unknown>({ type: 'config/area_registry/list' }, { reportError: false })),
       ]);
       if (cancelled) return;
       setScanProgress((current) => Math.max(current, 58));
@@ -536,10 +530,10 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       const [entityRegistry, deviceRegistry] = await Promise.all([
         countRegistryEntries(entityRegistryDisplay, 'entities') > 0
           ? Promise.resolve(entityRegistryDisplay)
-          : settleSetupRequest(activeConnection.callApi<unknown>({ type: 'config/entity_registry/list' }, { reportError: false })),
+          : settleSetupRequest(callActiveApi<unknown>({ type: 'config/entity_registry/list' }, { reportError: false })),
         countRegistryEntries(deviceRegistryDisplay, 'devices') > 0
           ? Promise.resolve(deviceRegistryDisplay)
-          : settleSetupRequest(activeConnection.callApi<unknown>({ type: 'config/device_registry/list' }, { reportError: false })),
+          : settleSetupRequest(callActiveApi<unknown>({ type: 'config/device_registry/list' }, { reportError: false })),
       ]);
       if (cancelled) return;
       setScanProgress((current) => Math.max(current, 82));
@@ -582,8 +576,8 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       cancelled = true;
     };
   }, [
-    activeConnection.callApi,
     activeConnection.status,
+    callActiveApi,
     effectivePhase,
     hassUrl,
     journey.summary,

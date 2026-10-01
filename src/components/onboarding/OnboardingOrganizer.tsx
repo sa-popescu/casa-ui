@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
   Building2,
@@ -203,8 +203,11 @@ function changedEntity(entity: EntityDraft) {
 
 export function OnboardingOrganizer({ callApi, canManage, onBack, onComplete, onReconnect }: OrganizerProps) {
   const { locale } = useI18n();
-  const ot = (key: OnboardingTranslationKey, parameters?: Record<string, string | number>) =>
-    translateOnboarding(locale, key, parameters);
+  const ot = useCallback(
+    (key: OnboardingTranslationKey, parameters?: Record<string, string | number>) =>
+      translateOnboarding(locale, key, parameters),
+    [locale],
+  );
   const stepOptions = [
     { value: 'floors', label: ot('organizer.tab.floors') },
     { value: 'rooms', label: ot('organizer.tab.rooms') },
@@ -281,14 +284,14 @@ export function OnboardingOrganizer({ callApi, canManage, onBack, onComplete, on
       { id: '', name: ot('organizer.noFloor') },
       ...floors.map((floor) => ({ id: floor.key, name: floor.name.trim() || ot('organizer.unnamedFloor') })),
     ],
-    [floors, locale],
+    [floors, ot],
   );
   const roomOptions = useMemo<GlassDropdownOption[]>(
     () => [
       { id: '', name: ot('organizer.noRoom') },
       ...rooms.map((room) => ({ id: room.key, name: room.name.trim() || ot('organizer.unnamedRoom') })),
     ],
-    [rooms, locale],
+    [rooms, ot],
   );
 
   const filteredEntities = useMemo(() => {
@@ -305,13 +308,17 @@ export function OnboardingOrganizer({ callApi, canManage, onBack, onComplete, on
 
   const currentStepIndex = ORGANIZER_STEPS.indexOf(step);
   const goPrevious = () => {
-    if (currentStepIndex <= 0) {
+    const previousStep = ORGANIZER_STEPS[currentStepIndex - 1];
+    if (currentStepIndex <= 0 || !previousStep) {
       onBack();
       return;
     }
-    setStep(ORGANIZER_STEPS[currentStepIndex - 1]);
+    setStep(previousStep);
   };
-  const goNext = () => setStep(ORGANIZER_STEPS[Math.min(ORGANIZER_STEPS.length - 1, currentStepIndex + 1)]);
+  const goNext = () => {
+    const nextStep = ORGANIZER_STEPS[Math.min(ORGANIZER_STEPS.length - 1, currentStepIndex + 1)];
+    if (nextStep) setStep(nextStep);
+  };
 
   const addFloor = () => {
     const key = `new-floor-${Date.now()}-${Math.round(Math.random() * 1000)}`;
@@ -495,7 +502,7 @@ export function OnboardingOrganizer({ callApi, canManage, onBack, onComplete, on
               <div key={room.key} className="onboarding-card grid gap-2 p-3 sm:grid-cols-[2rem_1fr_12rem_auto] sm:items-center">
                 <span className="onboarding-choice-icon !h-8 !w-8 !rounded-[0.7rem]"><DoorOpen size={15} /></span>
                 <input aria-label={ot('organizer.roomName', { name: room.originalName || ot('organizer.newRoom') })} value={room.name} onChange={(event) => setRooms((current) => current.map((item) => item.key === room.key ? { ...item, name: event.target.value } : item))} className="onboarding-input-shell h-10 min-w-0 px-3 text-sm text-[color:var(--ui-text-primary)] outline-none" />
-                <GlassDropdown options={floorOptions} selected={floorOptions.find((option) => option.id === room.floorKey) ?? floorOptions[0]} onChange={(option) => setRooms((current) => current.map((item) => item.key === room.key ? { ...item, floorKey: option.id } : item))} ariaLabel={ot('organizer.roomFloor', { name: room.name })} size="compact" />
+                <GlassDropdown options={floorOptions} selected={floorOptions.find((option) => option.id === room.floorKey) ?? floorOptions[0] ?? null} onChange={(option) => setRooms((current) => current.map((item) => item.key === room.key ? { ...item, floorKey: option.id } : item))} ariaLabel={ot('organizer.roomFloor', { name: room.name })} size="compact" />
                 {room.isNew ? <button type="button" onClick={() => removeDraftRoom(room.key)} className="ui-icon-button h-9 w-9" aria-label={ot('common.remove', { name: room.name })}><Trash2 size={14} /></button> : <span className="hidden h-9 w-9 sm:block" />}
               </div>
             ))}
@@ -518,7 +525,7 @@ export function OnboardingOrganizer({ callApi, canManage, onBack, onComplete, on
                   <input aria-label={ot('organizer.entityName', { name: entity.entityId })} value={entity.name} onChange={(event) => setEntities((current) => current.map((item) => item.entityId === entity.entityId ? { ...item, name: event.target.value } : item))} className="onboarding-input-shell h-9 w-full min-w-0 px-3 text-sm text-[color:var(--ui-text-primary)] outline-none" />
                   <div className="mt-1 truncate px-1 text-[10px] text-[color:var(--ui-text-secondary)]">{entity.entityId}</div>
                 </div>
-                <GlassDropdown options={roomOptions} selected={roomOptions.find((option) => option.id === entity.areaKey) ?? roomOptions[0]} onChange={(option) => setEntities((current) => current.map((item) => item.entityId === entity.entityId ? { ...item, areaKey: option.id } : item))} ariaLabel={ot('organizer.entityRoom', { name: entity.name })} size="compact" />
+                <GlassDropdown options={roomOptions} selected={roomOptions.find((option) => option.id === entity.areaKey) ?? roomOptions[0] ?? null} onChange={(option) => setEntities((current) => current.map((item) => item.entityId === entity.entityId ? { ...item, areaKey: option.id } : item))} ariaLabel={ot('organizer.entityRoom', { name: entity.name })} size="compact" />
               </div>
             ))}
             {visibleEntityCount < filteredEntities.length ? <SetupSecondaryButton onClick={() => setVisibleEntityCount((current) => current + ENTITY_PAGE_SIZE)} className="w-full">{ot('organizer.showMore')}</SetupSecondaryButton> : null}

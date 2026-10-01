@@ -2,6 +2,7 @@ import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentatio
 import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { buildCameraCardModel, type Translate } from '../../components/widgets/cameraCardModel';
+import type { CameraPtzDirection } from '../../components/camera/CameraPtzJoystick';
 
 export type CameraView = {
   status: 'available' | 'off' | 'unavailable';
@@ -83,7 +84,6 @@ export function pickCameraControls<T extends CameraControl>(items: T[]): T[] {
     .map((entry) => entry.item);
 }
 
-export type CameraPtzDirection = 'up' | 'down' | 'left' | 'right' | 'up_left' | 'up_right' | 'down_left' | 'down_right';
 type StraightDirection = 'up' | 'down' | 'left' | 'right';
 export type CameraPtzButtons = Partial<Record<StraightDirection, string>>;
 

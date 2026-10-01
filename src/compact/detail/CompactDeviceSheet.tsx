@@ -87,7 +87,7 @@ const COMPACT_KIND_BY_DOMAIN: Record<string, Widget['kind']> = {
 // The compact detail kind for an entity that has no card on Home (a player
 // with no room, say), or undefined when it has none.
 export function compactKindForEntity(entityId: string): Widget['kind'] | undefined {
-  return COMPACT_KIND_BY_DOMAIN[entityId.split('.')[0]];
+  return COMPACT_KIND_BY_DOMAIN[entityId.split('.')[0]!];
 }
 
 export type DetailRoomOption = { id: string; name: string };

@@ -162,7 +162,7 @@
     { "entity_id": "binary_sensor.front_door", "device_id": "device-front-door", "area_id": null, "platform": "demo", "name": null, "original_name": null, "original_device_class": "door", "disabled_by": null, "hidden_by": null, "entity_category": null }
   ],
   "get_services": {},
-  "frontend/get_system_data:premium-home.shared-house.v1": {
+  "casaui/config/get:shared_house": {
     "value": {
       "schema": "premium-home-house-configuration",
       "version": 1,

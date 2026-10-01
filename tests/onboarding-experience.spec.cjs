@@ -68,7 +68,10 @@ test('a first panel installation confirms the detected home and still completes 
       if (event.data.type !== 'ha-panel-call-api') return;
       const type = event.data.message?.type;
       const result =
-        type === 'frontend/get_system_data'
+        type === 'casaui/config/get'
+          ? // The Casa UI integration with no shared layout yet.
+            { document: event.data.message.document, value: null, revision: 0, updated_at: null, fingerprint: null }
+          : type === 'frontend/get_system_data'
           ? { value: null }
           : type === 'auth/current_user'
           ? { name: 'Jordan', is_owner: true, is_admin: true }

@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { Home, Music2 } from 'lucide-react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import { at } from '../../test/must';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
@@ -110,11 +111,11 @@ describe('CompactHome', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Move Lamp down' }));
     const updates = vi.mocked(props.editing.onUpdateWidget).mock.calls;
     expect(updates.map(([id]) => id)).toEqual(['Lamp', 'Kettle']);
-    expect(updates[0][1](widgets[0]).layout.x).toBe(1);
-    expect(updates[1][1](widgets[1]).layout.x).toBe(0);
+    expect(at(updates, 0)[1](at(widgets, 0)).layout.x).toBe(1);
+    expect(at(updates, 1)[1](at(widgets, 1)).layout.x).toBe(0);
 
     fireEvent.click(screen.getByRole('button', { name: 'Pin Lamp to the top' }));
-    expect(vi.mocked(props.editing.onUpdateWidget).mock.calls[2][1](widgets[0]).isFavorite).toBe(true);
+    expect(at(vi.mocked(props.editing.onUpdateWidget).mock.calls, 2)[1](at(widgets, 0)).isFavorite).toBe(true);
 
     fireEvent.click(screen.getByRole('button', { name: 'Settings for Kettle' }));
     expect(props.editing.onConfigureWidget).toHaveBeenCalledWith('Kettle');
@@ -122,7 +123,7 @@ describe('CompactHome', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Hide Kettle' }));
     const hideCall = vi.mocked(props.editing.onUpdateWidget).mock.calls.at(-1);
     expect(hideCall?.[0]).toBe('Kettle');
-    expect(hideCall?.[1](widgets[1]).compactHidden).toBe(true);
+    expect(hideCall?.[1](at(widgets, 1)).compactHidden).toBe(true);
     expect(props.editing.onRemoveWidget).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('button', { name: 'Done' }));

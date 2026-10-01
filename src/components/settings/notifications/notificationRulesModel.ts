@@ -159,7 +159,9 @@ export function filterCandidates(candidates: EntityCandidate[], query: string) {
 
 // ── The choices the editor offers ────────────────────────────────────────────
 
-const MINUTE_CHOICES: Record<string, readonly number[]> = {
+type MinuteChoicesKey = 'left_open' | 'left_on_away' | 'left_on_duration' | 'unavailable' | 'custom';
+
+const MINUTE_CHOICES: Record<MinuteChoicesKey, readonly number[]> = {
   left_open: [1, 2, 5, 10, 15, 20, 30, 45, 60, 90, 120, 180, 240, 360, 720, 1440],
   left_on_away: [0, 5, 10, 15, 30, 60, 120],
   left_on_duration: [30, 60, 120, 180, 240, 360, 480, 720, 1440, 2880],
@@ -175,7 +177,7 @@ function withCurrent(choices: readonly number[], current: number | null) {
 /** How long the condition must hold, for templates that wait. Empty: none. */
 export function minuteChoices(rule: NotificationRule): number[] {
   if (rule.kind === 'low_battery' || rule.kind === 'safety') return [];
-  const key = rule.kind === 'left_on' ? `left_on_${rule.mode}` : rule.kind;
+  const key: MinuteChoicesKey = rule.kind === 'left_on' ? `left_on_${rule.mode}` : rule.kind;
   return withCurrent(MINUTE_CHOICES[key], rule.minutes);
 }
 
@@ -209,10 +211,11 @@ export function ruleSummary(
   recipients: NotificationRecipients,
 ) {
   const parts: string[] = [];
-  if (rule.entities.length === 0) {
+  const [firstEntity] = rule.entities;
+  if (firstEntity === undefined) {
     parts.push(t(`settings.notifications.auto.${rule.kind === 'safety' ? 'safety' : 'battery'}` as TranslationKey));
   } else if (rule.entities.length === 1) {
-    parts.push(entityName(states, rule.entities[0]));
+    parts.push(entityName(states, firstEntity));
   } else {
     parts.push(t('settings.notifications.entityCount', { count: rule.entities.length }));
   }

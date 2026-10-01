@@ -171,7 +171,7 @@ function readPluralBranches(message: string, start: number) {
   const branches = new Map<string, string>();
   let index = start;
   const skipSpaces = () => {
-    while (index < message.length && /\s/.test(message[index])) index += 1;
+    while (index < message.length && /\s/.test(message.charAt(index))) index += 1;
   };
   while (index < message.length) {
     skipSpaces();
@@ -214,7 +214,7 @@ function resolvePlurals(locale: AppLocale, message: string, parameters: Translat
     const opening = match.index ?? 0;
     if (opening < cursor) continue;
     const name = match[1];
-    if (!hasOwn(parameters, name)) continue;
+    if (name === undefined || !hasOwn(parameters, name)) continue;
     const parsed = readPluralBranches(message, opening + match[0].length);
     if (!parsed) continue;
     const raw = parameters[name];

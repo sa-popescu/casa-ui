@@ -84,7 +84,7 @@ function readFriendlyName(entityId: string, entity: LiveEntity): string {
   if (typeof friendlyName === 'string' && friendlyName.trim()) return friendlyName.trim();
   return (entityId.split('.').pop() ?? entityId)
     .split('_')
-    .map((word) => (word ? `${word[0].toUpperCase()}${word.slice(1)}` : word))
+    .map((word) => (word ? `${word.charAt(0).toUpperCase()}${word.slice(1)}` : word))
     .join(' ');
 }
 

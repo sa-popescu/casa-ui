@@ -46,11 +46,11 @@ type CachedTile = { widget: Widget; entity: HaEntityState | undefined; connectio
 // The tiles of the last build, reused while their card, their entity and the
 // connection are the very same objects: an event about one lamp leaves every
 // other tile as it was, so React.memo can skip drawing it again. Made per
-// language, since a tile's words depend on it.
-export type HomeTileCache = { tiles: Map<string, CachedTile> };
+// language, since a tile's words depend on it: `locale` records which one.
+export type HomeTileCache = { locale?: string; tiles: Map<string, CachedTile> };
 
-export function createHomeTileCache(): HomeTileCache {
-  return { tiles: new Map() };
+export function createHomeTileCache(locale?: string): HomeTileCache {
+  return { locale, tiles: new Map() };
 }
 
 export type HomeViewInput = {
@@ -269,17 +269,17 @@ export function selectHomeStates(
   }
   take('sun.sun');
   const weatherPrefixes: string[] = [];
-  for (const entityId of Object.keys(states)) {
-    if (entityId.startsWith('person.') || entityId.startsWith('weather.') || entityId.startsWith('light.')) selected[entityId] = states[entityId];
-    else if (isLightLikeEntity(entityId, states[entityId])) selected[entityId] = states[entityId];
+  for (const [entityId, entity] of Object.entries(states)) {
+    if (entityId.startsWith('person.') || entityId.startsWith('weather.') || entityId.startsWith('light.')) selected[entityId] = entity;
+    else if (isLightLikeEntity(entityId, entity)) selected[entityId] = entity;
     if (entityId.startsWith('weather.')) {
       const objectId = entityId.slice('weather.'.length);
       weatherPrefixes.push(`sensor.${objectId}_`, `binary_sensor.${objectId}_`);
     }
   }
   if (weatherPrefixes.length > 0) {
-    for (const entityId of Object.keys(states)) {
-      if (weatherPrefixes.some((prefix) => entityId.startsWith(prefix))) selected[entityId] = states[entityId];
+    for (const [entityId, entity] of Object.entries(states)) {
+      if (weatherPrefixes.some((prefix) => entityId.startsWith(prefix))) selected[entityId] = entity;
     }
   }
   if (!previous) return selected;

@@ -155,11 +155,11 @@ export function SettingsAttentionSection({
   const selectedOpening =
     openingOptions.find(
       (option) => Number(option.id) === preferences.openingWarningMinutes,
-    ) ?? openingOptions[1];
+    ) ?? openingOptions[1] ?? null;
   const selectedBattery =
     BATTERY_OPTIONS.find(
       (option) => Number(option.id) === preferences.batteryWarningThreshold,
-    ) ?? BATTERY_OPTIONS[2];
+    ) ?? BATTERY_OPTIONS[2] ?? null;
 
   const updateCategory = (category: HomeAttentionCategory, checked: boolean) => {
     onChange((current) => ({

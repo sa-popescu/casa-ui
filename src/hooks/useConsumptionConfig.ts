@@ -233,14 +233,16 @@ function parseMonetaryAmount(text: string | null): MonetaryAmount | null {
     return null;
   }
   const match = /^(-?[\d\s.,]+?)\s*([A-Za-z]{2,5})$/.exec(text.trim());
-  if (!match) {
+  const amountText = match?.[1];
+  const currency = match?.[2];
+  if (amountText === undefined || currency === undefined) {
     return null;
   }
-  const value = toFiniteNumber(match[1].replace(/\s/g, ''));
+  const value = toFiniteNumber(amountText.replace(/\s/g, ''));
   if (value === undefined) {
     return null;
   }
-  return { value, currency: match[2] };
+  return { value, currency };
 }
 
 /**
@@ -252,17 +254,19 @@ function parseIndexMeasurement(text: string | null): Measurement | null {
     return null;
   }
   const match = /^(-?[\d.,]+)\s*(.*)$/.exec(text.trim());
-  if (!match) {
+  const numberText = match?.[1];
+  const unitText = match?.[2];
+  if (numberText === undefined || unitText === undefined) {
     return null;
   }
-  const value = toFiniteNumber(match[1]);
+  const value = toFiniteNumber(numberText);
   if (value === undefined) {
     return null;
   }
-  const decimals = `${match[1]}`.split(/[.,]/)[1];
+  const decimals = numberText.split(/[.,]/)[1];
   return {
     value,
-    unit: match[2].trim(),
+    unit: unitText.trim(),
     precision: decimals ? decimals.length : 0,
   };
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import { LOGBOOK_MAX_ENTITY_IDS, parseActivityEvents } from './haLogbook';
 import { buildSecurityEventRows, selectSecurityEventEntityIds } from './securityEvents';
 
@@ -49,8 +50,8 @@ describe('buildSecurityEventRows', () => {
       ['Alarmă casă', 'alarm.state.armedAway', 'success'],
       ['Alarmă casă', 'alarm.state.triggered', 'danger'],
     ]);
-    expect(rows[4].actorName).toBe('Andrei');
-    expect(rows[0].timestampMs).toBe(1_000_000);
+    expect(at(rows, 4).actorName).toBe('Andrei');
+    expect(at(rows, 0).timestampMs).toBe(1_000_000);
   });
 
   it('shows an unreachable entity as unavailable, never as closed', () => {

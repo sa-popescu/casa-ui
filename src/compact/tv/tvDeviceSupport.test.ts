@@ -1,4 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { at } from '../../test/must';
 import {
   canPlayNativeHls,
   detectTvDeviceSupport,
@@ -29,7 +30,7 @@ describe('Widevine', () => {
     const request = vi.fn(async () => ({}) as MediaKeySystemAccess);
     await expect(probeWidevine({ requestMediaKeySystemAccess: request })).resolves.toBe(true);
     expect(request).toHaveBeenCalledWith('com.widevine.alpha', WIDEVINE_PROBE_CONFIGURATION);
-    const [configuration] = WIDEVINE_PROBE_CONFIGURATION;
+    const configuration = at(WIDEVINE_PROBE_CONFIGURATION, 0);
     expect(configuration.initDataTypes).toEqual(['cenc']);
     expect(configuration.videoCapabilities?.every((capability) => capability.robustness === '')).toBe(true);
     expect(configuration.audioCapabilities?.every((capability) => capability.robustness === '')).toBe(true);

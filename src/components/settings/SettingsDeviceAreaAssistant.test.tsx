@@ -11,6 +11,7 @@ import {
   SettingsDeviceAreaAssistant,
   type DeviceAreaAssignmentResult,
 } from './SettingsDeviceAreaAssistant';
+import { at } from '../../test/must';
 
 const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
 
@@ -90,7 +91,7 @@ describe('SettingsDeviceAreaAssistant', () => {
   it('writes only after the change has been confirmed', async () => {
     const { onAssignArea } = renderAssistant();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Assign' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Assign' }), 0));
     expect(onAssignArea).not.toHaveBeenCalled();
     expect(screen.getByText('Assign Bedroom TV to Dormitor?')).toBeTruthy();
 
@@ -102,7 +103,7 @@ describe('SettingsDeviceAreaAssistant', () => {
 
   it('abandons the write when the confirmation is cancelled', () => {
     const { onAssignArea } = renderAssistant();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Assign' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Assign' }), 0));
     fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
     expect(onAssignArea).not.toHaveBeenCalled();
     expect(screen.queryByText('Assign Bedroom TV to Dormitor?')).toBeNull();
@@ -113,7 +114,7 @@ describe('SettingsDeviceAreaAssistant', () => {
       onAssignArea: vi.fn(async () => ({ status: 'unauthorized' as const })),
     });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Assign' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Assign' }), 0));
     fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
 
     expect(

@@ -8,6 +8,7 @@ import {
   type PropertyAreaInput,
   type PropertyFloorInput,
 } from '../services/roomProperties';
+import { createFakeSharedDocumentServer } from '../services/haSharedDocuments.fixture';
 
 const TWO_PROPERTY_FLOORS: PropertyFloorInput[] = [
   { floor_id: '22', name: '22', level: 22 },
@@ -30,20 +31,15 @@ const SINGLE_PROPERTY_FLOORS: PropertyFloorInput[] = [
   { floor_id: 'primo_piano', name: 'Primo piano', level: 1 },
 ];
 
-/** A bridge that answers "nothing stored yet" and records what was written. */
+/** The Casa UI integration with nothing stored yet, recording every message. */
 function createCallApi() {
-  let stored: unknown = null;
+  const server = createFakeSharedDocumentServer();
   const calls: Record<string, unknown>[] = [];
   const callApi = vi.fn(async (message: Record<string, unknown>) => {
     calls.push(message);
-    if (message.type === 'frontend/get_system_data') return { value: stored };
-    if (message.type === 'frontend/set_system_data') {
-      stored = message.value;
-      return {};
-    }
-    return null;
+    return server.handle(message);
   });
-  return { callApi, calls, read: () => stored };
+  return { callApi, calls, read: () => server.value('app_configurations') };
 }
 
 describe('useRoomProperties', () => {
@@ -112,7 +108,7 @@ describe('useRoomProperties', () => {
       expect(window.localStorage.getItem(SELECTED_PROPERTY_STORAGE_KEY)).toBe(razmiresti!.id),
     );
     // Switching the view must never touch the shared house configuration.
-    expect(calls.some((message) => message.type === 'frontend/set_system_data')).toBe(false);
+    expect(calls.some((message) => message.type === 'casaui/config/set')).toBe(false);
   });
 
   it('restores the stored selection on the next mount', async () => {
@@ -191,10 +187,9 @@ describe('useRoomProperties', () => {
   });
 
   it('falls back to a read-only grouping when the write is refused', async () => {
-    const callApi = vi.fn(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') return { value: null };
-      throw new Error('Unauthorized');
-    });
+    // The integration lets everyone read and refuses the write.
+    const server = createFakeSharedDocumentServer({}, { isAdmin: false });
+    const callApi = vi.fn(async (message: Record<string, unknown>) => server.handle(message));
     const { result } = renderHook(() =>
       useRoomProperties({
         floors: TWO_PROPERTY_FLOORS,

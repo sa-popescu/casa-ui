@@ -95,7 +95,8 @@ export function downsampleHistory(
   const step = (points.length - 1) / (maxPoints - 1);
   const sampled: HistoryPoint[] = [];
   for (let index = 0; index < maxPoints; index += 1) {
-    sampled.push(points[Math.round(index * step)]);
+    const point = points[Math.round(index * step)];
+    if (point) sampled.push(point);
   }
   return sampled;
 }

@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import {
   buildEnergyAttentionItems,
   checkEnergyAnomalies,
@@ -68,7 +69,7 @@ describe('the unusual-use check', () => {
     });
     const queries = ha.calls.filter((call) => call.type === 'recorder/statistics_during_period');
     expect(queries.map((query) => query.period)).toEqual(['day', 'hour']);
-    expect(queries[0].start_time).toBe(new Date(addLocalDays(TODAY, -57)).toISOString());
+    expect(at(queries, 0).start_time).toBe(new Date(addLocalDays(TODAY, -57)).toISOString());
   });
 
   it('finds nothing on an ordinary day, and nothing at all without statistics', async () => {
@@ -115,7 +116,7 @@ describe('the Activity inbox item', () => {
         route: '/consumi',
       },
     ]);
-    expect(buildEnergyAttentionItems({ computedAt: NOW, highDay: { ...highDay, isToday: false }, longRun: null }, 'ro')[0].title).toBe(
+    expect(at(buildEnergyAttentionItems({ computedAt: NOW, highDay: { ...highDay, isToday: false }, longRun: null }, 'ro'), 0).title).toBe(
       'Consumul de energie de ieri a fost peste obișnuit',
     );
   });

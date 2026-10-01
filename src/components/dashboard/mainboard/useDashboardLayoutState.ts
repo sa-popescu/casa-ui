@@ -58,21 +58,21 @@ export function useDashboardLayoutState({
   const nextSectionIdRef = useRef(1);
   useEffect(() => {
     const maxWidgetCustomIndex = widgets.reduce((max, widget) => {
-      const match = /\.custom_(\d+)$/.exec(widget.id);
-      if (!match) {
+      const digits = /\.custom_(\d+)$/.exec(widget.id)?.[1];
+      if (!digits) {
         return max;
       }
-      const parsed = Number.parseInt(match[1], 10);
+      const parsed = Number.parseInt(digits, 10);
       return Number.isFinite(parsed) ? Math.max(max, parsed) : max;
     }, 0);
     nextWidgetIdRef.current = Math.max(nextWidgetIdRef.current, maxWidgetCustomIndex + 1);
 
     const maxSectionIndex = sections.reduce((max, section) => {
-      const match = /^section-[a-z-]+-(\d+)$/.exec(section.id);
-      if (!match) {
+      const digits = /^section-[a-z-]+-(\d+)$/.exec(section.id)?.[1];
+      if (!digits) {
         return max;
       }
-      const parsed = Number.parseInt(match[1], 10);
+      const parsed = Number.parseInt(digits, 10);
       return Number.isFinite(parsed) ? Math.max(max, parsed) : max;
     }, 0);
     nextSectionIdRef.current = Math.max(nextSectionIdRef.current, maxSectionIndex + 1);

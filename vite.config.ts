@@ -32,15 +32,15 @@ function panelBridgeDistributionPlugin(): Plugin {
         new URL('./docs/home-assistant-panel-bridge.md', import.meta.url),
         'utf8',
       );
-      const bridgeMatch = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/);
-      if (!bridgeMatch) {
+      const bridgeSource = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/)?.[1];
+      if (bridgeSource === undefined) {
         this.error('The panel bridge source is missing from docs/home-assistant-panel-bridge.md.');
         return;
       }
       this.emitFile({
         type: 'asset',
         fileName: 'ha-dashboard-builder-panel.js',
-        source: `${bridgeMatch[1].trim()}\n`,
+        source: `${bridgeSource.trim()}\n`,
       });
     },
   };
@@ -103,7 +103,8 @@ async function evaluateTranslations(): Promise<EvaluatedCatalogs> {
     metafile: true,
     logLevel: 'silent',
   });
-  const source = result.outputFiles[0].text;
+  const source = result.outputFiles[0]?.text;
+  if (source === undefined) throw new Error('esbuild produced no output for src/i18n/translations.ts.');
   const namespace = (await import(
     `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
   )) as { TRANSLATIONS?: Record<string, Record<string, string>> };

@@ -36,7 +36,8 @@ export function moveItem<T>(items: readonly T[], index: number, delta: -1 | 1): 
   const target = index + delta;
   if (index < 0 || index >= items.length || target < 0 || target >= items.length) return [...items];
   const next = [...items];
-  [next[index], next[target]] = [next[target], next[index]];
+  // Both indexes are within the list (checked above).
+  [next[index], next[target]] = [next[target]!, next[index]!];
   return next;
 }
 
@@ -74,7 +75,7 @@ function friendlyName(states: HaEntityStateMap, entityId: string) {
 /** The entities of these domains, by name, for a picker. */
 export function entityOptionsFor(states: HaEntityStateMap, domains: readonly string[]) {
   return Object.keys(states)
-    .filter((entityId) => domains.includes(entityId.split('.')[0]))
+    .filter((entityId) => domains.includes(entityId.split('.')[0]!))
     .map((entityId) => ({ entityId, name: friendlyName(states, entityId) }))
     .sort((left, right) => left.name.localeCompare(right.name) || left.entityId.localeCompare(right.entityId));
 }

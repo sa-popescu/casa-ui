@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { DeviceCommandStatus } from '../../hooks/useDeviceCommandCoordinator';
+import { at } from '../../test/must';
 import {
   commandToastDraft,
   commandToastOutcome,
@@ -48,14 +49,14 @@ describe('toast queue', () => {
     state = enqueueToast(state, draft('c'), 2);
 
     expect(visibleToasts(state).map((item) => item.title)).toEqual(['a', 'b']);
-    state = dismissToast(state, visibleToasts(state)[0].id);
+    state = dismissToast(state, at(visibleToasts(state), 0).id);
     expect(visibleToasts(state).map((item) => item.title)).toEqual(['b', 'c']);
     expect(TOAST_MAX_VISIBLE).toBe(2);
   });
 
   it('drops a repeat of the same key within the dedupe window, not after it', () => {
     let state = enqueueToast(EMPTY_TOAST_QUEUE, draft('light.kitchen|unconfirmed'), 0);
-    const first = state.items[0];
+    const first = at(state.items, 0);
     state = dismissToast(state, first.id);
 
     state = enqueueToast(state, draft('light.kitchen|unconfirmed'), TOAST_DEDUPE_MS - 1);

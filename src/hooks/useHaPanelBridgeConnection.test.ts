@@ -34,88 +34,66 @@ describe('Home Assistant panel bridge schema', () => {
     expect(validatePanelApiMessage({ type: 'casaui/tv/session', session: `${tvSession}x` })).toBe(false);
     expect(validatePanelApiMessage({ type: 'casaui/tv/session', session: 'x/../y' })).toBe(false);
     expect(validatePanelApiMessage({ type: 'casaui/tv/session', user_id: 'someone' })).toBe(false);
-    expect(validatePanelApiMessage({
-      type: 'frontend/get_system_data',
-      key: 'premium-home.shared-house.v1',
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/get_system_data',
-      key: 'premium-home.dashboard-revisions.v1',
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/get_system_data',
-      key: 'premium-home.dashboard-reset.v1',
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/get_system_data',
-      key: 'casaui.app-configurations.v1',
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'premium-home.dashboard-revisions.v1',
-      value: {
-        schema: 'premium-home-dashboard-revision-history',
-        version: 1,
-        updatedAt: '2026-08-05T10:00:00.000Z',
-        entries: [],
-      },
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'premium-home.shared-house.v1',
-      value: null,
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'premium-home.dashboard-revisions.v1',
-      value: null,
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'premium-home.dashboard-reset.v1',
-      value: {
-        schema: 'casaui-dashboard-reset',
-        version: 1,
-        resetId: 'reset-123456',
-        status: 'complete',
-        requestedAt: '2026-08-25T10:00:00.000Z',
-        completedAt: '2026-08-25T10:00:01.000Z',
-        requestedByUserId: 'owner-1',
-      },
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'casaui.app-configurations.v1',
-      value: {
-        schema: 'casaui-app-configurations',
-        version: 1,
-        revision: 1,
-        updatedAt: '2026-08-26T10:00:00.000Z',
-        updatedByUserId: 'owner-1',
-        apps: { irrigation: {} },
-      },
-    })).toBe(true);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'premium-home.dashboard-reset.v1',
-      value: { schema: 'wrong' },
-    })).toBe(false);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'another-app.secret',
-      value: null,
-    })).toBe(false);
-    expect(validatePanelApiMessage({
-      type: 'frontend/get_system_data',
-      key: 'another-app.secret',
-    })).toBe(false);
-    expect(validatePanelApiMessage({
-      type: 'frontend/set_system_data',
-      key: 'premium-home.shared-house.v1',
-      value: { schema: 'wrong' },
-    })).toBe(false);
     expect(validatePanelApiMessage({ type: 'call_service', domain: 'light', service: 'turn_on', service_data: {} })).toBe(true);
     expect(validatePanelApiMessage({ type: 'call_service', domain: 'light!', service: 'turn_on' })).toBe(false);
+  });
+
+  it('passes the frontend system data for the dashboard reset marker only', () => {
+    const marker = {
+      schema: 'casaui-dashboard-reset',
+      version: 1,
+      resetId: 'reset-123456',
+      status: 'complete',
+      requestedAt: '2026-08-25T10:00:00.000Z',
+      completedAt: '2026-08-25T10:00:01.000Z',
+      requestedByUserId: 'owner-1',
+    };
+    const resetKey = 'premium-home.dashboard-reset.v1';
+    expect(validatePanelApiMessage({ type: 'frontend/get_system_data', key: resetKey })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: resetKey, value: marker })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: resetKey, value: null })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: resetKey, value: { schema: 'wrong' } })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: resetKey })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'frontend/get_system_data', key: resetKey, extra: 1 })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: resetKey, value: null, extra: 1 })).toBe(false);
+
+    // The keys the shared documents lived under before 0.1.0-beta.28 are
+    // neither read nor written any more: the integration keeps the documents.
+    const house = {
+      schema: 'premium-home-house-configuration',
+      version: 1,
+      revision: 2,
+      updatedAt: '2026-09-30T08:00:00.000Z',
+      updatedByUserId: 'owner-1',
+      dashboard: { storageVersion: 14, sections: [], widgets: [] },
+      security: {},
+      rooms: {},
+    };
+    const history = {
+      schema: 'premium-home-dashboard-revision-history',
+      version: 1,
+      updatedAt: '2026-08-05T10:00:00.000Z',
+      entries: [],
+    };
+    const apps = {
+      schema: 'casaui-app-configurations',
+      version: 1,
+      revision: 1,
+      updatedAt: '2026-08-26T10:00:00.000Z',
+      updatedByUserId: 'owner-1',
+      apps: { irrigation: {} },
+    };
+    for (const [key, value] of [
+      ['premium-home.shared-house.v1', house],
+      ['premium-home.dashboard-revisions.v1', history],
+      ['casaui.app-configurations.v1', apps],
+    ] as const) {
+      expect(validatePanelApiMessage({ type: 'frontend/get_system_data', key })).toBe(false);
+      expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key, value })).toBe(false);
+      expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key, value: null })).toBe(false);
+    }
+    expect(validatePanelApiMessage({ type: 'frontend/get_system_data', key: 'another-app.secret' })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: 'another-app.secret', value: null })).toBe(false);
   });
 
   it('passes the shared document commands in their exact shapes only', () => {

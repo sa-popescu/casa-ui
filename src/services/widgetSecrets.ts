@@ -216,6 +216,9 @@ export function useWidgetSecrets(widgetId: string | undefined) {
       values: widgetId ? getWidgetSecrets(widgetId) : {},
       rememberOnDevice: widgetId ? isWidgetSecretsRemembered(widgetId) : false,
     }),
+    // The secrets live in module state the memo cannot see; `version` is the
+    // store's change signal, so it has to stay even though the body omits it.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
     [version, widgetId],
   );
 }

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import { detectHomeAssistantStartup, isRestoredAtStartup, readLastChangedMs } from './haStartup';
 
 const BOOT_MS = Date.parse('2026-09-09T09:43:15.603Z');
@@ -18,7 +19,7 @@ function buildRestartedHome(): Record<string, ReturnType<typeof entity>> {
   // The burst, spread across the same offsets the real install showed.
   const burstOffsets = [0, 500, 1_000, 3_000, 8_700, 10_400, 12_600, 16_500, 18_600];
   for (let index = 0; index < 754; index += 1) {
-    const offset = burstOffsets[index % burstOffsets.length];
+    const offset = at(burstOffsets, index % burstOffsets.length);
     states[`light.burst_${index}`] = entity(new Date(BOOT_MS + offset).toISOString());
   }
   // Ordinary traffic afterwards, well outside the burst.

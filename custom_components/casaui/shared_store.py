@@ -14,18 +14,16 @@ nothing"), and it is applied only if that is still what is stored, checked and
 applied under one lock per document. Otherwise nothing is written and the
 caller gets the current document back to merge with.
 
-Moving from the old location, for one release:
-
-* the first access imports the document from frontend system data, once;
-* every write is mirrored back there, so an older Casa UI still open in a tab,
-  and a rollback to the previous release, see current data;
-* a write such an older Casa UI makes there is taken over when it continues the
-  stored document (the next revision), and otherwise left alone and overwritten
-  by the stored one. A cleared or damaged old location never clears this store.
+The old location is only read, once: when a document has no storage file yet
+(a new install, or a house coming from a release before 0.1.0-beta.28), its
+first access imports whatever that document's frontend system data key holds,
+and saves the result, empty or not, as the storage file. From then on the key
+is neither read nor written again, so it keeps whatever it held (see
+docs/update-and-rollback.md for removing it by hand).
 
 This module is plain Python so the local harness can test it. shared_config.py
 wires it into Home Assistant: the storage files, the websocket commands and
-the frontend system data.
+the read of the frontend system data.
 """
 
 from __future__ import annotations
@@ -33,12 +31,11 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Awaitable, Callable
 import copy
-from dataclasses import dataclass, replace
+from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import json
 import logging
-import re
 from typing import Any, Protocol
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,7 +45,6 @@ DASHBOARD_REVISIONS = "dashboard_revisions"
 APP_CONFIGURATIONS = "app_configurations"
 DOCUMENT_IDS = (SHARED_HOUSE, DASHBOARD_REVISIONS, APP_CONFIGURATIONS)
 
-FINGERPRINT_PATTERN = re.compile(r"[0-9a-f]{64}")
 # Far above what a house produces (the dashboard is a few tens of KiB), low
 # enough that a runaway client cannot fill the disk through this store.
 MAX_DOCUMENT_BYTES = 1024 * 1024
@@ -56,11 +52,6 @@ MAX_DOCUMENT_BYTES = 1024 * 1024
 MAX_ARCHIVED_REVISIONS = 4
 MAX_SAFE_INTEGER = 2**53 - 1
 MAX_TIMESTAMP_CHARS = 64
-
-# Remove the import, the mirror and the reconciliation (LegacyLocation and
-# everything using it) once every device runs the release after the one that
-# introduced this store.
-LEGACY_TRANSITION = True
 
 
 class SharedDocumentError(Exception):
@@ -76,7 +67,7 @@ class InvalidDocumentError(SharedDocumentError):
 
 
 class LegacyUnavailableError(SharedDocumentError):
-    """The old location cannot be read, so the first import cannot happen yet."""
+    """The old location cannot be read, so the one-time import cannot happen yet."""
 
 
 class DocumentUser(Protocol):
@@ -95,11 +86,12 @@ class DocumentBackend(Protocol):
 
 
 class LegacyLocation(Protocol):
-    """One key of the frontend system data, where the document used to live."""
+    """One key of the frontend system data, where the document used to live.
+
+    Read only: the store imports from it once and never writes to it.
+    """
 
     async def async_read(self) -> Any: ...
-
-    async def async_write(self, value: Any) -> None: ...
 
 
 def canonical_json(value: Any) -> str:
@@ -206,7 +198,8 @@ class DocumentSpec:
     document_id: str
     # The file under .storage/ that holds it.
     storage_key: str
-    # The frontend system data key it lived under before this store.
+    # The frontend system data key it lived under before this store, imported
+    # once when the storage file does not exist yet ("" for none).
     legacy_key: str
     is_valid: Callable[[Any], bool]
     # The document carries its own "revision", raised by one on every write.
@@ -254,8 +247,6 @@ class DocumentRecord:
     updated_at: str | None
     updated_by: str | None
     fingerprint: str | None
-    # What the old location held the last time the two were in step.
-    legacy_fingerprint: str | None
 
     def snapshot(self, document_id: str) -> dict[str, Any]:
         """What the websocket commands answer with."""
@@ -268,12 +259,14 @@ class DocumentRecord:
         }
 
     def to_storage(self) -> dict[str, Any]:
+        # Files written by 0.1.0-beta.28 to beta.31 also carry
+        # "legacy_fingerprint", which this release ignores and drops on the
+        # next write.
         return {
             "value": self.value,
             "revision": self.revision,
             "updated_at": self.updated_at,
             "updated_by": self.updated_by,
-            "legacy_fingerprint": self.legacy_fingerprint,
         }
 
 
@@ -302,7 +295,7 @@ class SharedDocumentStore:
     ) -> None:
         self._spec = spec
         self._backend = backend
-        self._legacy = legacy if LEGACY_TRANSITION else None
+        self._legacy = legacy
         self._clock = clock
         self._lock = asyncio.Lock()
         self._record: DocumentRecord | None = None
@@ -346,20 +339,15 @@ class SharedDocumentStore:
                         f"the document revision must be {expected_revision}, the one after the stored document"
                     )
             stored_value = copy.deepcopy(value)
-            fingerprint = fingerprint_of(stored_value)
             record = DocumentRecord(
                 value=stored_value,
                 revision=current.revision + 1,
                 updated_at=self._clock(),
                 updated_by=getattr(user, "id", None),
-                fingerprint=fingerprint,
-                # Set before the mirror below: if the mirror fails, the next
-                # access finds the old location behind and writes it again.
-                legacy_fingerprint=fingerprint if self._legacy else current.legacy_fingerprint,
+                fingerprint=fingerprint_of(stored_value),
             )
             await self._backend.async_save(record.to_storage())
             self._record = record
-            await self._async_mirror(stored_value)
             return WriteOutcome("saved", record)
 
     def _check_shape(self, value: Any) -> None:
@@ -374,25 +362,18 @@ class SharedDocumentStore:
                 f"the document is {size} bytes, above the {MAX_DOCUMENT_BYTES} byte limit"
             )
 
-    # ── Loading, the one-time import and the old location ────────────────────
+    # ── Loading and the one-time import ──────────────────────────────────────
 
     async def _async_current(self) -> DocumentRecord:
         """Called with the lock held."""
         if self._record is None:
             self._record = await self._async_load_or_import()
-        elif self._legacy is not None:
-            await self._async_reconcile_legacy()
         return self._record
 
     async def _async_load_or_import(self) -> DocumentRecord:
         stored = await self._backend.async_load()
         if stored is not None:
-            record = self._record_from_storage(stored)
-            self._record = record
-            if self._legacy is not None:
-                await self._async_reconcile_legacy()
-                return self._record
-            return record
+            return self._record_from_storage(stored)
         return await self._async_import()
 
     def _record_from_storage(self, stored: Any) -> DocumentRecord:
@@ -403,41 +384,40 @@ class SharedDocumentStore:
             # Never replaced silently: an administrator has to look at it.
             raise InvalidDocumentError(f"the stored {self._spec.document_id} document is damaged")
         revision = stored.get("revision")
-        legacy_fingerprint = stored.get("legacy_fingerprint")
         return DocumentRecord(
             value=value,
             revision=revision if type(revision) is int and revision >= 0 else 0,
             updated_at=stored.get("updated_at") if isinstance(stored.get("updated_at"), str) else None,
             updated_by=stored.get("updated_by") if isinstance(stored.get("updated_by"), str) else None,
             fingerprint=fingerprint_of(value),
-            legacy_fingerprint=(
-                legacy_fingerprint
-                if isinstance(legacy_fingerprint, str) and FINGERPRINT_PATTERN.fullmatch(legacy_fingerprint)
-                else None
-            ),
         )
 
     async def _async_import(self) -> DocumentRecord:
-        """First access: take the document over from the old location, once."""
+        """No storage file yet: take the document over from the old location.
+
+        Read only, and once: the file saved here, empty or not, is what every
+        later access loads, so the old location is never looked at again.
+        """
         legacy_value: Any = None
         if self._legacy is not None:
             try:
                 legacy_value = await self._legacy.async_read()
             except Exception as error:
-                # Starting empty here would hide the house's dashboard behind a
+                # Starting empty here would hide a house's dashboard behind a
                 # fresh setup. Nothing is written; the next access tries again.
                 raise LegacyUnavailableError(
                     f"The {self._spec.document_id} document could not be read from the frontend system data "
-                    f"to move it to Casa UI's store: {error}"
+                    f"to import it into Casa UI's store: {error}"
                 ) from error
         try:
-            legacy_fingerprint = fingerprint_of(legacy_value)
             value = copy.deepcopy(legacy_value) if self._spec.is_valid(legacy_value) else None
+            fingerprint = fingerprint_of(value)
         except (TypeError, ValueError):
-            legacy_fingerprint, value = None, None
+            value, fingerprint = None, None
         if legacy_value is not None and value is None:
             _LOGGER.warning(
-                "The %s document in the frontend system data is not valid; Casa UI's store starts empty",
+                "The %s document in the frontend system data is not valid; Casa UI's store starts empty "
+                "and the frontend system data is left as it is",
                 self._spec.document_id,
             )
         record = DocumentRecord(
@@ -445,106 +425,23 @@ class SharedDocumentStore:
             revision=1 if value is not None else 0,
             updated_at=self._clock() if value is not None else None,
             updated_by=None,
-            fingerprint=fingerprint_of(value),
-            legacy_fingerprint=legacy_fingerprint,
+            fingerprint=fingerprint,
         )
         await self._backend.async_save(record.to_storage())
         if value is not None:
-            _LOGGER.info("Moved the %s document to Casa UI's store", self._spec.document_id)
-        return record
-
-    async def _async_reconcile_legacy(self) -> None:
-        """Brings the old location and this store back in step, if they drifted.
-
-        Called with the lock held and self._record set. Only an older Casa UI
-        (or a failed mirror) makes them drift during the transition release.
-        """
-        record = self._record
-        assert record is not None
-        try:
-            legacy_value = await self._legacy.async_read()  # type: ignore[union-attr]
-        except Exception as error:  # noqa: BLE001 - the store keeps working without it
-            _LOGGER.debug("The frontend system data is not readable: %s", error)
-            return
-        try:
-            legacy_fingerprint = fingerprint_of(legacy_value)
-            readable = True
-        except (TypeError, ValueError):
-            # Not JSON this store could keep: replaced like any other drift below.
-            legacy_fingerprint, readable = None, False
-        if readable and legacy_fingerprint == record.legacy_fingerprint:
-            return
-        if readable and legacy_fingerprint == record.fingerprint:
-            await self._async_save_record(replace(record, legacy_fingerprint=legacy_fingerprint))
-            return
-        if readable and self._continues_stored_document(record.value, legacy_value):
-            value = copy.deepcopy(legacy_value)
             _LOGGER.info(
-                "Took over the %s revision an older Casa UI saved in the frontend system data",
+                "Imported the %s document from the frontend system data into Casa UI's store; "
+                "the frontend system data is no longer read",
                 self._spec.document_id,
             )
-            await self._async_save_record(
-                DocumentRecord(
-                    value=value,
-                    revision=record.revision + 1,
-                    updated_at=self._clock(),
-                    updated_by=None,
-                    fingerprint=legacy_fingerprint,
-                    legacy_fingerprint=legacy_fingerprint,
-                )
-            )
-            return
-        _LOGGER.warning(
-            "The frontend system data holds a %s document that does not continue Casa UI's; "
-            "it is replaced with the stored one",
-            self._spec.document_id,
-        )
-        await self._async_save_record(replace(record, legacy_fingerprint=record.fingerprint))
-        await self._async_mirror(record.value)
-
-    def _continues_stored_document(self, current: dict[str, Any] | None, legacy_value: Any) -> bool:
-        """Whether an older Casa UI's write can be taken over without losing anything.
-
-        It checked that the old location held revision N (the mirror of this
-        store) and wrote N+1 on top of it, so N+1 continues the stored document.
-        Anything else is refused: an empty or damaged old location never clears
-        this store, and the archive, which has no revision, is kept as stored.
-        """
-        if not self._spec.revisioned or not self._spec.is_valid(legacy_value):
-            return False
-        current_revision = (current or {}).get("revision", 0)
-        return legacy_value.get("revision") == current_revision + 1
-
-    async def _async_save_record(self, record: DocumentRecord) -> None:
-        await self._backend.async_save(record.to_storage())
-        self._record = record
-
-    async def _async_mirror(self, value: dict[str, Any] | None) -> None:
-        if self._legacy is None:
-            return
-        try:
-            await self._legacy.async_write(copy.deepcopy(value))
-        except Exception as error:  # noqa: BLE001 - the next access tries again
-            _LOGGER.warning(
-                "The %s document was saved but not copied to the frontend system data: %s",
-                self._spec.document_id,
-                error,
-            )
+        return record
 
 
 class CallbackLegacyLocation:
-    """A LegacyLocation made of two coroutine functions (shared_config.py)."""
+    """A read-only LegacyLocation made of one coroutine function (shared_config.py)."""
 
-    def __init__(
-        self,
-        read: Callable[[], Awaitable[Any]],
-        write: Callable[[Any], Awaitable[None]],
-    ) -> None:
+    def __init__(self, read: Callable[[], Awaitable[Any]]) -> None:
         self._read = read
-        self._write = write
 
     async def async_read(self) -> Any:
         return await self._read()
-
-    async def async_write(self, value: Any) -> None:
-        await self._write(value)

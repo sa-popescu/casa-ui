@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { LiveCameraBridge } from '../../services/liveCamera/liveCameraHass';
 import { LiveCameraSurface, resolveLiveCameraStatus } from './LiveCameraSurface';
+import { at } from '../../test/must';
 
 const loadLiveCameraPlayer = vi.fn();
 vi.mock('../../services/liveCamera/liveCameraRuntime', async (importOriginal) => {
@@ -87,7 +88,7 @@ describe('LiveCameraSurface', () => {
     renderSurface();
 
     await waitFor(() => expect(mounted).toHaveLength(1));
-    const card = mounted[0];
+    const card = at(mounted, 0);
     expect(card.config).toEqual({
       type: 'custom:bebe-live-card',
       height: '100%',

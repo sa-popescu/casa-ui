@@ -2,10 +2,8 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppGallery } from './AppGallery';
-import {
-  HA_APP_CONFIGURATIONS_KEY,
-  IRRIGATION_CONFIGURATION_CACHE_KEY,
-} from '../services/haAppConfigurationsRepository';
+import { IRRIGATION_CONFIGURATION_CACHE_KEY } from '../services/haAppConfigurationsRepository';
+import { createFakeSharedDocumentServer } from '../services/haSharedDocuments.fixture';
 
 /**
  * The app ships no zones and no entity ids, so a test that needs a configured
@@ -24,15 +22,9 @@ afterEach(() => cleanup());
 
 describe('Irrigation App Library configuration', () => {
   it('shows the house configuration only to authorized editors and confirms it through HA', async () => {
-    let stored = null;
-    const onCallApi = vi.fn(async (message) => {
-      if (message.type === 'frontend/get_system_data') return { value: stored };
-      if (message.type === 'frontend/set_system_data') {
-        stored = message.value;
-        return null;
-      }
-      return null;
-    });
+    // The Casa UI integration's shared documents.
+    const server = createFakeSharedDocumentServer();
+    const onCallApi = vi.fn(async (message) => server.handle(message));
     const onNotify = vi.fn();
 
     storeIrrigationConfiguration({
@@ -58,7 +50,7 @@ describe('Irrigation App Library configuration', () => {
     );
 
     await waitFor(() => expect(onCallApi).toHaveBeenCalledWith(
-      { type: 'frontend/get_system_data', key: HA_APP_CONFIGURATIONS_KEY },
+      { type: 'casaui/config/get', document: 'app_configurations' },
       { reportError: false, throwOnError: true },
     ));
     fireEvent.click(screen.getAllByRole('button', { name: 'Zones', exact: true })[0]);
@@ -77,7 +69,7 @@ describe('Irrigation App Library configuration', () => {
       'info',
       'Irrigation configuration saved for the whole home.',
     ));
-    expect(stored).toMatchObject({
+    expect(server.value('app_configurations')).toMatchObject({
       schema: 'casaui-app-configurations',
       revision: 1,
       updatedByUserId: 'owner-1',

@@ -6,6 +6,7 @@ import type * as I18nModule from './I18nProvider';
 import type { AppLocale } from './I18nProvider';
 import type * as TranslationsModule from './translations';
 import type { LocaleCatalog } from './translations';
+import { at } from '../test/must';
 
 // The setup file registers every language; these tests need a store that
 // starts empty, as it does in the browser, so they import fresh modules.
@@ -52,7 +53,7 @@ describe('loading one language at a time', () => {
     expect(result.current.locale).toBe('en');
     expect(result.current.t('profile.title')).toBe('Profile');
 
-    await act(async () => requests[0].resolve(translations.TRANSLATIONS.fr));
+    await act(async () => at(requests, 0).resolve(translations.TRANSLATIONS.fr));
     expect(result.current.locale).toBe('fr');
     expect(result.current.t('profile.title')).toBe('Profil');
     expect(document.documentElement.dataset.domusLocale).toBe('fr');
@@ -65,14 +66,14 @@ describe('loading one language at a time', () => {
     const { result } = renderI18n();
 
     act(() => result.current.setLocale('ro'));
-    await act(async () => requests[0].reject(new Error('Failed to fetch dynamically imported module')));
+    await act(async () => at(requests, 0).reject(new Error('Failed to fetch dynamically imported module')));
     expect(result.current.locale).toBe('en');
     expect(console.error).toHaveBeenCalled();
 
     act(() => result.current.setLocale('en'));
     act(() => result.current.setLocale('ro'));
     expect(requests.map((request) => request.locale)).toEqual(['ro', 'ro']);
-    await act(async () => requests[1].resolve(translations.TRANSLATIONS.ro));
+    await act(async () => at(requests, 1).resolve(translations.TRANSLATIONS.ro));
     expect(result.current.locale).toBe('ro');
   });
 
@@ -80,7 +81,7 @@ describe('loading one language at a time', () => {
     const first = store.loadCatalog('it');
     const second = store.loadCatalog('it');
     expect(requests).toHaveLength(1);
-    requests[0].resolve(translations.TRANSLATIONS.it);
+    at(requests, 0).resolve(translations.TRANSLATIONS.it);
     await Promise.all([first, second]);
     expect(store.hasCatalog('it')).toBe(true);
     await store.loadCatalog('it');

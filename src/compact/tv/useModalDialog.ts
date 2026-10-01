@@ -48,12 +48,12 @@ export function useModalDialog(dialogRef: RefObject<HTMLElement | null>, { onClo
       }
       if (event.key !== 'Tab' || !dialog) return;
       const focusable = Array.from(dialog.querySelectorAll<HTMLElement>(FOCUSABLE));
-      if (focusable.length === 0) {
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+      if (!first || !last) {
         event.preventDefault();
         return;
       }
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
       if (event.shiftKey && (active === dialog || active === first)) {
         event.preventDefault();
         last.focus();

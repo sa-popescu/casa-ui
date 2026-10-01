@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { sampleClientLogReport } from '../../services/clientLogProtocol.fixture';
 import SettingsClientLogSection from './SettingsClientLogSection';
+import { at } from '../../test/must';
 
 const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
 
@@ -56,12 +57,12 @@ describe('SettingsClientLogSection', () => {
     expect(callApi).toHaveBeenCalledWith({ type: 'casaui/client_log/list' }, { reportError: false, throwOnError: true });
     const rows = screen.getAllByRole('listitem');
     expect(rows).toHaveLength(2);
-    expect(rows[0].textContent).toContain('Eroare netratată');
-    expect(rows[0].textContent).toContain('×3');
-    expect(rows[0].textContent).toContain('TypeError: Cannot read properties of undefined');
+    expect(at(rows, 0).textContent).toContain('Eroare netratată');
+    expect(at(rows, 0).textContent).toContain('×3');
+    expect(at(rows, 0).textContent).toContain('TypeError: Cannot read properties of undefined');
     // Without a device label the Home Assistant user names the device.
-    expect(rows[1].textContent).toContain('Andrei');
-    expect(rows[1].textContent).toContain('Conexiune instabilă');
+    expect(at(rows, 1).textContent).toContain('Andrei');
+    expect(at(rows, 1).textContent).toContain('Conexiune instabilă');
   });
 
   it('opens a report for its details and stack, and copies it', async () => {
@@ -78,7 +79,7 @@ describe('SettingsClientLogSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copiază raportul' }));
     await screen.findByText('Copiat în clipboard.');
-    const copied = writeText.mock.calls[0][0];
+    const copied = at(writeText.mock.calls, 0)[0];
     expect(copied).toContain('2026-09-30T08:06:00+00:00 error crash x3');
     expect(copied).toContain('Tabletă bucătărie (Tabletă) | Chrome 131 / Android 14 | Casa UI 0.1.0-beta.29 | /settings/advanced');
     expect(copied).toContain('    at render (/casaui_static/assets/index-B8xKq2mZ.js:12:345)');
@@ -91,7 +92,7 @@ describe('SettingsClientLogSection', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Copiază toate rapoartele' }));
     await screen.findByText('Copiat în clipboard.');
-    expect(writeText.mock.calls[0][0].split('\n\n')).toHaveLength(2);
+    expect(at(writeText.mock.calls, 0)[0].split('\n\n')).toHaveLength(2);
 
     fireEvent.click(screen.getByRole('button', { name: 'Reîmprospătează jurnalul' }));
     await waitFor(() => expect(callApi).toHaveBeenCalledTimes(2));

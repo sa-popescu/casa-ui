@@ -8,6 +8,8 @@ import { NotificationProvider } from '../../context/NotificationProvider';
 import {
   getRecordedServiceCalls,
   getStoredSharedHouse,
+  getSystemDataAccess,
+  getUnansweredMessages,
   resetFakeHomeAssistant,
   setFakeConnectionStatus,
 } from './MainBoard.smoke.fixture';
@@ -95,6 +97,22 @@ describe('MainBoard smoke', () => {
     expect(stored.dashboard.sections.map((section) => section.title)).toEqual(
       expect.arrayContaining(['Living room', 'Kitchen', 'Bedroom']),
     );
+  }, 30_000);
+
+  it('says the Casa UI integration is missing instead of saving the layout anywhere else', async () => {
+    resetFakeHomeAssistant({ sharedHouse: 'none', integration: 'missing' });
+    renderBoard();
+
+    const banner = await screen.findByTestId('casaui-integration-missing', {}, { timeout: LOAD_TIMEOUT });
+    expect(within(banner).getByRole('heading', { name: 'The Casa UI integration is missing' })).toBeTruthy();
+    expect(within(banner).getByRole('button', { name: 'Reload' })).toBeTruthy();
+    expect(getStoredSharedHouse()).toBeNull();
+    // Nothing is written to the frontend system data, and only the reset
+    // marker is read there.
+    const access = getSystemDataAccess();
+    expect(access.filter((entry) => entry.type === 'frontend/set_system_data')).toEqual([]);
+    expect(access.every((entry) => entry.key === 'premium-home.dashboard-reset.v1')).toBe(true);
+    expect(getUnansweredMessages()).not.toContain('casaui/config/get');
   }, 30_000);
 
   it('navigates to Rooms, Media, Security and Settings', async () => {

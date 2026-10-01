@@ -383,11 +383,14 @@ export function useDeviceCommandCoordinator({
     // life of the hook, so no command ever reported its sending or pending
     // state again.
     mountedRef.current = true;
+    // Both refs hold the same Map for the life of the hook (never reassigned).
+    const runtimes = runtimeRef.current;
+    const lateWatches = lateWatchRef.current;
     return () => {
       mountedRef.current = false;
-      runtimeRef.current.forEach(clearRuntimeTimer);
-      runtimeRef.current.clear();
-      lateWatchRef.current.clear();
+      runtimes.forEach(clearRuntimeTimer);
+      runtimes.clear();
+      lateWatches.clear();
     };
   }, [clearRuntimeTimer]);
 

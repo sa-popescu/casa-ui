@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildHomeAttentionItems } from './homeAttentionEngine';
+import { at } from '../../test/must';
 
 const NOW = Date.parse('2026-07-30T10:00:00Z');
 
@@ -44,8 +45,8 @@ describe('homeAttentionEngine', () => {
       'opening',
       'battery',
     ]);
-    expect(items[0].severity).toBe('critical');
-    expect(items[3].value).toBe(9);
+    expect(at(items, 0).severity).toBe('critical');
+    expect(at(items, 3).value).toBe(9);
   });
 
   it('reports unavailable or missing entities only when they are configured on the dashboard', () => {

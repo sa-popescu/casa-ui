@@ -99,12 +99,13 @@ export function SettingsLayoutVersionsSection({
       return ids.map((id) => [id, member.name] as const);
     }),
   ), [houseMembers]);
-  const rows = revisions.map((revision, index) => ({
-    revision,
-    summary: index < revisions.length - 1
-      ? summarizeDashboardRevision(revisions[index + 1].dashboard, revision.dashboard)
-      : null,
-  }));
+  const rows = revisions.map((revision, index) => {
+    const previous = revisions[index + 1];
+    return {
+      revision,
+      summary: previous ? summarizeDashboardRevision(previous.dashboard, revision.dashboard) : null,
+    };
+  });
   const currentRow = rows[0] ?? null;
   const restorableRows = rows.slice(1);
 

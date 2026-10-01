@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import {
   deriveRoomProperties,
   nextCustomPropertyId,
@@ -120,8 +121,9 @@ describe('deriveRoomProperties on a single-property home', () => {
     const properties = deriveRoomProperties(floors, areas);
     // One property means the switch never renders, so the home gains no tap.
     expect(properties).toHaveLength(1);
-    expect(properties[0].floorIds).toEqual(['seminterrato', 'piano_terra', 'primo_piano']);
-    expect(properties[0].areaIds).toEqual(['cucina', 'camera']);
+    const home = at(properties, 0);
+    expect(home.floorIds).toEqual(['seminterrato', 'piano_terra', 'primo_piano']);
+    expect(home.areaIds).toEqual(['cucina', 'camera']);
   });
 
   it('returns one property when every floor carries the same qualifier', () => {
@@ -238,8 +240,8 @@ describe('overrides housekeeping', () => {
 
   it('falls back to the first property when the stored selection is gone', () => {
     const properties = deriveRoomProperties(REAL_FLOORS, REAL_AREAS);
-    expect(resolveSelectedProperty(properties, 'custom:9')?.id).toBe(properties[0].id);
-    expect(resolveSelectedProperty(properties, null)?.id).toBe(properties[0].id);
+    expect(resolveSelectedProperty(properties, 'custom:9')?.id).toBe(at(properties, 0).id);
+    expect(resolveSelectedProperty(properties, null)?.id).toBe(at(properties, 0).id);
     expect(resolveSelectedProperty([], 'anything')).toBeNull();
   });
 });

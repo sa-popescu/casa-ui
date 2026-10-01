@@ -22,7 +22,6 @@ export type DashboardConfigurationScope =
 
 export const SHARED_HOUSE_CONFIGURATION_SCHEMA = 'premium-home-house-configuration';
 export const SHARED_HOUSE_CONFIGURATION_VERSION = 1;
-export const HA_SHARED_HOUSE_CONFIGURATION_KEY = 'premium-home.shared-house.v1';
 export const HA_USER_CONFIGURATION_KEY = 'premium-home.user-preferences.v1';
 
 export type DashboardLayoutConfiguration = {
@@ -95,8 +94,8 @@ export type DashboardConfigurationSubscription = () => void;
 
 /**
  * Authoritative configuration transport. UI components consume this contract
- * and do not know whether the data came from the HA frontend store or a future
- * Casa UI integration.
+ * and do not know how Home Assistant keeps the document (today: the Casa UI
+ * integration's shared document store, see haDashboardConfigurationRepository).
  */
 export interface DashboardConfigurationRepository {
   readonly kind: DashboardConfigurationRepositoryKind;

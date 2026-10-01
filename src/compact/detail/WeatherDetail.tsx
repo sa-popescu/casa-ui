@@ -4,7 +4,7 @@ import { DetailSheet, SegmentedControl } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import { findWeatherCompanions, weatherStandInFor } from '../../services/weatherEntityRanking';
-import type { HaEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
+import type { HaEntityStateMap, WeatherForecastEntry } from '../../types/ha';
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
 import { DetailSection, ReadingList, stringAttribute, type DetailReading } from './DetailParts';
 import {
@@ -25,7 +25,7 @@ import {
 } from './weatherModel';
 import './weather.css';
 
-export type WeatherForecasts = Partial<Record<ForecastKind, MockWeatherForecastEntry[] | null>>;
+export type WeatherForecasts = Partial<Record<ForecastKind, WeatherForecastEntry[] | null>>;
 
 const HOUR_MS = 60 * 60 * 1000;
 const FORECAST_PERIOD_MS: Record<ForecastKind, number> = { hourly: HOUR_MS, daily: 24 * HOUR_MS, twice_daily: 12 * HOUR_MS };
@@ -263,7 +263,7 @@ function ForecastList({
 }: {
   kind: ForecastKind;
   limit: number;
-  entries: MockWeatherForecastEntry[] | null;
+  entries: WeatherForecastEntry[] | null;
   now: Date;
   temperature: (value: number) => string;
   conditionLabel: (condition: string | undefined) => string;
@@ -288,8 +288,9 @@ function ForecastList({
   if (entries === null) return <p className="cx-wx-note">{t('detail.weather.forecastPending')}</p>;
   if (items.length === 0) return <p className="cx-wx-note">{t('detail.weather.noForecast')}</p>;
 
-  const current = items[Math.min(selected, items.length - 1)];
   const currentIndex = Math.min(selected, items.length - 1);
+  // items is not empty (checked above) and the index is clamped to it.
+  const current = items[currentIndex]!;
   const currentLabel = forecastLabel(current, currentIndex, kind, t, formatDate, now);
   const percent = (value: number) => `${formatNumber(Math.round(value))}%`;
 

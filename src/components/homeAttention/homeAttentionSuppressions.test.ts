@@ -13,6 +13,7 @@ import {
   setHomeAttentionSuppressions,
   useHomeAttentionSuppressions,
 } from './homeAttentionSuppressions';
+import { at } from '../../test/must';
 
 const NOW = Date.parse('2026-07-30T10:00:00');
 const warningItem: HomeAttentionItem = {
@@ -89,9 +90,9 @@ describe('homeAttentionSuppressions', () => {
     )).toBe(false);
   });
   it('upgrades dismissals stored with the older fingerprint', () => {
-    const [upgraded] = normalizeHomeAttentionSuppressions([
+    const upgraded = at(normalizeHomeAttentionSuppressions([
       { itemId: warningItem.id, fingerprint: 'opening:binary_sensor.window|Finestra aperta|123|', mode: 'until_change' },
-    ]);
+    ]), 0);
     expect(isHomeAttentionItemSuppressed(warningItem, [upgraded], NOW)).toBe(true);
   });
 

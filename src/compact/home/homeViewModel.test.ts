@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../../test/must';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
@@ -65,19 +66,19 @@ describe('buildHomeView', () => {
 
   it('keeps the rooms in their saved order, named after their area', () => {
     expect(view.groups.map((group) => group.title)).toEqual(['Kitchen', 'Bedroom', 'compact.home.otherDevices']);
-    expect(view.groups[0].areaId).toBe('kitchen');
-    expect(view.groups[0].tiles.map((tile) => tile.widget.id)).toEqual(['light.kitchen', 'switch.kettle']);
+    expect(at(view.groups, 0).areaId).toBe('kitchen');
+    expect(at(view.groups, 0).tiles.map((tile) => tile.widget.id)).toEqual(['light.kitchen', 'switch.kettle']);
   });
 
   it('moves temperature and humidity to the room header instead of a tile each', () => {
-    const bedroomGroup = view.groups[1];
+    const bedroomGroup = at(view.groups, 1);
     expect(bedroomGroup.readings).toEqual(['20.4°', '48%']);
     expect(bedroomGroup.tiles.map((tile) => tile.widget.id)).toEqual(['climate.bedroom']);
     expect(view.indoor).toEqual({ temperature: '20.4°', humidity: '48%' });
   });
 
   it('makes climate wide by default and lets the user override it', () => {
-    expect(view.groups[1].tiles[0].wide).toBe(true);
+    expect(at(at(view.groups, 1).tiles, 0).wide).toBe(true);
     const narrow = buildHomeView({
       sections: [section(bedroom, 0)],
       widgets: [widget('climate.bedroom', 'climate', 'climate.bedroom', { parentSectionId: bedroom, compactWide: false })],
@@ -86,13 +87,13 @@ describe('buildHomeView', () => {
       t,
       format,
     });
-    expect(narrow.groups[0].tiles[0].wide).toBe(false);
+    expect(at(at(narrow.groups, 0).tiles, 0).wide).toBe(false);
   });
 
   it('lists pinned devices, what is on now, and what is unavailable', () => {
     expect(view.pinned.map((tile) => tile.widget.id)).toEqual(['light.kitchen']);
     expect(view.onNow.map((tile) => tile.widget.id)).toEqual(['light.kitchen', 'climate.bedroom']);
-    expect(view.groups[2].unavailableCount).toBe(1);
+    expect(at(view.groups, 2).unavailableCount).toBe(1);
   });
 
   it('leaves out the cards of entities Home Assistant hides', () => {
@@ -108,7 +109,7 @@ describe('buildHomeView', () => {
       format,
       hiddenEntityIds: new Set(['switch.kettle']),
     });
-    expect(hidden.groups[0].tiles.map((tile) => tile.widget.id)).toEqual(['light.kitchen']);
+    expect(at(hidden.groups, 0).tiles.map((tile) => tile.widget.id)).toEqual(['light.kitchen']);
   });
 
   it('counts people at home and picks a weather entity for the status chips', () => {

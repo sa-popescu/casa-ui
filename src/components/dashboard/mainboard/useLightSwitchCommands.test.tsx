@@ -4,6 +4,7 @@ import { useLightSwitchCommands } from './useLightSwitchCommands';
 import type { DeviceCommandRequest } from '../../../hooks/useDeviceCommandCoordinator';
 import type { Widget } from '../../../types/dashboardModels';
 import type { HaEntityState } from '../../../types/ha';
+import { at } from '../../../test/must';
 
 const lightWidget = {
   id: 'light-card',
@@ -94,7 +95,7 @@ describe('useLightSwitchCommands', () => {
 
     // Only once Home Assistant reports the light on does the widget follow.
     act(() => {
-      harness.requests[0].onConfirmed?.({ state: 'on', toggleOn: true });
+      at(harness.requests, 0).onConfirmed?.({ state: 'on', toggleOn: true });
     });
     expect(harness.updateWidgetWithAutoLayout).toHaveBeenCalledWith(
       'light-card',
@@ -108,7 +109,7 @@ describe('useLightSwitchCommands', () => {
 
     act(() => result.current.toggleLightEntity());
     act(() => {
-      harness.requests[0].onRollback?.('confirmation_timeout', { state: 'off', toggleOn: false });
+      at(harness.requests, 0).onRollback?.('confirmation_timeout', { state: 'off', toggleOn: false });
     });
 
     const updater = harness.updateWidgetWithAutoLayout.mock.calls.at(-1)?.[1] as

@@ -75,11 +75,12 @@ function selectFriendlyNames(states: HaEntityStateMap): FriendlyNames {
 
 function sameFriendlyNames(left: FriendlyNames, right: FriendlyNames) {
   if (left === right) return true;
-  const leftKeys = Object.keys(left);
-  if (leftKeys.length !== Object.keys(right).length) return false;
-  return leftKeys.every(
-    (entityId) => right[entityId] !== undefined && left[entityId].rawAttributes.friendly_name === right[entityId].rawAttributes.friendly_name,
-  );
+  const leftEntries = Object.entries(left);
+  if (leftEntries.length !== Object.keys(right).length) return false;
+  return leftEntries.every(([entityId, entry]) => {
+    const other = right[entityId];
+    return other !== undefined && entry.rawAttributes.friendly_name === other.rawAttributes.friendly_name;
+  });
 }
 
 /** The Activity inbox, whose feed names entities: it follows renames, not readings. */

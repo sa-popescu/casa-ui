@@ -76,10 +76,9 @@ const REST_AUTOMATION_CONFIG_PREFIX = "config/automation/config/";
 const REST_CONFIG_ID = /^[A-Za-z0-9_-]{1,128}$/;
 const REST_METHODS = new Set(["GET", "POST", "DELETE"]);
 const REST_MAX_PAYLOAD_CHARS = 65536;
-const SHARED_HOUSE_KEY = "premium-home.shared-house.v1";
-const DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1";
+// The one Casa UI key left in the frontend system data. The layout, its
+// archive and the app configurations are the integration's shared documents.
 const DASHBOARD_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1";
-const APP_CONFIGURATIONS_KEY = "casaui.app-configurations.v1";
 const FRONTEND_CORE_USER_DATA_KEY = "core";
 // Casa UI's own user-data key: the account's sidebar choice, and nothing else.
 const CASA_UI_SHELL_USER_DATA_KEY = "casaui_shell";
@@ -534,19 +533,13 @@ const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type === "frontend/get_system_data") {
-    return message.key === SHARED_HOUSE_KEY || message.key === DASHBOARD_REVISIONS_KEY ||
-      message.key === DASHBOARD_RESET_MARKER_KEY || message.key === APP_CONFIGURATIONS_KEY;
+    // Exactly { type, key } for the dashboard reset marker.
+    return message.key === DASHBOARD_RESET_MARKER_KEY && hasOnlyKeys(message, ["type", "key"]);
   }
   if (message.type === "frontend/set_system_data") {
-    if (message.value === null) {
-      return message.key === SHARED_HOUSE_KEY || message.key === DASHBOARD_REVISIONS_KEY ||
-        message.key === DASHBOARD_RESET_MARKER_KEY || message.key === APP_CONFIGURATIONS_KEY;
-    }
-    if (message.key === SHARED_HOUSE_KEY) return isValidSharedHouseDocument(message.value);
-    if (message.key === DASHBOARD_REVISIONS_KEY) return isValidDashboardRevisionHistory(message.value);
-    if (message.key === DASHBOARD_RESET_MARKER_KEY) return isValidDashboardResetMarker(message.value);
-    if (message.key === APP_CONFIGURATIONS_KEY) return isValidAppConfigurations(message.value);
-    return false;
+    // Exactly { type, key, value }: a reset marker, or null to remove it.
+    return message.key === DASHBOARD_RESET_MARKER_KEY && hasOnlyKeys(message, ["type", "key", "value"]) &&
+      "value" in message && (message.value === null || isValidDashboardResetMarker(message.value));
   }
   if (message.type === "config_entries/get" || message.type === "zha/devices") {
     // Exactly { type }: the whole list, no filter, nothing that writes.
@@ -1177,17 +1170,17 @@ The Casa UI integration now keeps them itself (`.storage/casaui_shared_house`, `
 - `casaui/config/get` with `{ document }` answers `{ document, value, revision, updated_at, fingerprint }`. `fingerprint` is the SHA-256 of the document's canonical JSON, and `value` and `fingerprint` are null while there is no document. Any signed-in user may read, as with `frontend/get_system_data`;
 - `casaui/config/set` with `{ document, value, expected_fingerprint }` stores `value` (null clears the document, which the dashboard reset does) only if the document still has `expected_fingerprint` (null: there was none). The check and the write happen under one lock per document. It answers `{ status: "saved" | "conflict", document, value, revision, updated_at, fingerprint }`: the new document, or the stored one that was not replaced, which the dashboard merges with (the attention dismissals, automations, TV favourites and the layout editor each have their own merge). Only a Home Assistant administrator may write, as `frontend/set_system_data` required; members keep their own choices on their device as before. The integration also checks the shape of each document, that a new layout or app configuration continues the stored revision, and a 1 MiB limit.
 
-The parent passes `casaui/config/get` only as exactly `{ type, document }` and `casaui/config/set` only as exactly `{ type, document, value, expected_fingerprint }`, with `document` one of the three names, `expected_fingerprint` null or 64 lower-case hex characters, and `value` null or a document of that kind (the same checks as `frontend/set_system_data` makes for its key) of at most 1 MiB of JSON. The dashboard refuses the same messages on its side, and `casaui/config/set` is administrative there like `frontend/set_system_data`. The parent advertises `shared_documents`.
+The parent passes `casaui/config/get` only as exactly `{ type, document }` and `casaui/config/set` only as exactly `{ type, document, value, expected_fingerprint }`, with `document` one of the three names, `expected_fingerprint` null or 64 lower-case hex characters, and `value` null or a document of that kind (the shape checks of `SHARED_DOCUMENTS`, the same the integration makes) of at most 1 MiB of JSON. The dashboard refuses the same messages on its side, and `casaui/config/set` is administrative there like `frontend/set_system_data`. The parent advertises `shared_documents`.
 
 Errors of websocket commands now reach the dashboard with Home Assistant's own message (`Unknown command.`, `Unauthorized`) instead of a generic text, since Home Assistant rejects with `{ code, message }` rather than an `Error`.
 
-Moving the documents takes one release:
+The integration is required. From 0.1.0-beta.28 to beta.31 it also mirrored every write back to the frontend system data keys the documents used to live under (`premium-home.shared-house.v1`, `premium-home.dashboard-revisions.v1`, `casaui.app-configurations.v1`), took over writes older tabs made there, and the dashboard fell back to those keys when the commands were missing. That transition is over:
 
-- on its first access the integration imports each document from the frontend system data key it used to live under, once. If that store cannot be read, the command answers "not supported" and nothing is written, so the dashboard keeps using the old keys rather than an empty store;
-- every write is copied back to the old key, so a Casa UI still open in a tab from before the update, and a rollback, see current data. A write such a tab makes there is taken over when it is the next revision of the stored document, and otherwise replaced by the stored one; an empty or damaged old key never clears the store;
-- a dashboard whose integration answers `Unknown command.`, or whose parent is older and refuses the types, uses `frontend/get_system_data` and `frontend/set_system_data` as before. It decides on its first read and never switches on a write.
+- the integration reads an old key only once, when the document has no `.storage/casaui_*` file yet (a new install, or a house coming straight from beta.27 or earlier), and imports it if it holds a valid document. The file is saved even when there was nothing to import, so the key is never read again, and nothing is ever written to it. If the frontend system data cannot be read at that moment, the command answers a Home Assistant error (never "not supported"), nothing is written, and the next access tries again. A Home Assistant without the frontend system data module has nothing to import from, and the store starts empty with a warning in the log;
+- the dashboard never reads or writes those keys. When Home Assistant answers `Unknown command.` (the integration is missing, not loaded or too old) or the parent refuses the types, every read and write of the three documents is `unsupported`, and Casa UI says the integration is missing instead of saving anywhere else;
+- the old keys keep what they last held. They are not deleted, since they are the owner's data, and can be removed by hand (see `docs/update-and-rollback.md`).
 
-The reset marker (`premium-home.dashboard-reset.v1`) stays in the frontend system data.
+The parent passes `frontend/get_system_data` and `frontend/set_system_data` for one key only: the dashboard reset marker (`premium-home.dashboard-reset.v1`), which stays in the frontend system data. A read is exactly `{ type, key }`; a write exactly `{ type, key, value }` with `value` a reset marker or null. The dashboard refuses the same messages on its side (`validatePanelApiMessage`), and every other system data key is refused on both sides.
 
 ## Client error reports
 

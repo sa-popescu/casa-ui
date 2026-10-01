@@ -7,6 +7,7 @@ import {
 } from './activityPresentation';
 import type { ActivityEvent } from '../../services/haLogbook';
 import type { ActivityEntityIndex } from '../../hooks/useActivityFeed';
+import { at } from '../../test/must';
 
 const NOW = new Date('2026-09-09T14:00:00').getTime();
 const DAY = 86_400_000;
@@ -75,12 +76,12 @@ describe('groupEventsByDay', () => {
       NOW,
     );
     expect(groups.map((group) => group.daysAgo)).toEqual([0, 1, 3]);
-    expect(groups[0].events).toHaveLength(2);
+    expect(at(groups, 0).events).toHaveLength(2);
   });
 
   it('reports daysAgo so the heading can come from Intl rather than a catalog', () => {
     const groups = groupEventsByDay([event(NOW - DAY)], NOW);
-    expect(groups[0].daysAgo).toBe(1);
+    expect(at(groups, 0).daysAgo).toBe(1);
     expect(new Intl.RelativeTimeFormat('en', { numeric: 'auto' }).format(-1, 'day')).toBe(
       'yesterday',
     );
@@ -92,7 +93,7 @@ describe('groupEventsByDay', () => {
     const afterChange = new Date('2026-10-26T12:00:00').getTime();
     const beforeChange = new Date('2026-10-24T12:00:00').getTime();
     const groups = groupEventsByDay([event(beforeChange)], afterChange);
-    expect(groups[0].daysAgo).toBe(2);
+    expect(at(groups, 0).daysAgo).toBe(2);
   });
 
   it('returns nothing for an empty feed', () => {

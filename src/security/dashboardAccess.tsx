@@ -56,8 +56,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   'config/floor_registry/delete',
   'config/device_registry/update',
   'config/entity_registry/update',
+  // The dashboard reset marker, the one key Casa UI still writes there.
   'frontend/set_system_data',
-  // The integration's compare-and-set write of the same shared documents,
+  // The integration's compare-and-set write of the shared documents,
   // admin-only on its side too (custom_components/casaui/shared_store.py).
   'casaui/config/set',
   // Not a mutation, but the client error reports of the whole house are read

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import type { HaEntityStateMap, MockWeatherForecastEntry } from '../types/ha';
+import type { HaEntityStateMap, WeatherForecastEntry } from '../types/ha';
 import { pickWeatherEntityId } from '../services/weatherEntityRanking';
 import { useEntityStates } from './useHaEntities';
 import { isRecord } from '../utils/values';
@@ -14,7 +14,7 @@ import { isRecord } from '../utils/values';
  */
 
 export type WeatherForecastType = 'daily' | 'hourly' | 'twice_daily';
-export type WeatherForecastsByType = Record<WeatherForecastType, MockWeatherForecastEntry[] | null>;
+export type WeatherForecastsByType = Record<WeatherForecastType, WeatherForecastEntry[] | null>;
 export type WeatherSource = 'ha' | 'unavailable' | 'offline';
 
 type WeatherApiCaller = <TResponse = unknown>(
@@ -76,7 +76,7 @@ function readFirstWindBearing(source: Record<string, unknown>, keys: string[]) {
   return undefined;
 }
 
-export function parseForecastEntries(value: unknown): MockWeatherForecastEntry[] {
+export function parseForecastEntries(value: unknown): WeatherForecastEntry[] {
   if (!Array.isArray(value)) {
     return [];
   }
@@ -143,7 +143,7 @@ async function requestForecast(
   callApi: WeatherApiCaller,
   entityId: string,
   forecastType: WeatherForecastType,
-): Promise<MockWeatherForecastEntry[] | null> {
+): Promise<WeatherForecastEntry[] | null> {
   const attempts: Array<Record<string, unknown>> = [
     { type: 'weather/get_forecasts', entity_ids: [entityId], forecast_type: forecastType },
     { type: 'weather/get_forecasts', entity_id: entityId, forecast_type: forecastType },
@@ -181,7 +181,7 @@ async function requestForecast(
 // caller, is shared for a few minutes, so the second reader does not ask
 // Home Assistant again. An answer without a forecast is not kept.
 const SHARED_FORECAST_TTL_MS = 5 * 60 * 1000;
-type SharedForecast = { at: number; promise: Promise<MockWeatherForecastEntry[] | null> };
+type SharedForecast = { at: number; promise: Promise<WeatherForecastEntry[] | null> };
 const sharedForecasts = new WeakMap<WeatherApiCaller, Map<string, SharedForecast>>();
 
 function sharedForecastRequest(callApi: WeatherApiCaller, entityId: string, forecastType: WeatherForecastType) {

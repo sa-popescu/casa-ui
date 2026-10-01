@@ -1,6 +1,7 @@
 import { renderHook } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { useClientLogTransport } from './useClientLogTransport';
+import { at } from '../test/must';
 
 const clientLog = vi.hoisted(() => ({
   unregister: vi.fn(),
@@ -33,7 +34,7 @@ describe('useClientLogTransport', () => {
 
     rerender({ status: 'connected' });
     expect(clientLog.register).toHaveBeenCalledTimes(1);
-    const send = clientLog.register.mock.calls[0][1] as (reports: unknown[]) => Promise<unknown>;
+    const send = at(clientLog.register.mock.calls, 0)[1] as (reports: unknown[]) => Promise<unknown>;
     await send([{ kind: 'crash' }]);
     expect(callApi).toHaveBeenCalledWith(
       { type: 'casaui/client_log/report', reports: [{ kind: 'crash' }] },

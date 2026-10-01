@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { at } from '../../test/must';
 import { loadTvChannels, loadTvGuide, resolveTvStream, TV_CHANNELS_TIMEOUT_MS, TvRequestError } from './tvApi';
 import type { TvRelay, TvRelayState } from './tvRelay';
 
@@ -125,7 +126,7 @@ describe('guide', () => {
     const { relay } = fakeRelay(available(PREFIX_A));
     fetchMock.mockRejectedValue(new TypeError('Failed to fetch'));
     await expect(loadTvGuide(relay)).resolves.toBeNull();
-    expect(fetchMock.mock.calls[0][0]).toBe(`${PREFIX_A}/now`);
+    expect(at(fetchMock.mock.calls, 0)[0]).toBe(`${PREFIX_A}/now`);
   });
 });
 
@@ -144,7 +145,7 @@ describe('stream', () => {
       licenseUrl: `${window.location.origin}${PREFIX_A}/drm/digi24`,
       clearUrl: `${window.location.origin}${PREFIX_A}/hls/digi24/index.m3u8`,
     });
-    expect(fetchMock.mock.calls[0][0]).toBe(`${PREFIX_A}/stream/digi24`);
+    expect(at(fetchMock.mock.calls, 0)[0]).toBe(`${PREFIX_A}/stream/digi24`);
   });
 
   it('puts the clear stream on the media prefix, keeping the session out of it', async () => {

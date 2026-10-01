@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildSettingsHubGroups, type SettingsHubAccess } from './settingsHub';
+import { at } from '../../test/must';
 
 const administrator: SettingsHubAccess = {
   manageRooms: true,
@@ -53,7 +54,7 @@ describe('buildSettingsHubGroups', () => {
   });
 
   it('lists the device-area assistant only while a device is waiting for a room', () => {
-    const rows = buildSettingsHubGroups({ ...administrator, unassignedDeviceCount: 0 })[0].rows;
+    const rows = at(buildSettingsHubGroups({ ...administrator, unassignedDeviceCount: 0 }), 0).rows;
     expect(rows).toEqual(['health', 'rooms', 'people', 'attention', 'security']);
   });
 

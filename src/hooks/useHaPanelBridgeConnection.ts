@@ -5,22 +5,13 @@ import { createHaEntityStore } from '../services/haEntityStore';
 import { registryKindForEvent, type HaRegistryKind } from '../services/haRegistryService';
 import { useI18n } from '../i18n/I18nProvider';
 import type { HaArea, HaConnectionStatus } from './useHaLiveConnection';
-import {
-  HA_SHARED_HOUSE_CONFIGURATION_KEY,
-  parseSharedHouseConfiguration,
-} from '../services/dashboardConfigurationRepository';
-import {
-  HA_DASHBOARD_REVISION_HISTORY_KEY,
-  parseDashboardRevisionHistory,
-} from '../services/dashboardRevisionHistory';
+import { parseSharedHouseConfiguration } from '../services/dashboardConfigurationRepository';
+import { parseDashboardRevisionHistory } from '../services/dashboardRevisionHistory';
 import {
   HA_DASHBOARD_RESET_MARKER_KEY,
   parseDashboardResetMarker,
 } from '../services/dashboardReset';
-import {
-  HA_APP_CONFIGURATIONS_KEY,
-  parseSharedAppConfigurationsDocument,
-} from '../services/haAppConfigurationsRepository';
+import { parseSharedAppConfigurationsDocument } from '../services/haAppConfigurationsRepository';
 import {
   CASA_UI_SHELL_USER_DATA_KEY,
   HA_FRONTEND_CORE_USER_DATA_KEY,
@@ -262,6 +253,9 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'config/floor_registry/update',
   'config/floor_registry/reorder',
   'config/floor_registry/delete',
+  // Only the dashboard reset marker (see validatePanelApiMessage): the layout,
+  // its archive and the app configurations are the integration's shared
+  // documents below.
   'frontend/get_system_data',
   'frontend/set_system_data',
   // Per-user frontend preferences. Both are locked to two keys below: `core`,
@@ -427,34 +421,18 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     return isValidEnergyStatisticsMessage(message);
   }
   if (message.type === 'frontend/get_system_data') {
-    return message.key === HA_SHARED_HOUSE_CONFIGURATION_KEY ||
-      message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ||
-      message.key === HA_DASHBOARD_RESET_MARKER_KEY ||
-      message.key === HA_APP_CONFIGURATIONS_KEY;
+    // Exactly { type, key } for the dashboard reset marker, the one Casa UI
+    // key left in the frontend system data (dashboardReset.ts).
+    return message.key === HA_DASHBOARD_RESET_MARKER_KEY && hasOnlyKeys(message, ['type', 'key']);
   }
   if (message.type === 'frontend/set_system_data') {
-    if (message.value === null) {
-      return message.key === HA_SHARED_HOUSE_CONFIGURATION_KEY ||
-        message.key === HA_DASHBOARD_REVISION_HISTORY_KEY ||
-        message.key === HA_DASHBOARD_RESET_MARKER_KEY ||
-        message.key === HA_APP_CONFIGURATIONS_KEY;
-    }
-    if (message.key === HA_SHARED_HOUSE_CONFIGURATION_KEY) {
-      return parseSharedHouseConfiguration(message.value) !== null;
-    }
-    if (message.key === HA_DASHBOARD_REVISION_HISTORY_KEY) {
-      return isRecord(message.value) &&
-        Array.isArray(message.value.entries) &&
-        message.value.entries.length <= 4 &&
-        parseDashboardRevisionHistory(message.value) !== null;
-    }
-    if (message.key === HA_DASHBOARD_RESET_MARKER_KEY) {
-      return parseDashboardResetMarker(message.value) !== null;
-    }
-    if (message.key === HA_APP_CONFIGURATIONS_KEY) {
-      return parseSharedAppConfigurationsDocument(message.value) !== null;
-    }
-    return false;
+    // Exactly { type, key, value }: a reset marker, or null to remove it.
+    return (
+      message.key === HA_DASHBOARD_RESET_MARKER_KEY &&
+      hasOnlyKeys(message, ['type', 'key', 'value']) &&
+      'value' in message &&
+      (message.value === null || parseDashboardResetMarker(message.value) !== null)
+    );
   }
   if (message.type === 'config_entries/get' || message.type === 'zha/devices') {
     // Exactly { type }: the whole list, no filter, nothing that writes.
@@ -1094,9 +1072,11 @@ export function useHaPanelBridgeConnection() {
   }, [isInIframe, isManagedByParent, isPaused, postToParent]);
 
   useEffect(() => {
+    // The ref holds the same Map for the life of the hook (never reassigned).
+    const pendingRequests = pendingRequestsRef.current;
     return () => {
-      pendingRequestsRef.current.forEach((pending, requestId) => {
-        pendingRequestsRef.current.delete(requestId);
+      pendingRequests.forEach((pending, requestId) => {
+        pendingRequests.delete(requestId);
         globalThis.clearTimeout(pending.timeoutId);
         pending.reject(new Error(tRef.current('platform.bridge.closed')));
       });

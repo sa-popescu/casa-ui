@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { at } from '../test/must';
 import {
   clearHistoryCache,
   downsampleHistory,
@@ -43,7 +44,7 @@ describe('parseHistoryPoints', () => {
   it('reads the verbose array shape', () => {
     const points = parseHistoryPoints(verbosePayload, ENTITY_ID);
     expect(points).toHaveLength(2);
-    expect(points[1].value).toBe(21.9);
+    expect(at(points, 1).value).toBe(21.9);
   });
 
   it('drops unknown and unavailable rather than charting them as zero', () => {
@@ -93,7 +94,7 @@ describe('fetchEntityHistory bounds and cache', () => {
     const callApi = vi.fn().mockResolvedValue(websocketPayload);
     await fetchEntityHistory(callApi, ENTITY_ID, { nowMs: NOW });
 
-    const message = callApi.mock.calls[0][0];
+    const message = at(callApi.mock.calls, 0)[0];
     expect(message).toMatchObject({
       type: 'history/history_during_period',
       entity_ids: [ENTITY_ID],
@@ -106,7 +107,7 @@ describe('fetchEntityHistory bounds and cache', () => {
   it('refuses to widen the window past the ceiling', async () => {
     const callApi = vi.fn().mockResolvedValue(websocketPayload);
     await fetchEntityHistory(callApi, ENTITY_ID, { nowMs: NOW, windowHours: 100_000 });
-    const message = callApi.mock.calls[0][0];
+    const message = at(callApi.mock.calls, 0)[0];
     expect(Date.parse(message.end_time) - Date.parse(message.start_time)).toBe(
       HISTORY_MAX_WINDOW_HOURS * 3600_000,
     );

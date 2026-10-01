@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { ComponentProps, ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import { at } from '../../test/must';
 import { RadioMiniPlayer } from './RadioMiniPlayer';
 import { RadioPlayerProvider } from './RadioPlayerContext';
 import RadioPage from './RadioPage';
@@ -127,8 +128,8 @@ describe('Radio page', () => {
     const players = screen.getAllByRole('region', { name: 'Radio now playing' });
     // Only the page's own player: the floating one is hidden here.
     expect(players).toHaveLength(1);
-    expect(players[0].className).toContain('cx-radio-mini--inline');
-    fireEvent.click(within(players[0]).getByRole('button', { name: 'Sleep timer' }));
+    expect(at(players, 0).className).toContain('cx-radio-mini--inline');
+    fireEvent.click(within(at(players, 0)).getByRole('button', { name: 'Sleep timer' }));
     expect(screen.getByRole('menu', { name: 'Sleep timer' }).getAttribute('data-placement')).toBe('below');
   });
 });
@@ -141,7 +142,7 @@ describe('Radio shelf on Media', () => {
     expect(screen.getByText('Plays on this device')).toBeTruthy();
     // The favourite comes first when nothing was played yet.
     const tiles = screen.getAllByRole('button').filter((button) => button.className === 'cx-station');
-    expect(tiles[0].getAttribute('aria-label')).toBe('Radio Guerilla, Favourite');
+    expect(at(tiles, 0).getAttribute('aria-label')).toBe('Radio Guerilla, Favourite');
 
     fireEvent.click(screen.getByRole('button', { name: 'Radio ZU' }));
     await flush();

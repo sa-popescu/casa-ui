@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import {
   addLocalDays,
   blendedPrice,
@@ -121,7 +122,7 @@ describe('sources', () => {
       ['kettle', 'Kettle', { statisticId: 'sensor.kettle_energy', kind: 'energy' }],
       ['heater', 'Heater', { statisticId: 'sensor.heater_power', kind: 'power' }],
     ]);
-    expect(sources.devices[0].powerStatisticId).toBe('sensor.kettle_power');
+    expect(at(sources.devices, 0).powerStatisticId).toBe('sensor.kettle_power');
   });
 
   it('does not read an energy entity that keeps no statistics, and skips plugs this home lacks', () => {
@@ -129,19 +130,19 @@ describe('sources', () => {
       prefs: null,
       costSensors: {},
       cards: [
-        { ...CARDS[0], monthEnergyEntityId: 'sensor.no_statistics' },
+        { ...at(CARDS, 0), monthEnergyEntityId: 'sensor.no_statistics' },
         { id: 'gone', label: '', powerEntityId: 'sensor.gone', todayEnergyEntityId: '', monthEnergyEntityId: '' },
       ],
       metadata: [meta('sensor.kettle_power', 'power')],
       entityNames: { 'sensor.kettle_power': 'Kettle power' },
     });
     expect(sources.devices).toHaveLength(1);
-    expect(sources.devices[0].series).toEqual({ statisticId: 'sensor.kettle_power', kind: 'power' });
+    expect(at(sources.devices, 0).series).toEqual({ statisticId: 'sensor.kettle_power', kind: 'power' });
   });
 
   it('trusts the configuration when Home Assistant could not list its statistics', () => {
     const sources = resolveEnergySources({ prefs: null, costSensors: {}, cards: CARDS, metadata: null, entityNames: {} });
-    expect(sources.devices[0].series).toEqual({ statisticId: 'sensor.kettle_energy', kind: 'energy' });
+    expect(at(sources.devices, 0).series).toEqual({ statisticId: 'sensor.kettle_energy', kind: 'energy' });
   });
 
   it('uses the Energy dashboard: meter, costs all or nothing, devices inside others not counted twice', () => {
@@ -218,12 +219,12 @@ describe('a period report', () => {
     expect(report.buckets).toHaveLength(24);
     expect(report.buckets[13]).toMatchObject({ kWh: expect.closeTo(0.6), state: 'past' });
     expect(report.buckets[14]).toMatchObject({ kWh: null, state: 'current' });
-    expect(report.buckets[15].state).toBe('future');
+    expect(at(report.buckets, 15).state).toBe('future');
     expect(report.devices.map((device) => [device.id, device.estimated])).toEqual([
       ['heater', true],
       ['kettle', false],
     ]);
-    expect(report.devices[0].share).toBeCloseTo(7 / 8.4);
+    expect(at(report.devices, 0).share).toBeCloseTo(7 / 8.4);
     expect(report.hasEstimatedDevices).toBe(true);
     expect(report.untrackedKWh).toBeNull();
     expect(report.totalCost).toBeNull();
@@ -254,8 +255,8 @@ describe('a period report', () => {
     expect(split.totalCost).toBeCloseTo(split.energyCost as number);
     expect(split.fixedFee).toBeNull();
     expect(split.costEstimated).toBe(false);
-    expect(split.buckets[0].cost).toBeCloseTo(0.3);
-    expect(split.buckets[6].cost).toBeCloseTo(0.6);
+    expect(at(split.buckets, 0).cost).toBeCloseTo(0.3);
+    expect(at(split.buckets, 6).cost).toBeCloseTo(0.6);
   });
 
   it('adds the monthly fee to the month, and one per month begun to the year', () => {
@@ -272,7 +273,7 @@ describe('a period report', () => {
     expect(month.fixedFee).toBe(30);
     expect(month.totalCost).toBeCloseTo((month.energyCost as number) + 30);
     expect(month.buckets).toHaveLength(30);
-    expect(month.buckets[28].kWh).toBeCloseTo(2.4);
+    expect(at(month.buckets, 28).kWh).toBeCloseTo(2.4);
     expect(month.previousToDate?.kWh).toBeCloseTo((29 * 24 + 14) * 0.1);
 
     const yearRows = {

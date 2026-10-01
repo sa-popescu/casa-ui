@@ -37,6 +37,8 @@ function SaveCheckIcon() {
 export function DashboardSaveIndicator({ status, embedded = false }: DashboardSaveIndicatorProps) {
   const { t, formatDate } = useI18n();
   const [showSavedLabel, setShowSavedLabel] = useState(false);
+  // A new save restarts the "saved" label even when the phase stays 'saved'.
+  const savedAt = status.phase === 'saved' ? status.savedAt : null;
 
   useEffect(() => {
     if (status.phase !== 'saved') {
@@ -49,7 +51,7 @@ export function DashboardSaveIndicator({ status, embedded = false }: DashboardSa
       setShowSavedLabel(false);
     }, 1800);
     return () => window.clearTimeout(timeoutId);
-  }, [status.phase, status.phase === 'saved' ? status.savedAt : null]);
+  }, [status.phase, savedAt]);
 
   if (status.phase === 'idle') {
     return null;

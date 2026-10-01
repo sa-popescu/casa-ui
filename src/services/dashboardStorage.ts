@@ -850,15 +850,13 @@ function mergeGreetingAndWeatherSections(sections: DashboardSection[]) {
       ? { ...section, showWeather: false }
       : section,
   );
-  const greetingIndex = greetingsNormalized.findIndex((section) => section.kind === 'greeting');
-  const weatherSections = greetingsNormalized.filter((section) => section.kind === 'weather');
-  if (weatherSections.length === 0) {
+  const greeting = greetingsNormalized.find((section) => section.kind === 'greeting');
+  const firstWeather = greetingsNormalized.find((section) => section.kind === 'weather');
+  if (!firstWeather) {
     return greetingsNormalized;
   }
 
-  const firstWeather = weatherSections[0];
-  if (greetingIndex >= 0) {
-    const greeting = greetingsNormalized[greetingIndex];
+  if (greeting) {
     const left = Math.min(greeting.layout.x, firstWeather.layout.x);
     const top = Math.min(greeting.layout.y, firstWeather.layout.y);
     const right = Math.max(

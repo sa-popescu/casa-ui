@@ -11,6 +11,7 @@ import { createFakeEnergyHa } from '../services/energyFakeHa.fixture';
 import { HOUR_MS, startOfLocalDay } from '../services/energyInsightsModel';
 import { ENERGY_TARIFF_APP_ID } from '../services/energyTariff';
 import type { HaEntityStateMap } from '../types/ha';
+import { at } from '../test/must';
 
 // Wednesday 30 September 2026, 14:25.
 const NOW = new Date(2026, 8, 30, 14, 25).getTime();
@@ -142,11 +143,11 @@ describe('Consumption page energy insights', () => {
     expect(bars).toHaveLength(24);
     // The bar of this hour is the one tab stop; it has no data yet.
     expect(bars.filter((bar) => bar.tabIndex === 0)).toEqual([bars[14]]);
-    act(() => bars[14].focus());
-    fireEvent.keyDown(bars[14], { key: 'Home' });
+    act(() => at(bars, 14).focus());
+    fireEvent.keyDown(at(bars, 14), { key: 'Home' });
     expect(document.activeElement).toBe(bars[0]);
-    expect(bars[0].getAttribute('aria-label')).toBe('12:00 AM–01:00 AM: 0.10 kWh');
-    fireEvent.keyDown(bars[0], { key: 'ArrowRight' });
+    expect(at(bars, 0).getAttribute('aria-label')).toBe('12:00 AM–01:00 AM: 0.10 kWh');
+    fireEvent.keyDown(at(bars, 0), { key: 'ArrowRight' });
     expect(document.activeElement).toBe(bars[1]);
     expect(screen.getByText('01:00 AM–02:00 AM: 0.10 kWh')).toBeTruthy();
 
@@ -171,7 +172,7 @@ describe('Consumption page energy insights', () => {
     const ha = renderPage({ canConfigureTariff: true });
     await usedTile();
     // The Cost figure and the Tariff block both offer it; the figure's opens the block.
-    fireEvent.click(screen.getAllByRole('button', { name: 'Set the tariff' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Set the tariff' }), 0));
     fireEvent.change(screen.getByLabelText('Price per kWh (RON)'), { target: { value: '1,25' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save the tariff' }));
     expect(await screen.findByText('Tariff saved for the whole household.')).toBeTruthy();
@@ -222,8 +223,8 @@ describe('Consumption page energy insights', () => {
     renderPage();
     await usedTile();
     const bars = within(screen.getByRole('group', { name: 'Per hour (kWh)' })).getAllByRole('button');
-    expect(bars[13].getAttribute('aria-label')).toBe('01:00 PM–02:00 PM: 0.10 kWh');
-    expect(bars[23].getAttribute('aria-label')).toBe('11:00 PM–12:00 AM: no data');
+    expect(at(bars, 13).getAttribute('aria-label')).toBe('01:00 PM–02:00 PM: 0.10 kWh');
+    expect(at(bars, 23).getAttribute('aria-label')).toBe('11:00 PM–12:00 AM: no data');
     expect(TODAY + 14 * HOUR_MS).toBeLessThan(NOW);
   });
 });

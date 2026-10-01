@@ -66,7 +66,7 @@ export function GlassSegmentSelect<T extends GlassSegmentValue>({
     event.preventDefault();
     const currentIndex = Math.max(0, options.findIndex((option) => option.value === value));
     const enabledPosition = enabledIndexes.indexOf(currentIndex);
-    let targetIndex: number;
+    let targetIndex: number | undefined;
 
     if (event.key === 'Home') targetIndex = enabledIndexes[0];
     else if (event.key === 'End') targetIndex = enabledIndexes[enabledIndexes.length - 1];
@@ -76,7 +76,7 @@ export function GlassSegmentSelect<T extends GlassSegmentValue>({
       targetIndex = enabledIndexes[(startPosition + direction + enabledIndexes.length) % enabledIndexes.length];
     }
 
-    selectAndFocus(targetIndex);
+    if (targetIndex !== undefined) selectAndFocus(targetIndex);
   };
 
   const handleWheel = (event: React.WheelEvent<HTMLDivElement>) => {

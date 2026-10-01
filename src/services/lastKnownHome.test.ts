@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 
 import { afterEach, describe, expect, it } from 'vitest';
+import { must } from '../test/must';
 import type { HaEntityStateMap } from '../types/ha';
 import {
   buildLastKnownHome,
@@ -75,7 +76,7 @@ describe('what the snapshot keeps', () => {
       rawAttributes: { friendly_name: 'Kitchen', brightness: 153, supported_features: 32 },
     });
     expect(snapshot.states['person.ana']).toEqual({ state: 'home', rawAttributes: { friendly_name: 'Ana' } });
-    expect(snapshot.states['climate.living'].rawAttributes).toMatchObject({ current_temperature: 21.5, temperature: 22 });
+    expect(must(snapshot.states['climate.living'], 'climate.living').rawAttributes).toMatchObject({ current_temperature: 21.5, temperature: 22 });
     // Only the entities asked for: not the power sensor, nothing for a missing id.
     expect(Object.keys(snapshot.states).sort()).toEqual(
       ['camera.door', 'climate.living', 'light.kitchen', 'media_player.tv', 'person.ana'].sort(),
@@ -84,7 +85,7 @@ describe('what the snapshot keeps', () => {
   });
 
   it('keeps only the state and the name in the minimal form', () => {
-    expect(projectEntityForCache(states['climate.living'], true)).toEqual({
+    expect(projectEntityForCache(must(states['climate.living'], 'climate.living'), true)).toEqual({
       state: 'heat',
       rawAttributes: { friendly_name: 'Living' },
     });

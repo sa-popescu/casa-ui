@@ -111,6 +111,9 @@ function isSamePresentation(
 }
 
 const DASHBOARD_CLIENT_ID_SESSION_KEY = 'premium-home.dashboard.client-id.v1';
+// Where a confirmed save went, for the save status: the Casa UI integration's
+// shared_house document.
+const SHARED_HOUSE_STORAGE_LABEL = 'home_assistant:casaui/shared_house';
 const DEFAULT_REMOTE_CHECK_INTERVAL_MS = 120_000;
 
 function createDashboardClientId() {
@@ -162,7 +165,7 @@ function savedResultFor(document: SharedHouseConfiguration): DashboardLayoutSave
   return {
     ok: true,
     savedAt: Date.parse(document.updatedAt) || Date.now(),
-    storageKey: 'home_assistant:premium-home.shared-house.v1',
+    storageKey: SHARED_HOUSE_STORAGE_LABEL,
     bytes: new Blob([JSON.stringify(document)]).size,
   };
 }
@@ -239,6 +242,9 @@ export function useHaDashboardLayoutPersistence({
   // Home Assistant holds no document and this browser nothing worth keeping,
   // so the next publication may create the first one (loadStatus first_run).
   const firstRunRef = useRef(false);
+  // The last load found no Casa UI integration (loadStatus unsupported): a
+  // save without a document says so instead of asking for a migration.
+  const integrationMissingRef = useRef(false);
   const saveChainRef = useRef<Promise<DashboardLayoutSaveResult>>(Promise.resolve(errorResult('server_unavailable')));
   const pendingSaveTimeoutRef = useRef<number | null>(null);
   const handledResetIdRef = useRef<string | null>(null);
@@ -301,6 +307,7 @@ export function useHaDashboardLayoutPersistence({
       awaitingHydrationRef.current = false;
       conflictRef.current = false;
       firstRunRef.current = false;
+      integrationMissingRef.current = false;
       handledResetIdRef.current = null;
       return;
     }
@@ -311,6 +318,7 @@ export function useHaDashboardLayoutPersistence({
 
     let cancelled = false;
     firstRunRef.current = false;
+    integrationMissingRef.current = false;
     setLoadStatus('loading');
     setStatus({ phase: 'idle' });
     void Promise.all([
@@ -407,6 +415,7 @@ export function useHaDashboardLayoutPersistence({
         setLoadStatus('offline');
         return;
       }
+      integrationMissingRef.current = result.status === 'unsupported';
       setLoadStatus(result.status === 'unsupported' ? 'unsupported' : 'error');
       setStatus(statusFromResult(errorResult(errorCodeFromLoad(result))));
     });
@@ -603,10 +612,9 @@ export function useHaDashboardLayoutPersistence({
 
   /**
    * Stores `nextDashboard` as the house's first shared document, only while
-   * Home Assistant still holds none: through the integration that is
-   * casaui/config/set with expected_fingerprint null, on the old transport a
-   * preflight read that must find the system data key empty. Either way an
-   * existing document comes back as a conflict and is never replaced.
+   * Home Assistant still holds none: casaui/config/set with
+   * expected_fingerprint null, so an existing document comes back as a
+   * conflict and is never replaced.
    */
   const storeInitialDocument = useCallback((
     nextDashboard: DashboardLayoutConfiguration,
@@ -729,7 +737,7 @@ export function useHaDashboardLayoutPersistence({
           return {
             ok: true,
             savedAt: Date.parse(current.updatedAt) || Date.now(),
-            storageKey: 'home_assistant:premium-home.shared-house.v1',
+            storageKey: SHARED_HOUSE_STORAGE_LABEL,
             bytes: new Blob([signature]).size,
           };
         } else {
@@ -739,6 +747,10 @@ export function useHaDashboardLayoutPersistence({
       }
       if (!current) {
         if (firstRunRef.current) return publishFirstDocument(nextDashboard, publication.source);
+        if (integrationMissingRef.current) {
+          console.warn('[DomusUI:persistence] persist:blocked', { reason: 'integration-missing' });
+          return errorResult('server_unsupported');
+        }
         console.warn('[DomusUI:persistence] persist:blocked', { reason: 'migration-required' });
         return errorResult('migration_required');
       }
@@ -755,7 +767,7 @@ export function useHaDashboardLayoutPersistence({
         return {
           ok: true,
           savedAt: Date.parse(current.updatedAt) || Date.now(),
-          storageKey: 'home_assistant:premium-home.shared-house.v1',
+          storageKey: SHARED_HOUSE_STORAGE_LABEL,
           bytes: new Blob([signature]).size,
         };
       }
@@ -773,7 +785,7 @@ export function useHaDashboardLayoutPersistence({
             return {
               ok: true,
               savedAt: Date.parse(latestBeforeArchive.document.updatedAt) || Date.now(),
-              storageKey: 'home_assistant:premium-home.shared-house.v1',
+              storageKey: SHARED_HOUSE_STORAGE_LABEL,
               bytes: new Blob([signature]).size,
             };
           }
@@ -841,7 +853,7 @@ export function useHaDashboardLayoutPersistence({
         return {
           ok: true,
           savedAt: Date.parse(result.document.updatedAt) || Date.now(),
-          storageKey: 'home_assistant:premium-home.shared-house.v1',
+          storageKey: SHARED_HOUSE_STORAGE_LABEL,
           bytes: new Blob([JSON.stringify(result.document)]).size,
         };
       }

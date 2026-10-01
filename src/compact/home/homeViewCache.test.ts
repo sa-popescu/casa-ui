@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at, must } from '../../test/must';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
@@ -52,7 +53,7 @@ describe('On now', () => {
       },
     });
     expect(playing.onNow.map((tile) => tile.widget.id)).toEqual(['tv']);
-    expect(playing.onNow[0].presentation.isOn).toBe(true);
+    expect(at(playing.onNow, 0).presentation.isOn).toBe(true);
   });
 });
 
@@ -76,14 +77,14 @@ describe('people', () => {
   });
 
   it('describes where a person is, when a tracker last reported and its battery', () => {
-    const [, dan] = listPeople(states);
+    const dan = at(listPeople(states), 1);
     const detail = describePerson(dan, states);
     expect(detail.source?.name).toBe('Dan phone');
     // From the sensor named after the tracker, as the companion app makes it.
     expect(detail.battery).toBe(21);
     expect(detail.lastSeen).toBe(Date.parse('2026-09-30T07:30:00Z'));
 
-    const [ana] = listPeople(states);
+    const ana = at(listPeople(states), 0);
     expect(describePerson(ana, states).battery).toBe(64);
   });
 });
@@ -108,7 +109,7 @@ describe('Home view memoization', () => {
     const lampOff = { ...states, 'light.lamp': { state: 'off' } };
     const next = selectHomeStates(lampOff, widgets, areas, first);
     expect(next).not.toBe(first);
-    expect(next['light.lamp'].state).toBe('off');
+    expect(must(next['light.lamp'], 'light.lamp').state).toBe('off');
   });
 
   it('reuses the tiles whose entity did not change', () => {
@@ -117,8 +118,14 @@ describe('Home view memoization', () => {
     const lampOff = { ...states, 'light.lamp': { state: 'off' } };
     const second = buildHomeView({ sections, widgets, areas, t, format, states: lampOff, cache });
 
-    const [firstLamp, firstTv, firstSpeaker] = first.groups[0].tiles;
-    const [secondLamp, secondTv, secondSpeaker] = second.groups[0].tiles;
+    const firstTiles = at(first.groups, 0).tiles;
+    const secondTiles = at(second.groups, 0).tiles;
+    const firstLamp = at(firstTiles, 0);
+    const firstTv = at(firstTiles, 1);
+    const firstSpeaker = at(firstTiles, 2);
+    const secondLamp = at(secondTiles, 0);
+    const secondTv = at(secondTiles, 1);
+    const secondSpeaker = at(secondTiles, 2);
     expect(secondLamp).not.toBe(firstLamp);
     expect(secondLamp.presentation.isOn).toBe(false);
     expect(secondTv).toBe(firstTv);
@@ -126,6 +133,6 @@ describe('Home view memoization', () => {
 
     // A new connection state describes every tile again.
     const offline = buildHomeView({ sections, widgets, areas, t, format, states: lampOff, cache, connection: 'offline' });
-    expect(offline.groups[0].tiles[1]).not.toBe(secondTv);
+    expect(at(at(offline.groups, 0).tiles, 1)).not.toBe(secondTv);
   });
 });

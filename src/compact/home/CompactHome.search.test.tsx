@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DetailSheet } from '../../components/compact';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { at } from '../../test/must';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { CompactHome, type CompactHomeProps } from './CompactHome';
@@ -111,20 +112,22 @@ describe('phone Home search', () => {
 
     const results = within(screen.getByRole('dialog')).getAllByRole('button', { name: /^Lamp/ });
     expect(results).toHaveLength(2);
+    const first = at(results, 0);
+    const second = at(results, 1);
 
     fireEvent.keyDown(field, { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(results[0]);
-    fireEvent.keyDown(results[0], { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(results[1]);
-    fireEvent.keyDown(results[1], { key: 'ArrowDown' });
-    expect(document.activeElement).toBe(results[1]);
-    fireEvent.keyDown(results[1], { key: 'Home' });
-    expect(document.activeElement).toBe(results[0]);
-    fireEvent.keyDown(results[0], { key: 'ArrowUp' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: 'ArrowDown' });
+    expect(document.activeElement).toBe(second);
+    fireEvent.keyDown(second, { key: 'Home' });
+    expect(document.activeElement).toBe(first);
+    fireEvent.keyDown(first, { key: 'ArrowUp' });
     expect(document.activeElement).toBe(field);
 
     fireEvent.keyDown(field, { key: 'ArrowDown' });
-    fireEvent.keyDown(results[0], { key: 'x' });
+    fireEvent.keyDown(first, { key: 'x' });
     expect(document.activeElement).toBe(field);
     expect(screen.getByRole('status').textContent).toBe('2 results');
   });

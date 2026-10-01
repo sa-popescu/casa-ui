@@ -152,14 +152,16 @@ export function listRadioPlayers(
 ): RadioPlayer[] {
   const devices = new Map(deviceRegistry.map((device) => [device.id, device]));
   return entityRegistry
-    .filter(
-      (entry) =>
+    .filter((entry) => {
+      const entity = states[entry.entityId];
+      return (
         entry.platform === 'music_assistant' &&
         entry.entityId.startsWith('media_player.') &&
         !entry.disabledBy &&
-        states[entry.entityId] &&
-        states[entry.entityId].state !== 'unavailable',
-    )
+        entity !== undefined &&
+        entity.state !== 'unavailable'
+      );
+    })
     .map((entry) => {
       const friendly = states[entry.entityId]?.rawAttributes?.friendly_name;
       const areaId = entry.areaId ?? (entry.deviceId ? devices.get(entry.deviceId)?.areaId : undefined);

@@ -1,15 +1,16 @@
 import { useSyncExternalStore } from 'react';
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
-import {
-  HA_SHARED_HOUSE_CONFIGURATION_KEY,
-  createSharedHouseConfiguration,
-} from '../../services/dashboardConfigurationRepository';
+import { createSharedHouseConfiguration } from '../../services/dashboardConfigurationRepository';
 import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../../services/dashboardStorage';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
 import { mapHassEntitiesToMock } from '../../services/haLive';
 import { createHaEntityStore, type HaEntityStore } from '../../services/haEntityStore';
 import type { HaRegistryKind } from '../../services/haRegistryService';
+import {
+  createFakeSharedDocumentServer,
+  type FakeSharedDocumentServer,
+} from '../../services/haSharedDocuments.fixture';
 
 /**
  * A small, invented home for the MainBoard smoke test, and a fake Home
@@ -129,7 +130,14 @@ export type RecordedServiceCall = { domain: string; service: string; data: Recor
 type FakeHomeAssistant = {
   status: HaConnectionStatus;
   states: HassEntities;
+  // The Casa UI integration's shared documents (casaui/config/get and set).
+  sharedDocuments: FakeSharedDocumentServer;
+  // Without the integration Home Assistant answers its commands "Unknown command.".
+  integration: 'loaded' | 'missing';
+  // What is left in the frontend system data: the dashboard reset marker.
   systemData: Record<string, unknown>;
+  // Every frontend/get_system_data and set_system_data, in order.
+  systemDataAccess: { type: string; key: string }[];
   userData: Record<string, unknown>;
   serviceCalls: RecordedServiceCall[];
   unansweredMessages: string[];
@@ -171,13 +179,23 @@ function syncStore(home: FakeHomeAssistant) {
 export type FakeHomeAssistantOptions = {
   /** 'empty-layout' (the default): a shared layout without cards. 'none': a fresh install. */
   sharedHouse?: 'empty-layout' | 'none';
+  /** 'loaded' (the default), or 'missing': Home Assistant without the Casa UI integration. */
+  integration?: 'loaded' | 'missing';
 };
 
-function createFakeHomeAssistant({ sharedHouse = 'empty-layout' }: FakeHomeAssistantOptions = {}): FakeHomeAssistant {
+function createFakeHomeAssistant({
+  sharedHouse = 'empty-layout',
+  integration = 'loaded',
+}: FakeHomeAssistantOptions = {}): FakeHomeAssistant {
   const home: FakeHomeAssistant = {
     status: 'connected',
     states: createFixtureStates(),
-    systemData: sharedHouse === 'none' ? {} : { [HA_SHARED_HOUSE_CONFIGURATION_KEY]: createEmptySharedHouse() },
+    sharedDocuments: createFakeSharedDocumentServer(
+      sharedHouse === 'none' ? {} : { shared_house: createEmptySharedHouse() },
+    ),
+    integration,
+    systemData: {},
+    systemDataAccess: [],
     userData: {},
     serviceCalls: [],
     unansweredMessages: [],
@@ -230,9 +248,14 @@ export function getRecordedServiceCalls(): readonly RecordedServiceCall[] {
   return fakeHa.serviceCalls;
 }
 
-/** The shared house document the fake Home Assistant holds, or undefined. */
+/** The shared house document the fake Home Assistant holds, or null. */
 export function getStoredSharedHouse(): unknown {
-  return fakeHa.systemData[HA_SHARED_HOUSE_CONFIGURATION_KEY];
+  return fakeHa.sharedDocuments.value('shared_house');
+}
+
+/** Every frontend system data key the board read or wrote, with the command. */
+export function getSystemDataAccess(): readonly { type: string; key: string }[] {
+  return fakeHa.systemDataAccess;
 }
 
 export function getUnansweredMessages(): readonly string[] {
@@ -298,9 +321,17 @@ function answer(message: Record<string, unknown>): unknown {
       return FIXTURE_DEVICES.map((row) => ({ ...row, name_by_user: null, entry_type: null, disabled_by: null }));
     case 'get_services':
       return {};
+    case 'casaui/config/get':
+    case 'casaui/config/set':
+      if (fakeHa.integration === 'missing') {
+        throw Object.assign(new Error('Unknown command.'), { code: 'unknown_command' });
+      }
+      return fakeHa.sharedDocuments.handle(message);
     case 'frontend/get_system_data':
+      fakeHa.systemDataAccess.push({ type, key });
       return { value: fakeHa.systemData[key] ?? null };
     case 'frontend/set_system_data':
+      fakeHa.systemDataAccess.push({ type, key });
       fakeHa.systemData = { ...fakeHa.systemData, [key]: message.value };
       return null;
     case 'frontend/get_user_data':

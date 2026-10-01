@@ -126,7 +126,8 @@ function findUptimeInstant(states: StartupProbeStates, nowMs: number): number | 
  * boot from being written off as restored.
  */
 function findBurstEnd(sortedMs: readonly number[], startIndex: number): number {
-  const startedAtMs = sortedMs[startIndex];
+  // The only caller passes the index of an existing timestamp.
+  const startedAtMs = sortedMs[startIndex]!;
   const hardLimit = startedAtMs + STARTUP_MAX_SPAN_MS;
   let settledAtMs = startedAtMs;
   let quietBuckets = 0;
@@ -139,10 +140,12 @@ function findBurstEnd(sortedMs: readonly number[], startIndex: number): number {
   ) {
     const bucketEnd = bucketStart + STARTUP_BUCKET_MS;
     let bucketCount = 0;
-    while (index < sortedMs.length && sortedMs[index] < bucketEnd && sortedMs[index] <= hardLimit) {
-      settledAtMs = sortedMs[index];
+    let nextMs = sortedMs[index];
+    while (nextMs !== undefined && nextMs < bucketEnd && nextMs <= hardLimit) {
+      settledAtMs = nextMs;
       bucketCount += 1;
       index += 1;
+      nextMs = sortedMs[index];
     }
     if (bucketCount > 0) {
       quietBuckets = 0;
@@ -189,9 +192,9 @@ export function detectHomeAssistantStartup(
   let bestIndex = -1;
   let bestCount = 0;
   let end = 0;
-  for (let start = 0; start < timestamps.length; start += 1) {
+  for (const [start, startMs] of timestamps.entries()) {
     if (end < start) end = start;
-    while (end < timestamps.length && timestamps[end] - timestamps[start] <= STARTUP_MAX_SPAN_MS) {
+    while (end < timestamps.length && timestamps[end]! - startMs <= STARTUP_MAX_SPAN_MS) {
       end += 1;
     }
     const count = end - start;
@@ -201,17 +204,17 @@ export function detectHomeAssistantStartup(
     }
   }
 
-  if (bestIndex < 0 || bestCount < threshold) return null;
-
   const clusterStartMs = timestamps[bestIndex];
+  if (clusterStartMs === undefined || bestCount < threshold) return null;
+
   const settledAtMs = findBurstEnd(timestamps, bestIndex);
   const uptimeInstant = findUptimeInstant(states, nowMs);
 
   // `bestCount` covers the whole search window, which can trail past the end of
   // the burst into ordinary traffic. What is reported is the burst itself.
   let burstCount = 0;
-  for (let index = bestIndex; index < timestamps.length; index += 1) {
-    if (timestamps[index] > settledAtMs) break;
+  for (const timestampMs of timestamps.slice(bestIndex)) {
+    if (timestampMs > settledAtMs) break;
     burstCount += 1;
   }
 

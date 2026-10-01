@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomsDashboard } from './RoomsDashboard';
 import type { HaEntityStateMap } from '../types/ha';
 import type { Widget } from '../types/dashboardModels';
-import { HA_APP_CONFIGURATIONS_KEY } from '../services/haAppConfigurationsRepository';
+import { at } from '../test/must';
 
 afterEach(cleanup);
 beforeEach(() => window.localStorage.clear());
@@ -80,8 +80,13 @@ function buildCallApi(lockouts: LockoutDocument, registryEntities: Array<Record<
       return { devices: [{ id: 'device_plug', name: 'Socket - OzonePurifier', area_id: AREA_ID }] };
     }
     if (message.type === 'config/floor_registry/list') return [];
-    if (message.type === 'frontend/get_system_data' && message.key === HA_APP_CONFIGURATIONS_KEY) {
+    if (message.type === 'casaui/config/get' && message.document === 'app_configurations') {
+      // The Casa UI integration's answer: the shared document and its fingerprint.
       return {
+        document: 'app_configurations',
+        revision: lockouts ? 1 : 0,
+        updated_at: lockouts ? '2026-09-09T10:00:00+00:00' : null,
+        fingerprint: lockouts ? 'a'.repeat(64) : null,
         value: lockouts
           ? {
               schema: 'casaui-app-configurations',
@@ -149,7 +154,7 @@ describe('Rooms tiles', () => {
     const lights = await findSection(container, 'lights');
     fireEvent.click(within(lights).getByRole('button', { name: 'Turn off Bec Debara' }));
     expect(onToggleTile).toHaveBeenCalledOnce();
-    expect(onToggleTile.mock.calls[0][0]).toMatchObject({ kind: 'light', entityId: 'light.debara_bec' });
+    expect(at(onToggleTile.mock.calls, 0)[0]).toMatchObject({ kind: 'light', entityId: 'light.debara_bec' });
     // The page never calls the service itself: feedback and toasts come from the host.
     expect(onCallService).not.toHaveBeenCalled();
   });
@@ -204,7 +209,7 @@ describe('Rooms tiles', () => {
     });
     const security = await findSection(container, 'security');
     fireEvent.click(within(security).getByRole('button', { name: 'Lock Front door' }));
-    expect(onLockTile.mock.calls[0][0]).toMatchObject({ entityId: 'lock.front_door' });
+    expect(at(onLockTile.mock.calls, 0)[0]).toMatchObject({ entityId: 'lock.front_door' });
     // A locked door has no icon action at all: its body opens the lock panel.
     expect(within(security).queryByRole('button', { name: 'Lock Back door' })).toBeNull();
     expect(within(security).queryByRole('button', { name: /^(Unlock|Turn off|Turn on) / })).toBeNull();

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { clearAllWidgetSecrets, getWidgetSecrets, isWidgetSecretsRemembered } from '../../services/widgetSecrets';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
+import { at } from '../../test/must';
 import type { HaEntityStateMap } from '../../types/ha';
 import { CardSettingsSheet } from './CardSettingsSheet';
 import {
@@ -109,13 +110,13 @@ describe('CardSettingsSheet', () => {
     const name = within(sheet).getByLabelText('Name') as HTMLInputElement;
     expect(name.placeholder).toBe('Front door');
     fireEvent.change(name, { target: { value: 'Entrance' } });
-    expect(onUpdateWidget.mock.calls[0][1](card).title).toBe('Entrance');
+    expect(at(onUpdateWidget.mock.calls, 0)[1](card).title).toBe('Entrance');
 
     fireEvent.change(within(sheet).getByLabelText('Device'), { target: { value: 'lock.back' } });
-    expect(onUpdateWidget.mock.calls[1][1](card).entityId).toBe('lock.back');
+    expect(at(onUpdateWidget.mock.calls, 1)[1](card).entityId).toBe('lock.back');
 
     fireEvent.change(within(sheet).getByLabelText('Battery'), { target: { value: 'sensor.front_battery' } });
-    expect(onUpdateWidget.mock.calls[2][1](card).lockBatteryEntityId).toBe('sensor.front_battery');
+    expect(at(onUpdateWidget.mock.calls, 2)[1](card).lockBatteryEntityId).toBe('sensor.front_battery');
   });
 
   it('shows no security settings to someone who may not manage them', () => {
@@ -148,7 +149,7 @@ describe('CardSettingsSheet', () => {
     expect(onUpdateWidget).not.toHaveBeenCalled();
 
     fireEvent.click(screen.getByRole('switch', { name: 'Confirm on this device' }));
-    expect(onUpdateWidget.mock.calls[0][1](card).lockRequireAuthToUnlock).toBe(true);
+    expect(at(onUpdateWidget.mock.calls, 0)[1](card).lockRequireAuthToUnlock).toBe(true);
 
     fireEvent.click(screen.getByRole('switch', { name: 'Remember the codes on this device' }));
     expect(isWidgetSecretsRemembered(card.id)).toBe(true);
@@ -165,12 +166,12 @@ describe('CardSettingsSheet', () => {
     expect(getWidgetSecrets(card.id)).toEqual({ alarmUnlockCode: '4321', alarmLocalExtraCode: '99' });
 
     fireEvent.click(screen.getByRole('switch', { name: 'Confirm on this device' }));
-    expect(onUpdateWidget.mock.calls[0][1](card).alarmRequireAuthToDisarm).toBe(true);
+    expect(at(onUpdateWidget.mock.calls, 0)[1](card).alarmRequireAuthToDisarm).toBe(true);
 
     fireEvent.change(screen.getByRole('combobox', { name: 'Changes shown' }), { target: { value: '10' } });
-    expect(onUpdateWidget.mock.calls[1][1](card).activityLogLimit).toBe(10);
+    expect(at(onUpdateWidget.mock.calls, 1)[1](card).activityLogLimit).toBe(10);
     fireEvent.change(screen.getByRole('combobox', { name: 'Looking back' }), { target: { value: '72' } });
-    expect(onUpdateWidget.mock.calls[2][1](card).activityLogHours).toBe(72);
+    expect(at(onUpdateWidget.mock.calls, 2)[1](card).activityLogHours).toBe(72);
   });
 
   it('links a control to the detail and takes it away again', () => {
@@ -179,13 +180,13 @@ describe('CardSettingsSheet', () => {
     renderLocalized(<CardSettingsSheet widget={card} states={states} onUpdateWidget={onUpdateWidget} onClose={vi.fn()} />);
 
     fireEvent.change(screen.getByLabelText('Power meter'), { target: { value: 'sensor.plug_power' } });
-    expect(onUpdateWidget.mock.calls[0][1](card).switchConsumptionEntityId).toBe('sensor.plug_power');
+    expect(at(onUpdateWidget.mock.calls, 0)[1](card).switchConsumptionEntityId).toBe('sensor.plug_power');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Kitchen' }));
-    expect(onUpdateWidget.mock.calls[1][1](card).widgets).toBeUndefined();
+    expect(at(onUpdateWidget.mock.calls, 1)[1](card).widgets).toBeUndefined();
 
     fireEvent.change(screen.getByLabelText('Add a control'), { target: { value: 'input_boolean.guest' } });
-    expect(linkedEntityIds(onUpdateWidget.mock.calls[2][1](card))).toEqual(['sensor.kitchen_temperature', 'input_boolean.guest']);
+    expect(linkedEntityIds(at(onUpdateWidget.mock.calls, 2)[1](card))).toEqual(['sensor.kitchen_temperature', 'input_boolean.guest']);
   });
 });
 

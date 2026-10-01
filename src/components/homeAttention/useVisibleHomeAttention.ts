@@ -39,6 +39,7 @@ function sameAttentionItems(left: HomeAttentionItem[], right: HomeAttentionItem[
   return left.every((item, index) => {
     const other = right[index];
     return (
+      other !== undefined &&
       item.id === other.id &&
       item.severity === other.severity &&
       item.category === other.category &&

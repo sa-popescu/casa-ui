@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { at } from '../../test/must';
 import type { HaEntityStateMap } from '../../types/ha';
 import { createDeviceCommands, type CoordinatedCommand } from './deviceCommands';
 
@@ -27,7 +28,7 @@ describe('createDeviceCommands', () => {
       'input_button.press',
     ]);
     expect(sent.every((command) => command.confirmation === 'service_response')).toBe(true);
-    expect(sent[0].errorMessage).toBe('detailDevices.command.rejected:Movie');
+    expect(at(sent, 0).errorMessage).toBe('detailDevices.command.rejected:Movie');
   });
 
   it('sets numbers and options and waits for the device to report them', async () => {
@@ -35,10 +36,10 @@ describe('createDeviceCommands', () => {
     await commands.setNumber('input_number.level', 35);
     await commands.selectOption('select.mode', 'eco');
     expect(sent[0]).toMatchObject({ domain: 'input_number', service: 'set_value', payload: { value: 35 } });
-    expect(sent[0].confirm?.({ state: '35' })).toBe(true);
-    expect(sent[0].confirm?.({ state: '20' })).toBe(false);
+    expect(at(sent, 0).confirm?.({ state: '35' })).toBe(true);
+    expect(at(sent, 0).confirm?.({ state: '20' })).toBe(false);
     expect(sent[1]).toMatchObject({ domain: 'select', service: 'select_option', payload: { option: 'eco' } });
-    expect(sent[1].confirm?.({ state: 'eco' })).toBe(true);
+    expect(at(sent, 1).confirm?.({ state: 'eco' })).toBe(true);
   });
 
   it('drives a humidifier and a water heater with their own services', async () => {
@@ -93,8 +94,8 @@ describe('createDeviceCommands', () => {
       ['media_player.living', 'unjoin', undefined],
     ]);
     // The leader leaves straight after, so the join counts once accepted.
-    expect(sent[0].confirmation).toBe('service_response');
-    expect(sent[1].confirm?.({ state: 'idle', rawAttributes: { group_members: ['media_player.living'] } })).toBe(true);
+    expect(at(sent, 0).confirmation).toBe('service_response');
+    expect(at(sent, 1).confirm?.({ state: 'idle', rawAttributes: { group_members: ['media_player.living'] } })).toBe(true);
   });
 
   it('keeps both rooms playing when the move is refused at the join', async () => {
@@ -118,10 +119,10 @@ describe('createDeviceCommands', () => {
       ['media_player.living', 'join'],
       ['media_player.kitchen', 'unjoin'],
     ]);
-    expect(sent[0].confirmation).toBe('entity_state');
-    expect(sent[0].confirm?.({ state: 'playing', groupMembers: ['media_player.living', 'media_player.kitchen'] })).toBe(true);
-    expect(sent[0].confirm?.({ state: 'playing', groupMembers: ['media_player.living'] })).toBe(false);
-    expect(sent[0].errorMessage).toBe('command.media.join');
-    expect(sent[1].errorMessage).toBe('command.media.leave');
+    expect(at(sent, 0).confirmation).toBe('entity_state');
+    expect(at(sent, 0).confirm?.({ state: 'playing', groupMembers: ['media_player.living', 'media_player.kitchen'] })).toBe(true);
+    expect(at(sent, 0).confirm?.({ state: 'playing', groupMembers: ['media_player.living'] })).toBe(false);
+    expect(at(sent, 0).errorMessage).toBe('command.media.join');
+    expect(at(sent, 1).errorMessage).toBe('command.media.leave');
   });
 });

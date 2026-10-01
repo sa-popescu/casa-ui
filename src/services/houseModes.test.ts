@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import {
   HOUSE_MODE_ACTION_KINDS,
   defaultHouseModeAction,
@@ -29,7 +30,11 @@ describe('house modes document', () => {
   });
 
   it('asks first only for turning climate off', () => {
-    const [home, away, night, vacation] = sampleHouseModes();
+    const modes = sampleHouseModes();
+    const home = at(modes, 0);
+    const away = at(modes, 1);
+    const night = at(modes, 2);
+    const vacation = at(modes, 3);
     expect(houseModeNeedsConfirmation(home)).toBe(false);
     expect(houseModeNeedsConfirmation(away)).toBe(false);
     expect(houseModeNeedsConfirmation(night)).toBe(true);
@@ -48,33 +53,33 @@ describe('house modes document', () => {
   it('removes a mode together with the triggers that named it', () => {
     const remaining = removeHouseMode(sampleHouseModes(), 'away');
     expect(remaining.map((mode) => mode.id)).toEqual(['home', 'night', 'vacation']);
-    expect(remaining[0].triggers.from_modes).toEqual(['vacation']);
+    expect(at(remaining, 0).triggers.from_modes).toEqual(['vacation']);
     expect(isValidHouseModes(remaining)).toBe(true);
   });
 
   it('points at what keeps a draft from being saved', () => {
     const modes = sampleHouseModes();
     expect(findHouseModeDraftIssue(modes)).toBeNull();
-    expect(findHouseModeDraftIssue([{ ...modes[0], name: ' ' }, ...modes.slice(1)])).toEqual({ kind: 'name', modeId: 'home' });
-    expect(findHouseModeDraftIssue([...modes.slice(0, 3), { ...modes[3], name: 'acasă' }])).toEqual({
+    expect(findHouseModeDraftIssue([{ ...at(modes, 0), name: ' ' }, ...modes.slice(1)])).toEqual({ kind: 'name', modeId: 'home' });
+    expect(findHouseModeDraftIssue([...modes.slice(0, 3), { ...at(modes, 3), name: 'acasă' }])).toEqual({
       kind: 'duplicateName',
       modeId: 'vacation',
     });
     expect(
-      findHouseModeDraftIssue([{ ...modes[0], actions: [defaultHouseModeAction('climate')] }, ...modes.slice(1)]),
+      findHouseModeDraftIssue([{ ...at(modes, 0), actions: [defaultHouseModeAction('climate')] }, ...modes.slice(1)]),
     ).toEqual({ kind: 'action', modeId: 'home', index: 0 });
   });
 
   it('never saves an unlock, but reads one an older release stored', () => {
     const modes = sampleHouseModes();
     const unlocking = { kind: 'locks' as const, command: 'unlock' as const, scope: 'all' as const, targets: [] };
-    const legacy = [...modes.slice(0, 3), { ...modes[3], actions: [unlocking] }];
+    const legacy = [...modes.slice(0, 3), { ...at(modes, 3), actions: [unlocking] }];
     expect(isValidHouseModeAction(unlocking)).toBe(false);
     expect(isValidHouseModes(legacy)).toBe(false);
     expect(isValidHouseModes(legacy, { allowUnlock: true })).toBe(true);
-    expect(parseHouseModesSnapshot(sampleHouseModesAnswer({ modes: legacy }))?.modes[3].actions[0]).toEqual(unlocking);
+    expect(at(parseHouseModesSnapshot(sampleHouseModesAnswer({ modes: legacy }))?.modes, 3).actions[0]).toEqual(unlocking);
     expect(findHouseModeDraftIssue(legacy)).toEqual({ kind: 'action', modeId: 'vacation', index: 0 });
-    expect(houseModeNeedsConfirmation(legacy[3])).toBe(false);
+    expect(houseModeNeedsConfirmation(at(legacy, 3))).toBe(false);
   });
 
   it('strips control characters a name cannot have', () => {

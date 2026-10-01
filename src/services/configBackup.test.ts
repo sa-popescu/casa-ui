@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { must } from '../test/must';
 import {
   clearManagedDashboardStorage,
   createDashboardBackupPayload,
@@ -92,15 +93,15 @@ describe('config backup security filtering', () => {
     expect(JSON.stringify(payload)).not.toContain('access-secret');
     expect(JSON.stringify(payload)).not.toContain('manual-token-secret');
     expect(payload.entries.hass_auth_tokens).toBeUndefined();
-    expect(JSON.parse(payload.entries['ha-external-dashboard:ha-live:v1']).token).toBe('');
-    expect(JSON.parse(payload.entries['ha-external-dashboard:ha-live:v1']).rememberToken).toBe(false);
+    expect(JSON.parse(must(payload.entries['ha-external-dashboard:ha-live:v1'], 'the connection entry')).token).toBe('');
+    expect(JSON.parse(must(payload.entries['ha-external-dashboard:ha-live:v1'], 'the connection entry')).rememberToken).toBe(false);
   });
 
   it('removes alarm and lock codes from layout exports', () => {
     window.localStorage.setItem('ha.dashboard.builder.layout.v1', buildLayout());
 
     const payload = createDashboardBackupPayload(window.localStorage);
-    const exportedLayout = JSON.parse(payload.entries['ha.dashboard.builder.layout.v1']);
+    const exportedLayout = JSON.parse(must(payload.entries['ha.dashboard.builder.layout.v1'], 'the layout entry'));
 
     expect(exportedLayout.widgets[0].alarmUnlockCode).toBeUndefined();
     expect(exportedLayout.widgets[0].alarmLocalExtraCode).toBeUndefined();

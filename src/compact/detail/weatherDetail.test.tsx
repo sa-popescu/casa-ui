@@ -5,7 +5,8 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { HaEntityStateMap, MockWeatherForecastEntry } from '../../types/ha';
+import { at as itemAt } from '../../test/must';
+import type { HaEntityStateMap, WeatherForecastEntry } from '../../types/ha';
 import { CompactWeatherSheet } from './WeatherDetail';
 import {
   compassKey,
@@ -31,12 +32,12 @@ afterEach(() => {
 const NOW = new Date(2026, 8, 29, 12, 0, 0);
 const at = (days: number, hours = 12) => new Date(2026, 8, 29 + days, hours, 0, 0).toISOString();
 
-const daily: MockWeatherForecastEntry[] = [
+const daily: WeatherForecastEntry[] = [
   { datetime: at(0), condition: 'cloudy', temperature: 24, templow: 15, precipitationProbability: 5 },
   { datetime: at(1), condition: 'rainy', temperature: 19, templow: 12, precipitationProbability: 80, precipitation: 6.5, windSpeed: 22, windBearing: 200 },
   { datetime: at(2), condition: 'sunny', temperature: 21, templow: 11 },
 ];
-const hourly: MockWeatherForecastEntry[] = [
+const hourly: WeatherForecastEntry[] = [
   { datetime: at(0, 10), condition: 'cloudy', temperature: 20 },
   { datetime: at(0, 12), condition: 'cloudy', temperature: 22 },
   { datetime: at(0, 13), condition: 'partlycloudy', temperature: 23, precipitationProbability: 20 },
@@ -110,10 +111,10 @@ describe('weather model', () => {
     const t = (key: TranslationKey, params?: Record<string, string | number>) => (params ? `${key}:${params.day}` : key);
     const formatDate = (value: Date | number, options?: Intl.DateTimeFormatOptions) =>
       new Intl.DateTimeFormat('en-GB', options).format(value);
-    expect(forecastLabel(daily[0], 0, 'daily', t, formatDate, NOW)).toBe('detail.weather.today');
-    expect(forecastLabel(daily[1], 1, 'daily', t, formatDate, NOW)).toBe('Wed');
-    expect(forecastLabel(hourly[2], 2, 'hourly', t, formatDate, NOW)).toBe('13:00');
-    expect(forecastLabel({ ...daily[1], isDaytime: false }, 1, 'twice_daily', t, formatDate, NOW)).toBe('detail.weather.nightPart:Wed');
+    expect(forecastLabel(itemAt(daily, 0), 0, 'daily', t, formatDate, NOW)).toBe('detail.weather.today');
+    expect(forecastLabel(itemAt(daily, 1), 1, 'daily', t, formatDate, NOW)).toBe('Wed');
+    expect(forecastLabel(itemAt(hourly, 2), 2, 'hourly', t, formatDate, NOW)).toBe('13:00');
+    expect(forecastLabel({ ...itemAt(daily, 1), isDaytime: false }, 1, 'twice_daily', t, formatDate, NOW)).toBe('detail.weather.nightPart:Wed');
   });
 });
 
@@ -147,9 +148,9 @@ describe('CompactWeatherSheet', () => {
 
     const slots = within(within(sheet).getByRole('group', { name: 'Forecast' })).getAllByRole('button');
     expect(slots).toHaveLength(3);
-    expect(slots[0].getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(slots[1]);
-    expect(slots[1].getAttribute('aria-pressed')).toBe('true');
+    expect(itemAt(slots, 0).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(itemAt(slots, 1));
+    expect(itemAt(slots, 1).getAttribute('aria-pressed')).toBe('true');
     const details = within(sheet).getByRole('heading', { name: /^Details for / }).closest('section') as HTMLElement;
     expect(details.textContent).toContain('80%');
     expect(details.textContent).toContain('6.5 mm');

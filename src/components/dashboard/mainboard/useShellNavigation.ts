@@ -170,7 +170,7 @@ export function useShellNavigation({
     const currentRoute = currentNavigationRoute;
     if (!isProfileNavigationTarget(currentRoute) && !isSettingsNavigationTarget(currentRoute)) {
       profileReturnRouteRef.current = currentRoute || '/home';
-    } else if (currentRoute.split(/[?#]/, 1)[0].replace(/\/+$/, '') === '/settings') {
+    } else if (currentRoute.split(/[?#]/, 1)[0]!.replace(/\/+$/, '') === '/settings') {
       profileReturnRouteRef.current = '/settings';
     }
     setProfileInitialSection(section);
@@ -204,7 +204,7 @@ export function useShellNavigation({
     !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isMediaView && !isSecurityView && !isSettingsView;
   const isHomeView = isDashboardCanvasView && !isProfileOpen;
   const isNestedDashboardPage = isNestedDashboardNavigationTarget(currentNavigationRoute);
-  const settingsPath = currentNavigationRoute.split(/[?#]/, 1)[0].replace(/\/+$/, '');
+  const settingsPath = currentNavigationRoute.split(/[?#]/, 1)[0]!.replace(/\/+$/, '');
   const settingsManagementSection: SettingsManagementSectionId | null =
     settingsPath === '/settings/access'
       ? 'members'

@@ -2,6 +2,7 @@ import { act, cleanup, fireEvent, render, screen, within } from '@testing-librar
 import type { ComponentProps } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import { at } from '../../test/must';
 import type { HaEntityStateMap } from '../../types/ha';
 import { RadioMiniPlayer } from './RadioMiniPlayer';
 import { RadioPlayerProvider } from './RadioPlayerContext';
@@ -83,7 +84,7 @@ const flush = () => act(async () => {
 });
 const calls = (callApi: ReturnType<typeof defaultApi>, type: string) =>
   callApi.mock.calls.filter(([message]) => message.type === type);
-const station = (name: string) => screen.getAllByRole('button', { name })[0];
+const station = (name: string) => at(screen.getAllByRole('button', { name }), 0);
 const miniPlayer = () => within(screen.getByRole('region', { name: 'Radio now playing' }));
 
 beforeEach(() => {
@@ -126,7 +127,7 @@ async function playOnDevice(name = 'Radio ZU') {
   fireEvent.click(station(name));
   await flush();
   act(() => {
-    audios[0].dispatchEvent(new Event('playing'));
+    at(audios, 0).dispatchEvent(new Event('playing'));
   });
 }
 
@@ -189,7 +190,7 @@ describe('radio on this device', () => {
     renderRadio();
     await flush();
     await playOnDevice();
-    const audio = audios[0];
+    const audio = at(audios, 0);
 
     fireEvent.click(miniPlayer().getByRole('button', { name: 'Sleep timer' }));
     fireEvent.click(screen.getByRole('menuitemradio', { name: '15 min' }));
@@ -266,7 +267,7 @@ describe('radio shelf', () => {
 
     fireEvent.click(miniPlayer().getByRole('button', { name: 'Add Radio ZU to favourites' }));
     await flush();
-    expect(calls(callApi, 'casaui/radio/favorite')[0][0]).toEqual({
+    expect(at(calls(callApi, 'casaui/radio/favorite'), 0)[0]).toEqual({
       type: 'casaui/radio/favorite',
       uri: 'library://radio/51',
       favorite: true,

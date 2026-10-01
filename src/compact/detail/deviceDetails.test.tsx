@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
+import { at } from '../../test/must';
 import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { CompactDeviceSheet, type CompactDeviceCommands } from './CompactDeviceSheet';
@@ -300,7 +301,7 @@ describe('gaps closed in the existing compact details', () => {
       .getAllByRole('button', { name: /colour|color/i })
       .filter((button) => button.getAttribute('aria-pressed') === 'true');
     expect(pressed).toHaveLength(1);
-    expect(pressed[0].getAttribute('aria-label')).toMatch(/blue/i);
+    expect(at(pressed, 0).getAttribute('aria-label')).toMatch(/blue/i);
   });
 
   it('lists the device’s selects, levels and everyday buttons, and formats its readings', () => {

@@ -115,7 +115,7 @@ function resolveProfileViewFromRoute(route: string | undefined): ProfileView | n
   if (!route) {
     return null;
   }
-  const path = route.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/profile';
+  const path = route.split(/[?#]/, 1)[0]!.replace(/\/+$/, '') || '/profile';
   if (path === '/profile/personal') return 'personal';
   if (path === '/profile/activity') return 'activity';
   if (path === '/profile/devices') return 'devices';

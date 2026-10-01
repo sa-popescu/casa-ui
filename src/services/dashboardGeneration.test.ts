@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { must } from '../test/must';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
 import type { DashboardLayoutConfiguration } from './dashboardConfigurationRepository';
 import type { DashboardGeneratorPlan } from './dashboardGenerator';
@@ -100,7 +101,7 @@ describe('applyGeneratedPlan', () => {
       [widget('light.manual', 'light.hol', 'section-stack-grid-1'), widget('light.root', 'light.birou')],
     );
     // A root card that reaches lower than the section decides the offset.
-    current.widgets[1].layout = { i: 'light.root', x: 0, y: 5, w: 2, h: 2 };
+    must(current.widgets[1], 'the root card').layout = { i: 'light.root', x: 0, y: 5, w: 2, h: 2 };
     const next = applyGeneratedPlan(current, freshPlan(), 'merge');
     expect(next.sections.map((entry) => [entry.id, entry.layout.y])).toEqual([
       ['section-stack-grid-1', 0],
@@ -162,7 +163,7 @@ describe('applyGeneratedPlan', () => {
     const next = applyGeneratedPlan(current, freshPlan(), 'merge');
     const copies = next.widgets.filter((entry) => entry.id === moved.id);
     expect(copies).toHaveLength(1);
-    expect(copies[0].parentSectionId).toBe('section-stack-grid-1');
+    expect(must(copies[0], 'the moved card').parentSectionId).toBe('section-stack-grid-1');
   });
 });
 

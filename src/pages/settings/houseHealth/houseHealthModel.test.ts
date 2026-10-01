@@ -16,6 +16,7 @@ import {
   sortZigbeeRows,
 } from './houseHealthModel';
 import type { HaConfigEntry, ZhaDevice } from './houseHealthPayloads';
+import { at } from '../../../test/must';
 
 const NOW = Date.parse('2026-09-30T12:00:00Z');
 const iso = (msAgo: number) => new Date(NOW - msAgo).toISOString();
@@ -72,8 +73,8 @@ describe('batteries', () => {
       ['sensor.phone_battery', 'ok', 64],
     ]);
     expect(rows[0]).toMatchObject({ title: 'Motion sensor', areaName: 'Bucătărie', source: 'level' });
-    expect(rows[4].title).toBe('Andrei’s phone');
-    expect(rows[1].source).toBe('attribute');
+    expect(at(rows, 4).title).toBe('Andrei’s phone');
+    expect(at(rows, 1).source).toBe('attribute');
   });
 
   it('marks 20 % as fine and 19 % as low, 10 % as low and 9 % as critical', () => {
@@ -102,7 +103,7 @@ describe('batteries', () => {
     };
     const registry: HaEntityRegistryEntry[] = [{ entityId: 'sensor.remote_battery', deviceId: 'remote', deviceClass: 'battery' }];
     const quiet = buildBatteryRows({ states: quietStates, entityRegistry: registry, now: NOW });
-    expect(quiet[0].quiet).toBe(true);
+    expect(at(quiet, 0).quiet).toBe(true);
 
     const zha: ZhaDevice[] = [
       { ieee: '00:11', name: 'Remote', role: 'end_device', power: 'battery', lqi: 120, rssi: -70, available: true, deviceId: 'remote', lastSeenMs: NOW - HOUR },
@@ -118,7 +119,7 @@ describe('batteries', () => {
       now: NOW,
       startup: { startedAtMs: startedAt - 1000, settledAtMs: startedAt + 60_000, entityCount: 100, share: 0.9, source: 'state-cluster' },
     });
-    expect(rows[0].lastChangedAtStartup).toBe(true);
+    expect(at(rows, 0).lastChangedAtStartup).toBe(true);
   });
 });
 
@@ -197,10 +198,10 @@ describe('integrations and devices that do not answer', () => {
       { domain: 'music_assistant', devices: [['Kitchen speaker', true, 2, 2]] },
       { domain: 'tapo_control', devices: [['Hall camera', false, 1, 2]] },
     ]);
-    expect(report.groups[0].devices[0].severity).toBe('warning');
-    expect(report.groups[1].devices[0].severity).toBe('info');
+    expect(at(at(report.groups, 0).devices, 0).severity).toBe('warning');
+    expect(at(at(report.groups, 1).devices, 0).severity).toBe('info');
     // A player that is off (with its favourite button) is listed, not counted.
-    const speaker = report.groups[2].devices[0];
+    const speaker = at(at(report.groups, 2).devices, 0);
     expect(speaker).toMatchObject({
       deviceId: 'speaker',
       areaName: 'Bucătărie',

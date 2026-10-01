@@ -409,7 +409,9 @@ export function CompactHome(props: CompactHomeProps) {
     homeStatesRef.current = selected;
     return selected;
   }, [areas, states, widgets]);
-  const tileCache = useMemo(() => createHomeTileCache(), [formatNumber, t]);
+  // t and formatNumber change exactly when the language does, and the cached
+  // tiles hold its words, so each language gets a cache of its own.
+  const tileCache = useMemo(() => createHomeTileCache(locale), [locale]);
 
   const view = useMemo(
     () =>

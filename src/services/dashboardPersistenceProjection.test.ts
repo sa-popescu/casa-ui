@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { at } from '../test/must';
 import type { DashboardLayoutConfiguration } from './dashboardConfigurationRepository';
 import {
   createDashboardStructuralFingerprint,
@@ -40,14 +41,15 @@ describe('dashboard persistence projection', () => {
 
   it('ignores live state and automatic light expansion in structural comparisons', () => {
     const first = buildDashboard();
+    const light = at(first.widgets, 0);
     const second: DashboardLayoutConfiguration = {
       ...first,
       widgets: [{
-        ...first.widgets[0],
+        ...light,
         status: 'Spenta',
         isOn: false,
         value: 0,
-        layout: { ...first.widgets[0].layout, h: 1 },
+        layout: { ...light.layout, h: 1 },
       }],
     };
 

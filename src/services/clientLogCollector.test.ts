@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+import { at } from '../test/must';
 import {
   CLIENT_LOG_QUEUE_KEY,
   createClientLogCollector,
@@ -136,7 +137,7 @@ describe('client log collector', () => {
       message: 'fetch https://home.duckdns.org/auth/token?code=secret failed: token=abc',
       stack: 'at load (https://home.duckdns.org/casaui_static/assets/a.js:1:2)',
     });
-    const [report] = collector.snapshot().pending;
+    const report = at(collector.snapshot().pending, 0);
     expect(report.message).toBe('fetch /auth/token failed: token=[redacted]');
     expect(report.stack).toBe('at load (/casaui_static/assets/a.js:1:2)');
     expect(report.route).toBe('/settings/devices/:id');
@@ -164,7 +165,7 @@ describe('client log collector', () => {
     expect(transport.send).not.toHaveBeenCalled();
     await advance(1_000);
     expect(transport.calls).toHaveLength(1);
-    expect(transport.calls[0].map((report) => report.message)).toEqual(['TypeError: boom', 'TypeError: second']);
+    expect(at(transport.calls, 0).map((report) => report.message)).toEqual(['TypeError: boom', 'TypeError: second']);
     expect(queued()).toEqual([]);
   });
 
@@ -195,7 +196,7 @@ describe('client log collector', () => {
     expect(transport.calls).toHaveLength(1);
     await advance(5 * 60_000);
     expect(transport.calls).toHaveLength(2);
-    expect(transport.calls[1][0].count).toBe(4);
+    expect(at(at(transport.calls, 1), 0).count).toBe(4);
   });
 
   it('prefers the panel bridge when both connections are up', async () => {
@@ -251,12 +252,12 @@ describe('client log collector', () => {
     await advance(10_000);
     expect(send).toHaveBeenCalledTimes(1);
     collector.report(boom());
-    expect(collector.snapshot().pending[0].count).toBe(2);
+    expect(at(collector.snapshot().pending, 0).count).toBe(2);
     await advance(29_000);
     expect(send).toHaveBeenCalledTimes(1);
     await advance(1_000);
     expect(send).toHaveBeenCalledTimes(2);
-    expect(calls[1][0].count).toBe(2);
+    expect(at(at(calls, 1), 0).count).toBe(2);
     expect(collector.snapshot().disabled).toBe(false);
   });
 
@@ -410,7 +411,7 @@ describe('client log collector', () => {
       message: 'ș'.repeat(900),
       stack: Array.from({ length: 80 }, (_, index) => `at frame${index} (${'/x'.repeat(60)}.js:${index}:1)`).join('\n'),
     });
-    const [report] = collector.snapshot().pending;
+    const report = at(collector.snapshot().pending, 0);
     expect(report.message.length).toBeLessThanOrEqual(500);
     expect(report.device?.length).toBeLessThanOrEqual(60);
     expect(new TextEncoder().encode(JSON.stringify(report)).length).toBeLessThanOrEqual(4096);

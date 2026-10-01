@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
+import { must } from '../test/must';
 import {
   buildCasaUiShellReadMessage,
   buildCasaUiShellWriteMessage,
@@ -16,7 +17,7 @@ function loadBridge() {
   const documentation = readFileSync(resolve(process.cwd(), 'docs/home-assistant-panel-bridge.md'), 'utf8');
   const match = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/);
   if (!match) throw new Error('The panel bridge source is missing from the documentation.');
-  const source = match[1].replace(
+  const source = must(match[1], 'the panel bridge source').replace(
     'customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
     'if (!customElements.get("ha-dashboard-builder-panel")) customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
   );

@@ -14,6 +14,7 @@ import {
   resolveMediaDeduplicationKeys,
   resolveMediaGroupingOptions,
 } from './mediaSurfaceModel';
+import { at } from '../../test/must';
 
 /**
  * This home reaches one Sony Bravia through `braviatv` and through
@@ -86,11 +87,11 @@ describe('media deduplication', () => {
   });
 
   it('gives an entity with no device its own card', () => {
-    const [decision] = resolveMediaDeduplicationKeys(
+    const decision = at(resolveMediaDeduplicationKeys(
       ['media_player.spotify'],
       [entity('media_player.spotify', undefined, 'spotify')],
       [],
-    );
+    ), 0);
 
     expect(decision.key).toBe('entity:media_player.spotify');
     expect(decision.evidence).toBe('unlinked');
@@ -176,12 +177,12 @@ describe('media surface model', () => {
   });
 
   it('leads with what is playing and leaves idle players out of the headline', () => {
-    expect(model.groups[0].primary.entityId).toBe('media_player.bravia');
-    expect(model.activeGroups.map((group) => group.id)).toEqual([model.groups[0].id]);
+    expect(at(model.groups, 0).primary.entityId).toBe('media_player.bravia');
+    expect(model.activeGroups.map((group) => group.id)).toEqual([at(model.groups, 0).id]);
   });
 
   it('merges the capabilities of a folded card and routes each command to the entity that has it', () => {
-    const television = model.groups[0];
+    const television = at(model.groups, 0);
 
     expect(television.entityIds).toEqual(['media_player.bravia', 'media_player.bravia_remote']);
     expect(television.capabilities.canSelectSource).toBe(true);
@@ -195,9 +196,9 @@ describe('media surface model', () => {
   });
 
   it('names a folded card after the device rather than after one of its entities', () => {
-    expect(model.groups[0].name).toBe('Bravia KD-55');
-    expect(model.groups[0].mergeEvidence).toBe('device');
-    expect(model.groups[0].integrations).toEqual(['androidtv_remote', 'braviatv']);
+    expect(at(model.groups, 0).name).toBe('Bravia KD-55');
+    expect(at(model.groups, 0).mergeEvidence).toBe('device');
+    expect(at(model.groups, 0).integrations).toEqual(['androidtv_remote', 'braviatv']);
   });
 
   it('offers grouping only where the feature bit was declared', () => {
@@ -239,8 +240,8 @@ describe('media surface model', () => {
   });
 
   it('inherits the area from the entity that has one when its twin does not', () => {
-    expect(model.groups[0].areaId).toBe('sufragerie');
-    expect(model.groups[0].areaName).toBe('Sufragerie');
+    expect(at(model.groups, 0).areaId).toBe('sufragerie');
+    expect(at(model.groups, 0).areaName).toBe('Sufragerie');
   });
 
   it('reports an empty home rather than inventing a player', () => {

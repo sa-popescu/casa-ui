@@ -89,8 +89,10 @@ export type CompactUser = {
 
 function initialsOf(name: string) {
   const parts = name.trim().split(/\s+/).filter(Boolean);
-  if (parts.length === 0) return '?';
-  return (parts.length === 1 ? parts[0].slice(0, 1) : `${parts[0][0]}${parts[parts.length - 1][0]}`).toUpperCase();
+  const first = parts[0];
+  const last = parts[parts.length - 1];
+  if (!first || !last) return '?';
+  return (parts.length === 1 ? first.slice(0, 1) : `${first.charAt(0)}${last.charAt(0)}`).toUpperCase();
 }
 
 export function CompactAvatar({ name, avatarUrl }: { name: string; avatarUrl?: string }) {

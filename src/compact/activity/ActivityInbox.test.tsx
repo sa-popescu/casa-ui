@@ -9,6 +9,7 @@ import {
   setHomeAttentionSuppressions,
   useHomeAttentionSuppressions,
 } from '../../components/homeAttention/homeAttentionSuppressions';
+import { at } from '../../test/must';
 import { ActivityInbox, type AttentionDismissalScope } from './ActivityInbox';
 
 const window1: HomeAttentionItem = {
@@ -84,7 +85,7 @@ describe('ActivityInbox undo', () => {
   it('takes back a single Ignore', () => {
     render(<Harness items={[window1, battery]} />, { wrapper });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ignore' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Ignore' }), 0));
 
     expect(screen.queryByText('Kitchen window open')).toBeNull();
     // The NotificationProvider has a status region of its own, hence closest().
@@ -118,7 +119,7 @@ describe('ActivityInbox undo', () => {
   it('takes back a Snooze, and focus returns to the alert', () => {
     render(<Harness items={[window1, battery]} />, { wrapper });
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Snooze' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Snooze' }), 0));
     fireEvent.click(screen.getByRole('button', { name: 'In 1 hour' }));
 
     expect(screen.queryByText('Kitchen window open')).toBeNull();
@@ -168,22 +169,22 @@ describe('ActivityInbox items', () => {
     const openButtons = screen.getAllByRole('button', { name: 'Open' });
     expect(openButtons).toHaveLength(1);
     // Described by the alert it belongs to.
-    expect(openButtons[0].getAttribute('aria-describedby')).toBe(screen.getByText('Router offline').id);
-    fireEvent.click(openButtons[0]);
+    expect(at(openButtons, 0).getAttribute('aria-describedby')).toBe(screen.getByText('Router offline').id);
+    fireEvent.click(at(openButtons, 0));
     expect(onOpenItem).toHaveBeenCalledWith(offline);
   });
 
   it('says whether an Ignore reaches the household or only this device', () => {
     const { unmount } = render(<Harness items={[window1, battery]} scope="household" />, { wrapper });
     expect(screen.getByText('Ignore and Snooze apply to everyone at home.')).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ignore' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Ignore' }), 0));
     expect(screen.getByRole('button', { name: 'Undo' }).closest('[role="status"]')?.textContent).toContain('Hidden for everyone at home.');
     unmount();
     setHomeAttentionSuppressions([]);
 
     render(<Harness items={[window1, battery]} scope="device" />, { wrapper });
     expect(screen.getByText(/apply to this device only/)).toBeTruthy();
-    fireEvent.click(screen.getAllByRole('button', { name: 'Ignore' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Ignore' }), 0));
     expect(screen.getByRole('button', { name: 'Undo' }).closest('[role="status"]')?.textContent).toContain('Hidden on this device only.');
   });
 });

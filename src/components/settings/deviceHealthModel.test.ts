@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { buildDeviceHealthSnapshots, summarizeDeviceHealth } from './deviceHealthModel';
+import { at } from '../../test/must';
 
 describe('deviceHealthModel', () => {
   it('groups related entities and resolves health signals without inventing telemetry', () => {
@@ -81,11 +82,11 @@ describe('deviceHealthModel', () => {
       entityCount: 4,
       dashboardWidgetCount: 1,
     });
-    expect(devices[0].issues.map((issue) => issue.code)).toEqual([
+    expect(at(devices, 0).issues.map((issue) => issue.code)).toEqual([
       'battery_low',
       'update_available',
     ]);
-    expect(devices[0].signalStrength).toBeUndefined();
+    expect(at(devices, 0).signalStrength).toBeUndefined();
   });
 
   it('uses explicit connectivity and availability to identify unavailable devices', () => {
@@ -111,8 +112,8 @@ describe('deviceHealthModel', () => {
       deviceRegistry: [{ id: 'porch', name: 'Luce portico' }],
     });
 
-    expect(devices[0].status).toBe('offline');
-    expect(devices[0].issues.map((issue) => issue.code)).toContain('connectivity_off');
+    expect(at(devices, 0).status).toBe('offline');
+    expect(at(devices, 0).issues.map((issue) => issue.code)).toContain('connectivity_off');
   });
 
   it('fails closed when Home Assistant is disconnected', () => {
@@ -126,8 +127,8 @@ describe('deviceHealthModel', () => {
       deviceRegistry: [{ id: 'kitchen-light', name: 'Luce cucina' }],
     });
 
-    expect(devices[0].status).toBe('unknown');
-    expect(devices[0].issues).toEqual([
+    expect(at(devices, 0).status).toBe('unknown');
+    expect(at(devices, 0).issues).toEqual([
       expect.objectContaining({ code: 'connection_unavailable' }),
     ]);
   });

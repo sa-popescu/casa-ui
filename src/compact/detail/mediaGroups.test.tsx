@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_FEATURE_GROUPING, MEDIA_FEATURE_PAUSE, MEDIA_FEATURE_PLAY } from '../../components/widgets/mediaCardModel';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import { at, must } from '../../test/must';
 import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { CompactDeviceSheet, type CompactDeviceCommands } from './CompactDeviceSheet';
@@ -98,13 +99,14 @@ describe('speaker groups in the player detail', () => {
     const rows = within(section).getAllByRole('listitem');
     // The Chromecast is another integration: Home Assistant would refuse it.
     expect(rows).toHaveLength(1);
-    expect(rows[0].textContent).toContain('Kitchen speaker');
-    expect(rows[0].textContent).toContain('Bucătărie');
+    const row = at(rows, 0);
+    expect(row.textContent).toContain('Kitchen speaker');
+    expect(row.textContent).toContain('Bucătărie');
 
-    fireEvent.click(within(rows[0]).getByRole('button', { name: 'Mută muzica pe Kitchen speaker' }));
+    fireEvent.click(within(row).getByRole('button', { name: 'Mută muzica pe Kitchen speaker' }));
     expect(onGroup).toHaveBeenLastCalledWith({ kind: 'move', source: 'media_player.living', target: 'media_player.kitchen' });
-    expect(within(rows[0]).getByRole('button', { name: 'Mută muzica pe Kitchen speaker' }).textContent).toBe('Mută aici');
-    expect(within(rows[0]).getByRole('button', { name: 'Redă și pe Kitchen speaker' }).textContent).toBe('Adaugă camera');
+    expect(within(row).getByRole('button', { name: 'Mută muzica pe Kitchen speaker' }).textContent).toBe('Mută aici');
+    expect(within(row).getByRole('button', { name: 'Redă și pe Kitchen speaker' }).textContent).toBe('Adaugă camera');
   });
 
   it('adds a room without stopping this one', () => {
@@ -118,7 +120,7 @@ describe('speaker groups in the player detail', () => {
     const members = ['media_player.living', 'media_player.kitchen'];
     const onGroup = renderSheet('en', 'media_player.kitchen', {
       ...baseStates,
-      'media_player.living': { ...baseStates['media_player.living'], rawAttributes: { friendly_name: 'Living speaker', group_members: members } },
+      'media_player.living': { ...must(baseStates['media_player.living'], 'media_player.living'), rawAttributes: { friendly_name: 'Living speaker', group_members: members } },
       'media_player.kitchen': { state: 'playing', supportedFeatures: features, rawAttributes: { friendly_name: 'Kitchen speaker', group_members: members } },
     });
 
@@ -136,7 +138,7 @@ describe('speaker groups in the player detail', () => {
   it('offers nothing to a player that never declared grouping', () => {
     renderSheet('en', 'media_player.living', {
       ...baseStates,
-      'media_player.living': { ...baseStates['media_player.living'], supportedFeatures: MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE },
+      'media_player.living': { ...must(baseStates['media_player.living'], 'media_player.living'), supportedFeatures: MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE },
     });
     expect(screen.queryByText('Other rooms')).toBeNull();
   });

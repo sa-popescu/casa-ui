@@ -81,7 +81,8 @@ export function IrrigationCalendarPage({
     const result = new Map<string, Array<IrrigationCalendarZone & { time: string }>>();
     weekDays.forEach((day) => {
       const key = dateKey(day);
-      const token = DAY_TOKENS[day.getDay()];
+      // getDay() is always 0 to 6, one per token.
+      const token = DAY_TOKENS[day.getDay()]!;
       const events = zones
         .filter((zone) => zone.days.includes(token))
         .flatMap((zone) => zone.startTimes.map((time) => ({ ...zone, time })))
@@ -91,7 +92,8 @@ export function IrrigationCalendarPage({
     return result;
   }, [weekDays, zones]);
 
-  const selectedDay = weekDays.find((day) => dateKey(day) === selectedDate) ?? weekDays[0];
+  // weekDays always holds the seven days of the week shown.
+  const selectedDay = weekDays.find((day) => dateKey(day) === selectedDate) ?? weekDays[0]!;
   const selectedEvents = eventsByDate.get(dateKey(selectedDay)) ?? [];
   const totalWeekEvents = Array.from(eventsByDate.values()).reduce((total, events) => total + events.length, 0);
   const isCurrentWeek = weekOffset === 0;

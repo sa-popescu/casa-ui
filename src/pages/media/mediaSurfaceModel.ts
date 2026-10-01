@@ -112,7 +112,7 @@ export type MediaSurfaceInput = {
  * so anything idle, off or unreachable sorts to the bottom and never becomes
  * the headline.
  */
-const ACTIVITY_RANK_BY_STATE: Record<string, number> = {
+const ACTIVITY_RANK = {
   playing: 0,
   buffering: 1,
   paused: 2,
@@ -123,14 +123,17 @@ const ACTIVITY_RANK_BY_STATE: Record<string, number> = {
   unavailable: 7,
 };
 
-const ACTIVE_RANK_LIMIT = ACTIVITY_RANK_BY_STATE.paused;
+/** The same ranks, read by a state string that may be none of the above. */
+const ACTIVITY_RANK_BY_STATE: Readonly<Record<string, number>> = ACTIVITY_RANK;
+
+const ACTIVE_RANK_LIMIT = ACTIVITY_RANK.paused;
 
 /** From this rank on a player does not answer: its state is unknown or unavailable. */
-const OFFLINE_RANK_FROM = ACTIVITY_RANK_BY_STATE.unknown;
+const OFFLINE_RANK_FROM = ACTIVITY_RANK.unknown;
 
 function resolveActivityRank(state: string) {
   const rank = ACTIVITY_RANK_BY_STATE[state];
-  return rank === undefined ? ACTIVITY_RANK_BY_STATE.unknown : rank;
+  return rank === undefined ? ACTIVITY_RANK.unknown : rank;
 }
 
 export function collectMediaPlayerEntityIds(states: HaEntityStateMap) {
@@ -218,10 +221,9 @@ export function resolveMediaDeduplicationKeys(
     });
   });
 
-  deviceIdsByConnection.forEach((deviceIds) => {
-    for (let index = 1; index < deviceIds.length; index += 1) {
-      devices.union(deviceIds[0], deviceIds[index]);
-    }
+  deviceIdsByConnection.forEach(([firstDeviceId, ...otherDeviceIds]) => {
+    if (firstDeviceId === undefined) return;
+    otherDeviceIds.forEach((deviceId) => devices.union(firstDeviceId, deviceId));
   });
 
   return [...entityIds].sort().map((entityId) => {
@@ -297,8 +299,10 @@ const CAPABILITY_FLAGS = [
  * command is resolved separately, in `resolveCommandTargets`.
  */
 export function mergeMediaCapabilities(members: readonly MediaCardModel[]): MediaCardCapabilities {
-  const merged = { ...members[0].capabilities };
-  members.slice(1).forEach((member) => {
+  const [first, ...others] = members;
+  if (!first) throw new Error('A media card merges at least one member');
+  const merged = { ...first.capabilities };
+  others.forEach((member) => {
     CAPABILITY_FLAGS.forEach((flag) => {
       merged[flag] = merged[flag] || member.capabilities[flag];
     });
@@ -335,7 +339,7 @@ function pickTarget(
     if (mask !== 0) return mask;
     return left.entityId.localeCompare(right.entityId);
   })[0];
-  return best.entityId;
+  return best?.entityId;
 }
 
 function resolveCommandTargets(
@@ -406,9 +410,12 @@ function buildGroup({
     })
     .sort(comparePrimaryCandidates);
 
-  const primary = members[0];
+  // Every group is built from at least one decision: a decisionsByKey bucket
+  // starts with the decision that created it.
+  const primary = members[0]!;
   const deviceIds = [...new Set(decisions.map((decision) => decision.deviceId).filter(Boolean))] as string[];
-  const singleDevice = deviceIds.length === 1 ? deviceRegistryById.get(deviceIds[0]) : undefined;
+  const singleDeviceId = deviceIds.length === 1 ? deviceIds[0] : undefined;
+  const singleDevice = singleDeviceId ? deviceRegistryById.get(singleDeviceId) : undefined;
 
   const areaId =
     members
@@ -510,8 +517,9 @@ export function buildMediaSurfaceModel({
     if (group.activityRank >= OFFLINE_RANK_FROM || group.isActive) return;
     const sectionKey = group.areaId ?? '';
     const existingIndex = sectionIndexByKey.get(sectionKey);
-    if (existingIndex !== undefined) {
-      areaSections[existingIndex].groups.push(group);
+    const existingSection = existingIndex === undefined ? undefined : areaSections[existingIndex];
+    if (existingSection) {
+      existingSection.groups.push(group);
       return;
     }
     sectionIndexByKey.set(sectionKey, areaSections.length);
@@ -575,7 +583,7 @@ export type MediaGroupingOptions = {
   targets: MediaGroupTarget[];
 };
 
-const PLAYING_RANK_LIMIT = ACTIVITY_RANK_BY_STATE.buffering;
+const PLAYING_RANK_LIMIT = ACTIVITY_RANK.buffering;
 
 /**
  * The grouping choices for the player behind `entityId`, or null when it

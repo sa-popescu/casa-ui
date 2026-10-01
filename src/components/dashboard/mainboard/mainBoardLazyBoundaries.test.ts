@@ -3,6 +3,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { must } from '../../../test/must';
 
 const boardDir = resolve(process.cwd(), 'src/components/dashboard');
 const mainboardDir = resolve(boardDir, 'mainboard');
@@ -35,7 +36,7 @@ function staticValueImports(file: string) {
   const imports: string[] = [];
   const pattern = /^\s*(?:import|export)\s+(?!type\b)[^;]*?\bfrom\s+'([^']+)'/gm;
   for (const match of source.matchAll(pattern)) {
-    const specifier = match[1];
+    const specifier = must(match[1], 'the import specifier');
     if (specifier.startsWith('.')) {
       imports.push(stripExtension(resolve(dirname(file), specifier)));
     }
@@ -52,7 +53,7 @@ function expectNotImportedStatically(modulePath: string) {
 
 describe('MainBoard lazy boundaries', () => {
   it('keeps secondary routes out of the initial Home module graph', () => {
-    const secondaryModules = [
+    const secondaryModules: [string, string][] = [
       ['loadConsumptionDashboard', '../../../pages/Consumi'],
       ['loadAutomationsBuilder', '../../../pages/AutomationsBuilder'],
       ['loadAppGallery', '../../../pages/AppGallery'],
@@ -104,7 +105,7 @@ describe('MainBoard lazy boundaries', () => {
   });
 
   it('loads rare dashboard overlays only when their flows are requested', () => {
-    const overlayModules = [
+    const overlayModules: [string, string][] = [
       ['loadGuidedSetupOverlay', '../../settings/GuidedSetupOverlay'],
       ['loadSecurityAuthModal', '../../security/SecurityAuthModal'],
       ['loadDashboardRecoveryModal', '../DashboardRecoveryModal'],

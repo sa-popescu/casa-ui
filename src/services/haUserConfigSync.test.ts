@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
+import { must } from '../test/must';
 import {
   applyDashboardUserDataPayload,
   buildDashboardUserDataPayload,
@@ -53,7 +54,7 @@ describe('HA user config sync security filtering', () => {
     window.localStorage.setItem('ha.dashboard.builder.layout.v1', buildLayout());
 
     const payload = buildDashboardUserDataPayload(window.localStorage);
-    const layout = JSON.parse(payload.entries['ha.dashboard.builder.layout.v1']);
+    const layout = JSON.parse(must(payload.entries['ha.dashboard.builder.layout.v1'], 'the layout entry'));
 
     expect(layout.widgets[0].alarmUnlockCode).toBeUndefined();
     expect(layout.widgets[0].alarmLocalExtraCode).toBeUndefined();

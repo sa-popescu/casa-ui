@@ -1,6 +1,7 @@
 import { cleanup, render, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { RoomsDashboard } from './RoomsDashboard';
+import { at } from '../test/must';
 
 const HIDDEN_STORAGE_KEY = 'ha.dashboard.rooms.hiddenEntitiesByRoom.v1';
 const HA_AREAS = [{ area_id: 'kitchen', name: 'Cucina' }];
@@ -32,7 +33,7 @@ describe('RoomsDashboard hidden devices shared through Home Assistant', () => {
     renderRooms({ canManageRooms: true, sharedHiddenEntitiesByRoom: {}, onPublishHiddenEntitiesByRoom });
 
     await waitFor(() => expect(onPublishHiddenEntitiesByRoom).toHaveBeenCalledTimes(1));
-    const applyChange = onPublishHiddenEntitiesByRoom.mock.calls[0][0];
+    const applyChange = at(onPublishHiddenEntitiesByRoom.mock.calls, 0)[0];
     // Applied onto a house copy another device changed meanwhile, it only adds this room.
     expect(applyChange({ office: ['switch.fan'] })).toEqual({
       office: ['switch.fan'],

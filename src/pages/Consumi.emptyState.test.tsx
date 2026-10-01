@@ -5,6 +5,7 @@ import {
   createConsumptionDashboardData,
   DEFAULT_CONSUMPTION_CONFIG,
 } from '../hooks/useConsumptionConfig';
+import { at } from '../test/must';
 
 afterEach(cleanup);
 
@@ -22,7 +23,8 @@ const FABRICATED_VALUES = ['5.2', '50.0', '87.3', '94.8', '12.4', '2.16', '240']
  */
 const EBLOC_UNKNOWN_SENTINEL = 'Necunoscut';
 
-const [OZONE_PLUG, LITTER_PLUG] = DEFAULT_CONSUMPTION_CONFIG.appliances;
+const OZONE_PLUG = at(DEFAULT_CONSUMPTION_CONFIG.appliances, 0);
+const LITTER_PLUG = at(DEFAULT_CONSUMPTION_CONFIG.appliances, 1);
 
 describe('Consumption page with nothing configured', () => {
   // Rendered without an I18nProvider, so the page falls back to the default
@@ -98,8 +100,8 @@ describe('Consumption page with only what this home measures', () => {
     });
 
     expect(data.appliances).toHaveLength(1);
-    expect(data.appliances[0].power).toEqual({ value: 0, unit: 'W', precision: 0 });
-    expect(data.appliances[0].todayEnergy).toBeNull();
+    expect(at(data.appliances, 0).power).toEqual({ value: 0, unit: 'W', precision: 0 });
+    expect(at(data.appliances, 0).todayEnergy).toBeNull();
 
     const { container } = render(
       <ConsumptionDashboardPage embedded suppressBrowserNavigation data={data} />,
@@ -181,7 +183,7 @@ describe('Consumption page reading the building account', () => {
     });
 
     expect(data.building?.payments).toHaveLength(2);
-    expect(data.building?.payments[0].amount).toEqual({ value: 420.41, currency: 'RON' });
+    expect(data.building?.payments[0]?.amount).toEqual({ value: 420.41, currency: 'RON' });
 
     const { container } = render(
       <ConsumptionDashboardPage embedded suppressBrowserNavigation data={data} />,

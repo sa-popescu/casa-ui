@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import GlassSearchFilterBar from './GlassSearchFilterBar';
+import { at } from '../../test/must';
 
 afterEach(cleanup);
 
@@ -35,7 +36,7 @@ describe('GlassSearchFilterBar', () => {
     expect(onQueryChange).toHaveBeenCalledWith('');
 
     fireEvent.click(screen.getByRole('button', { name: 'Remove Tipo filter' }));
-    expect(filters[0].onChange).toHaveBeenCalledWith('all');
+    expect(at(filters, 0).onChange).toHaveBeenCalledWith('all');
     expect(screen.getByText('3 results')).toBeTruthy();
   });
 

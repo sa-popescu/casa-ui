@@ -1,5 +1,5 @@
 import { findWeatherCompanions, type WeatherCompanionReading } from '../../../services/weatherEntityRanking';
-import type { HaEntityState, HaEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
+import type { HaEntityState, HaEntityStateMap, WeatherForecastEntry } from '../../../types/ha';
 import {
   describeWeatherNow,
   sunTimes,
@@ -29,14 +29,14 @@ function numberOf(value: unknown): number | undefined {
   return undefined;
 }
 
-function timeOf(entry: MockWeatherForecastEntry): number | null {
+function timeOf(entry: WeatherForecastEntry): number | null {
   if (!entry.datetime) return null;
   const time = new Date(entry.datetime).getTime();
   return Number.isFinite(time) ? time : null;
 }
 
 // Forecast hours from the one under way, oldest first.
-function upcomingHours(hourly: readonly MockWeatherForecastEntry[] | null | undefined, now: Date) {
+function upcomingHours(hourly: readonly WeatherForecastEntry[] | null | undefined, now: Date) {
   return (hourly ?? []).filter((entry) => {
     const time = timeOf(entry);
     return time === null || time + HOUR_MS > now.getTime();
@@ -117,8 +117,8 @@ export function describeHeroWeather({
 }: {
   entity: HaEntityState | undefined;
   states: HaEntityStateMap;
-  daily?: MockWeatherForecastEntry[] | null;
-  hourly?: MockWeatherForecastEntry[] | null;
+  daily?: WeatherForecastEntry[] | null;
+  hourly?: WeatherForecastEntry[] | null;
   unit?: TemperatureUnit;
   now?: Date;
 }): HeroWeather {
@@ -185,7 +185,7 @@ export function hourlySlots({
   now = new Date(),
   limit = HOURLY_SLOTS,
 }: {
-  hourly: readonly MockWeatherForecastEntry[] | null | undefined;
+  hourly: readonly WeatherForecastEntry[] | null | undefined;
   states: HaEntityStateMap;
   unit?: TemperatureUnit;
   entity?: HaEntityState;
@@ -256,7 +256,8 @@ export function pickWeatherHighlights(
   if (!objectId || !weatherEntityId) return [];
   const prefixes = [`sensor.${objectId}_`, `binary_sensor.${objectId}_`];
   // Only the kinds shown here, so the companions' own cap never drops one.
-  const candidates: HaEntityStateMap = { [weatherEntityId]: states[weatherEntityId] };
+  const weatherEntity = states[weatherEntityId];
+  const candidates: HaEntityStateMap = weatherEntity ? { [weatherEntityId]: weatherEntity } : {};
   for (const [entityId, entity] of Object.entries(states)) {
     if (prefixes.some((prefix) => entityId.startsWith(prefix)) && highlightKind(entityId, entity)) candidates[entityId] = entity;
   }

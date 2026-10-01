@@ -111,7 +111,7 @@ export interface ExternalWidgetConfig {
   mediaMuted?: boolean;
 }
 
-export interface MockWeatherForecastEntry {
+export interface WeatherForecastEntry {
   datetime?: string;
   isDaytime?: boolean;
   condition?: string;
@@ -209,7 +209,7 @@ export interface HaEntityState {
   mediaDeviceClass?: string;
   shuffleEnabled?: boolean;
   repeatMode?: 'off' | 'all' | 'one' | string;
-  forecast?: MockWeatherForecastEntry[];
+  forecast?: WeatherForecastEntry[];
   precipitation?: number;
   windSpeed?: number;
   humidity?: number;
@@ -264,8 +264,3 @@ export interface HaEntityState {
 }
 
 export type HaEntityStateMap = Record<string, HaEntityState>;
-
-/** @deprecated Renamed to HaEntityState (it holds live data); the alias goes after one release. */
-export type MockEntityState = HaEntityState;
-/** @deprecated Renamed to HaEntityStateMap; the alias goes after one release. */
-export type MockEntityStateMap = HaEntityStateMap;

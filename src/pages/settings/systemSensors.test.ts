@@ -13,6 +13,7 @@ import {
   pickSystemSensors,
   resolveTimestampMs,
 } from './systemSensors';
+import { must } from '../../test/must';
 
 function entity(
   state: string,
@@ -119,7 +120,7 @@ describe('classifySystemSensor', () => {
     ['sensor.home_assistant_core_memory_percent', 'coreMemory'],
     ['sensor.home_assistant_operating_system_version', 'osVersion'],
   ])('classifies %s as %s', (entityId, kind) => {
-    expect(classifySystemSensor(entityId, liveStates[entityId])).toBe(kind);
+    expect(classifySystemSensor(entityId, must(liveStates[entityId], entityId))).toBe(kind);
   });
 
   it.each([
@@ -142,7 +143,7 @@ describe('classifySystemSensor', () => {
     // A battery's state of charge is not a processor.
     'sensor.phone_battery_soc',
   ])('ignores %s', (entityId) => {
-    expect(classifySystemSensor(entityId, liveStates[entityId])).toBeNull();
+    expect(classifySystemSensor(entityId, must(liveStates[entityId], entityId))).toBeNull();
   });
 
   it('recognises processor temperature by unit or device class next to a processor word', () => {
@@ -290,7 +291,7 @@ describe('binaryHealth', () => {
 
 describe('helpers', () => {
   it('reads timestamps from sensors and input_datetime helpers', () => {
-    expect(resolveTimestampMs(liveStates['input_datetime.zigbee_ultima_resetare_radio'])).toBe(1_790_604_180_000);
+    expect(resolveTimestampMs(must(liveStates['input_datetime.zigbee_ultima_resetare_radio'], 'input_datetime.zigbee_ultima_resetare_radio'))).toBe(1_790_604_180_000);
     expect(resolveTimestampMs(entity('2026-09-29T03:12:00+00:00'))).toBe(Date.parse('2026-09-29T03:12:00+00:00'));
     expect(resolveTimestampMs(entity('unknown'))).toBeNull();
     expect(resolveTimestampMs(entity('idle'))).toBeNull();

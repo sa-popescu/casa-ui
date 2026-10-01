@@ -405,7 +405,7 @@ function useGridEngineBreakpoint() {
 function toTitleCase(value: string) {
   return value
     .split('_')
-    .map((token) => (token ? `${token[0].toUpperCase()}${token.slice(1)}` : token))
+    .map((token) => (token ? `${token.charAt(0).toUpperCase()}${token.slice(1)}` : token))
     .join(' ');
 }
 
@@ -607,7 +607,7 @@ function translateEntityStateValue(domain: string, value: string, rt: RoomsTrans
 }
 
 function formatEntityStateLabel(entityId: string, entity: HaEntityState | undefined, rt: RoomsTranslator) {
-  const domain = entityId.split('.')[0];
+  const domain = entityId.split('.')[0]!;
   const stateLabel = `${entity?.stateLabel ?? ''}`.trim();
   const rawState = `${entity?.state ?? ''}`.trim();
   const translatedStateLabel = translateEntityStateValue(domain, stateLabel, rt);
@@ -653,11 +653,11 @@ function hasDistinctDeviceName(target: RoomSectionDeviceTarget) {
 
 function formatGroupTitle(value: string) {
   const normalized = value.trim();
-  return normalized ? `${normalized[0].toLocaleUpperCase()}${normalized.slice(1)}` : normalized;
+  return normalized ? `${normalized.charAt(0).toLocaleUpperCase()}${normalized.slice(1)}` : normalized;
 }
 
 function doesEntityMatchRoomSection(entityId: string, sectionId: string) {
-  const domain = entityId.split('.')[0];
+  const domain = entityId.split('.')[0]!;
   if (sectionId === 'lights') {
     return domain === 'light';
   }
@@ -1532,14 +1532,15 @@ export function RoomsDashboard({
   }, [roomTitleScrollEdges.end, roomTitleScrollEdges.start]);
 
   React.useEffect(() => {
-    if (roomTabs.length === 0) {
+    const firstRoomTab = roomTabs[0];
+    if (!firstRoomTab) {
       if (activeRoomId) {
         setActiveRoomId('');
       }
       return;
     }
     if (!activeRoomId || !roomIds.has(activeRoomId)) {
-      setActiveRoomId(roomTabs[0].id);
+      setActiveRoomId(firstRoomTab.id);
     }
   }, [activeRoomId, roomIds, roomTabs]);
 
@@ -2028,12 +2029,14 @@ export function RoomsDashboard({
     const neighbourIndex = effectiveHaFloors.findIndex(
       (floor) => floor.floor_id === neighbourFloor.floor_id,
     );
-    if (currentIndex < 0 || neighbourIndex < 0) {
+    const currentHaFloor = effectiveHaFloors[currentIndex];
+    const neighbourHaFloor = effectiveHaFloors[neighbourIndex];
+    if (!currentHaFloor || !neighbourHaFloor) {
       return;
     }
     const nextFloors = [...effectiveHaFloors];
-    nextFloors[currentIndex] = effectiveHaFloors[neighbourIndex];
-    nextFloors[neighbourIndex] = effectiveHaFloors[currentIndex];
+    nextFloors[currentIndex] = neighbourHaFloor;
+    nextFloors[neighbourIndex] = currentHaFloor;
 
     setFloorActionById((current) => ({ ...current, [floorId]: 'reordering' }));
     setFloorErrorById((current) => {
@@ -2221,14 +2224,14 @@ export function RoomsDashboard({
   const lockoutHoldCandidateIds = React.useMemo(
     () =>
       Object.keys(haStates).filter((entityId) =>
-        (LOCKOUT_HOLD_DOMAINS as readonly string[]).includes(entityId.split('.')[0]),
+        (LOCKOUT_HOLD_DOMAINS as readonly string[]).includes(entityId.split('.')[0]!),
       ),
     [haStates],
   );
   const lockoutTimerCandidateIds = React.useMemo(
     () =>
       Object.keys(haStates).filter((entityId) =>
-        (LOCKOUT_TIMER_DOMAINS as readonly string[]).includes(entityId.split('.')[0]),
+        (LOCKOUT_TIMER_DOMAINS as readonly string[]).includes(entityId.split('.')[0]!),
       ),
     [haStates],
   );
@@ -2397,21 +2400,22 @@ export function RoomsDashboard({
             domains: new Set<string>(),
           };
         draft.entityIds.push(entityId);
-        draft.domains.add(entityId.split('.')[0]);
+        draft.domains.add(entityId.split('.')[0]!);
         drafts.set(key, draft);
       });
 
       return Array.from(drafts.values())
         .map((draft) => {
+          // A draft only exists once an entity id was pushed to it, so [0] is there.
           const firstEntityId =
-            draft.entityIds.find((entityId) => !hiddenActiveRoomEntityIds.has(entityId)) ?? draft.entityIds[0];
+            draft.entityIds.find((entityId) => !hiddenActiveRoomEntityIds.has(entityId)) ?? draft.entityIds[0]!;
           const firstEntity = haStates[firstEntityId];
           const registryEntity = registryEntityByEntityId.get(firstEntityId);
           const registryDevice = draft.deviceId ? registryDeviceById.get(draft.deviceId) : undefined;
           const domains = Array.from(draft.domains).sort();
           const entities = draft.entityIds
             .map((entityId) => {
-              const domain = entityId.split('.')[0];
+              const domain = entityId.split('.')[0]!;
               const state = haStates[entityId];
               return {
                 entityId,
@@ -3226,8 +3230,9 @@ export function RoomsDashboard({
       );
     }
 
-    if (target.entities.length === 1) {
-      return renderEntityVisibilityRow(target.entities[0]);
+    const onlyEntity = target.entities.length === 1 ? target.entities[0] : undefined;
+    if (onlyEntity) {
+      return renderEntityVisibilityRow(onlyEntity);
     }
 
     return (
@@ -3286,8 +3291,8 @@ export function RoomsDashboard({
     ) => {
       const holdOptions = buildOptions(referenceEntityId, lockoutHoldCandidateIds, binding?.holdEntityId);
       const timerOptions = buildOptions(referenceEntityId, lockoutTimerCandidateIds, binding?.timerEntityId);
-      const holdSelected = holdOptions.find((option) => option.id === (binding?.holdEntityId ?? '')) ?? holdOptions[0];
-      const timerSelected = timerOptions.find((option) => option.id === (binding?.timerEntityId ?? '')) ?? timerOptions[0];
+      const holdSelected = holdOptions.find((option) => option.id === (binding?.holdEntityId ?? '')) ?? holdOptions[0] ?? null;
+      const timerSelected = timerOptions.find((option) => option.id === (binding?.timerEntityId ?? '')) ?? timerOptions[0] ?? null;
       return (
         <div key={key} className="min-w-0 border-b border-[color:var(--ui-separator)] pb-3 last:border-0 last:pb-0">
           <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">{title}</p>

@@ -101,9 +101,8 @@ function reconcile(
 ): { map: HaEntityStateMap; changed: Set<string> } {
   const changed = new Set<string>();
   const map: HaEntityStateMap = {};
-  for (const entityId of Object.keys(next)) {
+  for (const [entityId, after] of Object.entries(next)) {
     const before = previous[entityId];
-    const after = next[entityId];
     if (before !== undefined && entitiesEqual(before, after)) {
       map[entityId] = before;
     } else {
@@ -216,9 +215,8 @@ export function createHaEntityStore(initial: HaEntityStateMap = EMPTY_MAP): HaEn
       updatedAt = Date.now();
       const changed = new Set<string>();
       let next: HaEntityStateMap | null = null;
-      for (const entityId of Object.keys(updated)) {
+      for (const [entityId, after] of Object.entries(updated)) {
         const before = raw[entityId];
-        const after = updated[entityId];
         if (before !== undefined && entitiesEqual(before, after)) continue;
         next ??= { ...raw };
         next[entityId] = after;

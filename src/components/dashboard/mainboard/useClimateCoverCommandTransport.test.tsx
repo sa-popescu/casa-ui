@@ -4,6 +4,7 @@ import {
   CLIMATE_SEND_DELAY_MS,
   useClimateCoverCommandTransport,
 } from './useClimateCoverCommandTransport';
+import { at } from '../../../test/must';
 
 function setup() {
   const run = vi.fn();
@@ -51,7 +52,7 @@ describe('useClimateCoverCommandTransport', () => {
     });
 
     expect(context.run).toHaveBeenCalledTimes(1);
-    const request = context.run.mock.calls[0][0];
+    const request = at(context.run.mock.calls, 0)[0];
     await request.send();
     expect(context.callHaService).toHaveBeenCalledWith('climate', 'set_temperature', {
       entity_id: 'climate.test',
@@ -75,7 +76,7 @@ describe('useClimateCoverCommandTransport', () => {
       });
     });
 
-    const request = context.run.mock.calls[0][0];
+    const request = at(context.run.mock.calls, 0)[0];
     request.onOptimistic();
     expect(context.upsertCoverPending).toHaveBeenCalledWith('cover.test', {
       state: 'opening',

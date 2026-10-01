@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { must } from '../test/must';
 
 const PANEL_ELEMENT_NAME = 'ha-dashboard-builder-panel';
 const DEPLOY_SCRIPT = 'scripts/deploy-to-homeassistant.sh';
@@ -21,7 +22,7 @@ function pythonTuple(source: string, name: string) {
 }
 
 function pythonConstant(source: string, name: string) {
-  return source.match(new RegExp(`^${name} = (.+)$`, 'm'))?.[1].trim();
+  return must(source.match(new RegExp(`^${name} = (.+)$`, 'm'))?.[1], name).trim();
 }
 
 describe('Home Assistant panel distribution contract', () => {

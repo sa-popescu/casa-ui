@@ -158,7 +158,7 @@ export const LightsPanel = memo(function LightsPanel({
   if (model.total === 0) return null;
   let shownRooms = 0;
   for (let visible = 0; shownRooms < model.rooms.length && visible < SHOWN_LIGHTS; shownRooms += 1) {
-    visible += model.rooms[shownRooms].lights.length;
+    visible += model.rooms[shownRooms]!.lights.length;
   }
   const collapsible = model.total > MANY_LIGHTS && shownRooms < model.rooms.length;
   const rooms = collapsible && !expanded ? model.rooms.slice(0, shownRooms) : model.rooms;

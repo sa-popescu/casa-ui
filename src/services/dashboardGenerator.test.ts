@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { HaArea } from '../hooks/useHaLiveConnection';
+import { at } from '../test/must';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from './haRegistryPresentation';
 import {
   generateDashboardPlan,
@@ -204,7 +205,7 @@ describe('generateDashboardPlan', () => {
   });
 
   it('keeps a width someone set by hand', () => {
-    const [section] = plan().sections;
+    const section = at(plan().sections, 0);
     expect(usesGeneratedSectionSpan({ ...section, stackColumns: 4 })).toBe(false);
   });
 });

@@ -5,6 +5,7 @@ import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
+import { at } from '../../test/must';
 import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { describeAlarm } from './alarmModel';
@@ -361,10 +362,10 @@ describe('lock and alarm activity', () => {
     const { sheet } = openSheet(widget('lock', 'lock.front'), { 'lock.front': { state: 'locked' } }, { activity });
     const list = within(sheet).getByRole('list', { name: 'Recent activity' });
     const rows = within(list).getAllByRole('listitem');
-    expect(rows[0].textContent).toContain('Unlocked');
-    expect(rows[0].textContent).toContain('Andrei');
-    expect(rows[0].textContent).toContain('5 minutes ago');
-    expect(rows[1].textContent).toContain('Locked');
+    expect(at(rows, 0).textContent).toContain('Unlocked');
+    expect(at(rows, 0).textContent).toContain('Andrei');
+    expect(at(rows, 0).textContent).toContain('5 minutes ago');
+    expect(at(rows, 1).textContent).toContain('Locked');
   });
 
   it('says why the list is empty, with "de" from 20 hours up in Romanian', () => {
@@ -461,8 +462,8 @@ describe('weather card settings', () => {
     expect(detail.querySelector('.cx-wx-now__temperature')?.textContent).toBe('68°');
     const slots = within(within(detail).getByRole('group', { name: 'Forecast' })).getAllByRole('button');
     expect(slots).toHaveLength(3);
-    expect(slots[0].textContent).toContain('77°');
-    expect(slots[0].textContent).toContain('50°');
+    expect(at(slots, 0).textContent).toContain('77°');
+    expect(at(slots, 0).textContent).toContain('50°');
   });
 });
 
@@ -508,7 +509,7 @@ describe('siren tile', () => {
     const siren = { ...widget('siren', 'siren.hall'), title: 'Hall siren', parentSectionId: LIVING };
     const { onToggleTile } = await renderHome([siren], { 'siren.hall': { state: 'on' } });
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Silence Hall siren' }).length).toBeGreaterThan(0));
-    fireEvent.click(screen.getAllByRole('button', { name: 'Silence Hall siren' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Silence Hall siren' }), 0));
     expect(onToggleTile).toHaveBeenCalledWith(siren);
   });
 

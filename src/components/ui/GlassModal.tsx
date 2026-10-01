@@ -142,14 +142,14 @@ export function GlassModal({
       const panel = panelRef.current;
       if (!panel) return;
       const focusableElements = getFocusableElements(panel);
-      if (focusableElements.length === 0) {
+      const first = focusableElements[0];
+      const last = focusableElements[focusableElements.length - 1];
+      if (!first || !last) {
         event.preventDefault();
         panel.focus();
         return;
       }
 
-      const first = focusableElements[0];
-      const last = focusableElements[focusableElements.length - 1];
       if (event.shiftKey && document.activeElement === first) {
         event.preventDefault();
         last.focus();

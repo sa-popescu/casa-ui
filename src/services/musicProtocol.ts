@@ -51,7 +51,9 @@ export function isMusicUri(value: unknown): value is string {
   if (typeof value !== 'string' || value.length > MUSIC_MAX_URI_LENGTH) return false;
   if (LIBRARY_URI.test(value)) return true;
   const match = PROVIDER_URI.exec(value);
-  return Boolean(match && match[1] !== 'library' && !PARENT_SEGMENT.test(match[2]));
+  const provider = match?.[1];
+  const path = match?.[2];
+  return provider !== undefined && path !== undefined && provider !== 'library' && !PARENT_SEGMENT.test(path);
 }
 
 export function isMusicLibraryUri(value: unknown): value is string {

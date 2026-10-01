@@ -1,6 +1,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import IrrigationConfigurationPage, { type IrrigationConfigurationModel } from './IrrigationConfigurationPage';
+import { at } from '../../../test/must';
 
 afterEach(() => cleanup());
 
@@ -59,7 +60,7 @@ describe('IrrigationConfigurationPage', () => {
     expect(screen.getByRole('slider', { name: 'Maximum manual irrigation duration' }).getAttribute('max')).toBe('60');
     expect(screen.getByTestId('irrigation-mobile-save-dock').className).toContain('fixed');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Save configuration' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Save configuration' }), 0));
     expect(props.onSave).toHaveBeenCalledTimes(1);
   });
 

@@ -16,11 +16,14 @@ function downsampleNumberSeries(values: number[], maxPoints: number) {
   const usedIndices = new Set<number>();
   for (let index = 0; index < safeMax; index += 1) {
     const nextIndex = Math.round((index * (values.length - 1)) / (safeMax - 1));
-    if (usedIndices.has(nextIndex)) {
+    const value = values[nextIndex];
+    // With one point allowed the index is 0 / 0, NaN: nothing is taken here and
+    // the fallback below keeps the latest value (it used to push undefined).
+    if (value === undefined || usedIndices.has(nextIndex)) {
       continue;
     }
     usedIndices.add(nextIndex);
-    sampled.push(values[nextIndex]);
+    sampled.push(value);
   }
   return sampled.length === 0 ? values.slice(-safeMax) : sampled;
 }

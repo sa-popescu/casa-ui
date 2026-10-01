@@ -49,14 +49,17 @@ describe('shared document answers', () => {
 });
 
 describe('HaSharedDocumentsClient', () => {
-  it('uses the integration once it answered, and names the fingerprint on writes', async () => {
+  it('reads and writes through the integration, naming the fingerprint on writes', async () => {
     const server = createFakeSharedDocumentServer({ app_configurations: { schema: 'x', revision: 1 } });
     const callApi = vi.fn(async (message: Record<string, unknown>) => server.handle(message));
     const client = clientFor(callApi);
 
     const read = await client.read('app_configurations');
     expect(read).toMatchObject({ status: 'ok', snapshot: { value: { schema: 'x', revision: 1 } } });
-    expect(client.transport).toBe('integration');
+    expect(callApi).toHaveBeenLastCalledWith(
+      { type: 'casaui/config/get', document: 'app_configurations' },
+      { reportError: false, throwOnError: true },
+    );
 
     const fingerprint = read.status === 'ok' ? read.snapshot.fingerprint : null;
     const written = await client.write('app_configurations', { schema: 'x', revision: 2 }, fingerprint);
@@ -70,49 +73,53 @@ describe('HaSharedDocumentsClient', () => {
     expect(stale).toMatchObject({ status: 'conflict', current: { value: { schema: 'x', revision: 2 } } });
   });
 
-  it('falls back to the frontend system data only when the command is missing', async () => {
-    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+  it('answers unsupported without the integration, and never touches the frontend system data', async () => {
     const missing = vi.fn(async () => {
       throw { code: 'unknown_command', message: 'Unknown command.' };
     });
     const client = clientFor(missing);
-    await expect(client.read('shared_house')).resolves.toEqual({ status: 'fallback' });
-    await expect(client.read('dashboard_revisions')).resolves.toEqual({ status: 'fallback' });
-    // Found out once: the second read did not ask again.
-    expect(missing).toHaveBeenCalledTimes(1);
-    expect(client.transport).toBe('legacy');
+    await expect(client.read('shared_house')).resolves.toEqual({ status: 'unsupported' });
     await expect(client.write('shared_house', {}, null)).resolves.toEqual({ status: 'unsupported' });
+    await expect(client.clear('app_configurations')).resolves.toEqual({ status: 'unsupported' });
+    const types = missing.mock.calls.map((call) => (call as unknown[])[0] as Record<string, unknown>).map((message) => message.type);
+    expect(types).toEqual(['casaui/config/get', 'casaui/config/set', 'casaui/config/get']);
 
-    // A transport that answers anything with something else is not the integration either.
+    // An older panel bridge refuses the type itself.
+    const olderBridge = clientFor(async () => {
+      throw new Error('call-api message not allowed.');
+    });
+    await expect(olderBridge.read('dashboard_revisions')).resolves.toEqual({ status: 'unsupported' });
+
+    // Something that answers with another shape is not this integration either.
     const other = clientFor(async () => ({ value: null }));
-    await expect(other.read('shared_house')).resolves.toEqual({ status: 'fallback' });
+    await expect(other.read('shared_house')).resolves.toEqual({ status: 'unsupported' });
 
-    // A plain failure is reported, never taken as "use the old location".
+    // A plain failure is reported as a failure.
     const failing = clientFor(async () => {
       throw new Error('Server error');
     });
     await expect(failing.read('shared_house')).resolves.toEqual({ status: 'error', reason: 'Server error' });
-    expect(failing.transport).toBe('unknown');
   });
 
-  it('never falls back once the integration has answered', async () => {
+  it('asks again on every read, so an integration loaded later is found', async () => {
     const server = createFakeSharedDocumentServer();
-    let broken = false;
-    const client = clientFor(async (message) => {
-      if (broken) throw new Error('Unknown command.');
+    let loaded = false;
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (!loaded) throw new Error('Unknown command.');
       return server.handle(message);
     });
-    await expect(client.read('shared_house')).resolves.toMatchObject({ status: 'ok' });
-    broken = true;
+    const client = clientFor(callApi);
     await expect(client.read('shared_house')).resolves.toEqual({ status: 'unsupported' });
-    expect(client.transport).toBe('integration');
+    loaded = true;
+    await expect(client.read('shared_house')).resolves.toMatchObject({ status: 'ok' });
+    loaded = false;
+    await expect(client.read('shared_house')).resolves.toEqual({ status: 'unsupported' });
+    expect(callApi).toHaveBeenCalledTimes(3);
   });
 
-  it('does not write before a read found the integration', async () => {
-    const callApi = vi.fn();
-    const client = clientFor(callApi);
-    await expect(client.write('shared_house', {}, null)).resolves.toEqual({ status: 'unsupported' });
-    expect(callApi).not.toHaveBeenCalled();
+  it('reports an answer to a write that is not the stored document as invalid', async () => {
+    const client = clientFor(async () => ({ status: 'saved' }));
+    await expect(client.write('shared_house', {}, null)).resolves.toEqual({ status: 'error', reason: 'invalid_response' });
   });
 
   it('reports a member refused by the integration as unauthorized', async () => {

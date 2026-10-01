@@ -324,9 +324,10 @@ function deriveNameFromFloors(
   floorById: Map<string, PropertyFloorInput>,
   areaCountByFloorId: Map<string, number>,
 ): string | null {
-  if (floorIds.length === 0) return null;
+  const [firstFloorId] = floorIds;
+  if (firstFloorId === undefined) return null;
   if (floorIds.length === 1) {
-    return floorById.get(floorIds[0])?.name.trim() || null;
+    return floorById.get(firstFloorId)?.name.trim() || null;
   }
   let best: { floorId: string; count: number } | null = null;
   let tied = false;
@@ -350,7 +351,7 @@ export function resolveSelectedProperty(
 ): RoomProperty | null {
   if (properties.length === 0) return null;
   const match = selectedId ? properties.find((property) => property.id === selectedId) : undefined;
-  return match ?? properties[0];
+  return match ?? properties[0] ?? null;
 }
 
 export function parseRoomPropertyOverrides(value: unknown): RoomPropertyOverrides {

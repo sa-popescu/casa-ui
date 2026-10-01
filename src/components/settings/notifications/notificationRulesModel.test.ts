@@ -16,6 +16,7 @@ import {
   switchLeftOnMode,
   upsertRule,
 } from './notificationRulesModel';
+import { at } from '../../../test/must';
 
 const recipients = {
   people: [
@@ -109,7 +110,7 @@ describe('notification rules model', () => {
   it('changes one rule and keeps the others', () => {
     const rules = [sampleRule('left_open'), sampleRule('safety', { id: 'r2' })];
     expect(setRuleEnabled(rules, 'r2', false).map((rule) => rule.enabled)).toEqual([true, false]);
-    expect(upsertRule(rules, sampleRule('left_open', { name: 'Frigider' }))[0].name).toBe('Frigider');
+    expect(at(upsertRule(rules, sampleRule('left_open', { name: 'Frigider' })), 0).name).toBe('Frigider');
     expect(upsertRule(rules, sampleRule('unavailable', { id: 'r3' }))).toHaveLength(3);
   });
 });

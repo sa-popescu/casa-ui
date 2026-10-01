@@ -230,6 +230,7 @@ export function sameHouseMembers(left: ProfileHouseMember[], right: ProfileHouse
   return left.every((member, index) => {
     const other = right[index];
     return (
+      other !== undefined &&
       member.id === other.id &&
       member.name === other.name &&
       member.userId === other.userId &&

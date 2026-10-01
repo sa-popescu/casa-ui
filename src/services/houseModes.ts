@@ -180,7 +180,7 @@ export function isValidHouseModeAction(value: unknown, options: ValidationOption
     return (
       typeof value.entity === 'string' &&
       ENTITY_ID_PATTERN.test(value.entity) &&
-      (HOUSE_MODE_RUN_DOMAINS as readonly string[]).includes(value.entity.split('.')[0])
+      (HOUSE_MODE_RUN_DOMAINS as readonly string[]).includes(value.entity.split('.')[0]!)
     );
   }
   if (!isValidTargets(value, HOUSE_MODE_ACTION_DOMAINS[kind])) return false;

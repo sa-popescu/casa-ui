@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Sprout } from 'lucide-react';
 import IrrigationCalendarPage from './IrrigationCalendarPage';
+import { at } from '../../../test/must';
 
 afterEach(() => cleanup());
 
@@ -33,7 +34,7 @@ describe('IrrigationCalendarPage', () => {
     expect(screen.getAllByText('Prato Nord')).toHaveLength(2);
     expect(screen.getAllByText('Scheduled')).toHaveLength(2);
     expect(screen.getByText('14')).toBeTruthy();
-    fireEvent.click(screen.getAllByText('Prato Nord')[0]);
+    fireEvent.click(at(screen.getAllByText('Prato Nord'), 0));
     expect(onOpenProgram).toHaveBeenCalledWith('north');
   });
 

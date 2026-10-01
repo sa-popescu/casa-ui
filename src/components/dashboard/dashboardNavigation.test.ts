@@ -10,6 +10,7 @@ import {
   resolveDashboardNavigationEntries,
   resolveHomeNavigationCapabilities,
 } from './dashboardNavigation';
+import { at } from '../../test/must';
 
 const NOTHING_AVAILABLE = {
   hasMediaPlayer: false,
@@ -40,7 +41,7 @@ describe('dashboardNavigation', () => {
   });
 
   it('resolves active routes from the embedded location and editor selection', () => {
-    const [rooms] = resolveDashboardNavigationEntries([], ['rooms']);
+    const rooms = at(resolveDashboardNavigationEntries([], ['rooms']), 0);
     expect(isDashboardNavigationEntryActive({
       entry: rooms,
       isEditMode: false,
@@ -55,8 +56,8 @@ describe('dashboardNavigation', () => {
   });
 
   it('separates primary routes from drawer-only tools', () => {
-    const [home] = resolveDashboardNavigationEntries([], ['home']);
-    const [automation] = resolveDashboardNavigationEntries([], ['automation']);
+    const home = at(resolveDashboardNavigationEntries([], ['home']), 0);
+    const automation = at(resolveDashboardNavigationEntries([], ['automation']), 0);
     expect(isPrimaryDashboardNavigationEntry(home)).toBe(true);
     expect(isPrimaryDashboardNavigationEntry(automation)).toBe(false);
   });

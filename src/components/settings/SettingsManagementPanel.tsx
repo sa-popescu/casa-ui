@@ -162,10 +162,11 @@ export function SettingsManagementPanel({
     return null;
   }
 
+  // SETTINGS_MANAGEMENT_SECTIONS is a fixed, non-empty list.
   const activeSectionMeta =
     localizedSections.find(
       (section) => section.id === activeSection,
-    ) ?? localizedSections[0];
+    ) ?? localizedSections[0]!;
   const membersTitle = activeSection === 'members' ? resolveMembersTitle(houseAccessView, t) : '';
   const detailTitle = membersTitle || activeSectionMeta.label;
   const detailSubtitle = membersTitle

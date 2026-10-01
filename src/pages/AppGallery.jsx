@@ -990,6 +990,8 @@ function IrrigationDashboardView({
   const configuredConsumptionEntityId = normalizeEntityId(irrigationConfig.waterUsageEntityId);
   const configuredConsumptionEntity = configuredConsumptionEntityId ? haStates[configuredConsumptionEntityId] : null;
   const configuredConsumptionUnit = getEntityAttributes(configuredConsumptionEntity).unit_of_measurement ?? '';
+  // The history effect only needs to know the meter exists, not each new reading.
+  const hasConfiguredConsumptionEntity = Boolean(configuredConsumptionEntity);
   const resolveConfiguredZoneName = React.useCallback(
     (zone, index) => zone?.name?.trim() || t('irrigation.summary.zoneNumber', { count: index + 1 }),
     [t],
@@ -1059,7 +1061,7 @@ function IrrigationDashboardView({
       return undefined;
     }
 
-    if (!entityId || !configuredConsumptionEntity) {
+    if (!entityId || !hasConfiguredConsumptionEntity) {
       setConsumptionHistory({ status: 'empty', points: [], isRefreshing: false, isStale: false, updatedAt: null });
       return undefined;
     }
@@ -1152,7 +1154,7 @@ function IrrigationDashboardView({
     return () => {
       cancelled = true;
     };
-  }, [activeWorkspaceSection, configuredConsumptionEntityId, Boolean(configuredConsumptionEntity), configuredConsumptionUnit, consumptionPeriod, haConnected, haToken, haUrl, onCallApi]);
+  }, [activeWorkspaceSection, configuredConsumptionEntityId, hasConfiguredConsumptionEntity, configuredConsumptionUnit, consumptionPeriod, haConnected, haToken, haUrl, onCallApi]);
   const appConfigurationsRepository = React.useMemo(
     () => typeof onCallApi === 'function'
       ? createHaAppConfigurationsRepository({
@@ -1567,7 +1569,7 @@ function IrrigationDashboardView({
           isCommandPending: Boolean(zoneCommandPending[zone.id]),
         };
       }),
-    [haConnected, haStates, irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, locale, manualNowTs, manualZoneSessions, resolveConfiguredZoneName, zoneCommandPending, zoneEnabled],
+    [haConnected, haStates, irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, locale, manualNowTs, manualZoneSessions, t, zoneCommandPending, zoneEnabled],
   );
 
   const calendarZones = React.useMemo(
@@ -1623,7 +1625,7 @@ function IrrigationDashboardView({
         1,
         irrigationConfig.maximumManualDurationMin,
       ),
-    })), [irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, locale, resolveConfiguredZoneName]);
+    })), [irrigationConfig.maximumManualDurationMin, irrigationConfig.zones, locale, resolveConfiguredZoneName, t]);
 
   const updateConfigurationDraftField = (field, value) => {
     setIrrigationConfigurationDraft((current) => ({

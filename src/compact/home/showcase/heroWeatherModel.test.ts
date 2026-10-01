@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { HaEntityStateMap, MockWeatherForecastEntry } from '../../../types/ha';
+import { at } from '../../../test/must';
+import type { HaEntityStateMap, WeatherForecastEntry } from '../../../types/ha';
 import { weatherIconVariant } from './AnimatedWeatherIcon';
 import {
   describeHeroWeather,
@@ -52,14 +53,14 @@ const MOTOMETEO: HaEntityStateMap = {
   'sensor.kitchen_temperature': { state: '22' },
 };
 
-const HOURLY: MockWeatherForecastEntry[] = [
+const HOURLY: WeatherForecastEntry[] = [
   { datetime: hour(-2), condition: 'sunny', temperature: 20, precipitationProbability: 90 },
   { datetime: hour(0), condition: 'clear-night', temperature: 17, precipitationProbability: 0 },
   { datetime: hour(1), condition: 'partlycloudy', temperature: 16, precipitationProbability: 20 },
   { datetime: hour(2), condition: 'rainy', temperature: 15, precipitationProbability: 55 },
   ...Array.from({ length: 30 }, (_, index) => ({ datetime: hour(3 + index), condition: 'sunny', temperature: 12, precipitationProbability: 5 })),
 ];
-const DAILY: MockWeatherForecastEntry[] = [
+const DAILY: WeatherForecastEntry[] = [
   { datetime: day(0), condition: 'cloudy', temperature: 21.7, templow: 12.1, precipitationProbability: 30 },
   { datetime: day(1), condition: 'sunny', temperature: 20, templow: 11 },
 ];
@@ -105,7 +106,7 @@ describe('hourlySlots', () => {
     const slots = hourlySlots({ hourly: HOURLY, states: MOTOMETEO, now: NOW, entity: MOTOMETEO['weather.motometeo'] });
     expect(slots).toHaveLength(24);
     expect(slots[0]).toMatchObject({ isNow: true, condition: 'clear-night', temperature: 17, rainChance: 0 });
-    expect(slots[1].isNow).toBe(false);
+    expect(at(slots, 1).isNow).toBe(false);
     expect(slots[2]).toMatchObject({ condition: 'rainy', rainChance: 55 });
   });
 
@@ -122,7 +123,7 @@ describe('hourlySlots', () => {
 
   it('believes the service’s own day and night first', () => {
     const slots = hourlySlots({ hourly: [{ datetime: hour(1), condition: 'sunny', isDaytime: true }], states: MOTOMETEO, now: NOW });
-    expect(slots[0].night).toBe(false);
+    expect(at(slots, 0).night).toBe(false);
   });
 
   it('knows night without the sun only from the condition', () => {
@@ -133,7 +134,7 @@ describe('hourlySlots', () => {
 
   it('converts to the card’s unit', () => {
     const slots = hourlySlots({ hourly: HOURLY.slice(1, 2), states: {}, unit: 'F', entity: MOTOMETEO['weather.motometeo'], now: NOW });
-    expect(slots[0].temperature).toBeCloseTo(62.6, 1);
+    expect(at(slots, 0).temperature).toBeCloseTo(62.6, 1);
   });
 });
 
@@ -148,9 +149,9 @@ describe('pickWeatherHighlights', () => {
       'Polen',
       'Temperatură asfalt',
     ]);
-    expect(highlights[0].warning).toBe(false);
+    expect(at(highlights, 0).warning).toBe(false);
     expect(highlights[1]).toMatchObject({ note: 'IDEAL', warning: false });
-    expect(highlights[4].reading).toMatchObject({ numericValue: 15.4, unit: '°C' });
+    expect(at(highlights, 4).reading).toMatchObject({ numericValue: 15.4, unit: '°C' });
   });
 
   it('puts a frost risk and weather alerts first as warnings', () => {

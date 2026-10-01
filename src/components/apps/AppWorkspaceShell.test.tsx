@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { Gauge, LayoutDashboard, Settings2 } from 'lucide-react';
 import AppWorkspaceShell from './AppWorkspaceShell';
+import { at } from '../../test/must';
 
 afterEach(() => cleanup());
 
@@ -34,13 +35,13 @@ describe('AppWorkspaceShell', () => {
     expect(screen.getByText('Contenuto applicazione')).toBeTruthy();
     expect(screen.getAllByRole('button', { name: 'Panoramica' })[0]?.getAttribute('aria-current')).toBe('page');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Consumi' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Consumi' }), 0));
     expect(onNavigationChange).toHaveBeenCalledWith('usage');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Configura' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Configura' }), 0));
     expect(onNavigationChange).toHaveBeenCalledWith('configuration');
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Back to Casa UI' })[0]);
+    fireEvent.click(at(screen.getAllByRole('button', { name: 'Back to Casa UI' }), 0));
     expect(onBack).toHaveBeenCalledTimes(1);
   });
 

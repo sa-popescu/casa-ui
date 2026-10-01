@@ -1048,7 +1048,7 @@ const SETTINGS_PAGE_PATHS = new Set([
 ]);
 
 function resolveSettingsPagePath(navigationRoute: string | undefined) {
-  const path = navigationRoute?.split(/[?#]/, 1)[0].replace(/\/+$/, '') || '/settings';
+  const path = navigationRoute?.split(/[?#]/, 1)[0]!.replace(/\/+$/, '') || '/settings';
   if (SETTINGS_PAGE_PATHS.has(path) || path.startsWith('/settings/devices/')) {
     return path;
   }

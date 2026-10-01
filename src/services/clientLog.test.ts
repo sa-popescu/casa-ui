@@ -1,4 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { at } from '../test/must';
 import { CLIENT_LOG_QUEUE_KEY } from './clientLogCollector';
 import type { ClientLogReport } from './clientLogProtocol';
 
@@ -90,7 +91,7 @@ describe('client error reporting on the page', () => {
       { kind: 'chunk_load', message: 'Error: Importing a module script failed.' },
       { kind: 'render', message: 'RangeError: Invalid time value' },
     ]);
-    expect(queued()[2].stack).toContain('Components:\nat WeatherDetail (/a.js:3:4)');
+    expect(at(queued(), 2).stack).toContain('Components:\nat WeatherDetail (/a.js:3:4)');
   });
 
   it('sends through a registered connection and restores the queue on the next start', async () => {
@@ -107,7 +108,7 @@ describe('client error reporting on the page', () => {
     const unregister = second.registerClientLogTransport('bridge', send);
     await vi.advanceTimersByTimeAsync(3_000);
     expect(send).toHaveBeenCalledTimes(1);
-    expect(send.mock.calls[0][0]).toEqual([expect.objectContaining({ kind: 'render', message: 'Error: boom' })]);
+    expect(at(send.mock.calls, 0)[0]).toEqual([expect.objectContaining({ kind: 'render', message: 'Error: boom' })]);
     expect(queued()).toEqual([]);
     unregister();
   });
@@ -117,9 +118,9 @@ describe('client error reporting on the page', () => {
     uninstall = clientLog.installClientLogCollector();
     clientLog.reportClientIssue({ kind: 'crash', message: 'Error: first' });
     clientLog.reportClientIssue({ kind: 'crash', message: 'Error: first' });
-    expect(queued()[0].count).toBe(1);
+    expect(at(queued(), 0).count).toBe(1);
     window.dispatchEvent(new Event('pagehide'));
-    expect(queued()[0].count).toBe(2);
+    expect(at(queued(), 0).count).toBe(2);
   });
 
   it('describes only what an error says about itself', async () => {

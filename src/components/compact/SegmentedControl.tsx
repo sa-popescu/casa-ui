@@ -30,7 +30,9 @@ export function SegmentedControl<T extends string>({ label, options, value, onCh
     if (step === 0) return;
     event.preventDefault();
     const next = (index + step + options.length) % options.length;
-    onChange(options[next].value);
+    const nextOption = options[next];
+    if (!nextOption) return;
+    onChange(nextOption.value);
     buttonsRef.current[next]?.focus();
   };
 

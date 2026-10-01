@@ -133,7 +133,8 @@ export function mergeAutomationRecordSets(
   const byConfigId = new Map<string, AutomationRecord>();
   const withoutConfigId: AutomationRecord[] = [];
   byId.forEach((record) => {
-    if (deleted[record.id] !== undefined && deleted[record.id] >= record.updatedAt) return;
+    const deletedAt = deleted[record.id];
+    if (deletedAt !== undefined && deletedAt >= record.updatedAt) return;
     const configId = typeof record.haConfigId === 'string' ? record.haConfigId : '';
     if (!configId) {
       withoutConfigId.push(record);

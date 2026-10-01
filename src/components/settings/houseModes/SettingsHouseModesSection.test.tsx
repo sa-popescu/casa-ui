@@ -7,6 +7,7 @@ import { SAMPLE_HOUSE_MODES_FINGERPRINT, sampleHouseModesAnswer } from '../../..
 import type { HouseMode } from '../../../services/houseModes';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { SettingsHouseModesSection } from './SettingsHouseModesSection';
+import { at } from '../../../test/must';
 
 beforeEach(() => window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en'));
 afterEach(() => {
@@ -86,7 +87,7 @@ describe('SettingsHouseModesSection', () => {
     fireEvent.change(screen.getByLabelText('Name'), { target: { value: 'Vacanță' } });
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(lastSet(callApi)).toBeTruthy());
-    const vacation = lastSet(callApi)!.modes[3];
+    const vacation = at(lastSet(callApi)!.modes, 3);
     expect(vacation.actions.at(-1)).toEqual({ kind: 'lights', power: 'off', scope: 'all', targets: [], brightness: null });
     expect(vacation.triggers.time).toBe('22:00');
   });
@@ -128,7 +129,7 @@ describe('SettingsHouseModesSection', () => {
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(screen.getByRole('button', { name: 'Lock instead' }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
-    await waitFor(() => expect(lastSet(callApi as unknown as ReturnType<typeof setup>)?.modes[3].actions[0]).toMatchObject({ command: 'lock' }));
+    await waitFor(() => expect(lastSet(callApi as unknown as ReturnType<typeof setup>)?.modes[3]?.actions[0]).toMatchObject({ command: 'lock' }));
   });
 
   it('explains an integration without modes', async () => {

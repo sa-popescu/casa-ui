@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { at, must } from '../test/must';
 
 // Evaluates the bridge that actually ships (the fenced js block the build
 // emits as ha-dashboard-builder-panel.js), like panelBridgeCameraChannel.test.ts.
@@ -8,7 +9,7 @@ function loadBridge() {
   const documentation = readFileSync(resolve(process.cwd(), 'docs/home-assistant-panel-bridge.md'), 'utf8');
   const match = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/);
   if (!match) throw new Error('The panel bridge source is missing from the documentation.');
-  const source = match[1].replace(
+  const source = must(match[1], 'the panel bridge source').replace(
     'customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
     'if (!customElements.get("ha-dashboard-builder-panel")) customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
   );
@@ -58,7 +59,7 @@ describe('panel bridge protocol 6', () => {
     vi.advanceTimersByTime(bridge.STATE_BATCH_MS);
     const batches = posted.filter((message) => message.type === 'ha-panel-states-changed');
     expect(batches).toHaveLength(1);
-    expect(batches[0].changes).toEqual([
+    expect(at(batches, 0).changes).toEqual([
       { entityId: 'light.a', state: light },
       { entityId: 'switch.b', state: plug },
     ]);
@@ -88,6 +89,6 @@ describe('panel bridge protocol 6', () => {
     panel.hass = { connected: true, states: {}, areas };
     const areaMessages = posted.filter((message) => message.type === 'ha-panel-areas');
     expect(areaMessages).toHaveLength(1);
-    expect(areaMessages[0].areas).toEqual([{ area_id: 'sufragerie', name: 'Sufragerie' }]);
+    expect(at(areaMessages, 0).areas).toEqual([{ area_id: 'sufragerie', name: 'Sufragerie' }]);
   });
 });

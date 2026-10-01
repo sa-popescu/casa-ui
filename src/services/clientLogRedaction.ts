@@ -57,10 +57,10 @@ function wellFormedText(text: string): string {
   for (let index = 0; index < text.length; index += 1) {
     const code = text.charCodeAt(index);
     if (isHighSurrogate(code) && isLowSurrogate(text.charCodeAt(index + 1))) {
-      result += text[index] + text[index + 1];
+      result += text.charAt(index) + text.charAt(index + 1);
       index += 1;
     } else {
-      result += isHighSurrogate(code) || isLowSurrogate(code) ? '�' : text[index];
+      result += isHighSurrogate(code) || isLowSurrogate(code) ? '�' : text.charAt(index);
     }
   }
   return result;

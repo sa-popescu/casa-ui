@@ -98,6 +98,7 @@ const BURN_IN_PATH: ReadonlyArray<readonly [number, number]> = [
  */
 export function burnInOffset(step: number, amplitude: number): { x: number; y: number } {
   const index = ((Math.trunc(step) % BURN_IN_PATH.length) + BURN_IN_PATH.length) % BURN_IN_PATH.length;
-  const [x, y] = BURN_IN_PATH[index];
+  // The index is reduced modulo the path length just above.
+  const [x, y] = BURN_IN_PATH[index]!;
   return { x: Math.round(x * amplitude), y: Math.round(y * amplitude) };
 }

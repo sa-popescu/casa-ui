@@ -53,10 +53,9 @@
   }
 
   let states = Object.fromEntries(snapshot.get_states.map((state) => [state.entity_id, state]));
-  const systemData = {
-    'premium-home.shared-house.v1': snapshot['frontend/get_system_data:premium-home.shared-house.v1']?.value ?? null,
-    'casaui.app-configurations.v1': snapshot['frontend/get_system_data:casaui.app-configurations.v1']?.value ?? null,
-  };
+  // What Casa UI still keeps in the frontend system data: the dashboard reset
+  // marker, the one key the panel bridge passes.
+  const systemData = {};
   // Home Assistant keeps each user-data key apart: core (default_panel) and
   // casaui_shell (the account's sidebar choice) are the two the bridge passes.
   const userData = { core: {} };
@@ -66,12 +65,12 @@
   const user = snapshot.user ?? { id: 'dev-user', name: 'Andrei', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
 
   // The Casa UI integration's shared documents (custom_components/casaui/
-  // shared_config.py): compare-and-set over the same systemData as the old keys.
-  const SHARED_DOCUMENT_KEYS = {
-    shared_house: 'premium-home.shared-house.v1',
-    dashboard_revisions: 'premium-home.dashboard-revisions.v1',
-    app_configurations: 'casaui.app-configurations.v1',
-  };
+  // shared_config.py), with its compare-and-set. A snapshot keeps what
+  // casaui/config/get answered under "casaui/config/get:<document>".
+  const sharedDocuments = Object.fromEntries(
+    ['shared_house', 'dashboard_revisions', 'app_configurations']
+      .map((document) => [document, snapshot[`casaui/config/get:${document}`]?.value ?? null]),
+  );
   const sharedRevisions = {};
   let sharedWriteChain = Promise.resolve();
   const canonicalJson = (value) => JSON.stringify(value, (key, entry) =>
@@ -95,7 +94,7 @@
     return hex;
   }
   async function sharedSnapshot(document) {
-    const value = systemData[SHARED_DOCUMENT_KEYS[document]] ?? null;
+    const value = sharedDocuments[document] ?? null;
     return { document, value, revision: sharedRevisions[document] ?? (value ? 1 : 0), updated_at: null, fingerprint: await sharedFingerprint(value) };
   }
   function writeSharedDocument(message) {
@@ -103,7 +102,7 @@
       if (!user.is_admin && !user.is_owner) throw new Error('Unauthorized');
       const current = await sharedSnapshot(message.document);
       if (current.fingerprint !== message.expected_fingerprint) return { status: 'conflict', ...current };
-      systemData[SHARED_DOCUMENT_KEYS[message.document]] = message.value;
+      sharedDocuments[message.document] = message.value;
       sharedRevisions[message.document] = current.revision + 1;
       log('saved', message.document);
       return { status: 'saved', ...(await sharedSnapshot(message.document)) };

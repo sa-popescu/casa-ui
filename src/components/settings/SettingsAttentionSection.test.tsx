@@ -4,6 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import { DEFAULT_HOME_ATTENTION_PREFERENCES } from '../homeAttention/homeAttentionPreferences';
 import SettingsAttentionSection from './SettingsAttentionSection';
+import { at } from '../../test/must';
 
 const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
 beforeEach(() => window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'it'));
@@ -26,7 +27,7 @@ describe('SettingsAttentionSection', () => {
     fireEvent.click(
       screen.getByRole('switch', { name: 'Mostra batterie basse' }),
     );
-    const updater = onChange.mock.calls[0][0];
+    const updater = at(onChange.mock.calls, 0)[0];
     expect(updater(DEFAULT_HOME_ATTENTION_PREFERENCES)).toEqual({
       ...DEFAULT_HOME_ATTENTION_PREFERENCES,
       categories: {

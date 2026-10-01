@@ -216,7 +216,7 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
               connected={isHaConnected}
               callApi={connection.callHaApi}
               // Saving the household's TV favourites goes through
-              // set_system_data, which callHaApi allows only with manage_rooms.
+              // casaui/config/set, which callHaApi allows only with manage_rooms.
               canConfigure={Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner) && security.can('manage_rooms')}
               userId={haCurrentUser?.id ?? ''}
             />

@@ -60,6 +60,13 @@ Assistant and Casa UI reads it. The last key still carries the old prefix; it is
 an internal identifier that nothing displays, and renaming it would orphan the
 stored app configuration for no benefit.
 
+Since 0.1.0-beta.28 the Casa UI integration keeps the layout, the revision
+history and the app configurations in its own `.storage/casaui_*` files. It
+imports each from its frontend system data key once, when its file does not
+exist yet, and releases after 0.1.0-beta.31 no longer read those keys after
+that import. Only `premium-home.dashboard-reset.v1` is still used where it is.
+See `docs/update-and-rollback.md` for removing the old keys by hand.
+
 What does not carry over is anything the browser held on its own: the language
 choice, the appearance and background preference, and the device confirmation
 passkey. Those are per-device by design and are set again on first use.

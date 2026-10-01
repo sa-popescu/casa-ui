@@ -27,6 +27,7 @@ import type { HaRegistryKind } from '../../services/haRegistryService';
 import { useWidgetSecrets } from '../../services/widgetSecrets';
 import { useVisibleHomeAttention } from '../homeAttention/useVisibleHomeAttention';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
+import { CasaUiIntegrationBanner } from './CasaUiIntegrationBanner';
 import { EditSessionDialogs } from './mainboard/EditSessionDialogs';
 import { resolveHomeHeading } from './mainboard/homeHeading';
 import { MainBoardRoutes } from './mainboard/MainBoardRoutes';
@@ -315,6 +316,10 @@ function MainBoardShell({
           onRetry={connection.connectHa}
           onReconnect={oauth.returnToHomeAssistantConnection}
         />
+      ) : null}
+
+      {isHaConnected && persistence.persistence.loadStatus === 'unsupported' ? (
+        <CasaUiIntegrationBanner onReload={() => window.location.reload()} />
       ) : null}
 
       {shouldShowCompactSidebar ? (

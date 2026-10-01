@@ -267,7 +267,8 @@ export function GuidedSetupOverlay({
   }, [heading, isOpen]);
 
   const safeStepIndex = Math.min(stepIndex, safeSteps.length - 1);
-  const currentStep = safeSteps[safeStepIndex];
+  // safeSteps is never empty and the index is clamped to it (and never below 0).
+  const currentStep = safeSteps[safeStepIndex]!;
   const CurrentIcon = currentStep.icon ?? Sparkles;
   const isLastStep = safeStepIndex === safeSteps.length - 1;
   const progress = ((safeStepIndex + 1) / safeSteps.length) * 100;

@@ -66,7 +66,7 @@ describe('dashboard capability policy', () => {
       ['backup', 'create'],
       ['hassio', 'backup_full'],
       [' Update ', 'INSTALL'],
-    ]) {
+    ] satisfies [string, string][]) {
       expect(isDashboardSystemMaintenanceService(domain, service)).toBe(true);
     }
     // Refreshing sensors and restarting Home Assistant are judged elsewhere.

@@ -221,10 +221,11 @@ export function applyIrrigationEntitySuggestions(
   const rankedZones = rankIrrigationEntityOptions('zoneEntityId', optionGroups.zoneEntityOptions, states)
     .filter((entityId) => bestIrrigationEntitySuggestion('zoneEntityId', [entityId], states) === entityId);
   const usedZoneEntities = new Set(next.zones.map((zone) => zone.entityId).filter((entityId) => availableIds.has(entityId)));
+  const isUsedCandidate = (entityId: string | undefined) => (entityId ? usedZoneEntities.has(entityId) : false);
   let candidateIndex = 0;
   next.zones = next.zones.map((zone) => {
     if (zone.entityId && availableIds.has(zone.entityId)) return zone;
-    while (rankedZones[candidateIndex] && usedZoneEntities.has(rankedZones[candidateIndex])) candidateIndex += 1;
+    while (isUsedCandidate(rankedZones[candidateIndex])) candidateIndex += 1;
     const entityId = rankedZones[candidateIndex] ?? '';
     if (entityId) usedZoneEntities.add(entityId);
     candidateIndex += 1;

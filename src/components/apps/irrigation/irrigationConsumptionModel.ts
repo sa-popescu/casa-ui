@@ -77,7 +77,7 @@ export function extractIrrigationHistoryEntries(payload: unknown, entityId: stri
   }
   const arrays = collectHistoryArrays(payload);
   const matching = arrays.find((entries) => entries.some((entry) => entry?.entity_id === entityId));
-  const fallback = arrays.length === 1 ? arrays[0] : [];
+  const fallback = arrays.length === 1 ? arrays[0] ?? [] : [];
   return (matching ?? fallback)
     .map((entry) => ({ timestamp: entryTimestamp(entry), value: entryValue(entry) }))
     .filter((entry): entry is { timestamp: number; value: number } => entry.timestamp !== null && entry.value !== null)
@@ -124,12 +124,15 @@ export function buildIrrigationConsumptionSeries(
 
   const buckets = new Map<string, IrrigationConsumptionPoint>();
   for (let index = 1; index < entries.length; index += 1) {
-    const previous = entries[index - 1].value;
-    const current = entries[index].value;
+    const previousEntry = entries[index - 1];
+    const entry = entries[index];
+    if (!previousEntry || !entry) continue;
+    const previous = previousEntry.value;
+    const current = entry.value;
     const rawDelta = current >= previous ? current - previous : Math.max(0, current);
     const delta = rawDelta * unitMultiplier;
     if (!Number.isFinite(delta) || delta < 0) continue;
-    const descriptor = bucketDescriptor(period, entries[index].timestamp, locale);
+    const descriptor = bucketDescriptor(period, entry.timestamp, locale);
     const existing = buckets.get(descriptor.key);
     buckets.set(descriptor.key, {
       ...descriptor,

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { HA_PANEL_RADIO_STREAM_PATH } from '../../hooks/useHaPanelBridgeConnection';
+import { at } from '../../test/must';
 import {
   arrangeRadioStations,
   clampVolume,
@@ -60,8 +61,8 @@ describe('radio model', () => {
       'ro',
     );
     expect(groups.map((group) => group.id)).toEqual(['local', 'somafm']);
-    expect(groups[0].stations.map((entry) => entry.name)).toEqual(['Radio Guerilla', 'Europa FM Romania', 'Radio ZU']);
-    expect(stationLabel(groups[1].stations[0])).toBe('Groove Salad');
+    expect(at(groups, 0).stations.map((entry) => entry.name)).toEqual(['Radio Guerilla', 'Europa FM Romania', 'Radio ZU']);
+    expect(stationLabel(at(at(groups, 1).stations, 0))).toBe('Groove Salad');
   });
 
   it('gives stations without a logo a telling monogram and a steady tone', () => {
@@ -117,7 +118,7 @@ describe('radio model', () => {
     expect(next.map((entry) => entry.favorite)).toEqual([true, true]);
     expect(next[1]).toBe(stations[1]);
     expect(withFavorite(stations, 'library://radio/53', true)[1]).toBe(stations[1]);
-    expect(stations[0].favorite).toBe(false);
+    expect(at(stations, 0).favorite).toBe(false);
   });
 
   it('remembers a sane device volume only', () => {
@@ -204,7 +205,7 @@ describe('the Radio page lists', () => {
   });
 
   it('fills the Media shelf with what was played last, then favourites', () => {
-    const recent = [stations[3], stations[1]];
+    const recent = [at(stations, 3), at(stations, 1)];
     expect(radioShelfStations(stations, recent, 'ro', 3).map((entry) => entry.uri)).toEqual([
       'library://radio/15',
       'library://radio/53',

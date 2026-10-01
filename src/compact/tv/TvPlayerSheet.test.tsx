@@ -1,5 +1,6 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { at } from '../../test/must';
 import { forgetTvDeviceSupport } from './tvDeviceSupport';
 import { TvPlayerSheet } from './TvPlayerSheet';
 import type { TvRelay } from './tvRelay';
@@ -113,7 +114,7 @@ function renderPlayer(overrides: Partial<Parameters<typeof TvPlayerSheet>[0]> = 
   return { props, ...render(<TvPlayerSheet {...props} />) };
 }
 
-const currentPlayer = () => fakes.FakePlayer.instances[fakes.FakePlayer.instances.length - 1];
+const currentPlayer = () => at(fakes.FakePlayer.instances, -1);
 
 beforeEach(() => {
   fakes.FakePlayer.instances.length = 0;
@@ -186,7 +187,7 @@ describe('TvPlayerSheet', () => {
   it('recovers from a dropped stream on its own, then hands over to the viewer', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     renderPlayer();
-    await waitFor(() => expect(currentPlayer()?.load).toHaveBeenCalledTimes(1));
+    await waitFor(() => expect(currentPlayer().load).toHaveBeenCalledTimes(1));
     const player = currentPlayer();
 
     for (let attempt = 2; attempt <= 4; attempt += 1) {

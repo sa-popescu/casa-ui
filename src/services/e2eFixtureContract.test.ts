@@ -2,10 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import {
-  HA_SHARED_HOUSE_CONFIGURATION_KEY,
-  parseSharedHouseConfiguration,
-} from './dashboardConfigurationRepository';
+import { parseSharedHouseConfiguration } from './dashboardConfigurationRepository';
 import { DASHBOARD_LAYOUT_STORAGE_VERSION } from './dashboardStorage';
 
 // The Playwright suite runs against tests/fixtures/sample-home.json. Its stored
@@ -18,7 +15,8 @@ describe('Playwright fixture', () => {
   ) as Record<string, { value?: unknown } | undefined>;
 
   it('carries a shared configuration this version of the app accepts', () => {
-    const stored = snapshot[`frontend/get_system_data:${HA_SHARED_HOUSE_CONFIGURATION_KEY}`]?.value;
+    // dev-harness.html answers casaui/config/get shared_house with this value.
+    const stored = snapshot['casaui/config/get:shared_house']?.value;
     const document = parseSharedHouseConfiguration(stored);
     expect(document).not.toBeNull();
     expect(document?.dashboard.storageVersion).toBe(DASHBOARD_LAYOUT_STORAGE_VERSION);

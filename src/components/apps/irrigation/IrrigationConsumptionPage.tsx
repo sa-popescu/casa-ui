@@ -167,7 +167,8 @@ export default function IrrigationConsumptionPage({
     const rect = event.currentTarget.getBoundingClientRect();
     if (rect.width <= 0 || points.length === 0) return;
     const index = Math.floor(((event.clientX - rect.left) / rect.width) * points.length);
-    setSelectedPointKey(points[Math.min(points.length - 1, Math.max(0, index))].key);
+    const point = points[Math.min(points.length - 1, Math.max(0, index))];
+    if (point) setSelectedPointKey(point.key);
   };
   const periodOptions = [
     { value: '7d', label: t('irrigation.consumption.period7') },

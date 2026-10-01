@@ -43,18 +43,24 @@ function sharedDocument(apps: Record<string, unknown>, revision = 1): SharedAppC
   };
 }
 
-// Home Assistant's frontend system data, kept in memory.
+// The Casa UI integration's shared app configurations, kept in memory.
+// Setting state.document is another device saving.
 function fakeHomeAssistant(initial: SharedAppConfigurationsDocument | null = null) {
-  const state = { document: initial };
+  const server = createFakeSharedDocumentServer({ app_configurations: initial });
+  const state = {
+    get document() {
+      return server.value('app_configurations') as SharedAppConfigurationsDocument | null;
+    },
+    set document(value: SharedAppConfigurationsDocument | null) {
+      server.put('app_configurations', value);
+    },
+  };
   const callApi = vi.fn(async (message: Record<string, unknown>) => {
-    if (message.type === 'frontend/get_system_data') return { value: state.document };
-    if (message.type === 'frontend/set_system_data') {
-      state.document = message.value as SharedAppConfigurationsDocument;
-      return null;
-    }
+    const answer = server.handle(message);
+    if (answer !== null) return answer;
     throw new Error('unknown command');
   });
-  const writes = () => callApi.mock.calls.filter(([message]) => message.type === 'frontend/set_system_data').length;
+  const writes = () => callApi.mock.calls.filter(([message]) => message.type === 'casaui/config/set').length;
   const shared = () =>
     state.document?.apps[AUTOMATIONS_BUILDER_APP_ID] as
       | { records: AutomationRecord[]; deleted: Record<string, number>; updatedByUserId: string }
@@ -267,9 +273,10 @@ describe('useAutomationRecordsStore', () => {
   it('keeps a change pending when Home Assistant cannot store it', async () => {
     const ha = fakeHomeAssistant(null);
     ha.callApi.mockImplementation(async (message: Record<string, unknown>) => {
-      if (message.type === 'frontend/get_system_data') return { value: null };
-      // An integration without the shared document store: the system data path.
-      if (message.type === 'casaui/config/get') throw new Error('Unknown command.');
+      // The integration reads, but cannot store the change.
+      if (message.type === 'casaui/config/get') {
+        return { document: 'app_configurations', value: null, revision: 0, updated_at: null, fingerprint: null };
+      }
       throw new Error('Server error');
     });
     const { result } = mountStore(ha, true);

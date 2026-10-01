@@ -32,6 +32,7 @@ function useElementWidth(fallback: number) {
     const element = ref.current;
     if (!element || typeof ResizeObserver === 'undefined') return undefined;
     const observer = new ResizeObserver(([entry]) => {
+      if (!entry) return;
       const next = Math.round(entry.contentRect.width);
       if (next > 0) setWidth(next);
     });
@@ -69,6 +70,7 @@ export function EnergyBarChart({ title, buckets, bucketSize, showCost }: Props) 
   const labelEvery = Math.max(1, Math.ceil(MIN_LABEL_SPACING / band));
   const tickDigits = kWhDigits(max / 2);
   const selectedIndex = selected !== null && selected < buckets.length ? selected : null;
+  const selectedBucket = selectedIndex === null ? undefined : buckets[selectedIndex];
   const activeIndex = selectedIndex ?? Math.max(0, buckets.findIndex((bucket) => bucket.state === 'current'));
 
   const describe = (bucket: EnergyBucket) => {
@@ -89,9 +91,10 @@ export function EnergyBarChart({ title, buckets, bucketSize, showCost }: Props) 
   const onKeyDown = (event: React.KeyboardEvent) => {
     const current = selectedIndex ?? activeIndex;
     const moves: Record<string, number> = { ArrowLeft: current - 1, ArrowRight: current + 1, Home: 0, End: buckets.length - 1 };
-    if (!(event.key in moves)) return;
+    const target = moves[event.key];
+    if (target === undefined) return;
     event.preventDefault();
-    select(moves[event.key], true);
+    select(target, true);
   };
 
   // A drag across the plot picks the bar under the finger: bars of a month are
@@ -118,7 +121,7 @@ export function EnergyBarChart({ title, buckets, bucketSize, showCost }: Props) 
         </button>
       </figcaption>
       <p className="cx-energy-chart__readout" aria-live="polite">
-        {selectedIndex === null ? <span id={hintId}>{t('consumption.energy.chart.hint')}</span> : describe(buckets[selectedIndex])}
+        {selectedBucket ? describe(selectedBucket) : <span id={hintId}>{t('consumption.energy.chart.hint')}</span>}
       </p>
       <div ref={wrapperRef} className="cx-energy-chart__plot" style={{ height: TOP_PAD + PLOT_HEIGHT + AXIS_HEIGHT }}>
         <svg width={width} height={TOP_PAD + PLOT_HEIGHT + AXIS_HEIGHT} aria-hidden="true" focusable="false">

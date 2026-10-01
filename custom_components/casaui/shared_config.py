@@ -13,12 +13,14 @@
 ``document`` is ``shared_house`` (the dashboard layout with the security and
 rooms settings), ``dashboard_revisions`` (the archive of earlier layouts) or
 ``app_configurations``. The logic is in shared_store.py; this module gives it
-Home Assistant Stores under .storage/casaui_* and the frontend system data key
-each document came from.
+Home Assistant Stores under .storage/casaui_* and a read-only view of the
+frontend system data key each document came from, for the one-time import of a
+document that has no storage file yet.
 """
 
 from __future__ import annotations
 
+import logging
 from typing import Any
 
 import voluptuous as vol
@@ -37,6 +39,8 @@ from .shared_store import (
     LegacyUnavailableError,
     SharedDocumentStore,
 )
+
+_LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
 DATA_STORES = "shared_documents"
@@ -58,31 +62,37 @@ class _HomeAssistantBackend:
         await self._store.async_save(data)
 
 
-async def _async_frontend_system_store(hass: HomeAssistant) -> Any:
+async def _async_frontend_system_store(hass: HomeAssistant) -> Any | None:
     """Home Assistant's frontend system data, where the documents used to live.
 
-    Not a public API, which is acceptable for a one-release move: if it is
-    gone, the first import is refused with "not supported" and the dashboard
-    keeps using frontend/get_system_data and set_system_data as before, rather
-    than finding an empty store.
+    Only read, for the one-time import. It is not a public API: a Home
+    Assistant without it has no old location to import from, and the store
+    starts empty rather than refusing every read. Loading it writes nothing.
     """
-    from homeassistant.components.frontend.storage import (  # noqa: PLC0415
-        async_system_store,
-    )
-
+    try:
+        from homeassistant.components.frontend.storage import (  # noqa: PLC0415
+            async_system_store,
+        )
+    except ImportError:
+        return None
     return await async_system_store(hass)
 
 
 def _legacy_location(hass: HomeAssistant, key: str) -> CallbackLegacyLocation:
+    """The document's old frontend system data key, read-only."""
+
     async def read() -> Any:
         system_store = await _async_frontend_system_store(hass)
+        if system_store is None:
+            _LOGGER.warning(
+                "This Home Assistant has no frontend system data module, so nothing is imported from %s "
+                "(.storage/frontend.system_data); Casa UI's store starts empty",
+                key,
+            )
+            return None
         return system_store.data.get(key)
 
-    async def write(value: Any) -> None:
-        system_store = await _async_frontend_system_store(hass)
-        await system_store.async_set_item(key, value)
-
-    return CallbackLegacyLocation(read, write)
+    return CallbackLegacyLocation(read)
 
 
 def _store(hass: HomeAssistant, document_id: str) -> SharedDocumentStore:
@@ -96,8 +106,9 @@ def _send_store_error(
     if isinstance(error, DocumentPermissionError):
         connection.send_error(msg_id, websocket_api.ERR_UNAUTHORIZED, str(error))
     elif isinstance(error, LegacyUnavailableError):
-        # "Not supported" makes the dashboard fall back to the old location.
-        connection.send_error(msg_id, websocket_api.ERR_NOT_SUPPORTED, f"Not supported yet: {error}")
+        # A passing failure, tried again on the next access. Deliberately not
+        # "not supported", which the dashboard reads as a missing integration.
+        connection.send_error(msg_id, websocket_api.ERR_HOME_ASSISTANT_ERROR, str(error))
     else:
         connection.send_error(
             msg_id, websocket_api.ERR_INVALID_FORMAT, f"The {document_id} document was refused: {error}"

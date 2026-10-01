@@ -137,6 +137,7 @@ function projectFavorites(previous: Widget[], input: ProjectionInput): Widget[] 
   const favoriteSectionById = new Map(favoriteGridSections.map((section) => [section.id, section]));
   const favoriteSectionIds = new Set(favoriteSectionById.keys());
   const fallbackSection = favoriteGridSections[0];
+  if (!fallbackSection) return previous;
   let changed = false;
   const occupiedBySection = new Map<string, Array<Pick<GridItem, 'x' | 'y' | 'w' | 'h'>>>();
 

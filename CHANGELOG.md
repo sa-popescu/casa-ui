@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.0-beta.32 - 2026-10-01
+
+### Changed
+
+- The Casa UI integration is required for the shared documents: the
+  beta.28-31 legacy mirror to Home Assistant's frontend system data and the
+  frontend's system-data fallback are removed. The old keys are imported
+  once, read-only, into a store that is still empty, and otherwise left in
+  place (see docs/update-and-rollback.md). Without the integration's
+  commands Casa UI says so instead of saving elsewhere. The panel bridge
+  allows system data only for the dashboard reset marker.
+- TypeScript also runs with `noUncheckedIndexedAccess`; ESLint has no
+  warnings left; `WeatherForecastEntry` replaces `MockWeatherForecastEntry`
+  and the deprecated `Mock*` entity aliases are gone.
+
+### Fixed
+
+- `downsampleNumberSeries` returned `[undefined]` for a single point.
+- The panel distribution contract test passed without checking when a
+  Python constant was missing.
+
 ## 0.1.0-beta.31 - 2026-09-30
 
 ### Added

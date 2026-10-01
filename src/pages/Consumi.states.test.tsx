@@ -5,10 +5,11 @@ import {
   createConsumptionDashboardData,
   DEFAULT_CONSUMPTION_CONFIG,
 } from '../hooks/useConsumptionConfig';
+import { at } from '../test/must';
 
 afterEach(cleanup);
 
-const [OZONE_PLUG] = DEFAULT_CONSUMPTION_CONFIG.appliances;
+const OZONE_PLUG = at(DEFAULT_CONSUMPTION_CONFIG.appliances, 0);
 
 function measuredData() {
   return createConsumptionDashboardData(DEFAULT_CONSUMPTION_CONFIG, {
@@ -47,7 +48,7 @@ describe('Consumption page in edit mode on a phone', () => {
       />,
     );
 
-    const [headerButton] = screen.getAllByRole('button', { name: 'Open the consumption configuration' });
+    const headerButton = at(screen.getAllByRole('button', { name: 'Open the consumption configuration' }), 0);
     fireEvent.click(headerButton);
     expect(onSelectCard).toHaveBeenCalledWith('building');
   });

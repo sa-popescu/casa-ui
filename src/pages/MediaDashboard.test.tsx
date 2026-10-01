@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { MEDIA_FEATURE_GROUPING, MEDIA_FEATURE_PAUSE, MEDIA_FEATURE_PLAY, MEDIA_FEATURE_VOLUME_SET } from '../components/widgets/mediaCardModel';
 import type { HaCoordinatedCommandArgs } from '../components/dashboard/mainboard/useMediaCommands';
 import { MediaDashboard } from './MediaDashboard';
+import { at } from '../test/must';
 
 // The radio shelf needs its provider; a marker is enough to check where it
 // sits and that it leads to the Radio page.
@@ -188,7 +189,7 @@ describe('Media page', () => {
       .getAllByRole('button')
       .filter((button) => button.getAttribute('aria-label')?.startsWith('Open '));
     expect(openButtons).toHaveLength(1);
-    fireEvent.click(openButtons[0]);
+    fireEvent.click(at(openButtons, 0));
     expect(onOpenPlayer).toHaveBeenCalledWith('media_player.kitchen');
 
     expect(screen.queryByRole('button', { name: 'Player settings' })).toBeNull();
@@ -225,7 +226,7 @@ describe('Media page', () => {
 
     fireEvent.pointerUp(window);
     expect(runHaCoordinatedCommand).toHaveBeenCalledTimes(1);
-    expect(runHaCoordinatedCommand.mock.calls[0][0]).toMatchObject({
+    expect(at(runHaCoordinatedCommand.mock.calls, 0)[0]).toMatchObject({
       entityId: 'media_player.speaker',
       service: 'volume_set',
       payload: { volume_level: 0.6 },
@@ -244,7 +245,7 @@ describe('Media page', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Home Assistant is not connected' })).not.toBeNull();
-    const playButton = screen.getAllByRole('button', { name: 'Pause' })[0];
+    const playButton = at(screen.getAllByRole('button', { name: 'Pause' }), 0);
     expect(playButton.hasAttribute('disabled')).toBe(true);
     playButton.click();
     expect(runHaCoordinatedCommand).not.toHaveBeenCalled();

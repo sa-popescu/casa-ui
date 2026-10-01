@@ -11,7 +11,6 @@ import { isRecord } from '../utils/values';
 
 export const DASHBOARD_REVISION_HISTORY_SCHEMA = 'premium-home-dashboard-revision-history';
 export const DASHBOARD_REVISION_HISTORY_VERSION = 1;
-export const HA_DASHBOARD_REVISION_HISTORY_KEY = 'premium-home.dashboard-revisions.v1';
 
 /** The current revision plus these four snapshots produce five visible versions. */
 export const DASHBOARD_ARCHIVED_REVISION_LIMIT = 4;

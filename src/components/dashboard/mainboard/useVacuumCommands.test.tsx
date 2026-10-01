@@ -5,6 +5,7 @@ import { VACUUM_COMMAND_TTL_MS } from './mainBoardVacuumModel';
 import type { DeviceCommandRequest } from '../../../hooks/useDeviceCommandCoordinator';
 import type { Widget } from '../../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../../types/ha';
+import { at } from '../../../test/must';
 
 const vacuumWidget = {
   id: 'vacuum-card',
@@ -66,7 +67,7 @@ describe('useVacuumCommands', () => {
     });
 
     expect(context.runHaCoordinatedCommand).toHaveBeenCalledTimes(1);
-    const request = context.runHaCoordinatedCommand.mock.calls[0][0];
+    const request = at(context.runHaCoordinatedCommand.mock.calls, 0)[0];
     expect(request).toMatchObject({
       key: 'vacuum-state',
       entityId: 'vacuum.test',
@@ -155,7 +156,7 @@ describe('useVacuumCommands', () => {
     });
 
     expect(context.run).toHaveBeenCalledTimes(1);
-    const request = context.run.mock.calls[0][0];
+    const request = at(context.run.mock.calls, 0)[0];
     expect(request).toMatchObject({ entityId: 'switch.vacuum_child_lock', domain: 'switch', service: 'turn_on' });
     await request.send();
     expect(context.callHaService).toHaveBeenCalledWith('switch', 'turn_on', { entity_id: 'switch.vacuum_child_lock' });
