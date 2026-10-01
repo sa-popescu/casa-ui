@@ -132,11 +132,13 @@ describe('GuidedSetupOverlay', () => {
 
     const coachmark = await screen.findByRole('dialog', { name: 'Configura: Personalizza' });
     expect(coachmark.closest('.onboarding-neutral-scope')).toBeTruthy();
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Attiva Edit Mode' }).hasAttribute('disabled')).toBe(false));
+    // The overlay settles its target on real timers (120 ms, 280 ms, then 260 ms to
+    // advance); a slow CI runner needs more than waitFor's default second.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Attiva Edit Mode' }).hasAttribute('disabled')).toBe(false), { timeout: 4000 });
     fireEvent.click(screen.getByRole('button', { name: 'Attiva Edit Mode' }));
 
-    await waitFor(() => expect(targetClick).toHaveBeenCalledOnce());
-    await waitFor(() => expect(onDismiss).toHaveBeenCalledOnce());
+    await waitFor(() => expect(targetClick).toHaveBeenCalledOnce(), { timeout: 4000 });
+    await waitFor(() => expect(onDismiss).toHaveBeenCalledOnce(), { timeout: 4000 });
     target.remove();
   });
 });
