@@ -1,5 +1,78 @@
 # Changelog
 
+## 1.0.0 - 2026-10-01
+
+The first public release, installable through HACS. It sums up what changed
+since Casa UI started from Domus UI 0.1.0-beta.14 on 8 September 2026 (see
+NOTICE.md); the beta entries below have the details.
+
+### The journey so far
+
+- Four complete languages, English, Romanian, Italian and French, with
+  English as the default and locale aware dates, numbers and weather. Every
+  page is reachable in every language.
+- A compact interface instead of the glass one: Home generated from your Home
+  Assistant areas as one grid of tiles per room, simple editing in place,
+  details in a side or bottom sheet, one navigation per screen size, one
+  Activity inbox, solid surfaces and the Geist typeface. The freeform card
+  builder and the old panels are gone.
+- Nothing invented: the demo mode and every source of made up device data
+  were removed, so an empty house looks empty and a missing reading says so.
+- Shared documents in the integration: the layout, its archive and the app
+  configurations live in `.storage/casaui_*`, written with compare and set so
+  two devices cannot overwrite each other's edits.
+- New pages and features: Media and Radio with Music Assistant (stations,
+  favourites, sleep timer, the music library and the queue), an optional TV
+  page through Home Assistant, house modes with a select entity and an
+  action, actionable notifications run by the integration, house health,
+  energy from Home Assistant's statistics, wall tablet mode, a showcase Home
+  with weather and lights, and compact details for every kind of device.
+- Reliability: commands confirmed against Home Assistant, late confirmation
+  for cloud devices, an entity store that re-renders only what changed,
+  registries reloaded on Home Assistant's own events, client error reports in
+  the Home Assistant log, and a deploy script that checks its own result and
+  rolls back.
+- Quality gates: strict TypeScript, ESLint without warnings, about 2,250 unit
+  tests, a Playwright suite on an invented house, and a nightly run in a real
+  Home Assistant container.
+
+### Added in 1.0.0
+
+- HACS support: `hacs.json`, a release workflow that builds `casaui.zip` (the
+  integration with its built app) and attaches it with `SHA256SUMS`, and HACS
+  validation in CI.
+- An options flow: the baby monitor's own sidebar entry is now optional, off
+  for a new install, with a title you choose. An existing install keeps its
+  entry (config entry version 2).
+- Documentation for people installing Casa UI: a new README, installation,
+  feature status, release checklist, architecture notes, contributing guide
+  and issue templates. `NOTICE.md` and `THIRD_PARTY_NOTICES.md` record the
+  licences.
+- A Casa UI icon of its own.
+
+### Changed
+
+- Keys and names inherited from the original project have Casa UI names. Each
+  moves once, by itself: the language and edit draft keys in the browser, the
+  dashboard reset marker in Home Assistant's frontend system data, and the
+  schema names of the stored layout and archive, which are rewritten with the
+  next save. See docs/update-and-rollback.md before rolling back past 1.0.0.
+- The consumption page starts with no measuring plugs; add yours in its
+  editor.
+- Home Assistant 2026.3 or newer is required.
+
+### Fixed
+
+- `services.yaml` was never installed, so the `casaui.activate_mode` action
+  had no description in Home Assistant.
+- The manifest declares `hassio` as an after dependency, as hassfest
+  requires.
+
+### Removed
+
+- Test data and documents tied to a single installation.
+- A background image whose licence did not allow redistribution.
+
 ## 0.1.0-beta.32 - 2026-10-01
 
 ### Changed
