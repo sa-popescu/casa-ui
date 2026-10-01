@@ -37,7 +37,7 @@ describe('isLightLikeSwitch', () => {
 
   it('leaves out plugs for other things and device indicators', () => {
     expect(isLightLikeSwitch(widget('switch.kettle', 'switch'), entity({ device_class: 'outlet', friendly_name: 'Kettle' }))).toBe(false);
-    expect(isLightLikeSwitch(widget('switch.litiera_akos_socket_1', 'switch'), entity({ friendly_name: 'Litiera Ákos' }))).toBe(false);
+    expect(isLightLikeSwitch(widget('switch.litiera_zoe_socket_1', 'switch'), entity({ friendly_name: 'Litiera Zoë' }))).toBe(false);
     expect(isLightLikeSwitch(widget('switch.purifier_led', 'switch'), entity({ friendly_name: 'Socket - OzonePurifier LED' }))).toBe(false);
     expect(isLightLikeSwitch(widget('switch.spotify_mode', 'switch'), entity({ friendly_name: 'Spotify mode' }))).toBe(false);
     expect(isLightLikeSwitch(widget('light.lamp', 'light'), entity({ icon: 'mdi:lightbulb' }))).toBe(false);

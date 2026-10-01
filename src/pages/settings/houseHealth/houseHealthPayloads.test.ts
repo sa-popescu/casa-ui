@@ -7,13 +7,12 @@ import {
   parseZhaLastSeen,
 } from './houseHealthPayloads';
 
-// Shapes as Home Assistant 2026.9.4 answered them on the owner's install,
-// with invented names and ids.
+// Shapes as Home Assistant 2026.9.4 answers them, with invented names and ids.
 const CONFIG_ENTRY = {
   created_at: 1734113571.569521,
-  entry_id: '01JF0KJCQH9AZ2HRQD5Y0592FB',
+  entry_id: '01JF000000000000000000TAPO',
   domain: 'tapo_control',
-  title: '192.168.0.10',
+  title: '192.168.1.10',
   modified_at: 1734113571.569543,
   source: 'user',
   state: 'setup_retry',
@@ -25,7 +24,7 @@ const CONFIG_ENTRY = {
   pref_disable_new_entities: false,
   pref_disable_polling: false,
   disabled_by: null,
-  reason: "HTTPSConnectionPool(host='192.168.0.10', port=443): Max retries exceeded",
+  reason: "HTTPSConnectionPool(host='192.168.1.10', port=443): Max retries exceeded",
   error_reason_translation_domain: null,
   error_reason_translation_key: null,
   error_reason_translation_placeholders: null,
@@ -55,7 +54,7 @@ const ZHA_DEVICE = {
   routes: [],
   endpoint_names: [],
   user_given_name: null,
-  device_reg_id: 'cddaf6ec0ac7267796b95267e7517417',
+  device_reg_id: '5e1f0c2b9a8d7e6f5a4b3c2d1e0f9a8b',
   area_id: 'living_room',
 };
 
@@ -68,11 +67,11 @@ describe('House health payloads', () => {
   it('reads config entries, keeping what the page shows', () => {
     expect(parseConfigEntries([CONFIG_ENTRY, { domain: 'no_id' }, null])).toEqual([
       {
-        entryId: '01JF0KJCQH9AZ2HRQD5Y0592FB',
+        entryId: '01JF000000000000000000TAPO',
         domain: 'tapo_control',
-        title: '192.168.0.10',
+        title: '192.168.1.10',
         state: 'setup_retry',
-        reason: "HTTPSConnectionPool(host='192.168.0.10', port=443): Max retries exceeded",
+        reason: "HTTPSConnectionPool(host='192.168.1.10', port=443): Max retries exceeded",
         reasonKey: undefined,
         disabledBy: undefined,
         source: 'user',
@@ -101,7 +100,7 @@ describe('House health payloads', () => {
       lqi: 255,
       rssi: 0,
       available: true,
-      deviceId: 'cddaf6ec0ac7267796b95267e7517417',
+      deviceId: '5e1f0c2b9a8d7e6f5a4b3c2d1e0f9a8b',
       areaId: 'living_room',
     });
     expect(remote).toMatchObject({ name: 'Bedroom remote', role: 'end_device', power: 'battery', lqi: null, rssi: null, available: false });

@@ -29,13 +29,13 @@ describe('greetingPeriod', () => {
 
 describe('firstName', () => {
   it('keeps the first word of a full name', () => {
-    expect(firstName('Andrei Popescu')).toBe('Andrei');
+    expect(firstName('Sam Carter')).toBe('Sam');
     expect(firstName('  Ana-Maria  Ionescu ')).toBe('Ana-Maria');
   });
 
   it('reads an e-mail address or a user name as a name', () => {
-    expect(firstName('andrei.popescu@example.com')).toBe('Andrei');
-    expect(firstName('andreea_p')).toBe('Andreea');
+    expect(firstName('sam.carter@example.com')).toBe('Sam');
+    expect(firstName('robin_p')).toBe('Robin');
     expect(firstName('ștefan')).toBe('Ștefan');
   });
 

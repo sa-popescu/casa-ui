@@ -6,7 +6,7 @@ import type { DashboardSection } from '../../../types/dashboardModels';
 type Translate = ReturnType<typeof useI18n>['t'];
 
 /**
- * "Sălaj 261" with "Etaj 9 · 6 camere": the home this dashboard was generated
+ * "Lalelelor 12" with "Etaj 9 · 6 camere": the home this dashboard was generated
  * for, as the Rooms page groups floors into homes, and its rooms on Home.
  */
 export function resolveHomeHeading({

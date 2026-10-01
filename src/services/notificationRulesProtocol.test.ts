@@ -40,13 +40,13 @@ describe('notification answers', () => {
   it('reads the members’ summary, trusting nothing', () => {
     const rules = parseNotificationsSummary({
       rules: [
-        { id: 'r1', kind: 'left_open', name: 'Frigider', enabled: true, entities: ['binary_sensor.refrigerator_door', 'not an id'], minutes: 5, mode: null, threshold: null, state: null, action: null, quiet_hours: { start: '22:00', end: '07:00' }, repeat_minutes: null, recipients: ['Andrei', 3] },
+        { id: 'r1', kind: 'left_open', name: 'Frigider', enabled: true, entities: ['binary_sensor.refrigerator_door', 'not an id'], minutes: 5, mode: null, threshold: null, state: null, action: null, quiet_hours: { start: '22:00', end: '07:00' }, repeat_minutes: null, recipients: ['Sam', 3] },
         { id: 'r2', kind: 'custom', name: '', enabled: false, entities: [], minutes: 0, mode: null, threshold: null, state: 'on', action: 'unlock', quiet_hours: null, repeat_minutes: 30, recipients: [] },
         { id: 'Bad', kind: 'safety', enabled: true, entities: [], minutes: 0, recipients: [] },
       ],
     });
     expect(rules).toHaveLength(2);
-    expect(rules?.[0]).toMatchObject({ entities: ['binary_sensor.refrigerator_door'], quietHours: { start: '22:00', end: '07:00' }, recipients: ['Andrei'] });
+    expect(rules?.[0]).toMatchObject({ entities: ['binary_sensor.refrigerator_door'], quietHours: { start: '22:00', end: '07:00' }, recipients: ['Sam'] });
     expect(rules?.[1]).toMatchObject({ action: null, repeatMinutes: 30, enabled: false });
     expect(parseNotificationsSummary({ rules: 'none' })).toBeNull();
   });
@@ -64,17 +64,17 @@ describe('notification answers', () => {
       ...stored,
       recipients: {
         people: [
-          { id: 'person.andrei', name: 'Andrei', services: ['mobile_app_iphone_andrei', 'notify.bad'] },
+          { id: 'person.sam', name: 'Sam', services: ['mobile_app_iphone_sam', 'notify.bad'] },
           { id: 'not a person', name: 'X', services: [] },
         ],
-        devices: [{ id: 'mobile_app_lenovotablet', name: 'LenovoTablet', person: null }],
+        devices: [{ id: 'mobile_app_kitchen_tablet', name: 'KitchenTablet', person: null }],
       },
       rule_status: { r1: { last_sent_at: '2026-09-30T09:00:00+00:00', entities: 1, active: 1, snoozed: 0 }, 'Bad Id': {} },
       language: 'ro',
     });
     expect(snapshot?.document.rules).toHaveLength(1);
     expect(snapshot?.recipients.people).toEqual([
-      { id: 'person.andrei', name: 'Andrei', services: ['mobile_app_iphone_andrei'] },
+      { id: 'person.sam', name: 'Sam', services: ['mobile_app_iphone_sam'] },
     ]);
     expect(snapshot?.ruleStatus).toEqual({
       r1: { lastSentAt: '2026-09-30T09:00:00+00:00', entities: 1, active: 1, snoozed: 0 },
@@ -94,19 +94,19 @@ describe('notification answers', () => {
   it('reads the set, test and history answers', () => {
     expect(parseNotificationsWriteAnswer({ status: 'conflict', ...stored })?.status).toBe('conflict');
     expect(parseNotificationsWriteAnswer({ status: 'maybe', ...stored })).toBeNull();
-    expect(parseNotificationTestAnswer({ status: 'sent', targets: ['iPhone - Andrei', 3] })).toEqual({
+    expect(parseNotificationTestAnswer({ status: 'sent', targets: ['iPhone - Sam', 3] })).toEqual({
       status: 'sent',
-      targets: ['iPhone - Andrei'],
+      targets: ['iPhone - Sam'],
     });
     expect(parseNotificationTestAnswer({ status: 'queued' })).toBeNull();
     const history = parseNotificationsHistory({
       entries: [
-        { at: '2026-09-30T10:00:00+00:00', event: 'action', rule_id: 'r1', rule_name: '', rule_kind: 'left_open', entity_id: 'cover.garage', entity_name: 'Garaj', recipients: [], outcome: 'done', verb: 'close', user_name: 'Andrei' },
+        { at: '2026-09-30T10:00:00+00:00', event: 'action', rule_id: 'r1', rule_name: '', rule_kind: 'left_open', entity_id: 'cover.garage', entity_name: 'Garaj', recipients: [], outcome: 'done', verb: 'close', user_name: 'Sam' },
         { at: 'yesterday', event: 'notification', outcome: 'sent' },
         { at: '2026-09-30T10:00:00+00:00', event: 'notification', outcome: 'exploded' },
       ],
     });
     expect(history).toHaveLength(1);
-    expect(history?.[0]).toMatchObject({ event: 'action', verb: 'close', userName: 'Andrei', ruleKind: 'left_open' });
+    expect(history?.[0]).toMatchObject({ event: 'action', verb: 'close', userName: 'Sam', ruleKind: 'left_open' });
   });
 });

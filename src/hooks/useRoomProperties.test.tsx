@@ -12,17 +12,17 @@ import { createFakeSharedDocumentServer } from '../services/haSharedDocuments.fi
 
 const TWO_PROPERTY_FLOORS: PropertyFloorInput[] = [
   { floor_id: '22', name: '22', level: 22 },
-  { floor_id: 'acasa_soseaua_salaj_261', name: 'Etaj 9', level: 9 },
-  { floor_id: 'razmiresti_etaj', name: 'Răzmirești - Etaj', level: 1 },
-  { floor_id: 'razmiresti_parter', name: 'Răzmirești - Parter', level: 0 },
-  { floor_id: 'razmiresti_beci', name: 'Răzmirești - Beci', level: -1 },
+  { floor_id: 'acasa_strada_lalelelor_12', name: 'Etaj 9', level: 9 },
+  { floor_id: 'bradet_etaj', name: 'Brădet - Etaj', level: 1 },
+  { floor_id: 'bradet_parter', name: 'Brădet - Parter', level: 0 },
+  { floor_id: 'bradet_beci', name: 'Brădet - Beci', level: -1 },
 ];
 
 const TWO_PROPERTY_AREAS: PropertyAreaInput[] = [
-  { area_id: 'acasa', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'dormitor', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'sufragerie_razmiresti', floor_id: 'razmiresti_parter' },
-  { area_id: 'dormitor_alex_razmiresti', floor_id: 'razmiresti_etaj' },
+  { area_id: 'acasa', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'dormitor', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'sufragerie_bradet', floor_id: 'bradet_parter' },
+  { area_id: 'dormitor_oaspeti_bradet', floor_id: 'bradet_etaj' },
 ];
 
 const SINGLE_PROPERTY_FLOORS: PropertyFloorInput[] = [
@@ -83,7 +83,7 @@ describe('useRoomProperties', () => {
     await waitFor(() => expect(result.current.hasMultipleProperties).toBe(true));
     expect(result.current.properties.map((property) => property.name)).toEqual([
       'Etaj 9',
-      'Răzmirești',
+      'Brădet',
     ]);
     expect(result.current.selectedProperty?.name).toBe('Etaj 9');
   });
@@ -101,18 +101,18 @@ describe('useRoomProperties', () => {
     );
 
     await waitFor(() => expect(result.current.hasMultipleProperties).toBe(true));
-    const razmiresti = result.current.properties.find((property) => property.name === 'Răzmirești');
-    act(() => result.current.selectProperty(razmiresti!.id));
+    const bradet = result.current.properties.find((property) => property.name === 'Brădet');
+    act(() => result.current.selectProperty(bradet!.id));
 
     await waitFor(() =>
-      expect(window.localStorage.getItem(SELECTED_PROPERTY_STORAGE_KEY)).toBe(razmiresti!.id),
+      expect(window.localStorage.getItem(SELECTED_PROPERTY_STORAGE_KEY)).toBe(bradet!.id),
     );
     // Switching the view must never touch the shared house configuration.
     expect(calls.some((message) => message.type === 'casaui/config/set')).toBe(false);
   });
 
   it('restores the stored selection on the next mount', async () => {
-    window.localStorage.setItem(SELECTED_PROPERTY_STORAGE_KEY, 'prefix:razmiresti');
+    window.localStorage.setItem(SELECTED_PROPERTY_STORAGE_KEY, 'prefix:bradet');
     const { callApi } = createCallApi();
     const { result } = renderHook(() =>
       useRoomProperties({
@@ -124,7 +124,7 @@ describe('useRoomProperties', () => {
       }),
     );
 
-    await waitFor(() => expect(result.current.selectedProperty?.name).toBe('Răzmirești'));
+    await waitFor(() => expect(result.current.selectedProperty?.name).toBe('Brădet'));
   });
 
   it('survives Web Storage that throws, as it does in a blocked iframe', async () => {
@@ -168,14 +168,14 @@ describe('useRoomProperties', () => {
 
     await waitFor(() => expect(result.current.hasMultipleProperties).toBe(true));
     await act(async () => {
-      await result.current.renameProperty('remainder', 'Sălaj 261');
+      await result.current.renameProperty('remainder', 'Lalelelor 12');
     });
 
-    await waitFor(() => expect(result.current.selectedProperty?.name).toBe('Sălaj 261'));
+    await waitFor(() => expect(result.current.selectedProperty?.name).toBe('Lalelelor 12'));
     const document = read() as { apps: Record<string, unknown> };
     expect(document.apps['rooms.properties']).toEqual({
       floorAssignments: {},
-      names: { remainder: 'Sălaj 261' },
+      names: { remainder: 'Lalelelor 12' },
     });
     // Nothing was sent to the floor or area registries.
     expect(
@@ -202,12 +202,12 @@ describe('useRoomProperties', () => {
 
     await waitFor(() => expect(result.current.hasMultipleProperties).toBe(true));
     await act(async () => {
-      await result.current.assignFloorToProperty('22', 'prefix:razmiresti');
+      await result.current.assignFloorToProperty('22', 'prefix:bradet');
     });
     expect(result.current.saveState).toBe('readonly');
     // The correction still applies for this session rather than being lost.
     expect(
-      result.current.properties.find((property) => property.name === 'Răzmirești')?.floorIds,
+      result.current.properties.find((property) => property.name === 'Brădet')?.floorIds,
     ).toContain('22');
   });
 });

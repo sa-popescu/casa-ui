@@ -172,7 +172,7 @@ export type NormalizedSuggestionArea = {
   roomWords: Set<string>;
   /**
    * The area is named after nothing but a room word: "Dormitor", not
-   * "Dormitor Alex (Razmiresti)".
+   * "Dormitor oaspeți (Bradet)".
    */
   isPlainRoomName: boolean;
 };
@@ -201,7 +201,7 @@ export function normalizeAreasForSuggestions(
  * 1. The text spells out an area's full name ("Hol intrare"). One hit wins.
  * 2. The text carries a room word ("Bedroom TV" gives bedroom). When several
  *    areas answer to that word, only a plainly named one wins: "Dormitor" is
- *    the bedroom, while "Dormitor Alex" would have to be named in full. Two
+ *    the bedroom, while "Dormitor oaspeți" would have to be named in full. Two
  *    plain matches, or none, means no suggestion.
  *
  * On this installation that is 7 suggestions across 19 candidates, and the
@@ -219,8 +219,8 @@ export function suggestAreaFromText(
     (area) => area.normalizedName && containsPhrase(haystack, area.normalizedName),
   );
   if (namedAreas.length > 0) {
-    // The most specific name wins: a device called "Dormitor Alex speaker"
-    // names both "Dormitor" and "Dormitor Alex", and it means the second one.
+    // The most specific name wins: a device called "Dormitor oaspeți speaker"
+    // names both "Dormitor" and "Dormitor oaspeți", and it means the second one.
     const longest = Math.max(...namedAreas.map((area) => area.normalizedName.length));
     const best = onlyItem(namedAreas.filter((area) => area.normalizedName.length === longest));
     if (!best) return null;

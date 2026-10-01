@@ -45,6 +45,30 @@ DASHBOARD_REVISIONS = "dashboard_revisions"
 APP_CONFIGURATIONS = "app_configurations"
 DOCUMENT_IDS = (SHARED_HOUSE, DASHBOARD_REVISIONS, APP_CONFIGURATIONS)
 
+# The "schema" each document carries.
+SHARED_HOUSE_SCHEMA = "casaui-house-configuration"
+REVISION_HISTORY_SCHEMA = "casaui-dashboard-revision-history"
+APP_CONFIGURATIONS_SCHEMA = "casaui-app-configurations"
+
+# Releases before 1.0 wrote the layout and its archive under the schema names
+# on the left, inherited from the project Casa UI started from (NOTICE.md).
+# A stored document that still carries one is served under the current name,
+# and a write from a page that has not been reloaded since the update is
+# upgraded before it is stored, so every client reads the current names. The
+# file itself changes only with the next write: reading never rewrites it, so
+# a deploy that is rolled back after its read-only health check finds the
+# files as the previous release left them.
+LEGACY_SCHEMAS = {
+    "premium-home-house-configuration": SHARED_HOUSE_SCHEMA,
+    "premium-home-dashboard-revision-history": REVISION_HISTORY_SCHEMA,
+}
+
+# The frontend system data keys the documents lived under before
+# 0.1.0-beta.28, read once by a store that has no file yet.
+LEGACY_SHARED_HOUSE_KEY = "premium-home.shared-house.v1"
+LEGACY_DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1"
+LEGACY_APP_CONFIGURATIONS_KEY = "casaui.app-configurations.v1"
+
 # Far above what a house produces (the dashboard is a few tens of KiB), low
 # enough that a runaway client cannot fill the disk through this store.
 MAX_DOCUMENT_BYTES = 1024 * 1024
@@ -110,6 +134,17 @@ def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
+def upgrade_legacy_schema(value: Any) -> Any:
+    """The document with its pre-1.0 schema name replaced, else ``value`` itself.
+
+    Returns a new dict when it changes something, so callers can tell an
+    upgrade apart with ``is``.
+    """
+    if isinstance(value, dict) and value.get("schema") in LEGACY_SCHEMAS:
+        return {**value, "schema": LEGACY_SCHEMAS[value["schema"]]}
+    return value
+
+
 # ── Shapes ───────────────────────────────────────────────────────────────────
 # The same checks the panel bridge makes before it passes a write on
 # (docs/home-assistant-panel-bridge.md), so a document that reaches the store
@@ -142,7 +177,7 @@ def _is_layout(value: Any) -> bool:
 def is_shared_house_document(value: Any) -> bool:
     return (
         isinstance(value, dict)
-        and value.get("schema") == "premium-home-house-configuration"
+        and value.get("schema") == SHARED_HOUSE_SCHEMA
         and value.get("version") == 1
         and _is_positive_int(value.get("revision"))
         and _is_timestamp(value.get("updatedAt"))
@@ -166,7 +201,7 @@ def _is_archived_revision(value: Any) -> bool:
 def is_revision_history_document(value: Any) -> bool:
     if not (
         isinstance(value, dict)
-        and value.get("schema") == "premium-home-dashboard-revision-history"
+        and value.get("schema") == REVISION_HISTORY_SCHEMA
         and value.get("version") == 1
         and _is_timestamp(value.get("updatedAt"))
         and isinstance(value.get("entries"), list)
@@ -182,7 +217,7 @@ def is_revision_history_document(value: Any) -> bool:
 def is_app_configurations_document(value: Any) -> bool:
     return (
         isinstance(value, dict)
-        and value.get("schema") == "casaui-app-configurations"
+        and value.get("schema") == APP_CONFIGURATIONS_SCHEMA
         and value.get("version") == 1
         and _is_positive_int(value.get("revision"))
         and _is_timestamp(value.get("updatedAt"))
@@ -216,21 +251,21 @@ DOCUMENT_SPECS: dict[str, DocumentSpec] = {
     SHARED_HOUSE: DocumentSpec(
         document_id=SHARED_HOUSE,
         storage_key="casaui_shared_house",
-        legacy_key="premium-home.shared-house.v1",
+        legacy_key=LEGACY_SHARED_HOUSE_KEY,
         is_valid=is_shared_house_document,
         revisioned=True,
     ),
     DASHBOARD_REVISIONS: DocumentSpec(
         document_id=DASHBOARD_REVISIONS,
         storage_key="casaui_dashboard_revisions",
-        legacy_key="premium-home.dashboard-revisions.v1",
+        legacy_key=LEGACY_DASHBOARD_REVISIONS_KEY,
         is_valid=is_revision_history_document,
         revisioned=False,
     ),
     APP_CONFIGURATIONS: DocumentSpec(
         document_id=APP_CONFIGURATIONS,
         storage_key="casaui_app_configurations",
-        legacy_key="casaui.app-configurations.v1",
+        legacy_key=LEGACY_APP_CONFIGURATIONS_KEY,
         is_valid=is_app_configurations_document,
         revisioned=True,
     ),
@@ -326,6 +361,7 @@ class SharedDocumentStore:
                 "Unauthorized: only a Home Assistant administrator can change this shared document."
             )
         if value is not None:
+            value = upgrade_legacy_schema(value)
             self._check_shape(value)
 
         async with self._lock:
@@ -372,14 +408,14 @@ class SharedDocumentStore:
 
     async def _async_load_or_import(self) -> DocumentRecord:
         stored = await self._backend.async_load()
-        if stored is not None:
-            return self._record_from_storage(stored)
-        return await self._async_import()
+        if stored is None:
+            return await self._async_import()
+        return self._record_from_storage(stored)
 
     def _record_from_storage(self, stored: Any) -> DocumentRecord:
         if not isinstance(stored, dict):
             raise InvalidDocumentError(f"the stored {self._spec.document_id} file is damaged")
-        value = stored.get("value")
+        value = upgrade_legacy_schema(stored.get("value"))
         if value is not None and not self._spec.is_valid(value):
             # Never replaced silently: an administrator has to look at it.
             raise InvalidDocumentError(f"the stored {self._spec.document_id} document is damaged")
@@ -410,6 +446,7 @@ class SharedDocumentStore:
                     f"to import it into Casa UI's store: {error}"
                 ) from error
         try:
+            legacy_value = upgrade_legacy_schema(legacy_value)
             value = copy.deepcopy(legacy_value) if self._spec.is_valid(legacy_value) else None
             fingerprint = fingerprint_of(value)
         except (TypeError, ValueError):

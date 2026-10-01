@@ -43,7 +43,7 @@ describe('useDeviceAuth same-document synchronization', () => {
   });
 
   it('shares enrollment and removal immediately between hook instances for the same user', async () => {
-    const user = { id: 'ha-user-1', name: 'mattia', displayName: 'Mattia' };
+    const user = { id: 'ha-user-1', name: 'elena', displayName: 'Elena' };
     const first = renderHook(() => useDeviceAuth(user));
     const second = renderHook(() => useDeviceAuth(user));
 
@@ -84,7 +84,7 @@ describe('useDeviceAuth same-document synchronization', () => {
   it('stops a stalled platform verification and returns the PIN fallback result', async () => {
     vi.useFakeTimers();
     const result = renderHook(() =>
-      useDeviceAuth({ id: 'ha-user-1', name: 'mattia', displayName: 'Mattia' }),
+      useDeviceAuth({ id: 'ha-user-1', name: 'elena', displayName: 'Elena' }),
     );
 
     await act(async () => {

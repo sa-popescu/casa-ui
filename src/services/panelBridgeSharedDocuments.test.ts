@@ -30,7 +30,7 @@ const bridge = loadBridge();
 const FINGERPRINT = '0f'.repeat(32);
 
 const house = {
-  schema: 'premium-home-house-configuration',
+  schema: 'casaui-house-configuration',
   version: 1,
   revision: 2,
   updatedAt: '2026-09-30T08:00:00.000Z',
@@ -48,7 +48,7 @@ const apps = {
   apps: {},
 };
 const history = {
-  schema: 'premium-home-dashboard-revision-history',
+  schema: 'casaui-dashboard-revision-history',
   version: 1,
   updatedAt: '2026-09-30T08:00:00.000Z',
   entries: [],
@@ -86,6 +86,11 @@ describe('panel bridge shared documents', () => {
     expect(write('app_configurations', apps)).toBe(true);
     expect(write('dashboard_revisions', history)).toBe(true);
     expect(write('dashboard_revisions', null)).toBe(true);
+    // The schema names written before 1.0, from a page not reloaded since the
+    // update: passed on, and upgraded by the integration.
+    expect(write('shared_house', { ...house, schema: 'premium-home-house-configuration' })).toBe(true);
+    expect(write('dashboard_revisions', { ...history, schema: 'premium-home-dashboard-revision-history' })).toBe(true);
+    expect(write('shared_house', { ...house, schema: 'some-other-house' })).toBe(false);
 
     expect(write('shared_house', apps)).toBe(false);
     expect(write('app_configurations', { ...apps, revision: 0 })).toBe(false);
@@ -140,7 +145,9 @@ describe('panel bridge shared documents', () => {
 });
 
 describe('panel bridge frontend system data', () => {
-  const resetKey = 'premium-home.dashboard-reset.v1';
+  const resetKey = 'casaui.dashboard-reset.v1';
+  // Where releases before 1.0 kept the marker; the integration moves it.
+  const legacyResetKey = 'premium-home.dashboard-reset.v1';
   const marker = {
     schema: 'casaui-dashboard-reset',
     version: 1,
@@ -167,6 +174,7 @@ describe('panel bridge frontend system data', () => {
       ['premium-home.shared-house.v1', house],
       ['premium-home.dashboard-revisions.v1', history],
       ['casaui.app-configurations.v1', apps],
+      [legacyResetKey, marker],
     ] as const) {
       expect(bridge.isValidWsMessage({ type: 'frontend/get_system_data', key })).toBe(false);
       expect(bridge.isValidWsMessage({ type: 'frontend/set_system_data', key, value })).toBe(false);
@@ -185,6 +193,8 @@ describe('panel bridge frontend system data', () => {
       { type: 'frontend/set_system_data', key: 'premium-home.shared-house.v1', value: house },
       { type: 'frontend/set_system_data', key: 'casaui.app-configurations.v1', value: null },
       { type: 'frontend/get_system_data', key: 'premium-home.dashboard-revisions.v1' },
+      { type: 'frontend/get_system_data', key: legacyResetKey },
+      { type: 'frontend/set_system_data', key: legacyResetKey, value: null },
     ];
     for (const message of messages) {
       expect(bridge.isValidWsMessage(message), JSON.stringify(message)).toBe(validatePanelApiMessage(message));

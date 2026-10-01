@@ -19,7 +19,7 @@ afterEach(() => {
   cleanup();
   window.localStorage.removeItem(LANGUAGE_STORAGE_KEY);
   document.documentElement.lang = 'it';
-  delete document.documentElement.dataset.domusLocale;
+  delete document.documentElement.dataset.casauiLocale;
 });
 
 describe('I18nProvider', () => {

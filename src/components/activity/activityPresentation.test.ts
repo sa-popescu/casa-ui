@@ -15,7 +15,7 @@ const DAY = 86_400_000;
 const entityIndex: ActivityEntityIndex = {
   'light.dressing': { entityId: 'light.dressing', name: 'Dressing spots', domain: 'light' },
   // A registry entry that knows the id but nothing better to call it.
-  'sensor.go2rtc_watch': { entityId: 'sensor.go2rtc_watch', name: 'sensor.go2rtc_watch', domain: 'sensor' },
+  'sensor.camera_watch': { entityId: 'sensor.camera_watch', name: 'sensor.camera_watch', domain: 'sensor' },
 };
 
 function event(timestampMs: number, overrides?: Partial<ActivityEvent>): ActivityEvent {
@@ -41,7 +41,7 @@ describe('resolveEntityLabel', () => {
   });
 
   it('de-slugs when the index only echoes the id back', () => {
-    expect(resolveEntityLabel('sensor.go2rtc_watch', entityIndex)).toBe('Go2rtc Watch');
+    expect(resolveEntityLabel('sensor.camera_watch', entityIndex)).toBe('Camera Watch');
   });
 
   it('returns an empty string when there is no entity at all', () => {

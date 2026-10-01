@@ -122,8 +122,8 @@ function friendlyName(entity: HaEntityState | undefined) {
 }
 
 /**
- * Sensors named after a weather entity (weather.motometeo → sensor.motometeo_*,
- * binary_sensor.motometeo_*): what a weather package measures beyond the fixed
+ * Sensors named after a weather entity (weather.ride_forecast → sensor.ride_forecast_*,
+ * binary_sensor.ride_forecast_*): what a weather package measures beyond the fixed
  * set a weather entity carries, such as air quality, pollen or a riding score.
  * The weather's own name is dropped from each label, since the panel already
  * says it. Unavailable ones are left out.

@@ -20,10 +20,10 @@ import { at } from '../../../test/must';
 
 const recipients = {
   people: [
-    { id: 'person.andrei', name: 'Andrei', services: ['mobile_app_iphone_andrei'] },
+    { id: 'person.sam', name: 'Sam', services: ['mobile_app_iphone_sam'] },
     { id: 'person.homeassistant', name: 'HomeAssistant', services: [] },
   ],
-  devices: [{ id: 'mobile_app_lenovotablet', name: 'LenovoTablet', person: null }],
+  devices: [{ id: 'mobile_app_kitchen_tablet', name: 'KitchenTablet', person: null }],
 };
 
 function state(attributes: Record<string, unknown>, value = 'off') {
@@ -44,7 +44,7 @@ describe('notification rules model', () => {
   it('creates a valid rule of every template once it watches something', () => {
     for (const kind of RULE_TEMPLATES) {
       const rule = createRule(kind, [], recipients);
-      expect(rule.recipients).toEqual(['person.andrei']);
+      expect(rule.recipients).toEqual(['person.sam']);
       const ready = rule.entities.length === 0 && kind !== 'low_battery' && kind !== 'safety'
         ? { ...rule, entities: [kind === 'left_open' ? 'cover.garage' : kind === 'left_on' ? 'light.living' : 'sensor.power'] }
         : rule;
@@ -96,7 +96,7 @@ describe('notification rules model', () => {
     const overview = {
       id: 'r1', kind: 'left_open' as const, name: '', enabled: true, entities: ['binary_sensor.refrigerator_door'],
       minutes: 5, mode: null, threshold: null, state: null, action: null,
-      quietHours: { start: '22:00', end: '07:00' }, repeatMinutes: 30, recipients: ['Andrei'],
+      quietHours: { start: '22:00', end: '07:00' }, repeatMinutes: 30, recipients: ['Sam'],
     };
     const lines = describeRule(t as never, overview, states);
     expect(lines[0]).toContain('settings.notifications.describe.left_open(what=Ușa frigiderului');

@@ -25,7 +25,7 @@ function listing(overrides: Record<string, unknown> = {}) {
         ...sampleClientLogReport({ level: 'warning', kind: 'bridge', message: 'The connection to Home Assistant keeps dropping (panel bridge)', stack: null, count: 1 }),
         received_at: '2026-09-30T08:01:00+00:00',
         user_id: 'u2',
-        user_name: 'Andrei',
+        user_name: 'Sam',
       },
     ],
     totals: { accepted: 2, rejected: 0, throttled: 0 },
@@ -61,7 +61,7 @@ describe('SettingsClientLogSection', () => {
     expect(at(rows, 0).textContent).toContain('×3');
     expect(at(rows, 0).textContent).toContain('TypeError: Cannot read properties of undefined');
     // Without a device label the Home Assistant user names the device.
-    expect(at(rows, 1).textContent).toContain('Andrei');
+    expect(at(rows, 1).textContent).toContain('Sam');
     expect(at(rows, 1).textContent).toContain('Conexiune instabilă');
   });
 

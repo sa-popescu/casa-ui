@@ -10,7 +10,7 @@ import {
 
 /**
  * What Home's hero says about the weather: now, today's range, a row of
- * readings, the weather package's own extras (MotoMeteo's air, pollen, riding
+ * readings, the weather package's own extras (a riding forecast service's air, pollen, riding
  * score, road temperature and frost risk) and the next hours. Only what the
  * service reports; nothing is estimated.
  */
@@ -245,8 +245,8 @@ function highlightKind(entityId: string, entity: HaEntityState | undefined): Wea
  * The few extras of a weather package worth a chip on Home, most urgent
  * first: a frost risk or weather alerts, then the riding score, the air, the
  * pollen and the road temperature. Alerts show only while there are some.
- * The sensors are the weather's companions (sensor.motometeo_* for
- * weather.motometeo, see findWeatherCompanions), named as the owner named them.
+ * The sensors are the weather's companions (sensor.ride_forecast_* for
+ * weather.ride_forecast, see findWeatherCompanions), named as their owner named them.
  */
 export function pickWeatherHighlights(
   weatherEntityId: string | null | undefined,

@@ -27,7 +27,7 @@ const limitedSecurity = createDashboardSecurityValue({
 });
 
 const members = [
-  { id: 'user-1', name: 'Mattia', roleLabel: 'Owner', isCurrent: true },
+  { id: 'user-1', name: 'Elena', roleLabel: 'Owner', isCurrent: true },
   { id: 'user-2', name: 'Sara', roleLabel: 'Membro' },
 ];
 
@@ -42,7 +42,7 @@ function renderSection(params: {
         view={params.view ?? 'overview'}
         onViewChange={params.onViewChange ?? vi.fn()}
         houseMembers={members}
-        currentUserName="Mattia"
+        currentUserName="Elena"
         currentUserRole="Owner"
       />
     </DashboardSecurityProvider>,
@@ -62,7 +62,7 @@ describe('SettingsHouseAccessSection', () => {
   it('shows the normalized Home Assistant member list', () => {
     renderSection({ view: 'members' });
 
-    expect(screen.getByText('Mattia')).toBeTruthy();
+    expect(screen.getByText('Elena')).toBeTruthy();
     expect(screen.getByText('Sara')).toBeTruthy();
     expect(screen.getByText('Account corrente')).toBeTruthy();
   });
@@ -84,14 +84,14 @@ describe('SettingsHouseAccessSection', () => {
         <SettingsHouseAccessSection
           view="members"
           onViewChange={vi.fn()}
-          houseMembers={[{ id: 'user-1', name: 'Mattia', avatarUrl: '/avatars/mattia.jpg' }]}
+          houseMembers={[{ id: 'user-1', name: 'Elena', avatarUrl: '/avatars/elena.jpg' }]}
         />
       </DashboardSecurityProvider>,
     );
 
     const picture = document.querySelector('img');
     expect(picture?.getAttribute('alt')).toBe('');
-    expect(screen.getByText('Mattia')).toBeTruthy();
+    expect(screen.getByText('Elena')).toBeTruthy();
   });
 
   it('keeps sharing actions fail-closed for a limited user', () => {

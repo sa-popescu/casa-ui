@@ -20,14 +20,14 @@ const baseProps = {
   isOpen: true,
   onClose: vi.fn(),
   currentUserId: 'user-1',
-  userAvatarAlt: 'Mattia',
-  userEmail: 'mattia@example.com',
+  userAvatarAlt: 'Elena',
+  userEmail: 'elena@example.com',
   userRoleLabel: 'Owner',
   userOwnedDeviceCount: 2,
   houseMembers: [
     {
-      id: 'person.mattia',
-      name: 'Mattia',
+      id: 'person.elena',
+      name: 'Elena',
       userId: 'user-1',
       isCurrent: true,
     },
@@ -149,8 +149,8 @@ describe('ModernProfilePage', () => {
 
     expect(collapsingHeader.getAttribute('data-collapsed')).toBe('true');
     expect(collapsingHeader.getAttribute('data-collapse-progress')).toBe('1.00');
-    expect(collapsingHeader.textContent).toContain('Mattia');
-    expect(collapsingHeader.textContent).toContain('mattia@example.com');
+    expect(collapsingHeader.textContent).toContain('Elena');
+    expect(collapsingHeader.textContent).toContain('elena@example.com');
   });
 
   it('keeps nested profile navigation addressable by URL', () => {

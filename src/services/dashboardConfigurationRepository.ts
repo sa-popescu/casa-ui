@@ -20,9 +20,13 @@ export type DashboardConfigurationScope =
   | 'device'
   | 'secret';
 
-export const SHARED_HOUSE_CONFIGURATION_SCHEMA = 'premium-home-house-configuration';
+export const SHARED_HOUSE_CONFIGURATION_SCHEMA = 'casaui-house-configuration';
+// The schema layouts saved by releases before 1.0 carry. Still read (from Home
+// Assistant, which upgrades stored layouts, and from a device's cache); a
+// parsed layout always carries SHARED_HOUSE_CONFIGURATION_SCHEMA.
+export const LEGACY_SHARED_HOUSE_CONFIGURATION_SCHEMA = 'premium-home-house-configuration';
 export const SHARED_HOUSE_CONFIGURATION_VERSION = 1;
-export const HA_USER_CONFIGURATION_KEY = 'premium-home.user-preferences.v1';
+export const HA_USER_CONFIGURATION_KEY = 'casaui.user-preferences.v1';
 
 export type DashboardLayoutConfiguration = {
   /** Version of the existing dashboard layout serializer. */
@@ -170,7 +174,8 @@ export function parseDashboardLayout(value: unknown): DashboardLayoutConfigurati
 export function parseSharedHouseConfiguration(value: unknown): SharedHouseConfiguration | null {
   if (
     !isRecord(value) ||
-    value.schema !== SHARED_HOUSE_CONFIGURATION_SCHEMA ||
+    (value.schema !== SHARED_HOUSE_CONFIGURATION_SCHEMA &&
+      value.schema !== LEGACY_SHARED_HOUSE_CONFIGURATION_SCHEMA) ||
     value.version !== SHARED_HOUSE_CONFIGURATION_VERSION ||
     !Number.isSafeInteger(value.revision) ||
     Number(value.revision) < 1 ||

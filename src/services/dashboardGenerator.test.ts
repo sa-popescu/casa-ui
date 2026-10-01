@@ -12,19 +12,19 @@ import {
 } from './dashboardGenerator';
 
 /**
- * A slice of the real installation: the bedroom with the ceiling fan and the
- * baby camera, the hallway with the entrance camera, and one light in the
- * cellar of the second home.
+ * A small house: the bedroom with the ceiling fan and the nursery camera, the
+ * hallway with the entrance camera, and one light in the cellar of a second
+ * home.
  */
 const AREAS: HaArea[] = [
-  { area_id: 'dormitor', name: 'Dormitor', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'hol_intrare', name: 'Hol intrare', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'beci', name: 'Beci', floor_id: 'razmiresti_beci' },
+  { area_id: 'dormitor', name: 'Dormitor', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'hol_intrare', name: 'Hol intrare', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'beci', name: 'Beci', floor_id: 'bradet_beci' },
 ];
 
 const DEVICES: HaDeviceRegistryEntry[] = [
   { id: 'dev_fan', name: 'Ceiling fan', areaId: 'dormitor' },
-  { id: 'dev_bebe', name: 'TapoBebe', areaId: 'dormitor' },
+  { id: 'dev_bebe', name: 'NurseryCam', areaId: 'dormitor' },
   { id: 'dev_entrance', name: 'Tapo-Entrance', areaId: 'hol_intrare' },
 ];
 
@@ -32,9 +32,9 @@ const ENTITIES: HaEntityRegistryEntry[] = [
   { entityId: 'fan.ceiling_fan', deviceId: 'dev_fan' },
   { entityId: 'light.ceiling_fan', deviceId: 'dev_fan', name: 'Lumină ventilator' },
   { entityId: 'select.ceiling_fan_temporizator', deviceId: 'dev_fan', entityCategory: 'config' },
-  { entityId: 'camera.tapobebe_hd', deviceId: 'dev_bebe' },
-  { entityId: 'switch.tapobebe_privacy', deviceId: 'dev_bebe' },
-  { entityId: 'sensor.tapobebe_temperature', deviceId: 'dev_bebe', deviceClass: 'temperature' },
+  { entityId: 'camera.nurserycam_hd', deviceId: 'dev_bebe' },
+  { entityId: 'switch.nurserycam_privacy', deviceId: 'dev_bebe' },
+  { entityId: 'sensor.nurserycam_temperature', deviceId: 'dev_bebe', deviceClass: 'temperature' },
   { entityId: 'camera.tapo_entrance_hd', deviceId: 'dev_entrance' },
   { entityId: 'camera.tapo_entrance_sd_direct', deviceId: 'dev_entrance' },
   { entityId: 'switch.tapo_entrance_privacy', deviceId: 'dev_entrance' },
@@ -46,9 +46,9 @@ const STATES: DashboardGeneratorInput['states'] = {
   'light.ceiling_fan': { state: 'on', rawAttributes: { friendly_name: 'Lumină ventilator' } },
   'select.ceiling_fan_temporizator': { state: 'cancel' },
   // The baby camera is offline, and so is the reading it carries.
-  'camera.tapobebe_hd': { state: 'unavailable' },
-  'switch.tapobebe_privacy': { state: 'off' },
-  'sensor.tapobebe_temperature': { state: 'unavailable' },
+  'camera.nurserycam_hd': { state: 'unavailable' },
+  'switch.nurserycam_privacy': { state: 'off' },
+  'sensor.nurserycam_temperature': { state: 'unavailable' },
   'camera.tapo_entrance_hd': { state: 'idle' },
   'camera.tapo_entrance_sd_direct': { state: 'idle' },
   'switch.tapo_entrance_privacy': { state: 'off' },
@@ -75,10 +75,10 @@ describe('generateDashboardPlan', () => {
   it('holds an offline device back without promoting its accessories, and counts it', () => {
     const result = plan();
     const placed = result.widgets.map((entry) => entry.entityId);
-    expect(placed).not.toContain('camera.tapobebe_hd');
-    expect(placed).not.toContain('sensor.tapobebe_temperature');
+    expect(placed).not.toContain('camera.nurserycam_hd');
+    expect(placed).not.toContain('sensor.nurserycam_temperature');
     // The camera is what the device is for, even while it is offline.
-    expect(placed).not.toContain('switch.tapobebe_privacy');
+    expect(placed).not.toContain('switch.nurserycam_privacy');
     expect(result.skippedUnavailableCount).toBe(2);
   });
 
@@ -105,7 +105,7 @@ describe('generateDashboardPlan', () => {
 
   it('lets a light group stand for members that all sit in the same room', () => {
     const result = generateDashboardPlan({
-      areas: [{ area_id: 'sufragerie', name: 'Sufragerie', floor_id: 'acasa_soseaua_salaj_261' }],
+      areas: [{ area_id: 'sufragerie', name: 'Sufragerie', floor_id: 'acasa_strada_lalelelor_12' }],
       devices: [
         { id: 'dev_bulb_04', name: 'Bulb 04', areaId: 'sufragerie' },
         { id: 'dev_bulb_05', name: 'Bulb 05', areaId: 'sufragerie' },
@@ -156,14 +156,14 @@ describe('generateDashboardPlan', () => {
       { id: 'tv_airplay', name: 'Living Room TV+', areaId: 'sufragerie' },
       { id: 'tv_cast', name: 'Living Room TV', areaId: 'sufragerie' },
       { id: 'tv_bravia', name: 'Sony KD-55XE8577', areaId: 'sufragerie' },
-      { id: 'tv_adb', name: 'SonyBravia', areaId: 'sufragerie' },
+      { id: 'tv_adb', name: 'Android TV living room', areaId: 'sufragerie' },
     ];
     const tvEntities: HaEntityRegistryEntry[] = [
       { entityId: 'media_player.living_room_tv', deviceId: 'tv_ma', platform: 'music_assistant' },
       { entityId: 'media_player.living_room_tv_2', deviceId: 'tv_airplay', platform: 'music_assistant' },
       { entityId: 'media_player.living_room_tv_google_cast', deviceId: 'tv_cast', platform: 'cast' },
-      { entityId: 'media_player.sony_kd_55xe8577', deviceId: 'tv_bravia', platform: 'braviatv' },
-      { entityId: 'media_player.sonybravia', deviceId: 'tv_adb', platform: 'androidtv' },
+      { entityId: 'media_player.bravia_living_room', deviceId: 'tv_bravia', platform: 'braviatv' },
+      { entityId: 'media_player.android_tv_living_room', deviceId: 'tv_adb', platform: 'androidtv' },
     ];
     const idleStates: DashboardGeneratorInput['states'] = Object.fromEntries(
       tvEntities.map((entry) => [entry.entityId, { state: 'off' }]),
@@ -175,7 +175,7 @@ describe('generateDashboardPlan', () => {
     };
 
     const idle = generateDashboardPlan({ ...input, states: idleStates });
-    expect(idle.widgets.map((entry) => entry.entityId)).toEqual(['media_player.sony_kd_55xe8577']);
+    expect(idle.widgets.map((entry) => entry.entityId)).toEqual(['media_player.bravia_living_room']);
 
     const casting = generateDashboardPlan({
       ...input,

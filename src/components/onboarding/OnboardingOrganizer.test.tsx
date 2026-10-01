@@ -5,7 +5,7 @@ import { OnboardingOrganizer } from './OnboardingOrganizer';
 import { I18nProvider } from '../../i18n/I18nProvider';
 
 function renderOrganizer(ui: React.ReactNode) {
-  window.localStorage.setItem('domusui.language.v1', 'it');
+  window.localStorage.setItem('casaui.language.v1', 'it');
   return render(<I18nProvider>{ui}</I18nProvider>);
 }
 

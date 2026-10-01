@@ -33,12 +33,12 @@ describe('generated production CSP', () => {
   it('keeps only plain https logo origins', () => {
     const policy = buildProductionCsp([], [
       'data:image/png;base64,AAAA',
-      'http://192.168.0.50:8091',
+      'http://192.168.1.50:8091',
       'https://logos.example.test/x?token=1',
     ]);
     expect(directive(policy, 'img-src')).toBe("img-src 'self' data: blob: https://logos.example.test");
     expect(directive(policy, 'connect-src')).toBe("connect-src 'self'");
-    expect(policy).not.toContain('192.168.0.50');
+    expect(policy).not.toContain('192.168.1.50');
     expect(policy).not.toContain('token');
   });
 });

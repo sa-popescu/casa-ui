@@ -9,7 +9,7 @@ const states = {
   'binary_sensor.usa_balcon': { state: 'off', rawAttributes: { friendly_name: 'Ușa balcon', device_class: 'door' } },
   'binary_sensor.fum': { state: 'off', rawAttributes: { friendly_name: 'Fum bucătărie', device_class: 'smoke' } },
   'binary_sensor.hol': { state: 'off', rawAttributes: { friendly_name: 'Mișcare hol', device_class: 'motion' } },
-  'person.andrei': { state: 'home', rawAttributes: { friendly_name: 'Andrei', user_id: 'user-1' } },
+  'person.sam': { state: 'home', rawAttributes: { friendly_name: 'Sam', user_id: 'user-1' } },
 };
 
 describe('selectSecurityEventEntityIds', () => {
@@ -50,7 +50,7 @@ describe('buildSecurityEventRows', () => {
       ['Alarmă casă', 'alarm.state.armedAway', 'success'],
       ['Alarmă casă', 'alarm.state.triggered', 'danger'],
     ]);
-    expect(at(rows, 4).actorName).toBe('Andrei');
+    expect(at(rows, 4).actorName).toBe('Sam');
     expect(at(rows, 0).timestampMs).toBe(1_000_000);
   });
 

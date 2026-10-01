@@ -110,7 +110,7 @@ function isSamePresentation(
   return createCanonicalJsonFingerprint(left) === createCanonicalJsonFingerprint(right);
 }
 
-const DASHBOARD_CLIENT_ID_SESSION_KEY = 'premium-home.dashboard.client-id.v1';
+export const DASHBOARD_CLIENT_ID_SESSION_KEY = 'casaui.dashboard.client-id.v1';
 // Where a confirmed save went, for the save status: the Casa UI integration's
 // shared_house document.
 const SHARED_HOUSE_STORAGE_LABEL = 'home_assistant:casaui/shared_house';
@@ -401,7 +401,7 @@ export function useHaDashboardLayoutPersistence({
         // The layout on screen is still the one this browser loaded itself:
         // nothing is generated or hydrated before this point.
         const decision = decideEmptySharedHouseLoad({ canManage, localDashboard: dashboardRef.current });
-        console.info('[DomusUI:persistence] load:empty', { decision });
+        console.info('[CasaUI:persistence] load:empty', { decision });
         firstRunRef.current = decision === 'first_run';
         setLoadStatus(decision);
         if (decision === 'migration_required') setStatus(statusFromResult(errorResult('migration_required')));
@@ -528,7 +528,7 @@ export function useHaDashboardLayoutPersistence({
       const isOwnPublication = result.document.publication?.originClientId === clientIdRef.current;
       const isEquivalentLayout = dashboardSignature(result.document.dashboard) ===
         dashboardSignature(dashboardRef.current);
-      console.info('[DomusUI:persistence] remote-check:newer', {
+      console.info('[CasaUI:persistence] remote-check:newer', {
         currentRevision,
         serverRevision: result.document.revision,
         diverged,
@@ -671,7 +671,7 @@ export function useHaDashboardLayoutPersistence({
     if (!userId) return errorResult('server_unauthorized');
     setStatus({ phase: 'saving' });
     const saved = await storeInitialDocument(nextDashboard, source, userId);
-    console.info('[DomusUI:persistence] first-run:repository-result', {
+    console.info('[CasaUI:persistence] first-run:repository-result', {
       status: saved.status,
       reason: saved.status === 'error' ? saved.reason ?? 'unknown' : undefined,
       revision: saved.status === 'saved' ? saved.document.revision : undefined,
@@ -705,15 +705,15 @@ export function useHaDashboardLayoutPersistence({
   ): Promise<DashboardLayoutSaveResult> => {
     const run = async (): Promise<DashboardLayoutSaveResult> => {
       if (!active || !connectionRef.current) {
-        console.warn('[DomusUI:persistence] persist:blocked', { reason: 'connection-unavailable' });
+        console.warn('[CasaUI:persistence] persist:blocked', { reason: 'connection-unavailable' });
         return errorResult('server_unavailable');
       }
       if (!permissionRef.current) {
-        console.warn('[DomusUI:persistence] persist:blocked', { reason: 'permission-unavailable' });
+        console.warn('[CasaUI:persistence] persist:blocked', { reason: 'permission-unavailable' });
         return errorResult('server_unauthorized');
       }
       if (conflictRef.current) {
-        console.warn('[DomusUI:persistence] persist:blocked', { reason: 'unresolved-conflict' });
+        console.warn('[CasaUI:persistence] persist:blocked', { reason: 'unresolved-conflict' });
         return errorResult('server_conflict');
       }
       const signature = dashboardSignature(nextDashboard);
@@ -726,14 +726,14 @@ export function useHaDashboardLayoutPersistence({
       if (awaitingHydrationRef.current) {
         if (signature && signature === persistedSignatureRef.current) {
           awaitingHydrationRef.current = false;
-          console.info('[DomusUI:persistence] hydrate:confirmed');
+          console.info('[CasaUI:persistence] hydrate:confirmed');
         } else if (signature && current) {
           // MainBoard may immediately normalize minimum sizes and automatic card
           // expansion after applying the server document. That normalized render
           // is the local baseline, not an unsaved user edit.
           persistedSignatureRef.current = signature;
           awaitingHydrationRef.current = false;
-          console.info('[DomusUI:persistence] hydrate:normalized');
+          console.info('[CasaUI:persistence] hydrate:normalized');
           return {
             ok: true,
             savedAt: Date.parse(current.updatedAt) || Date.now(),
@@ -741,17 +741,17 @@ export function useHaDashboardLayoutPersistence({
             bytes: new Blob([signature]).size,
           };
         } else {
-          console.warn('[DomusUI:persistence] persist:blocked', { reason: 'hydration-invalid' });
+          console.warn('[CasaUI:persistence] persist:blocked', { reason: 'hydration-invalid' });
           return errorResult('server_unavailable');
         }
       }
       if (!current) {
         if (firstRunRef.current) return publishFirstDocument(nextDashboard, publication.source);
         if (integrationMissingRef.current) {
-          console.warn('[DomusUI:persistence] persist:blocked', { reason: 'integration-missing' });
+          console.warn('[CasaUI:persistence] persist:blocked', { reason: 'integration-missing' });
           return errorResult('server_unsupported');
         }
-        console.warn('[DomusUI:persistence] persist:blocked', { reason: 'migration-required' });
+        console.warn('[CasaUI:persistence] persist:blocked', { reason: 'migration-required' });
         return errorResult('migration_required');
       }
 
@@ -777,7 +777,7 @@ export function useHaDashboardLayoutPersistence({
       if (latestBeforeArchive.status === 'found') {
         if (!isSameSharedHouseConfiguration(latestBeforeArchive.document, current)) {
           if (dashboardSignature(latestBeforeArchive.document.dashboard) === signature) {
-            console.info('[DomusUI:persistence] persist:already-published', {
+            console.info('[CasaUI:persistence] persist:already-published', {
               localRevision: current.revision,
               serverRevision: latestBeforeArchive.document.revision,
             });
@@ -1004,7 +1004,7 @@ export function useHaDashboardLayoutPersistence({
   );
 
   const initializeFromCurrentDashboard = useCallback(async (): Promise<DashboardLayoutSaveResult> => {
-    console.info('[DomusUI:persistence] initialize:start', {
+    console.info('[CasaUI:persistence] initialize:start', {
       active,
       connected: connectionRef.current,
       canManage: permissionRef.current,
@@ -1013,7 +1013,7 @@ export function useHaDashboardLayoutPersistence({
       loadStatus,
     });
     if (!active || !connectionRef.current) {
-      console.warn('[DomusUI:persistence] initialize:blocked', {
+      console.warn('[CasaUI:persistence] initialize:blocked', {
         reason: !active ? 'inactive-runtime' : 'connection-unavailable',
       });
       const result = errorResult('server_unavailable');
@@ -1021,7 +1021,7 @@ export function useHaDashboardLayoutPersistence({
       return result;
     }
     if (!permissionRef.current || !userId) {
-      console.warn('[DomusUI:persistence] initialize:blocked', {
+      console.warn('[CasaUI:persistence] initialize:blocked', {
         reason: !permissionRef.current ? 'permission-unavailable' : 'identity-unavailable',
       });
       const result = errorResult('server_unauthorized');
@@ -1029,7 +1029,7 @@ export function useHaDashboardLayoutPersistence({
       return result;
     }
     if (documentRef.current) {
-      console.info('[DomusUI:persistence] initialize:document-already-present', {
+      console.info('[CasaUI:persistence] initialize:document-already-present', {
         revision: documentRef.current.revision,
       });
       return persist(dashboard);
@@ -1037,7 +1037,7 @@ export function useHaDashboardLayoutPersistence({
 
     setStatus({ phase: 'saving' });
     const saved = await storeInitialDocument(dashboard, 'migration', userId);
-    console.info('[DomusUI:persistence] initialize:repository-result', {
+    console.info('[CasaUI:persistence] initialize:repository-result', {
       status: saved.status,
       reason: saved.status === 'error' ? saved.reason ?? 'unknown' : undefined,
       revision: saved.status === 'saved' ? saved.document.revision : undefined,

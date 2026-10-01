@@ -82,12 +82,12 @@ describe('radio model', () => {
       {
         'media_player.living_room_tv': { state: 'idle', rawAttributes: { friendly_name: 'Living Room TV' } },
         'media_player.bedroom_tv': { state: 'unavailable', rawAttributes: { friendly_name: 'Bedroom TV' } },
-        'media_player.spotify_spopescu': { state: 'idle', rawAttributes: { friendly_name: 'Spotify' } },
+        'media_player.spotify_sam': { state: 'idle', rawAttributes: { friendly_name: 'Spotify' } },
       },
       [
         { entityId: 'media_player.living_room_tv', platform: 'music_assistant', hiddenBy: 'user', deviceId: 'tv' },
         { entityId: 'media_player.bedroom_tv', platform: 'music_assistant' },
-        { entityId: 'media_player.spotify_spopescu', platform: 'spotify' },
+        { entityId: 'media_player.spotify_sam', platform: 'spotify' },
       ],
       [{ id: 'tv', areaId: 'sufragerie' }],
       new Map([['sufragerie', 'Sufragerie']]),

@@ -46,6 +46,13 @@ STORAGE_VERSION = 1
 DATA_STORES = "shared_documents"
 FINGERPRINT_REGEX = r"^[0-9a-f]{64}$"
 
+# The dashboard reset marker is the one Casa UI key left in the frontend
+# system data (the panel bridge lets the dashboard read and write it, and no
+# other key). Releases before 1.0 kept it under LEGACY_RESET_MARKER_KEY, a name
+# inherited from the project Casa UI started from (NOTICE.md).
+RESET_MARKER_KEY = "casaui.dashboard-reset.v1"
+LEGACY_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1"
+
 
 class _HomeAssistantBackend:
     """One document's file under .storage/."""
@@ -76,6 +83,46 @@ async def _async_frontend_system_store(hass: HomeAssistant) -> Any | None:
     except ImportError:
         return None
     return await async_system_store(hass)
+
+
+async def async_migrate_reset_marker(hass: HomeAssistant) -> None:
+    """Move the dashboard reset marker from its pre-1.0 key, once.
+
+    The value moves to RESET_MARKER_KEY unless that key already holds one,
+    and the old key is removed. The frontend system store is not a public API,
+    so a Home Assistant whose store looks different is left untouched, with
+    the reason in the log: the marker only matters while a reset is under way.
+    """
+    system_store = await _async_frontend_system_store(hass)
+    data = getattr(system_store, "data", None)
+    if not isinstance(data, dict) or LEGACY_RESET_MARKER_KEY not in data:
+        return
+    set_item = getattr(system_store, "async_set_item", None)
+    if not callable(set_item):
+        _LOGGER.warning(
+            "Casa UI could not move its dashboard reset marker from %s to %s: this Home Assistant's "
+            "frontend system data has no async_set_item",
+            LEGACY_RESET_MARKER_KEY,
+            RESET_MARKER_KEY,
+        )
+        return
+    legacy_value = data.get(LEGACY_RESET_MARKER_KEY)
+    current_value = data.get(RESET_MARKER_KEY)
+    try:
+        # Removed before the save async_set_item schedules, so the file is
+        # written once, without the old key.
+        data.pop(LEGACY_RESET_MARKER_KEY, None)
+        await set_item(RESET_MARKER_KEY, current_value if current_value is not None else legacy_value)
+    except Exception as error:  # noqa: BLE001
+        data.setdefault(LEGACY_RESET_MARKER_KEY, legacy_value)
+        _LOGGER.warning(
+            "Casa UI could not move its dashboard reset marker from %s to %s: %s",
+            LEGACY_RESET_MARKER_KEY,
+            RESET_MARKER_KEY,
+            error,
+        )
+        return
+    _LOGGER.info("Casa UI moved its dashboard reset marker to %s", RESET_MARKER_KEY)
 
 
 def _legacy_location(hass: HomeAssistant, key: str) -> CallbackLegacyLocation:

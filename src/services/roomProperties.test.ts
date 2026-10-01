@@ -20,32 +20,32 @@ import {
  */
 const REAL_FLOORS: PropertyFloorInput[] = [
   { floor_id: '22', name: '22', level: 22 },
-  { floor_id: 'acasa_soseaua_salaj_261', name: 'Etaj 9', level: 9 },
-  { floor_id: 'razmiresti_etaj', name: 'Răzmirești - Etaj', level: 1 },
-  { floor_id: 'razmiresti_parter', name: 'Răzmirești - Parter', level: 0 },
-  { floor_id: 'razmiresti_beci', name: 'Răzmirești - Beci', level: -1 },
+  { floor_id: 'acasa_strada_lalelelor_12', name: 'Etaj 9', level: 9 },
+  { floor_id: 'bradet_etaj', name: 'Brădet - Etaj', level: 1 },
+  { floor_id: 'bradet_parter', name: 'Brădet - Parter', level: 0 },
+  { floor_id: 'bradet_beci', name: 'Brădet - Beci', level: -1 },
 ];
 
 const REAL_AREAS: PropertyAreaInput[] = [
-  { area_id: 'acasa', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'bucatarie', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'debara', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'dormitor', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'hol_intrare', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'sufragerie', floor_id: 'acasa_soseaua_salaj_261' },
-  { area_id: 'beci_razmiresti', floor_id: 'razmiresti_beci' },
-  { area_id: 'bucatarie_razmiresti', floor_id: 'razmiresti_parter' },
-  { area_id: 'camera_tehnica_razmiresti', floor_id: 'razmiresti_parter' },
-  { area_id: 'sufragerie_razmiresti', floor_id: 'razmiresti_parter' },
-  { area_id: 'dormitor_alex_razmiresti', floor_id: 'razmiresti_etaj' },
-  { area_id: 'dormitor_andreea_razmiresti', floor_id: 'razmiresti_etaj' },
+  { area_id: 'acasa', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'bucatarie', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'debara', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'dormitor', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'hol_intrare', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'sufragerie', floor_id: 'acasa_strada_lalelelor_12' },
+  { area_id: 'beci_bradet', floor_id: 'bradet_beci' },
+  { area_id: 'bucatarie_bradet', floor_id: 'bradet_parter' },
+  { area_id: 'camera_tehnica_bradet', floor_id: 'bradet_parter' },
+  { area_id: 'sufragerie_bradet', floor_id: 'bradet_parter' },
+  { area_id: 'dormitor_oaspeti_bradet', floor_id: 'bradet_etaj' },
+  { area_id: 'dormitor_copii_bradet', floor_id: 'bradet_etaj' },
 ];
 
 describe('readFloorNamePrefix', () => {
   it('reads the qualifier a spaced separator puts in front of a floor name', () => {
-    expect(readFloorNamePrefix('Răzmirești - Parter')).toBe('Răzmirești');
+    expect(readFloorNamePrefix('Brădet - Parter')).toBe('Brădet');
     expect(readFloorNamePrefix('Casa mare | Etaj 1')).toBe('Casa mare');
-    expect(readFloorNamePrefix('Sălaj 261: Etaj 9')).toBe('Sălaj 261');
+    expect(readFloorNamePrefix('Lalelelor 12: Etaj 9')).toBe('Lalelelor 12');
   });
 
   it('refuses hyphens that are part of a word, so ordinary names never split', () => {
@@ -66,27 +66,27 @@ describe('deriveRoomProperties on the real two-property registry', () => {
     expect(properties).toHaveLength(2);
   });
 
-  it('groups the three Răzmirești floors by the qualifier in their names', () => {
-    const razmiresti = properties.find((property) => property.name === 'Răzmirești');
-    expect(razmiresti).toBeDefined();
-    expect(razmiresti?.origin).toBe('prefix');
-    expect(razmiresti?.floorIds).toEqual(['razmiresti_etaj', 'razmiresti_parter', 'razmiresti_beci']);
-    expect(razmiresti?.areaIds).toEqual([
-      'beci_razmiresti',
-      'bucatarie_razmiresti',
-      'camera_tehnica_razmiresti',
-      'sufragerie_razmiresti',
-      'dormitor_alex_razmiresti',
-      'dormitor_andreea_razmiresti',
+  it('groups the three Brădet floors by the qualifier in their names', () => {
+    const bradet = properties.find((property) => property.name === 'Brădet');
+    expect(bradet).toBeDefined();
+    expect(bradet?.origin).toBe('prefix');
+    expect(bradet?.floorIds).toEqual(['bradet_etaj', 'bradet_parter', 'bradet_beci']);
+    expect(bradet?.areaIds).toEqual([
+      'beci_bradet',
+      'bucatarie_bradet',
+      'camera_tehnica_bradet',
+      'sufragerie_bradet',
+      'dormitor_oaspeti_bradet',
+      'dormitor_copii_bradet',
     ]);
     // A prefix the user typed in Home Assistant is a name, not a guess.
-    expect(razmiresti?.needsName).toBe(false);
+    expect(bradet?.needsName).toBe(false);
   });
 
   it('keeps the ninth-floor apartment and the stray "22" floor in one remainder', () => {
     const remainder = properties.find((property) => property.id === REMAINDER_PROPERTY_ID);
     expect(remainder).toBeDefined();
-    expect(remainder?.floorIds).toEqual(['22', 'acasa_soseaua_salaj_261']);
+    expect(remainder?.floorIds).toEqual(['22', 'acasa_strada_lalelelor_12']);
     expect(remainder?.areaIds).toHaveLength(6);
   });
 
@@ -95,15 +95,15 @@ describe('deriveRoomProperties on the real two-property registry', () => {
     expect(remainder?.derivedName).toBe('Etaj 9');
     expect(remainder?.name).toBe('Etaj 9');
     // The floor id records the address and the name records the storey. The
-    // interface must never show `acasa_soseaua_salaj_261`.
-    expect(remainder?.name).not.toContain('acasa_soseaua_salaj_261');
+    // interface must never show `acasa_strada_lalelelor_12`.
+    expect(remainder?.name).not.toContain('acasa_strada_lalelelor_12');
     // It is a guess read off one floor, so the user is invited to correct it.
     expect(remainder?.needsName).toBe(true);
   });
 
-  it('does not let the id/name mismatch merge the apartment into Răzmirești', () => {
-    const razmiresti = properties.find((property) => property.origin === 'prefix');
-    expect(razmiresti?.floorIds).not.toContain('acasa_soseaua_salaj_261');
+  it('does not let the id/name mismatch merge the apartment into Brădet', () => {
+    const bradet = properties.find((property) => property.origin === 'prefix');
+    expect(bradet?.floorIds).not.toContain('acasa_strada_lalelelor_12');
   });
 });
 
@@ -128,8 +128,8 @@ describe('deriveRoomProperties on a single-property home', () => {
 
   it('returns one property when every floor carries the same qualifier', () => {
     const floors: PropertyFloorInput[] = [
-      { floor_id: 'razmiresti_parter', name: 'Răzmirești - Parter', level: 0 },
-      { floor_id: 'razmiresti_etaj', name: 'Răzmirești - Etaj', level: 1 },
+      { floor_id: 'bradet_parter', name: 'Brădet - Parter', level: 0 },
+      { floor_id: 'bradet_etaj', name: 'Brădet - Etaj', level: 1 },
     ];
     expect(deriveRoomProperties(floors, [])).toHaveLength(1);
   });
@@ -143,14 +143,14 @@ describe('deriveRoomProperties on a single-property home', () => {
 describe('deriveRoomProperties rescue and override rules', () => {
   it('rescues a floor whose name lost its qualifier but whose id still carries it', () => {
     const floors: PropertyFloorInput[] = [
-      { floor_id: 'razmiresti_parter', name: 'Răzmirești - Parter', level: 0 },
+      { floor_id: 'bradet_parter', name: 'Brădet - Parter', level: 0 },
       // Renamed in Home Assistant, id untouched, as Home Assistant leaves it.
-      { floor_id: 'razmiresti_beci', name: 'Beci', level: -1 },
-      { floor_id: 'acasa_soseaua_salaj_261', name: 'Etaj 9', level: 9 },
+      { floor_id: 'bradet_beci', name: 'Beci', level: -1 },
+      { floor_id: 'acasa_strada_lalelelor_12', name: 'Etaj 9', level: 9 },
     ];
     const properties = deriveRoomProperties(floors, []);
-    const razmiresti = properties.find((property) => property.origin === 'prefix');
-    expect(razmiresti?.floorIds).toEqual(['razmiresti_parter', 'razmiresti_beci']);
+    const bradet = properties.find((property) => property.origin === 'prefix');
+    expect(bradet?.floorIds).toEqual(['bradet_parter', 'bradet_beci']);
   });
 
   it('rescues through an alias as well as through the id', () => {
@@ -164,25 +164,25 @@ describe('deriveRoomProperties rescue and override rules', () => {
     expect(properties.find((property) => property.id === REMAINDER_PROPERTY_ID)?.floorIds).toEqual(['c']);
   });
 
-  it('lets the user move the stray "22" floor into Răzmirești', () => {
+  it('lets the user move the stray "22" floor into Brădet', () => {
     const properties = deriveRoomProperties(REAL_FLOORS, REAL_AREAS, {
-      floorAssignments: { '22': 'prefix:razmiresti' },
+      floorAssignments: { '22': 'prefix:bradet' },
       names: {},
     });
     expect(properties).toHaveLength(2);
     expect(properties.find((property) => property.origin === 'prefix')?.floorIds).toContain('22');
     expect(properties.find((property) => property.id === REMAINDER_PROPERTY_ID)?.floorIds).toEqual([
-      'acasa_soseaua_salaj_261',
+      'acasa_strada_lalelelor_12',
     ]);
   });
 
   it('lets the user name the remainder, and keeps the derived name alongside', () => {
     const properties = deriveRoomProperties(REAL_FLOORS, REAL_AREAS, {
       floorAssignments: {},
-      names: { [REMAINDER_PROPERTY_ID]: 'Sălaj 261' },
+      names: { [REMAINDER_PROPERTY_ID]: 'Lalelelor 12' },
     });
     const remainder = properties.find((property) => property.id === REMAINDER_PROPERTY_ID);
-    expect(remainder?.name).toBe('Sălaj 261');
+    expect(remainder?.name).toBe('Lalelelor 12');
     expect(remainder?.derivedName).toBe('Etaj 9');
     expect(remainder?.needsName).toBe(false);
   });
@@ -226,15 +226,15 @@ describe('overrides housekeeping', () => {
 
   it('drops assignments for floors that no longer exist', () => {
     const pruned = pruneRoomPropertyOverrides(
-      { floorAssignments: { '22': 'prefix:razmiresti', ghost: 'custom:1' }, names: { 'custom:1': 'X' } },
+      { floorAssignments: { '22': 'prefix:bradet', ghost: 'custom:1' }, names: { 'custom:1': 'X' } },
       REAL_FLOORS,
     );
-    expect(pruned.floorAssignments).toEqual({ '22': 'prefix:razmiresti' });
+    expect(pruned.floorAssignments).toEqual({ '22': 'prefix:bradet' });
     expect(pruned.names).toEqual({});
   });
 
   it('allocates the first free custom id', () => {
-    expect(nextCustomPropertyId([REMAINDER_PROPERTY_ID, 'prefix:razmiresti'])).toBe('custom:1');
+    expect(nextCustomPropertyId([REMAINDER_PROPERTY_ID, 'prefix:bradet'])).toBe('custom:1');
     expect(nextCustomPropertyId(['custom:1', 'custom:3'])).toBe('custom:2');
   });
 

@@ -41,9 +41,9 @@ const baseProps = {
   widgets: [],
   houseMembers: [
     {
-      id: 'person.mattia',
-      name: 'Mattia',
-      avatarUrl: '/avatars/mattia.jpg',
+      id: 'person.elena',
+      name: 'Elena',
+      avatarUrl: '/avatars/elena.jpg',
       isCurrent: true,
     },
   ],
@@ -52,9 +52,9 @@ const baseProps = {
 };
 
 const profile = {
-  name: 'Mattia',
-  detail: 'mattia@example.com',
-  avatarUrl: '/avatars/mattia.jpg',
+  name: 'Elena',
+  detail: 'elena@example.com',
+  avatarUrl: '/avatars/elena.jpg',
   onOpen: vi.fn(),
 };
 
@@ -114,7 +114,7 @@ describe('SettingsDashboard hub', () => {
         title: 'La mia casa',
         rows: ['Salute della casa', 'Stanze e piani', 'Persone e accessi', 'Avvisi e attenzione', 'Sicurezza'],
       },
-      { title: 'Per me', rows: ['Mattia', 'Aspetto', 'Lingua', 'Modalità tablet a parete'] },
+      { title: 'Per me', rows: ['Elena', 'Aspetto', 'Lingua', 'Modalità tablet a parete'] },
       {
         title: 'Amministrazione',
         rows: [
@@ -133,7 +133,7 @@ describe('SettingsDashboard hub', () => {
     expect(screen.getByRole('button', { name: /^Stanze e piani\s*2 stanze/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Centro aggiornamenti\s*1 aggiornamento/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Aspetto\s*Sistema/ })).toBeTruthy();
-    expect(screen.getByRole('img', { name: 'Mattia' })).toBeTruthy();
+    expect(screen.getByRole('img', { name: 'Elena' })).toBeTruthy();
     // No card that lifts on hover, no glass.
     expect(document.querySelector('[class*="hover:-translate-y"]')).toBeNull();
     expect(document.querySelector('[class*="backdrop-blur"]')).toBeNull();
@@ -148,7 +148,7 @@ describe('SettingsDashboard hub', () => {
 
     expect(hubGroups()).toEqual([
       { title: 'La mia casa', rows: ['Salute della casa', 'Avvisi e attenzione', 'Notifiche'] },
-      { title: 'Per me', rows: ['Mattia', 'Lingua', 'Modalità tablet a parete'] },
+      { title: 'Per me', rows: ['Elena', 'Lingua', 'Modalità tablet a parete'] },
       { title: 'Home Assistant', rows: ['Connessione', 'Sistema'] },
     ]);
     for (const hidden of ['Dispositivi', 'Entità', 'Avanzate', 'Persone e accessi', 'Sicurezza']) {
@@ -191,7 +191,7 @@ describe('SettingsDashboard hub', () => {
       '/settings/advanced',
     ]);
 
-    fireEvent.click(screen.getByRole('button', { name: /^Mattia/ }));
+    fireEvent.click(screen.getByRole('button', { name: /^Elena/ }));
     expect(profile.onOpen).toHaveBeenCalledTimes(1);
   });
 
@@ -561,9 +561,9 @@ describe('SettingsDashboard pages', () => {
             'sensor.speedtest_descarcare': sensor('47.74', 'Mbit/s', { friendly_name: 'SpeedTest Descărcare' }),
             'sensor.8_8_8_8_round_trip_time_average': sensor('6.178', 'ms'),
             'sensor.tp_link_router_external_ip': sensor('188.26.38.33'),
-            'sensor.local_ip': sensor('192.168.0.50', undefined, { friendly_name: 'Local IP' }),
+            'sensor.local_ip': sensor('192.168.1.50', undefined, { friendly_name: 'Local IP' }),
             'binary_sensor.rpi_power_status': sensor('off', undefined, { device_class: 'problem' }),
-            'binary_sensor.zigbee_coordonator_oprit': sensor('off', undefined, { device_class: 'problem' }),
+            'binary_sensor.zigbee_coordinator_down': sensor('off', undefined, { device_class: 'problem' }),
             'sensor.backup_backup_manager_state': sensor('idle', undefined, { device_class: 'enum' }),
           }}
         />
@@ -576,7 +576,7 @@ describe('SettingsDashboard pages', () => {
     // Italian writes a decimal comma, as Romanian does.
     expect(screen.getByText('2,5 GiB / 7,8 GiB')).toBeTruthy();
     expect(screen.getByText('0,34')).toBeTruthy();
-    expect(screen.getByText('192.168.0.50')).toBeTruthy();
+    expect(screen.getByText('192.168.1.50')).toBeTruthy();
     expect(screen.getByText('IP pubblico')).toBeTruthy();
     expect(screen.getByText('188.26.38.33')).toBeTruthy();
     expect(screen.getByText('6,2 ms')).toBeTruthy();

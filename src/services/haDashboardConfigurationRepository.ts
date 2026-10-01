@@ -107,7 +107,7 @@ function logPersistence(
   details: Record<string, unknown> = {},
 ) {
   const logger = level === 'error' ? console.error : level === 'warn' ? console.warn : console.info;
-  logger(`[DomusUI:persistence] ${event}`, details);
+  logger(`[CasaUI:persistence] ${event}`, details);
 }
 
 function hasStoredValue(value: unknown): value is HaStoredValueResponse {

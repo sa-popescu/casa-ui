@@ -16,11 +16,11 @@ const sharedProps = {
   menuSubtitle: 'Account e persone',
   detailTitle: 'Persone/Membri',
   detailSubtitle: 'Utenti e ruoli',
-  displayName: 'Mattia',
-  displayEmail: 'mattia@example.com',
+  displayName: 'Elena',
+  displayEmail: 'elena@example.com',
   displayRole: 'Owner',
   avatarSrc: '/avatar.png',
-  avatarAlt: 'Mattia',
+  avatarAlt: 'Elena',
   onAvatarError: vi.fn(),
   onBack: vi.fn(),
   onClose: vi.fn(),
@@ -72,7 +72,7 @@ describe('SettingsManagementShell', () => {
       />,
     );
 
-    expect(screen.getByText('Mattia')).toBeTruthy();
+    expect(screen.getByText('Elena')).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Sicurezza' })).toBeTruthy();
     expect(screen.queryByText('Contenuto dettaglio')).toBeNull();
 

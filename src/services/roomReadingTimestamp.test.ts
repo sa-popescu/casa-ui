@@ -10,7 +10,7 @@ describe('parseReadingTimestamp', () => {
 
   it('leaves ordinary text alone', () => {
     expect(parseReadingTimestamp('Idle')).toBeNull();
-    expect(parseReadingTimestamp('Bluemouse')).toBeNull();
+    expect(parseReadingTimestamp('Garden')).toBeNull();
     // A date without a time or a zone is not what a timestamp sensor sends.
     expect(parseReadingTimestamp('2026-09-10')).toBeNull();
     expect(parseReadingTimestamp('2026-09-10T01:13:54')).toBeNull();

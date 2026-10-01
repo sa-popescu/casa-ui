@@ -38,20 +38,20 @@ describe('pickWeatherEntityId', () => {
   it('fills in for a chosen entity that is not answering, and says whose place it takes', () => {
     const withChoiceDown: HaEntityStateMap = {
       ...states,
-      'weather.motometeo': { state: 'unavailable', rawAttributes: { friendly_name: 'MotoMeteo', supported_features: 3 } },
+      'weather.ride_forecast': { state: 'unavailable', rawAttributes: { friendly_name: 'Ride Forecast', supported_features: 3 } },
     };
-    const shown = pickWeatherEntityId(withChoiceDown, 'weather.motometeo');
+    const shown = pickWeatherEntityId(withChoiceDown, 'weather.ride_forecast');
     expect(shown).toBe('weather.appleweather');
-    expect(weatherStandInFor(withChoiceDown, 'weather.motometeo', shown)).toBe('MotoMeteo');
+    expect(weatherStandInFor(withChoiceDown, 'weather.ride_forecast', shown)).toBe('Ride Forecast');
     expect(weatherStandInFor(states, 'weather.openweathermap', 'weather.openweathermap')).toBeNull();
   });
 
   it('keeps an unavailable choice when nothing else answers', () => {
     const allDown: HaEntityStateMap = {
-      'weather.motometeo': { state: 'unavailable', rawAttributes: { supported_features: 3 } },
+      'weather.ride_forecast': { state: 'unavailable', rawAttributes: { supported_features: 3 } },
       'weather.other': { state: 'unavailable', rawAttributes: {} },
     };
-    expect(pickWeatherEntityId(allDown, 'weather.motometeo')).toBe('weather.motometeo');
+    expect(pickWeatherEntityId(allDown, 'weather.ride_forecast')).toBe('weather.ride_forecast');
   });
 
   it('ignores a chosen entity that no longer exists', () => {
@@ -77,29 +77,29 @@ describe('pickWeatherEntityId', () => {
     };
     expect(pickWeatherEntityId({
       'weather.appleweather': { state: 'cloudy', rawAttributes: readings },
-      'weather.motometeo': { state: 'cloudy', rawAttributes: { ...readings, ozone: 55 } },
-    })).toBe('weather.motometeo');
+      'weather.ride_forecast': { state: 'cloudy', rawAttributes: { ...readings, ozone: 55 } },
+    })).toBe('weather.ride_forecast');
   });
 });
 
 describe('findWeatherCompanions', () => {
   const companionStates: HaEntityStateMap = {
-    'weather.motometeo': { state: 'cloudy', rawAttributes: { friendly_name: 'MotoMeteo' } },
-    'sensor.motometeo_scor_moto': { state: '100', rawAttributes: { friendly_name: 'MotoMeteo scor moto' } },
-    'sensor.motometeo_pm2_5': {
+    'weather.ride_forecast': { state: 'cloudy', rawAttributes: { friendly_name: 'Ride Forecast' } },
+    'sensor.ride_forecast_scor_moto': { state: '100', rawAttributes: { friendly_name: 'Ride Forecast scor moto' } },
+    'sensor.ride_forecast_pm2_5': {
       state: '9.3',
-      rawAttributes: { friendly_name: 'MotoMeteo PM2.5', unit_of_measurement: 'µg/m³' },
+      rawAttributes: { friendly_name: 'Ride Forecast PM2.5', unit_of_measurement: 'µg/m³' },
     },
-    'binary_sensor.motometeo_risc_inghet': { state: 'off', rawAttributes: { friendly_name: 'MotoMeteo risc de îngheț' } },
-    'sensor.motometeo_polen': { state: 'unavailable', rawAttributes: { friendly_name: 'MotoMeteo polen' } },
-    'sensor.motometeorology': { state: '1', rawAttributes: { friendly_name: 'Other' } },
+    'binary_sensor.ride_forecast_risc_inghet': { state: 'off', rawAttributes: { friendly_name: 'Ride Forecast risc de îngheț' } },
+    'sensor.ride_forecast_polen': { state: 'unavailable', rawAttributes: { friendly_name: 'Ride Forecast polen' } },
+    'sensor.ride_forecastrology': { state: '1', rawAttributes: { friendly_name: 'Other' } },
   };
 
   it('lists the sensors named after the weather entity, without its name', () => {
-    expect(findWeatherCompanions('weather.motometeo', companionStates)).toEqual([
-      { entityId: 'sensor.motometeo_scor_moto', label: 'Scor moto', state: '100', numericValue: 100, isBinary: false },
-      { entityId: 'sensor.motometeo_pm2_5', label: 'PM2.5', state: '9.3', numericValue: 9.3, unit: 'µg/m³', isBinary: false },
-      { entityId: 'binary_sensor.motometeo_risc_inghet', label: 'Risc de îngheț', state: 'off', isBinary: true },
+    expect(findWeatherCompanions('weather.ride_forecast', companionStates)).toEqual([
+      { entityId: 'sensor.ride_forecast_scor_moto', label: 'Scor moto', state: '100', numericValue: 100, isBinary: false },
+      { entityId: 'sensor.ride_forecast_pm2_5', label: 'PM2.5', state: '9.3', numericValue: 9.3, unit: 'µg/m³', isBinary: false },
+      { entityId: 'binary_sensor.ride_forecast_risc_inghet', label: 'Risc de îngheț', state: 'off', isBinary: true },
     ]);
   });
 

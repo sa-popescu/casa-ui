@@ -48,7 +48,7 @@ describe('Home Assistant panel bridge schema', () => {
       completedAt: '2026-08-25T10:00:01.000Z',
       requestedByUserId: 'owner-1',
     };
-    const resetKey = 'premium-home.dashboard-reset.v1';
+    const resetKey = 'casaui.dashboard-reset.v1';
     expect(validatePanelApiMessage({ type: 'frontend/get_system_data', key: resetKey })).toBe(true);
     expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: resetKey, value: marker })).toBe(true);
     expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key: resetKey, value: null })).toBe(true);
@@ -60,7 +60,7 @@ describe('Home Assistant panel bridge schema', () => {
     // The keys the shared documents lived under before 0.1.0-beta.28 are
     // neither read nor written any more: the integration keeps the documents.
     const house = {
-      schema: 'premium-home-house-configuration',
+      schema: 'casaui-house-configuration',
       version: 1,
       revision: 2,
       updatedAt: '2026-09-30T08:00:00.000Z',
@@ -70,7 +70,7 @@ describe('Home Assistant panel bridge schema', () => {
       rooms: {},
     };
     const history = {
-      schema: 'premium-home-dashboard-revision-history',
+      schema: 'casaui-dashboard-revision-history',
       version: 1,
       updatedAt: '2026-08-05T10:00:00.000Z',
       entries: [],
@@ -87,6 +87,8 @@ describe('Home Assistant panel bridge schema', () => {
       ['premium-home.shared-house.v1', house],
       ['premium-home.dashboard-revisions.v1', history],
       ['casaui.app-configurations.v1', apps],
+      // Where releases before 1.0 kept the reset marker; the integration moves it.
+      ['premium-home.dashboard-reset.v1', marker],
     ] as const) {
       expect(validatePanelApiMessage({ type: 'frontend/get_system_data', key })).toBe(false);
       expect(validatePanelApiMessage({ type: 'frontend/set_system_data', key, value })).toBe(false);
@@ -99,7 +101,7 @@ describe('Home Assistant panel bridge schema', () => {
   it('passes the shared document commands in their exact shapes only', () => {
     const fingerprint = 'ab'.repeat(32);
     const house = {
-      schema: 'premium-home-house-configuration',
+      schema: 'casaui-house-configuration',
       version: 1,
       revision: 2,
       updatedAt: '2026-09-30T08:00:00.000Z',
@@ -117,7 +119,7 @@ describe('Home Assistant panel bridge schema', () => {
       apps: { 'tv.digitv': { favourites: [] } },
     };
     const history = {
-      schema: 'premium-home-dashboard-revision-history',
+      schema: 'casaui-dashboard-revision-history',
       version: 1,
       updatedAt: '2026-09-30T08:00:00.000Z',
       entries: [],

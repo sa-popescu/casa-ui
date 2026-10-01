@@ -167,7 +167,7 @@ describe('HA dashboard configuration repository', () => {
 describe('HA dashboard configuration repository through the Casa UI integration', () => {
   function historyWith(...revisions: number[]) {
     return {
-      schema: 'premium-home-dashboard-revision-history',
+      schema: 'casaui-dashboard-revision-history',
       version: 1,
       updatedAt: '2026-08-04T10:00:00.000Z',
       entries: revisions.map((revision) => ({

@@ -11,7 +11,7 @@ import type { ClientLogReport } from './clientLogProtocol';
 
 const START = Date.parse('2026-09-30T08:00:00.000Z');
 const TABLET_UA =
-  'Mozilla/5.0 (Linux; Android 14; Lenovo TB-X606F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
+  'Mozilla/5.0 (Linux; Android 14; Pixel Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36';
 
 class MemoryStorage implements Storage {
   private readonly items = new Map<string, string>();

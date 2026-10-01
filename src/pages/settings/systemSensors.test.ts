@@ -62,7 +62,7 @@ const liveStates: HaEntityStateMap = {
   'sensor.speedtest_incarcare': entity('24.04', { unit: 'Mbit/s', name: 'SpeedTest Încărcare' }),
   'sensor.speedtest_ping': entity('1800000', { unit: 'ms', name: 'SpeedTest Ping' }),
   'sensor.tp_link_router_external_ip': entity('188.26.38.33', { name: 'TP-Link router External IP' }),
-  'sensor.local_ip': entity('192.168.0.50', { name: 'Local IP' }),
+  'sensor.local_ip': entity('192.168.1.50', { name: 'Local IP' }),
   'binary_sensor.tp_link_router_wan_status': entity('on', { name: 'TP-Link router WAN status', deviceClass: 'connectivity' }),
   'sensor.tp_link_router_download_speed': entity('12.1', { unit: 'KiB/s', name: 'TP-Link router Download speed' }),
   'binary_sensor.rpi_power_status': entity('off', { name: 'RPi Power status', deviceClass: 'problem' }),
@@ -72,8 +72,8 @@ const liveStates: HaEntityStateMap = {
   'sensor.backup_next_scheduled_automatic_backup': entity('2026-09-30T03:10:00+00:00', { deviceClass: 'timestamp' }),
   'binary_sensor.backups_stale': entity('off', { name: 'Backups Stale', deviceClass: 'problem' }),
   'sensor.backup_state': entity('backed_up', { name: 'Backup State' }),
-  'binary_sensor.zigbee_coordonator_oprit': entity('off', { name: 'Zigbee coordonator oprit', deviceClass: 'problem' }),
-  'input_datetime.zigbee_ultima_resetare_radio': entity('2026-09-28 14:03:00', {
+  'binary_sensor.zigbee_coordinator_down': entity('off', { name: 'Zigbee coordonator oprit', deviceClass: 'problem' }),
+  'input_datetime.zigbee_last_radio_reset': entity('2026-09-28 14:03:00', {
     name: 'Zigbee ultima resetare radio',
     attributes: { timestamp: 1_790_604_180 },
   }),
@@ -114,8 +114,8 @@ describe('classifySystemSensor', () => {
     ['sensor.backup_last_successful_automatic_backup', 'backupTimestamp'],
     ['sensor.backup_next_scheduled_automatic_backup', 'backupNext'],
     ['binary_sensor.backups_stale', 'backupsStale'],
-    ['binary_sensor.zigbee_coordonator_oprit', 'zigbeeCoordinator'],
-    ['input_datetime.zigbee_ultima_resetare_radio', 'zigbeeLastReset'],
+    ['binary_sensor.zigbee_coordinator_down', 'zigbeeCoordinator'],
+    ['input_datetime.zigbee_last_radio_reset', 'zigbeeLastReset'],
     ['sensor.home_assistant_core_cpu_percent', 'coreCpu'],
     ['sensor.home_assistant_core_memory_percent', 'coreMemory'],
     ['sensor.home_assistant_operating_system_version', 'osVersion'],
@@ -168,7 +168,7 @@ describe('classifySystemSensor', () => {
     expect(classifySystemSensor('sensor.myip', entity('188.26.38.33'), 'dnsip')).toBe('publicIp');
     // A public address under a generic name is still the public one.
     expect(classifySystemSensor('sensor.router_ip', entity('188.26.38.33'))).toBe('publicIp');
-    expect(classifySystemSensor('sensor.router_ip', entity('192.168.0.1'))).toBe('ipAddress');
+    expect(classifySystemSensor('sensor.router_ip', entity('192.168.1.1'))).toBe('ipAddress');
   });
 
   it('reads Romanian and Italian names with or without diacritics', () => {
@@ -192,7 +192,7 @@ describe('pickPreferredSensor', () => {
   });
 
   it('prefers the local_ip integration and keeps the public address apart', () => {
-    expect(pickPreferredSensor(matches, 'ipAddress')?.entity.state).toBe('192.168.0.50');
+    expect(pickPreferredSensor(matches, 'ipAddress')?.entity.state).toBe('192.168.1.50');
     expect(pickPreferredSensor(matches, 'publicIp')?.entity.state).toBe('188.26.38.33');
   });
 
@@ -283,15 +283,15 @@ describe('binaryHealth', () => {
   });
 
   it('reads a negative name when there is no device class', () => {
-    expect(binaryHealth({ entityId: 'binary_sensor.zigbee_coordonator_oprit', entity: entity('on') })).toBe('problem');
-    expect(binaryHealth({ entityId: 'binary_sensor.zigbee_coordonator_oprit', entity: entity('off') })).toBe('ok');
+    expect(binaryHealth({ entityId: 'binary_sensor.zigbee_coordinator_down', entity: entity('on') })).toBe('problem');
+    expect(binaryHealth({ entityId: 'binary_sensor.zigbee_coordinator_down', entity: entity('off') })).toBe('ok');
     expect(binaryHealth({ entityId: 'binary_sensor.internet_connection', entity: entity('unavailable') })).toBe('unknown');
   });
 });
 
 describe('helpers', () => {
   it('reads timestamps from sensors and input_datetime helpers', () => {
-    expect(resolveTimestampMs(must(liveStates['input_datetime.zigbee_ultima_resetare_radio'], 'input_datetime.zigbee_ultima_resetare_radio'))).toBe(1_790_604_180_000);
+    expect(resolveTimestampMs(must(liveStates['input_datetime.zigbee_last_radio_reset'], 'input_datetime.zigbee_last_radio_reset'))).toBe(1_790_604_180_000);
     expect(resolveTimestampMs(entity('2026-09-29T03:12:00+00:00'))).toBe(Date.parse('2026-09-29T03:12:00+00:00'));
     expect(resolveTimestampMs(entity('unknown'))).toBeNull();
     expect(resolveTimestampMs(entity('idle'))).toBeNull();
@@ -309,7 +309,7 @@ describe('helpers', () => {
   });
 
   it('tells private from public addresses', () => {
-    expect(isPrivateIpv4('192.168.0.50')).toBe(true);
+    expect(isPrivateIpv4('192.168.1.50')).toBe(true);
     expect(isPrivateIpv4('172.30.32.1')).toBe(true);
     expect(isPrivateIpv4('188.26.38.33')).toBe(false);
   });

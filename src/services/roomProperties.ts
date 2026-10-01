@@ -20,14 +20,14 @@
  * first breaks every installation while the second breaks the rare one. So the
  * grouping only splits on positive evidence of separation, and the only signal
  * that is positive evidence is a floor name that carries a property qualifier
- * in front of a separator: "Răzmirești - Parter". Nobody writes that unless
+ * in front of a separator: "Brădet - Parter". Nobody writes that unless
  * they had two places to tell apart and no field to put them in.
  *
  * Signals that were considered and rejected as the primary rule:
  *
  * - *First token of the floor id.* Real ids do not cooperate. In the
  *   installation this was built for, "Etaj 9" has the id
- *   `acasa_soseaua_salaj_261` — the id records the address, the name records
+ *   `acasa_strada_lalelelor_12` — the id records the address, the name records
  *   the storey, and the two never agree. Worse, a plain single home yields
  *   `piano_terra`, `primo_piano`, `seminterrato`, whose first tokens all
  *   differ, so id-token grouping would shatter an ordinary home into three
@@ -38,7 +38,7 @@
  *   another would merge; a home with a detached garage at level -3 would split.
  *   Levels describe height, not address.
  * - *Area names.* The areas here do carry the property in parentheses —
- *   "Bucătărie (Razmiresti)" — but only because there was nowhere else to put
+ *   "Bucătărie (Bradet)" — but only because there was nowhere else to put
  *   it, and only on the floors that needed disambiguating. Parsing user text
  *   out of parentheses to decide the shape of the interface is guessing.
  *
@@ -57,8 +57,8 @@
  *    evidence of separation.
  * 4. Rescue pass: a floor in the remainder whose id or alias begins with the
  *    token sequence of an established prefix joins that prefix's property.
- *    This is what catches a floor renamed from "Răzmirești - Beci" to "Beci"
- *    while the id stayed `razmiresti_beci`.
+ *    This is what catches a floor renamed from "Brădet - Beci" to "Beci"
+ *    while the id stayed `bradet_beci`.
  * 5. The user's stored assignments are applied last and win over everything.
  */
 
@@ -130,8 +130,8 @@ function stripDiacritics(value: string) {
 
 /**
  * Comparison key for a piece of registry text. Romanian comma-below ș and ț,
- * Italian accents and casing all have to fall away before "Răzmirești" in a
- * name can be recognised as the same thing as `razmiresti` in an id.
+ * Italian accents and casing all have to fall away before "Brădet" in a
+ * name can be recognised as the same thing as `bradet` in an id.
  */
 export function normalizePropertyKey(value: string) {
   return stripDiacritics(value)

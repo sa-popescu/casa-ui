@@ -36,7 +36,7 @@ function activation(modeId: string, overrides: Record<string, unknown> = {}) {
     source: 'user',
     trigger: null,
     user_id: 'u1',
-    user_name: 'Andrei',
+    user_name: 'Sam',
     ...overrides,
   };
 }

@@ -116,7 +116,7 @@ const IRRIGATION_JS_DAY_TO_TOKEN = ['sun', 'mon', 'tue', 'wed', 'thu', 'fri', 's
 const DEFAULT_ZONE_BASE_DURATION = 10;
 
 // Every entity id starts empty. The previous defaults named entities that only
-// existed in the upstream demo home, which made the interface talk about a rain
+// existed in an earlier demo home, which made the interface talk about a rain
 // sensor and a water meter nobody had connected.
 const DEFAULT_IRRIGATION_CONFIG = {
   rainSensorEnabled: false,

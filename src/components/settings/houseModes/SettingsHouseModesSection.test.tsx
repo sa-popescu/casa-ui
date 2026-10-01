@@ -23,7 +23,7 @@ const states: HaEntityStateMap = {
   'climate.acgree': { state: 'off', rawAttributes: { friendly_name: 'AC Gree' } },
   'script.plecare': { state: 'off', rawAttributes: { friendly_name: 'Leaving' } },
   'lock.usa': { state: 'locked', rawAttributes: { friendly_name: 'Front door' } },
-  'person.andrei': { state: 'home', rawAttributes: { friendly_name: 'Andrei' } },
+  'person.sam': { state: 'home', rawAttributes: { friendly_name: 'Sam' } },
 };
 
 function setup(canEdit: boolean, respondToSet?: (message: Record<string, unknown>) => unknown) {

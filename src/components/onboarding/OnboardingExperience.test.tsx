@@ -103,7 +103,7 @@ describe('OnboardingExperience panel discovery', () => {
         updated_at: '2026-08-26T08:30:00+00:00',
         fingerprint: 'a'.repeat(64),
         value: {
-          schema: 'premium-home-house-configuration',
+          schema: 'casaui-house-configuration',
           version: 1,
           revision: 44,
           updatedAt: '2026-08-26T08:30:00.000Z',

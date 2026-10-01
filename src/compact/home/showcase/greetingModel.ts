@@ -31,8 +31,8 @@ export function greetingKey(date: Date): TranslationKey {
 }
 
 /**
- * "Andrei Popescu" → "Andrei". An e-mail address stands for its local part
- * ("andrei.popescu@…" → "Andrei"), and a user name without letters is no name.
+ * "Sam Carter" → "Sam". An e-mail address stands for its local part
+ * ("sam.carter@…" → "Sam"), and a user name without letters is no name.
  */
 export function firstName(name: string | null | undefined): string {
   const trimmed = (name ?? '').trim();

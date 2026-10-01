@@ -23,7 +23,7 @@ function result(overrides: Partial<HouseModeActivation> = {}): HouseModeActivati
     finishedAt: '2026-09-30T20:00:01+00:00',
     source: 'user',
     trigger: null,
-    userName: 'Andrei',
+    userName: 'Sam',
     ...overrides,
   };
 }

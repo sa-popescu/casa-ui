@@ -1,6 +1,6 @@
 /**
  * A Home Assistant that answers the energy insights' commands from fixtures,
- * shaped like the owner's installation (Home Assistant 2026.9: no Energy
+ * shaped like a typical installation (Home Assistant 2026.9: no Energy
  * dashboard, plugs with power statistics and one energy counter). Every
  * message is checked against the panel bridge allow-list first, as the real
  * parent would.
@@ -25,7 +25,7 @@ export const OWNER_STATISTIC_IDS = [
     statistics_unit_of_measurement: 'kWh',
     unit_class: 'energy',
   },
-  ...['sensor.socket_ozonepurifier_current_consumption', 'sensor.light_air_base_filter_power', 'sensor.litiera_akos_power'].map(
+  ...['sensor.socket_ozonepurifier_current_consumption', 'sensor.light_air_base_filter_power', 'sensor.litiera_zoe_power'].map(
     (statisticId) => ({
       statistic_id: statisticId,
       display_unit_of_measurement: 'W',

@@ -12,7 +12,7 @@ export function sampleRule(kind: NotificationRuleKind, overrides: Record<string,
     enabled: true,
     entities: [] as string[],
     minutes: 0,
-    recipients: ['person.andrei'],
+    recipients: ['person.sam'],
     quiet_hours: null,
     repeat_minutes: null,
   };

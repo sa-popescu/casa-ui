@@ -28,11 +28,11 @@ describe('security auth rate limiting', () => {
     const status = getAuthRateLimitStatus(state, now + 5);
 
     expect(formatAuthRateLimitMessage(status, 'en')).toBe('Too many failed attempts. Try again in 5 min.');
-    document.documentElement.dataset.domusLocale = 'fr';
+    document.documentElement.dataset.casauiLocale = 'fr';
     try {
       expect(formatAuthRateLimitMessage(status)).toBe('Trop de tentatives échouées. Réessayez dans 5 min.');
     } finally {
-      delete document.documentElement.dataset.domusLocale;
+      delete document.documentElement.dataset.casauiLocale;
     }
     expect(formatAuthRateLimitMessage(getAuthRateLimitStatus(recordAuthSuccess(), now))).toBe('');
   });

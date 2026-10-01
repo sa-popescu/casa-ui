@@ -43,7 +43,7 @@ type CameraViewerProps = {
 
 function appendRefreshKey(url: string | undefined, nonce: number) {
   if (!url || nonce === 0 || /^(?:data|blob):/i.test(url)) return url;
-  return `${url}${url.includes('?') ? '&' : '?'}domusos_refresh=${nonce}`;
+  return `${url}${url.includes('?') ? '&' : '?'}casaui_refresh=${nonce}`;
 }
 
 function safeFileName(value: string) {

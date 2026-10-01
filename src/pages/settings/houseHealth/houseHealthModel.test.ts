@@ -38,7 +38,7 @@ const areas = [
 describe('batteries', () => {
   const deviceRegistry: HaDeviceRegistryEntry[] = [
     { id: 'motion', name: 'Motion sensor', areaId: 'kitchen' },
-    { id: 'phone', name: 'Phone', nameByUser: 'Andrei’s phone' },
+    { id: 'phone', name: 'Phone', nameByUser: 'Sam’s phone' },
     { id: 'remote', name: 'Remote', areaId: 'bedroom' },
     { id: 'off', name: 'Disabled device', disabledBy: 'user' },
   ];
@@ -73,7 +73,7 @@ describe('batteries', () => {
       ['sensor.phone_battery', 'ok', 64],
     ]);
     expect(rows[0]).toMatchObject({ title: 'Motion sensor', areaName: 'Bucătărie', source: 'level' });
-    expect(at(rows, 4).title).toBe('Andrei’s phone');
+    expect(at(rows, 4).title).toBe('Sam’s phone');
     expect(at(rows, 1).source).toBe('attribute');
   });
 
@@ -125,7 +125,7 @@ describe('batteries', () => {
 
 describe('integrations and devices that do not answer', () => {
   const entries: HaConfigEntry[] = [
-    { entryId: 'tapo', domain: 'tapo_control', title: '192.168.0.213', state: 'setup_retry', reason: 'Host is unreachable' },
+    { entryId: 'tapo', domain: 'tapo_control', title: '192.168.1.213', state: 'setup_retry', reason: 'Host is unreachable' },
     { entryId: 'tapo2', domain: 'tapo_control', title: 'Hallway', state: 'loaded' },
     { entryId: 'tv', domain: 'androidtv_remote', title: 'TV', state: 'not_loaded', disabledBy: 'user' },
     { entryId: 'upnp', domain: 'upnp', title: 'Router', state: 'not_loaded', source: 'ignore' },
@@ -292,16 +292,16 @@ describe('Zigbee', () => {
 describe('the recovery helpers', () => {
   it('finds them by what they are called, and only when they exist', () => {
     const states: HaEntityStateMap = {
-      'binary_sensor.zigbee_coordonator_oprit': entity('off', { friendly_name: 'Zigbee coordonator oprit' }),
-      'input_datetime.zigbee_ultima_resetare_radio': entity('2026-09-30 11:53:46', {
+      'binary_sensor.zigbee_coordinator_down': entity('off', { friendly_name: 'Zigbee coordonator oprit' }),
+      'input_datetime.zigbee_last_radio_reset': entity('2026-09-30 11:53:46', {
         friendly_name: 'Zigbee ultima resetare radio',
         timestamp: 1_790_000_000,
       }),
     };
     expect(buildZigbeeRecovery(states)).toMatchObject({
-      coordinatorEntityId: 'binary_sensor.zigbee_coordonator_oprit',
+      coordinatorEntityId: 'binary_sensor.zigbee_coordinator_down',
       coordinatorHealth: 'ok',
-      lastResetEntityId: 'input_datetime.zigbee_ultima_resetare_radio',
+      lastResetEntityId: 'input_datetime.zigbee_last_radio_reset',
       lastResetMs: 1_790_000_000_000,
     });
     expect(buildZigbeeRecovery({ 'light.kitchen': entity('on') })).toBeNull();
@@ -331,7 +331,7 @@ describe('the count', () => {
     'light.hall': entity('unavailable'),
     'media_player.tv': entity('unavailable'),
     'update.core': entity('on'),
-    'binary_sensor.zigbee_coordonator_oprit': entity('on', { friendly_name: 'Zigbee coordonator oprit' }),
+    'binary_sensor.zigbee_coordinator_down': entity('on', { friendly_name: 'Zigbee coordonator oprit' }),
   };
   const entityRegistry: HaEntityRegistryEntry[] = [
     { entityId: 'light.hall', deviceId: 'hall', platform: 'hue' },

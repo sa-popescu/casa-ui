@@ -62,7 +62,7 @@
   // The Casa UI integration's client error reports (custom_components/casaui/
   // client_log.py), kept here so the Casa UI log on Advanced has something to show.
   const clientReports = [];
-  const user = snapshot.user ?? { id: 'dev-user', name: 'Andrei', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
+  const user = snapshot.user ?? { id: 'dev-user', name: 'Sam', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
 
   // The Casa UI integration's shared documents (custom_components/casaui/
   // shared_config.py), with its compare-and-set. A snapshot keeps what
@@ -126,10 +126,25 @@
     playlists: ['Duminică dimineața', 'Focus', 'Road Trip', 'Cina cu prieteni', 'Late Night Jazz', 'Copiii dorm'].map((name, index) => musicItem('playlist', index + 1, name, { favorite: index === 0 })),
     tracks: Array.from({ length: 30 }, (_, index) => musicItem('track', index + 1, MUSIC_TRACK_NAMES[index % 10] + (index >= 10 ? ` ${Math.floor(index / 10) + 1}` : ''), { artists: [MUSIC_ARTISTS[index % MUSIC_ARTISTS.length]], album: MUSIC_ALBUM_NAMES[index % MUSIC_ALBUM_NAMES.length], duration: 150 + ((index * 37) % 180), favorite: index % 9 === 0 })),
     radios: [musicItem('radio', 51, 'Radio ZU'), musicItem('radio', 53, 'Radio Guerilla', { favorite: true })],
+    podcasts: [['Zi de zi', 'Studio Unu'], ['Cafeaua de dimineață', 'Radio Cafenea'], ['Știință pe scurt', 'Laboratorul Deschis'], ['Long Read Weekly', 'Harbour Press'], ['Grădina de sâmbătă', 'Casa Verde'], ['Night Signals', 'Quiet Satellites']].map(([name, publisher], index) => musicItem('podcast', index + 1, name, { publisher, favorite: index === 2 })),
   };
+  // A podcast's episodes, newest first: one a few days, the second one half
+  // heard, the fourth and fifth played.
+  const MUSIC_EPISODE_TOPICS = ['Ce aducem acasă din oraș', 'Somnul și ecranele', 'Cum alegem o bicicletă', 'Piața de duminică', 'De ce ne place ploaia', 'Vecinii și zgomotul', 'O casă mai caldă cu mai puțin', 'Grădini pe balcon', 'Trenul de noapte', 'Lumina de iarnă'];
+  const musicEpisodes = (podcast) => Array.from({ length: 75 }, (_, index) => {
+    const number = 75 - index;
+    const day = new Date(Date.UTC(2026, 8, 30) - index * 3 * 86400000).toISOString().slice(0, 10);
+    const duration = 1500 + ((number * 211) % 2100);
+    return { uri: `podcastfeed--dev1://podcast_episode/${podcast.uri.split('/').pop()}-${number}`, kind: 'podcast_episode', name: `#${number} ${MUSIC_EPISODE_TOPICS[number % MUSIC_EPISODE_TOPICS.length]}`, version: null, artists: [], album: null, year: null, duration, favorite: false, image: podcast.image, date: day, played: index === 3 || index === 4, resume: index === 1 ? Math.round(duration * 0.4) : null };
+  });
+  const musicEpisodesOf = new Map(musicLibrary.podcasts.map((podcast) => [podcast.uri, musicEpisodes(podcast)]));
   const musicQueue = { items: musicLibrary.tracks.slice(0, 8), current: 2 };
   const musicPage = (items, page, limit) => ({ items: items.slice(page * limit, page * limit + limit), page, limit, has_more: items.length > (page + 1) * limit });
-  const musicFind = (uri) => Object.values(musicLibrary).flat().find((entry) => entry.uri === uri);
+  const musicFind = (uri) => [...Object.values(musicLibrary), ...musicEpisodesOf.values()].flat().find((entry) => entry.uri === uri);
+  const musicAlbumTracks = (item) => {
+    const tracks = item.kind === 'album' ? musicLibrary.tracks.filter((track) => track.album === item.name).concat(musicLibrary.tracks.slice(0, 6)) : musicLibrary.tracks.slice(0, 14);
+    return tracks.filter((track, index) => tracks.indexOf(track) === index);
+  };
   function musicAnswer(message) {
     const limit = message.limit ?? 40;
     const page = message.page ?? 0;
@@ -151,11 +166,14 @@
         return { item, albums, tracks: { ...musicPage(tracks, page, limit), total: tracks.length } };
       }
       if (item.kind === 'album' || item.kind === 'playlist') {
-        const tracks = item.kind === 'album' ? musicLibrary.tracks.filter((track) => track.album === item.name).concat(musicLibrary.tracks.slice(0, 6)) : musicLibrary.tracks.slice(0, 14);
-        const unique = tracks.filter((track, index) => tracks.indexOf(track) === index);
-        return { item, albums: null, tracks: { ...musicPage(unique, page, limit), total: unique.length } };
+        const unique = musicAlbumTracks(item);
+        return { item, albums: null, tracks: { ...musicPage(unique, page, limit), total: unique.length }, episodes: null };
       }
-      return { item, albums: null, tracks: null };
+      if (item.kind === 'podcast') {
+        const episodes = musicEpisodesOf.get(item.uri) ?? [];
+        return { item, albums: null, tracks: null, episodes: { ...musicPage(episodes, page, limit), total: episodes.length } };
+      }
+      return { item, albums: null, tracks: null, episodes: null };
     }
     if (message.type === 'casaui/music/queue') {
       const entry = (track, index) => ({ id: `q${index}`, name: track.name, uri: track.uri, artists: track.artists, album: track.album, duration: track.duration, image: track.image });
@@ -164,10 +182,15 @@
       return { player: message.player, available: true, state: current ? 'playing' : 'idle', shuffle: false, repeat: 'off', total: musicQueue.items.length, current_index: current ? musicQueue.current : null, current: current ? entry(current, musicQueue.current) : null, ...musicPage(upcoming, page, limit) };
     }
     if (message.type === 'casaui/music/play') {
-      const played = message.uris.map(musicFind).filter(Boolean).flatMap((entry) => (entry.kind === 'track' ? [entry] : musicLibrary.tracks.slice(0, 4)));
+      // With start: one album or playlist from that track on, as Music Assistant's start_item.
+      const fromStart = (entry) => {
+        const tracks = musicAlbumTracks(entry);
+        return tracks.slice(Math.max(0, tracks.findIndex((track) => track.uri === message.start)));
+      };
+      const played = message.uris.map(musicFind).filter(Boolean).flatMap((entry) => (message.start ? fromStart(entry) : entry.kind === 'track' || entry.kind === 'podcast_episode' ? [entry] : musicLibrary.tracks.slice(0, 4)));
       if (message.mode === 'add') musicQueue.items.push(...played);
       else musicQueue.items.splice(musicQueue.current + (message.mode === 'next' ? 1 : 0), message.mode === 'next' ? 0 : 1, ...played);
-      return { player: message.player, mode: message.mode, count: message.uris.length };
+      return { player: message.player, mode: message.mode, count: message.uris.length, ...(message.start ? { start: message.start } : {}) };
     }
     if (message.type === 'casaui/music/queue_command') {
       if (message.command === 'clear') musicQueue.items = [];
@@ -178,6 +201,13 @@
       const item = musicFind(message.uri);
       if (item) item.favorite = message.favorite;
       return { uri: message.uri, favorite: message.favorite };
+    }
+    if (message.type === 'casaui/music/played') {
+      const episode = musicFind(message.uri);
+      if (!episode) throw new Error('Music Assistant has no such episode.');
+      episode.played = message.played;
+      episode.resume = null;
+      return { uri: message.uri, played: message.played };
     }
     throw new Error('Unknown command.');
   }
@@ -253,6 +283,7 @@
       case 'casaui/music/play':
       case 'casaui/music/queue_command':
       case 'casaui/music/favorite':
+      case 'casaui/music/played':
         log('music', message.type);
         return musicAnswer(message);
       case 'call_service': {

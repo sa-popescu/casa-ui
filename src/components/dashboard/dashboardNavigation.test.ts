@@ -69,7 +69,7 @@ describe('dashboardNavigation', () => {
  * that is present but empty looks like a bug in the page behind it.
  */
 describe('home navigation capabilities', () => {
-  it('reads the mix this installation actually has', () => {
+  it('reads a typical mix of integrations', () => {
     const capabilities = resolveHomeNavigationCapabilities([
       { entityId: 'media_player.bravia', platform: 'braviatv' },
       { entityId: 'camera.hol', platform: 'tapo_control' },

@@ -69,7 +69,7 @@ export type CompactHomeProps = {
   // Home Assistant's connection: tiles wait while loading, never toggle offline.
   connection?: TileConnection;
   isPhone: boolean;
-  // "Sălaj 261 · Etaj 9": where this Home is. Phones show it under the title.
+  // "Lalelelor 12 · Etaj 9": where this Home is. Phones show it under the title.
   placeLabel?: string;
   attentionItems: HomeAttentionItem[];
   activityBadge: number;

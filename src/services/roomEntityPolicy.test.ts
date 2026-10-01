@@ -13,13 +13,13 @@ const deviceIdOf = (entityId: string) => DEVICE_BY_ENTITY[entityId];
 
 describe('isPhoneAppSensor', () => {
   it('takes the readings of the companion app out of the room', () => {
-    expect(isPhoneAppSensor('sensor.iphone_andreea_battery_level', 'mobile_app')).toBe(true);
-    expect(isPhoneAppSensor('binary_sensor.iphone_andreea_focus', 'mobile_app')).toBe(true);
+    expect(isPhoneAppSensor('sensor.iphone_robin_battery_level', 'mobile_app')).toBe(true);
+    expect(isPhoneAppSensor('binary_sensor.iphone_robin_focus', 'mobile_app')).toBe(true);
   });
 
   it('leaves every other sensor, and the app entities that are not readings, alone', () => {
-    expect(isPhoneAppSensor('sensor.tapobebe_temperature', 'tapo_control')).toBe(false);
-    expect(isPhoneAppSensor('device_tracker.iphone_andreea', 'mobile_app')).toBe(false);
+    expect(isPhoneAppSensor('sensor.nurserycam_temperature', 'tapo_control')).toBe(false);
+    expect(isPhoneAppSensor('device_tracker.iphone_robin', 'mobile_app')).toBe(false);
     expect(isPhoneAppSensor('sensor.anything', null)).toBe(false);
   });
 });

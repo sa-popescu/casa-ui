@@ -11,12 +11,17 @@ import { I18nProvider, readStartupLocales, type AppLocale } from './i18n/I18nPro
 import type { LocaleCatalog } from './i18n/translations';
 import { startSafeAreaInsetSync } from './utils/safeAreaInsets';
 import { installClientLogCollector } from './services/clientLog';
+import { migrateLegacyBrowserStorage } from './services/legacyStorageMigration';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './assets/index.css';
 
 // First, so even a failure while starting up is reported to Home Assistant
 // once a connection is up (see services/clientLog.ts).
 installClientLogCollector();
+
+// Before anything reads storage: values kept under the key names of releases
+// before 1.0 move to their current keys, once per device.
+migrateLegacyBrowserStorage();
 
 // Each language is its own chunk; see localeCatalogsPlugin in vite.config.ts.
 const CATALOG_MODULES: Record<AppLocale, () => Promise<{ default: LocaleCatalog }>> = {

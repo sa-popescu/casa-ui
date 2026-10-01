@@ -37,7 +37,7 @@ export const DEFAULT_LOCALE: AppLocale = 'en';
  */
 const FALLBACK_LOCALES: readonly AppLocale[] = ['en', 'it'];
 
-export const LANGUAGE_STORAGE_KEY = 'domusui.language.v1';
+export const LANGUAGE_STORAGE_KEY = 'casaui.language.v1';
 
 /**
  * The language Home Assistant asked for last time. It is only a download hint:
@@ -45,7 +45,7 @@ export const LANGUAGE_STORAGE_KEY = 'domusui.language.v1';
  * this lets main.tsx fetch Home Assistant's language alongside, so the switch
  * is immediate when the panel reports it. Device-local, never backed up.
  */
-const HOME_ASSISTANT_LANGUAGE_HINT_KEY = 'domusui.language.homeAssistantHint.v1';
+export const HOME_ASSISTANT_LANGUAGE_HINT_KEY = 'casaui.language.homeAssistantHint.v1';
 
 export type TranslationParameters = Record<string, string | number>;
 
@@ -84,12 +84,12 @@ export function detectBrowserLocale(): AppLocale {
 /**
  * The locale the interface is showing, for code outside React (services and
  * plain model functions) that cannot call useI18n(). I18nProvider mirrors its
- * locale onto <html data-domus-locale>, so this follows the user's choice;
+ * locale onto <html data-casaui-locale>, so this follows the user's choice;
  * before the provider has rendered it answers the neutral default.
  */
 export function readDocumentLocale(): AppLocale {
   if (typeof document === 'undefined') return DEFAULT_LOCALE;
-  return normalizeAppLocale(document.documentElement.dataset.domusLocale) ?? DEFAULT_LOCALE;
+  return normalizeAppLocale(document.documentElement.dataset.casauiLocale) ?? DEFAULT_LOCALE;
 }
 
 /**
@@ -331,7 +331,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
     setActiveCatalogLocale(locale);
     if (typeof document === 'undefined') return;
     document.documentElement.lang = locale;
-    document.documentElement.dataset.domusLocale = locale;
+    document.documentElement.dataset.casauiLocale = locale;
   }, [locale]);
 
   const value = useMemo<I18nContextValue>(() => ({

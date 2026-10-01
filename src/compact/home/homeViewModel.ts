@@ -244,7 +244,7 @@ export function buildHomeView({
 
 // The part of Home Assistant's states that Home reads: its cards' entities,
 // the rooms' climate sensors, the people, the weather with its companion
-// sensors (sensor.motometeo_* beside weather.motometeo, for the hero's extras),
+// sensors (sensor.ride_forecast_* beside weather.ride_forecast, for the hero's extras),
 // every light and lamp switch (for the Lights panel, card or not) and the sun.
 // Built on each update and compared entity by entity with the previous
 // selection, which comes back unchanged when the update was about something

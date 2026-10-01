@@ -86,7 +86,7 @@ describe('client log redaction', () => {
 
   it('names the browser family and the system, nothing more', () => {
     expect(
-      userAgentFamily('Mozilla/5.0 (Linux; Android 14; Lenovo TB-X606F) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.39 Safari/537.36'),
+      userAgentFamily('Mozilla/5.0 (Linux; Android 14; Pixel Tablet) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.6778.39 Safari/537.36'),
     ).toBe('Chrome 131 / Android 14');
     expect(
       userAgentFamily('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'),

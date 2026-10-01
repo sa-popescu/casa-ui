@@ -114,9 +114,9 @@ describe('house modes answers', () => {
       source: 'user',
       trigger: null,
       user_id: 'u1',
-      user_name: 'Andrei',
+      user_name: 'Sam',
     });
-    expect(result).toMatchObject({ modeId: 'away', status: 'partial', failed: 1, userName: 'Andrei' });
+    expect(result).toMatchObject({ modeId: 'away', status: 'partial', failed: 1, userName: 'Sam' });
     expect(result?.failures[0]).toEqual({ action: 0, kind: 'lights', entityId: 'light.hol', error: 'timeout' });
     expect(parseHouseModeActivation({ mode_id: 'away', status: 'exploded' })).toBeNull();
   });

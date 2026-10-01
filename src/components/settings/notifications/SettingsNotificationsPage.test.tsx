@@ -17,13 +17,13 @@ const states: HaEntityStateMap = {
 
 const recipients = {
   people: [
-    { id: 'person.andrei', name: 'Andrei', services: ['mobile_app_iphone_andrei'] },
-    { id: 'person.andreea', name: 'Andreea', services: ['mobile_app_iphone_andreea'] },
+    { id: 'person.sam', name: 'Sam', services: ['mobile_app_iphone_sam'] },
+    { id: 'person.robin', name: 'Robin', services: ['mobile_app_iphone_robin'] },
   ],
   devices: [
-    { id: 'mobile_app_iphone_andrei', name: 'iPhone - Andrei', person: 'person.andrei' },
-    { id: 'mobile_app_iphone_andreea', name: 'iPhone - Andreea', person: 'person.andreea' },
-    { id: 'mobile_app_lenovotablet', name: 'LenovoTablet', person: null },
+    { id: 'mobile_app_iphone_sam', name: 'iPhone - Sam', person: 'person.sam' },
+    { id: 'mobile_app_iphone_robin', name: 'iPhone - Robin', person: 'person.robin' },
+    { id: 'mobile_app_kitchen_tablet', name: 'KitchenTablet', person: null },
   ],
 };
 
@@ -67,7 +67,7 @@ describe('SettingsNotificationsPage', () => {
     const callApi = api({ 'casaui/notifications/get': () => snapshot([fridge]), 'casaui/notifications/history': emptyHistory });
     render(<SettingsNotificationsPage connected canManage states={states} callApi={callApi} />);
     await screen.findByText('Frigider');
-    expect(screen.getByText(/Ușa frigiderului · 5 minute · Andrei/)).toBeTruthy();
+    expect(screen.getByText(/Ușa frigiderului · 5 minute · Sam/)).toBeTruthy();
     expect(screen.getByText(/Ultima trimitere/)).toBeTruthy();
     expect(screen.getByText(/1 regulă activă\. Home Assistant le rulează singur și trimite textele în Română/)).toBeTruthy();
     expect(callApi).toHaveBeenCalledWith({ type: 'casaui/notifications/get' }, { reportError: false, throwOnError: true });
@@ -116,7 +116,7 @@ describe('SettingsNotificationsPage', () => {
     expect(save.disabled).toBe(true);
     expect(screen.getByText('Alege cel puțin o entitate.')).toBeTruthy();
     fireEvent.click(screen.getByRole('checkbox', { name: /Garaj/ }));
-    fireEvent.click(screen.getByRole('checkbox', { name: /LenovoTablet/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: /KitchenTablet/ }));
     expect(save.disabled).toBe(false);
     fireEvent.click(save);
     await screen.findByText('Regulile au fost salvate.');
@@ -125,7 +125,7 @@ describe('SettingsNotificationsPage', () => {
     expect(rule).toMatchObject({
       kind: 'left_open',
       entities: ['cover.garage'],
-      recipients: ['person.andrei', 'person.andreea', 'mobile_app_lenovotablet'],
+      recipients: ['person.sam', 'person.robin', 'mobile_app_kitchen_tablet'],
       minutes: 10,
     });
   });
@@ -135,21 +135,21 @@ describe('SettingsNotificationsPage', () => {
       'casaui/notifications/get': () => snapshot([fridge]),
       'casaui/notifications/history': () => ({
         entries: [
-          { at: '2026-09-30T10:00:00+00:00', event: 'action', rule_id: 'r1', rule_name: 'Frigider', rule_kind: 'left_open', entity_id: 'binary_sensor.refrigerator_door', entity_name: 'Ușa frigiderului', recipients: [], outcome: 'snoozed', verb: 'snooze', user_name: 'Andreea' },
+          { at: '2026-09-30T10:00:00+00:00', event: 'action', rule_id: 'r1', rule_name: 'Frigider', rule_kind: 'left_open', entity_id: 'binary_sensor.refrigerator_door', entity_name: 'Ușa frigiderului', recipients: [], outcome: 'snoozed', verb: 'snooze', user_name: 'Robin' },
         ],
       }),
-      'casaui/notifications/test': () => ({ status: 'sent', targets: ['LenovoTablet'] }),
+      'casaui/notifications/test': () => ({ status: 'sent', targets: ['KitchenTablet'] }),
     });
     render(<SettingsNotificationsPage connected canManage states={states} callApi={callApi} />);
     const history = (await screen.findByRole('heading', { name: 'Istoric' })).closest('section') as HTMLElement;
     await within(history).findByText('Amânată 1 h');
-    expect(within(history).getByText(/Ușa frigiderului · Amână 1 h · Andreea/)).toBeTruthy();
+    expect(within(history).getByText(/Ușa frigiderului · Amână 1 h · Robin/)).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Către'), { target: { value: 'mobile_app_lenovotablet' } });
+    fireEvent.change(screen.getByLabelText('Către'), { target: { value: 'mobile_app_kitchen_tablet' } });
     fireEvent.click(screen.getByRole('button', { name: 'Trimite un test' }));
-    await screen.findByText(/Trimis către LenovoTablet/);
+    await screen.findByText(/Trimis către KitchenTablet/);
     expect(callApi).toHaveBeenCalledWith(
-      { type: 'casaui/notifications/test', recipient: 'mobile_app_lenovotablet' },
+      { type: 'casaui/notifications/test', recipient: 'mobile_app_kitchen_tablet' },
       { reportError: false, throwOnError: true },
     );
   });
@@ -158,8 +158,8 @@ describe('SettingsNotificationsPage', () => {
     const callApi = api({
       'casaui/notifications/summary': () => ({
         rules: [
-          { id: 'r1', kind: 'left_open', name: 'Frigider', enabled: true, entities: ['binary_sensor.refrigerator_door'], minutes: 5, mode: null, threshold: null, state: null, action: null, quiet_hours: { start: '22:00', end: '07:00' }, repeat_minutes: null, recipients: ['Andrei', 'LenovoTablet'] },
-          { id: 'r2', kind: 'safety', name: '', enabled: false, entities: [], minutes: 0, mode: null, threshold: null, state: null, action: null, quiet_hours: null, repeat_minutes: 10, recipients: ['Andreea'] },
+          { id: 'r1', kind: 'left_open', name: 'Frigider', enabled: true, entities: ['binary_sensor.refrigerator_door'], minutes: 5, mode: null, threshold: null, state: null, action: null, quiet_hours: { start: '22:00', end: '07:00' }, repeat_minutes: null, recipients: ['Sam', 'KitchenTablet'] },
+          { id: 'r2', kind: 'safety', name: '', enabled: false, entities: [], minutes: 0, mode: null, threshold: null, state: null, action: null, quiet_hours: null, repeat_minutes: 10, recipients: ['Robin'] },
         ],
       }),
     });
@@ -167,7 +167,7 @@ describe('SettingsNotificationsPage', () => {
     await screen.findByText('Frigider');
     expect(screen.getByText('Rămas deschis mai mult de 5 minute: Ușa frigiderului.')).toBeTruthy();
     expect(screen.getByText('Liniște între 22:00 și 07:00.')).toBeTruthy();
-    expect(screen.getByText('O primesc: Andrei, LenovoTablet')).toBeTruthy();
+    expect(screen.getByText('O primesc: Sam, KitchenTablet')).toBeTruthy();
     expect(screen.getByText('Apă, fum sau gaz, imediat: Toți senzorii de apă, fum și gaz.')).toBeTruthy();
     expect(screen.getByText('Oprită')).toBeTruthy();
     // Read-only: no switches, no editor, no test, no history.

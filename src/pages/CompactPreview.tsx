@@ -95,7 +95,7 @@ export default function CompactPreview() {
             toggleLabel="Comută lumina ambientală"
             onOpen={() => undefined}
           />
-          <Tile name="Litiera Ákos" status="Debara · 0 W" icon={Plug} tone="power" isOn onToggle={() => undefined} onOpen={() => undefined} />
+          <Tile name="Litiera Zoë" status="Debara · 0 W" icon={Plug} tone="power" isOn onToggle={() => undefined} onOpen={() => undefined} />
         </TileGrid>
       </section>
 
@@ -114,8 +114,8 @@ export default function CompactPreview() {
           <TileGrid>
             <Tile name="Ventilator tavan" status="Oprit · 16%" icon={Fan} onToggle={() => undefined} onOpen={() => undefined} />
             <Tile name="Încălzire" status="Căldură · setat 22°" icon={Flame} tone="heat" isOn onToggle={() => undefined} onOpen={() => undefined} />
-            <Tile name="Bebe" status="Cameră · live cu sunet" icon={Video} onOpen={() => undefined} />
-            <Tile name="Aparat lapte praf" status="Oprit" icon={Coffee} onToggle={() => undefined} onOpen={() => undefined} />
+            <Tile name="Cameră hol" status="Cameră · live cu sunet" icon={Video} onOpen={() => undefined} />
+            <Tile name="Fierbător" status="Oprit" icon={Coffee} onToggle={() => undefined} onOpen={() => undefined} />
             <Tile name="Bedroom TV" status="Indisponibil" icon={Tv} tone="unavailable" />
           </TileGrid>
         </section>

@@ -9,7 +9,7 @@ describe('isEntityUnavailable', () => {
   });
 
   it('treats unknown as an outage for entities that report a state', () => {
-    expect(isEntityUnavailable('sensor.tapobebe_temperature', 'unknown')).toBe(true);
+    expect(isEntityUnavailable('sensor.nurserycam_temperature', 'unknown')).toBe(true);
     expect(isEntityUnavailable('switch.cam2_privacy', 'unknown')).toBe(true);
     expect(isEntityUnavailable('media_player.living_room_tv', 'unknown')).toBe(true);
   });

@@ -11,7 +11,7 @@ describe('settingsHouseAccessModel', () => {
   it('normalizes, deduplicates and prioritizes the current house member', () => {
     const members = normalizeHouseMembers([
       { id: ' user-2 ', name: ' Zoe ' },
-      { id: 'user-1', name: 'Mattia', isCurrent: true },
+      { id: 'user-1', name: 'Elena', isCurrent: true },
       { id: 'user-2', name: 'Duplicato' },
       { id: '', name: 'Ignorato' },
     ]);
@@ -42,7 +42,7 @@ describe('settingsHouseAccessModel', () => {
     const payload = createDashboardRoleSharePayload({
       roleKey: 'admin',
       roleLabel: 'Admin',
-      createdBy: 'Mattia',
+      createdBy: 'Elena',
       createdAt: '2026-07-29T12:00:00.000Z',
       data: { preferences: { compact: true } },
     });

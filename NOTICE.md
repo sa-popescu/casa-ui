@@ -1,43 +1,36 @@
 # Notice
 
-Casa UI is a fork of **Domus UI** by Mattia (`@Mattia2399`), taken from
-`https://github.com/Mattia2399/DomusUI` at tag `v0.1.0-beta.14`, commit
-`73700a8`.
+Casa UI is free software: you can redistribute it and modify it under the
+terms of the GNU General Public License, version 3, as published by the Free
+Software Foundation. The full licence is in [LICENSE](LICENSE).
 
-The upstream project is licensed under the **GNU General Public License,
-version 3**. This fork keeps that licence, and it applies to the whole work,
-including every change made here. See `LICENSE` for the full text.
+## Origin and modifications
 
-Keeping this notice is not optional. The GPL requires that the original
-authorship stays visible and that changes are marked as changes, so this file
-records where the code came from and what has been done to it since.
+Casa UI is a modified version of Domus UI by Mattia2399
+(https://github.com/Mattia2399/DomusUI), which is licensed under the GNU
+General Public License, version 3. Casa UI started from Domus UI
+0.1.0-beta.14 (commit 73700a8, 7 September 2026).
 
-## What this fork changes
+Casa UI has been modified by Andrei Popescu since 8 September 2026. The
+modifications include, among others, a new interface, a rewritten Home
+Assistant integration, new features and a different name, and they are
+distributed under the same licence. The changes are described in
+[CHANGELOG.md](CHANGELOG.md).
 
-The fork is maintained privately and developed inward, for a single Home
-Assistant installation, rather than distributed through HACS.
+- Copyright (C) 2026 Mattia2399, for the original work
+- Copyright (C) 2026 Andrei Popescu, for the modifications
 
-- **Four languages instead of three.** Romanian was added as a complete
-  catalog, and English replaced Italian as the default and first fallback.
-  Terminology is recorded in `docs/romanian-glossary.md`.
-- **Every route reachable in every language.** Upstream hid the security,
-  automations and consumption routes behind a "coming soon" screen for anyone
-  not using Italian. They are translated and the gate is gone.
-- **Locale-aware formatting.** Dates, times, numbers, weekday names, weather
-  conditions and speech recognition followed a hardcoded `it-IT` in many
-  places; they follow the active language now.
-- **Correctness fixes** across the grid engine, device telemetry, alarm state
-  handling, Web Storage access and the Home Assistant integration. The commit
-  history describes each one.
-- **Packaging.** The HACS manifest, release workflows and upstream issue
-  templates are removed. The integration is installed locally with
-  `scripts/deploy-to-homeassistant.sh`.
-- **Identity.** The Home Assistant domain, panel path and display name were
-  renamed from `domusos` / Domus UI to `casaui` / Casa UI. The rename is
-  scripted in `scripts/rebrand.mjs`, so it can be changed again in one command.
+This program is distributed in the hope that it will be useful, but without
+any warranty; without even the implied warranty of merchantability or fitness
+for a particular purpose. See the GNU General Public License for more details.
 
-## Redistribution
+## Third-party components
 
-If this fork is ever shared outside the household, the GPL obligations travel
-with it: recipients get the same freedoms, the source has to be available to
-them, and this notice plus `LICENSE` must be included.
+The libraries, fonts and icons bundled with Casa UI keep their own licences.
+They are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+## Redistributing
+
+If you share Casa UI, modified or not, the GPL travels with it: the people
+who receive it get the same freedoms, the source has to be available to them,
+and this notice and the licence have to be included.

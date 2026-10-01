@@ -1,5 +1,3 @@
-import { readFileSync } from 'node:fs';
-import path from 'node:path';
 import { describe, expect, it } from 'vitest';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import type {
@@ -15,29 +13,98 @@ import {
 } from './deviceAreaAssignmentModel';
 
 /**
- * The real registries of the installation Casa UI runs on, reduced to the
- * fields the filter reads. Entities are kept only for devices that have no
- * area, since a placed device is excluded before its entities are looked at.
- *
- * Regenerate from Home Assistant with:
- *   ssh haos "cat /config/.storage/core.device_registry"  (and entity/area)
- * Never write back to those files.
+ * A registry shaped like a real installation: most devices are integrations,
+ * add-ons and HACS plugins, a good part is already in a room, and a few are
+ * disabled, firmware-only or diagnostics-only. Only about twenty real things
+ * are left without a room. Built here rather than copied from a house, so it
+ * carries nobody's names or addresses.
  */
-type RegistrySnapshot = {
+type SampleRegistry = {
   devices: HaDeviceRegistryEntry[];
   entities: HaEntityRegistryEntry[];
   areas: HaArea[];
 };
 
-const snapshot: RegistrySnapshot = JSON.parse(
-  readFileSync(
-    path.join(
-      process.cwd(),
-      'src/components/settings/__fixtures__/haRegistrySnapshot.json',
-    ),
-    'utf8',
-  ),
-);
+const SAMPLE_AREAS: HaArea[] = [
+  { area_id: 'hol_intrare', name: 'Hol intrare' },
+  { area_id: 'dormitor', name: 'Dormitor' },
+  { area_id: 'dormitor_oaspeti', name: 'Dormitor oaspeți' },
+  { area_id: 'sufragerie', name: 'Sufragerie' },
+  { area_id: 'bucatarie', name: 'Bucătărie' },
+  { area_id: 'debara', name: 'Debara' },
+];
+
+const NAMED_SERVICES = [
+  'Sun', 'Home Assistant Core', 'Home Assistant Supervisor', 'Home Assistant Host',
+  'Home Assistant Operating System', 'Forecast', 'Mosquitto broker', 'File editor', 'HACS',
+  'System Monitor', 'OpenWeatherMap', 'AdGuard Home', 'SpeedTest', 'Backup',
+  'Home Assistant Google Drive Backup', 'Music Assistant (BETA)', 'Weather Card', 'Mushroom',
+  'card-mod', 'button-card', 'mini-graph-card', 'Studio Code Server', 'Samba share',
+];
+const SERVICE_COUNT = 110;
+// The things that stand in a room but have none yet: name and entity ids.
+const UNPLACED_THINGS: Array<[string, string[]]> = [
+  ['Bedroom TV', ['media_player.bedroom_tv', 'remote.bedroom_tv']],
+  ['Chromecast5673', ['media_player.chromecast5673']],
+  ['White Room (Living) TV', ['media_player.white_room_living_tv']],
+  ['Kitchen ambient light', ['switch.kitchen_ambient_light', 'sensor.kitchen_ambient_light_power']],
+  ['Litiera Zoe', ['switch.litiera_zoe_socket_1', 'sensor.litiera_zoe_power']],
+  ['Ceiling fan', ['fan.ceiling_fan', 'light.ceiling_fan_light']],
+  ['Cat Feeder', ['button.cat_feeder_feed', 'camera.cat_feeder']],
+  ['Coffee machine', ['switch.coffee_machine']],
+  ['iPhone - Sam', ['device_tracker.iphone_sam', 'sensor.iphone_sam_battery_level']],
+  ['iPhone - Robin', ['device_tracker.iphone_robin', 'sensor.iphone_robin_battery_level']],
+  ['Living Room TV', ['media_player.living_room_tv']],
+  ['Living Room TV', ['media_player.living_room_tv_2']],
+  ['Lampa hol intrare', ['light.lampa_hol_intrare']],
+  ['Dormitor oaspeți speaker', ['media_player.dormitor_oaspeti_speaker']],
+  ['Air purifier', ['fan.air_purifier']],
+  ['Humidifier LV600S', ['humidifier.lv600s']],
+  ['Tablet kiosk', ['switch.tablet_kiosk_screen']],
+  ['AS-MiTVAESP0[Cast]', ['media_player.as_mitvaesp0_cast']],
+];
+const PLACED_COUNT = 24;
+
+function slug(text: string) {
+  return text.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+}
+
+function buildSampleRegistry(): SampleRegistry {
+  const devices: HaDeviceRegistryEntry[] = [];
+  const entities: HaEntityRegistryEntry[] = [];
+  const add = (device: HaDeviceRegistryEntry, entityIds: string[], entityCategory?: string) => {
+    devices.push(device);
+    for (const entityId of entityIds) {
+      entities.push({ entityId, deviceId: device.id, ...(entityCategory ? { entityCategory } : {}) });
+    }
+  };
+
+  for (let index = 0; index < SERVICE_COUNT; index += 1) {
+    const name = NAMED_SERVICES[index] ?? `Dashboard card ${index}`;
+    // Integrations and plugins: a service device whose entities are mostly
+    // categorised, and now and then a plain sensor (a weather reading).
+    add({ id: `service-${index}`, name, entryType: 'service' }, [`update.${slug(name)}_update`], 'config');
+    if (index % 5 === 0) entities.push({ entityId: `sensor.${slug(name)}_status`, deviceId: `service-${index}` });
+  }
+  add({ id: 'rpi5', name: 'Raspberry Pi 5' }, ['update.raspberry_pi_5_firmware']);
+  add({ id: 'rpi', name: 'Raspberry Pi' }, ['update.raspberry_pi_os']);
+  add({ id: 'dongle', name: 'SONOFF Dongle Plus MG24' }, ['sensor.dongle_mac_rx_broadcast', 'sensor.dongle_ezsp_free_buffers'], 'diagnostic');
+  add({ id: 'ping', name: 'Internet Connection' }, ['binary_sensor.internet_connection'], 'diagnostic');
+  add({ id: 'remote-old', name: 'Old remote' }, []);
+  add({ id: 'fridge-old', name: 'Refrigerator', disabledBy: 'user' }, ['binary_sensor.refrigerator_door']);
+  add({ id: 'tv-old', name: 'Old TV', disabledBy: 'config_entry' }, ['media_player.old_tv']);
+  add({ id: 'plug-spare', name: 'Spare plug', disabledBy: 'user' }, ['switch.spare_plug']);
+  for (let index = 0; index < PLACED_COUNT; index += 1) {
+    const area = SAMPLE_AREAS[index % SAMPLE_AREAS.length]?.area_id ?? 'debara';
+    add({ id: `placed-${index}`, name: `TRADFRI bulb ${index}`, areaId: area }, [`light.tradfri_bulb_${index}`]);
+  }
+  UNPLACED_THINGS.forEach(([name, entityIds], index) => {
+    add({ id: `thing-${index}`, name }, entityIds);
+  });
+  return { devices, entities, areas: SAMPLE_AREAS };
+}
+
+const sample = buildSampleRegistry();
 
 const UNNAMED = 'Unnamed device';
 
@@ -143,7 +210,7 @@ describe('suggestAreaFromText', () => {
   const areas = normalizeAreasForSuggestions([
     { area_id: 'hol_intrare', name: 'Hol intrare' },
     { area_id: 'dormitor', name: 'Dormitor' },
-    { area_id: 'dormitor_alex', name: 'Dormitor Alex' },
+    { area_id: 'dormitor_oaspeti', name: 'Dormitor oaspeți' },
     { area_id: 'sufragerie', name: 'Sufragerie' },
     { area_id: 'bucatarie_2', name: 'Bucatarie' },
   ]);
@@ -151,7 +218,7 @@ describe('suggestAreaFromText', () => {
   it('matches an area name written with different diacritics', () => {
     expect(suggestAreaFromText('Lumina hol intrare', areas)?.areaId).toBe('hol_intrare');
     expect(normalizeRoomText('Bucătărie')).toBe('bucatarie');
-    expect(normalizeRoomText('Sufragerie (Răzmirești)')).toBe('sufragerie razmiresti');
+    expect(normalizeRoomText('Sufragerie (Brădet)')).toBe('sufragerie bradet');
   });
 
   it('translates an English room word onto a Romanian area', () => {
@@ -164,59 +231,64 @@ describe('suggestAreaFromText', () => {
   });
 
   it('prefers the most specific area name the device spells out', () => {
-    // "Dormitor Alex speaker" names both "Dormitor" and "Dormitor Alex", and it
+    // "Dormitor oaspeți speaker" names both "Dormitor" and "Dormitor oaspeți", and it
     // means the second one.
-    expect(suggestAreaFromText('Dormitor Alex speaker', areas)?.areaId).toBe('dormitor_alex');
+    expect(suggestAreaFromText('Dormitor oaspeți speaker', areas)?.areaId).toBe('dormitor_oaspeti');
     // Spelled out only as far as the shorter name, it means the shorter one.
     expect(suggestAreaFromText('Lampa dormitor', areas)?.areaId).toBe('dormitor');
   });
 
   it('prefers the plainly named area when only a room word is available', () => {
-    // "Dormitor" and "Dormitor Alex" both answer to the bedroom word; only the
+    // "Dormitor" and "Dormitor oaspeți" both answer to the bedroom word; only the
     // first is named after the room alone, so it wins.
     expect(suggestAreaFromText('Bedroom speaker', areas)?.areaId).toBe('dormitor');
   });
 
   it('gives up when two areas fit equally well', () => {
     const twoBedrooms = normalizeAreasForSuggestions([
-      { area_id: 'dormitor_alex', name: 'Dormitor Alex' },
-      { area_id: 'dormitor_andreea', name: 'Dormitor Andreea' },
+      { area_id: 'dormitor_oaspeti', name: 'Dormitor oaspeți' },
+      { area_id: 'dormitor_copii', name: 'Dormitor copii' },
     ]);
     expect(suggestAreaFromText('Bedroom TV', twoBedrooms)).toBeNull();
   });
 
   it('says nothing about a device whose name carries no room', () => {
-    expect(suggestAreaFromText('Litiera Akos switch smartplug', areas)).toBeNull();
+    expect(suggestAreaFromText('Litiera Zoe switch smartplug', areas)).toBeNull();
     expect(suggestAreaFromText('AS-MiTVAESP0[Cast]', areas)).toBeNull();
   });
 });
 
 /* ------------------------------------------------------------------ */
-/* The real installation                                               */
+/* A whole installation                                                */
 /* ------------------------------------------------------------------ */
 
-describe('buildDeviceAreaCandidates on the real registry', () => {
+describe('buildDeviceAreaCandidates on a whole registry', () => {
   const report = buildDeviceAreaCandidates({
-    devices: snapshot.devices,
-    entities: snapshot.entities,
-    areas: snapshot.areas,
+    devices: sample.devices,
+    entities: sample.entities,
+    areas: sample.areas,
     unnamedLabel: UNNAMED,
   });
 
-  it('turns a registry of 175 devices into a list someone can finish', () => {
-    expect(snapshot.devices.length).toBe(175);
-    expect(report.unplacedCount).toBe(139);
-    // The point of the whole filter: twenties, not hundreds.
-    expect(report.candidates.length).toBeGreaterThanOrEqual(15);
-    expect(report.candidates.length).toBeLessThan(30);
+  it('turns a registry of 160 devices into a list someone can finish', () => {
+    expect(sample.devices.length).toBe(SERVICE_COUNT + 8 + PLACED_COUNT + UNPLACED_THINGS.length);
+    expect(report.unplacedCount).toBe(sample.devices.length - PLACED_COUNT);
+    // The point of the whole filter: tens, not hundreds.
+    expect(report.candidates.length).toBe(UNPLACED_THINGS.length);
   });
 
   it('accounts for everything it dropped', () => {
     const dropped = Object.values(report.excludedByReason).reduce((sum, count) => sum + count, 0);
-    expect(dropped + report.candidates.length).toBe(snapshot.devices.length);
+    expect(dropped + report.candidates.length).toBe(sample.devices.length);
     // Integration, add-on and HACS plugin rows are the bulk of the noise.
-    expect(report.excludedByReason.service_device).toBeGreaterThan(100);
-    expect(report.excludedByReason.update_only).toBeGreaterThan(0);
+    expect(report.excludedByReason).toEqual({
+      already_placed: PLACED_COUNT,
+      device_disabled: 3,
+      no_entities: 1,
+      service_device: SERVICE_COUNT,
+      update_only: 2,
+      no_placeable_entity: 2,
+    });
   });
 
   it('keeps the things that stand in a room', () => {
@@ -226,16 +298,16 @@ describe('buildDeviceAreaCandidates on the real registry', () => {
       'Chromecast5673',
       'White Room (Living) TV',
       'Kitchen ambient light',
-      'Litiera Akos',
+      'Litiera Zoe',
       'Ceiling fan',
       'Cat Feeder',
-      'Smart Milk Formula Maker',
-      'iPhone - Andrei',
-      'iPhone - Andreea',
+      'Coffee machine',
+      'iPhone - Sam',
+      'iPhone - Robin',
     ]) {
       expect(names.some((name) => normalizeRoomText(name) === normalizeRoomText(expected))).toBe(true);
     }
-    // Two Sony Bravia rows reach the list under the same name.
+    // Two rows can reach the list under the same name.
     expect(names.filter((name) => name === 'Living Room TV').length).toBe(2);
   });
 
@@ -269,9 +341,11 @@ describe('buildDeviceAreaCandidates on the real registry', () => {
       report.candidates.map((candidate) => [candidate.name, candidate.suggestion?.areaName ?? null]),
     );
     expect(byName.get('Bedroom TV')).toBe('Dormitor');
-    expect(byName.get('Kitchen ambient light')).toBe('Bucătarie');
+    expect(byName.get('Kitchen ambient light')).toBe('Bucătărie');
     expect(byName.get('White Room (Living) TV')).toBe('Sufragerie');
-    expect(byName.get('Litiera Ákos')).toBeNull();
+    expect(byName.get('Lampa hol intrare')).toBe('Hol intrare');
+    expect(byName.get('Dormitor oaspeți speaker')).toBe('Dormitor oaspeți');
+    expect(byName.get('Litiera Zoe')).toBeNull();
     expect(byName.get('Chromecast5673')).toBeNull();
   });
 

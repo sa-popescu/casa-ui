@@ -31,7 +31,7 @@ beforeEach(async () => {
 afterEach(() => {
   cleanup();
   window.localStorage.removeItem(i18n.LANGUAGE_STORAGE_KEY);
-  delete document.documentElement.dataset.domusLocale;
+  delete document.documentElement.dataset.casauiLocale;
   vi.restoreAllMocks();
 });
 
@@ -56,7 +56,7 @@ describe('loading one language at a time', () => {
     await act(async () => at(requests, 0).resolve(translations.TRANSLATIONS.fr));
     expect(result.current.locale).toBe('fr');
     expect(result.current.t('profile.title')).toBe('Profil');
-    expect(document.documentElement.dataset.domusLocale).toBe('fr');
+    expect(document.documentElement.dataset.casauiLocale).toBe('fr');
   });
 
   it('stays on the current language when a download fails, and retries on the next request', async () => {
@@ -107,9 +107,9 @@ describe('translating outside React', () => {
 describe('readStartupLocales', () => {
   it('starts in the device choice and hints nothing else', () => {
     window.localStorage.setItem(i18n.LANGUAGE_STORAGE_KEY, 'fr');
-    window.localStorage.setItem('domusui.language.homeAssistantHint.v1', 'ro');
+    window.localStorage.setItem('casaui.language.homeAssistantHint.v1', 'ro');
     expect(i18n.readStartupLocales()).toEqual({ initial: 'fr', likelyNext: null });
-    window.localStorage.removeItem('domusui.language.homeAssistantHint.v1');
+    window.localStorage.removeItem('casaui.language.homeAssistantHint.v1');
   });
 
   it('fetches the language Home Assistant chose last time alongside the browser one', async () => {
@@ -119,6 +119,6 @@ describe('readStartupLocales', () => {
     act(() => result.current.setHomeAssistantLocale('ro-RO'));
     expect(result.current.locale).toBe('ro');
     expect(i18n.readStartupLocales()).toEqual({ initial: 'en', likelyNext: 'ro' });
-    window.localStorage.removeItem('domusui.language.homeAssistantHint.v1');
+    window.localStorage.removeItem('casaui.language.homeAssistantHint.v1');
   });
 });

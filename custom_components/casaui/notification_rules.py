@@ -16,7 +16,7 @@ of six templates, and each template has exactly its own fields.
           "enabled": true,
           "entities": ["binary_sensor.refrigerator_door"],
           "minutes": 5,                   # how long the condition must hold
-          "recipients": ["person.andrei", "mobile_app_lenovotablet"],
+          "recipients": ["person.sam", "mobile_app_kitchen_tablet"],
           "quiet_hours": {"start": "22:00", "end": "07:00"},   # or null
           "repeat_minutes": null          # or how often to remind while it holds
           # plus the kind's own fields (KIND_FIELDS)

@@ -77,7 +77,7 @@ function props(overrides: Partial<CompactHomeProps> = {}): CompactHomeProps {
     isPhone: false,
     attentionItems: [],
     activityBadge: 0,
-    user: { name: 'Ana Popescu', onOpen: vi.fn() },
+    user: { name: 'Jamie Lee', onOpen: vi.fn() },
     editing: {
       canEdit: true,
       isEditing: false,
@@ -124,7 +124,7 @@ describe('Home hero', () => {
   it('greets by the time of day and first name, with the clock and the date', () => {
     renderHome();
     const hero = screen.getByTestId('home-hero');
-    expect(within(hero).getByRole('heading', { level: 2, name: 'Good evening, Ana' })).toBeTruthy();
+    expect(within(hero).getByRole('heading', { level: 2, name: 'Good evening, Jamie' })).toBeTruthy();
     expect(hero.querySelector('.cx-hero__clock')?.textContent).toBe('20:41');
     expect(hero.textContent).toContain('Wednesday, September 30');
   });

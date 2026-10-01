@@ -111,7 +111,7 @@ describe('MainBoard smoke', () => {
     // marker is read there.
     const access = getSystemDataAccess();
     expect(access.filter((entry) => entry.type === 'frontend/set_system_data')).toEqual([]);
-    expect(access.every((entry) => entry.key === 'premium-home.dashboard-reset.v1')).toBe(true);
+    expect(access.every((entry) => entry.key === 'casaui.dashboard-reset.v1')).toBe(true);
     expect(getUnansweredMessages()).not.toContain('casaui/config/get');
   }, 30_000);
 

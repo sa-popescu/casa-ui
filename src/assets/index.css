@@ -1544,8 +1544,7 @@ body {
   background-image:
     radial-gradient(circle at 72% 88%, rgb(255 184 86 / 0.52), transparent 40%),
     radial-gradient(circle at 22% 16%, rgb(140 197 255 / 0.48), transparent 42%),
-    linear-gradient(160deg, rgb(34 52 77 / 0.72), rgb(22 28 42 / 0.5)),
-    url("/wallpapers/apple-home-hub.webp");
+    linear-gradient(160deg, rgb(34 52 77 / 0.92), rgb(22 28 42 / 0.86));
 }
 
 .dashboard-background-ocean-mist .dashboard-background-layer::before {
@@ -1580,8 +1579,7 @@ body {
   background-image:
     radial-gradient(circle at 72% 88%, rgb(255 184 86 / 0.62), transparent 42%),
     radial-gradient(circle at 22% 16%, rgb(140 197 255 / 0.56), transparent 44%),
-    linear-gradient(160deg, rgb(34 52 77 / 0.78), rgb(22 28 42 / 0.56)),
-    url("/wallpapers/apple-home-hub.webp");
+    linear-gradient(160deg, rgb(34 52 77 / 0.94), rgb(22 28 42 / 0.88));
 }
 
 .profile-background-thumb-ocean-mist {

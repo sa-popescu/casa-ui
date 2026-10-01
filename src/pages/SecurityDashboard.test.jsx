@@ -100,7 +100,7 @@ describe('/security alarm authorization', () => {
         'binary_sensor.front_door': { state: 'on', rawAttributes: { friendly_name: 'Front door', device_class: 'door' } },
         'binary_sensor.kitchen_smoke': { state: 'off', rawAttributes: { friendly_name: 'Kitchen smoke', device_class: 'smoke' } },
         'lock.front': { state: 'unlocked', rawAttributes: { friendly_name: 'Front lock' } },
-        'person.andrei': { state: 'home', rawAttributes: { friendly_name: 'Andrei', user_id: 'user-1' } },
+        'person.sam': { state: 'home', rawAttributes: { friendly_name: 'Sam', user_id: 'user-1' } },
       },
     });
 
@@ -111,7 +111,7 @@ describe('/security alarm authorization', () => {
     // A quiet smoke detector reads OK, never "Closed".
     expect(within(events).getByText('OK')).toBeTruthy();
     expect(within(events).getByText('Unlocked')).toBeTruthy();
-    expect(within(events).getByText(/by Andrei/)).toBeTruthy();
+    expect(within(events).getByText(/by Sam/)).toBeTruthy();
 
     const [request] = onCallApi.mock.calls.find(([message]) => message.type === 'logbook/get_events');
     expect(request.entity_ids).toEqual([alarmEntityId, 'lock.front', 'binary_sensor.front_door', 'binary_sensor.kitchen_smoke']);

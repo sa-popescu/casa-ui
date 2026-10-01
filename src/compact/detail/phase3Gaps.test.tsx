@@ -346,7 +346,7 @@ describe('lock and alarm activity', () => {
     status: 'available',
     hours: 24,
     entries: [
-      { id: 'a', timestampMs: now - 5 * 60_000, verbKey: 'surface.logbook.lock.unlocked', actor: 'Andrei' },
+      { id: 'a', timestampMs: now - 5 * 60_000, verbKey: 'surface.logbook.lock.unlocked', actor: 'Sam' },
       { id: 'b', timestampMs: now - 3 * 3_600_000, verbKey: 'surface.logbook.lock.locked' },
     ],
   };
@@ -363,7 +363,7 @@ describe('lock and alarm activity', () => {
     const list = within(sheet).getByRole('list', { name: 'Recent activity' });
     const rows = within(list).getAllByRole('listitem');
     expect(at(rows, 0).textContent).toContain('Unlocked');
-    expect(at(rows, 0).textContent).toContain('Andrei');
+    expect(at(rows, 0).textContent).toContain('Sam');
     expect(at(rows, 0).textContent).toContain('5 minutes ago');
     expect(at(rows, 1).textContent).toContain('Locked');
   });

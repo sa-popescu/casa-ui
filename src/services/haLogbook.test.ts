@@ -11,10 +11,10 @@ import {
 } from './haLogbook';
 
 /**
- * Captured verbatim from a live Home Assistant 2026.9.1 install over the
+ * Modelled on a capture from a live Home Assistant 2026.9.1 install over the
  * websocket `logbook/get_events` command: one row for every distinct key set
- * that appeared in a 48-hour window. Nothing here is invented, which is the
- * point. The websocket payload differs from the REST one in ways that would
+ * that appeared in a 48-hour window. The shapes and values are as Home
+ * Assistant sent them; only names and ids were changed. The websocket payload differs from the REST one in ways that would
  * otherwise only surface on the user's phone:
  *
  *   - `when` is a float of epoch SECONDS, not the ISO string REST returns;
@@ -27,17 +27,17 @@ import {
  */
 const LIVE_PAYLOAD: unknown[] = [
     {
-      "name": "Tapo privacy last status",
-      "message": "triggered by state of device_tracker.iphone_andreea",
-      "source": "state of device_tracker.iphone_andreea",
-      "entity_id": "automation.tapo_privacy_last_status",
+      "name": "Camera privacy last status",
+      "message": "triggered by state of device_tracker.iphone_robin",
+      "source": "state of device_tracker.iphone_robin",
+      "entity_id": "automation.camera_privacy_last_status",
       "context_id": "01M1XNGTA6YY486VK7PHCQWCF0",
       "domain": "automation",
       "when": 1788775786.8223588
     },
     {
       "state": "Background Fetch",
-      "entity_id": "sensor.iphone_andreea_last_update_trigger",
+      "entity_id": "sensor.iphone_robin_last_update_trigger",
       "icon": "mdi:cellphone-wireless",
       "when": 1788775787.052063
     },
@@ -52,10 +52,10 @@ const LIVE_PAYLOAD: unknown[] = [
       "when": 1788793200.2984185,
       "context_event_type": "automation_triggered",
       "context_domain": "automation",
-      "context_name": "Akos Feeding Stateless",
+      "context_name": "Zoe Feeding Stateless",
       "context_message": "triggered by time",
       "context_source": "time",
-      "context_entity_id": "automation.akos_feeding_system_production"
+      "context_entity_id": "automation.pet_feeding_schedule"
     },
     {
       "state": "2026-09-07T15:22:00.401+00:00",
@@ -99,9 +99,9 @@ const LIVE_PAYLOAD: unknown[] = [
     },
     {
       "state": "2026-09-07T22:00+03:00",
-      "entity_id": "sensor.invest_advisor_last_report",
+      "entity_id": "sensor.daily_report_last_run",
       "when": 1788807661.9532156,
-      "context_user_id": "6b32f827f2534df6ae5715996a85bd1d"
+      "context_user_id": "0f1e2d3c4b5a69788796a5b4c3d2e1f0"
     },
     {
       "name": "Home Assistant",
@@ -124,10 +124,10 @@ const LIVE_PAYLOAD: unknown[] = [
     },
     {
       "state": "off",
-      "entity_id": "binary_sensor.camera_213_down",
+      "entity_id": "binary_sensor.hall_camera_down",
       "when": 1788825743.397471,
       "context_state": "unknown",
-      "context_entity_id": "sensor.go2rtc_watch"
+      "context_entity_id": "sensor.camera_watch"
     },
     {
       "state": "unavailable",
@@ -141,19 +141,19 @@ const LIVE_PAYLOAD: unknown[] = [
       "state": "off",
       "entity_id": "update.icloud3_v3_idevice_tracker_update",
       "when": 1788879744.6417868,
-      "context_user_id": "7572b278b4a0491391817dc0633261f4",
+      "context_user_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90",
       "context_domain": "update",
       "context_service": "install",
       "context_event_type": "call_service"
     },
     {
-      "name": "iPhone - Andrei",
-      "message": "exited zone Razmiresti (Teleorman)",
+      "name": "iPhone - Sam",
+      "message": "exited zone Bradet (Argeș)",
       "icon": "mdi:map-marker",
-      "entity_id": "zone.razmiresti_teleorman",
+      "entity_id": "zone.bradet_arges",
       "domain": "mobile_app",
       "when": 1788881270.6627376,
-      "context_user_id": "7572b278b4a0491391817dc0633261f4"
+      "context_user_id": "a1b2c3d4e5f60718293a4b5c6d7e8f90"
     },
     {
       "name": "Automatizare TV",
@@ -164,8 +164,8 @@ const LIVE_PAYLOAD: unknown[] = [
       "context_event_type": "automation_triggered",
       "context_domain": "automation",
       "context_name": "TV - Auto ON/OFF pe bază de prezență și timp",
-      "context_message": "triggered by state of device_tracker.iphone_andrei",
-      "context_source": "state of device_tracker.iphone_andrei",
+      "context_message": "triggered by state of device_tracker.iphone_sam",
+      "context_source": "state of device_tracker.iphone_sam",
       "context_entity_id": "automation.tv_auto_on_off_pe_baza_de_prezenta_si_timp"
     }
   ];
@@ -263,14 +263,14 @@ describe('resolveActivityActor', () => {
       when: 1788879600.376686,
       context_event_type: 'automation_triggered',
       context_domain: 'automation',
-      context_name: 'Akos Feeding Stateless',
+      context_name: 'Zoe Feeding Stateless',
       context_source: 'time',
-      context_entity_id: 'automation.akos_feeding_system_production',
+      context_entity_id: 'automation.pet_feeding_schedule',
     });
     expect(actor).toEqual({
       kind: 'automation',
-      name: 'Akos Feeding Stateless',
-      entityId: 'automation.akos_feeding_system_production',
+      name: 'Zoe Feeding Stateless',
+      entityId: 'automation.pet_feeding_schedule',
     });
   });
 
@@ -305,7 +305,7 @@ describe('resolveActivityActor', () => {
     expect(
       resolveActivityActor({
         state: 'off',
-        entity_id: 'media_player.sonybravia',
+        entity_id: 'media_player.android_tv_living_room',
         when: 1788861014.1277537,
       }),
     ).toBeNull();

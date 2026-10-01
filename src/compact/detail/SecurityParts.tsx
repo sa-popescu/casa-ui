@@ -46,7 +46,7 @@ export type LogRow = {
   id: string;
   icon: LucideIcon;
   title: string;
-  // Who and when: "Andrei · 14:32".
+  // Who and when: "Sam · 14:32".
   meta: string;
   // A button at the end of the row, e.g. to play an event's clip.
   action?: { icon: LucideIcon; label: string; onClick: () => void; pressed?: boolean };

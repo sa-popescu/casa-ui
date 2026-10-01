@@ -44,8 +44,8 @@ describe('panel bridge: House health', () => {
     const shapes: unknown[] = [
       { type: 'config_entries/get', domain: 'zha' },
       { type: 'config_entries/get', type_filter: ['device'] },
-      { type: 'config_entries/get', entry_id: '01KFC0NXJR6Y8F6NADA5701T0N' },
-      { type: 'zha/devices', ieee: 'd4:fe:28:ff:fe:29:a6:84' },
+      { type: 'config_entries/get', entry_id: '01HZX3K8Q4ZHA0ENTRY0000000' },
+      { type: 'zha/devices', ieee: 'd4:fe:28:ff:fe:00:00:02' },
       { type: 'zha/devices', extra: true },
     ];
     for (const message of shapes) expect(allowedByBoth(message)).toBe(false);
@@ -57,8 +57,8 @@ describe('panel bridge: House health', () => {
       { type: 'config_entries/disable', entry_id: 'abc', disabled_by: 'user' },
       { type: 'config_entries/subscribe' },
       { type: 'config_entries/flow/progress' },
-      { type: 'zha/device', ieee: 'd4:fe:28:ff:fe:29:a6:84' },
-      { type: 'zha/devices/reconfigure', ieee: 'd4:fe:28:ff:fe:29:a6:84' },
+      { type: 'zha/device', ieee: 'd4:fe:28:ff:fe:00:00:02' },
+      { type: 'zha/devices/reconfigure', ieee: 'd4:fe:28:ff:fe:00:00:02' },
       { type: 'zha/devices/permit' },
       { type: 'zha/network/settings' },
       { type: 'zha/network/backups/create' },

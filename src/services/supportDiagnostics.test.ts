@@ -53,7 +53,7 @@ describe('supportDiagnostics', () => {
     const serialized = serializeSupportDiagnostics(report);
 
     expect(report).toMatchObject({
-      schema: 'domus-ui-support-diagnostics',
+      schema: 'casaui-support-diagnostics',
       version: 1,
       connection: {
         status: 'connected',
@@ -86,7 +86,7 @@ describe('supportDiagnostics', () => {
 
   it('creates a filesystem-safe timestamped filename', () => {
     expect(createSupportDiagnosticsFilename('2026-07-30T12:00:00.000Z')).toBe(
-      'domus-ui-diagnostics-2026-07-30T12-00-00-000Z.json',
+      'casaui-diagnostics-2026-07-30T12-00-00-000Z.json',
     );
   });
 });

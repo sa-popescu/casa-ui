@@ -79,8 +79,8 @@ describe('translation catalogs', () => {
 
   it('interpolates parameters for every locale', () => {
     for (const locale of SUPPORTED_LOCALES) {
-      const rendered = translateForLocale(locale, 'navigation.open', { label: 'Domus' });
-      expect(rendered).toContain('Domus');
+      const rendered = translateForLocale(locale, 'navigation.open', { label: 'Casa' });
+      expect(rendered).toContain('Casa');
       expect(rendered).not.toContain('{label}');
     }
   });

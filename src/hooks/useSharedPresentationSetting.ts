@@ -94,7 +94,7 @@ export function useSharedPresentationSetting<T>(options: UseSharedPresentationSe
     try {
       return await publish(next, base);
     } catch (error) {
-      console.error('[DomusUI:shared-setting] publish failed', error);
+      console.error('[CasaUI:shared-setting] publish failed', error);
       return { ok: false, code: 'server_unavailable' };
     } finally {
       setIsPublishing(false);
@@ -136,7 +136,7 @@ export function useSharedPresentationSetting<T>(options: UseSharedPresentationSe
       if (result.ok) return;
       // Nothing the user did failed here, so there is no message to show. The
       // browser copy stays on this device and the next session tries again.
-      console.warn('[DomusUI:shared-setting] migration not published', { code: result.code });
+      console.warn('[CasaUI:shared-setting] migration not published', { code: result.code });
     });
   }, [decision, runPublish, sharedValue]);
 

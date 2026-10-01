@@ -46,7 +46,7 @@ const areas = [
 ];
 
 const CONFIG_ENTRIES = [
-  { entry_id: 'tapo', domain: 'tapo_control', title: '192.168.0.10', state: 'setup_retry', reason: 'Host is unreachable', disabled_by: null, source: 'user' },
+  { entry_id: 'tapo', domain: 'tapo_control', title: '192.168.1.10', state: 'setup_retry', reason: 'Host is unreachable', disabled_by: null, source: 'user' },
   { entry_id: 'zha', domain: 'zha', title: 'Dongle', state: 'loaded', disabled_by: null, source: 'usb' },
 ];
 
@@ -127,7 +127,7 @@ describe('House health page', () => {
     expect(within(batteries).getByText('Critică')).toBeTruthy();
 
     const devices = screen.getByRole('region', { name: 'Dispozitive care nu răspund' });
-    expect(within(devices).getByText('Tapo Control · 192.168.0.10')).toBeTruthy();
+    expect(within(devices).getByText('Tapo Control · 192.168.1.10')).toBeTruthy();
     expect(within(devices).getByText('Reîncearcă să pornească')).toBeTruthy();
     expect(within(devices).getByText('Host is unreachable')).toBeTruthy();
     // The baby camera is under its integration, not listed again.
@@ -168,7 +168,7 @@ describe('House health page', () => {
       callApi: fakeApi({ 'config_entries/get': CONFIG_ENTRIES.filter((entry) => entry.domain !== 'zha') }),
       entityRegistry: entityRegistry.map((entry) => ({ ...entry, platform: entry.platform === 'zha' ? 'hue' : entry.platform })),
     });
-    expect(await screen.findByText('Tapo Control · 192.168.0.10')).toBeTruthy();
+    expect(await screen.findByText('Tapo Control · 192.168.1.10')).toBeTruthy();
     expect(screen.queryByRole('region', { name: 'Rețeaua Zigbee' })).toBeNull();
     expect(callApi.mock.calls.map(([message]) => message.type)).not.toContain('zha/devices');
   });
