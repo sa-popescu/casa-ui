@@ -8,7 +8,7 @@
  * This runs against a Raspberry Pi serving a phone over the panel bridge, and
  * every request is a recorder query. Three rules keep it honest:
  *
- *   - nothing is fetched until the user expands a tile (see hooks/useEntityHistory);
+ *   - nothing is fetched until a detail or chart asks for it;
  *   - an entity's window is cached for HISTORY_CACHE_TTL_MS and shared across
  *     every component asking for it;
  *   - concurrent asks for the same entity share one in-flight promise, so
