@@ -1,4 +1,4 @@
-import { memo, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
+import { memo, useEffect, useId, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type RefObject } from 'react';
 import { ChevronDown, ChevronUp, Lightbulb, LightbulbOff, Power, SlidersHorizontal } from 'lucide-react';
 import { announcePolite } from '../../../components/compact';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -12,10 +12,14 @@ import type { LightsPanelModel } from './lightsModel';
 const LONG_PRESS_MS = 500;
 // A finger that moves this far is scrolling, not pressing.
 const LONG_PRESS_SLOP_PX = 10;
-// With more lights than this, only the first rooms show until asked: as
-// many as it takes to show at least SHOWN_LIGHTS of them.
-const MANY_LIGHTS = 8;
+// With more lights than fit in FOLDED_ROWS rows of cards (and at least
+// SHOWN_LIGHTS), only the first rooms show until asked: as many as it takes
+// to fill those rows. A phone keeps six; a wide screen shows far more.
 const SHOWN_LIGHTS = 6;
+const FOLDED_ROWS = 2;
+// The narrowest a card gets (with the gap), as in showcase.css: used only to
+// guess how many fit on a row.
+const CARD_SLOT_PX = 168;
 
 export type LightsActions = {
   connection: TileConnection;
@@ -72,6 +76,28 @@ function useLongPress(onLongPress: () => void) {
       return true;
     },
   };
+}
+
+// How many lights the panel shows folded, from its width: two rows' worth of
+// cards. Without a measurement (the first render, tests) it stays SHOWN_LIGHTS.
+function useFoldedLights(ref: RefObject<HTMLElement | null>, enabled: boolean) {
+  const [shown, setShown] = useState(SHOWN_LIGHTS);
+  useEffect(() => {
+    const element = ref.current;
+    if (!enabled || !element || typeof ResizeObserver === 'undefined') return undefined;
+    const update = (width: number) => {
+      const perRow = Math.max(1, Math.floor(width / CARD_SLOT_PX));
+      setShown(Math.max(SHOWN_LIGHTS, perRow * FOLDED_ROWS));
+    };
+    update(element.clientWidth);
+    const observer = new ResizeObserver((entries) => {
+      const entry = entries[0];
+      if (entry) update(entry.contentRect.width);
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref, enabled]);
+  return shown;
 }
 
 // One light: a large toggle, with its brightness under the name and as a bar;
@@ -155,12 +181,15 @@ export const LightsPanel = memo(function LightsPanel({
 }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const shownLights = useFoldedLights(sectionRef, model.total > 0);
   if (model.total === 0) return null;
   let shownRooms = 0;
-  for (let visible = 0; shownRooms < model.rooms.length && visible < SHOWN_LIGHTS; shownRooms += 1) {
+  for (let visible = 0; shownRooms < model.rooms.length && visible < shownLights; shownRooms += 1) {
     visible += model.rooms[shownRooms]!.lights.length;
   }
-  const collapsible = model.total > MANY_LIGHTS && shownRooms < model.rooms.length;
+  // Folding has to hide more than a couple of lights to be worth a button.
+  const collapsible = model.total > shownLights + 2 && shownRooms < model.rooms.length;
   const rooms = collapsible && !expanded ? model.rooms.slice(0, shownRooms) : model.rooms;
   const hiddenOn = model.rooms.slice(shownRooms).reduce((sum, room) => sum + room.on, 0);
   const offline = actions.connection === 'offline';
@@ -181,7 +210,7 @@ export const LightsPanel = memo(function LightsPanel({
   };
 
   return (
-    <section className="cx-lights" aria-labelledby="cx-home-lights" data-testid="home-lights">
+    <section ref={sectionRef} className="cx-lights" aria-labelledby="cx-home-lights" data-testid="home-lights">
       <div className="cx-lights__header">
         <h2 id="cx-home-lights" className="cx-lights__title">
           {t('homeLights.title')}
@@ -200,7 +229,14 @@ export const LightsPanel = memo(function LightsPanel({
         {rooms.map((room) => {
           const roomTitleId = `cx-lights-room-${room.id || 'none'}`;
           return (
-            <div key={room.id || 'none'} className="cx-lights__room" role="group" aria-labelledby={roomTitleId}>
+            <div
+              key={room.id || 'none'}
+              className="cx-lights__room"
+              role="group"
+              aria-labelledby={roomTitleId}
+              // Rooms share a row in proportion to their lights (showcase.css).
+              style={{ '--cx-room-lights': room.lights.length } as CSSProperties}
+            >
               <h3 id={roomTitleId} className="cx-lights__room-title">
                 {room.title}
               </h3>

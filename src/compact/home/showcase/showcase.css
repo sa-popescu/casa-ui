@@ -622,6 +622,10 @@
 /* ── Lights ────────────────────────────────────────────────────────────── */
 
 .cx-lights {
+  /* The narrowest a light card gets: it grows with the panel, so a large
+     screen has larger cards rather than a row of small ones and empty space. */
+  --cx-light-min: clamp(9.5rem, 11cqi, 13rem);
+  container: cx-lights / inline-size;
   display: flex;
   flex-direction: column;
   gap: var(--ui-space-3);
@@ -683,17 +687,26 @@
   outline-offset: 2px;
 }
 
+/* The rooms flow side by side and wrap, each taking a share of the row in
+   proportion to its lights (--cx-room-lights, set per room), so the cards keep
+   about the same width across a row and the row is filled. A room never
+   stretches its cards past about 20rem each: a lone room with two lights on a
+   wide screen keeps sensible cards. */
 .cx-lights__rooms {
   display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-4);
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--ui-space-4) var(--ui-space-6);
 }
 
 .cx-lights__room {
+  --cx-room-n: var(--cx-room-lights, 1);
   display: flex;
   flex-direction: column;
+  flex: var(--cx-room-n) 1 calc(var(--cx-room-n) * var(--cx-light-min) + (var(--cx-room-n) - 1) * var(--ui-space-2));
   gap: var(--ui-space-2);
   min-width: 0;
+  max-width: min(100%, calc(var(--cx-room-n) * 20rem + (var(--cx-room-n) - 1) * var(--ui-space-2)));
 }
 
 .cx-lights__room-title {
@@ -738,7 +751,7 @@
 
 .cx-lights__list {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(9.5rem, 100%), 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(var(--cx-light-min), 100%), 1fr));
   gap: var(--ui-space-2);
   margin: 0;
   padding: 0;
@@ -879,6 +892,37 @@
   margin: 0;
   font-size: var(--ui-type-caption);
   color: var(--ui-text-tertiary);
+}
+
+/* Large panels (a desktop, a big wall screen): taller cards, larger names
+   and icons, read from further away. */
+@container cx-lights (min-width: 70rem) {
+  .cx-light {
+    min-height: 7.5rem;
+  }
+
+  .cx-light__name {
+    font-size: 1rem;
+  }
+
+  .cx-light__icon {
+    width: 3rem;
+    height: 3rem;
+  }
+}
+
+@container cx-lights (min-width: 100rem) {
+  .cx-light {
+    min-height: 8.5rem;
+  }
+
+  .cx-light__toggle {
+    padding: var(--ui-space-4);
+  }
+
+  .cx-light__name {
+    font-size: 1.0625rem;
+  }
 }
 
 /* The long press is a touch gesture; a mouse has the side button. */
@@ -1040,6 +1084,12 @@
 @media (max-width: 639px) {
   .cx-lights {
     padding: var(--ui-space-3);
+  }
+
+  /* One room per row, two cards across, every card the same size. */
+  .cx-lights__room {
+    flex: 1 1 100%;
+    max-width: 100%;
   }
 
   .cx-lights__list {

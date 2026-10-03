@@ -12,6 +12,7 @@ import {
   loadLiveCameraPlayer,
   type LiveCameraPlayerTag,
 } from '../../services/liveCamera/liveCameraRuntime';
+import { useLiveStreamHealth, type LiveHealth } from './liveStreamHealth';
 
 type LiveCameraElement = HTMLElement & {
   setConfig: (config: unknown) => void;
@@ -66,6 +67,44 @@ function TechnicalDetails({ summary, children }: { summary: string; children: Re
       </summary>
       <p className="px-2 pb-1 leading-relaxed">{children}</p>
     </details>
+  );
+}
+
+const BADGE_DOT: Record<LiveHealth['state'], string> = {
+  connecting: 'bg-white/60',
+  live: 'bg-emerald-400 animate-pulse',
+  stalled: 'bg-amber-400',
+};
+
+// Top right, over the picture: green "LIVE" with the delay while new frames
+// keep arriving, amber with the seconds since the last one when the picture
+// has stopped. Only the change of state is announced, not every reading.
+function LiveStatusBadge({ health }: { health: LiveHealth }) {
+  const { t } = useI18n();
+  const stalled = health.state === 'stalled' && (health.stalledSeconds ?? 0) >= 6;
+  const label =
+    health.state === 'live'
+      ? t('babyMonitor.live.live')
+      : health.state === 'stalled'
+        ? t('babyMonitor.live.stalled', { seconds: health.stalledSeconds ?? 0 })
+        : t('babyMonitor.live.connecting');
+  return (
+    <div
+      className="pointer-events-none absolute right-[calc(var(--app-safe-right,0px)+12px)] top-[calc(var(--app-safe-top,0px)+20px)] z-30 flex items-center gap-2 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-sm font-semibold text-white shadow-[0_2px_12px_rgb(0_0_0/0.6)]"
+      data-testid="live-camera-health"
+      data-state={health.state}
+    >
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${stalled ? 'bg-red-500' : BADGE_DOT[health.state]}`} aria-hidden="true" />
+      <span className={health.state === 'live' ? 'tracking-wide' : undefined}>{label}</span>
+      {health.state === 'live' && health.latencyMs !== undefined ? (
+        <span className="font-normal tabular-nums text-white/75">
+          {t('babyMonitor.live.latency', { ms: health.latencyMs })}
+        </span>
+      ) : null}
+      <span className="sr-only" role="status">
+        {health.state === 'live' ? t('babyMonitor.live.live') : health.state === 'stalled' ? t('babyMonitor.live.stalledShort') : t('babyMonitor.live.connecting')}
+      </span>
+    </div>
   );
 }
 
@@ -153,10 +192,12 @@ export function LiveCameraSurface({
 
   const status = resolveLiveCameraStatus({ inPanel, bridgeConnected, supportsWebrtcSigning, player, started });
   const copy = status === 'playing' ? null : STATUS_COPY[status];
+  const health = useLiveStreamHealth(hostRef, status === 'playing' && Boolean(player));
 
   return (
     <div className="relative h-full w-full bg-black" data-testid="live-camera-surface" data-status={status}>
       <div ref={hostRef} role="region" aria-label={label} className="absolute inset-0" />
+      {status === 'playing' && player ? <LiveStatusBadge health={health} /> : null}
 
       {status === 'playing' && player && player !== BEBE_LIVE_CARD_TAG ? (
         // Only "Details" takes input; the rest of the picture stays the player's.
