@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.0.5 - 2026-10-03
+
+### Changed
+
+- Radio is the third view of Media (Acum, Bibliotecă, Radio) instead of an
+  entry of its own in the menu; the "Radio" chip among the library's kinds is
+  gone, since the tab is right above it.
+
 ## 1.0.4 - 2026-10-03
 
 ### Changed
