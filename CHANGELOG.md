@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.3 - 2026-10-03
+
+### Changed
+
+- Home's weather band is more compact on tablets and desktops: the next
+  hours sit beside the clock and the weather on a wide screen, and the
+  readings (humidity, wind, rain, UV, sunset, sunrise) are one row under the
+  extras, each on a single line. On a tablet the hours take a row of their
+  own; the readings stay in one row and scroll sideways when they do not fit.
+
 ## 1.1.2 - 2026-10-03
 
 ### Added
