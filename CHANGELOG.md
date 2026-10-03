@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.0.4 - 2026-10-03
+
+### Changed
+
+- The music page says where a search looks, before anything is typed: "Caută
+  în" with the music providers by name ("Spotify, Radio Browser și
+  bibliotecă") or "Doar bibliotecă". With a provider such as Spotify the
+  catalogue is searched unless the device chose otherwise, and the search box
+  says so ("Caută pe Spotify și în bibliotecă…").
+
+### Fixed
+
+- A player that does not answer in time (a TV that was off) is named in the
+  notice, with the advice to try again in a few seconds, instead of "Music
+  Assistant nu a pornit redarea".
+
 ## 1.0.3 - 2026-10-03
 
 ### Added
