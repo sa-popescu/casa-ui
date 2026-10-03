@@ -1059,7 +1059,7 @@ def summarize(call, result):
     if kind == "casaui/config/get":
         return f"revision {result.get('revision')}"
     if kind == "casaui/music/search":
-        items = [item for key in ("artists", "albums", "tracks", "playlists") for item in result.get(key) or []]
+        items = [item for key in ("artists", "albums", "tracks", "playlists", "radios", "podcasts") for item in result.get(key) or []]
         beyond = sum(1 for item in items if not str(item.get("uri", "")).startswith("library://"))
         return f"{len(items)} results for \"{call['query']}\", {beyond} from beyond the library"
     return "answered"
