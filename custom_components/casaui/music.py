@@ -124,10 +124,10 @@ SEARCH_MEDIA_TYPES = ["artist", "album", "track", "playlist", "radio", "podcast"
 # What a list of tracks (an album's, a playlist's, an artist's) shows, as
 # before podcasts: a playlist's episode or audiobook is left out of it.
 TRACK_LIST_KINDS = ("artist", "album", "track", "playlist", "radio")
-# Providers a catalogue search adds nothing from, and the radio directories
-# (named last among the sources).
+# Providers a catalogue search adds nothing from, and what marks a radio,
+# sound or podcast directory (by domain or name) rather than a music service.
 LIBRARY_ONLY_PROVIDERS = ("builtin", "library")
-RADIO_DIRECTORY_PROVIDERS = ("radiobrowser", "tunein")
+DIRECTORY_PROVIDER = re.compile(r"radio|soma|tunein|ambient|sounds|podcast|audiobook", re.IGNORECASE)
 MAX_SOURCES = 6
 MAX_SOURCE_NAME_LENGTH = 60
 # What the library keeps: every kind but a single podcast episode.
@@ -368,10 +368,11 @@ def known_providers(mass: Any) -> set[str]:
 
 def catalog_sources(mass: Any) -> list[str]:
     """The names of the music providers a catalogue search reaches beyond the
-    library ("Spotify"), on-demand ones before the radio directories. The
-    library's own provider and local folders are left out: what they hold is
-    in the library already."""
-    names: list[tuple[int, str]] = []
+    library: the on-demand services ("Spotify") when there are any, else the
+    radio and sound directories. The library's own provider and local folders
+    are left out: what they hold is in the library already."""
+    services: list[str] = []
+    directories: list[str] = []
     for provider in getattr(mass, "providers", None) or []:
         kind = getattr(provider, "type", None)
         if str(getattr(kind, "value", kind)) != "music" or getattr(provider, "available", True) is False:
@@ -380,9 +381,10 @@ def catalog_sources(mass: Any) -> list[str]:
         if domain in LIBRARY_ONLY_PROVIDERS or domain.startswith("filesystem"):
             continue
         name = _text(getattr(provider, "name", None), MAX_SOURCE_NAME_LENGTH)
-        if name and all(name != known for _rank, known in names):
-            names.append((1 if domain in RADIO_DIRECTORY_PROVIDERS else 0, name))
-    return [name for _rank, name in sorted(names, key=lambda entry: entry[0])][:MAX_SOURCES]
+        if name is None or name in services or name in directories:
+            continue
+        (directories if DIRECTORY_PROVIDER.search(f"{domain} {name}") else services).append(name)
+    return (services or directories)[:MAX_SOURCES]
 
 
 def check_uri_provider(mass: Any, uri: str) -> tuple[str, str, str]:
