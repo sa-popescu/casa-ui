@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.2.2 - 2026-10-03
+
+### Changed
+
+- "Continuă cu piese asemănătoare" on the player card now does what a
+  streaming service's own radio does: turned on, what comes after the track
+  that plays is replaced by tracks like it (Music Assistant's radio mode,
+  from the provider the track comes from), and the queue goes on when it
+  would run out. "Redă piese asemănătoare" in an item's menu starts the same
+  from a track, an album, an artist or a playlist.
+
+### Added
+
+- Settings › Aspect › Meniu: the optional parts of the app (TV, Securitate,
+  Consum, Automatizări, Irigație) can be left out of the menu, on this device.
+
+### Fixed
+
+- Renaming a device from its detail sheet also renames the Home card that
+  carries a title of its own, which used to keep showing the old name; the
+  layout is published at once, or joins the edit session while editing.
+
 ## 1.2.1 - 2026-10-03
 
 ### Added
