@@ -478,15 +478,16 @@
 }
 
 /* A tablet or a desktop: the hero is one band across the top. The clock and
-   the greeting, the weather now and the readings side by side; the extras and
-   the next hours in rows under them, or beside them on a very wide screen.
+   the greeting beside the weather now; the next hours beside them on a wide
+   screen, under them on a tablet; then the extras, and last the readings, in
+   one row whatever the width (it scrolls sideways when they do not fit).
    The hero is a container itself, so its own layout follows Home's width. */
 @container cx-home (min-width: 52rem) {
   .cx-home-showcase .cx-hero {
     display: grid;
     grid-template-columns: max-content max-content minmax(0, 1fr);
     align-items: center;
-    gap: var(--ui-space-4) var(--ui-space-6);
+    gap: var(--ui-space-3) var(--ui-space-6);
     padding: var(--ui-space-4) var(--ui-space-6);
   }
 
@@ -505,26 +506,49 @@
     margin: 0;
   }
 
-  .cx-hero__stats {
-    grid-column: 3;
-    grid-row: 1;
-    grid-template-columns: repeat(auto-fill, minmax(8.5rem, 1fr));
-  }
-
-  .cx-hero__chips,
   .cx-hero .cx-hourly {
     grid-column: 1 / -1;
+    grid-row: 2;
+  }
+
+  /* The rows under the band, in this order whatever the markup's. */
+  .cx-hero__chips {
+    grid-column: 1 / -1;
+    order: 1;
+  }
+
+  .cx-hero__stats {
+    grid-column: 1 / -1;
+    order: 2;
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(8.5rem, 1fr);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  /* One line each: the name on the left, the reading on the right. */
+  .cx-hero__stat {
+    flex-direction: row;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--ui-space-2);
+  }
+
+  .cx-hero__stat-label {
+    flex: 0 1 auto;
+  }
+
+  .cx-hero__stat-value {
+    flex: 0 0 auto;
   }
 }
 
-@container cx-home (min-width: 96rem) {
-  .cx-home-showcase .cx-hero {
-    grid-template-columns: max-content max-content minmax(0, 1fr) minmax(0, 1.15fr);
-  }
-
+@container cx-home (min-width: 72rem) {
   .cx-hero .cx-hourly {
-    grid-column: 4;
+    grid-column: 3;
     grid-row: 1;
+    align-self: center;
     padding-top: 0;
     padding-left: var(--ui-space-6);
     border-top: 0;
