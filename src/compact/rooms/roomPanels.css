@@ -2,13 +2,19 @@
    controls in place. Solid surfaces, 12 px corners, 44 px targets, as the
    rest of the compact system. */
 
+/* The panels differ a lot in height (a reading is short, a fan with its
+   speeds and modes is tall), so they are laid out as columns that fill from
+   the top, each panel under the one before it: a short panel never leaves a
+   hole beside a tall one. At most --cx-room-panel-columns of them (the
+   number that leaves none empty, see roomPanelColumns), fewer when they would
+   be narrower than a readable width; a phone gets one. */
 .cx-room-panels {
-  display: grid;
-  /* As many across as fit at a readable width; a phone gets one column. */
-  grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
-  align-items: start;
-  gap: var(--ui-space-4);
+  column-width: 21rem;
+  column-count: var(--cx-room-panel-columns, 3);
+  column-gap: var(--ui-space-4);
   min-width: 0;
+  /* The last panel of each column carries the gap below it too. */
+  margin-bottom: calc(var(--ui-space-4) * -1);
 }
 
 .cx-room-panel {
@@ -16,10 +22,13 @@
   flex-direction: column;
   gap: var(--ui-space-3);
   min-width: 0;
+  margin: 0 0 var(--ui-space-4);
   padding: var(--ui-space-4);
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-tile);
   background: var(--ui-surface-primary);
+  /* A panel stays whole in its column. */
+  break-inside: avoid;
 }
 
 .cx-room-panel__caption {

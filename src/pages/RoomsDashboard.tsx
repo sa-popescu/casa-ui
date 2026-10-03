@@ -64,7 +64,7 @@ import {
 import { buildCameraCardModel } from '../components/widgets/cameraCardModel';
 import CameraViewer from '../components/camera/CameraViewer';
 import { useDeviceDetailEnvironment } from '../compact/detail/DeviceDetailContext';
-import { RoomDevicePanels, roomPanelKind, type RoomAmbientSensors } from '../compact/rooms/RoomDevicePanels';
+import { RoomDevicePanels, roomPanelColumns, roomPanelKind, type RoomAmbientSensors } from '../compact/rooms/RoomDevicePanels';
 import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { CameraPtzDirection } from '../components/camera/CameraPtzJoystick';
 import { useRoomProperties } from '../hooks/useRoomProperties';
@@ -2343,6 +2343,15 @@ export function RoomsDashboard({
   }, [activeRoomArea, haStates, hasDeviceDetailEnvironment, roomPanelEntityIds, roomRegistryByEntityId, visibleActiveBuckets]);
   const hasRoomPanels =
     roomPanelEntityIds.length > 0 || Boolean(roomAmbientSensors.temperature || roomAmbientSensors.humidity);
+  // Panels that fill one column only (one appliance, or just the readings)
+  // take the first column of the page instead of a row across it, where a
+  // lone panel would be stretched thin.
+  const roomPanelsInColumn =
+    hasRoomPanels &&
+    roomPanelColumns(
+      Number(Boolean(roomAmbientSensors.temperature)) + Number(Boolean(roomAmbientSensors.humidity)),
+      roomPanelEntityIds.length,
+    ) === 1;
 
   const canOpenActiveHaRoomSection = Boolean(
     canManageRooms && activeRoomTab?.source === 'ha' && haConnected && onCallApi,
@@ -4425,10 +4434,11 @@ export function RoomsDashboard({
 
   const isWideRoomsGrid = roomsGridBreakpoint === 'xl' || roomsGridBreakpoint === '2xl';
   // The first column, which the panels above may have emptied.
-  const hasComfortColumn = ['clima', 'accessories'].some(isSectionWorthShowing);
+  const hasComfortColumn = roomPanelsInColumn || ['clima', 'accessories'].some(isSectionWorthShowing);
+  const hasRoomPanelsRow = hasRoomPanels && !roomPanelsInColumn;
   const roomsGridStyle = React.useMemo(
-    () => getRoomsGridStructure(isWideRoomsGrid, hasRoomPanels, hasComfortColumn),
-    [hasComfortColumn, hasRoomPanels, isWideRoomsGrid],
+    () => getRoomsGridStructure(isWideRoomsGrid, hasRoomPanelsRow, hasComfortColumn),
+    [hasComfortColumn, hasRoomPanelsRow, isWideRoomsGrid],
   );
   const roomsGridColumnStyle = (area: 'col_a' | 'col_b' | 'col_c'): React.CSSProperties => ({
     gridArea: area,
@@ -4789,8 +4799,9 @@ export function RoomsDashboard({
     </header>
   );
 
-  const renderWideColumn = (area: 'col_a' | 'col_b' | 'col_c', sectionIds: string[]) => (
+  const renderWideColumn = (area: 'col_a' | 'col_b' | 'col_c', sectionIds: string[], lead?: React.ReactNode) => (
     <div className="rooms-grid-column" style={roomsGridColumnStyle(area)}>
+      {lead}
       {sectionIds.filter(isSectionWorthShowing).map(renderSectionById)}
     </div>
   );
@@ -4822,8 +4833,10 @@ export function RoomsDashboard({
         ) : (
           <main className="relative z-10 min-w-0 max-w-full" style={roomsGridStyle}>
             {header}
-            {roomPanels ? <div style={{ gridArea: 'panels', minWidth: 0 }}>{roomPanels}</div> : null}
-            {hasComfortColumn ? renderWideColumn('col_a', ['clima', 'accessories']) : null}
+            {roomPanels && hasRoomPanelsRow ? <div style={{ gridArea: 'panels', minWidth: 0 }}>{roomPanels}</div> : null}
+            {hasComfortColumn
+              ? renderWideColumn('col_a', ['clima', 'accessories'], roomPanelsInColumn ? roomPanels : null)
+              : null}
             {renderWideColumn('col_b', ['sensors', 'lights', 'switches'])}
             {renderWideColumn('col_c', ['security', 'media'])}
           </main>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { fetchEntityHistory, type HaApiCaller } from '../../services/haHistory';
@@ -22,6 +22,22 @@ const PANEL_KIND_BY_DOMAIN: Record<string, Widget['kind']> = {
   vacuum: 'vacuum',
   cover: 'cover',
 };
+
+// How tall a panel is next to a reading, roughly: a reading is a number and a
+// line, an appliance has its control, its modes and its settings.
+const READING_WEIGHT = 1;
+const DEVICE_WEIGHT = 2.5;
+
+/**
+ * How many columns the panels fill without leaving one empty: the panels are
+ * poured into columns of even height, so two readings stack beside one
+ * appliance and three appliances stand side by side.
+ */
+export function roomPanelColumns(readings: number, devices: number): number {
+  const total = readings * READING_WEIGHT + devices * DEVICE_WEIGHT;
+  const tallest = devices > 0 ? DEVICE_WEIGHT : READING_WEIGHT;
+  return Math.max(1, Math.min(readings + devices, Math.round(total / tallest)));
+}
 
 export function roomPanelKind(entityId: string): Widget['kind'] | undefined {
   return PANEL_KIND_BY_DOMAIN[entityId.split('.')[0]!];
@@ -99,7 +115,13 @@ export function RoomDevicePanels({ entityIds, ambient, states, nameOf, onOpen, d
   if (sensors.length === 0 && devices.length === 0) return null;
 
   return (
-    <section className="cx-room-panels" aria-label={t('roomPanels.label')} data-testid="room-device-panels" inert={disabled || undefined}>
+    <section
+      className="cx-room-panels"
+      aria-label={t('roomPanels.label')}
+      data-testid="room-device-panels"
+      inert={disabled || undefined}
+      style={{ '--cx-room-panel-columns': roomPanelColumns(sensors.length, devices.length) } as CSSProperties}
+    >
       {sensors.map((sensor) => (
         <AmbientPanel key={sensor.entityId} entityId={sensor.entityId} title={sensor.title} states={states} callApi={environment.callApi} />
       ))}

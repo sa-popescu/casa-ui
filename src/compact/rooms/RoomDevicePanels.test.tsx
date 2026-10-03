@@ -3,7 +3,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HaEntityStateMap } from '../../types/ha';
 import type { CompactDeviceCommands } from '../detail/CompactDeviceSheet';
 import { DeviceDetailProvider, type DeviceDetailEnvironment } from '../detail/DeviceDetailContext';
-import { RoomDevicePanels, roomPanelKind } from './RoomDevicePanels';
+import { RoomDevicePanels, roomPanelColumns, roomPanelKind } from './RoomDevicePanels';
 
 afterEach(cleanup);
 
@@ -40,6 +40,16 @@ describe('RoomDevicePanels', () => {
     expect(roomPanelKind('humidifier.bedroom')).toBe('humidifier');
     expect(roomPanelKind('light.hall')).toBeUndefined();
     expect(roomPanelKind('sensor.x')).toBeUndefined();
+  });
+
+  it('fills its columns: readings stack beside an appliance, appliances stand side by side', () => {
+    expect(roomPanelColumns(2, 2)).toBe(3);
+    expect(roomPanelColumns(0, 2)).toBe(2);
+    expect(roomPanelColumns(2, 0)).toBe(2);
+    expect(roomPanelColumns(2, 1)).toBe(2);
+    expect(roomPanelColumns(0, 3)).toBe(3);
+    expect(roomPanelColumns(1, 0)).toBe(1);
+    expect(roomPanelColumns(0, 1)).toBe(1);
   });
 
   it('draws what the room measures and its appliances, and opens their detail', () => {
