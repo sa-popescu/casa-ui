@@ -637,14 +637,14 @@ def _page_answer(entries: list[dict[str, Any]], page: int, limit: int, has_more:
 
 
 async def async_browse(
-    mass: Any, serializer: MusicSerializer, kind: str, page: int, limit: int, favorite: bool
+    mass: Any, serializer: MusicSerializer, kind: str, page: int, limit: int, favorite: bool, user: Any = None
 ) -> dict[str, Any]:
     if kind == RECENT_KIND:
         return {
             "kind": kind,
             "favorite": False,
             "sources": catalog_sources(mass),
-            **_page_answer(await async_recent(mass, serializer, limit) if page == 0 else [], page, limit, False),
+            **_page_answer(await async_recent(mass, serializer, limit, user) if page == 0 else [], page, limit, False),
         }
     media_type, method = BROWSE_KINDS[kind]
     # One more than a page says whether there is a next one.
@@ -663,15 +663,70 @@ async def async_browse(
     }
 
 
-async def async_recent(mass: Any, serializer: MusicSerializer, limit: int) -> list[dict[str, Any]]:
+async def recent_accounts(mass: Any, user: Any) -> list[str | None]:
+    """The Music Assistant accounts whose listening counts as "recent".
+
+    Music Assistant keeps what was played per account, and the integration's
+    own account plays nothing: the music plays as the person's linked account.
+    So: the account named like this Home Assistant user when there is one,
+    else every account of the house; None (the integration's own) when the
+    accounts cannot be listed.
+    """
+    auth = getattr(mass, "auth", None)
+    list_users = getattr(auth, "list_users", None)
+    if list_users is None:
+        return [None]
+    try:
+        users = list(await list_users() or [])
+    except Exception as error:  # noqa: BLE001 - an account without that right, an older server
+        _LOGGER.debug("Music Assistant's accounts could not be listed: %s", error)
+        return [None]
+    name = str(getattr(user, "name", "") or "").strip().casefold()
+    accounts: list[str] = []
+    named: list[str] = []
+    for account in users:
+        account_id = getattr(account, "user_id", None)
+        if not isinstance(account_id, str) or not account_id:
+            continue
+        accounts.append(account_id)
+        labels = {
+            str(getattr(account, attribute, "") or "").strip().casefold()
+            for attribute in ("username", "display_name")
+        }
+        if name and name in labels:
+            named.append(account_id)
+    return named or accounts or [None]
+
+
+async def async_recent(mass: Any, serializer: MusicSerializer, limit: int, user: Any = None) -> list[dict[str, Any]]:
     """What was played last, the latest first. Music Assistant keeps short
     references; each is looked up for its artists and cover, and shown from
     the reference alone when the lookup fails."""
-    references = [
-        reference
-        for reference in list(await mass.music.recently_played(limit=limit) or [])
-        if _kind(reference) in RECENT_KINDS and parse_uri(getattr(reference, "uri", None)) is not None
-    ][:limit]
+
+    async def played_by(account: str | None) -> list[Any]:
+        try:
+            if account is None:
+                return list(await mass.music.recently_played(limit=limit) or [])
+            # Tracks heard in part count too: a skipped song was still listened to.
+            return list(await mass.music.recently_played(limit=limit, userid=account, fully_played_only=False) or [])
+        except TypeError:
+            # An older client without these arguments.
+            return list(await mass.music.recently_played(limit=limit) or [])
+
+    histories = await asyncio.gather(*(played_by(account) for account in await recent_accounts(mass, user)))
+    # Several accounts: one from each in turn, since a reference has no time.
+    references: list[Any] = []
+    seen: set[str] = set()
+    for position in range(max((len(history) for history in histories), default=0)):
+        for history in histories:
+            if position >= len(history):
+                continue
+            reference = history[position]
+            uri = getattr(reference, "uri", None)
+            if _kind(reference) in RECENT_KINDS and parse_uri(uri) is not None and uri not in seen:
+                seen.add(uri)
+                references.append(reference)
+    references = references[:limit]
 
     async def look_up(reference: Any) -> Any:
         try:
@@ -974,6 +1029,7 @@ async def _ws_browse(hass: HomeAssistant, connection: websocket_api.ActiveConnec
             msg["page"],
             msg.get("limit", DEFAULT_PAGE_SIZE),
             msg.get("favorite", False),
+            connection.user,
         )
 
     await _async_answer(connection, msg, work)
