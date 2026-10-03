@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.3.0 - 2026-10-03
+
+### Added
+
+- A room's page opens with what the room measures and with its appliances,
+  each with its controls in place: the temperature and the humidity with
+  their last 24 hours, then the air conditioner, the fan, the humidifier, the
+  water heater, the vacuum and the covers of the room. Each appliance shows
+  what its detail shows (the main control, its own switches and settings, its
+  readings) and opens its full detail from the arrow. A room sensor is
+  preferred over an appliance's own probe for the room's readings.
+
+### Changed
+
+- The appliances drawn at the top of a room are no longer repeated as tiles
+  in "Climatizare" and "Alte dispozitive"; a column they emptied is left out.
+
 ## 1.2.2 - 2026-10-03
 
 ### Changed
