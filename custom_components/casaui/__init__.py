@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .client_log import async_register_client_log
+from .devices import async_register_devices
 from .const import (
     BABY_PANEL_ICON,
     BABY_PANEL_ROUTE,
@@ -52,7 +53,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 # The house mode select entity (select.py).
-PLATFORMS = [Platform.SELECT]
+PLATFORMS = [Platform.SELECT, Platform.MEDIA_PLAYER]
 
 
 def _frontend_assets_present(frontend_directory: Path) -> bool:
@@ -251,6 +252,10 @@ async def async_setup_entry(
         # The house modes' commands and the casaui.activate_mode action.
         async_register_modes(hass)
         domain_data["modes_registered"] = True
+    if not domain_data.get("devices_registered"):
+        # The browsers that opted in as devices: their store, commands and relay.
+        await async_register_devices(hass)
+        domain_data["devices_registered"] = True
     if not domain_data.get("notifications_registered"):
         # The notification rules' store and commands; the rules run per entry.
         async_register_notifications(hass)

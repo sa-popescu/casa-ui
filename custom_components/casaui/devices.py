@@ -1,0 +1,646 @@
+"""Casa UI devices: browsers that opted in to be played on and controlled.
+
+A laptop, a tablet or a phone with Casa UI open can register itself as a
+device. Each one becomes a media player in Home Assistant (media_player.py),
+so anything that plays on a media player plays in that browser: Music
+Assistant (once the entity is added there as a Home Assistant player), text
+to speech, an automation. The page also takes a few commands of Casa UI's
+own: reload, open a page, show a message.
+
+A browser cannot be called, so the page asks: it keeps one request waiting
+(``casaui/device/poll``, answered as soon as there is a command, or empty
+after POLL_WAIT_SECONDS) and says how it is doing with every request. A device
+that stopped asking is offline and its media player unavailable.
+
+Websocket commands, for any signed-in user unless noted:
+
+* ``casaui/device/register`` ``{device_id, name}`` registers this browser or
+  renames it; the id is made by the browser and kept there;
+* ``casaui/device/poll`` ``{device_id, state}`` waits for commands;
+* ``casaui/device/state`` ``{device_id, state}`` reports a change at once
+  (playback started, the volume moved);
+* ``casaui/device/list`` answers every device with whether it is online;
+* ``casaui/device/command`` ``{device_id, command, ...}`` sends ``reload``,
+  ``navigate`` (``route``) or ``message`` (``text``);
+* ``casaui/device/link_music`` ``{device_id}`` adds the device's media player
+  to Music Assistant's Home Assistant players, so the library and the
+  streaming providers can play on it;
+* ``casaui/device/forget`` ``{device_id}`` removes a device and its media
+  player (administrators).
+
+What the browser plays is fetched from this origin: Home Assistant's own
+paths are signed, and anything else (Music Assistant's stream server on the
+local network) goes through ``/api/casaui/device/stream/<token>``, a relay
+that only serves the address the media player was last asked to play. The
+token is random, single-purpose and replaced with the next thing played.
+"""
+
+from __future__ import annotations
+
+import asyncio
+from collections.abc import Callable
+from datetime import timedelta
+import logging
+import re
+import secrets
+import time
+from typing import Any
+
+import aiohttp
+from aiohttp import web
+import voluptuous as vol
+from yarl import URL
+
+from homeassistant.components import websocket_api
+from homeassistant.components.http import HomeAssistantView
+from homeassistant.core import HomeAssistant, callback
+from homeassistant.helpers import device_registry as dr, entity_registry as er
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
+from homeassistant.helpers.event import async_track_time_interval
+from homeassistant.helpers.storage import Store
+
+from .const import DOMAIN
+
+_LOGGER = logging.getLogger(__name__)
+
+DATA_DEVICES = "devices"
+STORAGE_KEY = "casaui_devices"
+STORAGE_VERSION = 1
+
+REGISTER_TYPE = "casaui/device/register"
+POLL_TYPE = "casaui/device/poll"
+STATE_TYPE = "casaui/device/state"
+LIST_TYPE = "casaui/device/list"
+COMMAND_TYPE = "casaui/device/command"
+FORGET_TYPE = "casaui/device/forget"
+LINK_MUSIC_TYPE = "casaui/device/link_music"
+# Music Assistant's provider for Home Assistant media players and the setting
+# that lists the entities it plays on (its player id is the entity id).
+MA_DOMAIN = "music_assistant"
+MA_HASS_PLAYERS = "hass_players"
+MA_CONF_PLAYERS = "players"
+ENTITY_WAIT_SECONDS = 0.25
+ENTITY_WAIT_CHECKS = 20
+
+# Shorter than the panel bridge's 15 s request timeout.
+POLL_WAIT_SECONDS = 10
+# Two missed polls and a little: after this a device is offline.
+ONLINE_SECONDS = 30
+PRESENCE_CHECK = timedelta(seconds=15)
+MAX_DEVICES = 32
+MAX_QUEUED_COMMANDS = 20
+MAX_NAME_LENGTH = 60
+MAX_TEXT_LENGTH = 300
+MAX_TITLE_LENGTH = 200
+MAX_SECONDS = 1_000_000
+STREAM_URL_PREFIX = "/api/casaui/device/stream"
+STREAM_LIFETIME_SECONDS = 12 * 60 * 60
+CHUNK_BYTES = 64 * 1024
+UPSTREAM_TIMEOUT = aiohttp.ClientTimeout(total=None, connect=10, sock_connect=10, sock_read=60)
+
+DEVICE_ID = re.compile(r"^[a-f0-9]{32}$")
+CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
+ROUTE = re.compile(r"^/(?!/)[A-Za-z0-9/_?=&.-]{0,200}$")
+PLAYBACK_STATES = ("idle", "playing", "paused")
+# What another user may ask of a device; playing goes through its media player.
+REMOTE_COMMANDS = ("reload", "navigate", "message")
+# Headers of the upstream answer the browser needs to play and to seek.
+RELAYED_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges")
+
+
+class DeviceError(Exception):
+    code = "device_failed"
+
+
+class UnknownDeviceError(DeviceError):
+    code = "unknown_device"
+
+
+class DeviceLimitError(DeviceError):
+    code = "too_many_devices"
+
+
+# ── Validation ──────────────────────────────────────────────────────────────
+
+
+def _device_id(value: Any) -> str:
+    if not isinstance(value, str) or not DEVICE_ID.fullmatch(value):
+        raise vol.Invalid("expected a device id of 32 hexadecimal characters")
+    return value
+
+
+def _line(maximum: int) -> Callable[[Any], str]:
+    """One line of text, trimmed, 1 to `maximum` characters."""
+
+    def validate(value: Any) -> str:
+        text = value.strip() if isinstance(value, str) else ""
+        if not text or len(text) > maximum or CONTROL_CHARACTERS.search(text):
+            raise vol.Invalid(f"expected 1 to {maximum} characters on one line")
+        return text
+
+    return validate
+
+
+def _route(value: Any) -> str:
+    if not isinstance(value, str) or not ROUTE.fullmatch(value) or ".." in value:
+        raise vol.Invalid("expected a Casa UI route")
+    return value
+
+
+def _number(value: Any, minimum: float, maximum: float) -> float | None:
+    if isinstance(value, bool) or not isinstance(value, (int, float)):
+        return None
+    return float(value) if minimum <= value <= maximum else None
+
+
+def _short(value: Any, limit: int) -> str | None:
+    if not isinstance(value, str):
+        return None
+    text = CONTROL_CHARACTERS.sub(" ", value).strip()
+    return text[:limit] if text else None
+
+
+def clean_state(value: Any) -> dict[str, Any]:
+    """What a device says about itself, with anything unexpected dropped."""
+    source = value if isinstance(value, dict) else {}
+    playback = source.get("playback")
+    return {
+        "playback": playback if playback in PLAYBACK_STATES else "idle",
+        "volume": _number(source.get("volume"), 0, 1),
+        "muted": source.get("muted") is True,
+        "position": _number(source.get("position"), 0, MAX_SECONDS),
+        "duration": _number(source.get("duration"), 0, MAX_SECONDS),
+        # Whether the browser lets the page play sound yet (it wants a tap first).
+        "audio": source.get("audio") is True,
+        "visible": source.get("visible") is not False,
+        "page": _short(source.get("page"), MAX_TITLE_LENGTH),
+    }
+
+
+# ── The devices ─────────────────────────────────────────────────────────────
+
+
+class DeviceRuntime:
+    """One device while Home Assistant runs: what waits for it and how it is."""
+
+    def __init__(self) -> None:
+        self.queue: list[dict[str, Any]] = []
+        self.waiter: asyncio.Future[None] | None = None
+        self.last_seen: float | None = None
+        self.state: dict[str, Any] = clean_state(None)
+        self.state_at: float = 0.0
+        # What the media player was last asked to play.
+        self.media: dict[str, Any] = {}
+        self.stream_token: str | None = None
+        self.online = False
+
+
+class DevicesController:
+    """The registered devices, their commands and their relayed streams."""
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+        self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self.devices: dict[str, dict[str, Any]] = {}
+        self._runtime: dict[str, DeviceRuntime] = {}
+        self._streams: dict[str, tuple[str, str, float]] = {}
+        self._listeners: dict[str, set[Callable[[], None]]] = {}
+        self._on_added: Callable[[str], None] | None = None
+        self._loaded = False
+
+    async def async_load(self) -> None:
+        if self._loaded:
+            return
+        data = await self._store.async_load()
+        devices = data.get("devices") if isinstance(data, dict) else None
+        if isinstance(devices, dict):
+            for device_id, record in devices.items():
+                name = _short(record.get("name") if isinstance(record, dict) else None, MAX_NAME_LENGTH)
+                if isinstance(device_id, str) and DEVICE_ID.fullmatch(device_id) and name:
+                    self.devices[device_id] = {"name": name}
+        self._loaded = True
+
+    def _save(self) -> None:
+        self._store.async_delay_save(lambda: {"devices": self.devices}, 1)
+
+    def runtime(self, device_id: str) -> DeviceRuntime:
+        return self._runtime.setdefault(device_id, DeviceRuntime())
+
+    def is_online(self, device_id: str) -> bool:
+        seen = self.runtime(device_id).last_seen
+        return seen is not None and time.monotonic() - seen < ONLINE_SECONDS
+
+    # The media player platform asks to be told about new devices.
+    def set_added_callback(self, on_added: Callable[[str], None] | None) -> None:
+        self._on_added = on_added
+
+    def add_listener(self, device_id: str, listener: Callable[[], None]) -> Callable[[], None]:
+        listeners = self._listeners.setdefault(device_id, set())
+        listeners.add(listener)
+        return lambda: listeners.discard(listener)
+
+    @callback
+    def _notify(self, device_id: str) -> None:
+        for listener in list(self._listeners.get(device_id, ())):
+            listener()
+
+    def require(self, device_id: str) -> dict[str, Any]:
+        record = self.devices.get(device_id)
+        if record is None:
+            raise UnknownDeviceError("This device is not registered.")
+        return record
+
+    @callback
+    def async_register(self, device_id: str, name: str) -> dict[str, Any]:
+        record = self.devices.get(device_id)
+        if record is None:
+            if len(self.devices) >= MAX_DEVICES:
+                raise DeviceLimitError(f"At most {MAX_DEVICES} devices can be registered.")
+            self.devices[device_id] = {"name": name}
+            self._save()
+            if self._on_added:
+                self._on_added(device_id)
+        elif record["name"] != name:
+            record["name"] = name
+            self._save()
+            self._rename_in_registry(device_id, name)
+            self._notify(device_id)
+        return self.describe(device_id)
+
+    def _rename_in_registry(self, device_id: str, name: str) -> None:
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device(identifiers={(DOMAIN, registry_identifier(device_id))})
+        if device is not None and device.name_by_user is None:
+            registry.async_update_device(device.id, name=device_name(name))
+
+    @callback
+    def async_forget(self, device_id: str) -> None:
+        self.require(device_id)
+        runtime = self.runtime(device_id)
+        self._drop_stream(runtime)
+        if runtime.waiter and not runtime.waiter.done():
+            runtime.waiter.set_result(None)
+        del self.devices[device_id]
+        self._runtime.pop(device_id, None)
+        self._save()
+        entities = er.async_get(self.hass)
+        entity_id = entities.async_get_entity_id("media_player", DOMAIN, unique_id(device_id))
+        if entity_id:
+            entities.async_remove(entity_id)
+        registry = dr.async_get(self.hass)
+        device = registry.async_get_device(identifiers={(DOMAIN, registry_identifier(device_id))})
+        if device is not None:
+            registry.async_remove_device(device.id)
+
+    def describe(self, device_id: str) -> dict[str, Any]:
+        record = self.require(device_id)
+        runtime = self.runtime(device_id)
+        entities = er.async_get(self.hass)
+        entity_id = entities.async_get_entity_id("media_player", DOMAIN, unique_id(device_id))
+        online = self.is_online(device_id)
+        return {
+            "device_id": device_id,
+            "name": record["name"],
+            "entity_id": entity_id,
+            # The Music Assistant player that plays on this device, once linked.
+            "music_player": entities.async_get_entity_id("media_player", MA_DOMAIN, entity_id) if entity_id else None,
+            "online": online,
+            "state": runtime.state if online else None,
+            "title": runtime.media.get("title") if online else None,
+        }
+
+    def describe_all(self) -> list[dict[str, Any]]:
+        return sorted((self.describe(device_id) for device_id in self.devices), key=lambda entry: entry["name"].lower())
+
+    # ── Commands ────────────────────────────────────────────────────────────
+
+    @callback
+    def send(self, device_id: str, command: dict[str, Any]) -> None:
+        """Queues a command for the device and wakes its waiting request."""
+        self.require(device_id)
+        runtime = self.runtime(device_id)
+        runtime.queue.append(command)
+        del runtime.queue[:-MAX_QUEUED_COMMANDS]
+        if runtime.waiter and not runtime.waiter.done():
+            runtime.waiter.set_result(None)
+
+    @callback
+    def async_report(self, device_id: str, state: dict[str, Any]) -> None:
+        self.require(device_id)
+        runtime = self.runtime(device_id)
+        runtime.last_seen = time.monotonic()
+        runtime.online = True
+        runtime.state = state
+        runtime.state_at = time.time()
+        self._notify(device_id)
+
+    async def async_poll(self, device_id: str, state: dict[str, Any]) -> list[dict[str, Any]]:
+        """The commands waiting for a device; waits a while when there are none."""
+        self.async_report(device_id, state)
+        runtime = self.runtime(device_id)
+        if not runtime.queue:
+            # A second tab on the same device takes over: the older request ends.
+            if runtime.waiter and not runtime.waiter.done():
+                runtime.waiter.set_result(None)
+            waiter: asyncio.Future[None] = self.hass.loop.create_future()
+            runtime.waiter = waiter
+            try:
+                async with asyncio.timeout(POLL_WAIT_SECONDS):
+                    await waiter
+            except TimeoutError:
+                pass
+            finally:
+                if runtime.waiter is waiter:
+                    runtime.waiter = None
+            if device_id not in self.devices:
+                return []
+            runtime.last_seen = time.monotonic()
+        commands, runtime.queue = runtime.queue, []
+        return commands
+
+    @callback
+    def async_check_presence(self, _now: Any = None) -> None:
+        """Tells the media players of devices that went quiet."""
+        for device_id in list(self.devices):
+            runtime = self.runtime(device_id)
+            online = self.is_online(device_id)
+            if runtime.online and not online:
+                runtime.online = False
+                runtime.state = clean_state(None)
+                runtime.media = {}
+                self._drop_stream(runtime)
+                self._notify(device_id)
+
+    # ── What a device plays ─────────────────────────────────────────────────
+
+    def _drop_stream(self, runtime: DeviceRuntime) -> None:
+        if runtime.stream_token:
+            self._streams.pop(runtime.stream_token, None)
+            runtime.stream_token = None
+
+    def stream_url(self, token: str) -> str | None:
+        entry = self._streams.get(token)
+        if entry is None:
+            return None
+        url, _device_id, expires = entry
+        if time.monotonic() > expires:
+            self._streams.pop(token, None)
+            return None
+        return url
+
+    @callback
+    def relay_path(self, device_id: str, url: str) -> str:
+        """A path on this origin that serves `url` to the device, replacing the
+        one it had."""
+        runtime = self.runtime(device_id)
+        self._drop_stream(runtime)
+        token = secrets.token_urlsafe(32)
+        self._streams[token] = (url, device_id, time.monotonic() + STREAM_LIFETIME_SECONDS)
+        runtime.stream_token = token
+        return f"{STREAM_URL_PREFIX}/{token}"
+
+
+def unique_id(device_id: str) -> str:
+    return f"casaui_device_{device_id}"
+
+
+def registry_identifier(device_id: str) -> str:
+    return f"browser_{device_id}"
+
+
+def device_name(name: str) -> str:
+    return f"Casa UI {name}"
+
+
+def controller_of(hass: HomeAssistant) -> DevicesController:
+    return hass.data[DOMAIN][DATA_DEVICES]
+
+
+# ── The relay ───────────────────────────────────────────────────────────────
+
+
+class DeviceStreamView(HomeAssistantView):
+    """/api/casaui/device/stream/<token>: what a device's media player plays,
+    fetched for the browser, which cannot reach a local address from https."""
+
+    url = STREAM_URL_PREFIX + "/{token}"
+    name = "api:casaui:device:stream"
+    # An <audio> element cannot send Home Assistant's token; the random token
+    # in the path stands for the one thing this device was asked to play.
+    requires_auth = False
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self._hass = hass
+
+    async def get(self, request: web.Request, token: str) -> web.StreamResponse:
+        url = controller_of(self._hass).stream_url(token)
+        if url is None:
+            return web.Response(status=404)
+        headers = {"Range": request.headers["Range"]} if "Range" in request.headers else {}
+        session = async_get_clientsession(self._hass)
+        try:
+            upstream = await session.get(url, headers=headers, timeout=UPSTREAM_TIMEOUT)
+        except (aiohttp.ClientError, TimeoutError) as error:
+            _LOGGER.debug("The stream for a Casa UI device could not be opened: %s", error)
+            return web.Response(status=502)
+        try:
+            if upstream.status not in (200, 206):
+                return web.Response(status=502)
+            response = web.StreamResponse(status=upstream.status)
+            for header in RELAYED_HEADERS:
+                if header in upstream.headers:
+                    response.headers[header] = upstream.headers[header]
+            response.headers["Cache-Control"] = "no-store"
+            await response.prepare(request)
+            async for chunk in upstream.content.iter_chunked(CHUNK_BYTES):
+                await response.write(chunk)
+            return response
+        finally:
+            # Also when the listener leaves or the source ends mid-stream.
+            upstream.release()
+
+
+def is_own_url(hass: HomeAssistant, url: URL) -> bool:
+    """Whether an absolute address is Home Assistant itself."""
+    for own in (hass.config.internal_url, hass.config.external_url):
+        if not own:
+            continue
+        try:
+            candidate = URL(own)
+        except ValueError:
+            continue
+        if candidate.host == url.host and candidate.port == url.port:
+            return True
+    return False
+
+
+# ── Websocket commands ──────────────────────────────────────────────────────
+
+
+def _answer(
+    connection: websocket_api.ActiveConnection, msg: dict[str, Any], work: Callable[[], Any]
+) -> None:
+    try:
+        connection.send_result(msg["id"], work())
+    except DeviceError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): REGISTER_TYPE,
+        vol.Required("device_id"): _device_id,
+        vol.Required("name"): _line(MAX_NAME_LENGTH),
+    }
+)
+@callback
+def _ws_register(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    _answer(connection, msg, lambda: controller_of(hass).async_register(msg["device_id"], msg["name"]))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): POLL_TYPE,
+        vol.Required("device_id"): _device_id,
+        vol.Required("state"): dict,
+    }
+)
+@websocket_api.async_response
+async def _ws_poll(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        commands = await controller_of(hass).async_poll(msg["device_id"], clean_state(msg["state"]))
+    except DeviceError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+        return
+    connection.send_result(msg["id"], {"commands": commands})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): STATE_TYPE,
+        vol.Required("device_id"): _device_id,
+        vol.Required("state"): dict,
+    }
+)
+@callback
+def _ws_state(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    def work() -> dict[str, Any]:
+        controller_of(hass).async_report(msg["device_id"], clean_state(msg["state"]))
+        return {"device_id": msg["device_id"]}
+
+    _answer(connection, msg, work)
+
+
+@websocket_api.websocket_command({vol.Required("type"): LIST_TYPE})
+@callback
+def _ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    connection.send_result(msg["id"], {"devices": controller_of(hass).describe_all()})
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): COMMAND_TYPE,
+        vol.Required("device_id"): _device_id,
+        vol.Required("command"): vol.In(REMOTE_COMMANDS),
+        vol.Optional("route"): _route,
+        vol.Optional("text"): _line(MAX_TEXT_LENGTH),
+    }
+)
+@callback
+def _ws_command(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    def work() -> dict[str, Any]:
+        command: dict[str, Any] = {"command": msg["command"]}
+        if msg["command"] == "navigate":
+            if "route" not in msg:
+                raise DeviceError("A route is needed.")
+            command["route"] = msg["route"]
+        elif msg["command"] == "message":
+            if "text" not in msg:
+                raise DeviceError("A text is needed.")
+            command["text"] = msg["text"]
+            command["from"] = _short(getattr(connection.user, "name", None), MAX_NAME_LENGTH)
+        controller = controller_of(hass)
+        controller.send(msg["device_id"], command)
+        return {"device_id": msg["device_id"], "online": controller.is_online(msg["device_id"])}
+
+    _answer(connection, msg, work)
+
+
+@websocket_api.websocket_command({vol.Required("type"): FORGET_TYPE, vol.Required("device_id"): _device_id})
+@websocket_api.require_admin
+@callback
+def _ws_forget(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    def work() -> dict[str, Any]:
+        controller_of(hass).async_forget(msg["device_id"])
+        return {"device_id": msg["device_id"]}
+
+    _answer(connection, msg, work)
+
+
+async def async_link_music(hass: HomeAssistant, device_id: str) -> dict[str, Any]:
+    """Adds the device's media player to the entities Music Assistant plays on
+    through Home Assistant, setting that provider up when it is not there."""
+    # Imported here: music.py is the larger module and loads after this one.
+    from .music import MusicError, music_assistant_client
+
+    controller = controller_of(hass)
+    entity_id = controller.describe(device_id)["entity_id"]
+    # A device registered a moment ago: its media player is being added.
+    for _attempt in range(ENTITY_WAIT_CHECKS):
+        if entity_id is not None:
+            break
+        await asyncio.sleep(ENTITY_WAIT_SECONDS)
+        entity_id = controller.describe(device_id)["entity_id"]
+    if entity_id is None:
+        raise DeviceError("This device has no media player yet.")
+    try:
+        mass = music_assistant_client(hass)
+    except MusicError as error:
+        raise DeviceError(str(error)) from error
+    if mass.players.get(entity_id) is None:
+        configs = await mass.config.get_provider_configs(provider_domain=MA_HASS_PLAYERS, include_values=True)
+        if configs:
+            config = configs[0]
+            value = (getattr(config, "values", None) or {}).get(MA_CONF_PLAYERS)
+            current = getattr(value, "value", None)
+            players = [player for player in current if isinstance(player, str)] if isinstance(current, list) else []
+            if entity_id not in players:
+                await mass.config.save_provider_config(
+                    MA_HASS_PLAYERS, {MA_CONF_PLAYERS: [*players, entity_id]}, config.instance_id
+                )
+        else:
+            await mass.config.save_provider_config(MA_HASS_PLAYERS, {MA_CONF_PLAYERS: [entity_id]})
+    return controller.describe(device_id)
+
+
+@websocket_api.websocket_command({vol.Required("type"): LINK_MUSIC_TYPE, vol.Required("device_id"): _device_id})
+@websocket_api.async_response
+async def _ws_link_music(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        async with asyncio.timeout(30):
+            result = await async_link_music(hass, msg["device_id"])
+    except DeviceError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+        return
+    except TimeoutError:
+        connection.send_error(msg["id"], "device_failed", "Music Assistant did not answer in time.")
+        return
+    except Exception as error:  # noqa: BLE001 - Music Assistant's refusal is reported, not raised
+        _LOGGER.debug("Linking a Casa UI device to Music Assistant failed: %s", error)
+        connection.send_error(msg["id"], "link_failed", f"Music Assistant could not add this device: {error}")
+        return
+    connection.send_result(msg["id"], result)
+
+
+COMMANDS = (_ws_register, _ws_poll, _ws_state, _ws_list, _ws_command, _ws_forget, _ws_link_music)
+
+
+async def async_register_devices(hass: HomeAssistant) -> None:
+    """The devices' store, commands and relay, once per start."""
+    controller = DevicesController(hass)
+    await controller.async_load()
+    hass.data.setdefault(DOMAIN, {})[DATA_DEVICES] = controller
+    hass.http.register_view(DeviceStreamView(hass))
+    for command in COMMANDS:
+        websocket_api.async_register_command(hass, command)
+    async_track_time_interval(hass, controller.async_check_presence, PRESENCE_CHECK)

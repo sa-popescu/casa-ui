@@ -707,6 +707,7 @@ READ_ONLY_CALLS = (
     {"type": "casaui/config/get", "document": "dashboard_revisions"},
     {"type": "casaui/config/get", "document": "app_configurations"},
     {"type": "casaui/client_log/list"},
+    {"type": "casaui/device/list"},
     # The library's first albums, with the providers a catalogue search reaches.
     {"type": "casaui/music/browse", "kind": "albums", "page": 0, "limit": 1},
     # The providers' catalogues as well as the library: it only reads.
@@ -1060,6 +1061,9 @@ def summarize(call, result):
         return "TV available" if result.get("available") else f"TV unavailable ({result.get('reason')})"
     if kind == "casaui/config/get":
         return f"revision {result.get('revision')}"
+    if kind == "casaui/device/list":
+        devices = result.get("devices") or []
+        return f"{len(devices)} devices, {sum(1 for device in devices if device.get('online'))} online"
     if kind == "casaui/music/browse":
         sources = ", ".join(str(name) for name in result.get("sources") or []) or "none"
         return f"library answered; catalogue sources: {sources}"

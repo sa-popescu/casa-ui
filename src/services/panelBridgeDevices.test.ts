@@ -1,0 +1,131 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { defaultDeviceName } from '../compact/devices/deviceIdentity';
+import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
+import { must } from '../test/must';
+import { DEVICE_MESSAGE_TYPES, parseDeviceCommands, parseDeviceInfo, parseDeviceList } from './deviceProtocol';
+
+// Evaluates the bridge that actually ships, like panelBridgeMusic.test.ts.
+function loadBridge() {
+  const documentation = readFileSync(resolve(process.cwd(), 'docs/home-assistant-panel-bridge.md'), 'utf8');
+  const match = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/);
+  if (!match) throw new Error('The panel bridge source is missing from the documentation.');
+  const source = must(match[1], 'the panel bridge source').replace(
+    'customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
+    'if (!customElements.get("ha-dashboard-builder-panel")) customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
+  );
+  const factory = new Function(`${source}\nreturn { isValidWsMessage, ALLOWED_WS_TYPES };`) as () => {
+    isValidWsMessage: (message: unknown) => boolean;
+    ALLOWED_WS_TYPES: Set<string>;
+  };
+  return factory();
+}
+
+const bridge = loadBridge();
+const ID = '0123456789abcdef0123456789abcdef';
+const STATE = { playback: 'playing', volume: 0.6, muted: false, position: 12.5, duration: null, audio: true, visible: true, page: '/media' };
+
+// Every shape both ends must agree on: the parent refuses what the app would.
+const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
+  ['register', { type: 'casaui/device/register', device_id: ID, name: 'Edge Windows' }, true],
+  ['register a long name', { type: 'casaui/device/register', device_id: ID, name: 'x'.repeat(61) }, false],
+  ['register without a name', { type: 'casaui/device/register', device_id: ID, name: '  ' }, false],
+  ['register a name across lines', { type: 'casaui/device/register', device_id: ID, name: 'a\nb' }, false],
+  ['register a short id', { type: 'casaui/device/register', device_id: 'abc', name: 'Tablet' }, false],
+  ['register an id in capitals', { type: 'casaui/device/register', device_id: ID.toUpperCase(), name: 'Tablet' }, false],
+  ['register with an entity', { type: 'casaui/device/register', device_id: ID, name: 'Tablet', entity_id: 'media_player.x' }, false],
+  ['poll', { type: 'casaui/device/poll', device_id: ID, state: STATE }, true],
+  ['poll with an empty state', { type: 'casaui/device/poll', device_id: ID, state: {} }, true],
+  ['poll without a state', { type: 'casaui/device/poll', device_id: ID }, false],
+  ['poll with an unknown field', { type: 'casaui/device/poll', device_id: ID, state: { ...STATE, url: 'x' } }, false],
+  ['poll with a nested state', { type: 'casaui/device/poll', device_id: ID, state: { page: { a: 1 } } }, false],
+  ['poll with a long page', { type: 'casaui/device/poll', device_id: ID, state: { page: 'x'.repeat(201) } }, false],
+  ['poll with a wait', { type: 'casaui/device/poll', device_id: ID, state: STATE, wait: 60 }, false],
+  ['report a state', { type: 'casaui/device/state', device_id: ID, state: STATE }, true],
+  ['report a list as state', { type: 'casaui/device/state', device_id: ID, state: [] }, false],
+  ['list', { type: 'casaui/device/list' }, true],
+  ['list one device', { type: 'casaui/device/list', device_id: ID }, false],
+  ['reload', { type: 'casaui/device/command', device_id: ID, command: 'reload' }, true],
+  ['reload with a route', { type: 'casaui/device/command', device_id: ID, command: 'reload', route: '/home' }, false],
+  ['open a page', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: '/media?tab=radio' }, true],
+  ['open nothing', { type: 'casaui/device/command', device_id: ID, command: 'navigate' }, false],
+  ['open another site', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: 'https://example.com' }, false],
+  ['open a protocol-relative address', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: '//example.com' }, false],
+  ['open a parent folder', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: '/../x' }, false],
+  ['a message', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata' }, true],
+  ['an empty message', { type: 'casaui/device/command', device_id: ID, command: 'message', text: ' ' }, false],
+  ['a message of 301 characters', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'x'.repeat(301) }, false],
+  ['play from another user', { type: 'casaui/device/command', device_id: ID, command: 'play', url: '/api/x' }, false],
+  ['an unknown command', { type: 'casaui/device/command', device_id: ID, command: 'shutdown' }, false],
+  ['link to Music Assistant', { type: 'casaui/device/link_music', device_id: ID }, true],
+  ['link another entity', { type: 'casaui/device/link_music', device_id: ID, entity_id: 'media_player.tv' }, false],
+  ['forget', { type: 'casaui/device/forget', device_id: ID }, true],
+  ['forget everything', { type: 'casaui/device/forget' }, false],
+  ['an unknown device command', { type: 'casaui/device/exec', device_id: ID }, false],
+];
+
+describe('panel bridge devices', () => {
+  it('allows the seven commands on both sides', () => {
+    expect(DEVICE_MESSAGE_TYPES).toHaveLength(7);
+    for (const type of DEVICE_MESSAGE_TYPES) {
+      expect(bridge.ALLOWED_WS_TYPES.has(type)).toBe(true);
+    }
+    expect(bridge.ALLOWED_WS_TYPES.has('casaui/device/exec')).toBe(false);
+  });
+
+  it.each(MESSAGES)('decides %s the same way as the app', (_label, message, expected) => {
+    expect(bridge.isValidWsMessage(message)).toBe(expected);
+    expect(validatePanelApiMessage(message)).toBe(expected);
+  });
+});
+
+describe('device answers', () => {
+  it('reads a device and drops what is not one', () => {
+    const device = { device_id: ID, name: ' Tableta ', entity_id: 'media_player.casa_ui_tableta', music_player: null, online: true, state: { playback: 'playing' }, title: 'Song' };
+    expect(parseDeviceInfo(device)).toEqual({
+      deviceId: ID,
+      name: 'Tableta',
+      entityId: 'media_player.casa_ui_tableta',
+      musicPlayer: null,
+      online: true,
+      playback: 'playing',
+      title: 'Song',
+    });
+    expect(parseDeviceInfo({ ...device, entity_id: 'light.x' })?.entityId).toBeNull();
+    expect(parseDeviceList({ devices: [device, { device_id: 'x' }, null] })).toHaveLength(1);
+    expect(parseDeviceList({})).toBeNull();
+  });
+
+  it('takes only commands it knows, and plays only from this origin', () => {
+    const commands = parseDeviceCommands({
+      commands: [
+        { command: 'play', url: '/api/casaui/device/stream/abc', title: 'Song', artist: null },
+        { command: 'play', url: 'https://example.com/a.mp3' },
+        { command: 'play', url: '//example.com/a.mp3' },
+        { command: 'volume', level: 0.4 },
+        { command: 'volume', level: 4 },
+        { command: 'mute', muted: 'yes' },
+        { command: 'navigate', route: '/media' },
+        { command: 'navigate', route: 'javascript:alert(1)' },
+        { command: 'message', text: ' Hello ', from: 'Andrei' },
+        { command: 'exec', text: 'x' },
+        'stop',
+      ],
+    });
+    expect(commands).toEqual([
+      { command: 'play', url: '/api/casaui/device/stream/abc', title: 'Song', artist: null },
+      { command: 'volume', level: 0.4 },
+      { command: 'navigate', route: '/media' },
+      { command: 'message', text: 'Hello', from: 'Andrei' },
+    ]);
+    expect(parseDeviceCommands(null)).toEqual([]);
+  });
+
+  it('names a device after its browser and system', () => {
+    expect(defaultDeviceName('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/140.0 Safari/537.36 Edg/140.0')).toBe('Edge Windows');
+    expect(defaultDeviceName('Mozilla/5.0 (Linux; Android 14; Lenovo TB) AppleWebKit/537.36 Chrome/140.0 Safari/537.36')).toBe('Chrome Android');
+    expect(defaultDeviceName('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Version/18.0 Mobile/15E148 Safari/604.1')).toBe('Safari iPhone');
+    expect(defaultDeviceName('')).toBe('Browser');
+  });
+});

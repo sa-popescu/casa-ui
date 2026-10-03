@@ -1,12 +1,14 @@
-import { useMemo, useRef, useState } from 'react';
-import { Globe, LibraryBig, ListMusic, RotateCcw, Search, Speaker, Star } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Globe, LibraryBig, ListMusic, MonitorSpeaker, RotateCcw, Search, Speaker, Star } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import type { MusicBrowseKind } from '../../services/musicProtocol';
+import { useDeviceAgent } from '../devices/DeviceAgent';
 import { MediaTabs } from '../media/MediaTabs';
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
 import type { RadioPlayer } from '../radio/radioModel';
 import { PageActivityButton } from '../shell/ShellActivity';
+import { publishToast } from '../shell/toastBus';
 import { MusicActionsProvider, useMusicActions } from './MusicActions';
 import { createMusicApi, type MusicApi } from './musicApi';
 import { MusicDetailSheet } from './MusicDetailSheet';
@@ -71,12 +73,65 @@ function EntryList({ items, kind, onOpen }: { items: MusicItem[]; kind: MusicBro
   );
 }
 
+/**
+ * "Acest dispozitiv" among the players: this browser, played on through its
+ * own Music Assistant player. The first choice sets it up (the device opts
+ * in, then Music Assistant takes it as a player), which takes a few seconds.
+ */
+function useThisDevicePlayer(actions: ReturnType<typeof useMusicActions>) {
+  const { t } = useI18n();
+  const agent = useDeviceAgent();
+  const [settingUp, setSettingUp] = useState(false);
+  // The player to choose as soon as Home Assistant lists it.
+  const [awaited, setAwaited] = useState<string | null>(null);
+  const { players, choosePlayer } = actions;
+  const linked = agent?.info?.musicPlayer ?? null;
+  const player = linked && players.some((entry) => entry.entityId === linked) ? linked : null;
+
+  useEffect(() => {
+    if (awaited && players.some((entry) => entry.entityId === awaited)) {
+      choosePlayer(awaited);
+      setAwaited(null);
+      setSettingUp(false);
+    }
+  }, [awaited, choosePlayer, players]);
+
+  const choose = () => {
+    if (!agent) return;
+    if (player) {
+      choosePlayer(player);
+      return;
+    }
+    const failed = () => {
+      setSettingUp(false);
+      setAwaited(null);
+      publishToast({ tone: 'failure', title: t('devices.thisDevice.failed'), message: t('devices.thisDevice.failedHint'), dedupeKey: 'music-this-device-failed' });
+    };
+    setSettingUp(true);
+    void (async () => {
+      try {
+        if (!(await agent.enable())) return failed();
+        const entityId = await agent.linkMusic();
+        if (!entityId) return failed();
+        setAwaited(entityId);
+        // The entity shows up with the next registry update; do not wait forever.
+        window.setTimeout(() => setSettingUp(false), 20_000);
+      } catch {
+        failed();
+      }
+    })();
+  };
+
+  return { offered: agent !== null && agent.available, player, settingUp, choose };
+}
+
 function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; connected: boolean; onNavigate?: (route: string) => void }) {
   const { t } = useI18n();
   const actions = useMusicActions();
   const browser = useMusicBrowser(api, connected);
   const [stack, setStack] = useState<MusicItem[]>([]);
   const [queueOpen, setQueueOpen] = useState(false);
+  const thisDevice = useThisDevicePlayer(actions);
 
   const open = (item: MusicItem) => {
     if (musicItemOpens(item.kind)) setStack((current) => [...current, item]);
@@ -180,9 +235,22 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
 
       <div className="cx-music-players">
         <span className="cx-music-players__label" id="music-play-on">{t('music.playOn.label')}</span>
-        {actions.players.length > 0 ? (
+        {actions.players.length > 0 || thisDevice.offered ? (
           <div className="cx-radio__targets" role="group" aria-labelledby="music-play-on">
-            {actions.players.map((player) => (
+            {thisDevice.offered ? (
+              <button
+                type="button"
+                className="cx-radio-chip"
+                aria-pressed={thisDevice.player !== null && actions.player?.entityId === thisDevice.player}
+                aria-busy={thisDevice.settingUp || undefined}
+                disabled={thisDevice.settingUp}
+                onClick={thisDevice.choose}
+              >
+                <MonitorSpeaker size={15} aria-hidden="true" />
+                {thisDevice.settingUp ? t('devices.thisDevice.settingUp') : t('devices.thisDevice')}
+              </button>
+            ) : null}
+            {actions.players.filter((player) => player.entityId !== thisDevice.player).map((player) => (
               <button
                 key={player.entityId}
                 type="button"

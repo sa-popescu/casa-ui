@@ -1,0 +1,340 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { useI18n } from '../../i18n/I18nProvider';
+import {
+  DEVICE_LINK_MUSIC_TYPE,
+  DEVICE_LIST_TYPE,
+  DEVICE_POLL_TYPE,
+  DEVICE_REGISTER_TYPE,
+  DEVICE_STATE_TYPE,
+  parseDeviceCommands,
+  parseDeviceInfo,
+  parseDeviceList,
+  type DeviceCommand,
+  type DeviceInfo,
+  type DeviceState,
+} from '../../services/deviceProtocol';
+import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import { useRadioPlayer } from '../radio/RadioPlayerContext';
+import { publishToast } from '../shell/toastBus';
+import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
+
+/**
+ * This browser as a Casa UI device (custom_components/casaui/devices.py): once
+ * its owner opts in, it registers, keeps one request waiting for commands and
+ * plays what its media player in Home Assistant is asked to play, in an
+ * <audio> element of its own. Radio on this device and this player never
+ * sound together: starting one stops the other.
+ */
+
+export type DeviceAgentValue = {
+  // False when the integration or the panel file is older than the commands.
+  available: boolean;
+  enabled: boolean;
+  name: string;
+  deviceId: string;
+  // As Home Assistant knows this device, once registered.
+  info: DeviceInfo | null;
+  /** Opts in and registers; false when it did not work. */
+  enable: () => Promise<boolean>;
+  disable: () => void;
+  rename: (name: string) => void;
+  /** Makes this device a Music Assistant player; its entity id, or null. */
+  linkMusic: () => Promise<string | null>;
+};
+
+const DeviceAgentContext = createContext<DeviceAgentValue | null>(null);
+
+// After a failed request: this long, doubled each time, at most RETRY_MAX_MS.
+const RETRY_MS = 2_000;
+const RETRY_MAX_MS = 30_000;
+// A change is told once it settles (a slider moving fires many).
+const REPORT_DELAY_MS = 200;
+// How long a new Music Assistant player may take to show up, checked this often.
+const LINK_CHECKS = 12;
+const LINK_CHECK_MS = 2_000;
+
+const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+const errorText = (error: unknown) => (error instanceof Error ? error.message : typeof error === 'string' ? error : '');
+// An older integration or panel file does not know the command.
+const isOutdated = (error: unknown) => /unknown command|not allowed/i.test(errorText(error));
+const isUnknownDevice = (error: unknown) => /not registered/i.test(errorText(error));
+
+type DeviceAgentProviderProps = {
+  connected: boolean;
+  callApi: DashboardHaApiCaller;
+  // The route this page shows, said with every request.
+  page: string;
+  onNavigate: (route: string) => void;
+  children: ReactNode;
+};
+
+export function DeviceAgentProvider({ connected, callApi, page, onNavigate, children }: DeviceAgentProviderProps) {
+  const { t } = useI18n();
+  const radio = useRadioPlayer();
+  const [identity, setIdentity] = useState<DeviceIdentity>(() => readDeviceIdentity());
+  const [available, setAvailable] = useState(true);
+  const [info, setInfo] = useState<DeviceInfo | null>(null);
+
+  const callApiRef = useRef(callApi);
+  callApiRef.current = callApi;
+  const onNavigateRef = useRef(onNavigate);
+  onNavigateRef.current = onNavigate;
+  const radioRef = useRef(radio);
+  radioRef.current = radio;
+  const pageRef = useRef(page);
+  pageRef.current = page;
+  const tRef = useRef(t);
+  tRef.current = t;
+  const identityRef = useRef(identity);
+  identityRef.current = identity;
+
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  // Whether the media player has something loaded (playing or paused).
+  const hasMediaRef = useRef(false);
+  const audioAllowedRef = useRef(false);
+  const reportTimer = useRef<number | null>(null);
+
+  const ask = useCallback(
+    (message: Record<string, unknown>) => callApiRef.current(message, { reportError: false, throwOnError: true }),
+    [],
+  );
+
+  const snapshot = useCallback((): DeviceState => {
+    const audio = audioRef.current;
+    const loaded = audio !== null && hasMediaRef.current;
+    const finite = (value: number) => (Number.isFinite(value) && value >= 0 ? Math.round(value * 10) / 10 : null);
+    return {
+      playback: !loaded ? 'idle' : audio.paused ? 'paused' : 'playing',
+      volume: audio ? audio.volume : 1,
+      muted: audio ? audio.muted : false,
+      position: loaded ? finite(audio.currentTime) : null,
+      duration: loaded ? finite(audio.duration) : null,
+      audio: audioAllowedRef.current,
+      visible: typeof document === 'undefined' || !document.hidden,
+      page: pageRef.current.slice(0, 200),
+    };
+  }, []);
+
+  const report = useCallback(() => {
+    if (reportTimer.current !== null) window.clearTimeout(reportTimer.current);
+    reportTimer.current = window.setTimeout(() => {
+      reportTimer.current = null;
+      const current = identityRef.current;
+      if (!current.enabled) return;
+      void ask({ type: DEVICE_STATE_TYPE, device_id: current.id, state: snapshot() }).catch(() => undefined);
+    }, REPORT_DELAY_MS);
+  }, [ask, snapshot]);
+
+  const ensureAudio = useCallback(() => {
+    if (audioRef.current) return audioRef.current;
+    const audio = new Audio();
+    audio.preload = 'auto';
+    const ended = () => {
+      hasMediaRef.current = false;
+      report();
+    };
+    audio.addEventListener('playing', () => {
+      audioAllowedRef.current = true;
+      report();
+    });
+    audio.addEventListener('pause', report);
+    audio.addEventListener('volumechange', report);
+    audio.addEventListener('durationchange', report);
+    audio.addEventListener('ended', ended);
+    audio.addEventListener('error', ended);
+    audioRef.current = audio;
+    return audio;
+  }, [report]);
+
+  const startAudio = useCallback(
+    (audio: HTMLAudioElement) => {
+      audio.play().catch((error: unknown) => {
+        if (error instanceof DOMException && error.name === 'NotAllowedError') {
+          // The browser wants a tap before a page may make sound.
+          audioAllowedRef.current = false;
+          publishToast({
+            tone: 'info',
+            title: tRef.current('devices.tapForSound'),
+            dedupeKey: 'device-agent-tap-for-sound',
+            group: 'device-agent-sound',
+            action: { label: tRef.current('devices.tapForSound.action'), run: () => void audio.play().catch(() => undefined) },
+          });
+        } else if (!(error instanceof DOMException && error.name === 'AbortError')) {
+          hasMediaRef.current = false;
+        }
+        report();
+      });
+    },
+    [report],
+  );
+
+  const stopAudio = useCallback(() => {
+    const audio = audioRef.current;
+    if (!audio || !hasMediaRef.current) return;
+    hasMediaRef.current = false;
+    audio.pause();
+    audio.removeAttribute('src');
+    audio.load();
+    report();
+  }, [report]);
+
+  const handle = useCallback(
+    (command: DeviceCommand) => {
+      switch (command.command) {
+        case 'play': {
+          // One sound per device: the radio playing here makes room.
+          const playing = radioRef.current;
+          if (playing && playing.activeTarget?.kind === 'device' && playing.status !== 'idle') playing.stop();
+          const audio = ensureAudio();
+          hasMediaRef.current = true;
+          audio.src = command.url;
+          startAudio(audio);
+          break;
+        }
+        case 'pause':
+          audioRef.current?.pause();
+          break;
+        case 'resume':
+          if (audioRef.current && hasMediaRef.current) startAudio(audioRef.current);
+          break;
+        case 'stop':
+          stopAudio();
+          break;
+        case 'volume':
+          ensureAudio().volume = command.level;
+          break;
+        case 'mute':
+          ensureAudio().muted = command.muted;
+          break;
+        case 'navigate':
+          onNavigateRef.current(command.route);
+          break;
+        case 'message':
+          publishToast({
+            tone: 'info',
+            title: command.from ? tRef.current('devices.message.from', { name: command.from }) : tRef.current('devices.message.title'),
+            message: command.text,
+            dedupeKey: `device-agent-message:${Date.now()}`,
+          });
+          break;
+        case 'reload':
+          window.location.reload();
+          break;
+      }
+    },
+    [ensureAudio, startAudio, stopAudio],
+  );
+
+  // The radio started on this device: the media player's sound makes room.
+  const radioOnDevice = radio?.activeTarget?.kind === 'device' && (radio.status === 'connecting' || radio.status === 'playing');
+  useEffect(() => {
+    if (radioOnDevice) stopAudio();
+  }, [radioOnDevice, stopAudio]);
+
+  // Registers, then keeps one request waiting for commands.
+  const { id: deviceId, name, enabled } = identity;
+  useEffect(() => {
+    if (!enabled || !connected || !available) return undefined;
+    let cancelled = false;
+    const run = async () => {
+      let failures = 0;
+      let registered = false;
+      while (!cancelled) {
+        try {
+          if (!registered) {
+            const registration = parseDeviceInfo(await ask({ type: DEVICE_REGISTER_TYPE, device_id: deviceId, name }));
+            if (cancelled) return;
+            if (registration) setInfo(registration);
+            registered = true;
+          }
+          const answer = await ask({ type: DEVICE_POLL_TYPE, device_id: deviceId, state: snapshot() });
+          if (cancelled) return;
+          failures = 0;
+          parseDeviceCommands(answer).forEach(handle);
+        } catch (error) {
+          if (cancelled) return;
+          if (isOutdated(error)) {
+            setAvailable(false);
+            return;
+          }
+          if (isUnknownDevice(error)) registered = false;
+          failures += 1;
+          await sleep(Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (failures - 1)));
+        }
+      }
+    };
+    void run();
+    return () => {
+      cancelled = true;
+    };
+  }, [ask, available, connected, deviceId, enabled, handle, name, snapshot]);
+
+  // The device stops being one: its sound ends with it.
+  useEffect(() => {
+    if (!enabled) stopAudio();
+  }, [enabled, stopAudio]);
+
+  useEffect(() => {
+    const onVisibility = () => report();
+    document.addEventListener('visibilitychange', onVisibility);
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility);
+      if (reportTimer.current !== null) window.clearTimeout(reportTimer.current);
+      audioRef.current?.pause();
+    };
+  }, [report]);
+
+  const update = useCallback((change: Partial<DeviceIdentity>) => {
+    const next = { ...identityRef.current, ...change };
+    identityRef.current = next;
+    storeDeviceIdentity(next);
+    setIdentity(next);
+  }, []);
+
+  const enable = useCallback(async () => {
+    const current = identityRef.current;
+    try {
+      const registration = parseDeviceInfo(await ask({ type: DEVICE_REGISTER_TYPE, device_id: current.id, name: current.name }));
+      if (registration) setInfo(registration);
+    } catch (error) {
+      if (isOutdated(error)) setAvailable(false);
+      return false;
+    }
+    update({ enabled: true });
+    return true;
+  }, [ask, update]);
+
+  const disable = useCallback(() => update({ enabled: false }), [update]);
+
+  const rename = useCallback(
+    (value: string) => {
+      const next = cleanDeviceName(value);
+      if (next && next !== identityRef.current.name) update({ name: next });
+    },
+    [update],
+  );
+
+  const linkMusic = useCallback(async () => {
+    const current = identityRef.current;
+    let device = parseDeviceInfo(await ask({ type: DEVICE_LINK_MUSIC_TYPE, device_id: current.id }));
+    // Music Assistant adds the player, then Home Assistant its entity: a few seconds.
+    for (let check = 0; check < LINK_CHECKS && !device?.musicPlayer; check += 1) {
+      await sleep(LINK_CHECK_MS);
+      const devices = parseDeviceList(await ask({ type: DEVICE_LIST_TYPE }));
+      device = devices?.find((entry) => entry.deviceId === current.id) ?? device;
+    }
+    if (device) setInfo(device);
+    return device?.musicPlayer ?? null;
+  }, [ask]);
+
+  const value = useMemo<DeviceAgentValue>(
+    () => ({ available, enabled, name, deviceId, info: enabled ? info : null, enable, disable, rename, linkMusic }),
+    [available, deviceId, disable, enable, enabled, info, linkMusic, name, rename],
+  );
+  return <DeviceAgentContext.Provider value={value}>{children}</DeviceAgentContext.Provider>;
+}
+
+/** This browser as a device, or null where no agent runs (a page drawn on its own). */
+export function useDeviceAgent() {
+  return useContext(DeviceAgentContext);
+}

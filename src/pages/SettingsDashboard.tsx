@@ -86,6 +86,7 @@ import { buildHouseHealthSummary } from './settings/houseHealth/houseHealthModel
 import { useConfigEntriesSnapshot } from './settings/houseHealth/houseHealthSources';
 import { HOUSE_HEALTH_ROUTE } from './settings/houseHealth/useHouseHealthAttention';
 import { Tablet } from 'lucide-react';
+import { DevicesSettings } from '../compact/devices/DevicesSettings';
 import { WallTabletSettingsPage } from '../compact/tablet/WallTabletSettingsPage';
 import { useWallTabletSettings } from '../services/wallTabletSettings';
 import type {
@@ -1969,6 +1970,11 @@ export default function SettingsDashboard({
         onBack={() => navigateTo('/settings')}
       >
         <WallTabletSettingsPage states={haStates} />
+        <DevicesSettings
+          connected={isConnected}
+          callApi={onCallHaApi}
+          isAdmin={Boolean(security.user?.isAdmin || security.user?.isOwner)}
+        />
       </SettingsDetailShell>
     );
   }

@@ -4,6 +4,7 @@ import { useNotifications } from '../../context/NotificationProvider';
 import { HaDataProvider } from '../../context/HaDataContext';
 import { CompactSidebar, CompactTabBar } from '../../compact/shell/CompactNavigation';
 import { ShellActivityProvider } from '../../compact/shell/ShellActivity';
+import { DeviceAgentProvider } from '../../compact/devices/DeviceAgent';
 import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
 import { StaleDataLabel } from '../../compact/tablet/StaleDataMarker';
 import { WallTabletLayer } from '../../compact/tablet/WallTabletLayer';
@@ -290,6 +291,13 @@ function MainBoardShell({
       areas={connection.haAreas}
       supportsRadioStream={connection.panelBridge.supportsRadioStream}
     >
+    {/* This browser as a device: played on and controlled once its owner opts in. */}
+    <DeviceAgentProvider
+      connected={isHaConnected}
+      callApi={callHaApi}
+      page={navigation.currentNavigationRoute}
+      onNavigate={navigation.navigateWithinDashboard}
+    >
     <ShellActivityProvider value={inbox.shellActivity}>
     <WallTabletShellProvider value={tablet.value}>
     <div
@@ -475,6 +483,7 @@ function MainBoardShell({
     </div>
     </WallTabletShellProvider>
     </ShellActivityProvider>
+    </DeviceAgentProvider>
     </StoreRadioPlayerProvider>
     </SensitiveActionGateProvider>
     </DashboardSecurityProvider>

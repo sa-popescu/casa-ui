@@ -54,6 +54,7 @@ import {
   isValidNotificationsSetMessage,
   isValidNotificationsTestMessage,
 } from '../services/notificationRulesProtocol';
+import { DEVICE_MESSAGE_TYPES, isDeviceMessageType, isValidDeviceMessage } from '../services/deviceProtocol';
 import { MUSIC_MESSAGE_TYPES, isMusicMessageType, isValidMusicMessage } from '../services/musicProtocol';
 import { useClientLogTransport } from './useClientLogTransport';
 import { isRecord } from '../utils/values';
@@ -295,6 +296,10 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // and marks podcast episodes played (see validatePanelApiMessage and
   // musicProtocol.ts).
   ...MUSIC_MESSAGE_TYPES,
+  // Browsers that opted in as devices: any user registers this one, waits
+  // for its commands and sends the others a reload, a page or a message
+  // (see validatePanelApiMessage and deviceProtocol.ts).
+  ...DEVICE_MESSAGE_TYPES,
 ]);
 
 // The shape each shared document must have to be written, like the parent's
@@ -517,6 +522,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === NOTIFICATIONS_TEST_TYPE) {
     // Exactly { type, recipient }: one person or companion app device.
     return isValidNotificationsTestMessage(message);
+  }
+  if (isDeviceMessageType(message.type)) {
+    // Exactly the documented shape of each device command: a 32-character
+    // device id, a flat state record, a Casa UI route, one line of text.
+    return isValidDeviceMessage(message);
   }
   if (isMusicMessageType(message.type)) {
     // Exactly the documented shape of each library command: known kinds,

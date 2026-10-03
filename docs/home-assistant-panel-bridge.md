@@ -67,6 +67,8 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/music/browse", "casaui/music/search", "casaui/music/item", "casaui/music/play",
   "casaui/music/queue", "casaui/music/queue_command", "casaui/music/favorite", "casaui/music/played",
   "casaui/music/library_add",
+  "casaui/device/register", "casaui/device/poll", "casaui/device/state", "casaui/device/list",
+  "casaui/device/command", "casaui/device/forget", "casaui/device/link_music",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -559,9 +561,50 @@ const isValidMusicMessage = (message) => {
       return false;
   }
 };
+// A browser that opted in as a device: what it says about itself is a flat
+// record of known keys with plain values, which the integration cleans.
+const DEVICE_ID = /^[a-f0-9]{32}$/;
+const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
+const DEVICE_STATE_KEYS = new Set(["playback", "volume", "muted", "position", "duration", "audio", "visible", "page"]);
+const isDeviceLine = (value, maximum) => {
+  if (typeof value !== "string") return false;
+  const text = value.trim();
+  return text.length > 0 && text.length <= maximum && !MUSIC_CONTROL_CHARACTERS.test(text);
+};
+const isDeviceState = (value) => isRecord(value) && Object.entries(value).every(([key, entry]) =>
+  DEVICE_STATE_KEYS.has(key) && (entry === null || typeof entry === "boolean" || typeof entry === "number" ||
+    (typeof entry === "string" && entry.length <= 200)));
+const isValidDeviceMessage = (message) => {
+  if (message.type === "casaui/device/list") return musicExactKeys(message, ["type"]);
+  if (typeof message.device_id !== "string" || !DEVICE_ID.test(message.device_id)) return false;
+  switch (message.type) {
+    case "casaui/device/register":
+      // Exactly { type, device_id, name }: one line of 1-60 characters.
+      return musicExactKeys(message, ["type", "device_id", "name"]) && isDeviceLine(message.name, 60);
+    case "casaui/device/poll":
+    case "casaui/device/state":
+      // Exactly { type, device_id, state }.
+      return musicExactKeys(message, ["type", "device_id", "state"]) && isDeviceState(message.state);
+    case "casaui/device/command":
+      // reload; navigate with a Casa UI route; message with one line of 1-300 characters.
+      if (message.command === "reload") return musicExactKeys(message, ["type", "device_id", "command"]);
+      if (message.command === "navigate") {
+        return musicExactKeys(message, ["type", "device_id", "command", "route"]) &&
+          typeof message.route === "string" && DEVICE_ROUTE.test(message.route) && !message.route.includes("..");
+      }
+      return message.command === "message" && musicExactKeys(message, ["type", "device_id", "command", "text"]) &&
+        isDeviceLine(message.text, 300);
+    case "casaui/device/forget":
+    case "casaui/device/link_music":
+      return musicExactKeys(message, ["type", "device_id"]);
+    default:
+      return false;
+  }
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
+  if (message.type.startsWith("casaui/device/")) return isValidDeviceMessage(message);
   if (message.type === "frontend/get_system_data") {
     // Exactly { type, key } for the dashboard reset marker.
     return message.key === DASHBOARD_RESET_MARKER_KEY && hasOnlyKeys(message, ["type", "key"]);
@@ -1166,6 +1209,15 @@ The Library tab of the Media page (`/media?tab=library`) browses the owner's Mus
 - `casaui/music/favorite` with `{ uri, favorite }` marks one library item as a Music Assistant favourite or takes the mark off;
 - `casaui/music/library_add` with `{ uri }` adds one provider item (an artist, album, track, playlist, radio or podcast that is not a library item) to the Music Assistant library and answers `{ uri, item }`, the library item it became;
 - `casaui/music/played` with `{ uri, played }` marks one podcast episode as played, or as not played (which also forgets where it stopped), through Music Assistant's `music/mark_played` and `music/mark_unplayed`.
+
+The device commands (`custom_components/casaui/devices.py`) let a browser that opted in be played on and controlled; any signed-in user may send them, and the shapes are exact:
+
+- `casaui/device/register` with `{ device_id, name }` registers this browser (the id is 32 hexadecimal characters it made itself) or renames it, and answers `{ device_id, name, entity_id, music_player, online, state, title }`;
+- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible` and `page`;
+- `casaui/device/list` answers `{ devices }`;
+- `casaui/device/command` with `{ device_id, command }` sends `reload`, `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters);
+- `casaui/device/link_music` with `{ device_id }` adds the device's media player to Music Assistant's Home Assistant players;
+- `casaui/device/forget` with `{ device_id }` removes a device and its media player; the integration answers only to administrators.
 
 An item is `{ uri, kind, name, version, artists, album, year, duration, favorite, image }`; a podcast also has `publisher`, an episode `date` (`YYYY-MM-DD` or null), `played` and `resume` (the second it continues at, or null). Played and resume are what Music Assistant reports for the account the Home Assistant integration signs in with. A `uri` is `library://<kind>/<id>` for the library or `<provider instance>://<kind>/<id>` for a track of an album or a playlist that is not in the library and for a podcast's episodes, with `kind` one of `artist`, `album`, `track`, `playlist`, `radio`, `podcast` and, from a provider only, `podcast_episode`; the integration also refuses a provider Music Assistant has not loaded and a player that is disabled, of another integration or unknown to Music Assistant. Errors come back as `music_unavailable` (Music Assistant is not set up or not running), `unknown_item`, `unknown_player`, `unauthorized`, `invalid_format` (a `start` that does not go with the rest) or `music_failed`.
 

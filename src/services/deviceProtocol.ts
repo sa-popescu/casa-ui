@@ -1,0 +1,209 @@
+/**
+ * The Casa UI integration's device commands (custom_components/casaui/
+ * devices.py) and the exact message shapes the panel bridge lets through. A
+ * device is a browser that opted in to be played on and controlled. The
+ * parent checks the same shapes (docs/home-assistant-panel-bridge.md) and the
+ * integration checks them again. Any signed-in user may send them; forgetting
+ * a device is for administrators, which the integration enforces.
+ */
+
+export const DEVICE_REGISTER_TYPE = 'casaui/device/register';
+export const DEVICE_POLL_TYPE = 'casaui/device/poll';
+export const DEVICE_STATE_TYPE = 'casaui/device/state';
+export const DEVICE_LIST_TYPE = 'casaui/device/list';
+export const DEVICE_COMMAND_TYPE = 'casaui/device/command';
+export const DEVICE_FORGET_TYPE = 'casaui/device/forget';
+export const DEVICE_LINK_MUSIC_TYPE = 'casaui/device/link_music';
+
+export const DEVICE_MESSAGE_TYPES = [
+  DEVICE_REGISTER_TYPE,
+  DEVICE_POLL_TYPE,
+  DEVICE_STATE_TYPE,
+  DEVICE_LIST_TYPE,
+  DEVICE_COMMAND_TYPE,
+  DEVICE_FORGET_TYPE,
+  DEVICE_LINK_MUSIC_TYPE,
+] as const;
+
+export const DEVICE_REMOTE_COMMANDS = ['reload', 'navigate', 'message'] as const;
+export type DeviceRemoteCommand = (typeof DEVICE_REMOTE_COMMANDS)[number];
+export const DEVICE_PLAYBACK_STATES = ['idle', 'playing', 'paused'] as const;
+export type DevicePlayback = (typeof DEVICE_PLAYBACK_STATES)[number];
+
+export const DEVICE_MAX_NAME_LENGTH = 60;
+export const DEVICE_MAX_TEXT_LENGTH = 300;
+
+// What a device says about itself with every request.
+export type DeviceState = {
+  playback: DevicePlayback;
+  volume: number;
+  muted: boolean;
+  position: number | null;
+  duration: number | null;
+  // Whether the browser lets the page play sound yet (it wants a tap first).
+  audio: boolean;
+  visible: boolean;
+  page: string;
+};
+
+const STATE_KEYS = ['playback', 'volume', 'muted', 'position', 'duration', 'audio', 'visible', 'page'];
+
+// Mirrors DEVICE_ID, DEVICE_ROUTE and the control characters in the bridge doc.
+const DEVICE_ID = /^[a-f0-9]{32}$/;
+const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
+// eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
+const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+
+export function isDeviceId(value: unknown): value is string {
+  return typeof value === 'string' && DEVICE_ID.test(value);
+}
+
+export function isDeviceRoute(value: unknown): value is string {
+  return typeof value === 'string' && DEVICE_ROUTE.test(value) && !value.includes('..');
+}
+
+function isLine(value: unknown, maximum: number): value is string {
+  if (typeof value !== 'string') return false;
+  const text = value.trim();
+  return text.length > 0 && text.length <= maximum && !CONTROL_CHARACTERS.test(text);
+}
+
+export function isDeviceName(value: unknown): value is string {
+  return isLine(value, DEVICE_MAX_NAME_LENGTH);
+}
+
+function hasOnlyKeys(message: Record<string, unknown>, required: readonly string[], optional: readonly string[] = []) {
+  const keys = Object.keys(message);
+  return required.every((key) => key in message) && keys.every((key) => required.includes(key) || optional.includes(key));
+}
+
+// A flat record of the known keys with plain values; the integration cleans it.
+function isDeviceStateShape(value: unknown): boolean {
+  if (typeof value !== 'object' || value === null || Array.isArray(value)) return false;
+  return Object.entries(value).every(
+    ([key, entry]) =>
+      STATE_KEYS.includes(key) &&
+      (entry === null || typeof entry === 'boolean' || typeof entry === 'number' || (typeof entry === 'string' && entry.length <= 200)),
+  );
+}
+
+export function isDeviceMessageType(type: unknown): boolean {
+  return typeof type === 'string' && (DEVICE_MESSAGE_TYPES as readonly string[]).includes(type);
+}
+
+/** Exactly the documented shape of one device command, nothing more. */
+export function isValidDeviceMessage(message: Record<string, unknown>): boolean {
+  switch (message.type) {
+    case DEVICE_REGISTER_TYPE:
+      return hasOnlyKeys(message, ['type', 'device_id', 'name']) && isDeviceId(message.device_id) && isDeviceName(message.name);
+    case DEVICE_POLL_TYPE:
+    case DEVICE_STATE_TYPE:
+      return hasOnlyKeys(message, ['type', 'device_id', 'state']) && isDeviceId(message.device_id) && isDeviceStateShape(message.state);
+    case DEVICE_LIST_TYPE:
+      return hasOnlyKeys(message, ['type']);
+    case DEVICE_COMMAND_TYPE: {
+      if (!isDeviceId(message.device_id)) return false;
+      if (message.command === 'reload') return hasOnlyKeys(message, ['type', 'device_id', 'command']);
+      if (message.command === 'navigate') {
+        return hasOnlyKeys(message, ['type', 'device_id', 'command', 'route']) && isDeviceRoute(message.route);
+      }
+      if (message.command === 'message') {
+        return hasOnlyKeys(message, ['type', 'device_id', 'command', 'text']) && isLine(message.text, DEVICE_MAX_TEXT_LENGTH);
+      }
+      return false;
+    }
+    case DEVICE_FORGET_TYPE:
+    case DEVICE_LINK_MUSIC_TYPE:
+      return hasOnlyKeys(message, ['type', 'device_id']) && isDeviceId(message.device_id);
+    default:
+      return false;
+  }
+}
+
+// ── Answers ────────────────────────────────────────────────────────────────
+
+export type DeviceInfo = {
+  deviceId: string;
+  name: string;
+  // Its media player in Home Assistant, once it exists.
+  entityId: string | null;
+  // The Music Assistant player that plays on it, once linked.
+  musicPlayer: string | null;
+  online: boolean;
+  playback: DevicePlayback | null;
+  title: string | null;
+};
+
+const ENTITY_ID = /^media_player\.[a-z0-9_]{1,200}$/;
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+export function parseDeviceInfo(value: unknown): DeviceInfo | null {
+  if (!isRecord(value) || !isDeviceId(value.device_id) || typeof value.name !== 'string' || !value.name.trim()) return null;
+  const entity = (candidate: unknown) => (typeof candidate === 'string' && ENTITY_ID.test(candidate) ? candidate : null);
+  const state = isRecord(value.state) ? value.state : null;
+  return {
+    deviceId: value.device_id,
+    name: value.name.trim().slice(0, DEVICE_MAX_NAME_LENGTH),
+    entityId: entity(value.entity_id),
+    musicPlayer: entity(value.music_player),
+    online: value.online === true,
+    playback: DEVICE_PLAYBACK_STATES.find((candidate) => candidate === state?.playback) ?? null,
+    title: typeof value.title === 'string' && value.title.trim() ? value.title.trim().slice(0, 200) : null,
+  };
+}
+
+export function parseDeviceList(payload: unknown): DeviceInfo[] | null {
+  if (!isRecord(payload) || !Array.isArray(payload.devices)) return null;
+  return payload.devices.flatMap((entry) => {
+    const device = parseDeviceInfo(entry);
+    return device ? [device] : [];
+  });
+}
+
+// A command the page takes: from its media player (play, pause, resume, stop,
+// volume, mute) or from another user (reload, navigate, message).
+export type DeviceCommand =
+  | { command: 'play'; url: string; title: string | null; artist: string | null }
+  | { command: 'pause' | 'resume' | 'stop' | 'reload' }
+  | { command: 'volume'; level: number }
+  | { command: 'mute'; muted: boolean }
+  | { command: 'navigate'; route: string }
+  | { command: 'message'; text: string; from: string | null };
+
+// What plays comes from this origin only: Home Assistant's own signed paths
+// and the integration's relay.
+const PLAYABLE_PATH = /^\/(?!\/)[^\s\\]{1,2000}$/;
+
+export function parseDeviceCommands(payload: unknown): DeviceCommand[] {
+  if (!isRecord(payload) || !Array.isArray(payload.commands)) return [];
+  const text = (value: unknown) => (typeof value === 'string' && value.trim() ? value.trim().slice(0, 300) : null);
+  return payload.commands.flatMap((entry): DeviceCommand[] => {
+    if (!isRecord(entry)) return [];
+    switch (entry.command) {
+      case 'play':
+        return typeof entry.url === 'string' && PLAYABLE_PATH.test(entry.url)
+          ? [{ command: 'play', url: entry.url, title: text(entry.title), artist: text(entry.artist) }]
+          : [];
+      case 'pause':
+      case 'resume':
+      case 'stop':
+      case 'reload':
+        return [{ command: entry.command }];
+      case 'volume':
+        return typeof entry.level === 'number' && entry.level >= 0 && entry.level <= 1 ? [{ command: 'volume', level: entry.level }] : [];
+      case 'mute':
+        return typeof entry.muted === 'boolean' ? [{ command: 'mute', muted: entry.muted }] : [];
+      case 'navigate':
+        return isDeviceRoute(entry.route) ? [{ command: 'navigate', route: entry.route }] : [];
+      case 'message': {
+        const message = text(entry.text);
+        return message ? [{ command: 'message', text: message, from: text(entry.from) }] : [];
+      }
+      default:
+        return [];
+    }
+  });
+}
