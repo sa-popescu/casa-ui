@@ -221,7 +221,7 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
               userId={haCurrentUser?.id ?? ''}
             />
           ) : navigation.isRadioView ? (
-            <RadioPage />
+            <RadioPage onNavigate={navigation.navigateWithinDashboard} />
           ) : navigation.isMusicLibraryView ? (
             <MusicLibraryPage
               connected={isHaConnected}

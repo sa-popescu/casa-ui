@@ -82,7 +82,7 @@ describe('Radio page', () => {
   it('lists favourites first, then the other stations, each once', async () => {
     renderWithRadio(<RadioPage />);
     await flush();
-    expect(screen.getByRole('heading', { level: 1, name: 'Radio' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 1, name: 'Media' })).toBeTruthy();
     expect(screen.getByText('4 stations')).toBeTruthy();
     expect(screen.getByRole('group', { name: 'Where to play' })).toBeTruthy();
     expect(within(shelf('Favourites')).getByRole('button', { name: 'Radio Guerilla, Favourite' })).toBeTruthy();

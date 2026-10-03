@@ -1,7 +1,6 @@
 import { useCallback } from 'react';
-import { Activity, PencilLine, Radio, Settings2, Tv, UserRound, Video } from 'lucide-react';
+import { Activity, PencilLine, Settings2, Tv, UserRound, Video } from 'lucide-react';
 import type { CompactNavItem } from '../../../compact/shell/CompactNavigation';
-import { RADIO_ROUTE } from '../../../compact/media/mediaTabRoute';
 import { TV_ROUTE } from '../../../compact/tv/tvRoute';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import type { SidebarQuickPath } from '../../../hooks/useProfileSettings';
@@ -18,7 +17,7 @@ import {
   type HomeNavigationCapabilities,
   type NavigationEntitySignal,
 } from '../dashboardNavigation';
-import { loadRadioPage, loadTvPage, prefetchDashboardWorkspace } from './mainBoardWorkspaces';
+import { loadTvPage, prefetchDashboardWorkspace } from './mainBoardWorkspaces';
 import type { ShellNavigation } from './useShellNavigation';
 
 function sameCapabilities(left: HomeNavigationCapabilities, right: HomeNavigationCapabilities) {
@@ -92,7 +91,7 @@ export function useCompactNavItems({
 }) {
   const { t } = useI18n();
   const homeNavigationCapabilities = useHomeNavigationCapabilities(entityRegistry);
-  const { isProfileOpen, isSettingsView, isTvView, isRadioView, isHomeView, currentNavigationRoute } = navigation;
+  const { isProfileOpen, isSettingsView, isTvView, isHomeView, currentNavigationRoute } = navigation;
 
   const toCompactNavItem = (entry: SidebarQuickPath, routeId?: string): CompactNavItem => ({
     id: routeId ?? entry.id,
@@ -101,7 +100,7 @@ export function useCompactNavItems({
     current:
       !isProfileOpen &&
       !isSettingsView &&
-      !(routeId === 'media' && (isTvView || isRadioView)) &&
+      !(routeId === 'media' && isTvView) &&
       isDashboardNavigationEntryActive({ entry, isEditMode: false, activeRoute: currentNavigationRoute }),
     onSelect: () => {
       setIsActivityInboxOpen(false);
@@ -129,29 +128,18 @@ export function useCompactNavItems({
     },
     onPrefetch: () => void loadTvPage(),
   };
-  const radioNavItem: CompactNavItem = {
-    id: 'radio',
-    label: t('compact.radio.title'),
-    icon: Radio,
-    current: isRadioView && !isProfileOpen && !isSettingsView,
-    onSelect: () => {
-      setIsActivityInboxOpen(false);
-      navigation.navigateWithinDashboard(RADIO_ROUTE);
-    },
-    onPrefetch: () => void loadRadioPage(),
-  };
-  // TV and Radio sit right after Media in the sidebar. The phone's four tab
-  // slots keep the main rooms of the app, so there both are one tap away in More.
+  // TV sits right after Media in the sidebar (Radio and the library are tabs
+  // of Media). The phone's four tab slots keep the main rooms of the app, so
+  // there TV is one tap away in More.
   const mediaNavIndex = compactPrimaryNavItems.findIndex((item) => item.id === 'media');
   const primaryWithMedia =
     mediaNavIndex >= 0
       ? [
           ...compactPrimaryNavItems.slice(0, mediaNavIndex + 1),
           tvNavItem,
-          radioNavItem,
           ...compactPrimaryNavItems.slice(mediaNavIndex + 1),
         ]
-      : [...compactPrimaryNavItems, tvNavItem, radioNavItem];
+      : [...compactPrimaryNavItems, tvNavItem];
   const babyNavItems: CompactNavItem[] = isBabyMonitorAvailable
     ? [{ id: 'baby', label: t('babyMonitor.title'), icon: Video, onSelect: onOpenBabyMonitor }]
     : [];
@@ -211,7 +199,6 @@ export function useCompactNavItems({
     moreItems: [
       ...babyNavItems,
       tvNavItem,
-      radioNavItem,
       ...compactPrimaryNavItems.slice(4),
       ...compactToolNavItems,
       activityNavItem,

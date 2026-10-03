@@ -210,7 +210,7 @@ describe('MainBoard smoke', () => {
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
   }, 60_000);
 
-  it('reaches Radio beside TV, and the music library from Media', async () => {
+  it('reaches Radio and the music library from Media, with TV beside it', async () => {
     renderBoard();
     await findRoom('Living room');
 
@@ -218,16 +218,16 @@ describe('MainBoard smoke', () => {
       .getAllByRole('button')
       .map((button) => button.getAttribute('data-nav-id'));
     expect(order.indexOf('tv')).toBe(order.indexOf('media') + 1);
-    expect(order.indexOf('radio')).toBe(order.indexOf('tv') + 1);
-
-    fireEvent.click(sidebarButton('Radio'));
-    expect(await screen.findByTestId('radio-page', {}, { timeout: LOAD_TIMEOUT })).toBeTruthy();
-    expect(sidebarButton('Radio').getAttribute('aria-current')).toBe('page');
-    expect(sidebarButton('Media').getAttribute('aria-current')).toBeNull();
+    // Radio is a tab of Media, not an entry of its own.
+    expect(order).not.toContain('radio');
 
     fireEvent.click(sidebarButton('Media'));
     const views = await screen.findByRole('navigation', { name: 'Media views' }, { timeout: LOAD_TIMEOUT });
-    fireEvent.click(within(views).getByRole('button', { name: 'Library' }));
+    fireEvent.click(within(views).getByRole('button', { name: 'Radio' }));
+    const radioPage = await screen.findByTestId('radio-page', {}, { timeout: LOAD_TIMEOUT });
+    expect(sidebarButton('Media').getAttribute('aria-current')).toBe('page');
+
+    fireEvent.click(within(within(radioPage).getByRole('navigation', { name: 'Media views' })).getByRole('button', { name: 'Library' }));
     expect(await screen.findByTestId('music-library-page', {}, { timeout: LOAD_TIMEOUT })).toBeTruthy();
     // The library is a view of Media: Media stays the current page.
     expect(sidebarButton('Media').getAttribute('aria-current')).toBe('page');

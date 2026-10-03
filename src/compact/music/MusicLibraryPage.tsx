@@ -1,10 +1,9 @@
 import { useMemo, useRef, useState } from 'react';
-import { ChevronRight, Globe, LibraryBig, ListMusic, Radio, RotateCcw, Search, Speaker, Star } from 'lucide-react';
+import { Globe, LibraryBig, ListMusic, RotateCcw, Search, Speaker, Star } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import type { MusicBrowseKind } from '../../services/musicProtocol';
 import { MediaTabs } from '../media/MediaTabs';
-import { RADIO_ROUTE } from '../media/mediaTabRoute';
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
 import type { RadioPlayer } from '../radio/radioModel';
 import { PageActivityButton } from '../shell/ShellActivity';
@@ -31,8 +30,7 @@ const SEARCH_GROUPS = ['artists', 'albums', 'playlists', 'podcasts', 'tracks', '
  * The Library tab of Media (/media?tab=library): the owner's Music Assistant
  * library, browsed by kind or searched, with covers, played now, next or at
  * the end of the queue of a chosen Music Assistant player, and that player's
- * queue. Podcasts open on their episodes. Radio has its own page; the Radio
- * choice leads there.
+ * queue. Podcasts open on their episodes. Radio is the next tab of Media.
  */
 export default function MusicLibraryPage({ connected, callApi, onNavigate }: MusicLibraryPageProps) {
   const radio = useRadioPlayer();
@@ -213,13 +211,6 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
             <Star size={15} fill={browser.favorite ? 'currentColor' : 'none'} aria-hidden="true" />
             {t('music.filter.favorites')}
           </button>
-          {onNavigate ? (
-            <button type="button" className="cx-radio-chip" onClick={() => onNavigate(RADIO_ROUTE)}>
-              <Radio size={15} aria-hidden="true" />
-              {t('music.kind.radios')}
-              <ChevronRight size={15} aria-hidden="true" />
-            </button>
-          ) : null}
         </div>
       )}
 

@@ -65,20 +65,19 @@ test('the phone keeps four tabs and puts the rest behind More', async ({ page })
   await expect(more).toBeHidden();
 });
 
-test('Radio sits beside TV and the library is a view of Media', async ({ page }) => {
+test('Radio and the library are views of Media', async ({ page }) => {
   const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
   const sidebar = app.getByTestId('compact-sidebar');
   const order = await sidebar.locator('[data-nav-id]').evaluateAll((items) => items.map((item) => item.getAttribute('data-nav-id')));
-  expect(order.indexOf('radio')).toBe(order.indexOf('tv') + 1);
+  expect(order).not.toContain('radio');
 
-  await navigate(app, 'Radio');
-  await expect(app.getByRole('heading', { level: 1, name: 'Radio' })).toBeVisible();
-  await expect(sidebar.getByRole('button', { name: 'Radio', exact: true })).toHaveAttribute('aria-current', 'page');
+  await navigate(app, 'Media');
+  await app.getByRole('navigation', { name: 'Media views' }).getByRole('button', { name: 'Radio' }).click();
+  await expect(sidebar.getByRole('button', { name: 'Media', exact: true })).toHaveAttribute('aria-current', 'page');
   // The sample home has no stations: the page says where they come from.
   await expect(app.getByTestId('radio-page')).toContainText('Music Assistant library');
   expect(await hasNoHorizontalOverflow(page)).toBe(true);
 
-  await navigate(app, 'Media');
   await app.getByRole('navigation', { name: 'Media views' }).getByRole('button', { name: 'Library' }).click();
   await expect(app.getByTestId('music-library-page')).toBeVisible();
   await expect(app.getByRole('region', { name: 'Albums' })).toBeVisible();
@@ -86,10 +85,11 @@ test('Radio sits beside TV and the library is a view of Media', async ({ page })
   expect(await hasNoHorizontalOverflow(page)).toBe(true);
 });
 
-test('the phone reaches Radio through More and keeps its tab bar there', async ({ page }) => {
+test('the phone reaches Radio from Media and keeps its tab bar there', async ({ page }) => {
   const app = await openPanel(page, { viewport: VIEWPORTS.phone });
-  await navigate(app, 'Radio', { phone: true });
-  await expect(app.getByRole('heading', { level: 1, name: 'Radio' })).toBeVisible();
+  await navigate(app, 'Media', { phone: true });
+  await app.getByRole('navigation', { name: 'Media views' }).getByRole('button', { name: 'Radio' }).click();
+  await expect(app.getByTestId('radio-page')).toBeVisible();
   await expect(app.getByTestId('compact-tabbar')).toBeVisible();
   expect(await hasNoHorizontalOverflow(page)).toBe(true);
 });

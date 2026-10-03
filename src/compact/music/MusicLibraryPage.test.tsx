@@ -366,9 +366,10 @@ describe('Music library', { timeout: 20_000 }, () => {
     expect(sent(callApi, 'casaui/music/play')).toHaveLength(0);
     expect(screen.getByText('Choose a player first.')).toBeTruthy();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Radio' }));
-    expect(onNavigate).toHaveBeenLastCalledWith('/media?tab=radio');
     const views = screen.getByRole('navigation', { name: 'Media views' });
+    fireEvent.click(within(views).getByRole('button', { name: 'Radio' }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/media?tab=radio');
+    expect(within(screen.getByRole('group', { name: 'What to show' })).queryByRole('button', { name: 'Radio' })).toBeNull();
     expect(within(views).getByRole('button', { name: 'Library' }).getAttribute('aria-current')).toBe('page');
     fireEvent.click(within(views).getByRole('button', { name: 'Now playing' }));
     expect(onNavigate).toHaveBeenLastCalledWith('/media');
