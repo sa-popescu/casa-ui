@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.1.2 - 2026-10-03
+
+### Added
+
+- A mini player for music on every page, like the radio's: the track, where
+  it sounds, the volume, previous, play or pause, next. It follows this
+  device's Music Assistant player when it plays, else the player the library
+  last played on; tapping it opens Media.
+
+### Changed
+
+- One card per speaker on the Media page: a Music Assistant player and the
+  Home Assistant player it plays through (a Casa UI device, say) share a
+  card, and a streaming account that only repeats a playing track (Spotify's
+  own entity) leaves "Se redă acum" for the list of other players.
+
+### Fixed
+
+- Covers of Music Assistant players load when Casa UI is opened over https or
+  from outside the house: they come through the integration's cover relay
+  instead of Music Assistant's local address. A cover that does not load
+  shows the player's icon, not its alt text.
+
 ## 1.1.1 - 2026-10-03
 
 ### Changed
