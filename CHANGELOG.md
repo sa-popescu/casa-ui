@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.1 - 2026-10-03
+
+### Changed
+
+- The Media page's now-playing card says where it sounds, as the Radio page
+  does: "Se aude pe" with this device and every Music Assistant player, the
+  current one marked; choosing another moves the queue there
+  (`music_assistant.transfer_queue`). A player Music Assistant does not run
+  shows its name and room there.
+- A player comes before the streaming account that repeats what it plays
+  (Spotify's own entity), so the headline card is the player in the room.
+
 ## 1.1.0 - 2026-10-03
 
 ### Added
