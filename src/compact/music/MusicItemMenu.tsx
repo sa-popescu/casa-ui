@@ -1,12 +1,14 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { CircleCheck, Circle, LibraryBig, ListEnd, ListPlus, ListStart, MoreHorizontal, Play, Star, type LucideIcon } from 'lucide-react';
+import { CircleCheck, Circle, LibraryBig, ListEnd, ListPlus, ListStart, MoreHorizontal, Play, Sparkles, Star, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { canAddMusicToLibrary, type MusicPlayMode } from '../../services/musicProtocol';
 import { useMusicActions } from './MusicActions';
 import { canFavoriteMusicItem, episodeProgress, musicItemPlays, musicTitle, type MusicItem } from './musicModel';
 
 // Room the menu needs below its button; with less it opens above.
-const MENU_HEIGHT_PX = 280;
+const MENU_HEIGHT_PX = 320;
+// What a radio of similar tracks can start from.
+const RADIO_KINDS: readonly MusicItem['kind'][] = ['track', 'album', 'artist', 'playlist'];
 
 type MenuEntry = { key: string; icon: LucideIcon; filled?: boolean; label: string; run: () => void };
 
@@ -153,6 +155,10 @@ function menuEntries(
     });
     entries.push({ key: 'next', icon: ListPlus, label: t('music.action.playNext'), run: play('next') });
     entries.push({ key: 'add', icon: ListEnd, label: t('music.action.addToQueue'), run: play('add') });
+    // The item, then tracks like it, as a streaming service's own radio.
+    if (RADIO_KINDS.includes(item.kind)) {
+      entries.push({ key: 'radio', icon: Sparkles, label: t('music.action.startRadio'), run: () => void actions.playRadio(item.uri) });
+    }
   }
   if (item.kind === 'podcast_episode') {
     const played = episodeProgress(item, actions.playedMark(item.uri)).state === 'played';

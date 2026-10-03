@@ -6,6 +6,10 @@
 
 export const wallTabletTranslations = {
   it: {
+    // Which optional parts of the app show in the menu.
+    'menuModules.title': 'Menu',
+    'menuModules.show': 'Mostra {name} nel menu',
+    'menuModules.hint': 'Su questo dispositivo. Una sezione disattivata resta raggiungibile dal suo indirizzo e conserva i suoi dati.',
     // This browser as a device, and the devices of the home.
     'devices.thisDevice': 'Questo dispositivo',
     'devices.thisDevice.settingUp': 'Preparazione…',
@@ -113,6 +117,10 @@ export const wallTabletTranslations = {
     'wallTablet.edit.holdHint': 'Tieni premuto il pulsante per un secondo per iniziare a modificare.',
   },
   en: {
+    // Which optional parts of the app show in the menu.
+    'menuModules.title': 'Menu',
+    'menuModules.show': 'Show {name} in the menu',
+    'menuModules.hint': 'On this device. A part that is switched off stays reachable by its address and keeps its data.',
     // This browser as a device, and the devices of the home.
     'devices.thisDevice': 'This device',
     'devices.thisDevice.settingUp': 'Getting ready…',
@@ -219,6 +227,10 @@ export const wallTabletTranslations = {
     'wallTablet.edit.holdHint': 'Hold the button for a second to start editing.',
   },
   fr: {
+    // Which optional parts of the app show in the menu.
+    'menuModules.title': 'Menu',
+    'menuModules.show': 'Afficher {name} dans le menu',
+    'menuModules.hint': 'Sur cet appareil. Une partie désactivée reste accessible par son adresse et garde ses données.',
     // This browser as a device, and the devices of the home.
     'devices.thisDevice': 'Cet appareil',
     'devices.thisDevice.settingUp': 'Préparation…',
@@ -328,6 +340,10 @@ export const wallTabletTranslations = {
     'wallTablet.edit.holdHint': 'Maintenez le bouton appuyé une seconde pour commencer à modifier.',
   },
   ro: {
+    // Which optional parts of the app show in the menu.
+    'menuModules.title': 'Meniu',
+    'menuModules.show': 'Arată {name} în meniu',
+    'menuModules.hint': 'Pe acest dispozitiv. O secțiune dezactivată rămâne accesibilă prin adresa ei și își păstrează datele.',
     // This browser as a device, and the devices of the home.
     'devices.thisDevice': 'Acest dispozitiv',
     'devices.thisDevice.settingUp': 'Se pregătește…',

@@ -113,7 +113,7 @@ const MUSIC_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 const MUSIC_BROWSE_KINDS = new Set(["artists", "albums", "playlists", "tracks", "radios", "podcasts", "recent"]);
 // What plays from one of its tracks on (Music Assistant's start_item).
 const MUSIC_START_CONTAINER_KINDS = new Set(["album", "playlist"]);
-const MUSIC_PLAY_MODES = new Set(["play", "next", "add"]);
+const MUSIC_PLAY_MODES = new Set(["play", "next", "add", "replace_next"]);
 const MUSIC_QUEUE_COMMANDS = new Set(["next", "previous", "clear", "autoplay_on", "autoplay_off"]);
 // A deep link below the panel, e.g. /casaui/bebe. One lower-case segment.
 const PANEL_ROUTE_PATH = /^\/[a-z0-9-]{1,32}$/;
@@ -527,8 +527,10 @@ const isValidMusicMessage = (message) => {
         isOptionalWhole(message.page, 0, 1000) && isOptionalWhole(message.limit, 1, 50);
     case "casaui/music/play":
       // Exactly { type, uris, player, mode }: 1-50 distinct items, one player;
-      // plus start, a track, only with one album or playlist played now.
-      return musicExactKeys(message, ["type", "uris", "player", "mode"], ["start"]) && Array.isArray(message.uris) &&
+      // plus start, a track, only with one album or playlist played now; or
+      // radio (true, never with start), to go on with tracks like the items.
+      return musicExactKeys(message, ["type", "uris", "player", "mode"], ["start", "radio"]) && Array.isArray(message.uris) &&
+        (message.radio === undefined || (message.radio === true && message.start === undefined)) &&
         message.uris.length >= 1 && message.uris.length <= 50 && message.uris.every(isMusicUri) &&
         new Set(message.uris).size === message.uris.length && isPlayer && MUSIC_PLAY_MODES.has(message.mode) &&
         (message.start === undefined || (message.mode === "play" && message.uris.length === 1 &&

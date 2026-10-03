@@ -1,4 +1,5 @@
 import { useMemo } from 'react';
+import type { Widget } from '../../types/dashboardModels';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useNotifications } from '../../context/NotificationProvider';
 import { HaDataProvider } from '../../context/HaDataContext';
@@ -281,6 +282,22 @@ function MainBoardShell({
   const cardSettingsWidget =
     isEditMode && selectedWidget && layout.widgets.some((widget) => widget.id === selectedWidget.id) ? selectedWidget : null;
 
+  // A card's title changed from a device's detail. While editing it is one
+  // more edit of the session; otherwise it is published at once, as the
+  // layouts the app composes itself are.
+  const renameCard = (widgetId: string, title: string) => {
+    const rename = (widget: Widget) => (widget.id === widgetId ? { ...widget, title } : widget);
+    if (isEditMode) {
+      mutations.updateWidget(widgetId, rename);
+      return;
+    }
+    const current = layout.authoritativeDashboardLayout;
+    layout.setWidgets((widgets) => widgets.map(rename));
+    if (dashboardSecurity.can('edit_dashboard') && canPublishDashboardLayout(persistence.persistence.loadStatus)) {
+      void persistence.persistence.publishLayout({ ...current, widgets: current.widgets.map(rename) });
+    }
+  };
+
   return (
     <DashboardSecurityProvider value={dashboardSecurity}>
     <SensitiveActionGateProvider user={profile.deviceAuthUser}>
@@ -408,6 +425,7 @@ function MainBoardShell({
         detailActivity={activity.detailActivity}
         onCloseDetail={detail.clearContextSelection}
         onUpdateWidget={mutations.updateWidget}
+        onRenameCard={renameCard}
         isWeatherDetailOpen={selection.isWeatherDetailOpen}
         onCloseWeatherDetail={() => selection.setIsWeatherDetailOpen(false)}
         isWeatherSettingsOpen={isEditMode && selection.isWeatherSettingsOpen}

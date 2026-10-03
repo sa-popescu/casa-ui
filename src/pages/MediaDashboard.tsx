@@ -52,7 +52,7 @@ import { MusicQueueSheet } from '../compact/music/MusicQueueSheet';
 import { isMusicAssistantCover, useMusicCover, useMusicNowPlaying } from '../compact/music/useMusicCover';
 import { useHaApi } from '../compact/shell/HaApiContext';
 import { publishToast } from '../compact/shell/toastBus';
-import { MUSIC_FAVORITE_TYPE, MUSIC_QUEUE_COMMAND_TYPE, isMusicLibraryUri } from '../services/musicProtocol';
+import { MUSIC_FAVORITE_TYPE, MUSIC_PLAY_TYPE, MUSIC_QUEUE_COMMAND_TYPE, isMusicLibraryUri } from '../services/musicProtocol';
 import { LIBRARY_ROUTE, RADIO_ROUTE } from '../compact/media/mediaTabRoute';
 import { useRadioPlayer } from '../compact/radio/RadioPlayerContext';
 import type { RadioPlayer } from '../compact/radio/radioModel';
@@ -507,13 +507,26 @@ function MusicExtras({
     });
   };
 
+  // On: what comes after this track is chosen like it (Music Assistant's
+  // radio from the track, in place of what was to come), and the queue never
+  // runs dry. Off: the queue plays out and stops.
   const toggleAutoplay = () => {
     const next = !autoplayOn;
+    const uri = now.uri;
     setAutoplay(next);
-    ask({ type: MUSIC_QUEUE_COMMAND_TYPE, player, command: next ? 'autoplay_on' : 'autoplay_off' }).then(now.reload, () => {
-      setAutoplay(!next);
-      failed(t('music.now.autoplayFailed'));
-    });
+    ask({ type: MUSIC_QUEUE_COMMAND_TYPE, player, command: next ? 'autoplay_on' : 'autoplay_off' }).then(
+      () => {
+        now.reload();
+        if (!next || !uri) return;
+        ask({ type: MUSIC_PLAY_TYPE, uris: [uri], player, mode: 'replace_next', radio: true }).catch(() =>
+          failed(t('music.now.radioFailed')),
+        );
+      },
+      () => {
+        setAutoplay(!next);
+        failed(t('music.now.autoplayFailed'));
+      },
+    );
   };
 
   const fixed = favorite && now.uri !== null && !isMusicLibraryUri(now.uri);

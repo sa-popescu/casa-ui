@@ -129,6 +129,10 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['add a single episode', { type: 'casaui/music/library_add', uri: 'spotify--Ab12://podcast_episode/x' }, false],
   ['add out of the folder', { type: 'casaui/music/library_add', uri: 'filesystem--a1://track/../x' }, false],
   ['add and overwrite', { type: 'casaui/music/library_add', uri: 'spotify--Ab12://album/x', overwrite_existing: true }, false],
+  ['a radio from a track', { type: 'casaui/music/play', uris: ['spotify--Ab12://track/x'], player: TV, mode: 'play', radio: true }, true],
+  ['similar tracks in place of what was to come', { type: 'casaui/music/play', uris: ['library://track/3'], player: TV, mode: 'replace_next', radio: true }, true],
+  ['radio turned off', { type: 'casaui/music/play', uris: ['library://track/3'], player: TV, mode: 'play', radio: false }, false],
+  ['a radio from a start track', { type: 'casaui/music/play', uris: ['library://album/12'], player: TV, mode: 'play', start: 'library://track/3', radio: true }, false],
   ['an unknown music command', { type: 'casaui/music/delete', uri: 'library://track/1' }, false],
 ];
 

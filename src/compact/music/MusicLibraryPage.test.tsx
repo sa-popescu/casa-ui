@@ -395,6 +395,7 @@ describe('Music library', { timeout: 20_000 }, () => {
       'Play only this song',
       'Play next',
       'Add to queue',
+      'Play similar tracks',
       'Add to favourites',
     ]);
     expect(document.activeElement?.textContent).toBe('Play from here');

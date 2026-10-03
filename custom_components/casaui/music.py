@@ -19,9 +19,11 @@ Websocket commands, for any signed-in user (nothing here is administrative):
   tracks or episodes, a page at a time (an album's, a playlist's or an
   artist's tracks, plus an artist's albums; a podcast's episodes, newest
   first);
-* ``casaui/music/play`` ``{uris, player, mode, start?}`` plays up to 50 items
-  now, next or at the end of the queue of one Music Assistant player; with
-  ``start`` (a track), one album or playlist plays now from that track on;
+* ``casaui/music/play`` ``{uris, player, mode, start?, radio?}`` plays up to
+  50 items now, next, at the end of the queue or in place of what was to come
+  (``replace_next``) on one Music Assistant player; with ``start`` (a track),
+  one album or playlist plays now from that track on; with ``radio``, Music
+  Assistant goes on from the items with tracks like them (its radio mode);
 * ``casaui/music/queue`` ``{player, page?, limit?}`` answers what the player
   plays and what comes next;
 * ``casaui/music/queue_command`` ``{player, command}`` skips forward or back,
@@ -139,7 +141,7 @@ MAX_SOURCES = 6
 MAX_SOURCE_NAME_LENGTH = 60
 # What the library keeps: every kind but a single podcast episode.
 LIBRARY_KINDS = ("artist", "album", "track", "playlist", "radio", "podcast")
-PLAY_MODES = ("play", "next", "add")
+PLAY_MODES = ("play", "next", "add", "replace_next")
 # What may start "from a track": the containers Music Assistant's start_item
 # applies to, and the mode that plays them right away.
 START_CONTAINER_KINDS = ("album", "playlist")
@@ -405,6 +407,19 @@ def catalog_sources(mass: Any) -> list[str]:
     return (services or directories)[:MAX_SOURCES]
 
 
+def similar_tracks_available(mass: Any) -> bool:
+    """Whether a music provider can name tracks like a given one, which is
+    what Music Assistant's radio mode and "don't stop the music" run on."""
+    for provider in getattr(mass, "providers", None) or []:
+        kind = getattr(provider, "type", None)
+        if str(getattr(kind, "value", kind)) != "music" or getattr(provider, "available", True) is False:
+            continue
+        features = {str(getattr(feature, "value", feature)) for feature in getattr(provider, "supported_features", None) or []}
+        if "similar_tracks" in features:
+            return True
+    return False
+
+
 def check_uri_provider(mass: Any, uri: str) -> tuple[str, str, str]:
     parsed = parse_uri(uri)
     if parsed is None or parsed[0] not in known_providers(mass):
@@ -659,6 +674,7 @@ async def async_browse(
         "kind": kind,
         "favorite": favorite,
         "sources": catalog_sources(mass),
+        "radio": similar_tracks_available(mass),
         **_page_answer(serializer.items(items[:limit], media_type), page, limit, len(items) > limit),
     }
 
@@ -854,8 +870,11 @@ async def async_play(
     uris: list[str],
     mode: str,
     start: str | None = None,
+    radio: bool = False,
 ) -> None:
     check_start(uris, mode, start)
+    if radio and start is not None:
+        raise InvalidMusicRequestError("A radio starts from the items themselves, not from a track inside one.")
     for uri in [*uris, *([start] if start else [])]:
         check_uri_provider(mass, uri)
     player_id = resolve_player(hass, mass, user, entity_id, POLICY_CONTROL)
@@ -864,7 +883,7 @@ async def async_play(
             await hass.services.async_call(
                 MUSIC_ASSISTANT_DOMAIN,
                 "play_media",
-                {"entity_id": entity_id, "media_id": list(uris), "enqueue": mode},
+                {"entity_id": entity_id, "media_id": list(uris), "enqueue": mode, **({"radio_mode": True} if radio else {})},
                 blocking=True,
                 context=context,
             )
@@ -1088,6 +1107,7 @@ async def _ws_item(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
         vol.Required("player"): _player,
         vol.Required("mode"): _one_of(PLAY_MODES),
         vol.Optional("start"): _track_uri,
+        vol.Optional("radio"): _boolean,
     }
 )
 @websocket_api.async_response
@@ -1103,6 +1123,7 @@ async def _ws_play(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
             msg["uris"],
             msg["mode"],
             msg.get("start"),
+            msg.get("radio", False),
         )
         answer: dict[str, Any] = {"player": msg["player"], "mode": msg["mode"], "count": len(msg["uris"])}
         if "start" in msg:

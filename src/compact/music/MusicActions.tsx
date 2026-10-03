@@ -15,6 +15,8 @@ type MusicActionsValue = {
   play: (uris: string[], mode: MusicPlayMode) => Promise<boolean>;
   // An album or a playlist, now, from one of its tracks on.
   playFrom: (container: string, start: string) => Promise<boolean>;
+  // The item now, then tracks like it.
+  playRadio: (uri: string) => Promise<boolean>;
   isFavorite: (item: { uri: string; favorite: boolean }) => boolean;
   toggleFavorite: (item: { uri: string; favorite: boolean }) => void;
   // A provider's item (found in a catalogue search) put in the library.
@@ -111,6 +113,11 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
     [api, send],
   );
 
+  const playRadio = useCallback(
+    (uri: string) => send('play', (entityId) => api.playRadio(uri, entityId, 'play')),
+    [api, send],
+  );
+
   const isFavorite = useCallback(
     (item: { uri: string; favorite: boolean }) => favorites[item.uri] ?? item.favorite,
     [favorites],
@@ -164,8 +171,8 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
   );
 
   const value = useMemo<MusicActionsValue>(
-    () => ({ players, player, choosePlayer, play, playFrom, isFavorite, toggleFavorite, addToLibrary, wasAddedToLibrary, playedMark, setPlayed, notice, playCount }),
-    [addToLibrary, choosePlayer, isFavorite, notice, play, playCount, playFrom, playedMark, player, players, setPlayed, toggleFavorite, wasAddedToLibrary],
+    () => ({ players, player, choosePlayer, play, playFrom, playRadio, isFavorite, toggleFavorite, addToLibrary, wasAddedToLibrary, playedMark, setPlayed, notice, playCount }),
+    [addToLibrary, choosePlayer, isFavorite, notice, play, playCount, playFrom, playRadio, playedMark, player, players, setPlayed, toggleFavorite, wasAddedToLibrary],
   );
   return <MusicActionsContext.Provider value={value}>{children}</MusicActionsContext.Provider>;
 }

@@ -78,6 +78,10 @@ export function createMusicApi(callApi: () => DashboardHaApiCaller) {
     async play(uris: string[], player: string, mode: MusicPlayMode): Promise<void> {
       await ask({ type: MUSIC_PLAY_TYPE, uris, player, mode });
     },
+    /** The item, then tracks like it: now, or in place of what was to come. */
+    async playRadio(uri: string, player: string, mode: 'play' | 'replace_next'): Promise<void> {
+      await ask({ type: MUSIC_PLAY_TYPE, uris: [uri], player, mode, radio: true });
+    },
     /** One album or playlist, now, from one of its tracks on. */
     async playFrom(container: string, start: string, player: string): Promise<void> {
       await ask({ type: MUSIC_PLAY_TYPE, uris: [container], player, mode: 'play', start });

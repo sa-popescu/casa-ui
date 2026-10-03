@@ -87,6 +87,7 @@ import { useConfigEntriesSnapshot } from './settings/houseHealth/houseHealthSour
 import { HOUSE_HEALTH_ROUTE } from './settings/houseHealth/useHouseHealthAttention';
 import { Tablet } from 'lucide-react';
 import { DevicesSettings } from '../compact/devices/DevicesSettings';
+import { MenuModulesSettings } from '../compact/shell/MenuModulesSettings';
 import { WallTabletSettingsPage } from '../compact/tablet/WallTabletSettingsPage';
 import { useWallTabletSettings } from '../services/wallTabletSettings';
 import type {
@@ -1929,6 +1930,7 @@ export default function SettingsDashboard({
           <p className="mt-3 px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
             {t('settings.hub.thisDeviceOnly')}
           </p>
+          {isAppearance ? <MenuModulesSettings /> : null}
         </div>
       </SettingsDetailShell>
     );

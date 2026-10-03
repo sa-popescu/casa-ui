@@ -43,6 +43,7 @@ export function MainBoardSheets({
   detailActivity,
   onCloseDetail,
   onUpdateWidget,
+  onRenameCard,
   isWeatherDetailOpen,
   onCloseWeatherDetail,
   isWeatherSettingsOpen,
@@ -68,6 +69,8 @@ export function MainBoardSheets({
   detailActivity: DetailActivity | undefined;
   onCloseDetail: () => void;
   onUpdateWidget: (id: string, updater: (widget: Widget) => Widget) => void;
+  // A card that carries its own title follows the device's new name.
+  onRenameCard: (widgetId: string, title: string) => void;
   isWeatherDetailOpen: boolean;
   onCloseWeatherDetail: () => void;
   isWeatherSettingsOpen: boolean;
@@ -154,6 +157,11 @@ export function MainBoardSheets({
       const result = await callHaApi({ type: 'config/entity_registry/update', entity_id: entityId, name });
       if (result === null) return false;
       registryService.patchRow('entity', entityId, { name });
+      // The card on Home may carry a title of its own, which would hide the
+      // new name: it is renamed with the device.
+      if (selectedWidget && selectedWidget.entityId === entityId && selectedWidget.title && !selectedWidget.id.startsWith('transient:')) {
+        onRenameCard(selectedWidget.id, name);
+      }
       return true;
     } catch (error) {
       console.warn('[CasaUI:detail] rename failed', error);

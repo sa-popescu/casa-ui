@@ -1,3 +1,4 @@
+import { useHiddenMenuModules } from '../../../services/menuModules';
 import { useCallback } from 'react';
 import { Activity, PencilLine, Settings2, Tv, UserRound, Video } from 'lucide-react';
 import type { CompactNavItem } from '../../../compact/shell/CompactNavigation';
@@ -91,6 +92,7 @@ export function useCompactNavItems({
 }) {
   const { t } = useI18n();
   const homeNavigationCapabilities = useHomeNavigationCapabilities(entityRegistry);
+  const hiddenModules = useHiddenMenuModules();
   const { isProfileOpen, isSettingsView, isTvView, isHomeView, currentNavigationRoute } = navigation;
 
   const toCompactNavItem = (entry: SidebarQuickPath, routeId?: string): CompactNavItem => ({
@@ -110,13 +112,15 @@ export function useCompactNavItems({
     onPrefetch: () => prefetchDashboardWorkspace(entry.path),
   });
 
+  // The parts this device left out of its menu (Settings › Appearance).
+  const shown = (item: CompactNavItem) => !(hiddenModules as ReadonlySet<string>).has(item.id);
   const primaryRouteIds = resolveAvailableNavigationRouteIds(homeNavigationCapabilities);
-  const compactPrimaryNavItems = resolveDashboardNavigationEntries(sidebarPaths, primaryRouteIds, t).map(
-    (entry, index) => toCompactNavItem(entry, primaryRouteIds[index]),
-  );
-  const compactToolNavItems = resolveDashboardNavigationEntries(sidebarPaths, TOOL_DASHBOARD_ROUTE_IDS, t).map(
-    (entry, index) => toCompactNavItem(entry, TOOL_DASHBOARD_ROUTE_IDS[index]),
-  );
+  const compactPrimaryNavItems = resolveDashboardNavigationEntries(sidebarPaths, primaryRouteIds, t)
+    .map((entry, index) => toCompactNavItem(entry, primaryRouteIds[index]))
+    .filter(shown);
+  const compactToolNavItems = resolveDashboardNavigationEntries(sidebarPaths, TOOL_DASHBOARD_ROUTE_IDS, t)
+    .map((entry, index) => toCompactNavItem(entry, TOOL_DASHBOARD_ROUTE_IDS[index]))
+    .filter(shown);
   const tvNavItem: CompactNavItem = {
     id: 'tv',
     label: t('compact.tv.title'),
@@ -132,14 +136,15 @@ export function useCompactNavItems({
   // of Media). The phone's four tab slots keep the main rooms of the app, so
   // there TV is one tap away in More.
   const mediaNavIndex = compactPrimaryNavItems.findIndex((item) => item.id === 'media');
+  const tvNavItems = shown(tvNavItem) ? [tvNavItem] : [];
   const primaryWithMedia =
     mediaNavIndex >= 0
       ? [
           ...compactPrimaryNavItems.slice(0, mediaNavIndex + 1),
-          tvNavItem,
+          ...tvNavItems,
           ...compactPrimaryNavItems.slice(mediaNavIndex + 1),
         ]
-      : [...compactPrimaryNavItems, tvNavItem];
+      : [...compactPrimaryNavItems, ...tvNavItems];
   const babyNavItems: CompactNavItem[] = isBabyMonitorAvailable
     ? [{ id: 'baby', label: t('babyMonitor.title'), icon: Video, onSelect: onOpenBabyMonitor }]
     : [];
@@ -198,7 +203,7 @@ export function useCompactNavItems({
     tabItems: compactPrimaryNavItems.slice(0, 4),
     moreItems: [
       ...babyNavItems,
-      tvNavItem,
+      ...tvNavItems,
       ...compactPrimaryNavItems.slice(4),
       ...compactToolNavItems,
       activityNavItem,

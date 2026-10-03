@@ -30,7 +30,8 @@ export const MUSIC_MESSAGE_TYPES = [
 // 'recent' is what was played last: one page, mixed kinds.
 export const MUSIC_BROWSE_KINDS = ['artists', 'albums', 'playlists', 'tracks', 'radios', 'podcasts', 'recent'] as const;
 export type MusicBrowseKind = (typeof MUSIC_BROWSE_KINDS)[number];
-export const MUSIC_PLAY_MODES = ['play', 'next', 'add'] as const;
+// 'replace_next' puts the items in place of what was to come, after what plays.
+export const MUSIC_PLAY_MODES = ['play', 'next', 'add', 'replace_next'] as const;
 export type MusicPlayMode = (typeof MUSIC_PLAY_MODES)[number];
 export const MUSIC_QUEUE_COMMANDS = ['next', 'previous', 'clear', 'autoplay_on', 'autoplay_off'] as const;
 export type MusicQueueCommand = (typeof MUSIC_QUEUE_COMMANDS)[number];
@@ -149,7 +150,9 @@ export function isValidMusicMessage(message: Record<string, unknown>): boolean {
     case MUSIC_PLAY_TYPE: {
       const uris = message.uris;
       const valid =
-        hasOnlyKeys(message, ['type', 'uris', 'player', 'mode'], ['start']) &&
+        hasOnlyKeys(message, ['type', 'uris', 'player', 'mode'], ['start', 'radio']) &&
+        // Radio (go on with tracks like the items) is asked for, never refused, and never with a start track.
+        (message.radio === undefined || (message.radio === true && message.start === undefined)) &&
         Array.isArray(uris) &&
         uris.length >= 1 &&
         uris.length <= MUSIC_MAX_PLAY_URIS &&
