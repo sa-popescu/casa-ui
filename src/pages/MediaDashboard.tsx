@@ -39,8 +39,11 @@ import { SectionHeader } from '../components/compact';
 import GlassDropdown, { type GlassDropdownOption } from '../components/ui/GlassDropdown';
 import { useMediaEntityCommands } from '../components/dashboard/mainboard/useMediaCommands';
 import { RangeField } from '../compact/detail/DetailParts';
+import { useThisDevicePlayer } from '../compact/devices/useThisDevicePlayer';
 import { MediaTabs } from '../compact/media/MediaTabs';
 import { RADIO_ROUTE } from '../compact/media/mediaTabRoute';
+import { useRadioPlayer } from '../compact/radio/RadioPlayerContext';
+import type { RadioPlayer } from '../compact/radio/radioModel';
 import { RadioShelf } from '../compact/radio/RadioShelf';
 import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { HaCoordinatedCommandArgs } from '../components/dashboard/mainboard/useMediaCommands';
@@ -69,6 +72,9 @@ type MediaDashboardProps = {
 type MediaCommands = ReturnType<typeof useMediaEntityCommands>;
 
 const CARD_CLASS = 'media-surface flex min-w-0 flex-col gap-4 p-4';
+const NO_PLAYERS: RadioPlayer[] = [];
+// A television may have to wake before it takes the queue.
+const TRANSFER_TIMEOUT_MS = 30_000;
 const CONTROL_BUTTON_CLASS =
   'ui-control inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-full text-[color:var(--ui-text-primary)] transition-all active:scale-95 disabled:cursor-not-allowed disabled:opacity-35';
 
@@ -476,6 +482,79 @@ function MergeNote({ group }: { group: MediaSurfaceGroup }) {
   );
 }
 
+/**
+ * Where a Music Assistant queue sounds, as on the Radio page: this device and
+ * every player, the current one marked; choosing another moves the queue
+ * there. A player Music Assistant does not run only says its name.
+ */
+function PlayTargets({
+  group,
+  disabled,
+  onTransfer,
+}: {
+  group: MediaSurfaceGroup;
+  disabled: boolean;
+  onTransfer?: (source: string, target: string) => void;
+}) {
+  const { t } = useI18n();
+  const radio = useRadioPlayer();
+  const players = radio?.players ?? NO_PLAYERS;
+  const current = group.entityIds.find((entityId) => players.some((player) => player.entityId === entityId)) ?? null;
+  const transfer = (target: string) => {
+    if (current && target !== current) onTransfer?.(current, target);
+  };
+  const thisDevice = useThisDevicePlayer(players, transfer);
+  const labelId = React.useId();
+
+  if (!current || !onTransfer) {
+    return (
+      <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
+        <span className="font-medium text-[color:var(--ui-text-secondary)]">{t('media.playsOn')} </span>
+        {group.name}
+        {group.areaName ? <span className="font-medium text-[color:var(--ui-text-secondary)]">{` · ${group.areaName}`}</span> : null}
+      </p>
+    );
+  }
+
+  return (
+    <div className="flex min-w-0 flex-col gap-2">
+      <span id={labelId} className="text-xs font-semibold uppercase tracking-[0.08em] text-[color:var(--ui-text-secondary)]">
+        {t('media.playsOn')}
+      </span>
+      <div className="cx-radio__targets" role="group" aria-labelledby={labelId}>
+        {thisDevice.offered ? (
+          <button
+            type="button"
+            className="cx-radio-chip"
+            aria-pressed={thisDevice.player !== null && thisDevice.player === current}
+            aria-busy={thisDevice.settingUp || undefined}
+            disabled={disabled || thisDevice.settingUp}
+            onClick={thisDevice.choose}
+          >
+            <MonitorSpeaker size={15} aria-hidden="true" />
+            {thisDevice.settingUp ? t('devices.thisDevice.settingUp') : t('devices.thisDevice')}
+          </button>
+        ) : null}
+        {players
+          .filter((player) => player.entityId !== thisDevice.player)
+          .map((player) => (
+            <button
+              key={player.entityId}
+              type="button"
+              className="cx-radio-chip"
+              aria-pressed={player.entityId === current}
+              disabled={disabled}
+              onClick={() => transfer(player.entityId)}
+            >
+              <Speaker size={15} aria-hidden="true" />
+              {player.areaName ? `${player.name} · ${player.areaName}` : player.name}
+            </button>
+          ))}
+      </div>
+    </div>
+  );
+}
+
 function PlayerCard({
   group,
   variant,
@@ -483,11 +562,14 @@ function PlayerCard({
   disabled,
   showArea = false,
   onOpen,
+  onTransfer,
 }: {
   group: MediaSurfaceGroup;
   variant: 'hero' | 'compact';
   commands: MediaCommands;
   disabled: boolean;
+  /** Moves a Music Assistant queue to another player (the hero card offers it). */
+  onTransfer?: (source: string, target: string) => void;
   /** Off in the room sections, whose heading already names the room. */
   showArea?: boolean;
   onOpen?: (entityId: string) => void;
@@ -550,8 +632,9 @@ function PlayerCard({
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {isHero ? (
           <div className="flex min-w-0 flex-col gap-1">
-            <span className="truncate text-xs font-semibold text-[color:var(--ui-text-secondary)]">
-              {group.areaName ?? t('media.area.unassigned')} · {group.primary.displayStateLabel}
+            <PlayTargets group={group} disabled={disabled} onTransfer={onTransfer} />
+            <span className="mt-1 truncate text-xs font-semibold text-[color:var(--ui-text-secondary)]">
+              {group.primary.displayStateLabel}
             </span>
             {/* Below the 22 px page title: the track is content, not a heading of the page. */}
             <h3 className="truncate text-lg font-semibold leading-snug text-[color:var(--ui-text-primary)]">
@@ -565,9 +648,6 @@ function PlayerCard({
             ) : (
               <MissingValue label={t('media.card.artistMissing')} />
             )}
-            <p className="truncate text-xs font-medium text-[color:var(--ui-text-tertiary)]">
-              {group.name}
-            </p>
           </div>
         ) : (
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -651,6 +731,23 @@ export function MediaDashboard({
   );
 
   const controlsDisabled = !haConnected || !runHaCoordinatedCommand;
+
+  // The queue of one Music Assistant player continues on another.
+  const transferQueue = React.useCallback(
+    (source: string, target: string) => {
+      void runHaCoordinatedCommand?.({
+        key: `media-transfer:${source}:${target}`,
+        entityId: target,
+        domain: 'music_assistant',
+        service: 'transfer_queue',
+        payload: { source_player: source, auto_play: true },
+        timeoutMs: TRANSFER_TIMEOUT_MS,
+        confirmation: 'service_response',
+        errorMessage: t('media.transfer.failed'),
+      });
+    },
+    [runHaCoordinatedCommand, t],
+  );
 
   if (!model.hasAnyPlayer) {
     return (
@@ -737,6 +834,7 @@ export function MediaDashboard({
                 commands={commands}
                 disabled={controlsDisabled}
                 onOpen={onOpenPlayer}
+                onTransfer={runHaCoordinatedCommand ? transferQueue : undefined}
               />
               {otherActive.length > 0 ? (
                 <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">

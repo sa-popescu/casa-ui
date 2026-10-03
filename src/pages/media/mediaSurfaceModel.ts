@@ -458,8 +458,18 @@ function buildGroup({
   };
 }
 
+// A streaming account's own entity (Spotify's) repeats what one of the
+// players plays: the player comes first, the account after it.
+const ACCOUNT_PLATFORMS = new Set(['spotify']);
+
+function isAccountMirror(group: MediaSurfaceGroup) {
+  return group.integrations.length > 0 && group.integrations.every((platform) => ACCOUNT_PLATFORMS.has(platform));
+}
+
 function compareGroups(left: MediaSurfaceGroup, right: MediaSurfaceGroup) {
   if (left.activityRank !== right.activityRank) return left.activityRank - right.activityRank;
+  const mirror = Number(isAccountMirror(left)) - Number(isAccountMirror(right));
+  if (mirror !== 0) return mirror;
   return left.name.localeCompare(right.name);
 }
 

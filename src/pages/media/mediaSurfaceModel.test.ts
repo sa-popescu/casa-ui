@@ -252,6 +252,26 @@ describe('media surface model', () => {
   });
 });
 
+describe('what plays first', () => {
+  it('puts the player before the streaming account that repeats it', () => {
+    const playing = { state: 'playing', supportedFeatures: MEDIA_FEATURE_PLAY, rawAttributes: { media_title: 'Song' } };
+    const model = buildMediaSurfaceModel({
+      states: {
+        'media_player.living_room_tv': { ...playing, rawAttributes: { ...playing.rawAttributes, friendly_name: 'Living Room TV' } },
+        'media_player.spotify_ana': { ...playing, rawAttributes: { ...playing.rawAttributes, friendly_name: 'A Spotify account' } },
+      },
+      entityRegistry: [
+        entity('media_player.living_room_tv', 'device-tv', 'music_assistant'),
+        entity('media_player.spotify_ana', 'device-spotify', 'spotify'),
+      ],
+      deviceRegistry: [device('device-tv', 'Living Room TV'), device('device-spotify', 'A Spotify account')],
+      areas: [],
+    });
+    // By name alone the account would come first.
+    expect(model.activeGroups.map((group) => group.name)).toEqual(['Living Room TV', 'A Spotify account']);
+  });
+});
+
 describe('speaker groups', () => {
   const grouping = MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE | MEDIA_FEATURE_GROUPING;
   const states: HaEntityStateMap = {
