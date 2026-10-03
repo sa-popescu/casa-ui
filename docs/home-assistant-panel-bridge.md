@@ -110,7 +110,7 @@ const MUSIC_PROVIDER_URI = /^([a-z0-9_]{1,40}(?:--[A-Za-z0-9]{1,40})?):\/\/(arti
 const MUSIC_PARENT_SEGMENT = /(?:^|\/)\.\.(?:\/|$)/;
 const MUSIC_PLAYER_ENTITY = /^media_player\.[a-z0-9_]{1,200}$/;
 const MUSIC_CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
-const MUSIC_BROWSE_KINDS = new Set(["artists", "albums", "playlists", "tracks", "radios", "podcasts"]);
+const MUSIC_BROWSE_KINDS = new Set(["artists", "albums", "playlists", "tracks", "radios", "podcasts", "recent"]);
 // What plays from one of its tracks on (Music Assistant's start_item).
 const MUSIC_START_CONTAINER_KINDS = new Set(["album", "playlist"]);
 const MUSIC_PLAY_MODES = new Set(["play", "next", "add"]);

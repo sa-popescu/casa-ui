@@ -24,7 +24,7 @@ export type MusicLibraryPageProps = {
 };
 
 const NO_PLAYERS: RadioPlayer[] = [];
-const KINDS: readonly Exclude<MusicBrowseKind, 'radios'>[] = ['albums', 'artists', 'playlists', 'tracks', 'podcasts'];
+const KINDS: readonly Exclude<MusicBrowseKind, 'radios'>[] = ['recent', 'albums', 'artists', 'playlists', 'tracks', 'podcasts'];
 const SEARCH_GROUPS = ['artists', 'albums', 'playlists', 'podcasts', 'tracks', 'radios'] as const;
 
 /**
@@ -62,7 +62,7 @@ function ProblemNote({ problem, onRetry }: { problem: MusicProblem; onRetry: () 
 
 function EntryList({ items, kind, onOpen }: { items: MusicItem[]; kind: MusicBrowseKind; onOpen: (item: MusicItem) => void }) {
   // Songs and stations read best as rows; the rest as covers in a grid.
-  const rows = kind === 'tracks' || kind === 'radios';
+  const rows = kind === 'tracks' || kind === 'radios' || kind === 'recent';
   return (
     <ul className={rows ? 'cx-music-list' : 'cx-music-grid'}>
       {items.map((item) => (

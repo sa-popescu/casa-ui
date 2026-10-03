@@ -18,6 +18,7 @@
 import React from 'react';
 import {
   ChevronRight,
+  History,
   ListMusic,
   MonitorSpeaker,
   Music2,
@@ -945,6 +946,18 @@ export function MediaDashboard({
   selectedRef.current = selected ? { active: selected.isActive, music: musicEntityOf(selected) } : null;
   const selectedMusic = musicEntityOf(selected);
 
+  // What was played last, again, on the player the card shows.
+  const playRecent = (player: string) => {
+    if (!musicApi) return;
+    const failed = () =>
+      publishToast({ tone: 'failure', title: t('media.player.playRecentFailed'), dedupeKey: 'media-play-recent-failed' });
+    musicApi.browse('recent', 0, false).then((answer) => {
+      const uris = answer.items.filter((item) => item.kind === 'track').map((item) => item.uri);
+      if (uris.length === 0) return failed();
+      return musicApi.play(uris, player, 'play').catch(failed);
+    }, failed);
+  };
+
   // Another player: the card shows it, and the music goes along when it can
   // (both are Music Assistant players and the other one is free).
   const choosePlayer = (group: MediaSurfaceGroup) => {
@@ -1012,6 +1025,12 @@ export function MediaDashboard({
               restingActions={
                 onNavigate ? (
                   <div className="cx-radio__targets mt-1">
+                    {selectedMusic && musicApi ? (
+                      <button type="button" className="cx-radio-chip" disabled={controlsDisabled} onClick={() => playRecent(selectedMusic)}>
+                        <History size={15} aria-hidden="true" />
+                        {t('media.player.playRecent')}
+                      </button>
+                    ) : null}
                     <button type="button" className="cx-radio-chip" onClick={() => onNavigate(LIBRARY_ROUTE)}>
                       <Music2 size={15} aria-hidden="true" />
                       {t('media.player.openLibrary')}

@@ -4,7 +4,9 @@ Websocket commands, for any signed-in user (nothing here is administrative):
 
 * ``casaui/music/browse`` ``{kind, page, limit?, favorite?}`` pages through the
   library's artists, albums, tracks, playlists, radios or podcasts, ``limit``
-  (at most 50) at a time, in name order, optionally favourites only; the
+  (at most 50) at a time, in name order, optionally favourites only; the kind
+  ``recent`` answers what was played last (tracks, albums, playlists and
+  radios, the latest first, one page); the
   answer also names the music providers a catalogue search reaches
   (``sources``, "Spotify" and the like);
 * ``casaui/music/search`` ``{query, limit?, catalog?}`` searches the library,
@@ -112,6 +114,9 @@ BROWSE_KINDS: dict[str, tuple[str, str]] = {
     "radios": ("radio", "get_library_radios"),
     "podcasts": ("podcast", "get_library_podcasts"),
 }
+# What was played last, as Music Assistant keeps it: one page, mixed kinds.
+RECENT_KIND = "recent"
+RECENT_KINDS = ("track", "album", "playlist", "radio")
 # Each answer group of a search: the attribute of Music Assistant's
 # SearchResults it comes from and the one kind it may hold.
 SEARCH_GROUPS = (
@@ -634,6 +639,13 @@ def _page_answer(entries: list[dict[str, Any]], page: int, limit: int, has_more:
 async def async_browse(
     mass: Any, serializer: MusicSerializer, kind: str, page: int, limit: int, favorite: bool
 ) -> dict[str, Any]:
+    if kind == RECENT_KIND:
+        return {
+            "kind": kind,
+            "favorite": False,
+            "sources": catalog_sources(mass),
+            **_page_answer(await async_recent(mass, serializer, limit) if page == 0 else [], page, limit, False),
+        }
     media_type, method = BROWSE_KINDS[kind]
     # One more than a page says whether there is a next one.
     items = await getattr(mass.music, method)(
@@ -649,6 +661,25 @@ async def async_browse(
         "sources": catalog_sources(mass),
         **_page_answer(serializer.items(items[:limit], media_type), page, limit, len(items) > limit),
     }
+
+
+async def async_recent(mass: Any, serializer: MusicSerializer, limit: int) -> list[dict[str, Any]]:
+    """What was played last, the latest first. Music Assistant keeps short
+    references; each is looked up for its artists and cover, and shown from
+    the reference alone when the lookup fails."""
+    references = [
+        reference
+        for reference in list(await mass.music.recently_played(limit=limit) or [])
+        if _kind(reference) in RECENT_KINDS and parse_uri(getattr(reference, "uri", None)) is not None
+    ][:limit]
+
+    async def look_up(reference: Any) -> Any:
+        try:
+            return await mass.music.get_item_by_uri(reference.uri)
+        except Exception:  # noqa: BLE001 - the reference itself is shown instead
+            return reference
+
+    return serializer.items(await asyncio.gather(*(look_up(reference) for reference in references)), RECENT_KINDS)
 
 
 async def async_search(
@@ -926,7 +957,7 @@ def _serializer(hass: HomeAssistant, mass: Any, connection: websocket_api.Active
 @websocket_api.websocket_command(
     {
         vol.Required("type"): BROWSE_TYPE,
-        vol.Required("kind"): _one_of(BROWSE_KINDS),
+        vol.Required("kind"): _one_of((*BROWSE_KINDS, RECENT_KIND)),
         vol.Required("page"): _whole(0, MAX_PAGE),
         vol.Optional("limit"): _whole(1, MAX_PAGE_SIZE),
         vol.Optional("favorite"): _boolean,

@@ -32,6 +32,7 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['browse albums', { type: 'casaui/music/browse', kind: 'albums', page: 0 }, true],
   ['browse favourite radios, 50 a page', { type: 'casaui/music/browse', kind: 'radios', page: 3, limit: 50, favorite: true }, true],
   ['browse podcasts', { type: 'casaui/music/browse', kind: 'podcasts', page: 0, limit: 50 }, true],
+  ['browse what was played last', { type: 'casaui/music/browse', kind: 'recent', page: 0, limit: 25 }, true],
   ['browse audiobooks', { type: 'casaui/music/browse', kind: 'audiobooks', page: 0 }, false],
   ['browse episodes', { type: 'casaui/music/browse', kind: 'podcast_episodes', page: 0 }, false],
   ['browse without a page', { type: 'casaui/music/browse', kind: 'albums' }, false],

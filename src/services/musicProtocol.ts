@@ -27,7 +27,8 @@ export const MUSIC_MESSAGE_TYPES = [
   MUSIC_LIBRARY_ADD_TYPE,
 ] as const;
 
-export const MUSIC_BROWSE_KINDS = ['artists', 'albums', 'playlists', 'tracks', 'radios', 'podcasts'] as const;
+// 'recent' is what was played last: one page, mixed kinds.
+export const MUSIC_BROWSE_KINDS = ['artists', 'albums', 'playlists', 'tracks', 'radios', 'podcasts', 'recent'] as const;
 export type MusicBrowseKind = (typeof MUSIC_BROWSE_KINDS)[number];
 export const MUSIC_PLAY_MODES = ['play', 'next', 'add'] as const;
 export type MusicPlayMode = (typeof MUSIC_PLAY_MODES)[number];
