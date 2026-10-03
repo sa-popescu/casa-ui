@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.2.1 - 2026-10-03
+
+### Added
+
+- "Ascultate recent" in the music library: what was played last (tracks,
+  albums, playlists, radios), the latest first, as Music Assistant keeps it.
+- "Redă ce am ascultat recent" on the player card while it rests: the last
+  tracks play again on the player the card shows.
+
 ## 1.2.0 - 2026-10-03
 
 ### Changed
