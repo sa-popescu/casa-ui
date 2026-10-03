@@ -1039,15 +1039,16 @@ def defined_commands(install):
         if name.endswith(".py"):
             with open(os.path.join(install, name), encoding="utf-8") as file:
                 sources.append(file.read())
-    constants = {}
-    for source in sources:
-        for match in re.finditer(r"""^([A-Z][A-Z0-9_]*)\s*=\s*["'](casaui/[\w/]+)["']""", source, re.MULTILINE):
-            constants[match.group(1)] = match.group(2)
+    # A constant is looked up in its own module first: two modules may both
+    # name one LIST_TYPE.
+    assignment = r"""^([A-Z][A-Z0-9_]*)\s*=\s*["'](casaui/[\w/]+)["']"""
+    own = [{match.group(1): match.group(2) for match in re.finditer(assignment, source, re.MULTILINE)} for source in sources]
+    shared = {name: value for constants in own for name, value in constants.items()}
     commands = set()
-    for source in sources:
+    for source, constants in zip(sources, own):
         pattern = r"""vol\.Required\(\s*["']type["']\s*\)\s*:\s*(?:["'](casaui/[\w/]+)["']|([A-Z][A-Z0-9_]*))"""
         for match in re.finditer(pattern, source):
-            command = match.group(1) or constants.get(match.group(2))
+            command = match.group(1) or constants.get(match.group(2)) or shared.get(match.group(2))
             if command:
                 commands.add(command)
     return commands
