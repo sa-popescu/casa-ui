@@ -1,7 +1,15 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { MusicBrowseKind } from '../../services/musicProtocol';
 import type { MusicApi } from './musicApi';
-import { appendMusicPage, classifyMusicError, type MusicItem, type MusicProblem, type MusicSearchAnswer } from './musicModel';
+import {
+  appendMusicPage,
+  classifyMusicError,
+  readStoredMusicCatalogSearch,
+  storeMusicCatalogSearch,
+  type MusicItem,
+  type MusicProblem,
+  type MusicSearchAnswer,
+} from './musicModel';
 
 // Typing settles for this long before the library is searched.
 const SEARCH_DELAY_MS = 300;
@@ -21,13 +29,15 @@ export type MusicSearchState =
 /**
  * The library list the page shows: one kind (artists, albums, playlists or
  * songs), optionally favourites only, a page at a time with "Show more"; or
- * the results of a search once two letters are typed. Answers that arrive
- * after the choice changed are dropped.
+ * the results of a search once two letters are typed, in the library or
+ * (the choice is remembered on this device) in the providers' catalogues as
+ * well. Answers that arrive after the choice changed are dropped.
  */
 export function useMusicBrowser(api: MusicApi, connected: boolean) {
   const [kind, setKind] = useState<MusicBrowseKind>('albums');
   const [favorite, setFavorite] = useState(false);
   const [query, setQuery] = useState('');
+  const [catalog, setCatalogState] = useState(() => readStoredMusicCatalogSearch());
   const [list, setList] = useState<MusicListState>({ status: 'loading' });
   const [search, setSearch] = useState<MusicSearchState>({ status: 'idle' });
   const [searchAttempt, setSearchAttempt] = useState(0);
@@ -90,7 +100,7 @@ export function useMusicBrowser(api: MusicApi, connected: boolean) {
     }
     setSearch({ status: 'loading' });
     const timer = window.setTimeout(() => {
-      api.search(trimmed).then(
+      api.search(trimmed, catalog).then(
         (answer) => {
           if (id === searchRequest.current) setSearch({ status: 'ready', answer });
         },
@@ -100,9 +110,13 @@ export function useMusicBrowser(api: MusicApi, connected: boolean) {
       );
     }, SEARCH_DELAY_MS);
     return () => window.clearTimeout(timer);
-  }, [api, connected, searchAttempt, searching, trimmed]);
+  }, [api, catalog, connected, searchAttempt, searching, trimmed]);
 
   const retrySearch = useCallback(() => setSearchAttempt((attempt) => attempt + 1), []);
+  const setCatalog = useCallback((next: boolean) => {
+    setCatalogState(next);
+    storeMusicCatalogSearch(next);
+  }, []);
 
-  return { kind, setKind, favorite, setFavorite, query, setQuery, searching, list, loadMore, reload: load, search, retrySearch };
+  return { kind, setKind, favorite, setFavorite, query, setQuery, catalog, setCatalog, searching, list, loadMore, reload: load, search, retrySearch };
 }

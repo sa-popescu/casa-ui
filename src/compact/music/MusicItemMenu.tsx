@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
-import { CircleCheck, Circle, ListEnd, ListPlus, ListStart, MoreHorizontal, Play, Star, type LucideIcon } from 'lucide-react';
+import { CircleCheck, Circle, LibraryBig, ListEnd, ListPlus, ListStart, MoreHorizontal, Play, Star, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MusicPlayMode } from '../../services/musicProtocol';
+import { canAddMusicToLibrary, type MusicPlayMode } from '../../services/musicProtocol';
 import { useMusicActions } from './MusicActions';
 import { canFavoriteMusicItem, episodeProgress, musicItemPlays, musicTitle, type MusicItem } from './musicModel';
 
@@ -170,6 +170,14 @@ function menuEntries(
       filled: favorite,
       label: t(favorite ? 'music.action.favoriteRemove' : 'music.action.favoriteAdd'),
       run: () => actions.toggleFavorite(item),
+    });
+  } else if (canAddMusicToLibrary(item.uri) && !actions.wasAddedToLibrary(item.uri)) {
+    // A provider's item, from a catalogue search or inside one of its albums.
+    entries.push({
+      key: 'library',
+      icon: LibraryBig,
+      label: t('music.action.addToLibrary'),
+      run: () => actions.addToLibrary({ uri: item.uri, name: item.name }),
     });
   }
   return entries;

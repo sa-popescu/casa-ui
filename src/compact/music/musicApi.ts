@@ -3,6 +3,7 @@ import {
   MUSIC_BROWSE_TYPE,
   MUSIC_FAVORITE_TYPE,
   MUSIC_ITEM_TYPE,
+  MUSIC_LIBRARY_ADD_TYPE,
   MUSIC_PLAY_TYPE,
   MUSIC_PLAYED_TYPE,
   MUSIC_QUEUE_COMMAND_TYPE,
@@ -14,10 +15,12 @@ import {
 } from '../../services/musicProtocol';
 import {
   parseMusicBrowse,
+  parseMusicItem,
   parseMusicItemAnswer,
   parseMusicQueue,
   parseMusicSearch,
   type MusicBrowseAnswer,
+  type MusicItem,
   type MusicItemAnswer,
   type MusicQueueAnswer,
   type MusicSearchAnswer,
@@ -54,8 +57,17 @@ export function createMusicApi(callApi: () => DashboardHaApiCaller) {
       if (favorite) message.favorite = true;
       return parsed(message, parseMusicBrowse);
     },
-    search(query: string): Promise<MusicSearchAnswer> {
-      return parsed({ type: MUSIC_SEARCH_TYPE, query: query.trim(), limit: MUSIC_SEARCH_LIMIT }, parseMusicSearch);
+    /** The library's matches, or with `catalog` the providers' (Spotify and the like) as well. */
+    search(query: string, catalog = false): Promise<MusicSearchAnswer> {
+      const message: Record<string, unknown> = { type: MUSIC_SEARCH_TYPE, query: query.trim(), limit: MUSIC_SEARCH_LIMIT };
+      if (catalog) message.catalog = true;
+      return parsed(message, parseMusicSearch);
+    },
+    /** A provider's item added to the library; answers the library item it became. */
+    addToLibrary(uri: string): Promise<MusicItem> {
+      return parsed({ type: MUSIC_LIBRARY_ADD_TYPE, uri }, (payload) =>
+        typeof payload === 'object' && payload !== null ? parseMusicItem((payload as { item?: unknown }).item) : null,
+      );
     },
     item(uri: string, page = 0): Promise<MusicItemAnswer> {
       return parsed({ type: MUSIC_ITEM_TYPE, uri, page, limit: MUSIC_TRACK_PAGE_SIZE }, parseMusicItemAnswer);

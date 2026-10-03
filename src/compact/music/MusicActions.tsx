@@ -17,6 +17,10 @@ type MusicActionsValue = {
   playFrom: (container: string, start: string) => Promise<boolean>;
   isFavorite: (item: { uri: string; favorite: boolean }) => boolean;
   toggleFavorite: (item: { uri: string; favorite: boolean }) => void;
+  // A provider's item (found in a catalogue search) put in the library.
+  addToLibrary: (item: { uri: string; name: string }) => void;
+  // Added on this page, so its menu stops offering it.
+  wasAddedToLibrary: (uri: string) => boolean;
   // An episode's played mark as changed on this page, or undefined.
   playedMark: (uri: string) => boolean | undefined;
   setPlayed: (uri: string, played: boolean) => void;
@@ -40,6 +44,7 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
   const [chosen, setChosen] = useState<string | null>(() => readStoredMusicPlayer());
   const [favorites, setFavorites] = useState<Record<string, boolean>>({});
   const [playedMarks, setPlayedMarks] = useState<Record<string, boolean>>({});
+  const [added, setAdded] = useState<Record<string, boolean>>({});
   const [notice, setNotice] = useState<MusicNotice | null>(null);
   const [playCount, setPlayCount] = useState(0);
   const noticeTimer = useRef<number | null>(null);
@@ -117,6 +122,23 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
     [api, favorites, say, t],
   );
 
+  const addToLibrary = useCallback(
+    (item: { uri: string; name: string }) => {
+      setAdded((current) => ({ ...current, [item.uri]: true }));
+      api.addToLibrary(item.uri).then(
+        () => say({ tone: 'info', text: t('music.notice.libraryAdded', { name: item.name }) }),
+        (error: unknown) => {
+          setAdded((current) => ({ ...current, [item.uri]: false }));
+          const outdated = classifyMusicError(error) === 'outdated';
+          say({ tone: 'error', text: t(outdated ? 'music.problem.outdated' : 'music.notice.libraryAddFailed') });
+        },
+      );
+    },
+    [api, say, t],
+  );
+
+  const wasAddedToLibrary = useCallback((uri: string) => added[uri] === true, [added]);
+
   const playedMark = useCallback((uri: string) => playedMarks[uri], [playedMarks]);
 
   const setPlayed = useCallback(
@@ -136,8 +158,8 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
   );
 
   const value = useMemo<MusicActionsValue>(
-    () => ({ players, player, choosePlayer, play, playFrom, isFavorite, toggleFavorite, playedMark, setPlayed, notice, playCount }),
-    [choosePlayer, isFavorite, notice, play, playCount, playFrom, playedMark, player, players, setPlayed, toggleFavorite],
+    () => ({ players, player, choosePlayer, play, playFrom, isFavorite, toggleFavorite, addToLibrary, wasAddedToLibrary, playedMark, setPlayed, notice, playCount }),
+    [addToLibrary, choosePlayer, isFavorite, notice, play, playCount, playFrom, playedMark, player, players, setPlayed, toggleFavorite, wasAddedToLibrary],
   );
   return <MusicActionsContext.Provider value={value}>{children}</MusicActionsContext.Provider>;
 }

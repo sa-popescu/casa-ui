@@ -1,5 +1,5 @@
 import { useMemo, useRef, useState } from 'react';
-import { ChevronRight, ListMusic, Radio, RotateCcw, Search, Speaker, Star } from 'lucide-react';
+import { ChevronRight, Globe, LibraryBig, ListMusic, Radio, RotateCcw, Search, Speaker, Star } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import type { MusicBrowseKind } from '../../services/musicProtocol';
@@ -179,7 +179,19 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
         )}
       </div>
 
-      {!browser.searching ? (
+      {browser.searching ? (
+        // Where a search looks: the library, or the providers' catalogues too.
+        <div className="cx-radio__targets cx-music-kinds" role="group" aria-label={t('music.search.scope.label')}>
+          <button type="button" className="cx-radio-chip" aria-pressed={!browser.catalog} onClick={() => browser.setCatalog(false)}>
+            <LibraryBig size={15} aria-hidden="true" />
+            {t('music.search.scope.library')}
+          </button>
+          <button type="button" className="cx-radio-chip" aria-pressed={browser.catalog} onClick={() => browser.setCatalog(true)}>
+            <Globe size={15} aria-hidden="true" />
+            {t('music.search.scope.catalog')}
+          </button>
+        </div>
+      ) : (
         <div className="cx-radio__targets cx-music-kinds" role="group" aria-label={t('music.kind.label')}>
           {KINDS.map((kind) => (
             <button key={kind} type="button" className="cx-radio-chip" aria-pressed={browser.kind === kind} onClick={() => browser.setKind(kind)}>
@@ -198,7 +210,7 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
             </button>
           ) : null}
         </div>
-      ) : null}
+      )}
 
       <div className="cx-music-notice" role="status" aria-live="polite">
         {actions.notice ? (

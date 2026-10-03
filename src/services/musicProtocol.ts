@@ -13,6 +13,7 @@ export const MUSIC_QUEUE_TYPE = 'casaui/music/queue';
 export const MUSIC_QUEUE_COMMAND_TYPE = 'casaui/music/queue_command';
 export const MUSIC_FAVORITE_TYPE = 'casaui/music/favorite';
 export const MUSIC_PLAYED_TYPE = 'casaui/music/played';
+export const MUSIC_LIBRARY_ADD_TYPE = 'casaui/music/library_add';
 
 export const MUSIC_MESSAGE_TYPES = [
   MUSIC_BROWSE_TYPE,
@@ -23,6 +24,7 @@ export const MUSIC_MESSAGE_TYPES = [
   MUSIC_QUEUE_COMMAND_TYPE,
   MUSIC_FAVORITE_TYPE,
   MUSIC_PLAYED_TYPE,
+  MUSIC_LIBRARY_ADD_TYPE,
 ] as const;
 
 export const MUSIC_BROWSE_KINDS = ['artists', 'albums', 'playlists', 'tracks', 'radios', 'podcasts'] as const;
@@ -84,6 +86,12 @@ export function isMusicLibraryUri(value: unknown): value is string {
   return typeof value === 'string' && LIBRARY_URI.test(value);
 }
 
+/** A provider's item the library can take in: not in it yet, not a single episode. */
+export function canAddMusicToLibrary(uri: unknown): uri is string {
+  const kind = musicUriKind(uri);
+  return kind !== null && kind !== 'podcast_episode' && !isMusicLibraryUri(uri);
+}
+
 export function isMusicPlayerEntity(value: unknown): value is string {
   return typeof value === 'string' && PLAYER_ENTITY.test(value);
 }
@@ -124,9 +132,10 @@ export function isValidMusicMessage(message: Record<string, unknown>): boolean {
       );
     case MUSIC_SEARCH_TYPE:
       return (
-        hasOnlyKeys(message, ['type', 'query'], ['limit']) &&
+        hasOnlyKeys(message, ['type', 'query'], ['limit', 'catalog']) &&
         isMusicQuery(message.query) &&
-        optionalWhole(message, 'limit', 1, MUSIC_MAX_SEARCH_LIMIT)
+        optionalWhole(message, 'limit', 1, MUSIC_MAX_SEARCH_LIMIT) &&
+        (message.catalog === undefined || typeof message.catalog === 'boolean')
       );
     case MUSIC_ITEM_TYPE:
       return (
@@ -173,6 +182,8 @@ export function isValidMusicMessage(message: Record<string, unknown>): boolean {
         isMusicLibraryUri(message.uri) &&
         typeof message.favorite === 'boolean'
       );
+    case MUSIC_LIBRARY_ADD_TYPE:
+      return hasOnlyKeys(message, ['type', 'uri']) && canAddMusicToLibrary(message.uri);
     case MUSIC_PLAYED_TYPE:
       return (
         hasOnlyKeys(message, ['type', 'uri', 'played']) &&

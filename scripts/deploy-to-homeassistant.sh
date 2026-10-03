@@ -707,6 +707,8 @@ READ_ONLY_CALLS = (
     {"type": "casaui/config/get", "document": "dashboard_revisions"},
     {"type": "casaui/config/get", "document": "app_configurations"},
     {"type": "casaui/client_log/list"},
+    # The providers' catalogues as well as the library: it only reads.
+    {"type": "casaui/music/search", "query": "queen", "limit": 5, "catalog": True},
 )
 # Errors that mean the handler is missing or broke. Any other error code is a
 # condition the handler reported itself (Music Assistant is down, and so on).
@@ -1056,6 +1058,10 @@ def summarize(call, result):
         return "TV available" if result.get("available") else f"TV unavailable ({result.get('reason')})"
     if kind == "casaui/config/get":
         return f"revision {result.get('revision')}"
+    if kind == "casaui/music/search":
+        items = [item for key in ("artists", "albums", "tracks", "playlists") for item in result.get(key) or []]
+        beyond = sum(1 for item in items if not str(item.get("uri", "")).startswith("library://"))
+        return f"{len(items)} results for \"{call['query']}\", {beyond} from beyond the library"
     return "answered"
 
 

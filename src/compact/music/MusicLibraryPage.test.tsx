@@ -62,6 +62,13 @@ function fakeApi() {
       const pool = message.favorite ? all.filter((entry) => entry.favorite) : all;
       return { kind: message.kind, favorite: message.favorite === true, page, limit, items: pool.slice(page * limit, page * limit + limit), has_more: pool.length > (page + 1) * limit };
     }
+    if (type === 'casaui/music/search' && message.catalog === true) {
+      const album = { ...item('album', 900, { name: 'Catalogue Album', artists: ['Queen'] }), uri: 'spotify--Ab12://album/cat900' };
+      return { query: message.query, catalog: true, artists: [], albums: [album], playlists: [], tracks: [], radios: [], podcasts: [] };
+    }
+    if (type === 'casaui/music/library_add') {
+      return { uri: message.uri, item: item('album', 901, { name: 'Catalogue Album', artists: ['Queen'] }) };
+    }
     if (type === 'casaui/music/search') {
       return { query: message.query, artists: [], albums: [LIBRARY.albums[0]], playlists: [], tracks: [LIBRARY.tracks[0]], radios: [item('radio', 51, { name: 'Radio ZU' })], podcasts: [LIBRARY.podcasts[0]] };
     }
@@ -233,6 +240,30 @@ describe('Music library', { timeout: 20_000 }, () => {
       'library://album/3',
       'library://artist/1',
     ]);
+  });
+
+  it('searches the whole catalogue on request and adds a find to the library', async () => {
+    const { callApi } = renderPage();
+    await flush();
+    fireEvent.change(screen.getByRole('searchbox', { name: 'Search the library' }), { target: { value: 'queen' } });
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    const scope = screen.getByRole('group', { name: 'Where to search' });
+    expect(within(scope).getByRole('button', { name: 'Library' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(scope).getByRole('button', { name: 'Whole catalogue' }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(400);
+    });
+    expect(sent(callApi, 'casaui/music/search').at(-1)).toEqual({ type: 'casaui/music/search', query: 'queen', limit: 12, catalog: true });
+    fireEvent.click(screen.getByRole('button', { name: /^More for Catalogue Album/ }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Add to library' }));
+    await flush();
+    expect(sent(callApi, 'casaui/music/library_add')).toEqual([{ type: 'casaui/music/library_add', uri: 'spotify--Ab12://album/cat900' }]);
+    expect(screen.getByText(/“Catalogue Album.*” is in the library\./)).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^More for Catalogue Album/ }));
+    expect(screen.queryByRole('menuitem', { name: 'Add to library' })).toBeNull();
+    window.localStorage.removeItem('casaui.music.searchCatalog');
   });
 
   it('searches once the typing settles', async () => {

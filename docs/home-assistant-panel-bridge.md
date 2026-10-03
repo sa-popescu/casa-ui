@@ -66,6 +66,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/notifications/history", "casaui/notifications/summary",
   "casaui/music/browse", "casaui/music/search", "casaui/music/item", "casaui/music/play",
   "casaui/music/queue", "casaui/music/queue_command", "casaui/music/favorite", "casaui/music/played",
+  "casaui/music/library_add",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -508,11 +509,13 @@ const isValidMusicMessage = (message) => {
         isOptionalWhole(message.limit, 1, 50) &&
         (message.favorite === undefined || typeof message.favorite === "boolean");
     case "casaui/music/search": {
-      // Exactly { type, query } plus limit (1-25); 1-100 characters, one line.
+      // Exactly { type, query } plus limit (1-25) and catalog (the providers'
+      // catalogues as well as the library); 1-100 characters, one line.
       const query = typeof message.query === "string" ? message.query.trim() : "";
-      return musicExactKeys(message, ["type", "query"], ["limit"]) &&
+      return musicExactKeys(message, ["type", "query"], ["limit", "catalog"]) &&
         query.length > 0 && query.length <= 100 && !MUSIC_CONTROL_CHARACTERS.test(query) &&
-        isOptionalWhole(message.limit, 1, 25);
+        isOptionalWhole(message.limit, 1, 25) &&
+        (message.catalog === undefined || typeof message.catalog === "boolean");
     }
     case "casaui/music/item":
       // Exactly { type, uri } plus the page (0-1000) and limit (1-50) of its
@@ -541,6 +544,13 @@ const isValidMusicMessage = (message) => {
       return musicExactKeys(message, ["type", "uri", "favorite"]) &&
         typeof message.uri === "string" && MUSIC_LIBRARY_URI.test(message.uri) &&
         typeof message.favorite === "boolean";
+    case "casaui/music/library_add": {
+      // Exactly { type, uri }: one provider item (never a library item or a
+      // single episode) to add to the library.
+      const kind = musicUriKind(message.uri);
+      return musicExactKeys(message, ["type", "uri"]) && kind !== null && kind !== "podcast_episode" &&
+        !MUSIC_LIBRARY_URI.test(message.uri);
+    }
     case "casaui/music/played":
       // Exactly { type, uri, played }: one podcast episode, played or not.
       return musicExactKeys(message, ["type", "uri", "played"]) &&
@@ -1148,12 +1158,13 @@ A `<video>` element and Shaka cannot send the Home Assistant token, so the sessi
 The Library tab of the Media page (`/media?tab=library`) browses the owner's Music Assistant library and plays it on a Music Assistant player. The Casa UI integration (`custom_components/casaui/music.py`) answers through the Music Assistant client of Home Assistant's own Music Assistant integration; any signed-in user may send these commands, none is administrative:
 
 - `casaui/music/browse` with `{ kind, page }` and optionally `limit` and `favorite` answers `{ kind, favorite, items, page, limit, has_more }`: `kind` is `artists`, `albums`, `playlists`, `tracks`, `radios` or `podcasts`, `page` 0 to 10000, `limit` 1 to 50 (40 by default), in name order, favourites only when `favorite` is true;
-- `casaui/music/search` with `{ query }` and optionally `limit` (1 to 25, 12 by default) searches the library and answers `{ query, artists, albums, tracks, playlists, radios, podcasts }`; `query` is 1 to 100 characters without control characters;
+- `casaui/music/search` with `{ query }` and optionally `limit` (1 to 25, 12 by default) and `catalog` (true to search the music providers' catalogues, Spotify and the like, as well as the library) answers `{ query, catalog, artists, albums, tracks, playlists, radios, podcasts }`; `query` is 1 to 100 characters without control characters;
 - `casaui/music/item` with `{ uri }` and optionally `page` (0 to 1000) and `limit` (1 to 50) answers `{ item, tracks, albums, episodes }`: an album's, a playlist's or an artist's tracks a page at a time as `{ items, page, limit, has_more, total }` (a playlist lists its first 1000), an artist's albums, a podcast's episodes newest first in the same page shape (its newest 1000), and null where the kind has none. A single episode has no page of its own;
 - `casaui/music/play` with `{ uris, player, mode }` and optionally `start` plays 1 to 50 distinct items on `player`, a `media_player` entity of the Music Assistant integration, `mode` being `play` (now), `next` or `add` (at the end of the queue). It calls `music_assistant.play_media` with the caller's context, so Home Assistant checks the user's control of the player and Music Assistant plays as the linked user. An episode plays from where it stopped, as Music Assistant does. `start`, a track URI, goes only with one album or playlist and `mode` `play`: the album or playlist plays now from that track on, so the tracks after it follow. `music_assistant.play_media` has no field for that, so the integration calls the Music Assistant client's `player_queues.play_media` with `start_item` after the same checks (control of the player, a Music Assistant player, loaded providers), names the caller the way the action does (the Music Assistant user linked to that Home Assistant user, or the integration's account when none is linked) and adds a logbook entry with the caller's context. The answer then also has `start`;
 - `casaui/music/queue` with `{ player }` and optionally `page` and `limit` answers what the player's active queue plays now and what comes next: `{ player, available, state, shuffle, repeat, total, current_index, current, items, page, limit, has_more }`;
 - `casaui/music/queue_command` with `{ player, command }` skips to the next or the previous item or clears the queue (`next`, `previous`, `clear`), through `media_player.media_next_track`, `media_player.media_previous_track` and `media_player.clear_playlist` with the caller's context;
 - `casaui/music/favorite` with `{ uri, favorite }` marks one library item as a Music Assistant favourite or takes the mark off;
+- `casaui/music/library_add` with `{ uri }` adds one provider item (an artist, album, track, playlist, radio or podcast that is not a library item) to the Music Assistant library and answers `{ uri, item }`, the library item it became;
 - `casaui/music/played` with `{ uri, played }` marks one podcast episode as played, or as not played (which also forgets where it stopped), through Music Assistant's `music/mark_played` and `music/mark_unplayed`.
 
 An item is `{ uri, kind, name, version, artists, album, year, duration, favorite, image }`; a podcast also has `publisher`, an episode `date` (`YYYY-MM-DD` or null), `played` and `resume` (the second it continues at, or null). Played and resume are what Music Assistant reports for the account the Home Assistant integration signs in with. A `uri` is `library://<kind>/<id>` for the library or `<provider instance>://<kind>/<id>` for a track of an album or a playlist that is not in the library and for a podcast's episodes, with `kind` one of `artist`, `album`, `track`, `playlist`, `radio`, `podcast` and, from a provider only, `podcast_episode`; the integration also refuses a provider Music Assistant has not loaded and a player that is disabled, of another integration or unknown to Music Assistant. Errors come back as `music_unavailable` (Music Assistant is not set up or not running), `unknown_item`, `unknown_player`, `unauthorized`, `invalid_format` (a `start` that does not go with the rest) or `music_failed`.

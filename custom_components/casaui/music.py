@@ -5,7 +5,12 @@ Websocket commands, for any signed-in user (nothing here is administrative):
 * ``casaui/music/browse`` ``{kind, page, limit?, favorite?}`` pages through the
   library's artists, albums, tracks, playlists, radios or podcasts, ``limit``
   (at most 50) at a time, in name order, optionally favourites only;
-* ``casaui/music/search`` ``{query, limit?}`` searches the library;
+* ``casaui/music/search`` ``{query, limit?, catalog?}`` searches the library,
+  or with ``catalog`` also what the music providers (Spotify and the like)
+  offer beyond it;
+* ``casaui/music/library_add`` ``{uri}`` adds a provider's item (an artist,
+  album, track, playlist, radio or podcast found by a catalogue search) to
+  the Music Assistant library and answers the library item;
 * ``casaui/music/item`` ``{uri, page?, limit?}`` answers one item with its
   tracks or episodes, a page at a time (an album's, a playlist's or an
   artist's tracks, plus an artist's albums; a podcast's episodes, newest
@@ -89,6 +94,7 @@ PLAY_TYPE = "casaui/music/play"
 QUEUE_TYPE = "casaui/music/queue"
 QUEUE_COMMAND_TYPE = "casaui/music/queue_command"
 FAVORITE_TYPE = "casaui/music/favorite"
+LIBRARY_ADD_TYPE = "casaui/music/library_add"
 PLAYED_TYPE = "casaui/music/played"
 
 EPISODE_KIND = "podcast_episode"
@@ -116,6 +122,8 @@ SEARCH_MEDIA_TYPES = ["artist", "album", "track", "playlist", "radio", "podcast"
 # What a list of tracks (an album's, a playlist's, an artist's) shows, as
 # before podcasts: a playlist's episode or audiobook is left out of it.
 TRACK_LIST_KINDS = ("artist", "album", "track", "playlist", "radio")
+# What the library keeps: every kind but a single podcast episode.
+LIBRARY_KINDS = ("artist", "album", "track", "playlist", "radio", "podcast")
 PLAY_MODES = ("play", "next", "add")
 # What may start "from a track": the containers Music Assistant's start_item
 # applies to, and the mode that plays them right away.
@@ -280,6 +288,14 @@ def _episode_uri(value: Any) -> str:
 def _library_uri(value: Any) -> str:
     if parse_library_uri(value) is None:
         raise vol.Invalid("expected library://<kind>/<id>")
+    return value
+
+
+def _provider_item_uri(value: Any) -> str:
+    """A provider's item the library can take in: not a library item itself."""
+    parsed = parse_uri(value)
+    if parsed is None or parsed[0] == "library" or parsed[1] not in LIBRARY_KINDS:
+        raise vol.Invalid("expected a provider's artist, album, track, playlist, radio or podcast URI")
     return value
 
 
@@ -591,14 +607,18 @@ async def async_browse(
     }
 
 
-async def async_search(mass: Any, serializer: MusicSerializer, query: str, limit: int) -> dict[str, Any]:
+async def async_search(
+    mass: Any, serializer: MusicSerializer, query: str, limit: int, catalog: bool = False
+) -> dict[str, Any]:
+    """The library's matches, or with `catalog` the providers' as well (an
+    item already in the library comes back as its library item)."""
     results = await mass.music.search(
         query,
         media_types=list(SEARCH_MEDIA_TYPES),
         limit=limit,
-        library_only=True,
+        library_only=not catalog,
     )
-    answer: dict[str, Any] = {"query": query}
+    answer: dict[str, Any] = {"query": query, "catalog": catalog}
     for key, attribute, kind in SEARCH_GROUPS:
         answer[key] = serializer.items(list(getattr(results, attribute, None) or [])[:limit], kind)
     return answer
@@ -772,6 +792,20 @@ async def async_set_favorite(mass: Any, uri: str, favorite: bool) -> None:
         await mass.music.remove_item_from_favorites(kind, item_id)
 
 
+async def async_add_to_library(mass: Any, serializer: MusicSerializer, uri: str) -> dict[str, Any]:
+    """Adds one provider item to the Music Assistant library and answers the
+    library item it became. Only items of a provider Music Assistant has
+    loaded, and nothing that is already a library item."""
+    provider, kind, _item_id = check_uri_provider(mass, uri)
+    if provider == "library" or kind not in LIBRARY_KINDS:
+        raise UnknownItemError("Only a provider's item can be added to the library.")
+    added = await mass.music.add_item_to_library(uri)
+    entry = serializer.item(added)
+    if entry is None or entry["kind"] != kind:
+        raise UnknownItemError("Music Assistant did not add this item.")
+    return {"uri": uri, "item": entry}
+
+
 async def async_set_played(mass: Any, uri: str, played: bool) -> None:
     """Marks one podcast episode as played, or as not played (which also
     forgets where it stopped), in Music Assistant's play log for the
@@ -860,6 +894,7 @@ async def _ws_browse(hass: HomeAssistant, connection: websocket_api.ActiveConnec
         vol.Required("type"): SEARCH_TYPE,
         vol.Required("query"): _query,
         vol.Optional("limit"): _whole(1, MAX_SEARCH_LIMIT),
+        vol.Optional("catalog"): _boolean,
     }
 )
 @websocket_api.async_response
@@ -867,7 +902,11 @@ async def _ws_search(hass: HomeAssistant, connection: websocket_api.ActiveConnec
     async def work() -> dict[str, Any]:
         mass = music_assistant_client(hass)
         return await async_search(
-            mass, _serializer(hass, mass, connection), msg["query"], msg.get("limit", DEFAULT_SEARCH_LIMIT)
+            mass,
+            _serializer(hass, mass, connection),
+            msg["query"],
+            msg.get("limit", DEFAULT_SEARCH_LIMIT),
+            msg.get("catalog", False),
         )
 
     await _async_answer(connection, msg, work)
@@ -989,6 +1028,21 @@ async def _ws_favorite(hass: HomeAssistant, connection: websocket_api.ActiveConn
 
 @websocket_api.websocket_command(
     {
+        vol.Required("type"): LIBRARY_ADD_TYPE,
+        vol.Required("uri"): _provider_item_uri,
+    }
+)
+@websocket_api.async_response
+async def _ws_library_add(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    async def work() -> dict[str, Any]:
+        mass = music_assistant_client(hass)
+        return await async_add_to_library(mass, _serializer(hass, mass, connection), msg["uri"])
+
+    await _async_answer(connection, msg, work)
+
+
+@websocket_api.websocket_command(
+    {
         vol.Required("type"): PLAYED_TYPE,
         vol.Required("uri"): _episode_uri,
         vol.Required("played"): _boolean,
@@ -1019,7 +1073,17 @@ class MusicImageHttpView(HomeAssistantView):
         return await self._handler.async_handle(session, image_id)
 
 
-COMMANDS = (_ws_browse, _ws_search, _ws_item, _ws_play, _ws_queue, _ws_queue_command, _ws_favorite, _ws_played)
+COMMANDS = (
+    _ws_browse,
+    _ws_search,
+    _ws_item,
+    _ws_play,
+    _ws_queue,
+    _ws_queue_command,
+    _ws_favorite,
+    _ws_library_add,
+    _ws_played,
+)
 
 
 def async_register_music(hass: HomeAssistant) -> None:

@@ -117,12 +117,20 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['played without saying', { type: 'casaui/music/played', uri: 'spotify--Ab12://podcast_episode/x' }, false],
   ['played for another user', { type: 'casaui/music/played', uri: 'spotify--Ab12://podcast_episode/x', played: true, userid: 'x' }, false],
   ['played at a position', { type: 'casaui/music/played', uri: 'spotify--Ab12://podcast_episode/x', played: false, seconds_played: 60 }, false],
+  ['search the catalogue', { type: 'casaui/music/search', query: 'queen', limit: 12, catalog: true }, true],
+  ['search the catalogue as text', { type: 'casaui/music/search', query: 'queen', catalog: 'true' }, false],
+  ['add a provider album', { type: 'casaui/music/library_add', uri: 'spotify--Ab12://album/4aawyAB9vmqN3uQ7FjRGTy' }, true],
+  ['add a provider podcast', { type: 'casaui/music/library_add', uri: 'spotify--Ab12://podcast/x' }, true],
+  ['add a library item', { type: 'casaui/music/library_add', uri: 'library://album/3' }, false],
+  ['add a single episode', { type: 'casaui/music/library_add', uri: 'spotify--Ab12://podcast_episode/x' }, false],
+  ['add out of the folder', { type: 'casaui/music/library_add', uri: 'filesystem--a1://track/../x' }, false],
+  ['add and overwrite', { type: 'casaui/music/library_add', uri: 'spotify--Ab12://album/x', overwrite_existing: true }, false],
   ['an unknown music command', { type: 'casaui/music/delete', uri: 'library://track/1' }, false],
 ];
 
 describe('panel bridge music library', () => {
-  it('allows the eight commands on both sides', () => {
-    expect(MUSIC_MESSAGE_TYPES).toHaveLength(8);
+  it('allows the nine commands on both sides', () => {
+    expect(MUSIC_MESSAGE_TYPES).toHaveLength(9);
     for (const type of MUSIC_MESSAGE_TYPES) {
       expect(bridge.ALLOWED_WS_TYPES.has(type)).toBe(true);
     }

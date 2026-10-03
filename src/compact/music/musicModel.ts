@@ -386,6 +386,25 @@ export function classifyMusicError(error: unknown): MusicProblem {
 
 const PLAYER_STORAGE_KEY = 'casaui.music.player.v1';
 
+// Whether a search also looks in the providers' catalogues, on this device.
+const CATALOG_STORAGE_KEY = 'casaui.music.searchCatalog';
+
+export function readStoredMusicCatalogSearch(): boolean {
+  try {
+    return window.localStorage.getItem(CATALOG_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function storeMusicCatalogSearch(catalog: boolean) {
+  try {
+    window.localStorage.setItem(CATALOG_STORAGE_KEY, catalog ? '1' : '0');
+  } catch {
+    // Not remembered; the choice still holds for this visit.
+  }
+}
+
 export function readStoredMusicPlayer(): string | null {
   try {
     const value = window.localStorage.getItem(PLAYER_STORAGE_KEY);
