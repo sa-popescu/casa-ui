@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.0.3 - 2026-10-03
+
+### Added
+
+- The music search can look beyond the library: "Tot catalogul" searches
+  what Music Assistant's providers offer (Spotify and the like), and the
+  results open and play like library items. The choice is remembered per
+  device. "Adaugă în bibliotecă" in an item's menu puts a find in the Music
+  Assistant library (`casaui/music/library_add`).
+- The deploy health check runs one catalogue search and says how many
+  results came from beyond the library.
+
 ## 1.0.2 - 2026-10-03
 
 ### Changed
