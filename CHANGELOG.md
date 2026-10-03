@@ -1,5 +1,36 @@
 # Changelog
 
+## 1.2.0 - 2026-10-03
+
+### Changed
+
+- Media's first view is one player instead of a list of every player. "Se
+  aude pe" on the card names this device and every player that answers;
+  choosing another shows it and takes the music along when both are Music
+  Assistant players and the other one is free. A player with nothing loaded
+  invites to the Library or the Radio instead of listing missing readings.
+  The lists "Celelalte playere" and "Indisponibile" are gone, and the header
+  no longer counts players.
+- The source and its choice share one row on the player card.
+- A streaming account's entity (Spotify's) that repeats a track one of the
+  house's players holds, playing or stopped, is not shown as a player.
+
+### Added
+
+- On the player card, for a Music Assistant queue: the track that plays as a
+  favourite (a provider's track joins the library when marked), "Continuă cu
+  piese asemănătoare" (Music Assistant's "don't stop the music": when the
+  queue runs out it goes on with similar tracks), and the queue.
+- A device's name can be changed from its detail sheet (administrators): the
+  name is saved in Home Assistant's entity registry.
+- A browser that plays as a device picks its music up again after the page
+  was reloaded (an update, a refresh), when that happens within 10 minutes.
+
+### Fixed
+
+- A failed action shows Casa UI's own message instead of Home Assistant's raw
+  error text on top of it.
+
 ## 1.1.3 - 2026-10-03
 
 ### Changed
