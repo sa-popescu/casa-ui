@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.3.1 - 2026-10-04
+
+### Fixed
+
+- The panels at the top of a room no longer leave empty space: they are laid
+  out as columns that fill from the top (two readings stack beside a tall
+  appliance), in as many columns as they fill across the page. A room with a
+  single panel shows it in the page's first column instead of stretching it
+  across.
+
 ## 1.3.0 - 2026-10-03
 
 ### Added
