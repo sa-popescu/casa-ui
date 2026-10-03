@@ -31,7 +31,7 @@ export const MUSIC_BROWSE_KINDS = ['artists', 'albums', 'playlists', 'tracks', '
 export type MusicBrowseKind = (typeof MUSIC_BROWSE_KINDS)[number];
 export const MUSIC_PLAY_MODES = ['play', 'next', 'add'] as const;
 export type MusicPlayMode = (typeof MUSIC_PLAY_MODES)[number];
-export const MUSIC_QUEUE_COMMANDS = ['next', 'previous', 'clear'] as const;
+export const MUSIC_QUEUE_COMMANDS = ['next', 'previous', 'clear', 'autoplay_on', 'autoplay_off'] as const;
 export type MusicQueueCommand = (typeof MUSIC_QUEUE_COMMANDS)[number];
 
 export const MUSIC_MAX_PAGE_SIZE = 50;
@@ -179,8 +179,9 @@ export function isValidMusicMessage(message: Record<string, unknown>): boolean {
     case MUSIC_FAVORITE_TYPE:
       return (
         hasOnlyKeys(message, ['type', 'uri', 'favorite']) &&
-        isMusicLibraryUri(message.uri) &&
-        typeof message.favorite === 'boolean'
+        typeof message.favorite === 'boolean' &&
+        // A provider's item can be marked (it joins the library), not unmarked.
+        (isMusicLibraryUri(message.uri) || (message.favorite && canAddMusicToLibrary(message.uri)))
       );
     case MUSIC_LIBRARY_ADD_TYPE:
       return hasOnlyKeys(message, ['type', 'uri']) && canAddMusicToLibrary(message.uri);

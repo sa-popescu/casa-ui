@@ -321,6 +321,19 @@ describe('one speaker, one card', () => {
     // Still on the page, among the other players.
     expect(repeated.areaSections.flatMap((section) => section.groups.map((group) => group.name))).toEqual(['A Spotify account']);
 
+    // The player stopped and still holds the track: the account, which cannot
+    // be told to play, does not take its place.
+    const stopped = buildMediaSurfaceModel({
+      states: {
+        'media_player.living_room_tv': { ...tv, state: 'idle' },
+        'media_player.spotify_ana': account('Hanging Around - 1996 Remaster'),
+      },
+      entityRegistry: registry,
+      deviceRegistry: devices,
+      areas: [],
+    });
+    expect(stopped.activeGroups).toEqual([]);
+
     // Playing something else (on a phone, say): it keeps its own card.
     const apart = buildMediaSurfaceModel({
       states: { 'media_player.living_room_tv': tv, 'media_player.spotify_ana': account('Another Song') },

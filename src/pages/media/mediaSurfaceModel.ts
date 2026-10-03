@@ -92,6 +92,12 @@ export type MediaAreaSection = {
 export type MediaSurfaceModel = {
   groups: MediaSurfaceGroup[];
   activeGroups: MediaSurfaceGroup[];
+  /**
+   * The players the page can show and choose between: the ones that answer,
+   * without a streaming account's entity unless it plays something no player
+   * in the house does.
+   */
+  players: MediaSurfaceGroup[];
   areaSections: MediaAreaSection[];
   /** Players Home Assistant cannot reach, kept out of the rooms. */
   offlineGroups: MediaSurfaceGroup[];
@@ -504,13 +510,17 @@ function titleKey(group: MediaSurfaceGroup) {
 }
 
 /**
- * The account entities that only repeat what a player in the house plays: the
- * same track, on a player's card already. They leave "now playing" for the
- * list of other players.
+ * The account entities that only repeat what a player in the house holds: the
+ * same track, on a player's card already, playing or stopped (the account
+ * goes on saying "playing" for a while after the player stopped, and cannot
+ * be told to play). They leave "now playing" for the list of other players.
  */
 function resolveRepeatedAccounts(groups: readonly MediaSurfaceGroup[]) {
   const playing = new Set(
-    groups.filter((group) => group.isActive && !isAccountMirror(group)).map(titleKey).filter(Boolean),
+    groups
+      .filter((group) => group.activityRank < OFFLINE_RANK_FROM && !isAccountMirror(group))
+      .map(titleKey)
+      .filter(Boolean),
   );
   return new Set(
     groups.filter((group) => group.isActive && isAccountMirror(group) && playing.has(titleKey(group))).map((group) => group.id),
@@ -605,9 +615,16 @@ export function buildMediaSurfaceModel({
 
   const activeGroups = groups.filter((group) => group.isActive && !repeatedAccounts.has(group.id));
 
+  const players = groups.filter(
+    (group) =>
+      group.activityRank < OFFLINE_RANK_FROM &&
+      (!isAccountMirror(group) || (group.isActive && !repeatedAccounts.has(group.id))),
+  );
+
   return {
     groups,
     activeGroups,
+    players,
     areaSections,
     offlineGroups,
     playerCount: entityIds.length,

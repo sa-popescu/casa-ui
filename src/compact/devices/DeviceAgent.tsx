@@ -49,6 +49,31 @@ const RETRY_MS = 2_000;
 const RETRY_MAX_MS = 30_000;
 // A change is told once it settles (a slider moving fires many).
 const REPORT_DELAY_MS = 200;
+// What played when the page was reloaded (an update, a refresh) is picked up
+// again if the reload came within this long. Kept per tab.
+const RESUME_KEY = 'casaui.device.resume';
+const RESUME_WINDOW_MS = 10 * 60_000;
+
+function markPlaying(playing: boolean) {
+  try {
+    if (playing) window.sessionStorage.setItem(RESUME_KEY, String(Date.now()));
+    else window.sessionStorage.removeItem(RESUME_KEY);
+  } catch {
+    // Without session storage a reload simply does not resume.
+  }
+}
+
+// True once per page load, when music played here shortly before it.
+function takeResumeMark(): boolean {
+  try {
+    const at = Number(window.sessionStorage.getItem(RESUME_KEY));
+    window.sessionStorage.removeItem(RESUME_KEY);
+    return Number.isFinite(at) && at > 0 && Date.now() - at < RESUME_WINDOW_MS;
+  } catch {
+    return false;
+  }
+}
+
 // How long a new Music Assistant player may take to show up, checked this often.
 const LINK_CHECKS = 12;
 const LINK_CHECK_MS = 2_000;
@@ -62,13 +87,14 @@ const isUnknownDevice = (error: unknown) => /not registered/i.test(errorText(err
 type DeviceAgentProviderProps = {
   connected: boolean;
   callApi: DashboardHaApiCaller;
+  callService: (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>;
   // The route this page shows, said with every request.
   page: string;
   onNavigate: (route: string) => void;
   children: ReactNode;
 };
 
-export function DeviceAgentProvider({ connected, callApi, page, onNavigate, children }: DeviceAgentProviderProps) {
+export function DeviceAgentProvider({ connected, callApi, callService, page, onNavigate, children }: DeviceAgentProviderProps) {
   const { t } = useI18n();
   const radio = useRadioPlayer();
   const [identity, setIdentity] = useState<DeviceIdentity>(() => readDeviceIdentity());
@@ -77,6 +103,11 @@ export function DeviceAgentProvider({ connected, callApi, page, onNavigate, chil
 
   const callApiRef = useRef(callApi);
   callApiRef.current = callApi;
+  const callServiceRef = useRef(callService);
+  callServiceRef.current = callService;
+  // Read once, at the first render: whether this page load follows music.
+  const resumeRef = useRef<boolean | null>(null);
+  if (resumeRef.current === null) resumeRef.current = takeResumeMark();
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
   const radioRef = useRef(radio);
@@ -131,10 +162,12 @@ export function DeviceAgentProvider({ connected, callApi, page, onNavigate, chil
     audio.preload = 'auto';
     const ended = () => {
       hasMediaRef.current = false;
+      markPlaying(false);
       report();
     };
     audio.addEventListener('playing', () => {
       audioAllowedRef.current = true;
+      markPlaying(true);
       report();
     });
     audio.addEventListener('pause', report);
@@ -192,12 +225,14 @@ export function DeviceAgentProvider({ connected, callApi, page, onNavigate, chil
           break;
         }
         case 'pause':
+          markPlaying(false);
           audioRef.current?.pause();
           break;
         case 'resume':
           if (audioRef.current && hasMediaRef.current) startAudio(audioRef.current);
           break;
         case 'stop':
+          markPlaying(false);
           stopAudio();
           break;
         case 'volume':
@@ -246,6 +281,16 @@ export function DeviceAgentProvider({ connected, callApi, page, onNavigate, chil
             if (cancelled) return;
             if (registration) setInfo(registration);
             registered = true;
+            // The page was reloaded while music played here: ask Music
+            // Assistant to go on. The request below is already waiting when
+            // its "play" arrives.
+            if (resumeRef.current && registration?.musicPlayer) {
+              resumeRef.current = false;
+              const player = registration.musicPlayer;
+              void ask({ type: DEVICE_STATE_TYPE, device_id: deviceId, state: snapshot() })
+                .then(() => callServiceRef.current('media_player', 'media_play', { entity_id: player }))
+                .catch(() => undefined);
+            }
           }
           const answer = await ask({ type: DEVICE_POLL_TYPE, device_id: deviceId, state: snapshot() });
           if (cancelled) return;

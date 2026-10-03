@@ -23,9 +23,11 @@ Websocket commands, for any signed-in user (nothing here is administrative):
 * ``casaui/music/queue`` ``{player, page?, limit?}`` answers what the player
   plays and what comes next;
 * ``casaui/music/queue_command`` ``{player, command}`` skips forward or back,
-  or clears the player's queue;
+  clears the player's queue, or turns "go on with similar tracks when the
+  queue runs out" on or off (``autoplay_on``, ``autoplay_off``);
 * ``casaui/music/favorite`` ``{uri, favorite}`` marks a library item as a
-  favourite in Music Assistant or takes the mark off;
+  favourite in Music Assistant or takes the mark off; a provider's item (what
+  plays from Spotify) can be marked too, which takes it into the library;
 * ``casaui/music/played`` ``{uri, played}`` marks a podcast episode as played
   or as not played in Music Assistant.
 
@@ -148,6 +150,9 @@ QUEUE_COMMANDS: dict[str, str] = {
     "previous": "media_previous_track",
     "clear": "clear_playlist",
 }
+# A queue setting of Music Assistant's own ("don't stop the music"): when the
+# queue runs out it goes on with tracks like the ones it played.
+AUTOPLAY_COMMANDS: dict[str, bool] = {"autoplay_on": True, "autoplay_off": False}
 
 LIBRARY_URI = re.compile(r"library://(artist|album|track|playlist|radio|podcast)/(\d{1,12})")
 # A provider instance ("spotify--Ab12cD34", "filesystem_local--x1", "builtin")
@@ -290,6 +295,14 @@ def _track_uri(value: Any) -> str:
 def _episode_uri(value: Any) -> str:
     if uri_kind(value) != EPISODE_KIND:
         raise vol.Invalid("expected a Music Assistant podcast episode URI")
+    return value
+
+
+def _favorite_uri(value: Any) -> str:
+    """What can be a favourite: a library item, or a provider's item that
+    the library can take in (anything but a single episode)."""
+    if uri_kind(value) in (None, EPISODE_KIND):
+        raise vol.Invalid("expected a Music Assistant artist, album, track, playlist, radio or podcast URI")
     return value
 
 
@@ -600,6 +613,7 @@ class MusicSerializer:
             "artists": _names(getattr(media_item, "artists", None)),
             "album": _text(getattr(album, "name", None)) if album is not None else None,
             "duration": _positive_int(getattr(queue_item, "duration", None)),
+            "favorite": getattr(media_item, "favorite", False) is True,
             "image": cover,
         }
 
@@ -702,7 +716,8 @@ async def async_queue(
     player_id = resolve_player(hass, mass, user, entity_id, POLICY_READ)
     queue = await mass.player_queues.get_active_queue(player_id)
     empty = {"player": entity_id, "available": False, "state": "idle", "shuffle": False, "repeat": "off",
-             "total": 0, "current_index": None, "current": None, **_page_answer([], page, limit, False)}
+             "autoplay": False, "total": 0, "current_index": None, "current": None,
+             **_page_answer([], page, limit, False)}
     if queue is None:
         return empty
     total = getattr(queue, "items", 0)
@@ -722,6 +737,9 @@ async def async_queue(
         "shuffle": getattr(queue, "shuffle_enabled", False) is True,
         "repeat": str(getattr(queue, "repeat_mode", "off") or "off"),
         "total": total,
+        # "Don't stop the music", under its newer name and its older one.
+        "autoplay": getattr(queue, "autoplay_enabled", None) is True
+        or getattr(queue, "dont_stop_the_music_enabled", None) is True,
         "current_index": current_index,
         "current": serializer.queue_item(getattr(queue, "current_item", None)),
         **_page_answer(entries, page, limit, len(upcoming) > limit),
@@ -804,8 +822,12 @@ async def async_play_from(
 async def async_queue_command(
     hass: HomeAssistant, mass: Any, user: Any, context: Any, entity_id: str, command: str
 ) -> None:
-    resolve_player(hass, mass, user, entity_id, POLICY_CONTROL)
+    player_id = resolve_player(hass, mass, user, entity_id, POLICY_CONTROL)
     async with asyncio.timeout(MA_TIMEOUT_SECONDS):
+        if command in AUTOPLAY_COMMANDS:
+            # Not a media player action: Music Assistant's own queue setting.
+            await mass.player_queues.dont_stop_the_music(active_queue_id(mass, player_id), AUTOPLAY_COMMANDS[command])
+            return
         await hass.services.async_call(
             "media_player", QUEUE_COMMANDS[command], {"entity_id": entity_id}, blocking=True, context=context
         )
@@ -814,7 +836,14 @@ async def async_queue_command(
 async def async_set_favorite(mass: Any, uri: str, favorite: bool) -> None:
     parsed = parse_library_uri(uri)
     if parsed is None:
-        raise UnknownItemError("Only library items can be favourites.")
+        # A provider's item (what plays from Spotify, say): Music Assistant
+        # takes it into the library and marks it. Taking the mark off is done
+        # on the library item it became.
+        if not favorite:
+            raise UnknownItemError("Only a library item can stop being a favourite.")
+        check_uri_provider(mass, uri)
+        await mass.music.add_item_to_favorites(uri)
+        return
     kind, item_id = parsed
     if favorite:
         await mass.music.add_item_to_favorites(uri)
@@ -1025,7 +1054,7 @@ async def _ws_queue(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     {
         vol.Required("type"): QUEUE_COMMAND_TYPE,
         vol.Required("player"): _player,
-        vol.Required("command"): _one_of(QUEUE_COMMANDS),
+        vol.Required("command"): _one_of((*QUEUE_COMMANDS, *AUTOPLAY_COMMANDS)),
     }
 )
 @websocket_api.async_response
@@ -1043,7 +1072,7 @@ async def _ws_queue_command(
 @websocket_api.websocket_command(
     {
         vol.Required("type"): FAVORITE_TYPE,
-        vol.Required("uri"): _library_uri,
+        vol.Required("uri"): _favorite_uri,
         vol.Required("favorite"): _boolean,
     }
 )

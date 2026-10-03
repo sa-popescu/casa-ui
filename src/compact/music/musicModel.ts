@@ -72,6 +72,7 @@ export type MusicQueueEntry = {
   artists: string[];
   album: string | null;
   duration: number | null;
+  favorite: boolean;
   image: string | null;
 };
 
@@ -79,6 +80,8 @@ export type MusicQueueAnswer = {
   player: string;
   available: boolean;
   state: string;
+  // The queue goes on with similar tracks when it runs out.
+  autoplay: boolean;
   total: number;
   current: MusicQueueEntry | null;
   items: MusicQueueEntry[];
@@ -238,6 +241,7 @@ function parseQueueEntry(value: unknown): MusicQueueEntry | null {
     artists: names(value.artists),
     album: text(value.album),
     duration: whole(value.duration, 1),
+    favorite: value.favorite === true,
     image: musicImagePath(value.image),
   };
 }
@@ -255,6 +259,7 @@ export function parseMusicQueue(payload: unknown): MusicQueueAnswer | null {
     player: payload.player,
     available: payload.available === true,
     state: typeof payload.state === 'string' ? payload.state : 'idle',
+    autoplay: payload.autoplay === true,
     total: whole(payload.total) ?? 0,
     current: parseQueueEntry(payload.current),
     items,

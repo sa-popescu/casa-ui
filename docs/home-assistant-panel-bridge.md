@@ -114,7 +114,7 @@ const MUSIC_BROWSE_KINDS = new Set(["artists", "albums", "playlists", "tracks", 
 // What plays from one of its tracks on (Music Assistant's start_item).
 const MUSIC_START_CONTAINER_KINDS = new Set(["album", "playlist"]);
 const MUSIC_PLAY_MODES = new Set(["play", "next", "add"]);
-const MUSIC_QUEUE_COMMANDS = new Set(["next", "previous", "clear"]);
+const MUSIC_QUEUE_COMMANDS = new Set(["next", "previous", "clear", "autoplay_on", "autoplay_off"]);
 // A deep link below the panel, e.g. /casaui/bebe. One lower-case segment.
 const PANEL_ROUTE_PATH = /^\/[a-z0-9-]{1,32}$/;
 const isRecord = (value) => Boolean(value) && typeof value === "object" && !Array.isArray(value);
@@ -538,14 +538,17 @@ const isValidMusicMessage = (message) => {
       return musicExactKeys(message, ["type", "player"], ["page", "limit"]) && isPlayer &&
         isOptionalWhole(message.page, 0, 10000) && isOptionalWhole(message.limit, 1, 50);
     case "casaui/music/queue_command":
-      // Exactly { type, player, command }: next, previous or clear.
+      // Exactly { type, player, command }: next, previous, clear, or the
+      // queue's "go on with similar tracks" setting on or off.
       return musicExactKeys(message, ["type", "player", "command"]) && isPlayer &&
         MUSIC_QUEUE_COMMANDS.has(message.command);
     case "casaui/music/favorite":
-      // Exactly { type, uri, favorite }: one library item, on or off.
+      // Exactly { type, uri, favorite }: one library item, on or off; or a
+      // provider's item (never a single episode), on only.
       return musicExactKeys(message, ["type", "uri", "favorite"]) &&
-        typeof message.uri === "string" && MUSIC_LIBRARY_URI.test(message.uri) &&
-        typeof message.favorite === "boolean";
+        typeof message.uri === "string" && typeof message.favorite === "boolean" &&
+        (MUSIC_LIBRARY_URI.test(message.uri) ||
+          (message.favorite === true && musicUriKind(message.uri) !== null && musicUriKind(message.uri) !== "podcast_episode"));
     case "casaui/music/library_add": {
       // Exactly { type, uri }: one provider item (never a library item or a
       // single episode) to add to the library.
@@ -1053,7 +1056,9 @@ class HaDashboardBuilderPanel extends HTMLElement {
         if (!this._hass?.callService) {
           throw new Error("Home Assistant callService is not available.");
         }
-        await this._hass.callService(payload.domain, payload.service, payload.serviceData ?? {});
+        // No notification from Home Assistant itself (its fifth argument): the
+        // dashboard says what failed in its own words, not as a raw error.
+        await this._hass.callService(payload.domain, payload.service, payload.serviceData ?? {}, undefined, false);
         this._postToIframe({ type: "ha-panel-call-service-result", requestId, ok: true });
       } catch (error) {
         this._postToIframe({
@@ -1205,8 +1210,8 @@ The Library tab of the Media page (`/media?tab=library`) browses the owner's Mus
 - `casaui/music/item` with `{ uri }` and optionally `page` (0 to 1000) and `limit` (1 to 50) answers `{ item, tracks, albums, episodes }`: an album's, a playlist's or an artist's tracks a page at a time as `{ items, page, limit, has_more, total }` (a playlist lists its first 1000), an artist's albums, a podcast's episodes newest first in the same page shape (its newest 1000), and null where the kind has none. A single episode has no page of its own;
 - `casaui/music/play` with `{ uris, player, mode }` and optionally `start` plays 1 to 50 distinct items on `player`, a `media_player` entity of the Music Assistant integration, `mode` being `play` (now), `next` or `add` (at the end of the queue). It calls `music_assistant.play_media` with the caller's context, so Home Assistant checks the user's control of the player and Music Assistant plays as the linked user. An episode plays from where it stopped, as Music Assistant does. `start`, a track URI, goes only with one album or playlist and `mode` `play`: the album or playlist plays now from that track on, so the tracks after it follow. `music_assistant.play_media` has no field for that, so the integration calls the Music Assistant client's `player_queues.play_media` with `start_item` after the same checks (control of the player, a Music Assistant player, loaded providers), names the caller the way the action does (the Music Assistant user linked to that Home Assistant user, or the integration's account when none is linked) and adds a logbook entry with the caller's context. The answer then also has `start`;
 - `casaui/music/queue` with `{ player }` and optionally `page` and `limit` answers what the player's active queue plays now and what comes next: `{ player, available, state, shuffle, repeat, total, current_index, current, items, page, limit, has_more }`;
-- `casaui/music/queue_command` with `{ player, command }` skips to the next or the previous item or clears the queue (`next`, `previous`, `clear`), through `media_player.media_next_track`, `media_player.media_previous_track` and `media_player.clear_playlist` with the caller's context;
-- `casaui/music/favorite` with `{ uri, favorite }` marks one library item as a Music Assistant favourite or takes the mark off;
+- `casaui/music/queue_command` with `{ player, command }` skips to the next or the previous item or clears the queue (`next`, `previous`, `clear`), through `media_player.media_next_track`, `media_player.media_previous_track` and `media_player.clear_playlist` with the caller's context; `autoplay_on` and `autoplay_off` set Music Assistant's "don't stop the music" for the queue;
+- `casaui/music/favorite` with `{ uri, favorite }` marks one library item as a Music Assistant favourite or takes the mark off; a provider's item (not a single episode) can be marked, which takes it into the library;
 - `casaui/music/library_add` with `{ uri }` adds one provider item (an artist, album, track, playlist, radio or podcast that is not a library item) to the Music Assistant library and answers `{ uri, item }`, the library item it became;
 - `casaui/music/played` with `{ uri, played }` marks one podcast episode as played, or as not played (which also forgets where it stopped), through Music Assistant's `music/mark_played` and `music/mark_unplayed`.
 

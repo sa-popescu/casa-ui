@@ -297,6 +297,7 @@ function MainBoardShell({
     <DeviceAgentProvider
       connected={isHaConnected}
       callApi={callHaApi}
+      callService={callHaService}
       page={navigation.currentNavigationRoute}
       onNavigate={navigation.navigateWithinDashboard}
     >

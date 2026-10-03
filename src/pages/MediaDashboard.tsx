@@ -18,6 +18,7 @@
 import React from 'react';
 import {
   ChevronRight,
+  ListMusic,
   MonitorSpeaker,
   Music2,
   Pause,
@@ -29,7 +30,9 @@ import {
   Shuffle,
   SkipBack,
   SkipForward,
+  Sparkles,
   Speaker,
+  Star,
   Tv,
   Volume2,
   VolumeX,
@@ -41,8 +44,15 @@ import { useMediaEntityCommands } from '../components/dashboard/mainboard/useMed
 import { RangeField } from '../compact/detail/DetailParts';
 import { useThisDevicePlayer } from '../compact/devices/useThisDevicePlayer';
 import { MediaTabs } from '../compact/media/MediaTabs';
-import { isMusicAssistantCover, useMusicCover } from '../compact/music/useMusicCover';
-import { RADIO_ROUTE } from '../compact/media/mediaTabRoute';
+import { MusicActionsProvider } from '../compact/music/MusicActions';
+import { createMusicApi } from '../compact/music/musicApi';
+import { readStoredMusicPlayer, storeMusicPlayer } from '../compact/music/musicModel';
+import { MusicQueueSheet } from '../compact/music/MusicQueueSheet';
+import { isMusicAssistantCover, useMusicCover, useMusicNowPlaying } from '../compact/music/useMusicCover';
+import { useHaApi } from '../compact/shell/HaApiContext';
+import { publishToast } from '../compact/shell/toastBus';
+import { MUSIC_FAVORITE_TYPE, MUSIC_QUEUE_COMMAND_TYPE, isMusicLibraryUri } from '../services/musicProtocol';
+import { LIBRARY_ROUTE, RADIO_ROUTE } from '../compact/media/mediaTabRoute';
 import { useRadioPlayer } from '../compact/radio/RadioPlayerContext';
 import type { RadioPlayer } from '../compact/radio/radioModel';
 import { RadioShelf } from '../compact/radio/RadioShelf';
@@ -152,7 +162,8 @@ function MediaArtwork({
       )}
     >
       <DeviceIcon size={size === 'hero' ? 34 : 20} strokeWidth={1.6} />
-      {size === 'hero' ? (
+      {/* Said while something plays; a player at rest has no cover to miss. */}
+      {size === 'hero' && group.isActive ? (
         <span className="px-3 text-center text-[10px] font-medium leading-tight">
           {t('media.card.artworkMissing')}
         </span>
@@ -431,10 +442,11 @@ function SourceControl({
     : null;
 
   return (
-    <div className="flex flex-col gap-2">
-      <span className="text-[0.8125rem] font-semibold text-[color:var(--ui-text-secondary)]">
+    <div className="flex min-w-0 items-center gap-3">
+      <span className="shrink-0 text-[0.8125rem] font-semibold text-[color:var(--ui-text-secondary)]">
         {t('media.control.source')}
       </span>
+      <div className="min-w-0 flex-1">
       <GlassDropdown
         options={options}
         selected={selected}
@@ -445,6 +457,82 @@ function SourceControl({
         placeholder={t('media.control.sourcePlaceholder')}
         onChange={(option) => commands.selectEntitySource(targets.source as string, option.id)}
       />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * What only a Music Assistant queue offers: the track that plays as a
+ * favourite, and going on with similar tracks when the queue runs out.
+ */
+function MusicExtras({
+  group,
+  disabled,
+  queueAction,
+}: {
+  group: MediaSurfaceGroup;
+  disabled: boolean;
+  queueAction?: React.ReactNode;
+}) {
+  const { t } = useI18n();
+  const api = useHaApi();
+  const radio = useRadioPlayer();
+  const players = radio?.players ?? NO_PLAYERS;
+  const player = group.entityIds.find((entityId) => players.some((entry) => entry.entityId === entityId)) ?? null;
+  const now = useMusicNowPlaying(player, group.primary.metadata.title);
+  // Marked here, before Music Assistant's queue says so.
+  const [marked, setMarked] = React.useState<Record<string, boolean>>({});
+  const [autoplay, setAutoplay] = React.useState<boolean | null>(null);
+  React.useEffect(() => setAutoplay(null), [now.autoplay, player]);
+
+  if (!player || !api) return null;
+  const favorite = now.uri ? marked[now.uri] ?? now.favorite : false;
+  const autoplayOn = autoplay ?? now.autoplay;
+  const ask = (message: Record<string, unknown>) => api.callApi(message, { reportError: false, throwOnError: true });
+  const failed = (title: string) => publishToast({ tone: 'failure', title, dedupeKey: `media-extras:${title}` });
+
+  const toggleFavorite = () => {
+    const uri = now.uri;
+    if (!uri) return;
+    const next = !favorite;
+    // A provider's track joins the library when marked; the mark comes off
+    // only on the library item, in the library.
+    if (!next && !isMusicLibraryUri(uri)) return;
+    setMarked((current) => ({ ...current, [uri]: next }));
+    ask({ type: MUSIC_FAVORITE_TYPE, uri, favorite: next }).catch(() => {
+      setMarked((current) => ({ ...current, [uri]: !next }));
+      failed(t('music.notice.favoriteFailed'));
+    });
+  };
+
+  const toggleAutoplay = () => {
+    const next = !autoplayOn;
+    setAutoplay(next);
+    ask({ type: MUSIC_QUEUE_COMMAND_TYPE, player, command: next ? 'autoplay_on' : 'autoplay_off' }).then(now.reload, () => {
+      setAutoplay(!next);
+      failed(t('music.now.autoplayFailed'));
+    });
+  };
+
+  const fixed = favorite && now.uri !== null && !isMusicLibraryUri(now.uri);
+  return (
+    <div className="cx-radio__targets">
+      <button
+        type="button"
+        className="cx-radio-chip"
+        aria-pressed={favorite}
+        disabled={disabled || !now.uri || fixed}
+        onClick={toggleFavorite}
+      >
+        <Star size={15} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        {favorite ? t('music.now.favorite') : t('music.action.favoriteAdd')}
+      </button>
+      <button type="button" className="cx-radio-chip" aria-pressed={autoplayOn} disabled={disabled} onClick={toggleAutoplay}>
+        <Sparkles size={15} aria-hidden="true" />
+        {t('music.now.autoplay')}
+      </button>
+      {queueAction}
     </div>
   );
 }
@@ -494,50 +582,57 @@ function MergeNote({ group }: { group: MediaSurfaceGroup }) {
 }
 
 /**
- * Where a Music Assistant queue sounds, as on the Radio page: this device and
- * every player, the current one marked; choosing another moves the queue
- * there. A player Music Assistant does not run only says its name.
+ * Where it sounds, as on the Radio page: this device and every player that
+ * answers, the one the card shows marked. Choosing another shows it, and
+ * takes the music along when both are Music Assistant players and the other
+ * one is free (see MediaDashboard's choosePlayer).
  */
 function PlayTargets({
-  group,
+  players,
+  selected,
+  thisDeviceGroup,
+  thisDevice,
+  canSetup,
   disabled,
-  onTransfer,
+  onChoose,
 }: {
-  group: MediaSurfaceGroup;
+  players: MediaSurfaceGroup[];
+  selected: MediaSurfaceGroup;
+  // This browser's own player, once it is one of the players.
+  thisDeviceGroup: MediaSurfaceGroup | undefined;
+  thisDevice: ReturnType<typeof useThisDevicePlayer>;
+  // Whether this device can become a player: Music Assistant is what plays on it.
+  canSetup: boolean;
   disabled: boolean;
-  onTransfer?: (source: string, target: string) => void;
+  onChoose: (group: MediaSurfaceGroup) => void;
 }) {
   const { t } = useI18n();
-  const radio = useRadioPlayer();
-  const players = radio?.players ?? NO_PLAYERS;
-  const current = group.entityIds.find((entityId) => players.some((player) => player.entityId === entityId)) ?? null;
-  const transfer = (target: string) => {
-    if (current && target !== current) onTransfer?.(current, target);
-  };
-  const thisDevice = useThisDevicePlayer(players, transfer);
   const labelId = React.useId();
+  // Offered before it is a player: the first choice sets it up.
+  const offerSetup = canSetup && thisDevice.offered && !thisDeviceGroup;
 
-  if (!current || !onTransfer) {
+  if (players.length <= 1 && !offerSetup) {
     return (
       <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
         <span className="font-medium text-[color:var(--ui-text-secondary)]">{t('media.playsOn')} </span>
-        {group.name}
-        {group.areaName ? <span className="font-medium text-[color:var(--ui-text-secondary)]">{` · ${group.areaName}`}</span> : null}
+        {selected === thisDeviceGroup ? t('devices.thisDevice') : selected.name}
+        {selected.areaName ? <span className="font-medium text-[color:var(--ui-text-secondary)]">{` · ${selected.areaName}`}</span> : null}
       </p>
     );
   }
 
+  const ordered = thisDeviceGroup ? [thisDeviceGroup, ...players.filter((group) => group !== thisDeviceGroup)] : players;
   return (
     <div className="flex min-w-0 flex-col gap-2">
       <span id={labelId} className="text-xs font-semibold uppercase tracking-[0.08em] text-[color:var(--ui-text-secondary)]">
         {t('media.playsOn')}
       </span>
       <div className="cx-radio__targets" role="group" aria-labelledby={labelId}>
-        {thisDevice.offered ? (
+        {offerSetup ? (
           <button
             type="button"
             className="cx-radio-chip"
-            aria-pressed={thisDevice.player !== null && thisDevice.player === current}
+            aria-pressed={false}
             aria-busy={thisDevice.settingUp || undefined}
             disabled={disabled || thisDevice.settingUp}
             onClick={thisDevice.choose}
@@ -546,21 +641,26 @@ function PlayTargets({
             {thisDevice.settingUp ? t('devices.thisDevice.settingUp') : t('devices.thisDevice')}
           </button>
         ) : null}
-        {players
-          .filter((player) => player.entityId !== thisDevice.player)
-          .map((player) => (
+        {ordered.map((group) => {
+          const mine = group === thisDeviceGroup;
+          const name = mine ? t('devices.thisDevice') : group.areaName ? `${group.name} · ${group.areaName}` : group.name;
+          const busy = group.isActive && group !== selected;
+          return (
             <button
-              key={player.entityId}
+              key={group.id}
               type="button"
               className="cx-radio-chip"
-              aria-pressed={player.entityId === current}
-              disabled={disabled}
-              onClick={() => transfer(player.entityId)}
+              aria-pressed={group === selected}
+              aria-label={busy ? t('media.player.chipPlaying', { name }) : undefined}
+              onClick={() => onChoose(group)}
             >
-              <Speaker size={15} aria-hidden="true" />
-              {player.areaName ? `${player.name} · ${player.areaName}` : player.name}
+              {mine ? <MonitorSpeaker size={15} aria-hidden="true" /> : <Speaker size={15} aria-hidden="true" />}
+              {name}
+              {/* Something plays there too. */}
+              {busy ? <span className="h-2 w-2 rounded-full bg-[color:var(--ui-accent)]" aria-hidden="true" /> : null}
             </button>
-          ))}
+          );
+        })}
       </div>
     </div>
   );
@@ -573,14 +673,20 @@ function PlayerCard({
   disabled,
   showArea = false,
   onOpen,
-  onTransfer,
+  targets,
+  restingActions,
+  queueAction,
 }: {
   group: MediaSurfaceGroup;
   variant: 'hero' | 'compact';
   commands: MediaCommands;
   disabled: boolean;
-  /** Moves a Music Assistant queue to another player (the hero card offers it). */
-  onTransfer?: (source: string, target: string) => void;
+  /** The hero card's choice of player, drawn above what plays. */
+  targets?: React.ReactNode;
+  /** What to do next, shown while the player rests with nothing loaded. */
+  restingActions?: React.ReactNode;
+  /** Opens the queue, for a Music Assistant player. */
+  queueAction?: React.ReactNode;
   /** Off in the room sections, whose heading already names the room. */
   showArea?: boolean;
   onOpen?: (entityId: string) => void;
@@ -592,6 +698,9 @@ function PlayerCard({
   // What is playing matters only while something plays; an idle player
   // saying "no title reported" was only noise.
   const showMissingTitle = group.isActive;
+  // The hero card of a player with nothing loaded: an invitation, not a row
+  // of readings that are not there.
+  const resting = isHero && !group.isActive && !metadata.title;
   const status = showArea && group.areaName
     ? `${group.areaName} · ${group.primary.displayStateLabel}`
     : group.primary.displayStateLabel;
@@ -643,21 +752,33 @@ function PlayerCard({
       <div className="flex min-w-0 flex-1 flex-col gap-3">
         {isHero ? (
           <div className="flex min-w-0 flex-col gap-1">
-            <PlayTargets group={group} disabled={disabled} onTransfer={onTransfer} />
-            <span className="mt-1 truncate text-xs font-semibold text-[color:var(--ui-text-secondary)]">
-              {group.primary.displayStateLabel}
-            </span>
-            {/* Below the 22 px page title: the track is content, not a heading of the page. */}
-            <h3 className="truncate text-lg font-semibold leading-snug text-[color:var(--ui-text-primary)]">
-              {metadata.title ?? group.name}
-            </h3>
-            {metadata.title || !showMissingTitle ? null : <MissingValue label={t('media.card.titleMissing')} />}
-            {metadata.artist ? (
-              <p className="truncate text-sm font-medium text-[color:var(--ui-text-secondary)]">
-                {metadata.artist}
-              </p>
+            {targets}
+            {resting ? (
+              <>
+                <h3 className="mt-2 text-lg font-semibold leading-snug text-[color:var(--ui-text-primary)]">
+                  {t('media.nowPlaying.emptyTitle')}
+                </h3>
+                <p className="text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">{t('media.player.restingHint')}</p>
+                {restingActions}
+              </>
             ) : (
-              <MissingValue label={t('media.card.artistMissing')} />
+              <>
+                <span className="mt-1 truncate text-xs font-semibold text-[color:var(--ui-text-secondary)]">
+                  {group.primary.displayStateLabel}
+                </span>
+                {/* Below the 22 px page title: the track is content, not a heading of the page. */}
+                <h3 className="truncate text-lg font-semibold leading-snug text-[color:var(--ui-text-primary)]">
+                  {metadata.title ?? group.name}
+                </h3>
+                {metadata.title || !showMissingTitle ? null : <MissingValue label={t('media.card.titleMissing')} />}
+                {metadata.artist ? (
+                  <p className="truncate text-sm font-medium text-[color:var(--ui-text-secondary)]">
+                    {metadata.artist}
+                  </p>
+                ) : showMissingTitle ? (
+                  <MissingValue label={t('media.card.artistMissing')} />
+                ) : null}
+              </>
             )}
           </div>
         ) : (
@@ -677,11 +798,12 @@ function PlayerCard({
           </div>
         )}
 
-        <MetadataLine group={group} />
-        {isHero ? <ProgressRow group={group} commands={commands} disabled={disabled} /> : null}
-        <TransportControls group={group} commands={commands} disabled={disabled} size={variant} />
+        {resting ? null : <MetadataLine group={group} />}
+        {isHero && !resting ? <ProgressRow group={group} commands={commands} disabled={disabled} /> : null}
+        {resting ? null : <TransportControls group={group} commands={commands} disabled={disabled} size={variant} />}
+        {isHero && !resting ? <MusicExtras group={group} disabled={disabled} queueAction={queueAction} /> : null}
         <VolumeControl group={group} commands={commands} disabled={disabled} />
-        {isHero ? <SourceControl group={group} commands={commands} disabled={disabled} /> : null}
+        {isHero && !resting ? <SourceControl group={group} commands={commands} disabled={disabled} /> : null}
         <MergeNote group={group} />
       </div>
     </article>
@@ -743,6 +865,21 @@ export function MediaDashboard({
 
   const controlsDisabled = !haConnected || !runHaCoordinatedCommand;
 
+  const radio = useRadioPlayer();
+  const haApi = useHaApi();
+  const musicPlayers = radio?.players ?? NO_PLAYERS;
+  // The player the page shows, remembered with the library's "Redă pe".
+  const [choice, setChoice] = React.useState<string | null>(() => readStoredMusicPlayer());
+  const [queueOpen, setQueueOpen] = React.useState(false);
+  const remember = React.useCallback((entityId: string) => {
+    setChoice(entityId);
+    storeMusicPlayer(entityId);
+  }, []);
+  const haCallApi = haApi?.callApi;
+  const musicApi = React.useMemo(() => (haCallApi ? createMusicApi(() => haCallApi) : null), [haCallApi]);
+  // What the card shows now, for the moment this device becomes a player.
+  const selectedRef = React.useRef<{ active: boolean; music: string | null } | null>(null);
+
   // The queue of one Music Assistant player continues on another.
   const transferQueue = React.useCallback(
     (source: string, target: string) => {
@@ -759,6 +896,14 @@ export function MediaDashboard({
     },
     [runHaCoordinatedCommand, t],
   );
+
+  // This device just became a player: the card shows it, and what plays
+  // elsewhere on a Music Assistant player comes along.
+  const thisDevice = useThisDevicePlayer(musicPlayers, (entityId) => {
+    const current = selectedRef.current;
+    if (current?.active && current.music && current.music !== entityId) transferQueue(current.music, entityId);
+    remember(entityId);
+  });
 
   if (!model.hasAnyPlayer) {
     return (
@@ -782,20 +927,32 @@ export function MediaDashboard({
     );
   }
 
-  // One count per card, the way the page draws them: a television reached
-  // through three integrations is one player.
-  const playerLabel =
-    model.cardCount === 1
-      ? t('media.summary.playersOne', { count: model.cardCount })
-      : t('media.summary.playersMany', { count: model.cardCount });
-  const activeLabel =
-    model.activeCount === 0
-      ? t('media.summary.activeNone')
-      : model.activeCount === 1
-        ? t('media.summary.activeOne', { count: model.activeCount })
-        : t('media.summary.activeMany', { count: model.activeCount });
+  // The one player the page shows: the chosen one while it plays, else
+  // whatever plays (this device first), else the chosen one at rest.
+  const groupOf = (entityId: string | null | undefined) =>
+    entityId ? model.players.find((group) => group.entityIds.includes(entityId)) : undefined;
+  const musicEntityOf = (group: MediaSurfaceGroup | undefined) =>
+    group?.entityIds.find((entityId) => musicPlayers.some((player) => player.entityId === entityId)) ?? null;
+  const chosen = groupOf(choice);
+  const thisDeviceGroup = groupOf(thisDevice.player);
+  const selected =
+    (chosen?.isActive ? chosen : undefined) ??
+    (thisDeviceGroup?.isActive ? thisDeviceGroup : undefined) ??
+    model.players.find((group) => group.isActive) ??
+    chosen ??
+    thisDeviceGroup ??
+    model.players[0];
+  selectedRef.current = selected ? { active: selected.isActive, music: musicEntityOf(selected) } : null;
+  const selectedMusic = musicEntityOf(selected);
 
-  const [headline, ...otherActive] = model.activeGroups;
+  // Another player: the card shows it, and the music goes along when it can
+  // (both are Music Assistant players and the other one is free).
+  const choosePlayer = (group: MediaSurfaceGroup) => {
+    if (!selected || group === selected) return;
+    const target = musicEntityOf(group);
+    if (selected.isActive && !group.isActive && selectedMusic && target) transferQueue(selectedMusic, target);
+    remember(target ?? group.primary.entityId);
+  };
 
   return (
     <div className="media-dashboard dashboard-page-scroll">
@@ -810,9 +967,6 @@ export function MediaDashboard({
               <h1 className="media-page-title dashboard-page-title truncate pl-1 sm:pl-0">
                 {t('media.page.title')}
               </h1>
-              <p className="mt-0.5 pl-1 text-xs font-medium text-[color:var(--ui-text-secondary)] sm:pl-0">
-                {playerLabel} · {activeLabel}
-              </p>
             </div>
             {/* Activity, one tap away on phones. */}
             <PageActivityButton />
@@ -837,116 +991,75 @@ export function MediaDashboard({
         <section className="mt-6 flex flex-col gap-3" aria-labelledby="media-now-playing-title">
           <SectionHeader id="media-now-playing-title" title={t('media.section.nowPlaying')} />
 
-          {headline ? (
-            <>
-              <PlayerCard
-                group={headline}
-                variant="hero"
-                commands={commands}
-                disabled={controlsDisabled}
-                onOpen={onOpenPlayer}
-                onTransfer={runHaCoordinatedCommand ? transferQueue : undefined}
-              />
-              {otherActive.length > 0 ? (
-                <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                  {otherActive.map((group) => (
-                    <PlayerCard
-                      key={group.id}
-                      group={group}
-                      variant="compact"
-                      commands={commands}
-                      disabled={controlsDisabled}
-                      showArea
-                      onOpen={onOpenPlayer}
-                    />
-                  ))}
-                </div>
-              ) : null}
-            </>
+          {selected ? (
+            <PlayerCard
+              group={selected}
+              variant="hero"
+              commands={commands}
+              disabled={controlsDisabled}
+              onOpen={onOpenPlayer}
+              targets={
+                <PlayTargets
+                  players={model.players}
+                  selected={selected}
+                  thisDeviceGroup={thisDeviceGroup}
+                  thisDevice={thisDevice}
+                  canSetup={musicPlayers.length > 0}
+                  disabled={controlsDisabled}
+                  onChoose={choosePlayer}
+                />
+              }
+              restingActions={
+                onNavigate ? (
+                  <div className="cx-radio__targets mt-1">
+                    <button type="button" className="cx-radio-chip" onClick={() => onNavigate(LIBRARY_ROUTE)}>
+                      <Music2 size={15} aria-hidden="true" />
+                      {t('media.player.openLibrary')}
+                    </button>
+                    <button type="button" className="cx-radio-chip" onClick={() => onNavigate(RADIO_ROUTE)}>
+                      <Radio size={15} aria-hidden="true" />
+                      {t('media.player.openRadio')}
+                    </button>
+                  </div>
+                ) : null
+              }
+              queueAction={
+                selectedMusic && musicApi ? (
+                  <button
+                    type="button"
+                    className="cx-radio-chip"
+                    onClick={() => {
+                      // The queue sheet shows the player the library plays on.
+                      storeMusicPlayer(selectedMusic);
+                      setQueueOpen(true);
+                    }}
+                  >
+                    <ListMusic size={15} aria-hidden="true" />
+                    {t('music.queue.open')}
+                  </button>
+                ) : null
+              }
+            />
           ) : (
             <div className="media-surface flex flex-col gap-1 p-4">
               <h3 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
                 {t('media.nowPlaying.emptyTitle')}
               </h3>
               <p className="text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">
-                {t('media.nowPlaying.emptyDescription')}
+                {t('media.player.noneAnswering')}
               </p>
             </div>
           )}
         </section>
 
-        {/* The radio comes after what already plays, never above it; every
-            station, the player choice and the sleep timer are on the Radio page. */}
+        {/* The radio comes after the player, never above it; every station,
+            the player choice and the sleep timer are on the Radio page. */}
         <RadioShelf onOpenPage={() => onNavigate?.(RADIO_ROUTE)} />
 
-        {model.areaSections.length > 0 ? (
-          <section className="mt-8 flex flex-col gap-4 pb-6" aria-labelledby="media-rooms-title">
-            <SectionHeader id="media-rooms-title" title={t('media.section.rooms')} />
-
-            {model.areaSections.map((section) => {
-              // Cards, not entities: the count matches what is drawn below it.
-              const count = section.groups.length;
-              return (
-                <div key={section.areaId ?? 'unassigned'} className="flex flex-col gap-3">
-                  <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1 pl-1 sm:pl-0">
-                    <h3 className="text-sm font-semibold text-[color:var(--ui-text-primary)]">
-                      {section.areaName ?? t('media.area.unassigned')}
-                    </h3>
-                    <span className="text-xs font-medium text-[color:var(--ui-text-tertiary)]">
-                      {count === 1
-                        ? t('media.area.playersOne', { count })
-                        : t('media.area.playersMany', { count })}
-                    </span>
-                    {section.areaId === null ? (
-                      <span className="text-xs font-medium text-[color:var(--ui-text-tertiary)]">
-                        {t('media.area.unassignedHint')}
-                      </span>
-                    ) : null}
-                  </div>
-                  <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
-                    {section.groups.map((group) => (
-                      <PlayerCard
-                        key={group.id}
-                        group={group}
-                        variant="compact"
-                        commands={commands}
-                        disabled={controlsDisabled}
-                        onOpen={onOpenPlayer}
-                      />
-                    ))}
-                  </div>
-                </div>
-              );
-            })}
-          </section>
-        ) : null}
-
-        {model.offlineGroups.length > 0 ? (
-          <section className="mt-2 flex flex-col gap-3 pb-6" aria-labelledby="media-unreachable-title">
-            <SectionHeader id="media-unreachable-title" title={t('media.section.unreachable')} />
-            <div className="media-surface flex flex-col gap-3 p-4">
-              <p className="text-xs leading-relaxed text-[color:var(--ui-text-secondary)]">
-                {t('media.unreachable.description')}
-              </p>
-              <ul className="flex flex-wrap gap-2">
-                {model.offlineGroups.map((group) => (
-                  <li key={group.id} className="min-w-0 max-w-full">
-                    <button
-                      type="button"
-                      disabled={!onOpenPlayer}
-                      onClick={() => onOpenPlayer?.(group.primary.entityId)}
-                      className="inline-flex min-h-11 min-w-0 max-w-full items-center gap-2 rounded-full border border-[color:var(--ui-border)] bg-[color:var(--ui-surface-secondary)] px-4 text-xs transition-colors hover:border-[color:var(--ui-border-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ui-focus-ring)] disabled:cursor-default"
-                    >
-                      <span className="truncate font-medium text-[color:var(--ui-text-primary)]">{group.name}</span>
-                      {group.areaName ? (
-                        <span className="shrink-0 text-[color:var(--ui-text-tertiary)]">{group.areaName}</span>
-                      ) : null}
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          </section>
+        {queueOpen && musicApi ? (
+          <MusicActionsProvider api={musicApi} players={musicPlayers}>
+            <MusicQueueSheet api={musicApi} open onClose={() => setQueueOpen(false)} />
+          </MusicActionsProvider>
         ) : null}
       </div>
     </div>

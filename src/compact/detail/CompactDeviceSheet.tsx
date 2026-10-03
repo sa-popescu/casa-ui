@@ -137,6 +137,9 @@ type CompactDeviceSheetProps = {
   onClose: () => void;
   // Present for administrators: moves the device to another room.
   room?: DetailRoomControl;
+  // Present for administrators: gives it another name in Home Assistant.
+  // Resolves false when Home Assistant refused the change.
+  onRename?: (name: string) => Promise<boolean>;
   // A sensor's last 24 hours, oldest first; undefined while it loads.
   history?: number[];
   // The same for a switch's power meter (the card's own setting).
@@ -161,6 +164,7 @@ export function CompactDeviceSheet({
   commands,
   onClose,
   room,
+  onRename,
   history,
   consumptionHistory,
   activity,
@@ -320,9 +324,52 @@ export function CompactDeviceSheet({
             <ReadingList items={shownReadings} />
           </DetailSection>
         ) : null}
+        {onRename ? <NameField key={widget.entityId} name={presentation.name} onRename={onRename} /> : null}
         {room ? <RoomPicker room={room} /> : null}
       </div>
     </DetailSheet>
+  );
+}
+
+// The device's name in Home Assistant, changeable in place: it shows as saved
+// only once Home Assistant accepted it.
+function NameField({ name, onRename }: { name: string; onRename: (name: string) => Promise<boolean> }) {
+  const { t } = useI18n();
+  const [draft, setDraft] = useState(name);
+  const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const next = draft.trim();
+  const changed = next.length > 0 && next !== name;
+
+  return (
+    <DetailSection title={t('compact.detail.name')}>
+      <form
+        className="cx-room-row"
+        onSubmit={(event) => {
+          event.preventDefault();
+          if (!changed || saving) return;
+          setSaving(true);
+          setFailed(false);
+          void onRename(next).then((saved) => {
+            setSaving(false);
+            setFailed(!saved);
+          });
+        }}
+      >
+        <input
+          className="cx-room-select"
+          value={draft}
+          maxLength={120}
+          autoComplete="off"
+          aria-label={t('compact.detail.name')}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button type="submit" className="ui-button" disabled={!changed || saving}>
+          {t('compact.detail.nameSave')}
+        </button>
+      </form>
+      {failed ? <p className="cx-room-note cx-room-note--error">{t('compact.detail.roomFailed')}</p> : null}
+    </DetailSection>
   );
 }
 

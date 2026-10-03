@@ -108,43 +108,76 @@ describe('Media page', () => {
     expect(screen.queryByText('Nothing is playing')).toBeNull();
   });
 
-  it('draws a playing player once, under Now playing, and puts the radio after it', () => {
+  it('shows one player, the one that plays, and offers the others as a choice', () => {
     render(
       <MediaDashboard
         haConnected
         haStates={{
-          'media_player.living': { state: 'playing', mediaTitle: 'Sixteen Tons', rawAttributes: {} },
-          'media_player.kitchen': { state: 'idle', rawAttributes: {} },
+          'media_player.living': { state: 'playing', mediaTitle: 'Sixteen Tons', rawAttributes: { friendly_name: 'Living' } },
+          'media_player.kitchen': { state: 'idle', rawAttributes: { friendly_name: 'Kitchen' } },
+          'media_player.attic': { state: 'unavailable', rawAttributes: { friendly_name: 'Attic' } },
         }}
         haEntityRegistry={[
           { entityId: 'media_player.living', platform: 'cast', areaId: 'living' },
-          { entityId: 'media_player.kitchen', platform: 'cast', areaId: 'living' },
+          { entityId: 'media_player.kitchen', platform: 'cast' },
+          { entityId: 'media_player.attic', platform: 'cast' },
         ]}
         haAreas={[{ area_id: 'living', name: 'Living room' }]}
       />,
     );
 
-    expect(screen.getAllByTestId('media-card-entity:media_player.living')).toHaveLength(1);
     const nowPlaying = screen.getByRole('region', { name: 'Now playing' });
-    const others = screen.getByRole('region', { name: 'Other players' });
     expect(within(nowPlaying).getByTestId('media-card-entity:media_player.living')).not.toBeNull();
-    expect(within(others).queryByTestId('media-card-entity:media_player.living')).toBeNull();
-    expect(within(others).getByTestId('media-card-entity:media_player.kitchen')).not.toBeNull();
-    // The room heading counts the one card below it, not the playing player.
-    expect(within(others).getByText('1 player')).not.toBeNull();
+    // No list of the other players under it: they are the choices on the card.
+    expect(screen.queryByTestId('media-card-entity:media_player.kitchen')).toBeNull();
+    expect(screen.queryByRole('region', { name: 'Other players' })).toBeNull();
+    const choices = within(nowPlaying).getByRole('group', { name: 'Plays on' });
+    expect(within(choices).getByRole('button', { name: 'Living · Living room' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(choices).getByRole('button', { name: 'Kitchen' }).getAttribute('aria-pressed')).toBe('false');
+    // A player that does not answer is not a choice.
+    expect(within(choices).queryByRole('button', { name: 'Attic' })).toBeNull();
 
     const radio = screen.getByTestId('radio-shelf');
     expect(nowPlaying.compareDocumentPosition(radio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
-  it('counts players the way it draws them: one per device', () => {
+  it('shows the player that is chosen, and invites to play when it rests', () => {
+    const onNavigate = vi.fn();
+    render(
+      <MediaDashboard
+        haConnected
+        haStates={{
+          'media_player.living': { state: 'idle', rawAttributes: { friendly_name: 'Living' } },
+          'media_player.kitchen': { state: 'idle', rawAttributes: { friendly_name: 'Kitchen' } },
+        }}
+        haEntityRegistry={[
+          { entityId: 'media_player.living', platform: 'cast' },
+          { entityId: 'media_player.kitchen', platform: 'cast' },
+        ]}
+        onNavigate={onNavigate}
+      />,
+    );
+
+    expect(screen.getByTestId('media-card-entity:media_player.kitchen')).not.toBeNull();
+    expect(screen.getByRole('heading', { name: 'Nothing is playing' })).not.toBeNull();
+    // Nothing loaded: no readings that are not there.
+    expect(screen.queryByText('No position reported')).toBeNull();
+    fireEvent.click(screen.getByRole('button', { name: 'Open the Library' }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/media?tab=library');
+
+    fireEvent.click(within(screen.getByRole('group', { name: 'Plays on' })).getByRole('button', { name: 'Living' }));
+    expect(screen.getByTestId('media-card-entity:media_player.living')).not.toBeNull();
+    expect(screen.queryByTestId('media-card-entity:media_player.kitchen')).toBeNull();
+  });
+
+  it('offers one choice per device, however many integrations reach it', () => {
     render(
       <MediaDashboard
         haConnected
         haStates={{
           'media_player.bravia': { state: 'off', rawAttributes: {} },
           'media_player.bravia_remote': { state: 'off', rawAttributes: {} },
-          'media_player.kitchen': { state: 'idle', rawAttributes: {} },
+          'media_player.kitchen': { state: 'idle', rawAttributes: { friendly_name: 'Kitchen' } },
         }}
         haEntityRegistry={[
           { entityId: 'media_player.bravia', platform: 'braviatv', deviceId: 'device-tv' },
@@ -155,10 +188,11 @@ describe('Media page', () => {
       />,
     );
 
-    expect(screen.getByTestId('media-page-header').textContent).toContain('2 players');
+    const choices = within(screen.getByRole('group', { name: 'Plays on' })).getAllByRole('button');
+    expect(choices.map((button) => button.textContent)).toEqual(['Kitchen', 'Bravia']);
   });
 
-  it('opens a player from one place on its card and offers no room transfer there', () => {
+  it('opens the player from one place on its card and offers no room transfer there', () => {
     const onOpenPlayer = vi.fn();
     render(
       <MediaDashboard
@@ -184,13 +218,13 @@ describe('Media page', () => {
       />,
     );
 
-    const kitchenCard = screen.getByTestId('media-card-entity:media_player.kitchen');
-    const openButtons = within(kitchenCard)
+    const card = screen.getByTestId('media-card-entity:media_player.living');
+    const openButtons = within(card)
       .getAllByRole('button')
       .filter((button) => button.getAttribute('aria-label')?.startsWith('Open '));
     expect(openButtons).toHaveLength(1);
     fireEvent.click(at(openButtons, 0));
-    expect(onOpenPlayer).toHaveBeenCalledWith('media_player.kitchen');
+    expect(onOpenPlayer).toHaveBeenCalledWith('media_player.living');
 
     expect(screen.queryByRole('button', { name: 'Player settings' })).toBeNull();
     expect(screen.queryByText('Send to another room')).toBeNull();

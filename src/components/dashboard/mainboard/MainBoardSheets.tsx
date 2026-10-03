@@ -147,6 +147,20 @@ export function MainBoardSheets({
     }
   };
 
+  // Renames the entity in Home Assistant's registry, which every dashboard
+  // and voice assistant then follows.
+  const renameEntity = async (entityId: string, name: string) => {
+    try {
+      const result = await callHaApi({ type: 'config/entity_registry/update', entity_id: entityId, name });
+      if (result === null) return false;
+      registryService.patchRow('entity', entityId, { name });
+      return true;
+    } catch (error) {
+      console.warn('[CasaUI:detail] rename failed', error);
+      return false;
+    }
+  };
+
   return (
     <>
       {showDeviceDetail && selectedWidget ? (
@@ -185,6 +199,11 @@ export function MainBoardSheets({
                         .map((area) => ({ id: area.area_id, name: area.name })),
                       onChange: (areaId) => assignEntityArea(selectedWidget.entityId, areaId),
                     }
+                  : undefined
+              }
+              onRename={
+                canManageRooms && entityRegistry.some((entry) => entry.entityId === selectedWidget.entityId)
+                  ? (name) => renameEntity(selectedWidget.entityId, name)
                   : undefined
               }
             />
