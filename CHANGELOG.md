@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.0.2 - 2026-10-03
+
+### Changed
+
+- Home's Lights panel fills the width on every screen: rooms flow side by
+  side and wrap, each taking a share of the row in proportion to its lights,
+  and the cards grow with the panel (taller, with larger names, on big
+  screens). How many lights show before "Arată toate" follows the width (two
+  rows' worth), so a desktop shows them all.
+- The baby monitor has a status badge in the top right corner: green "LIVE"
+  with the estimated delay while new frames keep arriving, amber then red with
+  the seconds since the last frame when the picture has stopped.
+
 ## 1.0.1 - 2026-10-03
 
 ### Changed
