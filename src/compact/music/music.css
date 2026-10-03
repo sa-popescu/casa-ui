@@ -555,3 +555,61 @@
   border-radius: inherit;
   background: var(--ui-tone-media-icon-bg);
 }
+
+/* ── Mini player ───────────────────────────────────────────────────────── */
+
+/* The music that plays, on every page: the radio's mini player (radio.css)
+   with a cover and the track in a button that opens Media. */
+.cx-music-mini__open {
+  display: flex;
+  flex: 1 1 0;
+  align-items: center;
+  gap: 0.75rem;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-tile);
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-music-mini__open:disabled {
+  cursor: default;
+}
+
+.cx-music-mini__open:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.cx-music-mini__cover {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  overflow: hidden;
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-music-mini__cover img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+/* With the radio's mini player showing too, this one sits above it. */
+.cx-music-mini--stacked {
+  bottom: calc(var(--app-safe-bottom, 0px) + 1.5rem + var(--cx-radio-mini-height, 3.5rem));
+}
+
+.cx-app[data-tabbar] .cx-music-mini--stacked {
+  bottom: calc(var(--cx-tabbar-height) + var(--app-safe-bottom, 0px) + 1rem + var(--cx-radio-mini-height, 3.5rem));
+}

@@ -1,3 +1,4 @@
+import { MusicMiniPlayer } from '../../../compact/music/MusicMiniPlayer';
 import { useCallback, type ReactNode } from 'react';
 import { ActivityInbox } from '../../../compact/activity/ActivityInbox';
 import { CompactHome, type CompactHomeProps } from '../../../compact/home/CompactHome';
@@ -54,6 +55,12 @@ function selectMediaPlayers(states: HaEntityStateMap) {
     if (entityId.startsWith('media_player.')) selected[entityId] = entity;
   }
   return selected;
+}
+
+/** The music mini player, which follows the media players only. */
+export function StoreMusicMiniPlayer(props: Omit<Parameters<typeof MusicMiniPlayer>[0], 'states'>) {
+  const states = useEntityStates(selectMediaPlayers, entityMapEquality);
+  return <MusicMiniPlayer {...props} states={states} />;
 }
 
 /** The radio, which follows the media players only. */

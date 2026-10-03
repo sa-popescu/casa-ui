@@ -253,7 +253,7 @@ describe('media surface model', () => {
 });
 
 describe('what plays first', () => {
-  it('puts the player before the streaming account that repeats it', () => {
+  it('shows the player, not the streaming account that repeats it', () => {
     const playing = { state: 'playing', supportedFeatures: MEDIA_FEATURE_PLAY, rawAttributes: { media_title: 'Song' } };
     const model = buildMediaSurfaceModel({
       states: {
@@ -267,8 +267,68 @@ describe('what plays first', () => {
       deviceRegistry: [device('device-tv', 'Living Room TV'), device('device-spotify', 'A Spotify account')],
       areas: [],
     });
-    // By name alone the account would come first.
-    expect(model.activeGroups.map((group) => group.name)).toEqual(['Living Room TV', 'A Spotify account']);
+    // The account repeats the player's track: only the player is "now playing".
+    expect(model.activeGroups.map((group) => group.name)).toEqual(['Living Room TV']);
+  });
+});
+
+describe('one speaker, one card', () => {
+  const playing = (name: string, extra: Record<string, unknown> = {}) => ({
+    state: 'playing',
+    supportedFeatures: MEDIA_FEATURE_PLAY,
+    rawAttributes: { friendly_name: name, media_title: 'Song for Athene', ...extra },
+  });
+
+  it('puts a player on the card of the Music Assistant player that plays through it', () => {
+    const model = buildMediaSurfaceModel({
+      states: {
+        'media_player.casa_ui_laptop': playing('Casa UI Laptop'),
+        'media_player.casa_ui_laptop_2': playing('Casa UI Laptop', { active_queue: 'media_player.casa_ui_laptop' }),
+        'media_player.living_room_tv': { state: 'idle', supportedFeatures: MEDIA_FEATURE_PLAY, rawAttributes: { friendly_name: 'Living Room TV', active_queue: 'up9c305b57e2b5' } },
+      },
+      entityRegistry: [
+        entity('media_player.casa_ui_laptop', 'device-browser', 'casaui'),
+        entity('media_player.casa_ui_laptop_2', 'device-mass', 'music_assistant'),
+        entity('media_player.living_room_tv', 'device-tv', 'music_assistant'),
+      ],
+      deviceRegistry: [device('device-browser', 'Casa UI Laptop'), device('device-mass', 'Casa UI Laptop'), device('device-tv', 'Living Room TV')],
+      areas: [],
+    });
+    expect(model.cardCount).toBe(2);
+    expect(model.activeGroups).toHaveLength(1);
+    const [card] = model.activeGroups;
+    expect(card?.entityIds.sort()).toEqual(['media_player.casa_ui_laptop', 'media_player.casa_ui_laptop_2']);
+    expect(card?.mergeEvidence).toBe('driver');
+  });
+
+  it('takes the account that repeats a playing track out of now playing, and only then', () => {
+    const registry = [
+      entity('media_player.living_room_tv', 'device-tv', 'music_assistant'),
+      entity('media_player.spotify_ana', 'device-spotify', 'spotify'),
+    ];
+    const devices = [device('device-tv', 'Living Room TV'), device('device-spotify', 'A Spotify account')];
+    const account = (title: string) => ({ state: 'playing', supportedFeatures: MEDIA_FEATURE_PLAY, rawAttributes: { friendly_name: 'A Spotify account', media_title: title } });
+    const tv = { state: 'playing', supportedFeatures: MEDIA_FEATURE_PLAY, rawAttributes: { friendly_name: 'Living Room TV', media_title: 'Hanging Around (1996 Remaster)' } };
+
+    const repeated = buildMediaSurfaceModel({
+      states: { 'media_player.living_room_tv': tv, 'media_player.spotify_ana': account('Hanging Around - 1996 Remaster') },
+      entityRegistry: registry,
+      deviceRegistry: devices,
+      areas: [],
+    });
+    expect(repeated.activeGroups.map((group) => group.name)).toEqual(['Living Room TV']);
+    expect(repeated.activeCount).toBe(1);
+    // Still on the page, among the other players.
+    expect(repeated.areaSections.flatMap((section) => section.groups.map((group) => group.name))).toEqual(['A Spotify account']);
+
+    // Playing something else (on a phone, say): it keeps its own card.
+    const apart = buildMediaSurfaceModel({
+      states: { 'media_player.living_room_tv': tv, 'media_player.spotify_ana': account('Another Song') },
+      entityRegistry: registry,
+      deviceRegistry: devices,
+      areas: [],
+    });
+    expect(apart.activeGroups.map((group) => group.name)).toEqual(['Living Room TV', 'A Spotify account']);
   });
 });
 

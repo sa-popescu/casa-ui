@@ -41,6 +41,7 @@ import { useMediaEntityCommands } from '../components/dashboard/mainboard/useMed
 import { RangeField } from '../compact/detail/DetailParts';
 import { useThisDevicePlayer } from '../compact/devices/useThisDevicePlayer';
 import { MediaTabs } from '../compact/media/MediaTabs';
+import { isMusicAssistantCover, useMusicCover } from '../compact/music/useMusicCover';
 import { RADIO_ROUTE } from '../compact/media/mediaTabRoute';
 import { useRadioPlayer } from '../compact/radio/RadioPlayerContext';
 import type { RadioPlayer } from '../compact/radio/radioModel';
@@ -123,14 +124,22 @@ function MediaArtwork({
   const { metadata } = group.primary;
   const sizeClass = size === 'hero' ? 'h-40 w-40 sm:h-48 sm:w-48' : 'h-16 w-16';
   const DeviceIcon = resolveDeviceIcon(metadata.deviceClass);
+  // Music Assistant's covers sit on its own local address, which a page
+  // opened over https cannot load: they come through the integration's relay.
+  const relayedPlayer = isMusicAssistantCover(metadata.imageUrl) ? group.primary.entityId : null;
+  const relayedCover = useMusicCover(relayedPlayer, metadata.title);
+  const imageUrl = relayedPlayer ? relayedCover : metadata.imageUrl;
+  // A cover that does not load gives way to the icon, not to its alt text.
+  const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
 
-  if (metadata.imageUrl) {
+  if (imageUrl && failedUrl !== imageUrl) {
     return (
       <img
-        src={metadata.imageUrl}
+        src={imageUrl}
         alt={t('media.card.artworkAlt', { title: metadata.title ?? group.name })}
         loading="lazy"
         className={cn('media-artwork shrink-0 object-cover', sizeClass)}
+        onError={() => setFailedUrl(imageUrl)}
       />
     );
   }
@@ -468,7 +477,9 @@ function MetadataLine({ group }: { group: MediaSurfaceGroup }) {
 /** The provenance line on a merged card, so the fold is never a surprise. */
 function MergeNote({ group }: { group: MediaSurfaceGroup }) {
   const { t } = useI18n();
-  if (group.mergeEvidence === 'single') {
+  // A Music Assistant player and the player it plays through are one speaker
+  // by design; there is nothing to explain.
+  if (group.mergeEvidence === 'single' || group.mergeEvidence === 'driver') {
     return null;
   }
   const count = Math.max(group.integrations.length, group.entityIds.length);

@@ -5,7 +5,9 @@ import { HaDataProvider } from '../../context/HaDataContext';
 import { CompactSidebar, CompactTabBar } from '../../compact/shell/CompactNavigation';
 import { ShellActivityProvider } from '../../compact/shell/ShellActivity';
 import { DeviceAgentProvider } from '../../compact/devices/DeviceAgent';
+import { MEDIA_ROUTE, mediaTabOf } from '../../compact/media/mediaTabRoute';
 import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
+import { HaApiProvider } from '../../compact/shell/HaApiContext';
 import { StaleDataLabel } from '../../compact/tablet/StaleDataMarker';
 import { WallTabletLayer } from '../../compact/tablet/WallTabletLayer';
 import { WallTabletShellProvider, useWallTabletShellValue } from '../../compact/tablet/wallTabletShell';
@@ -35,7 +37,7 @@ import { MainBoardRoutes } from './mainboard/MainBoardRoutes';
 import { MainBoardSheets } from './mainboard/MainBoardSheets';
 import { SecurityQuickAuthLayer } from './mainboard/SecurityQuickAuthLayer';
 import { BoardCommandToasts, EditToolbarLayer, MainGuideLayer } from './mainboard/ShellLayers';
-import { StoreActivityInbox, StoreRadioPlayerProvider } from './mainboard/storeViews';
+import { StoreActivityInbox, StoreMusicMiniPlayer, StoreRadioPlayerProvider } from './mainboard/storeViews';
 import { toTrimmedString } from './mainboard/mainBoardValueUtils';
 import { useActivityFeeds } from './mainboard/useActivityFeeds';
 import { useActivityInbox } from './mainboard/useActivityInbox';
@@ -298,6 +300,7 @@ function MainBoardShell({
       page={navigation.currentNavigationRoute}
       onNavigate={navigation.navigateWithinDashboard}
     >
+    <HaApiProvider connected={isHaConnected} callApi={callHaApi}>
     <ShellActivityProvider value={inbox.shellActivity}>
     <WallTabletShellProvider value={tablet.value}>
     <div
@@ -467,6 +470,13 @@ function MainBoardShell({
       />
       {/* The Radio page shows the same player at its top. */}
       <RadioMiniPlayer hidden={navigation.isRadioView} />
+      {/* The music that plays, on every page but the one that shows it in full. */}
+      <StoreMusicMiniPlayer
+        connected={isHaConnected}
+        callService={callHaService}
+        hidden={navigation.isMediaView && mediaTabOf(navigation.currentNavigationRoute) === null}
+        onOpen={() => navigation.navigateWithinDashboard(MEDIA_ROUTE)}
+      />
 
       <WallTabletLayer
         settings={wallTablet}
@@ -483,6 +493,7 @@ function MainBoardShell({
     </div>
     </WallTabletShellProvider>
     </ShellActivityProvider>
+    </HaApiProvider>
     </DeviceAgentProvider>
     </StoreRadioPlayerProvider>
     </SensitiveActionGateProvider>

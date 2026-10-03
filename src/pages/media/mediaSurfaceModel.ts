@@ -11,7 +11,10 @@
  *
  *   1. they carry the same `device_id` in the entity registry, or
  *   2. their devices share a connection tuple (the MAC address and friends)
- *      in the device registry.
+ *      in the device registry, or
+ *   3. one is the Music Assistant player that plays through the other: a
+ *      Music Assistant player made from a Home Assistant media player names
+ *      that entity as its queue (`active_queue`), so the two are one speaker.
  *
  * Nothing else merges. A matching name, a matching area, a matching model
  * string are all guesses, and a wrong merge hides a player the user owns
@@ -28,10 +31,10 @@ import { toTrimmedString } from '../../utils/values';
 export const MEDIA_PLAYER_ENTITY_PREFIX = 'media_player.';
 
 /** How a card came to hold more than one entity. */
-export type MediaMergeEvidence = 'single' | 'device' | 'connection';
+export type MediaMergeEvidence = 'single' | 'device' | 'connection' | 'driver';
 
 /** How a single entity reached its physical-player identity. */
-export type MediaEntityEvidence = 'unlinked' | 'device' | 'connection';
+export type MediaEntityEvidence = 'unlinked' | 'device' | 'connection' | 'driver';
 
 export type MediaDeduplicationDecision = {
   entityId: string;
@@ -245,6 +248,7 @@ export function resolveMediaDeduplicationKeys(
 
 function resolveMergeEvidence(decisions: MediaDeduplicationDecision[]): MediaMergeEvidence {
   if (decisions.length <= 1) return 'single';
+  if (decisions.some((decision) => decision.evidence === 'driver')) return 'driver';
   const deviceIds = new Set(decisions.map((decision) => decision.deviceId));
   return deviceIds.size <= 1 ? 'device' : 'connection';
 }
@@ -458,12 +462,59 @@ function buildGroup({
   };
 }
 
+const MUSIC_ASSISTANT_PLATFORM = 'music_assistant';
+
+/**
+ * Puts a Home Assistant player on the card of the Music Assistant player that
+ * plays through it: Music Assistant's `active_queue` names the entity it
+ * drives. Without this the same speaker shows twice whenever it plays.
+ */
+function mergeDrivenPlayers(
+  decisions: MediaDeduplicationDecision[],
+  states: HaEntityStateMap,
+  entityRegistryById: Map<string, HaEntityRegistryEntry>,
+): MediaDeduplicationDecision[] {
+  const byEntityId = new Map(decisions.map((decision) => [decision.entityId, decision] as const));
+  const keyOfDriven = new Map<string, string>();
+  decisions.forEach((decision) => {
+    if (entityRegistryById.get(decision.entityId)?.platform !== MUSIC_ASSISTANT_PLATFORM) return;
+    const driven = states[decision.entityId]?.rawAttributes?.active_queue;
+    if (typeof driven !== 'string' || driven === decision.entityId || !byEntityId.has(driven)) return;
+    if (entityRegistryById.get(driven)?.platform === MUSIC_ASSISTANT_PLATFORM) return;
+    keyOfDriven.set(driven, decision.key);
+  });
+  if (keyOfDriven.size === 0) return decisions;
+  return decisions.map((decision) => {
+    const key = keyOfDriven.get(decision.entityId);
+    return key ? { ...decision, key, evidence: 'driver' as const } : decision;
+  });
+}
+
 // A streaming account's own entity (Spotify's) repeats what one of the
 // players plays: the player comes first, the account after it.
 const ACCOUNT_PLATFORMS = new Set(['spotify']);
 
 function isAccountMirror(group: MediaSurfaceGroup) {
   return group.integrations.length > 0 && group.integrations.every((platform) => ACCOUNT_PLATFORMS.has(platform));
+}
+
+// "Hanging Around (1996 Remaster)" and "Hanging Around - 1996 Remaster" are one track.
+function titleKey(group: MediaSurfaceGroup) {
+  return (group.primary.metadata.title ?? '').toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+}
+
+/**
+ * The account entities that only repeat what a player in the house plays: the
+ * same track, on a player's card already. They leave "now playing" for the
+ * list of other players.
+ */
+function resolveRepeatedAccounts(groups: readonly MediaSurfaceGroup[]) {
+  const playing = new Set(
+    groups.filter((group) => group.isActive && !isAccountMirror(group)).map(titleKey).filter(Boolean),
+  );
+  return new Set(
+    groups.filter((group) => group.isActive && isAccountMirror(group) && playing.has(titleKey(group))).map((group) => group.id),
+  );
 }
 
 function compareGroups(left: MediaSurfaceGroup, right: MediaSurfaceGroup) {
@@ -491,7 +542,11 @@ export function buildMediaSurfaceModel({
   const deviceRegistryById = new Map(deviceRegistry.map((entry) => [entry.id, entry] as const));
   const areaNameById = new Map(areas.map((area) => [area.area_id, area.name] as const));
 
-  const decisions = resolveMediaDeduplicationKeys(entityIds, entityRegistry, deviceRegistry);
+  const decisions = mergeDrivenPlayers(
+    resolveMediaDeduplicationKeys(entityIds, entityRegistry, deviceRegistry),
+    states,
+    entityRegistryById,
+  );
   const decisionsByKey = new Map<string, MediaDeduplicationDecision[]>();
   decisions.forEach((decision) => {
     const bucket = decisionsByKey.get(decision.key);
@@ -517,6 +572,7 @@ export function buildMediaSurfaceModel({
     )
     .sort(compareGroups);
 
+  const repeatedAccounts = resolveRepeatedAccounts(groups);
   const offlineGroups = groups.filter((group) => group.activityRank >= OFFLINE_RANK_FROM);
   const areaSections: MediaAreaSection[] = [];
   const sectionIndexByKey = new Map<string, number>();
@@ -524,7 +580,7 @@ export function buildMediaSurfaceModel({
     // A player that does not answer is listed once at the end of the page
     // instead of taking a full card with controls in its room, and one that
     // plays already has its card under "Now playing".
-    if (group.activityRank >= OFFLINE_RANK_FROM || group.isActive) return;
+    if (group.activityRank >= OFFLINE_RANK_FROM || (group.isActive && !repeatedAccounts.has(group.id))) return;
     const sectionKey = group.areaId ?? '';
     const existingIndex = sectionIndexByKey.get(sectionKey);
     const existingSection = existingIndex === undefined ? undefined : areaSections[existingIndex];
@@ -547,7 +603,7 @@ export function buildMediaSurfaceModel({
     return (left.areaName ?? '').localeCompare(right.areaName ?? '');
   });
 
-  const activeGroups = groups.filter((group) => group.isActive);
+  const activeGroups = groups.filter((group) => group.isActive && !repeatedAccounts.has(group.id));
 
   return {
     groups,
