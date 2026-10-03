@@ -78,6 +78,37 @@ describe('client error reporting on the page', () => {
     expect(queued()).toEqual([]);
   });
 
+  it('skips the WebRTC player\'s teardown race but keeps its other errors', async () => {
+    const clientLog = await loadClientLog();
+    uninstall = clientLog.installClientLogCollector();
+    const chrome = new DOMException(
+      "Failed to read the 'buffered' property from 'SourceBuffer': This SourceBuffer has been removed from the parent media source.",
+      'InvalidStateError',
+    );
+    Object.defineProperty(chrome, 'stack', {
+      value: 'InvalidStateError: Failed\n    at SourceBuffer.<anonymous> (https://ha.local/webrtc/video-rtc.js:452:40)',
+    });
+    const safari = new DOMException('The object is in an invalid state.', 'InvalidStateError');
+    Object.defineProperty(safari, 'stack', { value: '@https://ha.local/webrtc/video-rtc.js:452:39' });
+    window.dispatchEvent(new ErrorEvent('error', { error: chrome, message: chrome.message }));
+    window.dispatchEvent(new ErrorEvent('error', { error: safari, message: safari.message }));
+    window.dispatchEvent(
+      new ErrorEvent('error', {
+        message: 'Uncaught InvalidStateError: The object is in an invalid state.',
+        filename: 'https://ha.local/webrtc/video-rtc.js',
+        lineno: 452,
+        colno: 39,
+      }),
+    );
+    // The same error from Casa UI's own code is still a crash.
+    const own = new DOMException('The object is in an invalid state.', 'InvalidStateError');
+    Object.defineProperty(own, 'stack', { value: '    at play (https://ha.local/casaui_static/assets/a.js:1:2)' });
+    window.dispatchEvent(new ErrorEvent('error', { error: own, message: own.message }));
+    expect(queued().map(({ kind, message }) => ({ kind, message }))).toEqual([
+      { kind: 'crash', message: 'InvalidStateError: The object is in an invalid state.' },
+    ]);
+  });
+
   it('tells a failed chunk load from a crash', async () => {
     const clientLog = await loadClientLog();
     uninstall = clientLog.installClientLogCollector();

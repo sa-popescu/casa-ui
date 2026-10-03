@@ -27,6 +27,25 @@
   -webkit-touch-callout: none;
   -webkit-tap-highlight-color: transparent;
   animation: cx-screensaver-in 700ms ease-out both;
+  /* The clock and the weather scale with the sizes chosen in Settings. */
+  --cx-ss-clock: 1;
+  --cx-ss-weather: 1;
+}
+
+.cx-screensaver[data-clock-size="medium"] {
+  --cx-ss-clock: 0.8;
+}
+
+.cx-screensaver[data-clock-size="huge"] {
+  --cx-ss-clock: 1.15;
+}
+
+.cx-screensaver[data-weather-size="medium"] {
+  --cx-ss-weather: 0.65;
+}
+
+.cx-screensaver[data-weather-size="huge"] {
+  --cx-ss-weather: 1.25;
 }
 
 .cx-screensaver__content {
@@ -40,15 +59,41 @@
 
 /* A landscape tablet: the time on the left, the home on the right. */
 @media (orientation: landscape) and (min-width: 56rem) {
-  .cx-screensaver__content {
+  .cx-screensaver[data-layout="side"] .cx-screensaver__content {
     grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
     align-items: center;
     column-gap: 4rem;
   }
 
-  .cx-screensaver__actions {
+  .cx-screensaver[data-layout="side"] .cx-screensaver__actions {
     grid-column: 1 / -1;
   }
+}
+
+/* Stacked: everything in one centred column, the weather beside the indoor
+   reading under the clock. */
+.cx-screensaver[data-layout="stacked"] .cx-screensaver__content {
+  gap: var(--ui-space-6);
+  justify-items: center;
+  text-align: center;
+}
+
+.cx-screensaver[data-layout="stacked"] .cx-screensaver__facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-4) 3rem;
+}
+
+.cx-screensaver[data-layout="stacked"] .cx-screensaver__attention {
+  flex: 1 1 100%;
+  max-width: 40rem;
+  text-align: left;
+}
+
+.cx-screensaver[data-layout="stacked"] .cx-screensaver__actions {
+  width: 100%;
 }
 
 .cx-screensaver__time {
@@ -57,7 +102,7 @@
 
 .cx-screensaver__clock {
   display: block;
-  font-size: clamp(4.5rem, 13vw, 11.5rem);
+  font-size: calc(clamp(4.5rem, 13vw, 11.5rem) * var(--cx-ss-clock));
   font-weight: 300;
   line-height: 0.95;
   letter-spacing: -0.045em;
@@ -87,6 +132,44 @@
   display: grid;
   gap: var(--ui-space-6);
   min-width: 0;
+}
+
+/* The weather outside: the icon and the temperature in proportion with the
+   clock, the condition under the temperature. */
+.cx-screensaver__weather {
+  display: flex;
+  align-items: center;
+  gap: calc(var(--ui-space-4) * var(--cx-ss-weather));
+  min-width: 0;
+}
+
+.cx-screensaver__weather-icon {
+  flex-shrink: 0;
+  width: calc(clamp(3.25rem, 7.5vw, 7rem) * var(--cx-ss-weather));
+  height: calc(clamp(3.25rem, 7.5vw, 7rem) * var(--cx-ss-weather));
+  color: var(--ui-text-secondary);
+}
+
+.cx-screensaver__weather-text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  text-align: left;
+}
+
+.cx-screensaver__weather-value {
+  font-size: calc(clamp(3.5rem, 8vw, 7.5rem) * var(--cx-ss-weather));
+  font-weight: 400;
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-screensaver__weather-label {
+  margin-top: var(--ui-space-1);
+  font-size: clamp(1.125rem, 2vw, 1.75rem);
+  font-weight: 500;
+  color: var(--ui-text-secondary);
 }
 
 .cx-screensaver__fact {

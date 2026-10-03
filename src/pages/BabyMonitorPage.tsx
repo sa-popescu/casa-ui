@@ -44,15 +44,18 @@ export default function BabyMonitorPage() {
 
   return (
     <div className="fixed inset-0 z-1000 bg-black" data-testid="baby-monitor-page">
-      {/* Only the back button takes input; taps elsewhere reach the player. */}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-gradient-to-b from-black/55 to-transparent px-4 pb-8 pt-[calc(var(--app-safe-top,0px)+12px)]">
+      {/* Only the back button takes input; taps elsewhere reach the player.
+          The button carries its own near-opaque surface, a light border and a
+          shadow, so it reads over any picture, dark night vision or bright day. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-linear-to-b from-black/70 to-transparent pb-10 pl-[calc(var(--app-safe-left,0px)+12px)] pr-[calc(var(--app-safe-right,0px)+12px)] pt-[calc(var(--app-safe-top,0px)+12px)]">
         <button
           type="button"
           onClick={() => leaveStandaloneRoute(navigate, location.state)}
-          aria-label={t('babyMonitor.back')}
-          className="pointer-events-auto flex h-11 w-11 items-center justify-center rounded-full bg-black/45 text-white hover:bg-black/60 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="pointer-events-auto inline-flex h-12 min-w-12 shrink-0 items-center gap-1.5 rounded-full border-2 border-white/70 bg-black/80 pl-2.5 pr-5 text-base font-semibold text-white shadow-[0_2px_12px_rgb(0_0_0/0.6)] hover:bg-black focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-white"
+          data-testid="baby-monitor-back"
         >
-          <ChevronLeft className="h-5 w-5" aria-hidden="true" />
+          <ChevronLeft className="h-6 w-6" strokeWidth={2.5} aria-hidden="true" />
+          {t('babyMonitor.back')}
         </button>
         <h1 ref={titleRef} tabIndex={-1} className="text-base font-semibold text-white outline-none">
           {t('babyMonitor.title')}

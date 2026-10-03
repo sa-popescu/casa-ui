@@ -21,6 +21,14 @@ export type WallTabletNightMode = 'off' | 'window' | 'sun';
 export const WALL_TABLET_QUICK_DOMAINS = ['scene', 'script', 'light', 'switch'] as const;
 export const WALL_TABLET_MAX_QUICK_BUTTONS = 4;
 
+/** How the screensaver is laid out: the time beside the home, or everything centred in one column. */
+export const WALL_TABLET_LAYOUTS = ['side', 'stacked'] as const;
+export type WallTabletLayout = (typeof WALL_TABLET_LAYOUTS)[number];
+
+/** The size of the screensaver's clock and of its weather, read from across the room. */
+export const WALL_TABLET_SIZES = ['medium', 'large', 'huge'] as const;
+export type WallTabletSize = (typeof WALL_TABLET_SIZES)[number];
+
 export type WallTabletSettings = {
   enabled: boolean;
   idleMinutes: WallTabletIdleMinutes;
@@ -30,6 +38,10 @@ export type WallTabletSettings = {
   nightEnd: string;
   /** A binary_sensor whose "on" wakes the screen and restarts the idle timer. */
   motionEntityId: string | null;
+  layout: WallTabletLayout;
+  clockSize: WallTabletSize;
+  weatherSize: WallTabletSize;
+  showDate: boolean;
   showWeather: boolean;
   showIndoor: boolean;
   showAttention: boolean;
@@ -45,6 +57,10 @@ export const DEFAULT_WALL_TABLET_SETTINGS: Readonly<WallTabletSettings> = {
   nightStart: '23:00',
   nightEnd: '07:00',
   motionEntityId: null,
+  layout: 'side',
+  clockSize: 'large',
+  weatherSize: 'large',
+  showDate: true,
   showWeather: true,
   showIndoor: true,
   showAttention: true,
@@ -74,6 +90,10 @@ function booleanOr(value: unknown, fallback: boolean) {
   return typeof value === 'boolean' ? value : fallback;
 }
 
+function oneOf<T extends string>(options: readonly T[], value: unknown, fallback: T): T {
+  return (options as readonly unknown[]).includes(value) ? (value as T) : fallback;
+}
+
 /**
  * Settings from whatever was stored: every field is checked on its own, so an
  * older or hand-edited value keeps what is valid and falls back for the rest.
@@ -99,6 +119,10 @@ export function parseWallTabletSettings(raw: unknown): WallTabletSettings {
     nightStart: isClockTime(source.nightStart) ? source.nightStart : defaults.nightStart,
     nightEnd: isClockTime(source.nightEnd) ? source.nightEnd : defaults.nightEnd,
     motionEntityId: isMotionEntityId(source.motionEntityId) ? source.motionEntityId : null,
+    layout: oneOf(WALL_TABLET_LAYOUTS, source.layout, defaults.layout),
+    clockSize: oneOf(WALL_TABLET_SIZES, source.clockSize, defaults.clockSize),
+    weatherSize: oneOf(WALL_TABLET_SIZES, source.weatherSize, defaults.weatherSize),
+    showDate: booleanOr(source.showDate, defaults.showDate),
     showWeather: booleanOr(source.showWeather, defaults.showWeather),
     showIndoor: booleanOr(source.showIndoor, defaults.showIndoor),
     showAttention: booleanOr(source.showAttention, defaults.showAttention),

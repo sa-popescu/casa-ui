@@ -9,8 +9,11 @@ import {
   WALL_TABLET_IDLE_MINUTES,
   WALL_TABLET_MAX_QUICK_BUTTONS,
   WALL_TABLET_QUICK_DOMAINS,
+  WALL_TABLET_SIZES,
   type WallTabletIdleMinutes,
+  type WallTabletLayout,
   type WallTabletNightMode,
+  type WallTabletSize,
 } from '../../services/wallTabletSettings';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { useWallTabletShell } from './wallTabletShell';
@@ -24,6 +27,12 @@ const QUICK_GROUP_KEYS: Record<(typeof WALL_TABLET_QUICK_DOMAINS)[number], Trans
   script: 'wallTablet.settings.group.scripts',
   light: 'wallTablet.settings.group.lights',
   switch: 'wallTablet.settings.group.switches',
+};
+
+const SIZE_LABEL_KEYS: Record<WallTabletSize, TranslationKey> = {
+  medium: 'wallTablet.settings.size.medium',
+  large: 'wallTablet.settings.size.large',
+  huge: 'wallTablet.settings.size.huge',
 };
 
 function nameOf(entityId: string, entity: HaEntityState | undefined) {
@@ -129,6 +138,14 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
     { value: 'window', label: t('wallTablet.settings.night.window') },
     { value: 'sun', label: t('wallTablet.settings.night.sun') },
   ];
+  const layoutOptions: SegmentedOption<WallTabletLayout>[] = [
+    { value: 'side', label: t('wallTablet.settings.layout.side') },
+    { value: 'stacked', label: t('wallTablet.settings.layout.stacked') },
+  ];
+  const sizeOptions: SegmentedOption<WallTabletSize>[] = WALL_TABLET_SIZES.map((size) => ({
+    value: size,
+    label: t(SIZE_LABEL_KEYS[size]),
+  }));
   const hasSun = Boolean(states['sun.sun']);
   const canAddQuick = settings.quickEntityIds.length < WALL_TABLET_MAX_QUICK_BUTTONS;
 
@@ -159,6 +176,16 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
               options={idleOptions}
               value={String(settings.idleMinutes)}
               onChange={(value) => update({ idleMinutes: Number(value) as WallTabletIdleMinutes })}
+            />
+          }
+        />
+        <Row
+          title={t('wallTablet.settings.showDate')}
+          control={
+            <Switch
+              checked={settings.showDate}
+              onChange={(showDate) => update({ showDate })}
+              label={t('wallTablet.settings.showDate')}
             />
           }
         />
@@ -264,6 +291,47 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
                 </p>
               )}
             </div>
+          }
+        />
+      </Group>
+
+      <Group title={t('wallTablet.settings.section.look')}>
+        <Row
+          stacked
+          title={t('wallTablet.settings.layout')}
+          description={t('wallTablet.settings.layoutHint')}
+          control={
+            <SegmentedControl
+              label={t('wallTablet.settings.layout')}
+              options={layoutOptions}
+              value={settings.layout}
+              onChange={(layout) => update({ layout })}
+            />
+          }
+        />
+        <Row
+          stacked
+          title={t('wallTablet.settings.clockSize')}
+          control={
+            <SegmentedControl
+              label={t('wallTablet.settings.clockSize')}
+              options={sizeOptions}
+              value={settings.clockSize}
+              onChange={(clockSize) => update({ clockSize })}
+            />
+          }
+        />
+        <Row
+          stacked
+          title={t('wallTablet.settings.weatherSize')}
+          description={settings.showWeather ? undefined : t('wallTablet.settings.weatherSizeHidden')}
+          control={
+            <SegmentedControl
+              label={t('wallTablet.settings.weatherSize')}
+              options={sizeOptions}
+              value={settings.weatherSize}
+              onChange={(weatherSize) => update({ weatherSize })}
+            />
           }
         />
       </Group>

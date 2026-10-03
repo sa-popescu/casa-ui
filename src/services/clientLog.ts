@@ -28,6 +28,19 @@ const CHUNK_LOAD_MESSAGE =
   /failed to fetch dynamically imported module|error loading dynamically imported module|importing a module script failed|unable to preload css|loading (?:css )?chunk \S+ failed|chunkloaderror/i;
 // Noise the browser raises without anything being broken.
 const IGNORED_MESSAGE = /^script error\.?$|resizeobserver loop/i;
+// The live camera player of the WebRTC Camera integration (video-rtc.js,
+// loaded by webrtc-camera and bebe-live-card) reads `sourceBuffer.buffered`
+// in an `updateend` listener that can still fire after the stream was torn
+// down (leaving the baby monitor, a player restart). The browser then throws
+// InvalidStateError at the window. The picture is not affected and the code
+// is not Casa UI's, so it is not reported as a Casa UI crash.
+const PLAYER_TEARDOWN_MESSAGE = /^InvalidStateError\b/;
+const PLAYER_SCRIPT_FRAME = /\/webrtc\/video-rtc\.js:\d+/;
+
+/** The WebRTC player's harmless teardown race (see PLAYER_TEARDOWN_MESSAGE). */
+export function isLiveCameraPlayerTeardownError(message: string, stack: string | null): boolean {
+  return PLAYER_TEARDOWN_MESSAGE.test(message) && stack !== null && PLAYER_SCRIPT_FRAME.test(stack);
+}
 
 function readDeviceLabel(): string | null {
   const storage = getSafeStorage();
@@ -109,6 +122,7 @@ function reportThrown(kind: ClientLogKind, thrown: unknown, extraStack?: string 
   if (!message || IGNORED_MESSAGE.test(message)) return;
   // An aborted request is somebody's decision, not a fault.
   if (isErrorLike(thrown) && thrown.name === 'AbortError') return;
+  if (isLiveCameraPlayerTeardownError(message, stack)) return;
   const effectiveKind = kind !== 'bridge' && kind !== 'command' && isChunkLoadMessage(message) ? 'chunk_load' : kind;
   const combined = [stack, extraStack ? `Components:\n${extraStack}` : null].filter(Boolean).join('\n');
   report({ kind: effectiveKind, message, stack: combined || null });
@@ -157,10 +171,12 @@ export function installClientLogCollector(target: Window = window): () => void {
     // Without the error object only the text and the place are known.
     const message = typeof event.message === 'string' ? event.message : '';
     if (!message || IGNORED_MESSAGE.test(message)) return;
+    const stack = event.filename ? `    at ${event.filename}:${event.lineno}:${event.colno}` : null;
+    if (isLiveCameraPlayerTeardownError(message.replace(/^Uncaught\s+/, ''), stack)) return;
     report({
       kind: isChunkLoadMessage(message) ? 'chunk_load' : 'crash',
       message,
-      stack: event.filename ? `    at ${event.filename}:${event.lineno}:${event.colno}` : null,
+      stack,
     });
   };
   const onRejection = (event: PromiseRejectionEvent) => reportThrown('unhandled', event.reason);

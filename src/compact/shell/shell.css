@@ -241,6 +241,49 @@
   flex: 1 1 auto;
 }
 
+/* Short screens (a 1280×800 or 1024×768 tablet, a landscape phone): the same
+   entries with less air between them, so the whole list fits without a
+   scroll. Targets stay at the 44 px minimum. */
+@media (max-height: 880px) {
+  .cx-sidebar {
+    gap: 0.5rem;
+    padding-top: calc(var(--app-safe-top) + 0.625rem);
+    padding-bottom: calc(var(--app-safe-bottom) + 0.625rem);
+  }
+
+  .cx-sidebar__brand {
+    min-height: 2.75rem;
+  }
+
+  .cx-nav-divider,
+  .cx-sidebar[data-variant="rail"] .cx-nav-divider {
+    margin-top: 0;
+    margin-bottom: 0;
+  }
+
+  .cx-sidebar[data-variant="rail"] .cx-nav-list {
+    gap: 2px;
+  }
+
+  .cx-sidebar[data-variant="rail"] .cx-nav-item {
+    width: 2.75rem;
+    height: 2.75rem;
+    min-height: 2.75rem;
+  }
+
+  .cx-sidebar__user {
+    min-height: 2.75rem;
+    padding-top: 0.25rem;
+  }
+}
+
+/* Very short screens: the brand is decoration, the entries are not. */
+@media (max-height: 680px) {
+  .cx-sidebar__brand {
+    display: none;
+  }
+}
+
 .cx-sidebar__user {
   display: flex;
   align-items: center;

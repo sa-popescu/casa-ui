@@ -143,7 +143,7 @@ export function useCompactNavItems({
   // TV and Radio sit right after Media in the sidebar. The phone's four tab
   // slots keep the main rooms of the app, so there both are one tap away in More.
   const mediaNavIndex = compactPrimaryNavItems.findIndex((item) => item.id === 'media');
-  const sidebarPrimaryItems =
+  const primaryWithMedia =
     mediaNavIndex >= 0
       ? [
           ...compactPrimaryNavItems.slice(0, mediaNavIndex + 1),
@@ -155,6 +155,14 @@ export function useCompactNavItems({
   const babyNavItems: CompactNavItem[] = isBabyMonitorAvailable
     ? [{ id: 'baby', label: t('babyMonitor.title'), icon: Video, onSelect: onOpenBabyMonitor }]
     : [];
+  // The baby monitor is opened in a hurry, often from the wall tablet: it sits
+  // right after Home so no short screen hides it below the fold of the rail.
+  const homeNavIndex = primaryWithMedia.findIndex((item) => item.id === 'home');
+  const sidebarPrimaryItems = [
+    ...primaryWithMedia.slice(0, homeNavIndex + 1),
+    ...babyNavItems,
+    ...primaryWithMedia.slice(homeNavIndex + 1),
+  ];
   const activityNavItem: CompactNavItem = {
     id: 'activity',
     label: t('compact.nav.activity'),
@@ -195,17 +203,17 @@ export function useCompactNavItems({
 
   return {
     sidebarPrimaryItems,
-    // The sidebar's second group: tools and the baby monitor.
-    sidebarSecondaryItems: [...compactToolNavItems, ...babyNavItems],
+    // The sidebar's second group: the tools.
+    sidebarSecondaryItems: compactToolNavItems,
     // Home has its own Edit button on tablets and desktops.
     sidebarUtilityItems: [activityNavItem, ...(editNavItem && !isHomeView ? [editNavItem] : []), settingsNavItem],
     tabItems: compactPrimaryNavItems.slice(0, 4),
     moreItems: [
+      ...babyNavItems,
       tvNavItem,
       radioNavItem,
       ...compactPrimaryNavItems.slice(4),
       ...compactToolNavItems,
-      ...babyNavItems,
       activityNavItem,
       ...(editNavItem ? [editNavItem] : []),
       settingsNavItem,

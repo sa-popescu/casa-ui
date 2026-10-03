@@ -627,9 +627,9 @@ export function CompactHome(props: CompactHomeProps) {
           </button>
         </div>
       ) : (
-        // The showcase: the hero on one side; the lights, what the house is
-        // like (the glance row) and its modes on the other. One column on
-        // phones, with the lights right under the hero.
+        // The showcase: the hero as a band across the top, then the lights,
+        // what the house is like (the glance row) and its modes. One column
+        // everywhere, so the lights always sit right under the weather.
         <div className="cx-home-showcase">
           <div className="cx-home-showcase__grid">
             <HomeHero

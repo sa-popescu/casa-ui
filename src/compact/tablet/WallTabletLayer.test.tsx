@@ -138,6 +138,19 @@ describe('WallTabletLayer', () => {
     expect(document.activeElement).toBe(screensaver);
   });
 
+  it('follows the chosen layout, sizes and blocks', () => {
+    renderLayer({
+      settings: settingsWith({ layout: 'stacked', clockSize: 'huge', weatherSize: 'medium', showDate: false, showAttention: false }),
+    });
+    advance(MINUTE);
+
+    const screensaver = screen.getByRole('dialog', { name: 'Screensaver' });
+    expect(screensaver.dataset).toMatchObject({ layout: 'stacked', clockSize: 'huge', weatherSize: 'medium' });
+    expect(screensaver.textContent).not.toContain('Wednesday, September 30');
+    expect(screen.getByTestId('wall-tablet-screensaver-weather').textContent).toContain('17°');
+    expect(screensaver.textContent).not.toContain('2 things need attention');
+  });
+
   it('wakes back to the page on a tap', () => {
     renderLayer({ settings: settingsWith({}) });
     advance(MINUTE);

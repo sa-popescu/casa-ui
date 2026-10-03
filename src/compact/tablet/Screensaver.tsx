@@ -202,6 +202,9 @@ export function Screensaver({
     <div
       ref={rootRef}
       className="cx-screensaver"
+      data-layout={settings.layout}
+      data-clock-size={settings.clockSize}
+      data-weather-size={settings.weatherSize}
       role="dialog"
       aria-modal="true"
       aria-label={t('wallTablet.screensaver.label')}
@@ -218,20 +221,26 @@ export function Screensaver({
           <time className="cx-screensaver__clock" dateTime={new Date(now).toISOString()}>
             {clock}
           </time>
-          <p className="cx-screensaver__date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+          {settings.showDate ? (
+            <p className="cx-screensaver__date">{date.charAt(0).toUpperCase() + date.slice(1)}</p>
+          ) : null}
           {staleLabel ? <p className="cx-screensaver__stale">{staleLabel}</p> : null}
         </div>
 
         {hasFacts ? (
           <div className="cx-screensaver__facts">
             {settings.showWeather && weather ? (
-              <div className="cx-screensaver__fact">
-                <WeatherIcon className="cx-screensaver__fact-icon" aria-hidden="true" />
-                <span className="cx-screensaver__fact-value">
-                  {weatherTemperature !== undefined ? `${formatNumber(weatherTemperature, { maximumFractionDigits: 0 })}°` : '–'}
-                </span>
-                <span className="cx-screensaver__fact-label">
-                  {weatherKey ? t('compact.home.outsideCondition', { condition: t(weatherKey) }) : t('compact.home.outside')}
+              // The weather is read from across the room like the clock, so it
+              // is drawn in proportion with it (the size is a setting).
+              <div className="cx-screensaver__weather" data-testid="wall-tablet-screensaver-weather">
+                <WeatherIcon className="cx-screensaver__weather-icon" aria-hidden="true" />
+                <span className="cx-screensaver__weather-text">
+                  <span className="cx-screensaver__weather-value">
+                    {weatherTemperature !== undefined ? `${formatNumber(weatherTemperature, { maximumFractionDigits: 0 })}°` : '–'}
+                  </span>
+                  <span className="cx-screensaver__weather-label">
+                    {weatherKey ? t('compact.home.outsideCondition', { condition: t(weatherKey) }) : t('compact.home.outside')}
+                  </span>
                 </span>
               </div>
             ) : null}

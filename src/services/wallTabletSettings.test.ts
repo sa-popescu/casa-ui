@@ -42,7 +42,12 @@ describe('parseWallTabletSettings', () => {
       motionEntityId: 'sensor.hall_motion',
       showWeather: 'yes',
       largeTiles: false,
+      layout: 'stacked',
+      clockSize: 'giant',
+      weatherSize: 'huge',
+      showDate: false,
     });
+    expect(parsed).toMatchObject({ layout: 'stacked', clockSize: 'large', weatherSize: 'huge', showDate: false });
     expect(parsed.enabled).toBe(true);
     // 3 is not one of 1, 2, 5, 10.
     expect(parsed.idleMinutes).toBe(2);
