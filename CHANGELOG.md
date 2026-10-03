@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.0.1 - 2026-10-03
+
+### Changed
+
+- The baby monitor entry sits right after Home in the sidebar, rail and More
+  sheet, and the sidebar fits short screens without scrolling.
+- Home on tablets and desktops opens with one horizontal weather band (clock,
+  greeting, weather, readings, hourly forecast) with the Lights panel right
+  under it.
+- The standby screen has layout, clock size, weather size and date options in
+  Settings, and a larger weather block by default.
+- The baby monitor's Back button is a clearly visible labelled button over the
+  video.
+
+### Fixed
+
+- A known race in WebRTC Camera's own player (`video-rtc.js`, reading a
+  removed SourceBuffer) is no longer reported as a Casa UI crash.
+
 ## 1.0.0 - 2026-10-01
 
 The first public release, installable through HACS. It sums up what changed
