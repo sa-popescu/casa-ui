@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.1.0 - 2026-10-03
+
+### Added
+
+- A browser with Casa UI open can be a device of the home: once its owner
+  opts in ("Acest dispozitiv" among the music players, or Settings › Mod
+  tabletă de perete › Acest dispozitiv), it shows in Home Assistant as a media
+  player ("Casa UI Edge Windows") and plays in the page whatever is played on
+  it: a Music Assistant queue, text to speech, an automation's sound. What it
+  plays is fetched through Home Assistant, so it works from outside the house.
+- "Acest dispozitiv" in the library's "Redă pe": the first choice registers
+  the browser and adds it to Music Assistant's Home Assistant players, then
+  the library and Spotify play in this browser.
+- Settings lists the devices with what can be sent to each: a reload, a page
+  to open, a message on its screen. Administrators can forget a device.
+
+### Changed
+
+- One sound per device: radio playing on this device stops when its media
+  player starts, and the other way round.
+
 ## 1.0.5 - 2026-10-03
 
 ### Changed
