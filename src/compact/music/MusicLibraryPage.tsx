@@ -84,6 +84,9 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
     if (musicItemOpens(item.kind)) setStack((current) => [...current, item]);
   };
   const { list, search } = browser;
+  // "Spotify, Radio Browser": what a catalogue search reaches, when anything.
+  const firstSource = browser.sources[0];
+  const sourceNames = browser.sources.slice(0, 2).join(', ');
 
   let content;
   if (browser.searching) {
@@ -142,7 +145,9 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
             type="search"
             value={browser.query}
             onChange={(event) => browser.setQuery(event.target.value)}
-            placeholder={t('music.search.placeholder')}
+            placeholder={
+              browser.catalog && firstSource ? t('music.search.placeholderCatalog', { source: firstSource }) : t('music.search.placeholder')
+            }
             aria-label={t('music.search.label')}
             autoComplete="off"
             spellCheck={false}
@@ -156,6 +161,24 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
           </button>
         ) : null}
       </div>
+
+      {sourceNames ? (
+        // Where a search looks, always in view: the library, or what the
+        // providers (Spotify and the like) offer as well.
+        <div className="cx-music-players">
+          <span className="cx-music-players__label" id="music-search-scope">{t('music.search.scope.label')}</span>
+          <div className="cx-radio__targets" role="group" aria-labelledby="music-search-scope">
+            <button type="button" className="cx-radio-chip" aria-pressed={browser.catalog} onClick={() => browser.setCatalog(true)}>
+              <Globe size={15} aria-hidden="true" />
+              {t('music.search.scope.catalogNamed', { sources: sourceNames })}
+            </button>
+            <button type="button" className="cx-radio-chip" aria-pressed={!browser.catalog} onClick={() => browser.setCatalog(false)}>
+              <LibraryBig size={15} aria-hidden="true" />
+              {t('music.search.scope.library')}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       <div className="cx-music-players">
         <span className="cx-music-players__label" id="music-play-on">{t('music.playOn.label')}</span>
@@ -179,19 +202,7 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
         )}
       </div>
 
-      {browser.searching ? (
-        // Where a search looks: the library, or the providers' catalogues too.
-        <div className="cx-radio__targets cx-music-kinds" role="group" aria-label={t('music.search.scope.label')}>
-          <button type="button" className="cx-radio-chip" aria-pressed={!browser.catalog} onClick={() => browser.setCatalog(false)}>
-            <LibraryBig size={15} aria-hidden="true" />
-            {t('music.search.scope.library')}
-          </button>
-          <button type="button" className="cx-radio-chip" aria-pressed={browser.catalog} onClick={() => browser.setCatalog(true)}>
-            <Globe size={15} aria-hidden="true" />
-            {t('music.search.scope.catalog')}
-          </button>
-        </div>
-      ) : (
+      {browser.searching ? null : (
         <div className="cx-radio__targets cx-music-kinds" role="group" aria-label={t('music.kind.label')}>
           {KINDS.map((kind) => (
             <button key={kind} type="button" className="cx-radio-chip" aria-pressed={browser.kind === kind} onClick={() => browser.setKind(kind)}>

@@ -41,7 +41,12 @@ export type MusicItem = {
 };
 
 export type MusicPage = { items: MusicItem[]; page: number; limit: number; hasMore: boolean };
-export type MusicBrowseAnswer = MusicPage & { kind: MusicBrowseKind; favorite: boolean };
+export type MusicBrowseAnswer = MusicPage & {
+  kind: MusicBrowseKind;
+  favorite: boolean;
+  // The music providers a catalogue search reaches beyond the library ("Spotify").
+  sources: string[];
+};
 export type MusicSearchAnswer = {
   query: string;
   artists: MusicItem[];
@@ -181,7 +186,18 @@ export function parseMusicBrowse(payload: unknown): MusicBrowseAnswer | null {
   const itemKind = MUSIC_KINDS.find((candidate) => candidate !== 'podcast_episode' && BROWSE_KIND_OF[candidate] === kind);
   const page = parsePage(payload, itemKind);
   if (!kind || !page) return null;
-  return { ...page, kind, favorite: payload.favorite === true };
+  return { ...page, kind, favorite: payload.favorite === true, sources: parseMusicSources(payload.sources) };
+}
+
+const MAX_MUSIC_SOURCES = 6;
+
+function parseMusicSources(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const names = value.flatMap((entry) => {
+    const name = text(entry);
+    return name ? [name.slice(0, 60)] : [];
+  });
+  return [...new Set(names)].slice(0, MAX_MUSIC_SOURCES);
 }
 
 export function parseMusicSearch(payload: unknown): MusicSearchAnswer | null {
@@ -375,6 +391,12 @@ export type MusicProblem = 'offline' | 'outdated' | 'unavailable' | 'failed';
  * integration or panel file does not know the command, and Music Assistant
  * itself may be missing or stopped.
  */
+/** The player did not answer in time: a TV that was off, a speaker asleep. */
+export function isMusicPlayerSilent(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return /timed out|did not respond|did not answer in time/i.test(message);
+}
+
 export function classifyMusicError(error: unknown): MusicProblem {
   const message = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
   if (/unknown command|not allowed/i.test(message)) return 'outdated';
@@ -389,11 +411,13 @@ const PLAYER_STORAGE_KEY = 'casaui.music.player.v1';
 // Whether a search also looks in the providers' catalogues, on this device.
 const CATALOG_STORAGE_KEY = 'casaui.music.searchCatalog';
 
-export function readStoredMusicCatalogSearch(): boolean {
+/** The choice made on this device, or null when none was made yet. */
+export function readStoredMusicCatalogSearch(): boolean | null {
   try {
-    return window.localStorage.getItem(CATALOG_STORAGE_KEY) === '1';
+    const value = window.localStorage.getItem(CATALOG_STORAGE_KEY);
+    return value === '1' ? true : value === '0' ? false : null;
   } catch {
-    return false;
+    return null;
   }
 }
 

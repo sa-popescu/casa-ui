@@ -4,7 +4,9 @@ Websocket commands, for any signed-in user (nothing here is administrative):
 
 * ``casaui/music/browse`` ``{kind, page, limit?, favorite?}`` pages through the
   library's artists, albums, tracks, playlists, radios or podcasts, ``limit``
-  (at most 50) at a time, in name order, optionally favourites only;
+  (at most 50) at a time, in name order, optionally favourites only; the
+  answer also names the music providers a catalogue search reaches
+  (``sources``, "Spotify" and the like);
 * ``casaui/music/search`` ``{query, limit?, catalog?}`` searches the library,
   or with ``catalog`` also what the music providers (Spotify and the like)
   offer beyond it;
@@ -122,6 +124,12 @@ SEARCH_MEDIA_TYPES = ["artist", "album", "track", "playlist", "radio", "podcast"
 # What a list of tracks (an album's, a playlist's, an artist's) shows, as
 # before podcasts: a playlist's episode or audiobook is left out of it.
 TRACK_LIST_KINDS = ("artist", "album", "track", "playlist", "radio")
+# Providers a catalogue search adds nothing from, and the radio directories
+# (named last among the sources).
+LIBRARY_ONLY_PROVIDERS = ("builtin", "library")
+RADIO_DIRECTORY_PROVIDERS = ("radiobrowser", "tunein")
+MAX_SOURCES = 6
+MAX_SOURCE_NAME_LENGTH = 60
 # What the library keeps: every kind but a single podcast episode.
 LIBRARY_KINDS = ("artist", "album", "track", "playlist", "radio", "podcast")
 PLAY_MODES = ("play", "next", "add")
@@ -356,6 +364,25 @@ def known_providers(mass: Any) -> set[str]:
             if isinstance(value, str) and value:
                 names.add(value)
     return names
+
+
+def catalog_sources(mass: Any) -> list[str]:
+    """The names of the music providers a catalogue search reaches beyond the
+    library ("Spotify"), on-demand ones before the radio directories. The
+    library's own provider and local folders are left out: what they hold is
+    in the library already."""
+    names: list[tuple[int, str]] = []
+    for provider in getattr(mass, "providers", None) or []:
+        kind = getattr(provider, "type", None)
+        if str(getattr(kind, "value", kind)) != "music" or getattr(provider, "available", True) is False:
+            continue
+        domain = str(getattr(provider, "domain", "") or "")
+        if domain in LIBRARY_ONLY_PROVIDERS or domain.startswith("filesystem"):
+            continue
+        name = _text(getattr(provider, "name", None), MAX_SOURCE_NAME_LENGTH)
+        if name and all(name != known for _rank, known in names):
+            names.append((1 if domain in RADIO_DIRECTORY_PROVIDERS else 0, name))
+    return [name for _rank, name in sorted(names, key=lambda entry: entry[0])][:MAX_SOURCES]
 
 
 def check_uri_provider(mass: Any, uri: str) -> tuple[str, str, str]:
@@ -603,6 +630,7 @@ async def async_browse(
     return {
         "kind": kind,
         "favorite": favorite,
+        "sources": catalog_sources(mass),
         **_page_answer(serializer.items(items[:limit], media_type), page, limit, len(items) > limit),
     }
 

@@ -3,7 +3,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { MusicPlayMode } from '../../services/musicProtocol';
 import type { RadioPlayer } from '../radio/radioModel';
 import type { MusicApi } from './musicApi';
-import { classifyMusicError, readStoredMusicPlayer, resolveMusicPlayer, storeMusicPlayer } from './musicModel';
+import { classifyMusicError, isMusicPlayerSilent, readStoredMusicPlayer, resolveMusicPlayer, storeMusicPlayer } from './musicModel';
 
 export type MusicNotice = { tone: 'info' | 'error'; text: string };
 
@@ -84,7 +84,13 @@ export function MusicActionsProvider({ api, players, children }: { api: MusicApi
       } catch (error) {
         // An older integration or panel file refuses a request it does not know.
         const outdated = classifyMusicError(error) === 'outdated';
-        say({ tone: 'error', text: t(outdated ? 'music.problem.outdated' : 'music.notice.failed') });
+        // A TV that was off takes longer to wake than the request waits.
+        const text = outdated
+          ? t('music.problem.outdated')
+          : isMusicPlayerSilent(error)
+            ? t('music.notice.playerSilent', { player: player.name })
+            : t('music.notice.failed');
+        say({ tone: 'error', text });
         return false;
       }
       const key = mode === 'next' ? 'music.notice.next' : mode === 'add' ? 'music.notice.added' : 'music.notice.playing';

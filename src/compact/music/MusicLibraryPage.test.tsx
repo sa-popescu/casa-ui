@@ -50,6 +50,8 @@ const EPISODES = Array.from({ length: 60 }, (_, index) => {
 });
 
 let failures: Record<string, string>;
+// The providers a catalogue search reaches, as the library's answers name them.
+let sources: string[];
 
 function fakeApi() {
   return vi.fn(async (message: Message) => {
@@ -60,7 +62,7 @@ function fakeApi() {
       const limit = Number(message.limit);
       const page = Number(message.page);
       const pool = message.favorite ? all.filter((entry) => entry.favorite) : all;
-      return { kind: message.kind, favorite: message.favorite === true, page, limit, items: pool.slice(page * limit, page * limit + limit), has_more: pool.length > (page + 1) * limit };
+      return { kind: message.kind, favorite: message.favorite === true, sources, page, limit, items: pool.slice(page * limit, page * limit + limit), has_more: pool.length > (page + 1) * limit };
     }
     if (type === 'casaui/music/search' && message.catalog === true) {
       const album = { ...item('album', 900, { name: 'Catalogue Album', artists: ['Queen'] }), uri: 'spotify--Ab12://album/cat900' };
@@ -128,6 +130,7 @@ beforeEach(() => {
   vi.setSystemTime(new Date('2026-10-01T12:00:00Z'));
   window.localStorage.clear();
   window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+  sources = [];
   players = [
     { entityId: TV, name: 'Living Room TV' },
     { entityId: KITCHEN, name: 'Kitchen', areaName: 'Kitchen' },
@@ -242,16 +245,21 @@ describe('Music library', { timeout: 20_000 }, () => {
     ]);
   });
 
-  it('searches the whole catalogue on request and adds a find to the library', async () => {
+  it('searches the providers by default when there is one, the library alone on request, and adds a find to the library', async () => {
+    sources = ['Spotify', 'Radio Browser'];
     const { callApi } = renderPage();
     await flush();
+    // In view before anything is typed, and named after the providers.
+    const scope = screen.getByRole('group', { name: 'Search in' });
+    expect(within(scope).getByRole('button', { name: 'Spotify, Radio Browser and library' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByPlaceholderText('Search Spotify and the library…')).toBeTruthy();
+    fireEvent.click(within(scope).getByRole('button', { name: 'Library only' }));
     fireEvent.change(screen.getByRole('searchbox', { name: 'Search the library' }), { target: { value: 'queen' } });
     await act(async () => {
       await vi.advanceTimersByTimeAsync(400);
     });
-    const scope = screen.getByRole('group', { name: 'Where to search' });
-    expect(within(scope).getByRole('button', { name: 'Library' }).getAttribute('aria-pressed')).toBe('true');
-    fireEvent.click(within(scope).getByRole('button', { name: 'Whole catalogue' }));
+    expect(sent(callApi, 'casaui/music/search').at(-1)).toEqual({ type: 'casaui/music/search', query: 'queen', limit: 12 });
+    fireEvent.click(within(scope).getByRole('button', { name: 'Spotify, Radio Browser and library' }));
     await act(async () => {
       await vi.advanceTimersByTimeAsync(400);
     });
@@ -263,7 +271,16 @@ describe('Music library', { timeout: 20_000 }, () => {
     expect(screen.getByText(/“Catalogue Album.*” is in the library\./)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: /^More for Catalogue Album/ }));
     expect(screen.queryByRole('menuitem', { name: 'Add to library' })).toBeNull();
-    window.localStorage.removeItem('casaui.music.searchCatalog');
+  });
+
+  it('says when the player did not answer in time', async () => {
+    renderPage();
+    await flush();
+    failures['casaui/music/play'] = 'Music Assistant could not do this: Timed out launching app on Living Room TV';
+    fireEvent.click(screen.getByRole('button', { name: 'More for Album 3' }));
+    fireEvent.click(screen.getByRole('menuitem', { name: 'Play next' }));
+    await flush();
+    expect(screen.getByText('“Living Room TV” did not answer in time. If it was off, try again in a few seconds.')).toBeTruthy();
   });
 
   it('searches once the typing settles', async () => {

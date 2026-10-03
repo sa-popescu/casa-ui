@@ -29,15 +29,19 @@ export type MusicSearchState =
 /**
  * The library list the page shows: one kind (artists, albums, playlists or
  * songs), optionally favourites only, a page at a time with "Show more"; or
- * the results of a search once two letters are typed, in the library or
- * (the choice is remembered on this device) in the providers' catalogues as
- * well. Answers that arrive after the choice changed are dropped.
+ * the results of a search once two letters are typed, in the library or in
+ * the providers' catalogues as well (Spotify and the like: `sources`, as the
+ * library's answers name them). With such a provider the catalogue is searched
+ * unless this device chose otherwise. Answers that arrive after the choice
+ * changed are dropped.
  */
 export function useMusicBrowser(api: MusicApi, connected: boolean) {
   const [kind, setKind] = useState<MusicBrowseKind>('albums');
   const [favorite, setFavorite] = useState(false);
   const [query, setQuery] = useState('');
-  const [catalog, setCatalogState] = useState(() => readStoredMusicCatalogSearch());
+  const [catalogChoice, setCatalogChoice] = useState(() => readStoredMusicCatalogSearch());
+  const [sources, setSources] = useState<string[]>([]);
+  const catalog = sources.length > 0 && (catalogChoice ?? true);
   const [list, setList] = useState<MusicListState>({ status: 'loading' });
   const [search, setSearch] = useState<MusicSearchState>({ status: 'idle' });
   const [searchAttempt, setSearchAttempt] = useState(0);
@@ -54,6 +58,7 @@ export function useMusicBrowser(api: MusicApi, connected: boolean) {
     api.browse(kind, 0, favorite).then(
       (answer) => {
         if (id !== listRequest.current) return;
+        setSources((current) => (current.join('\n') === answer.sources.join('\n') ? current : answer.sources));
         setList({ status: 'ready', items: answer.items, page: answer.page, hasMore: answer.hasMore, loadingMore: false });
       },
       (error: unknown) => {
@@ -114,9 +119,9 @@ export function useMusicBrowser(api: MusicApi, connected: boolean) {
 
   const retrySearch = useCallback(() => setSearchAttempt((attempt) => attempt + 1), []);
   const setCatalog = useCallback((next: boolean) => {
-    setCatalogState(next);
+    setCatalogChoice(next);
     storeMusicCatalogSearch(next);
   }, []);
 
-  return { kind, setKind, favorite, setFavorite, query, setQuery, catalog, setCatalog, searching, list, loadMore, reload: load, search, retrySearch };
+  return { kind, setKind, favorite, setFavorite, query, setQuery, catalog, setCatalog, sources, searching, list, loadMore, reload: load, search, retrySearch };
 }
