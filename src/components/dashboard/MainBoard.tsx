@@ -5,6 +5,7 @@ import { useNotifications } from '../../context/NotificationProvider';
 import { HaDataProvider } from '../../context/HaDataContext';
 import { CompactSidebar, CompactTabBar } from '../../compact/shell/CompactNavigation';
 import { ShellActivityProvider } from '../../compact/shell/ShellActivity';
+import { DeviceDetailProvider } from '../../compact/detail/DeviceDetailContext';
 import { DeviceAgentProvider } from '../../compact/devices/DeviceAgent';
 import { MEDIA_ROUTE, mediaTabOf } from '../../compact/media/mediaTabRoute';
 import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
@@ -38,6 +39,7 @@ import { MainBoardRoutes } from './mainboard/MainBoardRoutes';
 import { MainBoardSheets } from './mainboard/MainBoardSheets';
 import { SecurityQuickAuthLayer } from './mainboard/SecurityQuickAuthLayer';
 import { BoardCommandToasts, EditToolbarLayer, MainGuideLayer } from './mainboard/ShellLayers';
+import { buildCompactDeviceCommands } from './mainboard/compactDeviceCommands';
 import { StoreActivityInbox, StoreMusicMiniPlayer, StoreRadioPlayerProvider } from './mainboard/storeViews';
 import { toTrimmedString } from './mainboard/mainBoardValueUtils';
 import { useActivityFeeds } from './mainboard/useActivityFeeds';
@@ -319,6 +321,23 @@ function MainBoardShell({
       onNavigate={navigation.navigateWithinDashboard}
     >
     <HaApiProvider connected={isHaConnected} callApi={callHaApi}>
+    {/* A device's controls drawn in place on a page (a room's appliances). */}
+    <DeviceDetailProvider
+      value={{
+        entityRegistry: registries.entities,
+        deviceRegistry: registries.devices,
+        commandsFor: (widget) =>
+          buildCompactDeviceCommands({
+            widget,
+            commands,
+            callHaService,
+            vacuumAreas: [],
+            storedLockCode: undefined,
+            cameraPtzEntityIds,
+          }),
+        callApi: isHaConnected ? callHaApi : undefined,
+      }}
+    >
     <ShellActivityProvider value={inbox.shellActivity}>
     <WallTabletShellProvider value={tablet.value}>
     <div
@@ -512,6 +531,7 @@ function MainBoardShell({
     </div>
     </WallTabletShellProvider>
     </ShellActivityProvider>
+    </DeviceDetailProvider>
     </HaApiProvider>
     </DeviceAgentProvider>
     </StoreRadioPlayerProvider>

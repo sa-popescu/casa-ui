@@ -127,19 +127,12 @@ export type CompactDeviceCommands = {
   camera?: CameraCommands;
 };
 
-type CompactDeviceSheetProps = {
+export type DeviceDetailContentProps = {
   widget: Widget;
-  roomName?: string;
   states: HaEntityStateMap;
   entityRegistry: HaEntityRegistryEntry[];
   deviceRegistry: HaDeviceRegistryEntry[];
   commands: CompactDeviceCommands;
-  onClose: () => void;
-  // Present for administrators: moves the device to another room.
-  room?: DetailRoomControl;
-  // Present for administrators: gives it another name in Home Assistant.
-  // Resolves false when Home Assistant refused the change.
-  onRename?: (name: string) => Promise<boolean>;
   // A sensor's last 24 hours, oldest first; undefined while it loads.
   history?: number[];
   // The same for a switch's power meter (the card's own setting).
@@ -152,25 +145,32 @@ type CompactDeviceSheetProps = {
   areas?: HaArea[];
 };
 
-// A device's detail as the redesign draws it: the controls people use every
+type CompactDeviceSheetProps = DeviceDetailContentProps & {
+  roomName?: string;
+  onClose: () => void;
+  // Present for administrators: moves the device to another room.
+  room?: DetailRoomControl;
+  // Present for administrators: gives it another name in Home Assistant.
+  // Resolves false when Home Assistant refused the change.
+  onRename?: (name: string) => Promise<boolean>;
+};
+
+// A device's controls as the redesign draws them: the ones people use every
 // day, then the device's own extra switches, settings and readings, and the
-// ones its card links to it.
-export function CompactDeviceSheet({
+// ones its card links to it. Drawn in the detail sheet and, for a room's
+// appliances, in place on the room's page.
+export function DeviceDetailContent({
   widget,
-  roomName,
   states,
   entityRegistry,
   deviceRegistry,
   commands,
-  onClose,
-  room,
-  onRename,
   history,
   consumptionHistory,
   activity,
   callApi,
   areas,
-}: CompactDeviceSheetProps) {
+}: DeviceDetailContentProps) {
   const { t, formatNumber, formatDate } = useI18n();
   const entity = states[widget.entityId];
   const presentation = describeTile(widget, entity, t, (value, options) => formatNumber(value, options));
@@ -195,7 +195,6 @@ export function CompactDeviceSheet({
       }),
     [deviceRegistry, entityRegistry, formatDate, formatNumber, linkedIds, states, t, widget.entityId, widget.kind],
   );
-  const subtitle = roomName ? `${roomName} · ${presentation.status}` : presentation.status;
   // A vacuum shows its battery next to its state, so the reading is not repeated.
   const readings = widget.kind === 'vacuum' && related.battery
     ? related.readings.filter((reading) => reading.entityId !== related.battery?.entityId)
@@ -298,6 +297,36 @@ export function CompactDeviceSheet({
   })();
 
   return (
+    <>
+      {panel}
+      {toggles.length > 0 ? (
+        <DetailSection title={t('compact.detail.options')}>
+          <ToggleList items={toggles} onToggle={commands.toggleRelated} />
+        </DetailSection>
+      ) : null}
+      {settings.length > 0 && commands.related ? (
+        <DetailSection title={t('detailDevices.detail.settings')}>
+          <SettingList items={settings} commands={commands.related} />
+        </DetailSection>
+      ) : null}
+      {shownReadings.length > 0 ? (
+        <DetailSection title={t('compact.detail.readings')}>
+          <ReadingList items={shownReadings} />
+        </DetailSection>
+      ) : null}
+    </>
+  );
+}
+
+// A device's detail as a sheet: its controls, and for administrators its
+// name and its room.
+export function CompactDeviceSheet({ roomName, onClose, room, onRename, ...content }: CompactDeviceSheetProps) {
+  const { t, formatNumber } = useI18n();
+  const { widget, states } = content;
+  const presentation = describeTile(widget, states[widget.entityId], t, (value, options) => formatNumber(value, options));
+  const subtitle = roomName ? `${roomName} · ${presentation.status}` : presentation.status;
+
+  return (
     <DetailSheet
       open
       onClose={onClose}
@@ -308,22 +337,7 @@ export function CompactDeviceSheet({
       closeLabel={t('builder.closeDevice')}
     >
       <div className="cx-detail" data-testid="compact-device-detail">
-        {panel}
-        {toggles.length > 0 ? (
-          <DetailSection title={t('compact.detail.options')}>
-            <ToggleList items={toggles} onToggle={commands.toggleRelated} />
-          </DetailSection>
-        ) : null}
-        {settings.length > 0 && commands.related ? (
-          <DetailSection title={t('detailDevices.detail.settings')}>
-            <SettingList items={settings} commands={commands.related} />
-          </DetailSection>
-        ) : null}
-        {shownReadings.length > 0 ? (
-          <DetailSection title={t('compact.detail.readings')}>
-            <ReadingList items={shownReadings} />
-          </DetailSection>
-        ) : null}
+        <DeviceDetailContent {...content} />
         {onRename ? <NameField key={widget.entityId} name={presentation.name} onRename={onRename} /> : null}
         {room ? <RoomPicker room={room} /> : null}
       </div>

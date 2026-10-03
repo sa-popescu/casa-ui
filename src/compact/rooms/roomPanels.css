@@ -1,0 +1,100 @@
+/* The top of a room: what it measures and its appliances, each with its
+   controls in place. Solid surfaces, 12 px corners, 44 px targets, as the
+   rest of the compact system. */
+
+.cx-room-panels {
+  display: grid;
+  /* As many across as fit at a readable width; a phone gets one column. */
+  grid-template-columns: repeat(auto-fit, minmax(min(21rem, 100%), 1fr));
+  align-items: start;
+  gap: var(--ui-space-4);
+  min-width: 0;
+}
+
+.cx-room-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  padding: var(--ui-space-4);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+}
+
+.cx-room-panel__caption {
+  margin: 0;
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+}
+
+.cx-room-panel__header {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  min-height: 2.75rem;
+}
+
+.cx-room-panel__icon {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border-radius: 999px;
+  background: var(--cx-tile-icon-bg);
+  color: var(--cx-tile-icon);
+}
+
+.cx-room-panel__titles {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cx-room-panel__name {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cx-room-panel__status {
+  overflow: hidden;
+  font-size: var(--ui-type-meta);
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cx-room-panel__open {
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: var(--ui-radius-tile);
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.cx-room-panel__open:hover {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-room-panel__open:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}

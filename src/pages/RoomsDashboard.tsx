@@ -63,6 +63,8 @@ import {
 } from '../compact/rooms/roomTileModel';
 import { buildCameraCardModel } from '../components/widgets/cameraCardModel';
 import CameraViewer from '../components/camera/CameraViewer';
+import { useDeviceDetailEnvironment } from '../compact/detail/DeviceDetailContext';
+import { RoomDevicePanels, roomPanelKind, type RoomAmbientSensors } from '../compact/rooms/RoomDevicePanels';
 import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { CameraPtzDirection } from '../components/camera/CameraPtzJoystick';
 import { useRoomProperties } from '../hooks/useRoomProperties';
@@ -442,33 +444,44 @@ const ROOMS_GRID_GAP_PX = 24;
  * comfort and security columns share the left side. A phone renders the
  * sections one after the other instead (see `mobileSectionOrder`).
  */
-function getRoomsGridStructure(isWide: boolean): React.CSSProperties {
-  return isWide
-    ? {
-        display: 'grid',
-        gridTemplateColumns: 'minmax(16rem,1fr) minmax(0,1.7fr) minmax(16rem,1fr)',
-        gridTemplateRows: 'auto auto',
-        alignItems: 'start',
-        gap: `${ROOMS_GRID_GAP_PX}px`,
-        gridTemplateAreas: `
-          "header header header"
-          "col_a  col_b  col_c"
-        `,
-      }
-    : {
-        display: 'grid',
-        gridTemplateColumns: 'minmax(17rem,1fr) minmax(0,1.6fr)',
-        // The last row is flexible, so the tall middle column stretches it
-        // and the comfort column keeps its natural height with no hole.
-        gridTemplateRows: 'auto auto 1fr',
-        alignItems: 'start',
-        gap: `${ROOMS_GRID_GAP_PX}px`,
-        gridTemplateAreas: `
-          "header header"
-          "col_a  col_b"
-          "col_c  col_b"
-        `,
-      };
+// `hasPanels`: the room's appliances and readings take a row of their own
+// under the header (see RoomDevicePanels); without them the row is left out,
+// so no gap stands in for it. `hasComfortColumn`: the first column (comfort
+// devices and the others) is left out when the panels took all it had.
+function getRoomsGridStructure(isWide: boolean, hasPanels = false, hasComfortColumn = true): React.CSSProperties {
+  const panelsRow = hasPanels ? 'auto ' : '';
+  if (isWide) {
+    const span = hasComfortColumn ? 3 : 2;
+    return {
+      display: 'grid',
+      gridTemplateColumns: hasComfortColumn
+        ? 'minmax(16rem,1fr) minmax(0,1.7fr) minmax(16rem,1fr)'
+        : 'minmax(0,1.7fr) minmax(16rem,1fr)',
+      gridTemplateRows: `auto ${panelsRow}auto`,
+      alignItems: 'start',
+      gap: `${ROOMS_GRID_GAP_PX}px`,
+      gridTemplateAreas: `
+        "${Array(span).fill('header').join(' ')}"
+        ${hasPanels ? `"${Array(span).fill('panels').join(' ')}"` : ''}
+        "${hasComfortColumn ? 'col_a ' : ''}col_b col_c"
+      `,
+    };
+  }
+  return {
+    display: 'grid',
+    gridTemplateColumns: 'minmax(17rem,1fr) minmax(0,1.6fr)',
+    // The last row is flexible, so the tall middle column stretches it
+    // and the comfort column keeps its natural height with no hole.
+    gridTemplateRows: hasComfortColumn ? `auto ${panelsRow}auto 1fr` : `auto ${panelsRow}1fr`,
+    alignItems: 'start',
+    gap: `${ROOMS_GRID_GAP_PX}px`,
+    gridTemplateAreas: `
+      "header header"
+      ${hasPanels ? '"panels panels"' : ''}
+      ${hasComfortColumn ? '"col_a  col_b"' : ''}
+      "col_c  col_b"
+    `,
+  };
 }
 
 function isSecurityAlertEntity(entityId: string, entity?: HaEntityState) {
@@ -2282,6 +2295,55 @@ export function RoomsDashboard({
       ),
     [registryEntityEntries],
   );
+  // The room's appliances, drawn with their controls in place where the board
+  // provides them (see RoomDevicePanels), and the sensors that say how the
+  // room is. A page drawn on its own keeps every device as a tile.
+  const deviceDetailEnvironment = useDeviceDetailEnvironment();
+  const hasDeviceDetailEnvironment = deviceDetailEnvironment !== null;
+  const roomPanelEntityIds = React.useMemo(
+    () =>
+      hasDeviceDetailEnvironment
+        ? uniqueStrings([
+            ...visibleActiveBuckets.climates,
+            ...visibleActiveBuckets.fans,
+            ...visibleActiveBuckets.covers,
+            ...visibleActiveBuckets.others,
+          ]).filter(
+            (entityId) => roomPanelKind(entityId) !== undefined && !roomRegistryByEntityId.get(entityId)?.entityCategory,
+          )
+        : [],
+    [hasDeviceDetailEnvironment, roomRegistryByEntityId, visibleActiveBuckets],
+  );
+  const roomPanelEntityIdSet = React.useMemo(() => new Set(roomPanelEntityIds), [roomPanelEntityIds]);
+  const roomAmbientSensors = React.useMemo<RoomAmbientSensors>(() => {
+    if (!hasDeviceDetailEnvironment) return {};
+    const applianceDeviceIds = new Set(
+      roomPanelEntityIds.map((entityId) => roomRegistryByEntityId.get(entityId)?.deviceId).filter(Boolean),
+    );
+    const pick = (kind: 'temperature' | 'humidity', configured: string | null | undefined) => {
+      // The sensor Home Assistant's area names, when it has one.
+      if (configured && haStates[configured]) return configured;
+      const candidates = visibleActiveBuckets.sensors.filter(
+        (entityId) =>
+          entityId.startsWith('sensor.') &&
+          `${haStates[entityId]?.rawAttributes?.device_class ?? ''}`.trim().toLowerCase() === kind &&
+          !roomRegistryByEntityId.get(entityId)?.entityCategory,
+      );
+      // A room sensor before an appliance's own probe (a humidifier measures
+      // the air at its outlet, not the room's).
+      return (
+        candidates.find((entityId) => !applianceDeviceIds.has(roomRegistryByEntityId.get(entityId)?.deviceId)) ??
+        candidates[0]
+      );
+    };
+    return {
+      temperature: pick('temperature', activeRoomArea?.temperature_entity_id),
+      humidity: pick('humidity', activeRoomArea?.humidity_entity_id),
+    };
+  }, [activeRoomArea, haStates, hasDeviceDetailEnvironment, roomPanelEntityIds, roomRegistryByEntityId, visibleActiveBuckets]);
+  const hasRoomPanels =
+    roomPanelEntityIds.length > 0 || Boolean(roomAmbientSensors.temperature || roomAmbientSensors.humidity);
+
   const canOpenActiveHaRoomSection = Boolean(
     canManageRooms && activeRoomTab?.source === 'ha' && haConnected && onCallApi,
   );
@@ -2510,7 +2572,10 @@ export function RoomsDashboard({
       {
         id: 'clima',
         label: rt('climate'),
-        shown: [...visibleActiveBuckets.climates, ...visibleActiveBuckets.fans],
+        // The ones drawn as panels above are not repeated as tiles.
+        shown: [...visibleActiveBuckets.climates, ...visibleActiveBuckets.fans].filter(
+          (entityId) => !roomPanelEntityIdSet.has(entityId),
+        ),
         editEntityIds: getRoomSectionEntityIds('clima', activeBuckets),
         emptyTitle: rt('noClimate'),
         emptyDescription: rt('climateEmptyDescription'),
@@ -2550,7 +2615,7 @@ export function RoomsDashboard({
       {
         id: 'accessories',
         label: rt('otherDevices'),
-        shown: otherEntityIds.filter(isShown),
+        shown: otherEntityIds.filter(isShown).filter((entityId) => !roomPanelEntityIdSet.has(entityId)),
         editEntityIds: otherEntityIds,
         emptyTitle: rt('noOtherDevices'),
         emptyDescription: rt('otherDevicesDescription'),
@@ -2578,6 +2643,7 @@ export function RoomsDashboard({
     hiddenActiveRoomEntityIds,
     mediaEntityIds,
     roomEntityIds,
+    roomPanelEntityIdSet,
     roomRegistryByEntityId,
     rt,
     unavailableActiveRoomEntityIds,
@@ -3146,10 +3212,15 @@ export function RoomsDashboard({
 
   // The catch-all section only takes room when it shows something, or when the
   // owner hid something in it and may want it back.
-  const isSectionWorthShowing = (sectionId: string) =>
-    sectionId !== 'accessories' ||
-    hasSectionContent('accessories') ||
-    (roomSections.get('accessories')?.hiddenCount ?? 0) > 0;
+  const isSectionWorthShowing = (sectionId: string) => {
+    // Comfort devices drawn as panels above leave no empty section behind.
+    if (sectionId === 'clima' && roomPanelEntityIds.length > 0 && !hasSectionContent('clima')) return false;
+    return (
+      sectionId !== 'accessories' ||
+      hasSectionContent('accessories') ||
+      (roomSections.get('accessories')?.hiddenCount ?? 0) > 0
+    );
+  };
 
   const renderSectionById = (sectionId: string) =>
     sectionId === 'sensors' ? renderSensorSection() : renderTileSection(roomSections.get(sectionId));
@@ -4353,7 +4424,12 @@ export function RoomsDashboard({
   };
 
   const isWideRoomsGrid = roomsGridBreakpoint === 'xl' || roomsGridBreakpoint === '2xl';
-  const roomsGridStyle = React.useMemo(() => getRoomsGridStructure(isWideRoomsGrid), [isWideRoomsGrid]);
+  // The first column, which the panels above may have emptied.
+  const hasComfortColumn = ['clima', 'accessories'].some(isSectionWorthShowing);
+  const roomsGridStyle = React.useMemo(
+    () => getRoomsGridStructure(isWideRoomsGrid, hasRoomPanels, hasComfortColumn),
+    [hasComfortColumn, hasRoomPanels, isWideRoomsGrid],
+  );
   const roomsGridColumnStyle = (area: 'col_a' | 'col_b' | 'col_c'): React.CSSProperties => ({
     gridArea: area,
     display: 'flex',
@@ -4721,19 +4797,33 @@ export function RoomsDashboard({
 
   const mobileSections = mobileSectionOrder.filter(isSectionWorthShowing);
 
+  // What the room measures and its appliances, right under the header.
+  const roomPanels = hasRoomPanels ? (
+    <RoomDevicePanels
+      entityIds={roomPanelEntityIds}
+      ambient={roomAmbientSensors}
+      states={haStates}
+      nameOf={(entityId) => getEntityFriendlyName(entityId, haStates[entityId])}
+      onOpen={onOpenEntity}
+      disabled={isEditMode || !haConnected}
+    />
+  ) : null;
+
   return (
     <div className="rooms-dashboard dashboard-page-scroll">
       <div className="dashboard-page-content dashboard-page-content-wide min-w-0 max-w-full">
         {isMobileRoomsGrid ? (
           <main className="relative z-10 flex min-w-0 max-w-full flex-col gap-4">
             {header}
+            {roomPanels}
             {mobileSections.filter(hasSectionContent).map(renderSectionById)}
             {mobileSections.filter((sectionId) => !hasSectionContent(sectionId)).map(renderSectionById)}
           </main>
         ) : (
           <main className="relative z-10 min-w-0 max-w-full" style={roomsGridStyle}>
             {header}
-            {renderWideColumn('col_a', ['clima', 'accessories'])}
+            {roomPanels ? <div style={{ gridArea: 'panels', minWidth: 0 }}>{roomPanels}</div> : null}
+            {hasComfortColumn ? renderWideColumn('col_a', ['clima', 'accessories']) : null}
             {renderWideColumn('col_b', ['sensors', 'lights', 'switches'])}
             {renderWideColumn('col_c', ['security', 'media'])}
           </main>
