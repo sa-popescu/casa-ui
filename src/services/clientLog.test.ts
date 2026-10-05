@@ -90,8 +90,14 @@ describe('client error reporting on the page', () => {
     });
     const safari = new DOMException('The object is in an invalid state.', 'InvalidStateError');
     Object.defineProperty(safari, 'stack', { value: '@https://ha.local/webrtc/video-rtc.js:452:39' });
+    // As the integration loads it: with its version in the address.
+    const versioned = new DOMException('Failed to read the buffered property.', 'InvalidStateError');
+    Object.defineProperty(versioned, 'stack', {
+      value: 'InvalidStateError: Failed\n    at SourceBuffer.<anonymous> (https://ha.local/webrtc/video-rtc.js?v=1.9.9:452:40)',
+    });
     window.dispatchEvent(new ErrorEvent('error', { error: chrome, message: chrome.message }));
     window.dispatchEvent(new ErrorEvent('error', { error: safari, message: safari.message }));
+    window.dispatchEvent(new ErrorEvent('error', { error: versioned, message: versioned.message }));
     window.dispatchEvent(
       new ErrorEvent('error', {
         message: 'Uncaught InvalidStateError: The object is in an invalid state.',

@@ -35,7 +35,9 @@ const IGNORED_MESSAGE = /^script error\.?$|resizeobserver loop/i;
 // InvalidStateError at the window. The picture is not affected and the code
 // is not Casa UI's, so it is not reported as a Casa UI crash.
 const PLAYER_TEARDOWN_MESSAGE = /^InvalidStateError\b/;
-const PLAYER_SCRIPT_FRAME = /\/webrtc\/video-rtc\.js:\d+/;
+// The integration imports it with its version (video-rtc.js?v=1.9.9), which
+// the stack frame carries too.
+const PLAYER_SCRIPT_FRAME = /\/webrtc\/video-rtc\.js(?:\?[^\s:)]*)?:\d+/;
 
 /** The WebRTC player's harmless teardown race (see PLAYER_TEARDOWN_MESSAGE). */
 export function isLiveCameraPlayerTeardownError(message: string, stack: string | null): boolean {
