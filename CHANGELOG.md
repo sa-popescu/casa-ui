@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.6.1 - 2026-10-06
+
+### Added
+
+- A device comes back to the page it showed after a reload: an update of
+  Casa UI, a restart of Home Assistant or of the tablet no longer turns the
+  baby monitor (or any other page) back into Home. The page is kept in the
+  browser and brought back when the reload comes within ten minutes; a wall
+  tablet always comes back to its page.
+- Another device can open the baby monitor on a device (Settings > Devices).
+
+### Fixed
+
+- A browser tab shown full screen is no longer reported as an installed app.
+
 ## 1.6.0 - 2026-10-06
 
 ### Added
