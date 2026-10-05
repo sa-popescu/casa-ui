@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.4.1 - 2026-10-05
+
+### Fixed
+
+- Pinching with two fingers no longer zooms the whole page. The zoom outlived
+  the view it was made on: a camera zoomed on a wall tablet left the
+  screensaver zoomed too, with no way back. Scrolling is unchanged, and the
+  camera player and the map still zoom their own picture.
+
 ## 1.4.0 - 2026-10-05
 
 ### Added
