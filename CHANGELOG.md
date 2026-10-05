@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.7.0 - 2026-10-06
+
+### Added
+
+- A device's own camera can be watched from another device (Settings >
+  Devices > "Watch the camera"). The browser sends the picture to go2rtc over
+  WebRTC, into a push stream an administrator chose for that device (a stream
+  go2rtc.yaml lists with no source); the viewer plays that stream. Picture
+  only, no sound.
+- It is allowed on the device itself, never from afar: a switch under "This
+  device" asks the browser for the camera once. Only an administrator can ask
+  a device to send, the camera sends only while someone watches (it stops by
+  itself two and a half minutes after the last request), and the device shows
+  a red notice over every page for as long as it sends. Home Assistant gets a
+  "camera live" binary sensor per device.
+
 ## 1.6.1 - 2026-10-06
 
 ### Added
