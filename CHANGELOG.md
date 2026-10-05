@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.0 - 2026-10-05
+
+### Added
+
+- A device a room knows by its buttons (a litter box, a feeder) is one panel
+  at the top of the room instead of a tile per button: its actions side by
+  side, then its switches, its settings and its readings, and whether the
+  device reports a problem. An action is sent on the second tap, so a stray
+  touch on a wall tablet does not start it.
+
 ## 1.3.1 - 2026-10-04
 
 ### Fixed
