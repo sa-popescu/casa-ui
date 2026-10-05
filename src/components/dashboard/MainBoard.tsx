@@ -20,6 +20,8 @@ import { useConsumptionConfig } from '../../hooks/useConsumptionConfig';
 import { useConsumptionCardSelection } from '../../hooks/useConsumptionCardSelection';
 import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
 import { useDeviceAuth } from '../../hooks/useDeviceAuth';
+import { useResumeLastPage } from '../../hooks/useResumeLastPage';
+import { BABY_MONITOR_ROUTE } from '../../navigation/standaloneRoutes';
 import { useEnergyAttentionWatcher } from '../../hooks/useEnergyInsights';
 import { canPublishDashboardLayout } from '../../hooks/useHaDashboardLayoutPersistence';
 import { useHaRegistries } from '../../hooks/useHaRegistries';
@@ -245,6 +247,13 @@ function MainBoardShell({
   });
   // Wall tablet mode, a choice of this device (Settings, For me).
   const [wallTablet] = useWallTabletSettings();
+  // After a reload (an update, a restart of Home Assistant or of the tablet)
+  // the device comes back to the page it showed, the baby monitor included.
+  useResumeLastPage({
+    page: navigation.currentNavigationRoute,
+    onNavigate: navigation.navigateWithinDashboard,
+    always: wallTablet.enabled,
+  });
   const tablet = useWallTabletShellValue({
     settings: wallTablet,
     isHomeView: navigation.isHomeView,
@@ -318,7 +327,14 @@ function MainBoardShell({
       callApi={callHaApi}
       callService={callHaService}
       page={navigation.currentNavigationRoute}
-      onNavigate={navigation.navigateWithinDashboard}
+      // Another device can open a page here, or the baby monitor over it.
+      onNavigate={(route) => {
+        if (route === BABY_MONITOR_ROUTE) {
+          if (inbox.isBabyMonitorAvailable) inbox.openBabyMonitor();
+          return;
+        }
+        navigation.navigateWithinDashboard(route);
+      }}
     >
     <HaApiProvider connected={isHaConnected} callApi={callHaApi}>
     {/* A device's controls drawn in place on a page (a room's appliances). */}

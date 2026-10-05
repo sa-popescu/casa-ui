@@ -12,6 +12,8 @@ import {
   type DeviceInfo,
 } from '../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import { BABY_MONITOR_ROUTE } from '../../navigation/standaloneRoutes';
+import { useWallTabletShell } from '../tablet/wallTabletShell';
 import { isInstalledApp, useDeviceAgent } from './DeviceAgent';
 
 // The list follows who comes and goes without asking too often.
@@ -196,6 +198,7 @@ function DeviceRow({
   onForget: () => void;
 }) {
   const { t, formatDate } = useI18n();
+  const shell = useWallTabletShell();
   const volumeId = useId();
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
   // The slider follows the finger, then the device once it reports again.
@@ -312,6 +315,11 @@ function DeviceRow({
               {t(page.label)}
             </button>
           ))}
+          {shell.isBabyMonitorAvailable ? (
+            <button type="button" className="ui-button" onClick={() => onCommand({ command: 'navigate', route: BABY_MONITOR_ROUTE })}>
+              {t('compact.nav.babyLive')}
+            </button>
+          ) : null}
           <form
             className="flex min-w-[14rem] flex-1 items-center gap-2"
             onSubmit={(event) => {

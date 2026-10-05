@@ -64,10 +64,13 @@ const BATTERY_EVENTS = ['levelchange', 'chargingchange'] as const;
 
 const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
 
-// Installed as an app (its own window, no browser bars) or a browser tab.
+// Installed as an app (its own window, no browser bars) or a browser tab. A
+// tab shown full screen is still a tab.
+const INSTALLED_DISPLAY_MODES = ['standalone', 'minimal-ui', 'window-controls-overlay'];
+
 export function isInstalledApp() {
   if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
-  return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches;
+  return INSTALLED_DISPLAY_MODES.some((mode) => window.matchMedia(`(display-mode: ${mode})`).matches);
 }
 
 function markPlaying(playing: boolean) {
