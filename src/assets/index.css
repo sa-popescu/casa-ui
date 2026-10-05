@@ -1035,9 +1035,13 @@ body,
   height: 100%;
 }
 
+/* No pinch zoom of the page: it outlives the view it was made on (a camera
+   zoomed with two fingers left the screensaver zoomed too, with no way back on
+   a wall tablet). Scrolling stays, and a view that zooms its own content (the
+   camera player, the map) does so itself. */
 html,
 body {
-  touch-action: manipulation;
+  touch-action: pan-x pan-y;
 }
 
 body {
@@ -1045,7 +1049,6 @@ body {
   background: var(--ui-bg-canvas, var(--ui-boot-bg, #000000));
   color: var(--ui-text-primary, var(--ui-boot-text, #f5f5f7));
   font-family: var(--ui-font-system);
-  touch-action: manipulation;
   /* Premium typographic baseline (Apple-like): crisp rendering, optical sizing,
      and tabular figures so live numbers/versions don't jitter as they change. */
   -webkit-font-smoothing: antialiased;
