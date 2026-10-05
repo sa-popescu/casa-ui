@@ -320,6 +320,79 @@
   white-space: nowrap;
 }
 
+/* ── The photo of the day ──────────────────────────────────────────────── */
+
+/* Behind everything, and unseen until it has loaded: a photo that fails
+   leaves the plain screensaver. */
+.cx-screensaver__backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  opacity: 0;
+  transition: opacity 1.2s ease-out;
+  pointer-events: none;
+}
+
+.cx-screensaver[data-photo] .cx-screensaver__backdrop {
+  opacity: 1;
+}
+
+.cx-screensaver__photo {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  /* A slow drift, so no edge of the photo rests on the same pixels all day. */
+  animation: cx-screensaver-photo-drift 90s ease-in-out infinite alternate;
+}
+
+/* Darkened evenly, and more where the hint sits, so the clock reads on any
+   photo (snow, sky, sand). */
+.cx-screensaver__backdrop::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.46), rgb(0 0 0 / 0.38) 55%, rgb(0 0 0 / 0.62));
+}
+
+/* Over a photo the words are white whatever the appearance; the cards keep
+   their own solid surfaces and colours. */
+.cx-screensaver[data-photo] .cx-screensaver__time,
+.cx-screensaver[data-photo] .cx-screensaver__weather,
+.cx-screensaver[data-photo] .cx-screensaver__fact {
+  color: #fff;
+  text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
+}
+
+.cx-screensaver[data-photo] .cx-screensaver__date,
+.cx-screensaver[data-photo] .cx-screensaver__weather-icon,
+.cx-screensaver[data-photo] .cx-screensaver__weather-label,
+.cx-screensaver[data-photo] .cx-screensaver__fact-icon,
+.cx-screensaver[data-photo] .cx-screensaver__fact-label,
+.cx-screensaver[data-photo] .cx-screensaver__hint {
+  color: rgb(255 255 255 / 0.88);
+}
+
+@keyframes cx-screensaver-photo-drift {
+  from {
+    transform: scale(1.04) translate(-0.8%, -0.6%);
+  }
+  to {
+    transform: scale(1.1) translate(0.8%, 0.6%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-screensaver__backdrop {
+    transition: none;
+  }
+
+  .cx-screensaver__photo {
+    animation: none;
+  }
+}
+
 /* The night: a dark layer at reduced opacity, since a web page cannot turn
    the backlight down. Taps go through to the screensaver underneath. */
 .cx-night-dim {

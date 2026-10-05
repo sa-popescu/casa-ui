@@ -24,6 +24,10 @@ const BURN_IN_STEP_MS = 60_000;
 // With reduced motion it jumps instead of gliding, so less often.
 const BURN_IN_STEP_REDUCED_MS = 5 * 60_000;
 const ATTENTION_SHOWN = 3;
+// The photo of the day, as the integration serves it (wallpaper.py). Asked
+// again a few times a day, so the new one arrives without a reload.
+const PHOTO_PATH = '/api/casaui/wallpaper/daily.jpg';
+const PHOTO_REFRESH_MS = 6 * 3600_000;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -183,6 +187,12 @@ export function Screensaver({
   const step = Math.floor(now / (reducedMotion ? BURN_IN_STEP_REDUCED_MS : BURN_IN_STEP_MS));
   const offset = burnInOffset(step, BURN_IN_AMPLITUDE);
 
+  // The photo behind it all. Until it has loaded, and wherever it cannot (no
+  // integration, no internet yet), the screensaver is as plain as before.
+  const photoUrl = settings.showPhoto ? `${PHOTO_PATH}?t=${Math.floor(now / PHOTO_REFRESH_MS)}` : null;
+  const [loadedPhotoUrl, setLoadedPhotoUrl] = useState<string | null>(null);
+  const hasPhoto = photoUrl !== null && loadedPhotoUrl === photoUrl;
+
   // Focus comes here while it shows and goes back to where it was.
   const rootRef = useRef<HTMLDivElement | null>(null);
   useEffect(() => {
@@ -205,6 +215,7 @@ export function Screensaver({
       data-layout={settings.layout}
       data-clock-size={settings.clockSize}
       data-weather-size={settings.weatherSize}
+      data-photo={hasPhoto || undefined}
       role="dialog"
       aria-modal="true"
       aria-label={t('wallTablet.screensaver.label')}
@@ -213,6 +224,20 @@ export function Screensaver({
       onClick={onWake}
       onContextMenu={(event) => event.preventDefault()}
     >
+      {photoUrl ? (
+        <div className="cx-screensaver__backdrop" aria-hidden="true">
+          <img
+            key={photoUrl}
+            className="cx-screensaver__photo"
+            src={photoUrl}
+            alt=""
+            draggable={false}
+            data-testid="wall-tablet-screensaver-photo"
+            onLoad={() => setLoadedPhotoUrl(photoUrl)}
+            onError={() => setLoadedPhotoUrl(null)}
+          />
+        </div>
+      ) : null}
       <div
         className="cx-screensaver__content"
         style={{ '--cx-shift-x': `${offset.x}px`, '--cx-shift-y': `${offset.y}px` } as CSSProperties}

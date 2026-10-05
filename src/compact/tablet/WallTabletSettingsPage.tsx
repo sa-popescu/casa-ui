@@ -200,6 +200,17 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
           }
         />
         <Row
+          title={t('wallTablet.settings.showPhoto')}
+          description={t('wallTablet.settings.showPhotoHint')}
+          control={
+            <Switch
+              checked={settings.showPhoto}
+              onChange={(showPhoto) => update({ showPhoto })}
+              label={t('wallTablet.settings.showPhoto')}
+            />
+          }
+        />
+        <Row
           title={t('wallTablet.settings.showIndoor')}
           control={
             <Switch

@@ -138,6 +138,25 @@ describe('WallTabletLayer', () => {
     expect(document.activeElement).toBe(screensaver);
   });
 
+  it('shows the photo of the day once it has loaded, and stays plain without it', () => {
+    renderLayer({ settings: settingsWith({}) });
+    advance(MINUTE);
+    const screensaver = screen.getByRole('dialog', { name: 'Screensaver' });
+    const photo = screen.getByTestId('wall-tablet-screensaver-photo');
+    expect(photo.getAttribute('src')).toMatch(/^\/api\/casaui\/wallpaper\/daily\.jpg\?t=\d+$/);
+    expect(screensaver.hasAttribute('data-photo')).toBe(false);
+    fireEvent.load(photo);
+    expect(screensaver.hasAttribute('data-photo')).toBe(true);
+    fireEvent.error(photo);
+    expect(screensaver.hasAttribute('data-photo')).toBe(false);
+  });
+
+  it('asks for no photo when the owner turned it off', () => {
+    renderLayer({ settings: settingsWith({ showPhoto: false }) });
+    advance(MINUTE);
+    expect(screen.queryByTestId('wall-tablet-screensaver-photo')).toBeNull();
+  });
+
   it('follows the chosen layout, sizes and blocks', () => {
     renderLayer({
       settings: settingsWith({ layout: 'stacked', clockSize: 'huge', weatherSize: 'medium', showDate: false, showAttention: false }),

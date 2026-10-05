@@ -48,6 +48,7 @@ from .music import async_register_music
 from .radio import async_register_radio
 from .shared_config import async_migrate_reset_marker, async_register_shared_config
 from .tv import async_register_tv
+from .wallpaper import async_register_wallpaper
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -256,6 +257,10 @@ async def async_setup_entry(
         # The browsers that opted in as devices: their store, commands and relay.
         await async_register_devices(hass)
         domain_data["devices_registered"] = True
+    if not domain_data.get("wallpaper_registered"):
+        # The photo of the day behind the screensaver.
+        async_register_wallpaper(hass)
+        domain_data["wallpaper_registered"] = True
     if not domain_data.get("notifications_registered"):
         # The notification rules' store and commands; the rules run per entry.
         async_register_notifications(hass)

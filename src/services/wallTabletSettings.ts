@@ -41,6 +41,8 @@ export type WallTabletSettings = {
   layout: WallTabletLayout;
   clockSize: WallTabletSize;
   weatherSize: WallTabletSize;
+  /** Bing's photo of the day behind the screensaver, where the integration serves it. */
+  showPhoto: boolean;
   showDate: boolean;
   showWeather: boolean;
   showIndoor: boolean;
@@ -60,6 +62,7 @@ export const DEFAULT_WALL_TABLET_SETTINGS: Readonly<WallTabletSettings> = {
   layout: 'side',
   clockSize: 'large',
   weatherSize: 'large',
+  showPhoto: true,
   showDate: true,
   showWeather: true,
   showIndoor: true,
@@ -122,6 +125,7 @@ export function parseWallTabletSettings(raw: unknown): WallTabletSettings {
     layout: oneOf(WALL_TABLET_LAYOUTS, source.layout, defaults.layout),
     clockSize: oneOf(WALL_TABLET_SIZES, source.clockSize, defaults.clockSize),
     weatherSize: oneOf(WALL_TABLET_SIZES, source.weatherSize, defaults.weatherSize),
+    showPhoto: booleanOr(source.showPhoto, defaults.showPhoto),
     showDate: booleanOr(source.showDate, defaults.showDate),
     showWeather: booleanOr(source.showWeather, defaults.showWeather),
     showIndoor: booleanOr(source.showIndoor, defaults.showIndoor),
