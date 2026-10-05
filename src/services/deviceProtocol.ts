@@ -14,6 +14,9 @@ export const DEVICE_LIST_TYPE = 'casaui/device/list';
 export const DEVICE_COMMAND_TYPE = 'casaui/device/command';
 export const DEVICE_FORGET_TYPE = 'casaui/device/forget';
 export const DEVICE_LINK_MUSIC_TYPE = 'casaui/device/link_music';
+export const DEVICE_CAMERA_STREAMS_TYPE = 'casaui/device/camera_streams';
+export const DEVICE_CAMERA_SET_TYPE = 'casaui/device/camera_set';
+export const DEVICE_CAMERA_OFFER_TYPE = 'casaui/device/camera_offer';
 
 export const DEVICE_MESSAGE_TYPES = [
   DEVICE_REGISTER_TYPE,
@@ -23,9 +26,12 @@ export const DEVICE_MESSAGE_TYPES = [
   DEVICE_COMMAND_TYPE,
   DEVICE_FORGET_TYPE,
   DEVICE_LINK_MUSIC_TYPE,
+  DEVICE_CAMERA_STREAMS_TYPE,
+  DEVICE_CAMERA_SET_TYPE,
+  DEVICE_CAMERA_OFFER_TYPE,
 ] as const;
 
-export const DEVICE_REMOTE_COMMANDS = ['reload', 'navigate', 'message', 'sleep', 'wake'] as const;
+export const DEVICE_REMOTE_COMMANDS = ['reload', 'navigate', 'message', 'sleep', 'wake', 'camera_on', 'camera_off'] as const;
 export type DeviceRemoteCommand = (typeof DEVICE_REMOTE_COMMANDS)[number];
 export const DEVICE_PLAYBACK_STATES = ['idle', 'playing', 'paused'] as const;
 export type DevicePlayback = (typeof DEVICE_PLAYBACK_STATES)[number];
@@ -35,6 +41,10 @@ export type DeviceScreen = (typeof DEVICE_SCREEN_STATES)[number];
 // How Casa UI runs there: in a browser tab, or installed as an app.
 export const DEVICE_APP_KINDS = ['browser', 'installed'] as const;
 export type DeviceApp = (typeof DEVICE_APP_KINDS)[number];
+// The device's own camera: not sending, sending, or refused by its browser.
+export const DEVICE_CAMERA_STATES = ['off', 'live', 'blocked'] as const;
+export type DeviceCameraState = (typeof DEVICE_CAMERA_STATES)[number];
+export const DEVICE_MAX_SDP_LENGTH = 30_000;
 
 export const DEVICE_MAX_NAME_LENGTH = 60;
 export const DEVICE_MAX_TEXT_LENGTH = 300;
@@ -56,11 +66,12 @@ export type DeviceState = {
   screen: DeviceScreen;
   app: DeviceApp;
   version: string;
+  camera: DeviceCameraState;
 };
 
 const STATE_KEYS = [
   'playback', 'volume', 'muted', 'position', 'duration', 'audio', 'visible', 'page',
-  'battery', 'charging', 'screen', 'app', 'version',
+  'battery', 'charging', 'screen', 'app', 'version', 'camera',
 ];
 
 // Mirrors DEVICE_ID, DEVICE_ROUTE and the control characters in the bridge doc.
@@ -68,6 +79,16 @@ const DEVICE_ID = /^[a-f0-9]{32}$/;
 const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
 // eslint-disable-next-line no-control-regex -- control characters are exactly what is refused
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
+// A go2rtc stream a device publishes its camera into.
+const CAMERA_STREAM = /^[a-z0-9_]{1,40}$/;
+
+export function isCameraStream(value: unknown): value is string {
+  return typeof value === 'string' && CAMERA_STREAM.test(value);
+}
+
+function isSessionDescription(value: unknown): value is string {
+  return typeof value === 'string' && value.startsWith('v=0') && value.length <= DEVICE_MAX_SDP_LENGTH;
+}
 
 export function isDeviceId(value: unknown): value is string {
   return typeof value === 'string' && DEVICE_ID.test(value);
@@ -115,10 +136,19 @@ export function isValidDeviceMessage(message: Record<string, unknown>): boolean 
     case DEVICE_STATE_TYPE:
       return hasOnlyKeys(message, ['type', 'device_id', 'state']) && isDeviceId(message.device_id) && isDeviceStateShape(message.state);
     case DEVICE_LIST_TYPE:
+    case DEVICE_CAMERA_STREAMS_TYPE:
       return hasOnlyKeys(message, ['type']);
+    case DEVICE_CAMERA_SET_TYPE:
+      return (
+        hasOnlyKeys(message, ['type', 'device_id', 'stream']) &&
+        isDeviceId(message.device_id) &&
+        (message.stream === null || isCameraStream(message.stream))
+      );
+    case DEVICE_CAMERA_OFFER_TYPE:
+      return hasOnlyKeys(message, ['type', 'device_id', 'sdp']) && isDeviceId(message.device_id) && isSessionDescription(message.sdp);
     case DEVICE_COMMAND_TYPE: {
       if (!isDeviceId(message.device_id)) return false;
-      if (message.command === 'reload' || message.command === 'sleep' || message.command === 'wake') {
+      if (['reload', 'sleep', 'wake', 'camera_on', 'camera_off'].includes(message.command as string)) {
         return hasOnlyKeys(message, ['type', 'device_id', 'command']);
       }
       if (message.command === 'navigate') {
@@ -156,6 +186,9 @@ export type DeviceInfo = {
   app: DeviceApp | null;
   version: string | null;
   volume: number | null;
+  // The go2rtc stream its camera is published into, once one is chosen.
+  cameraStream: string | null;
+  camera: DeviceCameraState | null;
   // When it last reported, in milliseconds; null since Home Assistant started.
   seenAt: number | null;
 };
@@ -188,8 +221,20 @@ export function parseDeviceInfo(value: unknown): DeviceInfo | null {
     app: DEVICE_APP_KINDS.find((candidate) => candidate === state?.app) ?? null,
     version: typeof state?.version === 'string' && state.version.trim() ? state.version.trim().slice(0, 40) : null,
     volume: within(state?.volume, 0, 1),
+    cameraStream: isCameraStream(value.camera_stream) ? value.camera_stream : null,
+    camera: DEVICE_CAMERA_STATES.find((candidate) => candidate === state?.camera) ?? null,
     seenAt: typeof value.seen_at === 'number' && value.seen_at > 0 ? value.seen_at * 1000 : null,
   };
+}
+
+/** The go2rtc streams a device can publish into. */
+export function parseCameraStreams(payload: unknown): string[] {
+  return isRecord(payload) && Array.isArray(payload.streams) ? payload.streams.filter(isCameraStream) : [];
+}
+
+/** go2rtc's answer to a device's offer, or null. */
+export function parseCameraAnswer(payload: unknown): string | null {
+  return isRecord(payload) && isSessionDescription(payload.sdp) ? payload.sdp : null;
 }
 
 export function parseDeviceList(payload: unknown): DeviceInfo[] | null {
@@ -201,10 +246,11 @@ export function parseDeviceList(payload: unknown): DeviceInfo[] | null {
 }
 
 // A command the page takes: from its media player (play, pause, resume, stop,
-// volume, mute) or from another user (reload, navigate, message, sleep, wake).
+// volume, mute) or from another user (reload, navigate, message, sleep, wake,
+// camera_on, camera_off).
 export type DeviceCommand =
   | { command: 'play'; url: string; title: string | null; artist: string | null }
-  | { command: 'pause' | 'resume' | 'stop' | 'reload' | 'sleep' | 'wake' }
+  | { command: 'pause' | 'resume' | 'stop' | 'reload' | 'sleep' | 'wake' | 'camera_on' | 'camera_off' }
   | { command: 'volume'; level: number }
   | { command: 'mute'; muted: boolean }
   | { command: 'navigate'; route: string }
@@ -230,6 +276,8 @@ export function parseDeviceCommands(payload: unknown): DeviceCommand[] {
       case 'reload':
       case 'sleep':
       case 'wake':
+      case 'camera_on':
+      case 'camera_off':
         return [{ command: entry.command }];
       case 'volume':
         return typeof entry.level === 'number' && entry.level >= 0 && entry.level <= 1 ? [{ command: 'volume', level: entry.level }] : [];

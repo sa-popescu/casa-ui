@@ -19,7 +19,11 @@ async def async_setup_entry(
         hass,
         entry,
         async_add_entities,
-        lambda controller, device_id: [DeviceOnline(controller, device_id), DeviceCharging(controller, device_id)],
+        lambda controller, device_id: [
+            DeviceOnline(controller, device_id),
+            DeviceCharging(controller, device_id),
+            DeviceCamera(controller, device_id),
+        ],
     )
 
 
@@ -53,3 +57,21 @@ class DeviceCharging(CasaUiDeviceEntity, BinarySensorEntity):
     @property
     def is_on(self) -> bool | None:
         return self._reported("charging")
+
+
+class DeviceCamera(CasaUiDeviceEntity, BinarySensorEntity):
+    """On while the device sends its camera's picture."""
+
+    _attr_device_class = BinarySensorDeviceClass.RUNNING
+    _attr_icon = "mdi:webcam"
+
+    def __init__(self, controller: DevicesController, device_id: str) -> None:
+        super().__init__(controller, device_id, "device_camera")
+
+    @property
+    def available(self) -> bool:
+        return self._online
+
+    @property
+    def is_on(self) -> bool:
+        return self._reported("camera") == "live"

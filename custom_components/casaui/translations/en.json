@@ -54,6 +54,9 @@
       },
       "device_charging": {
         "name": "Charging"
+      },
+      "device_camera": {
+        "name": "Camera live"
       }
     }
   },

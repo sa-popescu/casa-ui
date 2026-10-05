@@ -9,6 +9,7 @@ import {
 import { createLiveCameraHass, type LiveCameraBridge } from '../../services/liveCamera/liveCameraHass';
 import {
   BEBE_LIVE_CARD_TAG,
+  WEBRTC_CAMERA_TAG,
   loadLiveCameraPlayer,
   type LiveCameraPlayerTag,
 } from '../../services/liveCamera/liveCameraRuntime';
@@ -115,6 +116,9 @@ type LiveCameraSurfaceProps = {
   bridgeConnected: boolean;
   supportsWebrtcSigning: boolean;
   bridge: LiveCameraBridge;
+  // The plain player, without the baby monitor's watchdog (which reloads the
+  // page as its last resort): for a camera watched for a moment.
+  plain?: boolean;
 };
 
 export function LiveCameraSurface({
@@ -124,6 +128,7 @@ export function LiveCameraSurface({
   bridgeConnected,
   supportsWebrtcSigning,
   bridge,
+  plain = false,
 }: LiveCameraSurfaceProps) {
   const { t } = useI18n();
   const hostRef = useRef<HTMLDivElement | null>(null);
@@ -144,12 +149,12 @@ export function LiveCameraSurface({
     let cancelled = false;
     setPlayer(undefined);
     void loadLiveCameraPlayer().then((loaded) => {
-      if (!cancelled) setPlayer(loaded);
+      if (!cancelled) setPlayer(loaded && plain ? WEBRTC_CAMERA_TAG : loaded);
     });
     return () => {
       cancelled = true;
     };
-  }, [inPanel, loadAttempt]);
+  }, [inPanel, loadAttempt, plain]);
 
   const canStart = Boolean(player) && bridgeConnected && supportsWebrtcSigning;
   useEffect(() => {
@@ -199,7 +204,7 @@ export function LiveCameraSurface({
       <div ref={hostRef} role="region" aria-label={label} className="absolute inset-0" />
       {status === 'playing' && player ? <LiveStatusBadge health={health} /> : null}
 
-      {status === 'playing' && player && player !== BEBE_LIVE_CARD_TAG ? (
+      {status === 'playing' && player && player !== BEBE_LIVE_CARD_TAG && !plain ? (
         // Only "Details" takes input; the rest of the picture stays the player's.
         <div className="pointer-events-none absolute bottom-3 left-3 z-10 max-w-[calc(100%-1.5rem)] rounded-xl bg-black/65 px-3 py-1.5 text-xs text-white/85 sm:max-w-md">
           <p className="py-1 leading-relaxed">{t('babyMonitor.status.basicPlayer')}</p>

@@ -69,6 +69,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/music/library_add",
   "casaui/device/register", "casaui/device/poll", "casaui/device/state", "casaui/device/list",
   "casaui/device/command", "casaui/device/forget", "casaui/device/link_music",
+  "casaui/device/camera_streams", "casaui/device/camera_set", "casaui/device/camera_offer",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -571,7 +572,8 @@ const isValidMusicMessage = (message) => {
 const DEVICE_ID = /^[a-f0-9]{32}$/;
 const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
 const DEVICE_STATE_KEYS = new Set(["playback", "volume", "muted", "position", "duration", "audio", "visible", "page",
-  "battery", "charging", "screen", "app", "version"]);
+  "battery", "charging", "screen", "app", "version", "camera"]);
+const DEVICE_CAMERA_STREAM = /^[a-z0-9_]{1,40}$/;
 const isDeviceLine = (value, maximum) => {
   if (typeof value !== "string") return false;
   const text = value.trim();
@@ -581,7 +583,9 @@ const isDeviceState = (value) => isRecord(value) && Object.entries(value).every(
   DEVICE_STATE_KEYS.has(key) && (entry === null || typeof entry === "boolean" || typeof entry === "number" ||
     (typeof entry === "string" && entry.length <= 200)));
 const isValidDeviceMessage = (message) => {
-  if (message.type === "casaui/device/list") return musicExactKeys(message, ["type"]);
+  if (message.type === "casaui/device/list" || message.type === "casaui/device/camera_streams") {
+    return musicExactKeys(message, ["type"]);
+  }
   if (typeof message.device_id !== "string" || !DEVICE_ID.test(message.device_id)) return false;
   switch (message.type) {
     case "casaui/device/register":
@@ -593,7 +597,7 @@ const isValidDeviceMessage = (message) => {
       return musicExactKeys(message, ["type", "device_id", "state"]) && isDeviceState(message.state);
     case "casaui/device/command":
       // reload, sleep, wake; navigate with a Casa UI route; message with one line of 1-300 characters.
-      if (message.command === "reload" || message.command === "sleep" || message.command === "wake") {
+      if (["reload", "sleep", "wake", "camera_on", "camera_off"].includes(message.command)) {
         return musicExactKeys(message, ["type", "device_id", "command"]);
       }
       if (message.command === "navigate") {
@@ -605,6 +609,14 @@ const isValidDeviceMessage = (message) => {
     case "casaui/device/forget":
     case "casaui/device/link_music":
       return musicExactKeys(message, ["type", "device_id"]);
+    case "casaui/device/camera_set":
+      // Exactly { type, device_id, stream }: a go2rtc stream name, or null for none.
+      return musicExactKeys(message, ["type", "device_id", "stream"]) &&
+        (message.stream === null || (typeof message.stream === "string" && DEVICE_CAMERA_STREAM.test(message.stream)));
+    case "casaui/device/camera_offer":
+      // Exactly { type, device_id, sdp }: a WebRTC session description of at most 30 000 characters.
+      return musicExactKeys(message, ["type", "device_id", "sdp"]) && typeof message.sdp === "string" &&
+        message.sdp.startsWith("v=0") && message.sdp.length <= 30000;
     default:
       return false;
   }
@@ -1249,9 +1261,11 @@ The Library tab of the Media page (`/media?tab=library`) browses the owner's Mus
 The device commands (`custom_components/casaui/devices.py`) let a browser that opted in be played on and controlled; any signed-in user may send them, and the shapes are exact:
 
 - `casaui/device/register` with `{ device_id, name }` registers this browser (the id is 32 hexadecimal characters it made itself) or renames it, and answers `{ device_id, name, entity_id, music_player, online, state, title }`;
-- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible`, `page`, `battery`, `charging`, `screen`, `app` and `version`;
+- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible`, `page`, `battery`, `charging`, `screen`, `app`, `version` and `camera`;
 - `casaui/device/list` answers `{ devices }`;
-- `casaui/device/command` with `{ device_id, command }` sends `reload`, `sleep` or `wake` (the screensaver, shown or dismissed), `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters);
+- `casaui/device/command` with `{ device_id, command }` sends `reload`, `sleep` or `wake` (the screensaver, shown or dismissed), `camera_on` or `camera_off` (the device's own camera; `camera_on` is answered to administrators only, and obeyed only by a device whose owner allowed it there), `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters);
+- `casaui/device/camera_streams` (exactly `{ type }`) lists the go2rtc streams with no source, which a device can publish its camera into, and `casaui/device/camera_set` with `{ device_id, stream }` gives a device one of them (or `null` for none); both are answered to administrators only;
+- `casaui/device/camera_offer` with `{ device_id, sdp }` hands the device's WebRTC offer to go2rtc for the stream chosen for it and answers `{ sdp }`; nothing but that stream can be published into;
 - `casaui/device/link_music` with `{ device_id }` adds the device's media player to Music Assistant's Home Assistant players;
 - `casaui/device/forget` with `{ device_id }` removes a device and its media player; the integration answers only to administrators.
 

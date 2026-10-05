@@ -4,7 +4,14 @@ import { describe, expect, it } from 'vitest';
 import { defaultDeviceName } from '../compact/devices/deviceIdentity';
 import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
 import { must } from '../test/must';
-import { DEVICE_MESSAGE_TYPES, parseDeviceCommands, parseDeviceInfo, parseDeviceList } from './deviceProtocol';
+import {
+  DEVICE_MESSAGE_TYPES,
+  parseCameraAnswer,
+  parseCameraStreams,
+  parseDeviceCommands,
+  parseDeviceInfo,
+  parseDeviceList,
+} from './deviceProtocol';
 
 // Evaluates the bridge that actually ships, like panelBridgeMusic.test.ts.
 function loadBridge() {
@@ -26,8 +33,9 @@ const bridge = loadBridge();
 const ID = '0123456789abcdef0123456789abcdef';
 const STATE = {
   playback: 'playing', volume: 0.6, muted: false, position: 12.5, duration: null, audio: true, visible: true, page: '/media',
-  battery: 81, charging: false, screen: 'screensaver', app: 'installed', version: '1.6.0',
+  battery: 81, charging: false, screen: 'screensaver', app: 'installed', version: '1.6.0', camera: 'live',
 };
+const SDP = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', ''].join(String.fromCharCode(13, 10));
 
 // Every shape both ends must agree on: the parent refuses what the app would.
 const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
@@ -54,6 +62,18 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['sleep', { type: 'casaui/device/command', device_id: ID, command: 'sleep' }, true],
   ['wake', { type: 'casaui/device/command', device_id: ID, command: 'wake' }, true],
   ['sleep with a text', { type: 'casaui/device/command', device_id: ID, command: 'sleep', text: 'now' }, false],
+  ['camera on', { type: 'casaui/device/command', device_id: ID, command: 'camera_on' }, true],
+  ['camera off', { type: 'casaui/device/command', device_id: ID, command: 'camera_off' }, true],
+  ['camera streams', { type: 'casaui/device/camera_streams' }, true],
+  ['camera streams of a device', { type: 'casaui/device/camera_streams', device_id: ID }, false],
+  ['camera set', { type: 'casaui/device/camera_set', device_id: ID, stream: 'tableta_windows' }, true],
+  ['camera cleared', { type: 'casaui/device/camera_set', device_id: ID, stream: null }, true],
+  ['camera set to an address', { type: 'casaui/device/camera_set', device_id: ID, stream: 'rtsp://camera/1' }, false],
+  ['camera set without a stream', { type: 'casaui/device/camera_set', device_id: ID }, false],
+  ['camera offer', { type: 'casaui/device/camera_offer', device_id: ID, sdp: SDP }, true],
+  ['camera offer that is no session description', { type: 'casaui/device/camera_offer', device_id: ID, sdp: 'hello' }, false],
+  ['camera offer too long', { type: 'casaui/device/camera_offer', device_id: ID, sdp: `v=0${'x'.repeat(30000)}` }, false],
+  ['camera offer naming a stream', { type: 'casaui/device/camera_offer', device_id: ID, sdp: SDP, stream: 'bebe' }, false],
   ['a state with a key of its own', { type: 'casaui/device/state', device_id: ID, state: { ...STATE, location: 'x' } }, false],
   ['open a page', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: '/media?tab=radio' }, true],
   ['open nothing', { type: 'casaui/device/command', device_id: ID, command: 'navigate' }, false],
@@ -73,8 +93,8 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
 ];
 
 describe('panel bridge devices', () => {
-  it('allows the seven commands on both sides', () => {
-    expect(DEVICE_MESSAGE_TYPES).toHaveLength(7);
+  it('allows the ten commands on both sides', () => {
+    expect(DEVICE_MESSAGE_TYPES).toHaveLength(10);
     for (const type of DEVICE_MESSAGE_TYPES) {
       expect(bridge.ALLOWED_WS_TYPES.has(type)).toBe(true);
     }
@@ -95,8 +115,9 @@ describe('device answers', () => {
       entity_id: 'media_player.casa_ui_tableta',
       music_player: null,
       online: true,
+      camera_stream: 'tableta_windows',
       seen_at: 1791230000,
-      state: { playback: 'playing', volume: 0.4, battery: 81, charging: true, screen: 'screensaver', app: 'installed', version: '1.6.0' },
+      state: { playback: 'playing', volume: 0.4, battery: 81, charging: true, screen: 'screensaver', app: 'installed', version: '1.6.0', camera: 'live' },
       title: 'Song',
     };
     expect(parseDeviceInfo(device)).toEqual({
@@ -113,8 +134,14 @@ describe('device answers', () => {
       app: 'installed',
       version: '1.6.0',
       volume: 0.4,
+      cameraStream: 'tableta_windows',
+      camera: 'live',
       seenAt: 1791230000000,
     });
+    expect(parseDeviceInfo({ ...device, camera_stream: 'rtsp://x' })?.cameraStream).toBeNull();
+    expect(parseCameraStreams({ streams: ['tableta_windows', 'RTSP://x', 4] })).toEqual(['tableta_windows']);
+    expect(parseCameraAnswer({ sdp: SDP })).toBe(SDP);
+    expect(parseCameraAnswer({ sdp: 'no' })).toBeNull();
     // What it does not know, or says wrongly, is unknown rather than guessed.
     expect(parseDeviceInfo({ ...device, state: { battery: 140, screen: 'off', charging: 'yes' } })).toMatchObject({
       battery: null,
@@ -141,6 +168,8 @@ describe('device answers', () => {
         { command: 'exec', text: 'x' },
         { command: 'sleep' },
         { command: 'wake' },
+        { command: 'camera_on' },
+        { command: 'camera_off' },
         'stop',
       ],
     });
@@ -151,6 +180,8 @@ describe('device answers', () => {
       { command: 'message', text: 'Hello', from: 'Andrei' },
       { command: 'sleep' },
       { command: 'wake' },
+      { command: 'camera_on' },
+      { command: 'camera_off' },
     ]);
     expect(parseDeviceCommands(null)).toEqual([]);
   });

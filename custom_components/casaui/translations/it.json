@@ -54,6 +54,9 @@
       },
       "device_charging": {
         "name": "In carica"
+      },
+      "device_camera": {
+        "name": "Fotocamera attiva"
       }
     }
   },

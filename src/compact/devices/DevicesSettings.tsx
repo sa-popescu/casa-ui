@@ -1,13 +1,16 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { BatteryCharging, BatteryMedium, Moon, RotateCw, Send, Sun, Trash2 } from 'lucide-react';
+import { BatteryCharging, BatteryMedium, Moon, RotateCw, Send, Sun, Trash2, Video } from 'lucide-react';
 import { Switch } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
+  DEVICE_CAMERA_SET_TYPE,
+  DEVICE_CAMERA_STREAMS_TYPE,
   DEVICE_COMMAND_TYPE,
   DEVICE_FORGET_TYPE,
   DEVICE_LIST_TYPE,
   DEVICE_MAX_NAME_LENGTH,
   DEVICE_MAX_TEXT_LENGTH,
+  parseCameraStreams,
   parseDeviceList,
   type DeviceInfo,
 } from '../../services/deviceProtocol';
@@ -15,6 +18,8 @@ import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurati
 import { BABY_MONITOR_ROUTE } from '../../navigation/standaloneRoutes';
 import { useWallTabletShell } from '../tablet/wallTabletShell';
 import { isInstalledApp, useDeviceAgent } from './DeviceAgent';
+import { canUseCamera } from './deviceCamera';
+import { DeviceCameraViewer } from './DeviceCameraViewer';
 
 // The list follows who comes and goes without asking too often.
 const REFRESH_MS = 10_000;
@@ -49,6 +54,10 @@ export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettings
   const [failed, setFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [draftName, setDraftName] = useState(agent?.name ?? '');
+  // The go2rtc streams a device's camera can be sent into (administrators).
+  const [cameraStreams, setCameraStreams] = useState<string[]>([]);
+  const [cameraRefused, setCameraRefused] = useState(false);
+  const [watchedId, setWatchedId] = useState<string | null>(null);
   const callApiRef = useRef(callApi);
   callApiRef.current = callApi;
   const thisTitleId = useId();
@@ -81,6 +90,14 @@ export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettings
     const timer = window.setInterval(() => void refresh(), REFRESH_MS);
     return () => window.clearInterval(timer);
   }, [enabled, refresh, usable]);
+
+  useEffect(() => {
+    if (!usable || !isAdmin) return;
+    ask({ type: DEVICE_CAMERA_STREAMS_TYPE }).then(
+      (answer) => setCameraStreams(parseCameraStreams(answer)),
+      () => setCameraStreams([]),
+    );
+  }, [ask, isAdmin, usable]);
 
   if (!agent || !callApi) return null;
   if (!agent.available) {
@@ -144,6 +161,24 @@ export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettings
             />
           </li>
         </ul>
+        {agent.enabled && canUseCamera() ? (
+          <ul className={`${SURFACE_CLASS} mt-3`}>
+            <li className="flex min-h-14 items-center gap-3 px-4 py-3">
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-medium text-[color:var(--ui-text-primary)]">{t('devices.camera.allow')}</span>
+                <span className="mt-0.5 block text-xs leading-5 text-[color:var(--ui-text-secondary)]">{t('devices.camera.allowHint')}</span>
+              </span>
+              <Switch
+                checked={agent.cameraAllowed}
+                onChange={(on) => void agent.allowCamera(on).then((ok) => setCameraRefused(!ok))}
+                label={t('devices.camera.allow')}
+              />
+            </li>
+          </ul>
+        ) : null}
+        {cameraRefused ? (
+          <p className="mt-2 px-1 text-xs text-[color:var(--ui-warning)]" role="alert">{t('devices.camera.blocked')}</p>
+        ) : null}
         {failed ? (
           <p className="mt-2 px-1 text-xs text-[color:var(--ui-warning)]" role="alert">{t('devices.failed')}</p>
         ) : null}
@@ -166,6 +201,9 @@ export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettings
                 device={device}
                 isThis={device.deviceId === agent.deviceId}
                 isAdmin={isAdmin}
+                cameraStreams={cameraStreams}
+                onCameraStream={(stream) => void send({ type: DEVICE_CAMERA_SET_TYPE, device_id: device.deviceId, stream })}
+                onWatch={() => setWatchedId(device.deviceId)}
                 onVolume={device.entityId ? (level) => agent.setVolume(device.entityId as string, level) : undefined}
                 onCommand={(command) => void send({ type: DEVICE_COMMAND_TYPE, device_id: device.deviceId, ...command })}
                 onForget={() => {
@@ -178,6 +216,17 @@ export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettings
         )}
         <p className="mt-2 px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">{t('devices.list.hint')}</p>
       </section>
+      {(() => {
+        const watched = devices?.find((device) => device.deviceId === watchedId);
+        return watched?.cameraStream ? (
+          <DeviceCameraViewer
+            device={watched}
+            stream={watched.cameraStream}
+            onCommand={(command) => void send({ type: DEVICE_COMMAND_TYPE, device_id: watched.deviceId, command })}
+            onClose={() => setWatchedId(null)}
+          />
+        ) : null;
+      })()}
     </div>
   );
 }
@@ -186,6 +235,9 @@ function DeviceRow({
   device,
   isThis,
   isAdmin,
+  cameraStreams,
+  onCameraStream,
+  onWatch,
   onVolume,
   onCommand,
   onForget,
@@ -193,6 +245,9 @@ function DeviceRow({
   device: DeviceInfo;
   isThis: boolean;
   isAdmin: boolean;
+  cameraStreams: string[];
+  onCameraStream: (stream: string | null) => void;
+  onWatch: () => void;
   onVolume?: (level: number) => void;
   onCommand: (command: Record<string, unknown>) => void;
   onForget: () => void;
@@ -200,6 +255,7 @@ function DeviceRow({
   const { t, formatDate } = useI18n();
   const shell = useWallTabletShell();
   const volumeId = useId();
+  const cameraId = useId();
   const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
   // The slider follows the finger, then the device once it reports again.
   useEffect(() => setVolumeDraft(null), [device.volume]);
@@ -291,6 +347,30 @@ function DeviceRow({
             onKeyUp={() => volumeDraft !== null && onVolume(volumeDraft)}
           />
           <span className="w-10 shrink-0 text-right text-xs tabular-nums text-[color:var(--ui-text-secondary)]">{`${volume}%`}</span>
+        </div>
+      ) : null}
+      {isAdmin && (cameraStreams.length > 0 || device.cameraStream) ? (
+        <div className="flex flex-wrap items-center gap-3">
+          <label htmlFor={cameraId} className="shrink-0 text-xs font-medium text-[color:var(--ui-text-secondary)]">
+            {t('devices.camera.stream')}
+          </label>
+          <select
+            id={cameraId}
+            className={`${FIELD_CLASS} min-w-[10rem] flex-1`}
+            value={device.cameraStream ?? ''}
+            onChange={(event) => onCameraStream(event.target.value || null)}
+          >
+            <option value="">{t('devices.camera.none')}</option>
+            {[...new Set([...cameraStreams, ...(device.cameraStream ? [device.cameraStream] : [])])].map((stream) => (
+              <option key={stream} value={stream}>{stream}</option>
+            ))}
+          </select>
+          {device.online && device.cameraStream && !isThis ? (
+            <button type="button" className="ui-button" onClick={onWatch}>
+              <Video size={15} aria-hidden="true" />
+              {t('devices.camera.watch')}
+            </button>
+          ) : null}
         </div>
       ) : null}
       {device.online ? (

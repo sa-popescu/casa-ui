@@ -1,14 +1,19 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { createPortal } from 'react-dom';
+import { Video } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
+  DEVICE_CAMERA_OFFER_TYPE,
   DEVICE_LINK_MUSIC_TYPE,
   DEVICE_LIST_TYPE,
   DEVICE_POLL_TYPE,
   DEVICE_REGISTER_TYPE,
   DEVICE_STATE_TYPE,
+  parseCameraAnswer,
   parseDeviceCommands,
   parseDeviceInfo,
   parseDeviceList,
+  type DeviceCameraState,
   type DeviceCommand,
   type DeviceInfo,
   type DeviceState,
@@ -17,6 +22,7 @@ import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurati
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
 import { publishToast } from '../shell/toastBus';
 import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } from '../tablet/screenBus';
+import { askCameraPermission, publishCamera, type CameraPublisher } from './deviceCamera';
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
 
 /**
@@ -43,6 +49,10 @@ export type DeviceAgentValue = {
   linkMusic: () => Promise<string | null>;
   /** Sets the volume of a device's media player, 0 to 1. */
   setVolume: (entityId: string, level: number) => void;
+  // Whether this device lets its camera be watched from the others.
+  cameraAllowed: boolean;
+  /** Allows or forbids it; allowing asks the browser first. False when the browser refused. */
+  allowCamera: (allowed: boolean) => Promise<boolean>;
 };
 
 const DeviceAgentContext = createContext<DeviceAgentValue | null>(null);
@@ -54,6 +64,9 @@ const RETRY_MAX_MS = 30_000;
 const REPORT_DELAY_MS = 200;
 // What played when the page was reloaded (an update, a refresh) is picked up
 // again if the reload came within this long. Kept per tab.
+// The camera sends while someone watches: whoever watches asks again every
+// minute, and without a new request it stops after this long.
+const CAMERA_KEEP_MS = 150_000;
 const RESUME_KEY = 'casaui.device.resume';
 const RESUME_WINDOW_MS = 10 * 60_000;
 
@@ -144,6 +157,12 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   const audioAllowedRef = useRef(false);
   const reportTimer = useRef<number | null>(null);
   const batteryRef = useRef<{ level: number | null; charging: boolean | null }>({ level: null, charging: null });
+  const cameraRef = useRef<CameraPublisher | null>(null);
+  const cameraStateRef = useRef<DeviceCameraState>('off');
+  const cameraTimer = useRef<number | null>(null);
+  const cameraStarting = useRef(false);
+  // Drawn on the screen for as long as the camera sends.
+  const [cameraLive, setCameraLive] = useState(false);
 
   const ask = useCallback(
     (message: Record<string, unknown>) => callApiRef.current(message, { reportError: false, throwOnError: true }),
@@ -168,6 +187,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       screen: typeof document !== 'undefined' && document.hidden ? 'hidden' : isScreensaverShown() ? 'screensaver' : 'on',
       app: isInstalledApp() ? 'installed' : 'browser',
       version: APP_VERSION,
+      camera: cameraStateRef.current,
     };
   }, []);
 
@@ -236,6 +256,54 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     report();
   }, [report]);
 
+  const stopCamera = useCallback(
+    (state: DeviceCameraState = 'off') => {
+      if (cameraTimer.current !== null) window.clearTimeout(cameraTimer.current);
+      cameraTimer.current = null;
+      cameraRef.current?.stop();
+      cameraRef.current = null;
+      cameraStateRef.current = state;
+      setCameraLive(false);
+      report();
+    },
+    [report],
+  );
+
+  // Asked for by someone who watches. Obeyed only where this device's owner
+  // allowed it; every new request keeps the camera on a while longer.
+  const startCamera = useCallback(() => {
+    const current = identityRef.current;
+    if (!current.enabled || !current.camera) return;
+    if (cameraTimer.current !== null) window.clearTimeout(cameraTimer.current);
+    cameraTimer.current = window.setTimeout(() => stopCamera(), CAMERA_KEEP_MS);
+    if (cameraRef.current || cameraStarting.current) return;
+    cameraStarting.current = true;
+    const exchange = async (offer: string) => {
+      const answer = parseCameraAnswer(await ask({ type: DEVICE_CAMERA_OFFER_TYPE, device_id: current.id, sdp: offer }));
+      if (!answer) throw new Error('go2rtc gave no answer.');
+      return answer;
+    };
+    publishCamera(exchange, () => stopCamera()).then(
+      (publisher) => {
+        cameraStarting.current = false;
+        // Stopped, or forbidden, while it was starting.
+        if (cameraTimer.current === null || !identityRef.current.camera) {
+          publisher.stop();
+          return;
+        }
+        cameraRef.current = publisher;
+        cameraStateRef.current = 'live';
+        setCameraLive(true);
+        report();
+      },
+      (error: unknown) => {
+        cameraStarting.current = false;
+        const refused = error instanceof DOMException && (error.name === 'NotAllowedError' || error.name === 'NotFoundError');
+        stopCamera(refused ? 'blocked' : 'off');
+      },
+    );
+  }, [ask, report, stopCamera]);
+
   const handle = useCallback(
     (command: DeviceCommand) => {
       switch (command.command) {
@@ -284,9 +352,15 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
         case 'wake':
           requestScreensaver(command.command);
           break;
+        case 'camera_on':
+          startCamera();
+          break;
+        case 'camera_off':
+          stopCamera();
+          break;
       }
     },
-    [ensureAudio, startAudio, stopAudio],
+    [ensureAudio, startAudio, startCamera, stopAudio, stopCamera],
   );
 
   // The radio started on this device: the media player's sound makes room.
@@ -343,10 +417,19 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     };
   }, [ask, available, connected, deviceId, enabled, handle, name, snapshot]);
 
-  // The device stops being one: its sound ends with it.
+  // The device stops being one: its sound and its camera end with it.
+  const cameraAllowed = identity.camera;
   useEffect(() => {
     if (!enabled) stopAudio();
-  }, [enabled, stopAudio]);
+    if (!enabled || !cameraAllowed) stopCamera();
+  }, [cameraAllowed, enabled, stopAudio, stopCamera]);
+  useEffect(
+    () => () => {
+      if (cameraTimer.current !== null) window.clearTimeout(cameraTimer.current);
+      cameraRef.current?.stop();
+    },
+    [],
+  );
 
   useEffect(() => {
     const onVisibility = () => report();
@@ -436,11 +519,52 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     void callServiceRef.current('media_player', 'volume_set', { entity_id: entityId, volume_level: Math.min(1, Math.max(0, level)) });
   }, []);
 
-  const value = useMemo<DeviceAgentValue>(
-    () => ({ available, enabled, name, deviceId, info: enabled ? info : null, enable, disable, rename, linkMusic, setVolume }),
-    [available, deviceId, disable, enable, enabled, info, linkMusic, name, rename, setVolume],
+  const allowCamera = useCallback(
+    async (allowed: boolean) => {
+      if (allowed && !(await askCameraPermission())) return false;
+      update({ camera: allowed });
+      return true;
+    },
+    [update],
   );
-  return <DeviceAgentContext.Provider value={value}>{children}</DeviceAgentContext.Provider>;
+
+  const value = useMemo<DeviceAgentValue>(
+    () => ({
+      available,
+      enabled,
+      name,
+      deviceId,
+      info: enabled ? info : null,
+      enable,
+      disable,
+      rename,
+      linkMusic,
+      setVolume,
+      cameraAllowed,
+      allowCamera,
+    }),
+    [allowCamera, available, cameraAllowed, deviceId, disable, enable, enabled, info, linkMusic, name, rename, setVolume],
+  );
+  return (
+    <DeviceAgentContext.Provider value={value}>
+      {children}
+      {/* Whoever is in the room sees that the camera sends, over every page,
+          the screensaver and the baby monitor included. */}
+      {cameraLive && typeof document !== 'undefined'
+        ? createPortal(
+            <div
+              role="status"
+              data-testid="device-camera-live"
+              className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top,0px)+12px)] z-1100 flex -translate-x-1/2 items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg"
+            >
+              <Video size={16} aria-hidden="true" />
+              {t('devices.camera.live')}
+            </div>,
+            document.body,
+          )
+        : null}
+    </DeviceAgentContext.Provider>
+  );
 }
 
 /** This browser as a device, or null where no agent runs (a page drawn on its own). */

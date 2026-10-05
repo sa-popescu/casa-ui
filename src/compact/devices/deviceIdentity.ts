@@ -2,11 +2,12 @@ import { DEVICE_MAX_NAME_LENGTH, isDeviceId, isDeviceName } from '../../services
 
 /**
  * Who this browser is as a Casa UI device: an id it makes once and keeps, a
- * name its owner can change, and whether it opted in. Kept in this browser's
- * storage, so every tab of it is the same device.
+ * name its owner can change, whether it opted in, and whether its camera may
+ * be watched from the others (chosen on the device itself, never from afar).
+ * Kept in this browser's storage, so every tab of it is the same device.
  */
 
-export type DeviceIdentity = { id: string; name: string; enabled: boolean };
+export type DeviceIdentity = { id: string; name: string; enabled: boolean; camera: boolean };
 
 const STORAGE_KEY = 'casaui.device.v1';
 
@@ -53,9 +54,9 @@ function parse(raw: string | null): DeviceIdentity | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
-    const { id, name, enabled } = value as Record<string, unknown>;
+    const { id, name, enabled, camera } = value as Record<string, unknown>;
     if (!isDeviceId(id) || !isDeviceName(name)) return null;
-    return { id, name: name.trim(), enabled: enabled === true };
+    return { id, name: name.trim(), enabled: enabled === true, camera: camera === true };
   } catch {
     return null;
   }
@@ -71,7 +72,7 @@ export function readDeviceIdentity(): DeviceIdentity {
   }
   if (stored) return stored;
   const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  return { id: randomId(), name: defaultDeviceName(userAgent), enabled: false };
+  return { id: randomId(), name: defaultDeviceName(userAgent), enabled: false, camera: false };
 }
 
 /** False when the browser keeps nothing (private mode): the device would be a new one on every visit. */

@@ -54,6 +54,9 @@
       },
       "device_charging": {
         "name": "En charge"
+      },
+      "device_camera": {
+        "name": "Caméra en direct"
       }
     }
   },

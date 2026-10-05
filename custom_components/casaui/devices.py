@@ -74,6 +74,9 @@ LIST_TYPE = "casaui/device/list"
 COMMAND_TYPE = "casaui/device/command"
 FORGET_TYPE = "casaui/device/forget"
 LINK_MUSIC_TYPE = "casaui/device/link_music"
+CAMERA_STREAMS_TYPE = "casaui/device/camera_streams"
+CAMERA_SET_TYPE = "casaui/device/camera_set"
+CAMERA_OFFER_TYPE = "casaui/device/camera_offer"
 # Music Assistant's provider for Home Assistant media players and the setting
 # that lists the entities it plays on (its player id is the entity id).
 MA_DOMAIN = "music_assistant"
@@ -106,9 +109,22 @@ PLAYBACK_STATES = ("idle", "playing", "paused")
 SCREEN_STATES = ("on", "screensaver", "hidden")
 # How Casa UI runs there: in a browser tab, or installed as an app.
 APP_KINDS = ("browser", "installed")
+# The device's own camera: not sending, sending, or refused by its browser.
+CAMERA_STATES = ("off", "live", "blocked")
+# A go2rtc stream a device publishes its camera into (go2rtc.yaml lists it
+# with no source, which makes it a push-only stream).
+CAMERA_STREAM = re.compile(r"^[a-z0-9_]{1,40}$")
+MAX_SDP_LENGTH = 30_000
+# go2rtc as the WebRTC Camera integration runs it; hass.data holds its address
+# when another one is configured.
+WEBRTC_DOMAIN = "webrtc"
+GO2RTC_DEFAULT_URL = "http://localhost:1984/"
+GO2RTC_TIMEOUT = aiohttp.ClientTimeout(total=10)
 MAX_VERSION_LENGTH = 40
 # What another user may ask of a device; playing goes through its media player.
-REMOTE_COMMANDS = ("reload", "navigate", "message", "sleep", "wake")
+REMOTE_COMMANDS = ("reload", "navigate", "message", "sleep", "wake", "camera_on", "camera_off")
+# Asking for a device's camera is for administrators.
+ADMIN_COMMANDS = ("camera_on",)
 # Headers of the upstream answer the browser needs to play and to seek.
 RELAYED_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges")
 
@@ -184,6 +200,7 @@ def clean_state(value: Any) -> dict[str, Any]:
         "charging": source.get("charging") if isinstance(source.get("charging"), bool) else None,
         "screen": source.get("screen") if source.get("screen") in SCREEN_STATES else "on",
         "app": source.get("app") if source.get("app") in APP_KINDS else "browser",
+        "camera": source.get("camera") if source.get("camera") in CAMERA_STATES else "off",
         "version": _short(source.get("version"), MAX_VERSION_LENGTH),
     }
 
@@ -229,6 +246,9 @@ class DevicesController:
                 name = _short(record.get("name") if isinstance(record, dict) else None, MAX_NAME_LENGTH)
                 if isinstance(device_id, str) and DEVICE_ID.fullmatch(device_id) and name:
                     self.devices[device_id] = {"name": name}
+                    stream = record.get("camera_stream")
+                    if isinstance(stream, str) and CAMERA_STREAM.fullmatch(stream):
+                        self.devices[device_id]["camera_stream"] = stream
         self._loaded = True
 
     def _save(self) -> None:
@@ -317,6 +337,8 @@ class DevicesController:
             # The Music Assistant player that plays on this device, once linked.
             "music_player": entities.async_get_entity_id("media_player", MA_DOMAIN, entity_id) if entity_id else None,
             "online": online,
+            # The go2rtc stream its camera is published into, once one is chosen.
+            "camera_stream": record.get("camera_stream"),
             # When it last reported, in seconds since 1970; None since the last start.
             "seen_at": round(runtime.state_at) if runtime.state_at else None,
             "state": runtime.state if online else None,
@@ -325,6 +347,17 @@ class DevicesController:
 
     def describe_all(self) -> list[dict[str, Any]]:
         return sorted((self.describe(device_id) for device_id in self.devices), key=lambda entry: entry["name"].lower())
+
+    @callback
+    def async_set_camera_stream(self, device_id: str, stream: str | None) -> dict[str, Any]:
+        record = self.require(device_id)
+        if stream is None:
+            record.pop("camera_stream", None)
+        else:
+            record["camera_stream"] = stream
+        self._save()
+        self._notify(device_id)
+        return self.describe(device_id)
 
     # ── Commands ────────────────────────────────────────────────────────────
 
@@ -563,6 +596,8 @@ def _ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
 @callback
 def _ws_command(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
     def work() -> dict[str, Any]:
+        if msg["command"] in ADMIN_COMMANDS and not connection.user.is_admin:
+            raise DeviceError("Only an administrator may ask for a device's camera.")
         command: dict[str, Any] = {"command": msg["command"]}
         if msg["command"] == "navigate":
             if "route" not in msg:
@@ -646,7 +681,117 @@ async def _ws_link_music(hass: HomeAssistant, connection: websocket_api.ActiveCo
     connection.send_result(msg["id"], result)
 
 
-COMMANDS = (_ws_register, _ws_poll, _ws_state, _ws_list, _ws_command, _ws_forget, _ws_link_music)
+# ── A device's camera ───────────────────────────────────────────────────────
+
+
+def _camera_stream(value: Any) -> str:
+    if not isinstance(value, str) or not CAMERA_STREAM.fullmatch(value):
+        raise vol.Invalid("A stream is a short lower-case name.")
+    return value
+
+
+def _sdp(value: Any) -> str:
+    if not isinstance(value, str) or not value.startswith("v=0") or len(value) > MAX_SDP_LENGTH:
+        raise vol.Invalid("An offer is a session description.")
+    return value
+
+
+def _go2rtc(hass: HomeAssistant, *path: str) -> URL:
+    server = hass.data.get(WEBRTC_DOMAIN)
+    base = URL(server if isinstance(server, str) and server else GO2RTC_DEFAULT_URL)
+    return base.with_path("/" + "/".join(("api", *path)))
+
+
+async def async_camera_streams(hass: HomeAssistant) -> list[str]:
+    """The go2rtc streams a device may publish into: those with no source."""
+    try:
+        async with async_get_clientsession(hass).get(_go2rtc(hass, "streams"), timeout=GO2RTC_TIMEOUT) as response:
+            response.raise_for_status()
+            streams = await response.json(content_type=None)
+    except (aiohttp.ClientError, asyncio.TimeoutError, ValueError) as error:
+        raise DeviceError("go2rtc does not answer.") from error
+    if not isinstance(streams, dict):
+        return []
+
+    def is_push_only(stream: Any) -> bool:
+        producers = stream.get("producers") if isinstance(stream, dict) else None
+        # A camera's stream names its address; what a browser publishes does not.
+        return not any(isinstance(producer, dict) and producer.get("url") for producer in producers or [])
+
+    return sorted(name for name, stream in streams.items() if CAMERA_STREAM.fullmatch(str(name)) and is_push_only(stream))
+
+
+async def async_camera_answer(hass: HomeAssistant, device_id: str, offer: str) -> str:
+    """Hands a device's WebRTC offer to go2rtc and answers with go2rtc's."""
+    stream = controller_of(hass).require(device_id).get("camera_stream")
+    if not stream:
+        raise DeviceError("This device has no camera stream.")
+    url = _go2rtc(hass, "webrtc").with_query(dst=stream)
+    try:
+        async with async_get_clientsession(hass).post(
+            url, data=offer, headers={"Content-Type": "application/sdp"}, timeout=GO2RTC_TIMEOUT
+        ) as response:
+            answer = await response.text()
+            status = response.status
+    except (aiohttp.ClientError, asyncio.TimeoutError) as error:
+        raise DeviceError("go2rtc does not answer.") from error
+    if status not in (200, 201) or not answer.startswith("v=0") or len(answer) > MAX_SDP_LENGTH:
+        raise DeviceError("go2rtc refused the camera.")
+    return answer
+
+
+@websocket_api.websocket_command({vol.Required("type"): CAMERA_STREAMS_TYPE})
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_camera_streams(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        connection.send_result(msg["id"], {"streams": await async_camera_streams(hass)})
+    except DeviceError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): CAMERA_SET_TYPE,
+        vol.Required("device_id"): _device_id,
+        vol.Required("stream"): vol.Any(None, _camera_stream),
+    }
+)
+@websocket_api.require_admin
+@websocket_api.async_response
+async def _ws_camera_set(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        stream = msg["stream"]
+        if stream is not None and stream not in await async_camera_streams(hass):
+            raise DeviceError("go2rtc has no such push stream.")
+        connection.send_result(msg["id"], controller_of(hass).async_set_camera_stream(msg["device_id"], stream))
+    except DeviceError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): CAMERA_OFFER_TYPE, vol.Required("device_id"): _device_id, vol.Required("sdp"): _sdp}
+)
+@websocket_api.async_response
+async def _ws_camera_offer(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    try:
+        connection.send_result(msg["id"], {"sdp": await async_camera_answer(hass, msg["device_id"], msg["sdp"])})
+    except DeviceError as error:
+        connection.send_error(msg["id"], error.code, str(error))
+
+
+COMMANDS = (
+    _ws_register,
+    _ws_poll,
+    _ws_state,
+    _ws_list,
+    _ws_command,
+    _ws_forget,
+    _ws_link_music,
+    _ws_camera_streams,
+    _ws_camera_set,
+    _ws_camera_offer,
+)
 
 
 async def async_register_devices(hass: HomeAssistant) -> None:
