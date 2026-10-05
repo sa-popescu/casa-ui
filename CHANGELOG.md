@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.5.0 - 2026-10-05
+
+### Added
+
+- The screensaver shows Bing's photo of the day behind the clock, a new one
+  every day, darkened so the time and the weather stay readable. Home
+  Assistant downloads it a few times a day at most and serves it itself
+  (`/api/casaui/wallpaper/daily.jpg`, a public photograph, so without
+  sign-in); tablets never contact Bing. Without it (no internet, an older
+  integration) the screensaver stays plain. It can be turned off per device
+  under Settings > Wall tablet.
+
 ## 1.4.1 - 2026-10-05
 
 ### Fixed
