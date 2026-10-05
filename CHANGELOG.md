@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.6.0 - 2026-10-06
+
+### Added
+
+- A device (a browser that opted in) tells Home Assistant more about itself:
+  its battery and whether it charges (where the browser can read them:
+  Chromium, on https), what its screen shows (the app, the screensaver, or
+  something else), whether Casa UI runs installed, and its version. Each
+  device gets a battery sensor, a screen sensor, and "connected" and
+  "charging" binary sensors beside its media player.
+- Settings > Devices shows all of that for every device, sets its volume, and
+  can show or dismiss its screensaver from another device (`sleep` and `wake`
+  join `reload`, `navigate` and `message`). The screensaver asked for this way
+  shows even where wall tablet mode is off.
+- Casa UI can be installed as an app. While its panel is shown, the browser's
+  "install this site as an app" installs Casa UI (own window and icon, opening
+  on the panel) instead of Home Assistant. Signing in and the connection stay
+  Home Assistant's own.
+
 ## 1.5.1 - 2026-10-05
 
 ### Changed
