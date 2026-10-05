@@ -34,6 +34,27 @@
       "house_mode": {
         "name": "Mode maison"
       }
+    },
+    "sensor": {
+      "device_battery": {
+        "name": "Batterie"
+      },
+      "device_screen": {
+        "name": "Écran",
+        "state": {
+          "on": "Allumé",
+          "screensaver": "Écran de veille",
+          "hidden": "En arrière-plan"
+        }
+      }
+    },
+    "binary_sensor": {
+      "device_online": {
+        "name": "Connecté"
+      },
+      "device_charging": {
+        "name": "En charge"
+      }
     }
   },
   "services": {

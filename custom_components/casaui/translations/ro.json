@@ -34,6 +34,27 @@
       "house_mode": {
         "name": "Mod casă"
       }
+    },
+    "sensor": {
+      "device_battery": {
+        "name": "Baterie"
+      },
+      "device_screen": {
+        "name": "Ecran",
+        "state": {
+          "on": "Pornit",
+          "screensaver": "Screensaver",
+          "hidden": "În fundal"
+        }
+      }
+    },
+    "binary_sensor": {
+      "device_online": {
+        "name": "Conectat"
+      },
+      "device_charging": {
+        "name": "Se încarcă"
+      }
     }
   },
   "services": {

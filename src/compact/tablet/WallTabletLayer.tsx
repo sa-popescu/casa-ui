@@ -15,6 +15,7 @@ import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import { createFullyBrightness, findFullyKiosk } from './fullyKiosk';
 import { isNightNow } from './idleModel';
 import { Screensaver } from './Screensaver';
+import { setScreensaverShown, subscribeScreensaverRequests } from './screenBus';
 import { StaleDataMarker } from './StaleDataMarker';
 import { useIdleScreensaver } from './useIdleScreensaver';
 import { useMinuteClock } from './useMinuteClock';
@@ -94,13 +95,24 @@ export function WallTabletLayer({
   });
 
   const motion = useEntity(settings.enabled ? settings.motionEntityId : null);
-  const { isIdle, wake } = useIdleScreensaver({
+  const { isIdle, wake, sleep } = useIdleScreensaver({
     enabled: settings.enabled,
     idleMs: settings.idleMinutes * 60_000,
     paused: isEditMode || isBabyMonitorOpen,
     motionState: motion?.state ?? null,
     isBusy: isVideoPlaying,
   });
+
+  // What the screen shows is told to Home Assistant by the device agent, and
+  // another device can ask for the screensaver or dismiss it.
+  useEffect(() => {
+    setScreensaverShown(isIdle);
+    return () => setScreensaverShown(false);
+  }, [isIdle]);
+  useEffect(
+    () => subscribeScreensaverRequests((request) => (request === 'sleep' ? sleep() : wake())),
+    [sleep, wake],
+  );
 
   const sun = useEntity(settings.enabled && settings.nightMode === 'sun' ? 'sun.sun' : null);
   const now = useMinuteClock(isIdle && settings.nightMode === 'window');

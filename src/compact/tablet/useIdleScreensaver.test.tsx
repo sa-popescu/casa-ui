@@ -137,4 +137,20 @@ describe('useIdleScreensaver', () => {
     advance(1);
     expect(result.current.isIdle).toBe(true);
   });
+
+  it('shows at once when asked from outside, also with the mode off, and never over what pauses it', () => {
+    const { result, rerender } = renderIdle({ enabled: false });
+    expect(result.current.isIdle).toBe(false);
+    act(() => result.current.sleep());
+    expect(result.current.isIdle).toBe(true);
+    act(() => result.current.wake());
+    expect(result.current.isIdle).toBe(false);
+
+    act(() => result.current.sleep());
+    rerender({ enabled: false, idleMs: 2 * MINUTE, paused: true });
+    expect(result.current.isIdle).toBe(false);
+    // The pause ends: the request went with it.
+    rerender({ enabled: false, idleMs: 2 * MINUTE, paused: false });
+    expect(result.current.isIdle).toBe(false);
+  });
 });

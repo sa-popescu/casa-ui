@@ -570,7 +570,8 @@ const isValidMusicMessage = (message) => {
 // record of known keys with plain values, which the integration cleans.
 const DEVICE_ID = /^[a-f0-9]{32}$/;
 const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
-const DEVICE_STATE_KEYS = new Set(["playback", "volume", "muted", "position", "duration", "audio", "visible", "page"]);
+const DEVICE_STATE_KEYS = new Set(["playback", "volume", "muted", "position", "duration", "audio", "visible", "page",
+  "battery", "charging", "screen", "app", "version"]);
 const isDeviceLine = (value, maximum) => {
   if (typeof value !== "string") return false;
   const text = value.trim();
@@ -591,8 +592,10 @@ const isValidDeviceMessage = (message) => {
       // Exactly { type, device_id, state }.
       return musicExactKeys(message, ["type", "device_id", "state"]) && isDeviceState(message.state);
     case "casaui/device/command":
-      // reload; navigate with a Casa UI route; message with one line of 1-300 characters.
-      if (message.command === "reload") return musicExactKeys(message, ["type", "device_id", "command"]);
+      // reload, sleep, wake; navigate with a Casa UI route; message with one line of 1-300 characters.
+      if (message.command === "reload" || message.command === "sleep" || message.command === "wake") {
+        return musicExactKeys(message, ["type", "device_id", "command"]);
+      }
       if (message.command === "navigate") {
         return musicExactKeys(message, ["type", "device_id", "command", "route"]) &&
           typeof message.route === "string" && DEVICE_ROUTE.test(message.route) && !message.route.includes("..");
@@ -769,6 +772,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this._registryUnsubscribes = [];
     this._registryEvents = new Set();
     this._registryTimer = null;
+    this._homeAssistantManifest = undefined;
     this._onMessage = this._onMessage.bind(this);
   }
 
@@ -780,6 +784,7 @@ class HaDashboardBuilderPanel extends HTMLElement {
   set panel(panel) {
     this._panel = panel;
     this._render();
+    if (this.isConnected) this._useAppManifest(true);
   }
 
   // Home Assistant sets this for every URL below the panel, so /casaui/bebe
@@ -795,9 +800,11 @@ class HaDashboardBuilderPanel extends HTMLElement {
     this.style.height = "100vh";
     window.addEventListener("message", this._onMessage);
     this._render();
+    this._useAppManifest(true);
   }
 
   disconnectedCallback() {
+    this._useAppManifest(false);
     window.removeEventListener("message", this._onMessage);
     if (this._batchTimer) {
       clearTimeout(this._batchTimer);
@@ -854,6 +861,28 @@ class HaDashboardBuilderPanel extends HTMLElement {
       this._registryEvents.clear();
       if (eventTypes.length > 0) this._postToIframe({ type: "ha-panel-registry-updated", eventTypes });
     }, REGISTRY_EVENT_BATCH_MS);
+  }
+
+  // While Casa UI is the page shown, the browser's "install this site" installs
+  // Casa UI (its name, its icon, opening on this panel) instead of Home
+  // Assistant: the page's manifest link points at Casa UI's own manifest, and
+  // goes back to Home Assistant's when the panel leaves. Signing in, the
+  // connection and everything else stay Home Assistant's, as in a tab.
+  _useAppManifest(on) {
+    const link = document.querySelector('link[rel="manifest"]');
+    if (!link) return;
+    if (on) {
+      const appUrl = this._panel?.config?.app_url;
+      if (!appUrl || this._homeAssistantManifest !== undefined) return;
+      const manifest = new URL("app-manifest.json", new URL(appUrl, window.location.origin));
+      if (manifest.origin !== window.location.origin) return;
+      this._homeAssistantManifest = link.getAttribute("href");
+      link.setAttribute("href", manifest.pathname);
+    } else if (this._homeAssistantManifest !== undefined) {
+      if (this._homeAssistantManifest === null) link.removeAttribute("href");
+      else link.setAttribute("href", this._homeAssistantManifest);
+      this._homeAssistantManifest = undefined;
+    }
   }
 
   _render() {
@@ -1220,9 +1249,9 @@ The Library tab of the Media page (`/media?tab=library`) browses the owner's Mus
 The device commands (`custom_components/casaui/devices.py`) let a browser that opted in be played on and controlled; any signed-in user may send them, and the shapes are exact:
 
 - `casaui/device/register` with `{ device_id, name }` registers this browser (the id is 32 hexadecimal characters it made itself) or renames it, and answers `{ device_id, name, entity_id, music_player, online, state, title }`;
-- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible` and `page`;
+- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible`, `page`, `battery`, `charging`, `screen`, `app` and `version`;
 - `casaui/device/list` answers `{ devices }`;
-- `casaui/device/command` with `{ device_id, command }` sends `reload`, `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters);
+- `casaui/device/command` with `{ device_id, command }` sends `reload`, `sleep` or `wake` (the screensaver, shown or dismissed), `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters);
 - `casaui/device/link_music` with `{ device_id }` adds the device's media player to Music Assistant's Home Assistant players;
 - `casaui/device/forget` with `{ device_id }` removes a device and its media player; the integration answers only to administrators.
 
@@ -1334,6 +1363,10 @@ The app keeps one copy of Home Assistant's registries (entities, devices, labels
 - the subscriptions end when the panel element is removed.
 
 The capability is `registry_events`. With an older parent the app keeps a slow poll (every five minutes, and when the page comes back into view). With the direct websocket the app subscribes to the same five events itself.
+
+## Installing Casa UI as an app
+
+While the Casa UI panel is the page shown, the parent points the page's `<link rel="manifest">` at `app-manifest.json` beside the app (name and icon of Casa UI, `start_url` `/casaui`, `display: standalone`) and puts Home Assistant's own manifest back when the panel leaves. The browser's "install this site as an app" then installs Casa UI: its own window and icon, opening on the panel. Nothing else changes: the installed app is Home Assistant's frontend showing this panel, so signing in, the connection and the bridge are exactly those of a browser tab. A device reports `app: "installed"` when it runs that way.
 
 ## Deep links
 

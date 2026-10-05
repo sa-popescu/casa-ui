@@ -56,8 +56,7 @@ async def async_setup_entry(
     def add(device_id: str) -> None:
         async_add_entities([CasaUiDevicePlayer(controller, device_id)])
 
-    controller.set_added_callback(add)
-    entry.async_on_unload(lambda: controller.set_added_callback(None))
+    entry.async_on_unload(controller.add_added_callback(add))
 
 
 class CasaUiDevicePlayer(MediaPlayerEntity):

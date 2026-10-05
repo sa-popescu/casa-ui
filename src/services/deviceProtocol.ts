@@ -25,10 +25,16 @@ export const DEVICE_MESSAGE_TYPES = [
   DEVICE_LINK_MUSIC_TYPE,
 ] as const;
 
-export const DEVICE_REMOTE_COMMANDS = ['reload', 'navigate', 'message'] as const;
+export const DEVICE_REMOTE_COMMANDS = ['reload', 'navigate', 'message', 'sleep', 'wake'] as const;
 export type DeviceRemoteCommand = (typeof DEVICE_REMOTE_COMMANDS)[number];
 export const DEVICE_PLAYBACK_STATES = ['idle', 'playing', 'paused'] as const;
 export type DevicePlayback = (typeof DEVICE_PLAYBACK_STATES)[number];
+// What the device shows: the app, its screensaver, or another tab or app.
+export const DEVICE_SCREEN_STATES = ['on', 'screensaver', 'hidden'] as const;
+export type DeviceScreen = (typeof DEVICE_SCREEN_STATES)[number];
+// How Casa UI runs there: in a browser tab, or installed as an app.
+export const DEVICE_APP_KINDS = ['browser', 'installed'] as const;
+export type DeviceApp = (typeof DEVICE_APP_KINDS)[number];
 
 export const DEVICE_MAX_NAME_LENGTH = 60;
 export const DEVICE_MAX_TEXT_LENGTH = 300;
@@ -44,9 +50,18 @@ export type DeviceState = {
   audio: boolean;
   visible: boolean;
   page: string;
+  // 0 to 100; null where the browser cannot read its battery.
+  battery: number | null;
+  charging: boolean | null;
+  screen: DeviceScreen;
+  app: DeviceApp;
+  version: string;
 };
 
-const STATE_KEYS = ['playback', 'volume', 'muted', 'position', 'duration', 'audio', 'visible', 'page'];
+const STATE_KEYS = [
+  'playback', 'volume', 'muted', 'position', 'duration', 'audio', 'visible', 'page',
+  'battery', 'charging', 'screen', 'app', 'version',
+];
 
 // Mirrors DEVICE_ID, DEVICE_ROUTE and the control characters in the bridge doc.
 const DEVICE_ID = /^[a-f0-9]{32}$/;
@@ -103,7 +118,9 @@ export function isValidDeviceMessage(message: Record<string, unknown>): boolean 
       return hasOnlyKeys(message, ['type']);
     case DEVICE_COMMAND_TYPE: {
       if (!isDeviceId(message.device_id)) return false;
-      if (message.command === 'reload') return hasOnlyKeys(message, ['type', 'device_id', 'command']);
+      if (message.command === 'reload' || message.command === 'sleep' || message.command === 'wake') {
+        return hasOnlyKeys(message, ['type', 'device_id', 'command']);
+      }
       if (message.command === 'navigate') {
         return hasOnlyKeys(message, ['type', 'device_id', 'command', 'route']) && isDeviceRoute(message.route);
       }
@@ -132,12 +149,25 @@ export type DeviceInfo = {
   online: boolean;
   playback: DevicePlayback | null;
   title: string | null;
+  // What it last said about itself; null while it is offline or does not know.
+  battery: number | null;
+  charging: boolean | null;
+  screen: DeviceScreen | null;
+  app: DeviceApp | null;
+  version: string | null;
+  volume: number | null;
+  // When it last reported, in milliseconds; null since Home Assistant started.
+  seenAt: number | null;
 };
 
 const ENTITY_ID = /^media_player\.[a-z0-9_]{1,200}$/;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+function within(value: unknown, minimum: number, maximum: number): number | null {
+  return typeof value === 'number' && value >= minimum && value <= maximum ? value : null;
 }
 
 export function parseDeviceInfo(value: unknown): DeviceInfo | null {
@@ -152,6 +182,13 @@ export function parseDeviceInfo(value: unknown): DeviceInfo | null {
     online: value.online === true,
     playback: DEVICE_PLAYBACK_STATES.find((candidate) => candidate === state?.playback) ?? null,
     title: typeof value.title === 'string' && value.title.trim() ? value.title.trim().slice(0, 200) : null,
+    battery: within(state?.battery, 0, 100),
+    charging: typeof state?.charging === 'boolean' ? state.charging : null,
+    screen: DEVICE_SCREEN_STATES.find((candidate) => candidate === state?.screen) ?? null,
+    app: DEVICE_APP_KINDS.find((candidate) => candidate === state?.app) ?? null,
+    version: typeof state?.version === 'string' && state.version.trim() ? state.version.trim().slice(0, 40) : null,
+    volume: within(state?.volume, 0, 1),
+    seenAt: typeof value.seen_at === 'number' && value.seen_at > 0 ? value.seen_at * 1000 : null,
   };
 }
 
@@ -164,10 +201,10 @@ export function parseDeviceList(payload: unknown): DeviceInfo[] | null {
 }
 
 // A command the page takes: from its media player (play, pause, resume, stop,
-// volume, mute) or from another user (reload, navigate, message).
+// volume, mute) or from another user (reload, navigate, message, sleep, wake).
 export type DeviceCommand =
   | { command: 'play'; url: string; title: string | null; artist: string | null }
-  | { command: 'pause' | 'resume' | 'stop' | 'reload' }
+  | { command: 'pause' | 'resume' | 'stop' | 'reload' | 'sleep' | 'wake' }
   | { command: 'volume'; level: number }
   | { command: 'mute'; muted: boolean }
   | { command: 'navigate'; route: string }
@@ -191,6 +228,8 @@ export function parseDeviceCommands(payload: unknown): DeviceCommand[] {
       case 'resume':
       case 'stop':
       case 'reload':
+      case 'sleep':
+      case 'wake':
         return [{ command: entry.command }];
       case 'volume':
         return typeof entry.level === 'number' && entry.level >= 0 && entry.level <= 1 ? [{ command: 'volume', level: entry.level }] : [];

@@ -28,6 +28,9 @@ export type IdleScreensaverOptions = {
 
 export function useIdleScreensaver({ enabled, idleMs, paused = false, motionState, isBusy }: IdleScreensaverOptions) {
   const [isIdle, setIsIdle] = useState(false);
+  // Asked for from outside (another device sent "sleep"): shown at once, also
+  // where wall tablet mode is off, but never over what pauses the screensaver.
+  const [forced, setForced] = useState(false);
   const lastActivityRef = useRef(0);
   const isBusyRef = useRef(isBusy);
   isBusyRef.current = isBusy;
@@ -36,7 +39,14 @@ export function useIdleScreensaver({ enabled, idleMs, paused = false, motionStat
   const wake = useCallback(() => {
     lastActivityRef.current = Date.now();
     setIsIdle(false);
+    setForced(false);
   }, []);
+
+  const sleep = useCallback(() => setForced(true), []);
+  useEffect(() => {
+    if (paused) setForced(false);
+  }, [paused]);
+  const shown = !paused && ((active && isIdle) || forced);
 
   // Counting down while awake.
   useEffect(() => {
@@ -81,7 +91,7 @@ export function useIdleScreensaver({ enabled, idleMs, paused = false, motionStat
   // A key wakes the screen and goes no further, so that Enter or Space does
   // not also press whatever had focus under the screensaver.
   useEffect(() => {
-    if (!isIdle) return;
+    if (!shown) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
@@ -89,7 +99,7 @@ export function useIdleScreensaver({ enabled, idleMs, paused = false, motionStat
     };
     window.addEventListener('keydown', handleKeyDown, { capture: true });
     return () => window.removeEventListener('keydown', handleKeyDown, { capture: true });
-  }, [isIdle, wake]);
+  }, [shown, wake]);
 
   // Someone walked up: the sensor turned on.
   const previousMotionRef = useRef(motionState);
@@ -100,5 +110,5 @@ export function useIdleScreensaver({ enabled, idleMs, paused = false, motionStat
     wake();
   }, [active, motionState, wake]);
 
-  return { isIdle: active && isIdle, wake };
+  return { isIdle: shown, wake, sleep };
 }

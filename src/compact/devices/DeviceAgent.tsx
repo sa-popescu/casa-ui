@@ -16,6 +16,7 @@ import {
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
 import { publishToast } from '../shell/toastBus';
+import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } from '../tablet/screenBus';
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
 
 /**
@@ -40,6 +41,8 @@ export type DeviceAgentValue = {
   rename: (name: string) => void;
   /** Makes this device a Music Assistant player; its entity id, or null. */
   linkMusic: () => Promise<string | null>;
+  /** Sets the volume of a device's media player, 0 to 1. */
+  setVolume: (entityId: string, level: number) => void;
 };
 
 const DeviceAgentContext = createContext<DeviceAgentValue | null>(null);
@@ -53,6 +56,19 @@ const REPORT_DELAY_MS = 200;
 // again if the reload came within this long. Kept per tab.
 const RESUME_KEY = 'casaui.device.resume';
 const RESUME_WINDOW_MS = 10 * 60_000;
+
+// The Battery Status API, where the browser has it (Chromium, on https).
+type BatteryManager = EventTarget & { level: number; charging: boolean };
+type BatteryNavigator = Navigator & { getBattery?: () => Promise<BatteryManager> };
+const BATTERY_EVENTS = ['levelchange', 'chargingchange'] as const;
+
+const APP_VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : '';
+
+// Installed as an app (its own window, no browser bars) or a browser tab.
+export function isInstalledApp() {
+  if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return false;
+  return window.matchMedia('(display-mode: standalone)').matches || window.matchMedia('(display-mode: fullscreen)').matches;
+}
 
 function markPlaying(playing: boolean) {
   try {
@@ -124,6 +140,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   const hasMediaRef = useRef(false);
   const audioAllowedRef = useRef(false);
   const reportTimer = useRef<number | null>(null);
+  const batteryRef = useRef<{ level: number | null; charging: boolean | null }>({ level: null, charging: null });
 
   const ask = useCallback(
     (message: Record<string, unknown>) => callApiRef.current(message, { reportError: false, throwOnError: true }),
@@ -143,6 +160,11 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       audio: audioAllowedRef.current,
       visible: typeof document === 'undefined' || !document.hidden,
       page: pageRef.current.slice(0, 200),
+      battery: batteryRef.current.level,
+      charging: batteryRef.current.charging,
+      screen: typeof document !== 'undefined' && document.hidden ? 'hidden' : isScreensaverShown() ? 'screensaver' : 'on',
+      app: isInstalledApp() ? 'installed' : 'browser',
+      version: APP_VERSION,
     };
   }, []);
 
@@ -255,6 +277,10 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
         case 'reload':
           window.location.reload();
           break;
+        case 'sleep':
+        case 'wake':
+          requestScreensaver(command.command);
+          break;
       }
     },
     [ensureAudio, startAudio, stopAudio],
@@ -329,6 +355,37 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     };
   }, [report]);
 
+  // The battery, read once and followed, and the screensaver coming and going.
+  useEffect(() => {
+    if (!enabled) return undefined;
+    let cancelled = false;
+    let battery: BatteryManager | null = null;
+    const read = () => {
+      if (!battery) return;
+      const level = Number.isFinite(battery.level) ? Math.round(battery.level * 100) : null;
+      batteryRef.current = { level, charging: typeof battery.charging === 'boolean' ? battery.charging : null };
+      report();
+    };
+    const getBattery = (navigator as BatteryNavigator).getBattery;
+    if (typeof getBattery === 'function') {
+      getBattery.call(navigator).then(
+        (manager) => {
+          if (cancelled) return;
+          battery = manager;
+          BATTERY_EVENTS.forEach((type) => manager.addEventListener(type, read));
+          read();
+        },
+        () => undefined,
+      );
+    }
+    const unsubscribe = subscribeScreensaverShown(report);
+    return () => {
+      cancelled = true;
+      unsubscribe();
+      if (battery) BATTERY_EVENTS.forEach((type) => battery?.removeEventListener(type, read));
+    };
+  }, [enabled, report]);
+
   const update = useCallback((change: Partial<DeviceIdentity>) => {
     const next = { ...identityRef.current, ...change };
     identityRef.current = next;
@@ -372,9 +429,13 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     return device?.musicPlayer ?? null;
   }, [ask]);
 
+  const setVolume = useCallback((entityId: string, level: number) => {
+    void callServiceRef.current('media_player', 'volume_set', { entity_id: entityId, volume_level: Math.min(1, Math.max(0, level)) });
+  }, []);
+
   const value = useMemo<DeviceAgentValue>(
-    () => ({ available, enabled, name, deviceId, info: enabled ? info : null, enable, disable, rename, linkMusic }),
-    [available, deviceId, disable, enable, enabled, info, linkMusic, name, rename],
+    () => ({ available, enabled, name, deviceId, info: enabled ? info : null, enable, disable, rename, linkMusic, setVolume }),
+    [available, deviceId, disable, enable, enabled, info, linkMusic, name, rename, setVolume],
   );
   return <DeviceAgentContext.Provider value={value}>{children}</DeviceAgentContext.Provider>;
 }

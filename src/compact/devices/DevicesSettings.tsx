@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
-import { RotateCw, Send, Trash2 } from 'lucide-react';
+import { BatteryCharging, BatteryMedium, Moon, RotateCw, Send, Sun, Trash2 } from 'lucide-react';
 import { Switch } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
@@ -12,7 +12,7 @@ import {
   type DeviceInfo,
 } from '../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
-import { useDeviceAgent } from './DeviceAgent';
+import { isInstalledApp, useDeviceAgent } from './DeviceAgent';
 
 // The list follows who comes and goes without asking too often.
 const REFRESH_MS = 10_000;
@@ -36,9 +36,9 @@ type DevicesSettingsProps = {
 
 /**
  * Settings: this browser as a device (played on, and controlled from the
- * others), and every device of the home with what can be sent to it: a
- * reload, a page to open, a message. Their volume and what they play are on
- * the Media page, since each one is a media player in Home Assistant.
+ * others), and every device of the home with what it says about itself (its
+ * battery, what its screen shows, the page it is on) and what can be sent to
+ * it: its volume, the screensaver, a reload, a page to open, a message.
  */
 export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettingsProps) {
   const { t } = useI18n();
@@ -145,6 +145,9 @@ export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettings
         {failed ? (
           <p className="mt-2 px-1 text-xs text-[color:var(--ui-warning)]" role="alert">{t('devices.failed')}</p>
         ) : null}
+        <p className="mt-2 px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]" data-testid="devices-install-hint">
+          {t(isInstalledApp() ? 'devices.install.done' : 'devices.install.hint')}
+        </p>
       </section>
 
       <section className="mb-6" aria-labelledby={listTitleId}>
@@ -161,6 +164,7 @@ export function DevicesSettings({ connected, callApi, isAdmin }: DevicesSettings
                 device={device}
                 isThis={device.deviceId === agent.deviceId}
                 isAdmin={isAdmin}
+                onVolume={device.entityId ? (level) => agent.setVolume(device.entityId as string, level) : undefined}
                 onCommand={(command) => void send({ type: DEVICE_COMMAND_TYPE, device_id: device.deviceId, ...command })}
                 onForget={() => {
                   if (device.deviceId === agent.deviceId) agent.disable();
@@ -180,16 +184,23 @@ function DeviceRow({
   device,
   isThis,
   isAdmin,
+  onVolume,
   onCommand,
   onForget,
 }: {
   device: DeviceInfo;
   isThis: boolean;
   isAdmin: boolean;
+  onVolume?: (level: number) => void;
   onCommand: (command: Record<string, unknown>) => void;
   onForget: () => void;
 }) {
-  const { t } = useI18n();
+  const { t, formatDate } = useI18n();
+  const volumeId = useId();
+  const [volumeDraft, setVolumeDraft] = useState<number | null>(null);
+  // The slider follows the finger, then the device once it reports again.
+  useEffect(() => setVolumeDraft(null), [device.volume]);
+  const volume = Math.round((volumeDraft ?? device.volume ?? 0) * 100);
   const [text, setText] = useState('');
   const [confirmForget, setConfirmForget] = useState(false);
   const messageId = useId();
@@ -200,6 +211,17 @@ function DeviceRow({
         ? t('devices.status.playingTitle', { title: device.title })
         : t('devices.status.playing')
       : t('devices.status.online');
+  // What it says about itself, in one line under its name.
+  const facts = device.online
+    ? [
+        device.screen ? t(`devices.screen.${device.screen}`) : null,
+        device.app === 'installed' ? t('devices.app.installed') : null,
+        device.version ? `v${device.version}` : null,
+      ].filter(Boolean)
+    : device.seenAt
+      ? [t('devices.seenAt', { time: formatDate(device.seenAt, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) })]
+      : [];
+  const BatteryIcon = device.charging ? BatteryCharging : BatteryMedium;
   const message = text.trim();
 
   return (
@@ -214,8 +236,21 @@ function DeviceRow({
             {device.name}
             {isThis ? <span className="font-normal text-[color:var(--ui-text-secondary)]">{` · ${t('devices.list.this')}`}</span> : null}
           </span>
-          <span className="block truncate text-xs text-[color:var(--ui-text-secondary)]">{status}</span>
+          <span className="block truncate text-xs text-[color:var(--ui-text-secondary)]">{[status, ...facts].join(' · ')}</span>
         </span>
+        {device.battery !== null ? (
+          <span
+            className="flex shrink-0 items-center gap-1 text-xs font-medium tabular-nums text-[color:var(--ui-text-secondary)]"
+            title={t(device.charging ? 'devices.battery.charging' : 'devices.battery.level', { level: device.battery })}
+            data-testid="device-battery"
+          >
+            <BatteryIcon size={16} aria-hidden="true" />
+            <span aria-hidden="true">{`${device.battery}%`}</span>
+            <span className="sr-only">
+              {t(device.charging ? 'devices.battery.charging' : 'devices.battery.level', { level: device.battery })}
+            </span>
+          </span>
+        ) : null}
         {isAdmin ? (
           confirmForget ? (
             <button type="button" className="ui-button ui-button-danger" onClick={onForget}>
@@ -234,8 +269,40 @@ function DeviceRow({
           )
         ) : null}
       </div>
+      {device.online && onVolume && device.volume !== null ? (
+        <div className="flex items-center gap-3">
+          <label htmlFor={volumeId} className="shrink-0 text-xs font-medium text-[color:var(--ui-text-secondary)]">
+            {t('devices.volume')}
+          </label>
+          <input
+            id={volumeId}
+            type="range"
+            className="h-11 min-w-0 flex-1"
+            min={0}
+            max={100}
+            step={5}
+            value={volume}
+            aria-valuetext={`${volume}%`}
+            onChange={(event) => setVolumeDraft(Number(event.target.value) / 100)}
+            onPointerUp={() => volumeDraft !== null && onVolume(volumeDraft)}
+            onKeyUp={() => volumeDraft !== null && onVolume(volumeDraft)}
+          />
+          <span className="w-10 shrink-0 text-right text-xs tabular-nums text-[color:var(--ui-text-secondary)]">{`${volume}%`}</span>
+        </div>
+      ) : null}
       {device.online ? (
         <div className="flex flex-wrap items-center gap-2">
+          {device.screen === 'screensaver' ? (
+            <button type="button" className="ui-button" onClick={() => onCommand({ command: 'wake' })}>
+              <Sun size={15} aria-hidden="true" />
+              {t('devices.command.wake')}
+            </button>
+          ) : (
+            <button type="button" className="ui-button" onClick={() => onCommand({ command: 'sleep' })}>
+              <Moon size={15} aria-hidden="true" />
+              {t('devices.command.sleep')}
+            </button>
+          )}
           <button type="button" className="ui-button" onClick={() => onCommand({ command: 'reload' })}>
             <RotateCw size={15} aria-hidden="true" />
             {t('devices.command.reload')}

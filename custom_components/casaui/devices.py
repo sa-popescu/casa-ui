@@ -102,8 +102,13 @@ DEVICE_ID = re.compile(r"^[a-f0-9]{32}$")
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 ROUTE = re.compile(r"^/(?!/)[A-Za-z0-9/_?=&.-]{0,200}$")
 PLAYBACK_STATES = ("idle", "playing", "paused")
+# What the device shows: the app, its screensaver, or another tab or app.
+SCREEN_STATES = ("on", "screensaver", "hidden")
+# How Casa UI runs there: in a browser tab, or installed as an app.
+APP_KINDS = ("browser", "installed")
+MAX_VERSION_LENGTH = 40
 # What another user may ask of a device; playing goes through its media player.
-REMOTE_COMMANDS = ("reload", "navigate", "message")
+REMOTE_COMMANDS = ("reload", "navigate", "message", "sleep", "wake")
 # Headers of the upstream answer the browser needs to play and to seek.
 RELAYED_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges")
 
@@ -174,6 +179,12 @@ def clean_state(value: Any) -> dict[str, Any]:
         "audio": source.get("audio") is True,
         "visible": source.get("visible") is not False,
         "page": _short(source.get("page"), MAX_TITLE_LENGTH),
+        # None where the browser cannot read its battery.
+        "battery": _number(source.get("battery"), 0, 100),
+        "charging": source.get("charging") if isinstance(source.get("charging"), bool) else None,
+        "screen": source.get("screen") if source.get("screen") in SCREEN_STATES else "on",
+        "app": source.get("app") if source.get("app") in APP_KINDS else "browser",
+        "version": _short(source.get("version"), MAX_VERSION_LENGTH),
     }
 
 
@@ -205,7 +216,7 @@ class DevicesController:
         self._runtime: dict[str, DeviceRuntime] = {}
         self._streams: dict[str, tuple[str, str, float]] = {}
         self._listeners: dict[str, set[Callable[[], None]]] = {}
-        self._on_added: Callable[[str], None] | None = None
+        self._on_added: list[Callable[[str], None]] = []
         self._loaded = False
 
     async def async_load(self) -> None:
@@ -230,9 +241,10 @@ class DevicesController:
         seen = self.runtime(device_id).last_seen
         return seen is not None and time.monotonic() - seen < ONLINE_SECONDS
 
-    # The media player platform asks to be told about new devices.
-    def set_added_callback(self, on_added: Callable[[str], None] | None) -> None:
-        self._on_added = on_added
+    # The entity platforms ask to be told about new devices.
+    def add_added_callback(self, on_added: Callable[[str], None]) -> Callable[[], None]:
+        self._on_added.append(on_added)
+        return lambda: self._on_added.remove(on_added) if on_added in self._on_added else None
 
     def add_listener(self, device_id: str, listener: Callable[[], None]) -> Callable[[], None]:
         listeners = self._listeners.setdefault(device_id, set())
@@ -258,8 +270,8 @@ class DevicesController:
                 raise DeviceLimitError(f"At most {MAX_DEVICES} devices can be registered.")
             self.devices[device_id] = {"name": name}
             self._save()
-            if self._on_added:
-                self._on_added(device_id)
+            for on_added in list(self._on_added):
+                on_added(device_id)
         elif record["name"] != name:
             record["name"] = name
             self._save()
@@ -305,6 +317,8 @@ class DevicesController:
             # The Music Assistant player that plays on this device, once linked.
             "music_player": entities.async_get_entity_id("media_player", MA_DOMAIN, entity_id) if entity_id else None,
             "online": online,
+            # When it last reported, in seconds since 1970; None since the last start.
+            "seen_at": round(runtime.state_at) if runtime.state_at else None,
             "state": runtime.state if online else None,
             "title": runtime.media.get("title") if online else None,
         }

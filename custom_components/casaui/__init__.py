@@ -54,7 +54,7 @@ _LOGGER = logging.getLogger(__name__)
 
 CONFIG_SCHEMA = cv.config_entry_only_config_schema(DOMAIN)
 # The house mode select entity (select.py).
-PLATFORMS = [Platform.SELECT, Platform.MEDIA_PLAYER]
+PLATFORMS = [Platform.SELECT, Platform.MEDIA_PLAYER, Platform.SENSOR, Platform.BINARY_SENSOR]
 
 
 def _frontend_assets_present(frontend_directory: Path) -> bool:

@@ -24,7 +24,10 @@ function loadBridge() {
 
 const bridge = loadBridge();
 const ID = '0123456789abcdef0123456789abcdef';
-const STATE = { playback: 'playing', volume: 0.6, muted: false, position: 12.5, duration: null, audio: true, visible: true, page: '/media' };
+const STATE = {
+  playback: 'playing', volume: 0.6, muted: false, position: 12.5, duration: null, audio: true, visible: true, page: '/media',
+  battery: 81, charging: false, screen: 'screensaver', app: 'installed', version: '1.6.0',
+};
 
 // Every shape both ends must agree on: the parent refuses what the app would.
 const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
@@ -48,6 +51,10 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['list one device', { type: 'casaui/device/list', device_id: ID }, false],
   ['reload', { type: 'casaui/device/command', device_id: ID, command: 'reload' }, true],
   ['reload with a route', { type: 'casaui/device/command', device_id: ID, command: 'reload', route: '/home' }, false],
+  ['sleep', { type: 'casaui/device/command', device_id: ID, command: 'sleep' }, true],
+  ['wake', { type: 'casaui/device/command', device_id: ID, command: 'wake' }, true],
+  ['sleep with a text', { type: 'casaui/device/command', device_id: ID, command: 'sleep', text: 'now' }, false],
+  ['a state with a key of its own', { type: 'casaui/device/state', device_id: ID, state: { ...STATE, location: 'x' } }, false],
   ['open a page', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: '/media?tab=radio' }, true],
   ['open nothing', { type: 'casaui/device/command', device_id: ID, command: 'navigate' }, false],
   ['open another site', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: 'https://example.com' }, false],
@@ -82,7 +89,16 @@ describe('panel bridge devices', () => {
 
 describe('device answers', () => {
   it('reads a device and drops what is not one', () => {
-    const device = { device_id: ID, name: ' Tableta ', entity_id: 'media_player.casa_ui_tableta', music_player: null, online: true, state: { playback: 'playing' }, title: 'Song' };
+    const device = {
+      device_id: ID,
+      name: ' Tableta ',
+      entity_id: 'media_player.casa_ui_tableta',
+      music_player: null,
+      online: true,
+      seen_at: 1791230000,
+      state: { playback: 'playing', volume: 0.4, battery: 81, charging: true, screen: 'screensaver', app: 'installed', version: '1.6.0' },
+      title: 'Song',
+    };
     expect(parseDeviceInfo(device)).toEqual({
       deviceId: ID,
       name: 'Tableta',
@@ -91,6 +107,19 @@ describe('device answers', () => {
       online: true,
       playback: 'playing',
       title: 'Song',
+      battery: 81,
+      charging: true,
+      screen: 'screensaver',
+      app: 'installed',
+      version: '1.6.0',
+      volume: 0.4,
+      seenAt: 1791230000000,
+    });
+    // What it does not know, or says wrongly, is unknown rather than guessed.
+    expect(parseDeviceInfo({ ...device, state: { battery: 140, screen: 'off', charging: 'yes' } })).toMatchObject({
+      battery: null,
+      screen: null,
+      charging: null,
     });
     expect(parseDeviceInfo({ ...device, entity_id: 'light.x' })?.entityId).toBeNull();
     expect(parseDeviceList({ devices: [device, { device_id: 'x' }, null] })).toHaveLength(1);
@@ -110,6 +139,8 @@ describe('device answers', () => {
         { command: 'navigate', route: 'javascript:alert(1)' },
         { command: 'message', text: ' Hello ', from: 'Andrei' },
         { command: 'exec', text: 'x' },
+        { command: 'sleep' },
+        { command: 'wake' },
         'stop',
       ],
     });
@@ -118,6 +149,8 @@ describe('device answers', () => {
       { command: 'volume', level: 0.4 },
       { command: 'navigate', route: '/media' },
       { command: 'message', text: 'Hello', from: 'Andrei' },
+      { command: 'sleep' },
+      { command: 'wake' },
     ]);
     expect(parseDeviceCommands(null)).toEqual([]);
   });
