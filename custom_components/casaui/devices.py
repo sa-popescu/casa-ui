@@ -301,7 +301,7 @@ class DevicesController:
 
     def _rename_in_registry(self, device_id: str, name: str) -> None:
         registry = dr.async_get(self.hass)
-        device = registry.async_get_device(identifiers={(DOMAIN, registry_identifier(device_id))})
+        device = registry_device(registry, device_id)
         if device is not None and device.name_by_user is None:
             registry.async_update_device(device.id, name=device_name(name))
 
@@ -320,7 +320,7 @@ class DevicesController:
         if entity_id:
             entities.async_remove(entity_id)
         registry = dr.async_get(self.hass)
-        device = registry.async_get_device(identifiers={(DOMAIN, registry_identifier(device_id))})
+        device = registry_device(registry, device_id)
         if device is not None:
             registry.async_remove_device(device.id)
 
@@ -453,6 +453,16 @@ def unique_id(device_id: str) -> str:
 
 def registry_identifier(device_id: str) -> str:
     return f"browser_{device_id}"
+
+
+def registry_device(registry: dr.DeviceRegistry, device_id: str) -> dr.DeviceEntry | None:
+    """The device's entry in Home Assistant's device registry, or None."""
+    identifier = (DOMAIN, registry_identifier(device_id))
+    lookup = getattr(registry, "async_get_devices", None)
+    if lookup is None:
+        # Home Assistant before the lookup by config entry: the only way there.
+        return registry.async_get_device(identifiers={identifier})
+    return next(iter(lookup(identifiers={identifier})), None)
 
 
 def device_name(name: str) -> str:
