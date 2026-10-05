@@ -4,7 +4,8 @@
 #
 # This is how Casa UI is installed. The project is not distributed through
 # HACS, so nothing else writes to this directory and no automatic update can
-# overwrite it. The previous install is backed up into /config first.
+# overwrite it. The previous install is backed up into /config first; after a
+# deploy that passed its health check only the ten newest backups are kept.
 #
 # The new files are unpacked beside the install and swapped in with two
 # renames, so Home Assistant never serves a half-extracted copy. Then:
@@ -421,6 +422,28 @@ restart_core() {
 
 # run_health_check <since, epoch seconds> <report file>: checks the version in
 # $TARGET, printing the report and saving it. Non-zero when a check fails.
+# How many backups of earlier installs stay beside the config. Older ones are
+# removed, but only after a deploy that passed its health check, so a failed
+# deploy never costs a backup.
+KEEP_BACKUPS=10
+
+prune_backups() {
+  local backups=() old index
+  # A glob rather than find: /config is a symbolic link on Home Assistant OS,
+  # which find does not enter. The names carry the date and time, so the glob
+  # lists the oldest first.
+  for old in "$KEEP_DIR"/casaui-backup-????????-??????.tar.gz; do
+    if [ -f "$old" ]; then
+      backups+=("$old")
+    fi
+  done
+  for (( index = 0; index < ${#backups[@]} - KEEP_BACKUPS; index++ )); do
+    if rm -f -- "${backups[$index]}"; then
+      echo "Removed the old backup ${backups[$index]}"
+    fi
+  done
+}
+
 run_health_check() {
   helper health "$TARGET" "$1" 2>&1 | tee "$2"
 }
@@ -585,6 +608,7 @@ deploy() {
   # that did not reload and a Core that did not come back.
   echo
   if run_health_check "$started" "$RUN_DIR/health-check.txt"; then
+    prune_backups
     echo "Refresh open Casa UI pages (or reopen the app) to load it."
     exit 0
   fi

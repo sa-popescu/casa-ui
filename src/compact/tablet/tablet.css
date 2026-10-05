@@ -347,22 +347,34 @@
   animation: cx-screensaver-photo-drift 90s ease-in-out infinite alternate;
 }
 
-/* Darkened evenly, and more where the hint sits, so the clock reads on any
-   photo (snow, sky, sand). */
+/* The photo stays clear: only a light veil, a little more where the hint
+   sits. What makes the words readable is their own shadow, below. */
 .cx-screensaver__backdrop::after {
   content: "";
   position: absolute;
   inset: 0;
-  background: linear-gradient(to bottom, rgb(0 0 0 / 0.46), rgb(0 0 0 / 0.38) 55%, rgb(0 0 0 / 0.62));
+  background: linear-gradient(to bottom, rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.08) 55%, rgb(0 0 0 / 0.3));
 }
 
-/* Over a photo the words are white whatever the appearance; the cards keep
-   their own solid surfaces and colours. */
+/* Over a photo the words are white whatever the appearance, each on a black
+   shadow that fades out around it, so they read on snow, sky or sand; the
+   cards keep their own solid surfaces and colours. */
+.cx-screensaver[data-photo] {
+  --cx-ss-shadow: 0 2px 4px rgb(0 0 0 / 0.55), 0 0 22px rgb(0 0 0 / 0.6), 0 0 60px rgb(0 0 0 / 0.45);
+  --cx-ss-icon-shadow: drop-shadow(0 2px 4px rgb(0 0 0 / 0.55)) drop-shadow(0 0 18px rgb(0 0 0 / 0.55));
+}
+
 .cx-screensaver[data-photo] .cx-screensaver__time,
 .cx-screensaver[data-photo] .cx-screensaver__weather,
-.cx-screensaver[data-photo] .cx-screensaver__fact {
+.cx-screensaver[data-photo] .cx-screensaver__fact,
+.cx-screensaver[data-photo] .cx-screensaver__hint {
   color: #fff;
-  text-shadow: 0 1px 12px rgb(0 0 0 / 0.45);
+  text-shadow: var(--cx-ss-shadow);
+}
+
+.cx-screensaver[data-photo] .cx-screensaver__weather-icon,
+.cx-screensaver[data-photo] .cx-screensaver__fact-icon {
+  filter: var(--cx-ss-icon-shadow);
 }
 
 .cx-screensaver[data-photo] .cx-screensaver__date,
@@ -371,7 +383,7 @@
 .cx-screensaver[data-photo] .cx-screensaver__fact-icon,
 .cx-screensaver[data-photo] .cx-screensaver__fact-label,
 .cx-screensaver[data-photo] .cx-screensaver__hint {
-  color: rgb(255 255 255 / 0.88);
+  color: rgb(255 255 255 / 0.92);
 }
 
 @keyframes cx-screensaver-photo-drift {
