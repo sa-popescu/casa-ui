@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.1 - 2026-10-05
+
+### Changed
+
+- The screensaver's photo of the day is clearer: the dark layer over it is
+  much lighter, and the clock, the date and the weather stand on a black
+  shadow that fades out around them instead.
+- The deploy script keeps the ten newest backups of earlier installs in
+  `/config` and removes older ones, after a deploy that passed its health
+  check.
+
 ## 1.5.0 - 2026-10-05
 
 ### Added
