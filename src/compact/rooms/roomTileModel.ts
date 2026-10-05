@@ -113,3 +113,43 @@ export function selectRoomOtherEntityIds(
     })
     .sort((left, right) => rankOf(domainOf(left)) - rankOf(domainOf(right)) || left.localeCompare(right));
 }
+
+// A device the room knows by what it does rather than by a state: its
+// everyday buttons (a litter box cleans, empties and deodorises; a feeder
+// serves a portion).
+export type RoomActionAppliance = { deviceId: string; buttonIds: string[] };
+
+const MIN_APPLIANCE_BUTTONS = 2;
+
+/**
+ * The room's devices that are drawn as one panel of actions: those whose
+ * everyday entities are led by buttons, at least two of them. A device with
+ * something better to show (a camera, a player, a switch) keeps its buttons in
+ * its detail, and a lone button stays a tile. `isMaintenance` names the buttons
+ * that restart, update or blink a device.
+ */
+export function selectRoomActionAppliances(
+  roomEntityIds: readonly string[],
+  registryByEntityId: ReadonlyMap<string, RoomRegistryEntity>,
+  isMaintenance: (entityId: string) => boolean,
+): RoomActionAppliance[] {
+  const buttonRank = rankOf('button');
+  const bestRankByDevice = new Map<string, number>();
+  const buttonsByDevice = new Map<string, string[]>();
+  for (const entityId of roomEntityIds) {
+    const entry = registryByEntityId.get(entityId);
+    if (!entry?.deviceId || entry.entityCategory || entry.hiddenBy) continue;
+    const domain = domainOf(entityId);
+    const rank = rankOf(domain);
+    const best = bestRankByDevice.get(entry.deviceId);
+    if (best === undefined || rank < best) bestRankByDevice.set(entry.deviceId, rank);
+    if (domain !== 'button' || isMaintenance(entityId)) continue;
+    const buttons = buttonsByDevice.get(entry.deviceId);
+    if (buttons) buttons.push(entityId);
+    else buttonsByDevice.set(entry.deviceId, [entityId]);
+  }
+  return [...buttonsByDevice]
+    .filter(([deviceId, buttonIds]) => bestRankByDevice.get(deviceId) === buttonRank && buttonIds.length >= MIN_APPLIANCE_BUTTONS)
+    .map(([deviceId, buttonIds]) => ({ deviceId, buttonIds: [...new Set(buttonIds)] }))
+    .sort((left, right) => left.buttonIds[0]!.localeCompare(right.buttonIds[0]!));
+}

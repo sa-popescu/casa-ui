@@ -58,9 +58,11 @@ import {
   buildRoomTileWidget,
   isRoomTileWide,
   resolveRoomTileKind,
+  selectRoomActionAppliances,
   selectRoomOtherEntityIds,
   type RoomRegistryEntity,
 } from '../compact/rooms/roomTileModel';
+import { MAINTENANCE_BUTTON_CLASSES } from '../compact/detail/relatedEntities';
 import { buildCameraCardModel } from '../components/widgets/cameraCardModel';
 import CameraViewer from '../components/camera/CameraViewer';
 import { useDeviceDetailEnvironment } from '../compact/detail/DeviceDetailContext';
@@ -2314,7 +2316,25 @@ export function RoomsDashboard({
         : [],
     [hasDeviceDetailEnvironment, roomRegistryByEntityId, visibleActiveBuckets],
   );
-  const roomPanelEntityIdSet = React.useMemo(() => new Set(roomPanelEntityIds), [roomPanelEntityIds]);
+  // Devices known by their buttons (a litter box, a feeder) are one panel of
+  // actions instead of a tile per button.
+  const roomActionAppliances = React.useMemo(
+    () =>
+      hasDeviceDetailEnvironment
+        ? selectRoomActionAppliances(
+            uniqueStrings(Object.values(visibleActiveBuckets).flat()),
+            roomRegistryByEntityId,
+            (entityId) =>
+              MAINTENANCE_BUTTON_CLASSES.has(`${haStates[entityId]?.rawAttributes?.device_class ?? ''}`.trim().toLowerCase()),
+          )
+        : [],
+    [haStates, hasDeviceDetailEnvironment, roomRegistryByEntityId, visibleActiveBuckets],
+  );
+  const roomPanelEntityIdSet = React.useMemo(
+    () => new Set([...roomPanelEntityIds, ...roomActionAppliances.flatMap((appliance) => appliance.buttonIds)]),
+    [roomActionAppliances, roomPanelEntityIds],
+  );
+  const roomPanelDeviceCount = roomPanelEntityIds.length + roomActionAppliances.length;
   const roomAmbientSensors = React.useMemo<RoomAmbientSensors>(() => {
     if (!hasDeviceDetailEnvironment) return {};
     const applianceDeviceIds = new Set(
@@ -2342,7 +2362,7 @@ export function RoomsDashboard({
     };
   }, [activeRoomArea, haStates, hasDeviceDetailEnvironment, roomPanelEntityIds, roomRegistryByEntityId, visibleActiveBuckets]);
   const hasRoomPanels =
-    roomPanelEntityIds.length > 0 || Boolean(roomAmbientSensors.temperature || roomAmbientSensors.humidity);
+    roomPanelDeviceCount > 0 || Boolean(roomAmbientSensors.temperature || roomAmbientSensors.humidity);
   // Panels that fill one column only (one appliance, or just the readings)
   // take the first column of the page instead of a row across it, where a
   // lone panel would be stretched thin.
@@ -2350,7 +2370,7 @@ export function RoomsDashboard({
     hasRoomPanels &&
     roomPanelColumns(
       Number(Boolean(roomAmbientSensors.temperature)) + Number(Boolean(roomAmbientSensors.humidity)),
-      roomPanelEntityIds.length,
+      roomPanelDeviceCount,
     ) === 1;
 
   const canOpenActiveHaRoomSection = Boolean(
@@ -4812,6 +4832,7 @@ export function RoomsDashboard({
   const roomPanels = hasRoomPanels ? (
     <RoomDevicePanels
       entityIds={roomPanelEntityIds}
+      appliances={roomActionAppliances}
       ambient={roomAmbientSensors}
       states={haStates}
       nameOf={(entityId) => getEntityFriendlyName(entityId, haStates[entityId])}

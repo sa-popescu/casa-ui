@@ -12,7 +12,7 @@ const SELECT_DOMAINS = new Set(['select', 'input_select']);
 const NUMBER_DOMAINS = new Set(['number', 'input_number']);
 const BUTTON_DOMAINS = new Set(['button', 'input_button']);
 // Buttons that restart, update or blink a device are maintenance, not use.
-const MAINTENANCE_BUTTON_CLASSES = new Set(['restart', 'update', 'identify']);
+export const MAINTENANCE_BUTTON_CLASSES = new Set(['restart', 'update', 'identify']);
 const MAX_READINGS = 6;
 const MAX_SETTINGS = 6;
 
@@ -89,7 +89,7 @@ function indexDeviceRegistry(deviceRegistry: HaDeviceRegistryEntry[]) {
 
 // "GreeAC Panel light" → "Panel light": the device's name is already the
 // sheet's title, so it would only repeat on every row.
-function withoutDeviceName(label: string, deviceName: string | undefined) {
+export function withoutDeviceName(label: string, deviceName: string | undefined) {
   if (!deviceName) return label;
   const trimmed = label.startsWith(deviceName) ? label.slice(deviceName.length).trim() : label;
   return trimmed ? trimmed.charAt(0).toUpperCase() + trimmed.slice(1) : label;

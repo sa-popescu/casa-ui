@@ -4,6 +4,7 @@ import type { HaEntityStateMap } from '../../types/ha';
 import type { CompactDeviceCommands } from '../detail/CompactDeviceSheet';
 import { DeviceDetailProvider, type DeviceDetailEnvironment } from '../detail/DeviceDetailContext';
 import { RoomDevicePanels, roomPanelColumns, roomPanelKind } from './RoomDevicePanels';
+import { selectRoomActionAppliances, type RoomRegistryEntity } from './roomTileModel';
 
 afterEach(cleanup);
 
@@ -66,6 +67,71 @@ describe('RoomDevicePanels', () => {
 
     fireEvent.click(within(humidifier).getByRole('button', { name: 'Open Humidifier' }));
     expect(onOpen).toHaveBeenCalledWith(HUMIDIFIER);
+  });
+
+  it('groups a device known by its buttons, and leaves the others as they are', () => {
+    const entry = (entityId: string, deviceId: string, entityCategory: string | null = null): [string, RoomRegistryEntity] => [
+      entityId,
+      { entityId, deviceId, entityCategory, hiddenBy: null },
+    ];
+    const registry = new Map([
+      entry('button.litter_clean', 'litter'),
+      entry('button.litter_empty', 'litter'),
+      entry('button.litter_restart', 'litter'),
+      entry('button.litter_calibrate', 'litter', 'config'),
+      entry('sensor.litter_uses', 'litter'),
+      // A camera's buttons belong to the camera.
+      entry('camera.yard', 'camera'),
+      entry('button.yard_left', 'camera'),
+      entry('button.yard_right', 'camera'),
+      // A lone button stays a tile.
+      entry('button.doorbell_ring', 'doorbell'),
+    ]);
+    expect(selectRoomActionAppliances([...registry.keys()], registry, (entityId) => entityId.endsWith('_restart'))).toEqual([
+      { deviceId: 'litter', buttonIds: ['button.litter_clean', 'button.litter_empty'] },
+    ]);
+  });
+
+  it('draws an appliance as its actions, sent on the second tap', () => {
+    const press = vi.fn();
+    const commands = { toggleRelated: vi.fn(), related: { onPress: press, onSelect: vi.fn(), onValue: vi.fn() } } as unknown as CompactDeviceCommands;
+    const litterStates = {
+      'button.litter_clean': { state: 'unknown', rawAttributes: { friendly_name: 'Litter box Clean' } },
+      'button.litter_empty': { state: 'unknown', rawAttributes: { friendly_name: 'Litter box Empty' } },
+      'switch.litter_smart': { state: 'on', rawAttributes: { friendly_name: 'Litter box Smart cleaning' } },
+      'binary_sensor.litter_problem': { state: 'off', rawAttributes: { friendly_name: 'Litter box Problem', device_class: 'problem' } },
+    } as unknown as HaEntityStateMap;
+    const entityRegistry = Object.keys(litterStates).map((entityId) => ({
+      entityId,
+      deviceId: 'litter',
+      entityCategory: entityId.startsWith('switch.') ? 'config' : entityId.startsWith('binary_sensor.') ? 'diagnostic' : undefined,
+    }));
+    render(
+      <DeviceDetailProvider
+        value={{ entityRegistry, deviceRegistry: [{ id: 'litter', name: 'Litter box' }], commandsFor: () => commands } as unknown as DeviceDetailEnvironment}
+      >
+        <RoomDevicePanels
+          entityIds={[]}
+          appliances={[{ deviceId: 'litter', buttonIds: ['button.litter_clean', 'button.litter_empty'] }]}
+          ambient={{}}
+          states={litterStates}
+          nameOf={(entityId) => String(litterStates[entityId]?.rawAttributes?.friendly_name ?? entityId)}
+        />
+      </DeviceDetailProvider>,
+    );
+
+    const panel = screen.getByRole('article', { name: 'Litter box' });
+    expect(within(panel).getByText('No problems')).not.toBeNull();
+    expect(within(panel).getByRole('switch', { name: 'Smart cleaning' })).not.toBeNull();
+    const clean = within(panel).getByRole('button', { name: 'Clean' });
+    fireEvent.click(clean);
+    expect(press).not.toHaveBeenCalled();
+    expect(within(clean).getByText('Tap again to confirm')).not.toBeNull();
+    fireEvent.click(clean);
+    expect(press).toHaveBeenCalledWith('button.litter_clean');
+    // Arming one action does not arm another.
+    fireEvent.click(within(panel).getByRole('button', { name: 'Empty' }));
+    expect(press).toHaveBeenCalledTimes(1);
   });
 
   it('draws nothing where the board does not provide the controls', () => {

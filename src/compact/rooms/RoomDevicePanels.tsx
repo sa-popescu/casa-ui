@@ -1,14 +1,17 @@
-import { useEffect, useState, type CSSProperties } from 'react';
-import { ChevronRight } from 'lucide-react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
+import { Check, ChevronRight, SlidersHorizontal } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { fetchEntityHistory, type HaApiCaller } from '../../services/haHistory';
 import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { DeviceDetailContent } from '../detail/CompactDeviceSheet';
-import { useDeviceDetailEnvironment } from '../detail/DeviceDetailContext';
+import { DetailSection, ReadingList, ToggleList } from '../detail/DetailParts';
+import { useDeviceDetailEnvironment, type DeviceDetailEnvironment } from '../detail/DeviceDetailContext';
+import { SettingList } from '../detail/DeviceParts';
+import { findRelatedEntities, indexEntityRegistry, withoutDeviceName } from '../detail/relatedEntities';
 import { SensorDetail } from '../detail/SensorDetail';
 import { describeTile } from '../home/tileModel';
-import { buildRoomTileWidget } from './roomTileModel';
+import { buildRoomTileWidget, type RoomActionAppliance } from './roomTileModel';
 import '../detail/detail.css';
 import './roomPanels.css';
 
@@ -49,6 +52,8 @@ export type RoomAmbientSensors = { temperature?: string; humidity?: string };
 type RoomDevicePanelsProps = {
   // The room's appliances, in the order to draw them.
   entityIds: string[];
+  // Devices drawn as a panel of actions (see selectRoomActionAppliances).
+  appliances?: RoomActionAppliance[];
   ambient: RoomAmbientSensors;
   states: HaEntityStateMap;
   nameOf: (entityId: string) => string;
@@ -93,6 +98,141 @@ function AmbientPanel({ entityId, title, states, callApi }: { entityId: string; 
   );
 }
 
+// How long an action waits for its second tap, and how long it says it was sent.
+const ACTION_ARMED_MS = 4000;
+const ACTION_SENT_MS = 2500;
+
+// One of an appliance's actions. It moves something in the house (a litter
+// box turns, a feeder serves), so a stray touch only arms it: the second tap
+// sends it.
+function PanelAction({ label, onPress }: { label: string; onPress: () => void }) {
+  const { t } = useI18n();
+  const [phase, setPhase] = useState<'idle' | 'armed' | 'sent'>('idle');
+  useEffect(() => {
+    if (phase === 'idle') return undefined;
+    const timer = window.setTimeout(() => setPhase('idle'), phase === 'armed' ? ACTION_ARMED_MS : ACTION_SENT_MS);
+    return () => window.clearTimeout(timer);
+  }, [phase]);
+  const press = () => {
+    if (phase !== 'armed') {
+      setPhase('armed');
+      return;
+    }
+    onPress();
+    setPhase('sent');
+  };
+  return (
+    <button type="button" className="cx-room-panel__action" data-phase={phase} aria-label={label} onClick={press}>
+      {phase === 'sent' ? <Check size={16} aria-hidden="true" /> : null}
+      <span className="cx-room-panel__action-label">{label}</span>
+      {/* Always in the page, so the change is announced when it comes. */}
+      <span className="cx-room-panel__action-hint" role="status">
+        {phase === 'armed' ? t('roomPanels.confirm') : phase === 'sent' ? t('roomPanels.sent') : ''}
+      </span>
+    </button>
+  );
+}
+
+type AppliancePanelProps = {
+  appliance: RoomActionAppliance;
+  environment: DeviceDetailEnvironment;
+  states: HaEntityStateMap;
+  nameOf: (entityId: string) => string;
+  onOpen?: (entityId: string) => void;
+};
+
+// A device known by its buttons: its actions first, then what its detail
+// shows of the rest of the device (its switches, its settings, its readings).
+function AppliancePanel({ appliance, environment, states, nameOf, onOpen }: AppliancePanelProps) {
+  const { t, formatNumber, formatDate } = useI18n();
+  const { entityRegistry, deviceRegistry } = environment;
+  const buttonIds = appliance.buttonIds.filter((entityId) => states[entityId] !== undefined);
+  const firstButtonId = buttonIds[0];
+  const device = deviceRegistry.find((entry) => entry.id === appliance.deviceId);
+  const name = device?.nameByUser || device?.name || (firstButtonId ? nameOf(firstButtonId) : '');
+  const buttonKey = buttonIds.join('|');
+  const related = useMemo(() => {
+    if (!firstButtonId) return null;
+    const actions = new Set(buttonKey.split('|'));
+    return findRelatedEntities({
+      entityId: firstButtonId,
+      entityRegistry,
+      deviceRegistry,
+      states,
+      format: (value, options) => formatNumber(value, options),
+      t,
+      formatDate,
+      // The actions are drawn as buttons above, not again among the settings.
+      pick: (items) => items.filter((item) => !actions.has(item.entityId)),
+    });
+  }, [buttonKey, deviceRegistry, entityRegistry, firstButtonId, formatDate, formatNumber, states, t]);
+  // The device's own word on whether something is wrong (a jammed motor, a
+  // full drawer): diagnostic, so it is not among the readings.
+  const problem = useMemo(() => {
+    const siblings = indexEntityRegistry(entityRegistry).byDeviceId.get(appliance.deviceId) ?? [];
+    const sensor = siblings.find(
+      (entry) =>
+        entry.entityId.startsWith('binary_sensor.') &&
+        !entry.disabledBy &&
+        (states[entry.entityId]?.rawAttributes?.device_class ?? entry.deviceClass) === 'problem',
+    );
+    const state = sensor ? states[sensor.entityId]?.state : undefined;
+    return state === 'on' || state === 'off' ? state === 'on' : undefined;
+  }, [appliance.deviceId, entityRegistry, states]);
+  if (!firstButtonId || !related) return null;
+
+  const commands = environment.commandsFor(buildRoomTileWidget(firstButtonId, 'action', name));
+  const status = problem === undefined ? '' : t(problem ? 'roomPanels.problem' : 'roomPanels.noProblem');
+  return (
+    <article className="cx-room-panel cx-room-panel--device" aria-label={name} data-testid={`room-appliance-${appliance.deviceId}`}>
+      <header className="cx-room-panel__header">
+        <span className="cx-room-panel__icon" aria-hidden="true">
+          <SlidersHorizontal size={20} strokeWidth={2} />
+        </span>
+        <span className="cx-room-panel__titles">
+          <span className="cx-room-panel__name">{name}</span>
+          {status ? <span className="cx-room-panel__status">{status}</span> : null}
+        </span>
+        {onOpen ? (
+          <button
+            type="button"
+            className="cx-room-panel__open"
+            onClick={() => onOpen(firstButtonId)}
+            aria-label={t('roomPanels.open', { name })}
+            title={t('roomPanels.open', { name })}
+          >
+            <ChevronRight size={18} aria-hidden="true" />
+          </button>
+        ) : null}
+      </header>
+      {commands.related ? (
+        <div className="cx-room-panel__actions">
+          {buttonIds.map((entityId) => (
+            <PanelAction key={entityId} label={withoutDeviceName(nameOf(entityId), name)} onPress={() => commands.related?.onPress(entityId)} />
+          ))}
+        </div>
+      ) : null}
+      <div className="cx-detail">
+        {related.toggles.length > 0 ? (
+          <DetailSection title={t('compact.detail.options')}>
+            <ToggleList items={related.toggles} onToggle={commands.toggleRelated} />
+          </DetailSection>
+        ) : null}
+        {related.settings.length > 0 && commands.related ? (
+          <DetailSection title={t('detailDevices.detail.settings')}>
+            <SettingList items={related.settings} commands={commands.related} />
+          </DetailSection>
+        ) : null}
+        {related.readings.length > 0 ? (
+          <DetailSection title={t('compact.detail.readings')}>
+            <ReadingList items={related.readings} />
+          </DetailSection>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
 /**
  * The top of a room: what it measures (temperature, humidity, with their last
  * day) and its appliances with their controls in place, so the air
@@ -100,7 +240,7 @@ function AmbientPanel({ entityId, title, states, callApi }: { entityId: string; 
  * anything. Each appliance shows what its detail shows: the main control, its
  * own switches and settings, its readings.
  */
-export function RoomDevicePanels({ entityIds, ambient, states, nameOf, onOpen, disabled = false }: RoomDevicePanelsProps) {
+export function RoomDevicePanels({ entityIds, appliances = [], ambient, states, nameOf, onOpen, disabled = false }: RoomDevicePanelsProps) {
   const { t, formatNumber } = useI18n();
   const environment = useDeviceDetailEnvironment();
   if (!environment) return null;
@@ -112,7 +252,8 @@ export function RoomDevicePanels({ entityIds, ambient, states, nameOf, onOpen, d
     const kind = roomPanelKind(entityId);
     return kind && states[entityId] ? [buildRoomTileWidget(entityId, kind, nameOf(entityId))] : [];
   });
-  if (sensors.length === 0 && devices.length === 0) return null;
+  const shownAppliances = appliances.filter((appliance) => appliance.buttonIds.some((entityId) => states[entityId] !== undefined));
+  if (sensors.length === 0 && devices.length === 0 && shownAppliances.length === 0) return null;
 
   return (
     <section
@@ -120,7 +261,7 @@ export function RoomDevicePanels({ entityIds, ambient, states, nameOf, onOpen, d
       aria-label={t('roomPanels.label')}
       data-testid="room-device-panels"
       inert={disabled || undefined}
-      style={{ '--cx-room-panel-columns': roomPanelColumns(sensors.length, devices.length) } as CSSProperties}
+      style={{ '--cx-room-panel-columns': roomPanelColumns(sensors.length, devices.length + shownAppliances.length) } as CSSProperties}
     >
       {sensors.map((sensor) => (
         <AmbientPanel key={sensor.entityId} entityId={sensor.entityId} title={sensor.title} states={states} callApi={environment.callApi} />
@@ -163,6 +304,9 @@ export function RoomDevicePanels({ entityIds, ambient, states, nameOf, onOpen, d
           </article>
         );
       })}
+      {shownAppliances.map((appliance) => (
+        <AppliancePanel key={appliance.deviceId} appliance={appliance} environment={environment} states={states} nameOf={nameOf} onOpen={onOpen} />
+      ))}
     </section>
   );
 }
