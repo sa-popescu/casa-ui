@@ -4,7 +4,7 @@ import path from 'node:path';
 // Usage: node scripts/check-bundle-budget.mjs [outDir]   (default: dist)
 const DIST_DIR = path.resolve(process.argv[2] ?? 'dist', 'assets');
 
-// The largest chunk is the lazy Home workspace, about 0.76 MB.
+// The largest chunk is the lazy Home workspace, about 0.89 MB.
 const scriptBudget = { warning: 1_000_000, blocking: 1_300_000 };
 const budgets = {
   '.js': scriptBudget,
@@ -14,10 +14,11 @@ const budgets = {
 };
 
 // The entry chunk is what every session downloads before the first render,
-// together with one language. It is about 0.54 MB now that each language is
-// its own chunk (locale-<xx>-<hash>.js, about 0.18-0.20 MB each); it was 1.31 MB
+// together with one language. It is about 0.59 MB now that each language is
+// its own chunk (locale-<xx>-<hash>.js, about 0.24-0.26 MB each); it was 1.31 MB
 // with the four catalogs inside. A catalog imported statically again would put
-// them all back here, and this limit stops that.
+// them all back here, and this limit stops that. This is the limit to hold:
+// it is paid at every cold start.
 const ENTRY_CHUNK = /^index-[\w-]+\.js$/;
 const entryBudget = { warning: 700_000, blocking: 900_000 };
 
@@ -25,8 +26,11 @@ const entryBudget = { warning: 700_000, blocking: 900_000 };
 // fetches one, or two when Home Assistant's language differs from the
 // browser's) and Shaka Player (about 0.7 MB, the build with DASH and HLS, for
 // the clear streams where Widevine is missing), which the TV page fetches only
-// when a channel starts playing. It is about 5.35 MB.
-const totalBudget = { warning: 5_400_000, blocking: 6_000_000 };
+// when a channel starts playing. It is about 6.01 MB. The limit was raised
+// from 6.0 MB when the devices' own pages in Settings crossed it: every page
+// and every string in four languages counts here, while a session downloads
+// only the pages it opens and one language.
+const totalBudget = { warning: 6_200_000, blocking: 6_800_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
 

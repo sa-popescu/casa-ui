@@ -23,11 +23,13 @@ install the next time it updates Casa UI.
 From a checkout of this project:
 
 ```bash
-npm install
+npm ci
 npm run build
 npm run deploy          # copies to the host named "haos" in ~/.ssh/config
 ssh haos 'ha core restart'
 ```
+
+`npm ci` installs exactly what `package-lock.json` names and never rewrites it.
 
 `scripts/deploy-to-homeassistant.sh` writes
 `/config/custom_components/casaui/` and archives whatever was already there into
@@ -163,7 +165,7 @@ See [Installation](installation.md#troubleshooting).
 ## Building
 
 ```bash
-npm install
+npm ci
 npm run verify          # typecheck, locale parity, unit tests, build, budget, audit
 npm run build
 ```
