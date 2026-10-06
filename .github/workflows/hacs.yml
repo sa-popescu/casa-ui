@@ -1,9 +1,9 @@
 name: HACS
 
 # HACS's own checks of the repository: hacs.json, the integration's manifest
-# and brand icon, and the repository's description, topics and issues. The
-# repository checks need a public repository, so expect them to fail while it
-# is private.
+# and brand icon, and the repository's description, topics and issues. HACS
+# downloads hacs.json and the manifest anonymously, which only works on a
+# public repository, so the job is skipped while the repository is private.
 
 on:
   push:
@@ -21,6 +21,7 @@ permissions:
 jobs:
   validate:
     name: HACS validation
+    if: ${{ !github.event.repository.private }}
     runs-on: ubuntu-24.04
     steps:
       - name: HACS validation
