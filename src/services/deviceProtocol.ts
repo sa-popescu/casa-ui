@@ -31,12 +31,15 @@ export const DEVICE_MESSAGE_TYPES = [
   DEVICE_CAMERA_OFFER_TYPE,
 ] as const;
 
-export const DEVICE_REMOTE_COMMANDS = ['reload', 'navigate', 'message', 'sleep', 'wake', 'camera_on', 'camera_off'] as const;
+export const DEVICE_REMOTE_COMMANDS = [
+  'reload', 'navigate', 'message', 'sleep', 'wake', 'black', 'dim', 'lock', 'unlock', 'rename', 'camera_on', 'camera_off',
+] as const;
 export type DeviceRemoteCommand = (typeof DEVICE_REMOTE_COMMANDS)[number];
 export const DEVICE_PLAYBACK_STATES = ['idle', 'playing', 'paused'] as const;
 export type DevicePlayback = (typeof DEVICE_PLAYBACK_STATES)[number];
-// What the device shows: the app, its screensaver, or another tab or app.
-export const DEVICE_SCREEN_STATES = ['on', 'screensaver', 'hidden'] as const;
+// What the device shows: the app, its screensaver, a black page, or another
+// tab or app.
+export const DEVICE_SCREEN_STATES = ['on', 'screensaver', 'black', 'hidden'] as const;
 export type DeviceScreen = (typeof DEVICE_SCREEN_STATES)[number];
 // How Casa UI runs there: in a browser tab, or installed as an app.
 export const DEVICE_APP_KINDS = ['browser', 'installed'] as const;
@@ -48,6 +51,12 @@ export const DEVICE_MAX_SDP_LENGTH = 30_000;
 
 export const DEVICE_MAX_NAME_LENGTH = 60;
 export const DEVICE_MAX_TEXT_LENGTH = 300;
+// The dark layer a device can lay over its page, in percent: a page cannot
+// reach the backlight, and it never goes fully dark this way.
+export const DEVICE_MAX_DIM = 90;
+// How long a device may ignore touches; it always unlocks by itself.
+export const DEVICE_MIN_LOCK_SECONDS = 5;
+export const DEVICE_MAX_LOCK_SECONDS = 600;
 
 // What a device says about itself with every request.
 export type DeviceState = {
@@ -67,11 +76,15 @@ export type DeviceState = {
   app: DeviceApp;
   version: string;
   camera: DeviceCameraState;
+  // The dark layer over the page, 0 (none) to DEVICE_MAX_DIM percent.
+  dim: number;
+  // Whether it ignores touches for now.
+  locked: boolean;
 };
 
 const STATE_KEYS = [
   'playback', 'volume', 'muted', 'position', 'duration', 'audio', 'visible', 'page',
-  'battery', 'charging', 'screen', 'app', 'version', 'camera',
+  'battery', 'charging', 'screen', 'app', 'version', 'camera', 'dim', 'locked',
 ];
 
 // Mirrors DEVICE_ID, DEVICE_ROUTE and the control characters in the bridge doc.
@@ -106,6 +119,10 @@ function isLine(value: unknown, maximum: number): value is string {
 
 export function isDeviceName(value: unknown): value is string {
   return isLine(value, DEVICE_MAX_NAME_LENGTH);
+}
+
+function isWhole(value: unknown, minimum: number, maximum: number): value is number {
+  return typeof value === 'number' && Number.isInteger(value) && value >= minimum && value <= maximum;
 }
 
 function hasOnlyKeys(message: Record<string, unknown>, required: readonly string[], optional: readonly string[] = []) {
@@ -148,14 +165,31 @@ export function isValidDeviceMessage(message: Record<string, unknown>): boolean 
       return hasOnlyKeys(message, ['type', 'device_id', 'sdp']) && isDeviceId(message.device_id) && isSessionDescription(message.sdp);
     case DEVICE_COMMAND_TYPE: {
       if (!isDeviceId(message.device_id)) return false;
-      if (['reload', 'sleep', 'wake', 'camera_on', 'camera_off'].includes(message.command as string)) {
+      if (['reload', 'sleep', 'wake', 'black', 'unlock', 'camera_on', 'camera_off'].includes(message.command as string)) {
         return hasOnlyKeys(message, ['type', 'device_id', 'command']);
       }
       if (message.command === 'navigate') {
         return hasOnlyKeys(message, ['type', 'device_id', 'command', 'route']) && isDeviceRoute(message.route);
       }
+      if (message.command === 'dim') {
+        return hasOnlyKeys(message, ['type', 'device_id', 'command', 'level']) && isWhole(message.level, 0, DEVICE_MAX_DIM);
+      }
+      if (message.command === 'lock') {
+        return (
+          hasOnlyKeys(message, ['type', 'device_id', 'command', 'seconds']) &&
+          isWhole(message.seconds, DEVICE_MIN_LOCK_SECONDS, DEVICE_MAX_LOCK_SECONDS)
+        );
+      }
+      if (message.command === 'rename') {
+        return hasOnlyKeys(message, ['type', 'device_id', 'command', 'name']) && isDeviceName(message.name);
+      }
       if (message.command === 'message') {
-        return hasOnlyKeys(message, ['type', 'device_id', 'command', 'text']) && isLine(message.text, DEVICE_MAX_TEXT_LENGTH);
+        // `keep` is only ever true: left out, the message goes away by itself.
+        return (
+          hasOnlyKeys(message, ['type', 'device_id', 'command', 'text'], ['keep']) &&
+          isLine(message.text, DEVICE_MAX_TEXT_LENGTH) &&
+          (!('keep' in message) || message.keep === true)
+        );
       }
       return false;
     }
@@ -186,6 +220,10 @@ export type DeviceInfo = {
   app: DeviceApp | null;
   version: string | null;
   volume: number | null;
+  muted: boolean;
+  // The dark layer over its page, in percent, and whether it ignores touches.
+  dim: number;
+  locked: boolean;
   // The page it shows ("/rooms"), or the view over it ("/bebe").
   page: string | null;
   // The go2rtc stream its camera is published into, once one is chosen.
@@ -223,6 +261,9 @@ export function parseDeviceInfo(value: unknown): DeviceInfo | null {
     app: DEVICE_APP_KINDS.find((candidate) => candidate === state?.app) ?? null,
     version: typeof state?.version === 'string' && state.version.trim() ? state.version.trim().slice(0, 40) : null,
     volume: within(state?.volume, 0, 1),
+    muted: state?.muted === true,
+    dim: within(state?.dim, 0, DEVICE_MAX_DIM) ?? 0,
+    locked: state?.locked === true,
     page: isDeviceRoute(state?.page) ? state.page : null,
     cameraStream: isCameraStream(value.camera_stream) ? value.camera_stream : null,
     camera: DEVICE_CAMERA_STATES.find((candidate) => candidate === state?.camera) ?? null,
@@ -250,14 +291,17 @@ export function parseDeviceList(payload: unknown): DeviceInfo[] | null {
 
 // A command the page takes: from its media player (play, pause, resume, stop,
 // volume, mute) or from another user (reload, navigate, message, sleep, wake,
-// camera_on, camera_off).
+// black, dim, lock, unlock, rename, camera_on, camera_off).
 export type DeviceCommand =
   | { command: 'play'; url: string; title: string | null; artist: string | null }
-  | { command: 'pause' | 'resume' | 'stop' | 'reload' | 'sleep' | 'wake' | 'camera_on' | 'camera_off' }
+  | { command: 'pause' | 'resume' | 'stop' | 'reload' | 'sleep' | 'wake' | 'black' | 'unlock' | 'camera_on' | 'camera_off' }
   | { command: 'volume'; level: number }
   | { command: 'mute'; muted: boolean }
   | { command: 'navigate'; route: string }
-  | { command: 'message'; text: string; from: string | null };
+  | { command: 'message'; text: string; from: string | null; keep: boolean }
+  | { command: 'dim'; level: number }
+  | { command: 'lock'; seconds: number }
+  | { command: 'rename'; name: string };
 
 // What plays comes from this origin only: Home Assistant's own signed paths
 // and the integration's relay.
@@ -279,9 +323,19 @@ export function parseDeviceCommands(payload: unknown): DeviceCommand[] {
       case 'reload':
       case 'sleep':
       case 'wake':
+      case 'black':
+      case 'unlock':
       case 'camera_on':
       case 'camera_off':
         return [{ command: entry.command }];
+      case 'dim':
+        return isWhole(entry.level, 0, DEVICE_MAX_DIM) ? [{ command: 'dim', level: entry.level }] : [];
+      case 'lock':
+        return isWhole(entry.seconds, DEVICE_MIN_LOCK_SECONDS, DEVICE_MAX_LOCK_SECONDS)
+          ? [{ command: 'lock', seconds: entry.seconds }]
+          : [];
+      case 'rename':
+        return isDeviceName(entry.name) ? [{ command: 'rename', name: entry.name.trim() }] : [];
       case 'volume':
         return typeof entry.level === 'number' && entry.level >= 0 && entry.level <= 1 ? [{ command: 'volume', level: entry.level }] : [];
       case 'mute':
@@ -290,7 +344,7 @@ export function parseDeviceCommands(payload: unknown): DeviceCommand[] {
         return isDeviceRoute(entry.route) ? [{ command: 'navigate', route: entry.route }] : [];
       case 'message': {
         const message = text(entry.text);
-        return message ? [{ command: 'message', text: message, from: text(entry.from) }] : [];
+        return message ? [{ command: 'message', text: message, from: text(entry.from), keep: entry.keep === true }] : [];
       }
       default:
         return [];

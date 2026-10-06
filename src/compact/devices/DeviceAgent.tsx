@@ -1,6 +1,4 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
-import { createPortal } from 'react-dom';
-import { Video } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
   DEVICE_CAMERA_OFFER_TYPE,
@@ -24,13 +22,16 @@ import { publishToast } from '../shell/toastBus';
 import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } from '../tablet/screenBus';
 import { askCameraPermission, publishCamera, type CameraPublisher } from './deviceCamera';
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
+import { DeviceOverlays, type KeptMessage } from './DeviceOverlays';
 
 /**
  * This browser as a Casa UI device (custom_components/casaui/devices.py): once
  * its owner opts in, it registers, keeps one request waiting for commands and
  * plays what its media player in Home Assistant is asked to play, in an
  * <audio> element of its own. Radio on this device and this player never
- * sound together: starting one stops the other.
+ * sound together: starting one stops the other. What another device asks of
+ * its screen (black, a dark layer, no touches for a while, a message that
+ * stays) is drawn over every page by DeviceOverlays.
  */
 
 export type DeviceAgentValue = {
@@ -49,10 +50,16 @@ export type DeviceAgentValue = {
   linkMusic: () => Promise<string | null>;
   /** Sets the volume of a device's media player, 0 to 1. */
   setVolume: (entityId: string, level: number) => void;
+  setMuted: (entityId: string, muted: boolean) => void;
+  /** Pauses, resumes or stops what a device's media player plays. */
+  controlPlayback: (entityId: string, action: 'media_play' | 'media_pause' | 'media_stop') => void;
   // Whether this device lets its camera be watched from the others.
   cameraAllowed: boolean;
   /** Allows or forbids it; allowing asks the browser first. False when the browser refused. */
   allowCamera: (allowed: boolean) => Promise<boolean>;
+  // Whether this device says on its screen that its camera sends.
+  cameraNotice: boolean;
+  setCameraNotice: (shown: boolean) => void;
 };
 
 const DeviceAgentContext = createContext<DeviceAgentValue | null>(null);
@@ -69,6 +76,8 @@ const REPORT_DELAY_MS = 200;
 const CAMERA_KEEP_MS = 150_000;
 const RESUME_KEY = 'casaui.device.resume';
 const RESUME_WINDOW_MS = 10 * 60_000;
+// Messages that stay until closed: the newest few.
+const MAX_KEPT_MESSAGES = 3;
 
 // The Battery Status API, where the browser has it (Chromium, on https).
 type BatteryManager = EventTarget & { level: number; charging: boolean };
@@ -142,6 +151,8 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   if (resumeRef.current === null) resumeRef.current = takeResumeMark();
   const onNavigateRef = useRef(onNavigate);
   onNavigateRef.current = onNavigate;
+  // Set below, once `rename` exists; read when a command arrives.
+  const renameRef = useRef<(name: string) => void>(() => undefined);
   const radioRef = useRef(radio);
   radioRef.current = radio;
   const pageRef = useRef(page);
@@ -163,6 +174,16 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   const cameraStarting = useRef(false);
   // Drawn on the screen for as long as the camera sends.
   const [cameraLive, setCameraLive] = useState(false);
+  // What another device asked of this screen. The refs are what is reported.
+  const [black, setBlack] = useState(false);
+  const blackRef = useRef(false);
+  const [dim, setDim] = useState(0);
+  const dimRef = useRef(0);
+  const [lockedUntil, setLockedUntil] = useState<number | null>(null);
+  const lockedRef = useRef(false);
+  const lockTimer = useRef<number | null>(null);
+  const [keptMessages, setKeptMessages] = useState<KeptMessage[]>([]);
+  const messageSequence = useRef(0);
 
   const ask = useCallback(
     (message: Record<string, unknown>) => callApiRef.current(message, { reportError: false, throwOnError: true }),
@@ -184,10 +205,19 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       page: pageRef.current.slice(0, 200),
       battery: batteryRef.current.level,
       charging: batteryRef.current.charging,
-      screen: typeof document !== 'undefined' && document.hidden ? 'hidden' : isScreensaverShown() ? 'screensaver' : 'on',
+      screen:
+        typeof document !== 'undefined' && document.hidden
+          ? 'hidden'
+          : blackRef.current
+            ? 'black'
+            : isScreensaverShown()
+              ? 'screensaver'
+              : 'on',
       app: isInstalledApp() ? 'installed' : 'browser',
       version: APP_VERSION,
       camera: cameraStateRef.current,
+      dim: dimRef.current,
+      locked: lockedRef.current,
     };
   }, []);
 
@@ -269,6 +299,50 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     [report],
   );
 
+  const showBlack = useCallback(
+    (shown: boolean) => {
+      if (blackRef.current === shown) return;
+      blackRef.current = shown;
+      setBlack(shown);
+      report();
+    },
+    [report],
+  );
+
+  const applyDim = useCallback(
+    (level: number) => {
+      dimRef.current = level;
+      setDim(level);
+      report();
+    },
+    [report],
+  );
+
+  const unlockTouch = useCallback(() => {
+    if (lockTimer.current !== null) window.clearTimeout(lockTimer.current);
+    lockTimer.current = null;
+    lockedRef.current = false;
+    setLockedUntil(null);
+    report();
+  }, [report]);
+
+  // Touches are ignored for a while and always come back by themselves, so a
+  // device can never be left locked by a mistake made somewhere else.
+  const lockTouch = useCallback(
+    (seconds: number) => {
+      if (lockTimer.current !== null) window.clearTimeout(lockTimer.current);
+      lockTimer.current = window.setTimeout(unlockTouch, seconds * 1000);
+      lockedRef.current = true;
+      setLockedUntil(Date.now() + seconds * 1000);
+      report();
+    },
+    [report, unlockTouch],
+  );
+
+  const closeMessage = useCallback((id: number) => {
+    setKeptMessages((current) => current.filter((message) => message.id !== id));
+  }, []);
+
   // Asked for by someone who watches. Obeyed only where this device's owner
   // allowed it; every new request keeps the camera on a while longer.
   const startCamera = useCallback(() => {
@@ -335,9 +409,17 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           ensureAudio().muted = command.muted;
           break;
         case 'navigate':
+          // A page asked for by name is meant to be seen.
+          showBlack(false);
           onNavigateRef.current(command.route);
           break;
         case 'message':
+          if (command.keep) {
+            messageSequence.current += 1;
+            const kept = { id: messageSequence.current, text: command.text, from: command.from };
+            setKeptMessages((current) => [...current, kept].slice(-MAX_KEPT_MESSAGES));
+            break;
+          }
           publishToast({
             tone: 'info',
             title: command.from ? tRef.current('devices.message.from', { name: command.from }) : tRef.current('devices.message.title'),
@@ -350,7 +432,26 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           break;
         case 'sleep':
         case 'wake':
+          // Either way the black screen ends: for the screensaver, or the page.
+          showBlack(false);
           requestScreensaver(command.command);
+          break;
+        case 'black':
+          showBlack(true);
+          break;
+        case 'dim':
+          applyDim(command.level);
+          break;
+        case 'lock':
+          lockTouch(command.seconds);
+          break;
+        case 'unlock':
+          unlockTouch();
+          break;
+        case 'rename':
+          // Kept here as the device's own name; the next registration tells
+          // Home Assistant.
+          renameRef.current(command.name);
           break;
         case 'camera_on':
           startCamera();
@@ -360,7 +461,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           break;
       }
     },
-    [ensureAudio, startAudio, startCamera, stopAudio, stopCamera],
+    [applyDim, ensureAudio, lockTouch, showBlack, startAudio, startCamera, stopAudio, stopCamera, unlockTouch],
   );
 
   // The radio started on this device: the media player's sound makes room.
@@ -426,10 +527,19 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   useEffect(
     () => () => {
       if (cameraTimer.current !== null) window.clearTimeout(cameraTimer.current);
+      if (lockTimer.current !== null) window.clearTimeout(lockTimer.current);
       cameraRef.current?.stop();
     },
     [],
   );
+  // No longer a device: nothing asked from afar stays on its screen.
+  useEffect(() => {
+    if (enabled) return;
+    showBlack(false);
+    applyDim(0);
+    unlockTouch();
+    setKeptMessages([]);
+  }, [applyDim, enabled, showBlack, unlockTouch]);
 
   useEffect(() => {
     const onVisibility = () => report();
@@ -501,6 +611,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     },
     [update],
   );
+  renameRef.current = rename;
 
   const linkMusic = useCallback(async () => {
     const current = identityRef.current;
@@ -518,6 +629,17 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   const setVolume = useCallback((entityId: string, level: number) => {
     void callServiceRef.current('media_player', 'volume_set', { entity_id: entityId, volume_level: Math.min(1, Math.max(0, level)) });
   }, []);
+
+  const setMuted = useCallback((entityId: string, muted: boolean) => {
+    void callServiceRef.current('media_player', 'volume_mute', { entity_id: entityId, is_volume_muted: muted });
+  }, []);
+
+  const controlPlayback = useCallback((entityId: string, action: 'media_play' | 'media_pause' | 'media_stop') => {
+    void callServiceRef.current('media_player', action, { entity_id: entityId });
+  }, []);
+
+  const cameraNotice = identity.cameraNotice;
+  const setCameraNotice = useCallback((shown: boolean) => update({ cameraNotice: shown }), [update]);
 
   const allowCamera = useCallback(
     async (allowed: boolean) => {
@@ -540,29 +662,30 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       rename,
       linkMusic,
       setVolume,
+      setMuted,
+      controlPlayback,
       cameraAllowed,
       allowCamera,
+      cameraNotice,
+      setCameraNotice,
     }),
-    [allowCamera, available, cameraAllowed, deviceId, disable, enable, enabled, info, linkMusic, name, rename, setVolume],
+    [
+      allowCamera, available, cameraAllowed, cameraNotice, controlPlayback, deviceId, disable, enable, enabled, info,
+      linkMusic, name, rename, setCameraNotice, setMuted, setVolume,
+    ],
   );
   return (
     <DeviceAgentContext.Provider value={value}>
       {children}
-      {/* Whoever is in the room sees that the camera sends, over every page,
-          the screensaver and the baby monitor included. */}
-      {cameraLive && typeof document !== 'undefined'
-        ? createPortal(
-            <div
-              role="status"
-              data-testid="device-camera-live"
-              className="pointer-events-none fixed left-1/2 top-[calc(env(safe-area-inset-top,0px)+12px)] z-1100 flex -translate-x-1/2 items-center gap-2 rounded-full bg-red-600 px-4 py-2 text-sm font-semibold text-white shadow-lg"
-            >
-              <Video size={16} aria-hidden="true" />
-              {t('devices.camera.live')}
-            </div>,
-            document.body,
-          )
-        : null}
+      <DeviceOverlays
+        cameraNotice={cameraLive && cameraNotice}
+        black={black}
+        onWake={() => showBlack(false)}
+        dim={dim}
+        lockedUntil={lockedUntil}
+        messages={keptMessages}
+        onCloseMessage={closeMessage}
+      />
     </DeviceAgentContext.Provider>
   );
 }

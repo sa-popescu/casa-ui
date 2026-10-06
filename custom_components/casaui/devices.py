@@ -21,7 +21,10 @@ Websocket commands, for any signed-in user unless noted:
   (playback started, the volume moved);
 * ``casaui/device/list`` answers every device with whether it is online;
 * ``casaui/device/command`` ``{device_id, command, ...}`` sends ``reload``,
-  ``navigate`` (``route``) or ``message`` (``text``);
+  ``navigate`` (``route``), ``message`` (``text``, kept on screen with
+  ``keep``), what the screen shows (``sleep``, ``wake``, ``black``, ``dim``
+  with ``level``), ``lock`` (``seconds``) and ``unlock`` for its touches, or
+  ``rename`` (``name``);
 * ``casaui/device/link_music`` ``{device_id}`` adds the device's media player
   to Music Assistant's Home Assistant players, so the library and the
   streaming providers can play on it;
@@ -105,8 +108,15 @@ DEVICE_ID = re.compile(r"^[a-f0-9]{32}$")
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 ROUTE = re.compile(r"^/(?!/)[A-Za-z0-9/_?=&.-]{0,200}$")
 PLAYBACK_STATES = ("idle", "playing", "paused")
-# What the device shows: the app, its screensaver, or another tab or app.
-SCREEN_STATES = ("on", "screensaver", "hidden")
+# What the device shows: the app, its screensaver, a black page, or another
+# tab or app.
+SCREEN_STATES = ("on", "screensaver", "black", "hidden")
+# The dark layer a device can lay over its page, in percent. A page cannot
+# reach the backlight, and it never goes fully dark this way.
+MAX_DIM = 90
+# How long a device may ignore touches; it always unlocks by itself.
+MIN_LOCK_SECONDS = 5
+MAX_LOCK_SECONDS = 600
 # How Casa UI runs there: in a browser tab, or installed as an app.
 APP_KINDS = ("browser", "installed")
 # The device's own camera: not sending, sending, or refused by its browser.
@@ -122,7 +132,22 @@ GO2RTC_DEFAULT_URL = "http://localhost:1984/"
 GO2RTC_TIMEOUT = aiohttp.ClientTimeout(total=10)
 MAX_VERSION_LENGTH = 40
 # What another user may ask of a device; playing goes through its media player.
-REMOTE_COMMANDS = ("reload", "navigate", "message", "sleep", "wake", "camera_on", "camera_off")
+REMOTE_COMMANDS = (
+    "reload",
+    "navigate",
+    "message",
+    "sleep",
+    "wake",
+    "black",
+    "dim",
+    "lock",
+    "unlock",
+    "rename",
+    "camera_on",
+    "camera_off",
+)
+# The one field each of these commands carries.
+COMMAND_FIELDS = {"dim": "level", "lock": "seconds", "rename": "name"}
 # Asking for a device's camera is for administrators.
 ADMIN_COMMANDS = ("camera_on",)
 # Headers of the upstream answer the browser needs to play and to seek.
@@ -168,6 +193,17 @@ def _route(value: Any) -> str:
     return value
 
 
+def _whole(minimum: int, maximum: int) -> Callable[[Any], int]:
+    """A whole number from `minimum` to `maximum`."""
+
+    def validate(value: Any) -> int:
+        if isinstance(value, bool) or not isinstance(value, int) or not minimum <= value <= maximum:
+            raise vol.Invalid(f"expected a whole number from {minimum} to {maximum}")
+        return value
+
+    return validate
+
+
 def _number(value: Any, minimum: float, maximum: float) -> float | None:
     if isinstance(value, bool) or not isinstance(value, (int, float)):
         return None
@@ -201,6 +237,8 @@ def clean_state(value: Any) -> dict[str, Any]:
         "screen": source.get("screen") if source.get("screen") in SCREEN_STATES else "on",
         "app": source.get("app") if source.get("app") in APP_KINDS else "browser",
         "camera": source.get("camera") if source.get("camera") in CAMERA_STATES else "off",
+        "dim": _number(source.get("dim"), 0, MAX_DIM) or 0,
+        "locked": source.get("locked") is True,
         "version": _short(source.get("version"), MAX_VERSION_LENGTH),
     }
 
@@ -601,6 +639,10 @@ def _ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         vol.Required("command"): vol.In(REMOTE_COMMANDS),
         vol.Optional("route"): _route,
         vol.Optional("text"): _line(MAX_TEXT_LENGTH),
+        vol.Optional("keep"): bool,
+        vol.Optional("level"): _whole(0, MAX_DIM),
+        vol.Optional("seconds"): _whole(MIN_LOCK_SECONDS, MAX_LOCK_SECONDS),
+        vol.Optional("name"): _line(MAX_NAME_LENGTH),
     }
 )
 @callback
@@ -618,6 +660,14 @@ def _ws_command(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
                 raise DeviceError("A text is needed.")
             command["text"] = msg["text"]
             command["from"] = _short(getattr(connection.user, "name", None), MAX_NAME_LENGTH)
+            command["keep"] = msg.get("keep") is True
+        elif msg["command"] in COMMAND_FIELDS:
+            # The device keeps its own name, so a new one is handed to it and
+            # comes back with its next registration.
+            field = COMMAND_FIELDS[msg["command"]]
+            if field not in msg:
+                raise DeviceError(f"A {field} is needed.")
+            command[field] = msg[field]
         controller = controller_of(hass)
         controller.send(msg["device_id"], command)
         return {"device_id": msg["device_id"], "online": controller.is_online(msg["device_id"])}

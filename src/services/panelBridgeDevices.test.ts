@@ -33,7 +33,7 @@ const bridge = loadBridge();
 const ID = '0123456789abcdef0123456789abcdef';
 const STATE = {
   playback: 'playing', volume: 0.6, muted: false, position: 12.5, duration: null, audio: true, visible: true, page: '/media',
-  battery: 81, charging: false, screen: 'screensaver', app: 'installed', version: '1.6.0', camera: 'live',
+  battery: 81, charging: false, screen: 'black', app: 'installed', version: '1.6.0', camera: 'live', dim: 40, locked: true,
 };
 const SDP = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', ''].join(String.fromCharCode(13, 10));
 
@@ -62,6 +62,20 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['sleep', { type: 'casaui/device/command', device_id: ID, command: 'sleep' }, true],
   ['wake', { type: 'casaui/device/command', device_id: ID, command: 'wake' }, true],
   ['sleep with a text', { type: 'casaui/device/command', device_id: ID, command: 'sleep', text: 'now' }, false],
+  ['a black screen', { type: 'casaui/device/command', device_id: ID, command: 'black' }, true],
+  ['a black screen with a level', { type: 'casaui/device/command', device_id: ID, command: 'black', level: 50 }, false],
+  ['dim', { type: 'casaui/device/command', device_id: ID, command: 'dim', level: 60 }, true],
+  ['dim off', { type: 'casaui/device/command', device_id: ID, command: 'dim', level: 0 }, true],
+  ['dim to full darkness', { type: 'casaui/device/command', device_id: ID, command: 'dim', level: 100 }, false],
+  ['dim by a fraction', { type: 'casaui/device/command', device_id: ID, command: 'dim', level: 12.5 }, false],
+  ['dim without a level', { type: 'casaui/device/command', device_id: ID, command: 'dim' }, false],
+  ['lock the touches', { type: 'casaui/device/command', device_id: ID, command: 'lock', seconds: 60 }, true],
+  ['lock for an hour', { type: 'casaui/device/command', device_id: ID, command: 'lock', seconds: 3600 }, false],
+  ['lock for good', { type: 'casaui/device/command', device_id: ID, command: 'lock' }, false],
+  ['unlock', { type: 'casaui/device/command', device_id: ID, command: 'unlock' }, true],
+  ['rename', { type: 'casaui/device/command', device_id: ID, command: 'rename', name: 'Tableta din hol' }, true],
+  ['rename to nothing', { type: 'casaui/device/command', device_id: ID, command: 'rename', name: ' ' }, false],
+  ['rename to a long name', { type: 'casaui/device/command', device_id: ID, command: 'rename', name: 'x'.repeat(61) }, false],
   ['camera on', { type: 'casaui/device/command', device_id: ID, command: 'camera_on' }, true],
   ['camera off', { type: 'casaui/device/command', device_id: ID, command: 'camera_off' }, true],
   ['camera streams', { type: 'casaui/device/camera_streams' }, true],
@@ -81,6 +95,8 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['open a protocol-relative address', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: '//example.com' }, false],
   ['open a parent folder', { type: 'casaui/device/command', device_id: ID, command: 'navigate', route: '/../x' }, false],
   ['a message', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata' }, true],
+  ['a message that stays', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', keep: true }, true],
+  ['a message with keep off', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', keep: false }, false],
   ['an empty message', { type: 'casaui/device/command', device_id: ID, command: 'message', text: ' ' }, false],
   ['a message of 301 characters', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'x'.repeat(301) }, false],
   ['play from another user', { type: 'casaui/device/command', device_id: ID, command: 'play', url: '/api/x' }, false],
@@ -117,7 +133,10 @@ describe('device answers', () => {
       online: true,
       camera_stream: 'tableta_windows',
       seen_at: 1791230000,
-      state: { playback: 'playing', volume: 0.4, battery: 81, charging: true, screen: 'screensaver', app: 'installed', version: '1.6.0', camera: 'live' },
+      state: {
+        playback: 'playing', volume: 0.4, muted: true, battery: 81, charging: true, screen: 'black', app: 'installed', version: '1.6.0',
+        camera: 'live', dim: 40, locked: true,
+      },
       title: 'Song',
     };
     expect(parseDeviceInfo(device)).toEqual({
@@ -130,10 +149,13 @@ describe('device answers', () => {
       title: 'Song',
       battery: 81,
       charging: true,
-      screen: 'screensaver',
+      screen: 'black',
       app: 'installed',
       version: '1.6.0',
       volume: 0.4,
+      muted: true,
+      dim: 40,
+      locked: true,
       page: null,
       cameraStream: 'tableta_windows',
       camera: 'live',
@@ -144,10 +166,12 @@ describe('device answers', () => {
     expect(parseCameraAnswer({ sdp: SDP })).toBe(SDP);
     expect(parseCameraAnswer({ sdp: 'no' })).toBeNull();
     // What it does not know, or says wrongly, is unknown rather than guessed.
-    expect(parseDeviceInfo({ ...device, state: { battery: 140, screen: 'off', charging: 'yes' } })).toMatchObject({
+    expect(parseDeviceInfo({ ...device, state: { battery: 140, screen: 'off', charging: 'yes', dim: 100, locked: 'yes' } })).toMatchObject({
       battery: null,
       screen: null,
       charging: null,
+      dim: 0,
+      locked: false,
     });
     expect(parseDeviceInfo({ ...device, entity_id: 'light.x' })?.entityId).toBeNull();
     expect(parseDeviceList({ devices: [device, { device_id: 'x' }, null] })).toHaveLength(1);
@@ -166,7 +190,16 @@ describe('device answers', () => {
         { command: 'navigate', route: '/media' },
         { command: 'navigate', route: 'javascript:alert(1)' },
         { command: 'message', text: ' Hello ', from: 'Andrei' },
+        { command: 'message', text: 'Stay', from: null, keep: true },
         { command: 'exec', text: 'x' },
+        { command: 'black' },
+        { command: 'dim', level: 30 },
+        { command: 'dim', level: 95 },
+        { command: 'lock', seconds: 30 },
+        { command: 'lock', seconds: 1 },
+        { command: 'unlock' },
+        { command: 'rename', name: ' Tableta ' },
+        { command: 'rename', name: '' },
         { command: 'sleep' },
         { command: 'wake' },
         { command: 'camera_on' },
@@ -178,7 +211,13 @@ describe('device answers', () => {
       { command: 'play', url: '/api/casaui/device/stream/abc', title: 'Song', artist: null },
       { command: 'volume', level: 0.4 },
       { command: 'navigate', route: '/media' },
-      { command: 'message', text: 'Hello', from: 'Andrei' },
+      { command: 'message', text: 'Hello', from: 'Andrei', keep: false },
+      { command: 'message', text: 'Stay', from: null, keep: true },
+      { command: 'black' },
+      { command: 'dim', level: 30 },
+      { command: 'lock', seconds: 30 },
+      { command: 'unlock' },
+      { command: 'rename', name: 'Tableta' },
       { command: 'sleep' },
       { command: 'wake' },
       { command: 'camera_on' },

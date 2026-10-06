@@ -114,7 +114,7 @@ describe('SettingsDashboard hub', () => {
         title: 'La mia casa',
         rows: ['Salute della casa', 'Stanze e piani', 'Persone e accessi', 'Avvisi e attenzione', 'Sicurezza'],
       },
-      { title: 'Per me', rows: ['Elena', 'Aspetto', 'Lingua', 'Modalità tablet a parete'] },
+      { title: 'Per me', rows: ['Elena', 'Aspetto', 'Lingua', 'Modalità tablet a parete', 'Dispositivi Casa UI'] },
       {
         title: 'Amministrazione',
         rows: [
@@ -148,10 +148,11 @@ describe('SettingsDashboard hub', () => {
 
     expect(hubGroups()).toEqual([
       { title: 'La mia casa', rows: ['Salute della casa', 'Avvisi e attenzione', 'Notifiche'] },
-      { title: 'Per me', rows: ['Elena', 'Lingua', 'Modalità tablet a parete'] },
+      { title: 'Per me', rows: ['Elena', 'Lingua', 'Modalità tablet a parete', 'Dispositivi Casa UI'] },
       { title: 'Home Assistant', rows: ['Connessione', 'Sistema'] },
     ]);
-    for (const hidden of ['Dispositivi', 'Entità', 'Avanzate', 'Persone e accessi', 'Sicurezza']) {
+    // Home Assistant's devices, not the browsers with Casa UI open (everyone has those).
+    for (const hidden of ['Dispositivi(?! Casa UI)', 'Entità', 'Avanzate', 'Persone e accessi', 'Sicurezza']) {
       expect(screen.queryByRole('button', { name: new RegExp(`^${hidden}`) })).toBeNull();
     }
   });
@@ -171,7 +172,8 @@ describe('SettingsDashboard hub', () => {
     open(/^Sicurezza/);
     open(/^Lingua/);
     open(/^Connessione/);
-    open(/^Dispositivi/);
+    open(/^Dispositivi(?! Casa UI)/);
+    open(/^Dispositivi Casa UI/);
     open(/^Entità/);
     open(/^Sistema/);
     open(/^Configurazione di Casa UI/);
@@ -185,6 +187,7 @@ describe('SettingsDashboard hub', () => {
       '/settings/language',
       '/settings/connections',
       '/settings/devices',
+      '/settings/casa-devices',
       '/settings/entities',
       '/settings/system',
       '/settings/data',

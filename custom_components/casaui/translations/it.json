@@ -44,6 +44,7 @@
         "state": {
           "on": "Acceso",
           "screensaver": "Salvaschermo",
+          "black": "Schermo nero",
           "hidden": "In background"
         }
       }

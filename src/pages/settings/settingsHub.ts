@@ -16,6 +16,7 @@ export type SettingsHubRowId =
   | 'appearance'
   | 'language'
   | 'tablet'
+  | 'casaDevices'
   | 'panel'
   | 'connection'
   | 'devices'
@@ -90,6 +91,9 @@ export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGr
   personal.push('language');
   // Wall tablet mode is a choice of this device, open to everyone.
   personal.push('tablet');
+  // The browsers that opted in to be played on and controlled: any signed-in
+  // person may send them a page or a message.
+  personal.push('casaDevices');
   if (access.panelAvailable) personal.push('panel');
 
   // The connection stays for everyone: without it nobody can be identified,

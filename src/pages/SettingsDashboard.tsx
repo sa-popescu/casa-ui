@@ -86,7 +86,9 @@ import { buildHouseHealthSummary } from './settings/houseHealth/houseHealthModel
 import { useConfigEntriesSnapshot } from './settings/houseHealth/houseHealthSources';
 import { HOUSE_HEALTH_ROUTE } from './settings/houseHealth/useHouseHealthAttention';
 import { Tablet } from 'lucide-react';
+import { MonitorSmartphone } from 'lucide-react';
 import { DevicesSettings } from '../compact/devices/DevicesSettings';
+import { DeviceSettingsPage } from '../compact/devices/DeviceSettingsPage';
 import { MenuModulesSettings } from '../compact/shell/MenuModulesSettings';
 import { WallTabletSettingsPage } from '../compact/tablet/WallTabletSettingsPage';
 import { useWallTabletSettings } from '../services/wallTabletSettings';
@@ -1028,6 +1030,9 @@ function SettingsDetailShell({
 // That is also where the retired pages lead: /settings/home (its rows are on
 // the hub), /settings/dashboard (counters and a link to Home) and
 // /settings/security (one button to the Security page, now a hub row).
+// The browsers with Casa UI open; one of them is at CASA_DEVICES_ROUTE/<its id>.
+const CASA_DEVICES_ROUTE = '/settings/casa-devices';
+
 const SETTINGS_PAGE_PATHS = new Set([
   '/support',
   '/settings',
@@ -1047,11 +1052,12 @@ const SETTINGS_PAGE_PATHS = new Set([
   '/settings/notifications',
   '/settings/tablet',
   '/settings/health',
+  CASA_DEVICES_ROUTE,
 ]);
 
 function resolveSettingsPagePath(navigationRoute: string | undefined) {
   const path = navigationRoute?.split(/[?#]/, 1)[0]!.replace(/\/+$/, '') || '/settings';
-  if (SETTINGS_PAGE_PATHS.has(path) || path.startsWith('/settings/devices/')) {
+  if (SETTINGS_PAGE_PATHS.has(path) || path.startsWith('/settings/devices/') || path.startsWith(`${CASA_DEVICES_ROUTE}/`)) {
     return path;
   }
   return '/settings';
@@ -1748,6 +1754,15 @@ export default function SettingsDashboard({
               onClick={() => navigateTo('/settings/tablet')}
             />
           );
+        case 'casaDevices':
+          return (
+            <SettingsListRow
+              key={row}
+              icon={MonitorSmartphone}
+              title={t('settings.casaDevices.title')}
+              onClick={() => navigateTo(CASA_DEVICES_ROUTE)}
+            />
+          );
         case 'panel':
           return (
             <SettingsListRow
@@ -1972,10 +1987,42 @@ export default function SettingsDashboard({
         onBack={() => navigateTo('/settings')}
       >
         <WallTabletSettingsPage states={haStates} />
+      </SettingsDetailShell>
+    );
+  }
+
+  if (settingsPath === CASA_DEVICES_ROUTE) {
+    return (
+      <SettingsDetailShell
+        key={settingsPath}
+        title={t('settings.casaDevices.title')}
+        subtitle={t('settings.casaDevices.subtitle')}
+        onBack={() => navigateTo('/settings')}
+      >
         <DevicesSettings
           connected={isConnected}
           callApi={onCallHaApi}
+          onOpenDevice={(deviceId) => navigateTo(`${CASA_DEVICES_ROUTE}/${deviceId}`)}
+        />
+      </SettingsDetailShell>
+    );
+  }
+
+  if (settingsPath.startsWith(`${CASA_DEVICES_ROUTE}/`)) {
+    const deviceId = settingsPath.slice(CASA_DEVICES_ROUTE.length + 1);
+    return (
+      <SettingsDetailShell
+        key={settingsPath}
+        title={t('settings.casaDevices.title')}
+        subtitle={t('settings.casaDevices.detailSubtitle')}
+        onBack={() => navigateTo(CASA_DEVICES_ROUTE)}
+      >
+        <DeviceSettingsPage
+          deviceId={deviceId}
+          connected={isConnected}
+          callApi={onCallHaApi}
           isAdmin={Boolean(security.user?.isAdmin || security.user?.isOwner)}
+          onForgotten={() => navigateTo(CASA_DEVICES_ROUTE)}
         />
       </SettingsDetailShell>
     );

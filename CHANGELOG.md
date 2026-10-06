@@ -1,5 +1,30 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The devices with Casa UI open have their own place in Settings: "Casa UI
+  devices" lists them, and each one opens on a page of its own, with what it
+  says about itself and what can be sent to it grouped by screen, sound,
+  pages, message, camera and the device itself. Wall tablet mode keeps only
+  its own settings.
+- More can be asked of a device from another one:
+  - a black screen ("Wake", or a tap on the device, brings the page back). A
+    page cannot turn the backlight off, so the screen is black, not off;
+  - a dark layer over the page, up to 90 percent, in place of a brightness
+    the page cannot reach;
+  - no touches for 30 seconds, a minute or five; it unlocks by itself, or
+    from afar before that;
+  - a message that stays on the screen until someone closes it;
+  - mute, and pause, resume or stop for what plays on it;
+  - Radio, Security and Consumption among the pages to open;
+  - a new name, which the device takes as its own.
+- A device can stop saying on its screen that its camera sends: a switch next
+  to "Let this device's camera be watched", on the device itself and nowhere
+  else. The system's own camera indicator is not Casa UI's to hide.
+- Home Assistant's screen sensor of a device knows the black screen.
+
 ## 1.7.1 - 2026-10-06
 
 ### Fixed

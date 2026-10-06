@@ -572,7 +572,7 @@ const isValidMusicMessage = (message) => {
 const DEVICE_ID = /^[a-f0-9]{32}$/;
 const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
 const DEVICE_STATE_KEYS = new Set(["playback", "volume", "muted", "position", "duration", "audio", "visible", "page",
-  "battery", "charging", "screen", "app", "version", "camera"]);
+  "battery", "charging", "screen", "app", "version", "camera", "dim", "locked"]);
 const DEVICE_CAMERA_STREAM = /^[a-z0-9_]{1,40}$/;
 const isDeviceLine = (value, maximum) => {
   if (typeof value !== "string") return false;
@@ -596,16 +596,30 @@ const isValidDeviceMessage = (message) => {
       // Exactly { type, device_id, state }.
       return musicExactKeys(message, ["type", "device_id", "state"]) && isDeviceState(message.state);
     case "casaui/device/command":
-      // reload, sleep, wake; navigate with a Casa UI route; message with one line of 1-300 characters.
-      if (["reload", "sleep", "wake", "camera_on", "camera_off"].includes(message.command)) {
+      // reload, sleep, wake, black, unlock; navigate with a Casa UI route; message with one line of 1-300
+      // characters (and keep: true to leave it on screen); dim with a level of 0-90; lock with 5-600 seconds;
+      // rename with one line of 1-60 characters.
+      if (["reload", "sleep", "wake", "black", "unlock", "camera_on", "camera_off"].includes(message.command)) {
         return musicExactKeys(message, ["type", "device_id", "command"]);
       }
       if (message.command === "navigate") {
         return musicExactKeys(message, ["type", "device_id", "command", "route"]) &&
           typeof message.route === "string" && DEVICE_ROUTE.test(message.route) && !message.route.includes("..");
       }
-      return message.command === "message" && musicExactKeys(message, ["type", "device_id", "command", "text"]) &&
-        isDeviceLine(message.text, 300);
+      if (message.command === "dim") {
+        return musicExactKeys(message, ["type", "device_id", "command", "level"]) &&
+          Number.isInteger(message.level) && message.level >= 0 && message.level <= 90;
+      }
+      if (message.command === "lock") {
+        return musicExactKeys(message, ["type", "device_id", "command", "seconds"]) &&
+          Number.isInteger(message.seconds) && message.seconds >= 5 && message.seconds <= 600;
+      }
+      if (message.command === "rename") {
+        return musicExactKeys(message, ["type", "device_id", "command", "name"]) && isDeviceLine(message.name, 60);
+      }
+      if (message.command !== "message" || !isDeviceLine(message.text, 300)) return false;
+      return musicExactKeys(message, ["type", "device_id", "command", "text"]) ||
+        (musicExactKeys(message, ["type", "device_id", "command", "text", "keep"]) && message.keep === true);
     case "casaui/device/forget":
     case "casaui/device/link_music":
       return musicExactKeys(message, ["type", "device_id"]);
@@ -1261,9 +1275,9 @@ The Library tab of the Media page (`/media?tab=library`) browses the owner's Mus
 The device commands (`custom_components/casaui/devices.py`) let a browser that opted in be played on and controlled; any signed-in user may send them, and the shapes are exact:
 
 - `casaui/device/register` with `{ device_id, name }` registers this browser (the id is 32 hexadecimal characters it made itself) or renames it, and answers `{ device_id, name, entity_id, music_player, online, state, title }`;
-- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible`, `page`, `battery`, `charging`, `screen`, `app`, `version` and `camera`;
+- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible`, `page`, `battery`, `charging`, `screen`, `app`, `version`, `camera`, `dim` and `locked`;
 - `casaui/device/list` answers `{ devices }`;
-- `casaui/device/command` with `{ device_id, command }` sends `reload`, `sleep` or `wake` (the screensaver, shown or dismissed), `camera_on` or `camera_off` (the device's own camera; `camera_on` is answered to administrators only, and obeyed only by a device whose owner allowed it there), `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters);
+- `casaui/device/command` with `{ device_id, command }` sends `reload`, `sleep` or `wake` (the screensaver, shown or dismissed; `wake` also ends a black screen), `black` (the page turns black), `dim` (plus `level`, a dark layer of 0 to 90 percent), `lock` (plus `seconds`, 5 to 600, for which the device ignores touches) or `unlock`, `rename` (plus `name`, one line of at most 60 characters, which the device keeps as its own), `camera_on` or `camera_off` (the device's own camera; `camera_on` is answered to administrators only, and obeyed only by a device whose owner allowed it there), `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters, and optionally `keep: true`, which leaves it on the screen until someone closes it);
 - `casaui/device/camera_streams` (exactly `{ type }`) lists the go2rtc streams with no source, which a device can publish its camera into, and `casaui/device/camera_set` with `{ device_id, stream }` gives a device one of them (or `null` for none); both are answered to administrators only;
 - `casaui/device/camera_offer` with `{ device_id, sdp }` hands the device's WebRTC offer to go2rtc for the stream chosen for it and answers `{ sdp }`; nothing but that stream can be published into;
 - `casaui/device/link_music` with `{ device_id }` adds the device's media player to Music Assistant's Home Assistant players;

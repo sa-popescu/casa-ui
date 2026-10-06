@@ -44,6 +44,7 @@
         "state": {
           "on": "Allumé",
           "screensaver": "Écran de veille",
+          "black": "Écran noir",
           "hidden": "En arrière-plan"
         }
       }

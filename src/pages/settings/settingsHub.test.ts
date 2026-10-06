@@ -30,7 +30,7 @@ describe('buildSettingsHubGroups', () => {
   it('groups an administrator’s rows into home, personal and administration', () => {
     expect(buildSettingsHubGroups(administrator)).toEqual([
       { id: 'home', rows: ['health', 'rooms', 'deviceAreas', 'people', 'attention', 'security'] },
-      { id: 'personal', rows: ['profile', 'appearance', 'language', 'tablet', 'panel'] },
+      { id: 'personal', rows: ['profile', 'appearance', 'language', 'tablet', 'casaDevices', 'panel'] },
       {
         id: 'admin',
         rows: ['connection', 'devices', 'entities', 'notifications', 'system', 'updates', 'data', 'advanced'],
@@ -41,7 +41,7 @@ describe('buildSettingsHubGroups', () => {
   it('shows a member only what they can use, with the installation read-only', () => {
     expect(buildSettingsHubGroups(member)).toEqual([
       { id: 'home', rows: ['health', 'attention', 'notifications'] },
-      { id: 'personal', rows: ['profile', 'appearance', 'language', 'tablet', 'panel'] },
+      { id: 'personal', rows: ['profile', 'appearance', 'language', 'tablet', 'casaDevices', 'panel'] },
       { id: 'system', rows: ['connection', 'system'] },
     ]);
   });
