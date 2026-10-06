@@ -58,8 +58,11 @@ describe('dashboardNavigation', () => {
   it('separates primary routes from drawer-only tools', () => {
     const home = at(resolveDashboardNavigationEntries([], ['home']), 0);
     const automation = at(resolveDashboardNavigationEntries([], ['automation']), 0);
+    const access = at(resolveDashboardNavigationEntries([], ['access']), 0);
     expect(isPrimaryDashboardNavigationEntry(home)).toBe(true);
     expect(isPrimaryDashboardNavigationEntry(automation)).toBe(false);
+    expect(isPrimaryDashboardNavigationEntry(access)).toBe(false);
+    expect(access).toMatchObject({ id: 'access', path: '/access', label: 'Monimoto' });
   });
 });
 

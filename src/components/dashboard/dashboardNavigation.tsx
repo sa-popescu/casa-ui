@@ -32,7 +32,7 @@ import type { TranslationKey } from '../../i18n/translations';
  * is worse than one that is occasionally short.
  */
 export const PRIMARY_DASHBOARD_ROUTE_IDS = ['home', 'rooms', 'media', 'security', 'consumi'] as const;
-export const TOOL_DASHBOARD_ROUTE_IDS = ['automation', 'appgallery'] as const;
+export const TOOL_DASHBOARD_ROUTE_IDS = ['automation', 'appgallery', 'access'] as const;
 
 /** Present whatever the home contains: the dashboard and the rooms it has. */
 export const ALWAYS_AVAILABLE_ROUTE_IDS = ['home', 'rooms'] as const;
@@ -161,6 +161,7 @@ const DASHBOARD_NAVIGATION_LABELS: Partial<Record<ApplicationRouteId, string>> =
 
 const DASHBOARD_NAVIGATION_TRANSLATION_KEYS: Record<ApplicationRouteId, TranslationKey> = {
   appgallery: 'navigation.appGallery',
+  access: 'navigation.access',
   home: 'navigation.dashboard',
   rooms: 'navigation.rooms',
   automation: 'navigation.automations',

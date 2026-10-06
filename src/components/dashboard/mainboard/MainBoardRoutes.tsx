@@ -17,6 +17,7 @@ import {
   ConsumptionDashboardPage,
   ConsumptionEditorSidebar,
   MediaDashboard,
+  MonimotoAccessPage,
   MusicLibraryPage,
   RadioPage,
   RoomsDashboard,
@@ -205,6 +206,18 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
                 onCallApi={connection.callHaApi}
                 onNavigate={navigation.navigateWithinDashboard}
                 onNotify={props.onNotify}
+              />
+            )}
+          </WithHaStates>
+        </div>
+      ) : navigation.isAccessView ? (
+        <div className="h-full min-h-0 flex-1 overflow-y-auto">
+          <WithHaStates raw>
+            {(haStates) => (
+              <MonimotoAccessPage
+                states={haStates}
+                registry={props.registries.entities}
+                onRefresh={() => connection.callHaService('monimoto', 'refresh', {})}
               />
             )}
           </WithHaStates>

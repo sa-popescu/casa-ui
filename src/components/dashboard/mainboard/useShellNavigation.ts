@@ -18,6 +18,7 @@ import {
   resolveDashboardRouteFlags,
   resolveEditAvailabilityFromLocation,
   resolveMediaFromLocation,
+  resolveMonimotoAccessFromLocation,
   resolveProfileFromLocation,
   resolveRoomsFromLocation,
   resolveSecurityCamerasFromLocation,
@@ -72,6 +73,7 @@ export function useShellNavigation({
   const [isConsumptionDetailView, setIsConsumptionDetailView] = useState(resolveConsumptionDetailFromLocation);
   const [isAutomationView, setIsAutomationView] = useState(resolveAutomationFromLocation);
   const [isAppGalleryView, setIsAppGalleryView] = useState(resolveAppGalleryFromLocation);
+  const [isAccessView, setIsAccessView] = useState(resolveMonimotoAccessFromLocation);
   const [isRoomsView, setIsRoomsView] = useState(resolveRoomsFromLocation);
   const [isMediaView, setIsMediaView] = useState(resolveMediaFromLocation);
   const [isSecurityView, setIsSecurityView] = useState(resolveSecurityFromLocation);
@@ -93,6 +95,7 @@ export function useShellNavigation({
     setIsConsumptionDetailView(flags.isConsumptionDetail);
     setIsAutomationView(flags.isAutomation);
     setIsAppGalleryView(flags.isAppGallery);
+    setIsAccessView(flags.isMonimotoAccess);
     setIsRoomsView(flags.isRooms);
     setIsMediaView(flags.isMedia);
     setIsSecurityView(flags.isSecurity);
@@ -201,7 +204,7 @@ export function useShellNavigation({
   const isAppGalleryImmersiveView = isAppGalleryView && isNestedDashboardNavigationTarget(currentNavigationRoute);
   const isImmersiveView = isSecurityImmersiveView || isConsumptionImmersiveView || isAppGalleryImmersiveView;
   const isDashboardCanvasView =
-    !isConsumptionView && !isAutomationView && !isAppGalleryView && !isRoomsView && !isMediaView && !isSecurityView && !isSettingsView;
+    !isConsumptionView && !isAutomationView && !isAppGalleryView && !isAccessView && !isRoomsView && !isMediaView && !isSecurityView && !isSettingsView;
   const isHomeView = isDashboardCanvasView && !isProfileOpen;
   const isNestedDashboardPage = isNestedDashboardNavigationTarget(currentNavigationRoute);
   const settingsPath = currentNavigationRoute.split(/[?#]/, 1)[0]!.replace(/\/+$/, '');
@@ -230,6 +233,7 @@ export function useShellNavigation({
     setIsConsumptionDetailView,
     isAutomationView,
     isAppGalleryView,
+    isAccessView,
     isRoomsView,
     isMediaView,
     isSecurityView,

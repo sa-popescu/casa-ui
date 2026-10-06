@@ -5,6 +5,7 @@ import {
   isConsumptionDetailNavigationTarget,
   isConsumptionNavigationTarget,
   isHomeNavigationTarget,
+  isMonimotoAccessNavigationTarget,
   isNestedDashboardNavigationTarget,
   isProfileNavigationTarget,
   isRoomsNavigationTarget,
@@ -20,6 +21,8 @@ describe('mainBoardNavigation', () => {
     expect(isRoomsNavigationTarget('/#rooms')).toBe(true);
     expect(isAutomationNavigationTarget('/?view=automation')).toBe(true);
     expect(isAppGalleryNavigationTarget('/appgalley')).toBe(true);
+    expect(isMonimotoAccessNavigationTarget('/access')).toBe(true);
+    expect(isMonimotoAccessNavigationTarget('/?view=access')).toBe(true);
     expect(isProfileNavigationTarget('/profilo')).toBe(true);
     expect(isSettingsNavigationTarget('/?view=impostazioni')).toBe(true);
     expect(isSettingsNavigationTarget('/support')).toBe(true);
@@ -32,6 +35,11 @@ describe('mainBoardNavigation', () => {
     expect(isSecurityCamerasNavigationTarget('/security/cameras')).toBe(true);
     expect(isSecurityCamerasNavigationTarget('/security')).toBe(false);
     expect(isSecurityCamerasNavigationTarget('/#security/telecamere')).toBe(true);
+  });
+
+  it('recognizes the access page without treating it as a nested page', () => {
+    expect(isMonimotoAccessNavigationTarget('/access')).toBe(true);
+    expect(isNestedDashboardNavigationTarget('/access')).toBe(false);
   });
 
   it('keeps consumption overview and detail routes compatible', () => {

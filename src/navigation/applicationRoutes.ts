@@ -23,6 +23,7 @@ export const APPLICATION_ROUTE_IDS = [
   'security',
   'consumi',
   'media',
+  'access',
 ] as const;
 
 export type ApplicationRouteId = (typeof APPLICATION_ROUTE_IDS)[number];
@@ -45,6 +46,7 @@ type ApplicationRouteDefinition = Readonly<{
 
 export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] = [
   { id: 'appgallery', label: 'Irrigation', path: '/appgallery', icon: 'dashboard' },
+  { id: 'access', label: 'Monimoto', path: '/access', icon: 'devices' },
   { id: 'home', label: 'Home', path: '/home', icon: 'home' },
   { id: 'rooms', label: 'Rooms', path: '/rooms', icon: 'rooms' },
   { id: 'automation', label: 'Automations', path: '/automations', icon: 'automation' },

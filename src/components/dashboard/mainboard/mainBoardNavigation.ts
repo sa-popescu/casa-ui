@@ -103,6 +103,7 @@ function parseNavigationTarget(path: string): ParsedNavigationTarget | null {
 const DASHBOARD_NAVIGATION_ROOTS = new Set([
   'appgallery',
   'appgalley',
+  'access',
   'automations',
   'automation',
   'consumi',
@@ -229,6 +230,15 @@ export function resolveAppGalleryFromLocation() {
   return resolveFromLocation(isAppGalleryNavigationTarget);
 }
 
+export function isMonimotoAccessNavigationTarget(path: string) {
+  const target = parseNavigationTarget(path);
+  return target ? hasSimpleRoute(target, ['access']) : false;
+}
+
+export function resolveMonimotoAccessFromLocation() {
+  return resolveFromLocation(isMonimotoAccessNavigationTarget);
+}
+
 export function isRoomsNavigationTarget(path: string) {
   const target = parseNavigationTarget(path);
   return target ? hasSimpleRoute(target, ['rooms']) : false;
@@ -317,6 +327,7 @@ export type DashboardRouteFlags = {
   isConsumptionDetail: boolean;
   isAutomation: boolean;
   isAppGallery: boolean;
+  isMonimotoAccess: boolean;
   isRooms: boolean;
   isMedia: boolean;
   isSecurity: boolean;
@@ -334,18 +345,20 @@ export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavi
   const isConsumption = isConsumptionNavigationTarget(route);
   const isAutomation = isAutomationNavigationTarget(route);
   const isAppGallery = isAppGalleryNavigationTarget(route);
+  const isMonimotoAccess = isMonimotoAccessNavigationTarget(route);
   const isRooms = isRoomsNavigationTarget(route);
   const isMedia = isMediaNavigationTarget(route);
   const isSecurity = isSecurityNavigationTarget(route);
   const isProfile = isProfileNavigationTarget(route);
   const isSettings = isSettingsNavigationTarget(route);
   const isKnownRoute =
-    isHome || isConsumption || isAutomation || isAppGallery || isRooms || isMedia || isSecurity || isProfile || isSettings;
+    isHome || isConsumption || isAutomation || isAppGallery || isMonimotoAccess || isRooms || isMedia || isSecurity || isProfile || isSettings;
   return {
     isConsumption,
     isConsumptionDetail: isConsumption && isConsumptionDetailNavigationTarget(route),
     isAutomation,
     isAppGallery,
+    isMonimotoAccess,
     isRooms,
     isMedia,
     isSecurity,
