@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.7.1 - 2026-10-06
+
+### Fixed
+
+- A page or the screensaver sent to a device that shows the baby monitor now
+  shows: the baby monitor makes room for what was asked by name. Before, the
+  page changed underneath it and the screensaver was held back, so nothing
+  seemed to happen. The idle screensaver still never covers the baby monitor.
+- Settings > Devices says when a device shows the baby monitor.
+- The camera player's harmless teardown error is no longer logged as a crash
+  at every restart (its script address carries a version the rule missed).
+- The device registry is read the way Home Assistant 2026.9 asks.
+
 ## 1.7.0 - 2026-10-06
 
 ### Added
