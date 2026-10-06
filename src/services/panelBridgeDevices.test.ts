@@ -5,6 +5,7 @@ import { defaultDeviceName } from '../compact/devices/deviceIdentity';
 import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
 import { must } from '../test/must';
 import {
+  DEVICE_BASE_STATE_KEYS,
   DEVICE_MESSAGE_TYPES,
   parseCameraAnswer,
   parseCameraStreams,
@@ -35,6 +36,8 @@ const STATE = {
   playback: 'playing', volume: 0.6, muted: false, position: 12.5, duration: null, audio: true, visible: true, page: '/media',
   battery: 81, charging: false, screen: 'black', app: 'installed', version: '1.6.0', camera: 'live', dim: 40, locked: true,
 };
+// What a device says under a parent page that was not reloaded since an update.
+const BASE_STATE = Object.fromEntries(DEVICE_BASE_STATE_KEYS.map((key) => [key, STATE[key]]));
 const SDP = ['v=0', 'o=- 1 2 IN IP4 127.0.0.1', ''].join(String.fromCharCode(13, 10));
 
 // Every shape both ends must agree on: the parent refuses what the app would.
@@ -47,6 +50,7 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['register an id in capitals', { type: 'casaui/device/register', device_id: ID.toUpperCase(), name: 'Tablet' }, false],
   ['register with an entity', { type: 'casaui/device/register', device_id: ID, name: 'Tablet', entity_id: 'media_player.x' }, false],
   ['poll', { type: 'casaui/device/poll', device_id: ID, state: STATE }, true],
+  ['poll with the base state', { type: 'casaui/device/poll', device_id: ID, state: BASE_STATE }, true],
   ['poll with an empty state', { type: 'casaui/device/poll', device_id: ID, state: {} }, true],
   ['poll without a state', { type: 'casaui/device/poll', device_id: ID }, false],
   ['poll with an unknown field', { type: 'casaui/device/poll', device_id: ID, state: { ...STATE, url: 'x' } }, false],
@@ -54,6 +58,7 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['poll with a long page', { type: 'casaui/device/poll', device_id: ID, state: { page: 'x'.repeat(201) } }, false],
   ['poll with a wait', { type: 'casaui/device/poll', device_id: ID, state: STATE, wait: 60 }, false],
   ['report a state', { type: 'casaui/device/state', device_id: ID, state: STATE }, true],
+  ['report the base state', { type: 'casaui/device/state', device_id: ID, state: BASE_STATE }, true],
   ['report a list as state', { type: 'casaui/device/state', device_id: ID, state: [] }, false],
   ['list', { type: 'casaui/device/list' }, true],
   ['list one device', { type: 'casaui/device/list', device_id: ID }, false],
@@ -115,6 +120,16 @@ describe('panel bridge devices', () => {
       expect(bridge.ALLOWED_WS_TYPES.has(type)).toBe(true);
     }
     expect(bridge.ALLOWED_WS_TYPES.has('casaui/device/exec')).toBe(false);
+  });
+
+  // The parent page of release 1.7.1 knows these fourteen and refuses a state
+  // with any other. That page is out there, so the list is never added to.
+  it('keeps the base state keys as release 1.7.1 has them', () => {
+    expect(DEVICE_BASE_STATE_KEYS).toEqual([
+      'playback', 'volume', 'muted', 'position', 'duration', 'audio', 'visible', 'page',
+      'battery', 'charging', 'screen', 'app', 'version', 'camera',
+    ]);
+    expect(Object.keys(BASE_STATE)).toEqual([...DEVICE_BASE_STATE_KEYS]);
   });
 
   it.each(MESSAGES)('decides %s the same way as the app', (_label, message, expected) => {

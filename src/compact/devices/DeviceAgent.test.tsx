@@ -1,0 +1,230 @@
+// @vitest-environment jsdom
+
+import { act, cleanup, render, screen } from '@testing-library/react';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { DEVICE_POLL_TYPE, DEVICE_REGISTER_TYPE, DEVICE_STATE_TYPE } from '../../services/deviceProtocol';
+import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import { DeviceAgentProvider, useDeviceAgent } from './DeviceAgent';
+import { storeDeviceIdentity } from './deviceIdentity';
+
+const ID = '0123456789abcdef0123456789abcdef';
+// The Music Assistant player that plays on this device.
+const PLAYER = 'media_player.tablet_music';
+// What the parent page of release 1.7.1 lets through of a state, written out
+// here as that release has it.
+const RELEASED_KEYS = [
+  'app', 'audio', 'battery', 'camera', 'charging', 'duration', 'muted', 'page',
+  'playback', 'position', 'screen', 'version', 'visible', 'volume',
+];
+const ALL_KEYS = [...RELEASED_KEYS, 'dim', 'locked'].sort();
+const REFUSED = 'call-api message not allowed.';
+// Where the agent notes, for the next page load, that music plays here.
+const RESUME_KEY = 'casaui.device.resume';
+// More requests than any test here sends.
+const MAX_REQUESTS = 20;
+
+const olderParent = (keys: string[]) => keys.every((key) => RELEASED_KEYS.includes(key));
+const currentParent = () => true;
+const refusingParent = () => false;
+
+type FakeHomeOptions = {
+  registers?: boolean;
+  // How the first poll to reach Home Assistant fails, where one should.
+  pollError?: Error;
+};
+
+/**
+ * Home Assistant behind a parent page, as the agent meets it: `accepts` is
+ * the parent page deciding on the keys of a state. The first poll it lets
+ * through is answered and every later one waits, as a real one does: the
+ * agent asks again for as long as it runs.
+ */
+function fakeHome(accepts: (keys: string[]) => boolean, { registers = true, pollError }: FakeHomeOptions = {}) {
+  const sent: Array<Record<string, unknown>> = [];
+  let answered = false;
+  let failure = pollError;
+  const callApi: DashboardHaApiCaller = (message) => {
+    sent.push(message);
+    // An agent that asks again without end at every refusal lets no timer
+    // run, so the test would hang. It is left waiting instead, and the test
+    // fails on what was sent.
+    if (sent.length > MAX_REQUESTS) return new Promise<never>(() => undefined);
+    if (message.type === DEVICE_REGISTER_TYPE) {
+      if (!registers) return Promise.reject(new Error(REFUSED));
+      return Promise.resolve({ device_id: ID, name: 'Tablet', music_player: PLAYER });
+    }
+    if (!accepts(Object.keys(message.state as Record<string, unknown>))) return Promise.reject(new Error(REFUSED));
+    if (message.type !== DEVICE_POLL_TYPE) return Promise.resolve(null);
+    if (failure) {
+      const error = failure;
+      failure = undefined;
+      return Promise.reject(error);
+    }
+    if (answered) return new Promise<never>(() => undefined);
+    answered = true;
+    return Promise.resolve({ commands: [] });
+  };
+  // The keys of every state sent with requests of one type, in order.
+  const keys = (type: string) =>
+    sent.filter((message) => message.type === type).map((message) => Object.keys(message.state as Record<string, unknown>).sort());
+  return {
+    callApi,
+    registrations: () => sent.filter((message) => message.type === DEVICE_REGISTER_TYPE).length,
+    polls: () => keys(DEVICE_POLL_TYPE),
+    reports: () => keys(DEVICE_STATE_TYPE),
+  };
+}
+
+function Availability() {
+  const agent = useDeviceAgent();
+  return <output data-testid="available">{String(agent?.available)}</output>;
+}
+
+const callService = vi.fn(async () => true);
+const onNavigate = () => undefined;
+
+function agent(callApi: DashboardHaApiCaller, connected = true) {
+  return (
+    <DeviceAgentProvider connected={connected} callApi={callApi} callService={callService} page="/home" onNavigate={onNavigate}>
+      <Availability />
+    </DeviceAgentProvider>
+  );
+}
+
+// Lets the requests under way be answered, and `ms` of the agent's timers pass.
+async function pass(ms = 0) {
+  await act(async () => {
+    await vi.advanceTimersByTimeAsync(ms);
+  });
+}
+
+// Something changes on the device, and it says so once the change settles.
+async function reportChange() {
+  act(() => {
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await pass(1_000);
+}
+
+const available = () => screen.getByTestId('available').textContent;
+
+beforeEach(() => {
+  vi.useFakeTimers();
+  callService.mockClear();
+  storeDeviceIdentity({ id: ID, name: 'Tablet', enabled: true, camera: false, cameraNotice: true });
+});
+
+afterEach(() => {
+  cleanup();
+  vi.useRealTimers();
+  window.localStorage.clear();
+  window.sessionStorage.clear();
+});
+
+describe('DeviceAgentProvider', () => {
+  it('goes on with the keys an older parent page knows, in polls and reports alike', async () => {
+    const home = fakeHome(olderParent);
+    render(agent(home.callApi));
+    // No timer runs here: the second poll follows the refused one at once.
+    await pass();
+
+    // The first poll is refused, the next is answered, the third one waits.
+    expect(home.polls()).toEqual([ALL_KEYS, RELEASED_KEYS, RELEASED_KEYS]);
+    expect(available()).toBe('true');
+
+    await reportChange();
+    expect(home.reports()).toEqual([RELEASED_KEYS]);
+    expect(home.polls()).toHaveLength(3);
+    expect(available()).toBe('true');
+    // No music played here before this page load, so none is asked for.
+    expect(callService).not.toHaveBeenCalled();
+  });
+
+  it('asks again for the music that played before the reload, once that page takes its state', async () => {
+    window.sessionStorage.setItem(RESUME_KEY, String(Date.now()));
+    const home = fakeHome(olderParent);
+    render(agent(home.callApi));
+    await pass();
+
+    // The state sent ahead of the music is refused like the first poll, and
+    // goes again with the keys that page knows.
+    expect(home.reports()).toEqual([ALL_KEYS, RELEASED_KEYS]);
+    expect(callService.mock.calls).toEqual([['media_player', 'media_play', { entity_id: PLAYER }]]);
+    expect(home.polls()).toEqual([ALL_KEYS, RELEASED_KEYS, RELEASED_KEYS]);
+  });
+
+  it('keeps to those keys when it registers again in the same page load', async () => {
+    const home = fakeHome(olderParent);
+    const view = render(agent(home.callApi));
+    await pass();
+
+    view.rerender(agent(home.callApi, false));
+    view.rerender(agent(home.callApi));
+    await pass();
+
+    expect(home.registrations()).toBe(2);
+    // Nothing is refused a second time.
+    expect(home.polls()).toEqual([ALL_KEYS, RELEASED_KEYS, RELEASED_KEYS, RELEASED_KEYS]);
+    expect(available()).toBe('true');
+  });
+
+  it('stops being a device when those keys are refused too', async () => {
+    const home = fakeHome(refusingParent);
+    render(agent(home.callApi));
+    await pass();
+
+    expect(home.polls()).toEqual([ALL_KEYS, RELEASED_KEYS]);
+    expect(available()).toBe('false');
+
+    await pass(10 * 60_000);
+    expect(home.polls()).toHaveLength(2);
+    expect(home.registrations()).toBe(1);
+  });
+
+  it('stops at a refused registration, without a poll', async () => {
+    const home = fakeHome(currentParent, { registers: false });
+    render(agent(home.callApi));
+    await pass();
+
+    expect(available()).toBe('false');
+    await pass(10 * 60_000);
+    expect(home.registrations()).toBe(1);
+    expect(home.polls()).toEqual([]);
+  });
+
+  it('says everything under a parent page that takes it', async () => {
+    const home = fakeHome(currentParent);
+    render(agent(home.callApi));
+    await pass();
+
+    // One answered, one waiting, both with the dark layer and the touch lock.
+    expect(home.polls()).toEqual([ALL_KEYS, ALL_KEYS]);
+    await reportChange();
+    expect(home.reports()).toEqual([ALL_KEYS]);
+    expect(available()).toBe('true');
+  });
+
+  it('still says everything after a poll that failed for another reason', async () => {
+    const home = fakeHome(currentParent, { pollError: new Error('This device is not registered.') });
+    render(agent(home.callApi));
+    await pass();
+
+    // This is no refusal of the state: the agent waits, then asks as before.
+    expect(home.polls()).toEqual([ALL_KEYS]);
+
+    await pass(2_000);
+    expect(home.registrations()).toBe(2);
+    expect(home.polls()).toEqual([ALL_KEYS, ALL_KEYS, ALL_KEYS]);
+    expect(available()).toBe('true');
+  });
+
+  it('asks for the music once under a parent page that takes its state', async () => {
+    window.sessionStorage.setItem(RESUME_KEY, String(Date.now()));
+    const home = fakeHome(currentParent);
+    render(agent(home.callApi));
+    await pass();
+
+    expect(home.reports()).toEqual([ALL_KEYS]);
+    expect(callService.mock.calls).toEqual([['media_player', 'media_play', { entity_id: PLAYER }]]);
+  });
+});

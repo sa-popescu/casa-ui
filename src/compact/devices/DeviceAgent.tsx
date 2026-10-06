@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
 import {
+  DEVICE_BASE_STATE_KEYS,
   DEVICE_CAMERA_OFFER_TYPE,
   DEVICE_LINK_MUSIC_TYPE,
   DEVICE_LIST_TYPE,
@@ -124,6 +125,8 @@ const errorText = (error: unknown) => (error instanceof Error ? error.message : 
 // An older integration or panel file does not know the command.
 const isOutdated = (error: unknown) => /unknown command|not allowed/i.test(errorText(error));
 const isUnknownDevice = (error: unknown) => /not registered/i.test(errorText(error));
+// What a parent page that was not reloaded since an update still lets through.
+const BASE_STATE_KEYS: readonly string[] = DEVICE_BASE_STATE_KEYS;
 
 type DeviceAgentProviderProps = {
   connected: boolean;
@@ -184,17 +187,22 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   const lockTimer = useRef<number | null>(null);
   const [keptMessages, setKeptMessages] = useState<KeptMessage[]>([]);
   const messageSequence = useRef(0);
+  // Base mode: the parent page is older than this app (the page inside it was
+  // reloaded after an update, the parent was not) and refuses a state with a
+  // key it does not know, so the device says only what that page knows. Kept
+  // for this page load and never stored: a reloaded parent takes everything.
+  const baseModeRef = useRef(false);
 
   const ask = useCallback(
     (message: Record<string, unknown>) => callApiRef.current(message, { reportError: false, throwOnError: true }),
     [],
   );
 
-  const snapshot = useCallback((): DeviceState => {
+  const snapshot = useCallback((): Partial<DeviceState> => {
     const audio = audioRef.current;
     const loaded = audio !== null && hasMediaRef.current;
     const finite = (value: number) => (Number.isFinite(value) && value >= 0 ? Math.round(value * 10) / 10 : null);
-    return {
+    const state: DeviceState = {
       playback: !loaded ? 'idle' : audio.paused ? 'paused' : 'playing',
       volume: audio ? audio.volume : 1,
       muted: audio ? audio.muted : false,
@@ -219,6 +227,8 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       dim: dimRef.current,
       locked: lockedRef.current,
     };
+    if (!baseModeRef.current) return state;
+    return Object.fromEntries(Object.entries(state).filter(([key]) => BASE_STATE_KEYS.includes(key)));
   }, []);
 
   const report = useCallback(() => {
@@ -475,10 +485,18 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   useEffect(() => {
     if (!enabled || !connected || !available) return undefined;
     let cancelled = false;
+    // Says how this device is, then asks Music Assistant to play on it again.
+    const resume = (player: string) => {
+      void ask({ type: DEVICE_STATE_TYPE, device_id: deviceId, state: snapshot() })
+        .then(() => callServiceRef.current('media_player', 'media_play', { entity_id: player }))
+        .catch(() => undefined);
+    };
     const run = async () => {
       let failures = 0;
       let registered = false;
       while (!cancelled) {
+        // The player asked to go on just before this poll, if any.
+        let resuming: string | null = null;
         try {
           if (!registered) {
             const registration = parseDeviceInfo(await ask({ type: DEVICE_REGISTER_TYPE, device_id: deviceId, name }));
@@ -490,10 +508,8 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
             // its "play" arrives.
             if (resumeRef.current && registration?.musicPlayer) {
               resumeRef.current = false;
-              const player = registration.musicPlayer;
-              void ask({ type: DEVICE_STATE_TYPE, device_id: deviceId, state: snapshot() })
-                .then(() => callServiceRef.current('media_player', 'media_play', { entity_id: player }))
-                .catch(() => undefined);
+              resuming = registration.musicPlayer;
+              resume(resuming);
             }
           }
           const answer = await ask({ type: DEVICE_POLL_TYPE, device_id: deviceId, state: snapshot() });
@@ -503,6 +519,16 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
         } catch (error) {
           if (cancelled) return;
           if (isOutdated(error)) {
+            // The registration went through, so it is the state the parent
+            // page refuses: ask again at once with the keys it knows. Refused
+            // again, or a refused registration, and this is no device here.
+            if (registered && !baseModeRef.current) {
+              baseModeRef.current = true;
+              // The state sent ahead of the music was refused as well, so the
+              // music was never asked for: both go again.
+              if (resuming) resume(resuming);
+              continue;
+            }
             setAvailable(false);
             return;
           }

@@ -82,10 +82,16 @@ export type DeviceState = {
   locked: boolean;
 };
 
-const STATE_KEYS = [
+// The state keys the parent page of release 1.7.1 lets through. They mirror a
+// released bridge, so this list never changes: a device whose parent page was
+// not reloaded since an update says only these (DeviceAgent). A newer key goes
+// in STATE_KEYS below.
+export const DEVICE_BASE_STATE_KEYS = [
   'playback', 'volume', 'muted', 'position', 'duration', 'audio', 'visible', 'page',
-  'battery', 'charging', 'screen', 'app', 'version', 'camera', 'dim', 'locked',
-];
+  'battery', 'charging', 'screen', 'app', 'version', 'camera',
+] as const;
+
+const STATE_KEYS: readonly string[] = [...DEVICE_BASE_STATE_KEYS, 'dim', 'locked'];
 
 // Mirrors DEVICE_ID, DEVICE_ROUTE and the control characters in the bridge doc.
 const DEVICE_ID = /^[a-f0-9]{32}$/;
