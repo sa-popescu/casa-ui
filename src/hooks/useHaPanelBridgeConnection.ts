@@ -826,8 +826,18 @@ export function useHaPanelBridgeConnection() {
   // While it is down the dashboard says so and refuses commands, instead of
   // sending calls the frontend would queue and run minutes later.
   const applyHaConnection = useCallback(
-    (connected: unknown) => {
+    (connected: unknown, reportedBy: string) => {
       if (connected === false) {
+        if (statusRef.current !== 'reconnecting') {
+          console.info('[CasaUI:connection]', {
+            source: 'panel-bridge',
+            event: 'disconnected',
+            reason: 'home-assistant-reported-disconnected',
+            reportedBy,
+            previousStatus: statusRef.current,
+            at: new Date().toISOString(),
+          });
+        }
         setStatus('reconnecting');
         setError(tRef.current('platform.bridge.haReconnecting'));
         return false;
@@ -883,7 +893,7 @@ export function useHaPanelBridgeConnection() {
         if (isPaused) {
           return;
         }
-        if (!applyHaConnection(contextPayload.connected)) {
+        if (!applyHaConnection(contextPayload.connected, 'context')) {
           return;
         }
         // A context message comes with every Home Assistant update; it never
@@ -900,7 +910,7 @@ export function useHaPanelBridgeConnection() {
         if (isPaused) {
           return;
         }
-        if (applyHaConnection((payload as { connected?: unknown }).connected) && statusRef.current !== 'connected') {
+        if (applyHaConnection((payload as { connected?: unknown }).connected, 'pong') && statusRef.current !== 'connected') {
           // Back from a Home Assistant outage: resynchronize everything.
           postToParent({ type: 'ha-panel-request-sync' });
         }
@@ -947,7 +957,16 @@ export function useHaPanelBridgeConnection() {
         setBridgeCapabilities(capabilitiesRef.current);
         setLocale(parsePanelLocale(snapshotPayload.locale));
         applySnapshot(snapshotPayload);
-        if (applyHaConnection(snapshotPayload.connected)) {
+        if (applyHaConnection(snapshotPayload.connected, 'snapshot')) {
+          if (statusRef.current === 'reconnecting' || statusRef.current === 'offline') {
+            console.info('[CasaUI:connection]', {
+              source: 'panel-bridge',
+              event: 'connected',
+              reason: 'snapshot-restored',
+              previousStatus: statusRef.current,
+              at: new Date().toISOString(),
+            });
+          }
           setStatus('connected');
           setError(null);
           requestRegistryEvents();
@@ -1061,9 +1080,31 @@ export function useHaPanelBridgeConnection() {
       const elapsed = Date.now() - lastBridgeMessageAtRef.current;
       const heartbeatStatus = resolvePanelBridgeHeartbeatStatus(elapsed);
       if (heartbeatStatus === 'offline') {
+        if (statusRef.current !== 'offline') {
+          console.info('[CasaUI:connection]', {
+            source: 'panel-bridge',
+            event: 'disconnected',
+            reason: 'bridge-heartbeat-timeout',
+            elapsedMs: elapsed,
+            nextStatus: heartbeatStatus,
+            previousStatus: statusRef.current,
+            at: new Date().toISOString(),
+          });
+        }
         setStatus('offline');
         setError(tRef.current('platform.bridge.offline'));
       } else if (heartbeatStatus === 'reconnecting') {
+        if (statusRef.current !== 'reconnecting') {
+          console.info('[CasaUI:connection]', {
+            source: 'panel-bridge',
+            event: 'disconnected',
+            reason: 'bridge-heartbeat-timeout',
+            elapsedMs: elapsed,
+            nextStatus: heartbeatStatus,
+            previousStatus: statusRef.current,
+            at: new Date().toISOString(),
+          });
+        }
         setStatus('reconnecting');
         setError(tRef.current('platform.bridge.reconnecting'));
       }

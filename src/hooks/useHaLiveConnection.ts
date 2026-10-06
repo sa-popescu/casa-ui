@@ -310,10 +310,17 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     }, HA_CONNECTION_OFFLINE_DELAY_MS);
   }, [clearOfflineTimeout, t, updateStatus]);
 
-  const markTransientDisconnection = useCallback(() => {
+  const markTransientDisconnection = useCallback((reason: string) => {
     if (manualDisconnectRef.current || statusRef.current === 'reauth_required') {
       return;
     }
+    console.info('[CasaUI:connection]', {
+      source: 'websocket',
+      event: 'disconnected',
+      reason,
+      previousStatus: statusRef.current,
+      at: new Date().toISOString(),
+    });
     clearWatchdog();
     updateStatus('reconnecting');
     setError(t('platform.connection.reconnecting'));
@@ -347,7 +354,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         }
         watchdogInFlightRef.current = false;
         if (!alive && connectionRef.current === connection) {
-          markTransientDisconnection();
+          markTransientDisconnection('watchdog-ping-timeout');
           connection.reconnect(true);
         }
       });
@@ -400,6 +407,15 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         if (connectionRef.current !== connection || manualDisconnectRef.current) {
           return;
         }
+        if (statusRef.current === 'reconnecting' || statusRef.current === 'offline') {
+          console.info('[CasaUI:connection]', {
+            source: 'websocket',
+            event: 'connected',
+            reason: 'ready',
+            previousStatus: statusRef.current,
+            at: new Date().toISOString(),
+          });
+        }
         clearOfflineTimeout();
         updateStatus('connected');
         setError(null);
@@ -407,7 +423,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       };
       const handleDisconnected = () => {
         if (connectionRef.current === connection) {
-          markTransientDisconnection();
+          markTransientDisconnection('disconnected-event');
         }
       };
       const handleReconnectError = (_connection: Connection, eventData?: unknown) => {
@@ -422,7 +438,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
           setError(t('platform.connection.sessionExpired'));
           return;
         }
-        markTransientDisconnection();
+        markTransientDisconnection('reconnect-error');
       };
 
       connection.addEventListener('ready', handleReady);
