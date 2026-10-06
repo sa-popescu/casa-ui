@@ -25,6 +25,28 @@
   else. The system's own camera indicator is not Casa UI's to hide.
 - Home Assistant's screen sensor of a device knows the black screen.
 
+### Fixed
+
+- A device no longer shows as offline after an update until someone reloads
+  the Home Assistant page. When only Casa UI was reloaded (a reload asked
+  from another device, or the one Casa UI does by itself after an update),
+  the Home Assistant page around it was still the old one and refused what
+  the device said about itself, so the device stopped being one. It now goes
+  on with what that page knows. Until that page is reloaded, the device does
+  not report its dimming or its touch lock. Music that played on it before
+  the reload is asked for again.
+- A clean install builds again. The build and four scripts import esbuild,
+  which was only there because Vite brought it, and npm 11 no longer puts it
+  where they look. It is now named in package.json, a test fails when an
+  import is not declared, and the install steps say `npm ci`.
+- The dependency audit passes again (source-map-js 1.2.2).
+
+### Changed
+
+- The limit on the build's total size is 6.8 MB (it was 6.0 MB, and the
+  devices' own pages crossed it). The limit on what every start downloads
+  first stays where it was.
+
 ## 1.7.1 - 2026-10-06
 
 ### Fixed
