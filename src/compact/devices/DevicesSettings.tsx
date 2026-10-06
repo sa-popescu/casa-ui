@@ -273,6 +273,7 @@ function DeviceRow({
   // What it says about itself, in one line under its name.
   const facts = device.online
     ? [
+        device.page === BABY_MONITOR_ROUTE ? t('compact.nav.babyLive') : null,
         device.screen ? t(`devices.screen.${device.screen}`) : null,
         device.app === 'installed' ? t('devices.app.installed') : null,
         device.version ? `v${device.version}` : null,

@@ -186,6 +186,8 @@ export type DeviceInfo = {
   app: DeviceApp | null;
   version: string | null;
   volume: number | null;
+  // The page it shows ("/rooms"), or the view over it ("/bebe").
+  page: string | null;
   // The go2rtc stream its camera is published into, once one is chosen.
   cameraStream: string | null;
   camera: DeviceCameraState | null;
@@ -221,6 +223,7 @@ export function parseDeviceInfo(value: unknown): DeviceInfo | null {
     app: DEVICE_APP_KINDS.find((candidate) => candidate === state?.app) ?? null,
     version: typeof state?.version === 'string' && state.version.trim() ? state.version.trim().slice(0, 40) : null,
     volume: within(state?.volume, 0, 1),
+    page: isDeviceRoute(state?.page) ? state.page : null,
     cameraStream: isCameraStream(value.camera_stream) ? value.camera_stream : null,
     camera: DEVICE_CAMERA_STATES.find((candidate) => candidate === state?.camera) ?? null,
     seenAt: typeof value.seen_at === 'number' && value.seen_at > 0 ? value.seen_at * 1000 : null,

@@ -134,6 +134,7 @@ describe('device answers', () => {
       app: 'installed',
       version: '1.6.0',
       volume: 0.4,
+      page: null,
       cameraStream: 'tableta_windows',
       camera: 'live',
       seenAt: 1791230000000,

@@ -19,9 +19,10 @@ import { hasCompactDetail } from '../../compact/detail/CompactDeviceSheet';
 import { useConsumptionConfig } from '../../hooks/useConsumptionConfig';
 import { useConsumptionCardSelection } from '../../hooks/useConsumptionCardSelection';
 import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
+import { useLocation, useNavigate } from 'react-router';
 import { useDeviceAuth } from '../../hooks/useDeviceAuth';
 import { useResumeLastPage } from '../../hooks/useResumeLastPage';
-import { BABY_MONITOR_ROUTE } from '../../navigation/standaloneRoutes';
+import { BABY_MONITOR_ROUTE, buildDashboardLocation, readStandaloneRoute } from '../../navigation/standaloneRoutes';
 import { useEnergyAttentionWatcher } from '../../hooks/useEnergyInsights';
 import { canPublishDashboardLayout } from '../../hooks/useHaDashboardLayoutPersistence';
 import { useHaRegistries } from '../../hooks/useHaRegistries';
@@ -249,6 +250,9 @@ function MainBoardShell({
   const [wallTablet] = useWallTabletSettings();
   // After a reload (an update, a restart of Home Assistant or of the tablet)
   // the device comes back to the page it showed, the baby monitor included.
+  // The view drawn over the board (the baby monitor), when one is open.
+  const routerNavigate = useNavigate();
+  const openStandaloneRoute = readStandaloneRoute(useLocation().search);
   useResumeLastPage({
     page: navigation.currentNavigationRoute,
     onNavigate: navigation.navigateWithinDashboard,
@@ -326,13 +330,16 @@ function MainBoardShell({
       connected={isHaConnected}
       callApi={callHaApi}
       callService={callHaService}
-      page={navigation.currentNavigationRoute}
+      // What this device shows: the view over the board, or the board's page.
+      page={openStandaloneRoute ?? navigation.currentNavigationRoute}
       // Another device can open a page here, or the baby monitor over it.
       onNavigate={(route) => {
         if (route === BABY_MONITOR_ROUTE) {
-          if (inbox.isBabyMonitorAvailable) inbox.openBabyMonitor();
+          if (inbox.isBabyMonitorAvailable && !openStandaloneRoute) inbox.openBabyMonitor();
           return;
         }
+        // A page asked for by name shows: the baby monitor makes room for it.
+        if (openStandaloneRoute) void routerNavigate(buildDashboardLocation(), { replace: true });
         navigation.navigateWithinDashboard(route);
       }}
     >

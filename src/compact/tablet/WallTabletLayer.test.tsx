@@ -14,6 +14,7 @@ import {
   type WallTabletSettings,
 } from '../../services/wallTabletSettings';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
+import { requestScreensaver } from './screenBus';
 import { WallTabletLayer } from './WallTabletLayer';
 
 const MINUTE = 60_000;
@@ -212,6 +213,23 @@ describe('WallTabletLayer', () => {
     renderLayer({ settings: settingsWith({}), route: '/?route=%2Fbebe' });
     advance(10 * MINUTE);
     expect(screen.queryByRole('dialog', { name: 'Screensaver' })).toBeNull();
+  });
+
+  it('shows the screensaver when another device asks, over the baby monitor too, and dismisses it the same way', () => {
+    // Asked for by name: also where wall tablet mode is off.
+    renderLayer({ settings: settingsWith({ enabled: false }) });
+    act(() => requestScreensaver('sleep'));
+    expect(screen.getByRole('dialog', { name: 'Screensaver' })).not.toBeNull();
+    act(() => requestScreensaver('wake'));
+    expect(screen.queryByRole('dialog', { name: 'Screensaver' })).toBeNull();
+    cleanup();
+
+    // The idle screensaver never covers the baby monitor; a request closes it first.
+    renderLayer({ settings: settingsWith({}), route: '/home?route=/bebe' });
+    advance(5 * MINUTE);
+    expect(screen.queryByRole('dialog', { name: 'Screensaver' })).toBeNull();
+    act(() => requestScreensaver('sleep'));
+    expect(screen.getByRole('dialog', { name: 'Screensaver' })).not.toBeNull();
   });
 
   it('pauses while Home is being edited', () => {

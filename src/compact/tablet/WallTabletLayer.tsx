@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
 import type { HaServiceCaller } from '../../components/dashboard/mainboard/useAdminGuards';
 import { useEntity } from '../../hooks/useHaEntities';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { useLastKnownHomeRecorder, useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
 import { useScreenWakeLock } from '../../hooks/useScreenWakeLock';
-import { BABY_MONITOR_ROUTE, readStandaloneRoute } from '../../navigation/standaloneRoutes';
+import { BABY_MONITOR_ROUTE, buildDashboardLocation, readStandaloneRoute } from '../../navigation/standaloneRoutes';
 import { isHaConnectionRecoveryStatus, type HaConnectionStatus } from '../../services/haConnectionState';
 import type { HaEntityStore } from '../../services/haEntityStore';
 import type { WallTabletSettings } from '../../services/wallTabletSettings';
@@ -71,6 +71,7 @@ export function WallTabletLayer({
   onOpenBaby,
 }: WallTabletLayerProps) {
   const location = useLocation();
+  const navigate = useNavigate();
   const isBabyMonitorOpen = readStandaloneRoute(location.search) === BABY_MONITOR_ROUTE;
   const isConnected = haStatus === 'connected';
   const staleStatus = useLastKnownHomeStatus();
@@ -110,8 +111,18 @@ export function WallTabletLayer({
     return () => setScreensaverShown(false);
   }, [isIdle]);
   useEffect(
-    () => subscribeScreensaverRequests((request) => (request === 'sleep' ? sleep() : wake())),
-    [sleep, wake],
+    () =>
+      subscribeScreensaverRequests((request) => {
+        if (request === 'wake') {
+          wake();
+          return;
+        }
+        // The idle screensaver never covers the baby monitor. Asked for by
+        // name from another device, the baby monitor makes room for it.
+        if (isBabyMonitorOpen) void navigate(buildDashboardLocation(), { replace: true });
+        sleep();
+      }),
+    [isBabyMonitorOpen, navigate, sleep, wake],
   );
 
   const sun = useEntity(settings.enabled && settings.nightMode === 'sun' ? 'sun.sun' : null);
