@@ -52,7 +52,7 @@ type DeviceSettingsPageProps = {
  */
 export function DeviceSettingsPage({ deviceId, connected, callApi, isAdmin, onForgotten }: DeviceSettingsPageProps) {
   const { t } = useI18n();
-  const { agent, usable, devices, failed, ask, refreshSoon, send } = useCasaDevices({ connected, callApi });
+  const { agent, usable, devices, failed, ask, refresh, refreshSoon, send } = useCasaDevices({ connected, callApi });
   // The go2rtc streams a device's camera can be sent into (administrators).
   const [cameraStreams, setCameraStreams] = useState<string[]>([]);
 
@@ -98,6 +98,7 @@ export function DeviceSettingsPage({ deviceId, connected, callApi, isAdmin, onFo
           cameraStreams={cameraStreams}
           onStream={(stream) => void send({ type: DEVICE_CAMERA_SET_TYPE, device_id: device.deviceId, stream })}
           onCommand={command}
+          onRefresh={() => void refresh()}
         />
       ) : null}
       <DeviceGroup
@@ -343,12 +344,14 @@ function CameraGroup({
   cameraStreams,
   onStream,
   onCommand,
+  onRefresh,
 }: {
   device: DeviceInfo;
   isThis: boolean;
   cameraStreams: string[];
   onStream: (stream: string | null) => void;
   onCommand: CommandSender;
+  onRefresh: () => void;
 }) {
   const { t } = useI18n();
   const cameraId = useId();
@@ -383,6 +386,7 @@ function CameraGroup({
           device={device}
           stream={device.cameraStream}
           onCommand={(name) => onCommand({ command: name })}
+          onRefresh={onRefresh}
           onClose={() => setWatching(false)}
         />
       ) : null}

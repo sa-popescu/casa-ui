@@ -61,10 +61,10 @@ describe('DeviceOverlays', () => {
     expect(onWake).not.toHaveBeenCalled();
   });
 
-  it('keeps a message until it is closed', () => {
+  it('shows a message with who sent it and a way to close it', () => {
     const onCloseMessage = vi.fn();
     render(<DeviceOverlays {...NOTHING} messages={[{ id: 7, text: 'Masa e gata', from: 'Andrei' }]} onCloseMessage={onCloseMessage} />);
-    const message = screen.getByTestId('device-kept-message');
+    const message = screen.getByTestId('device-message');
     expect(message.textContent).toContain('Masa e gata');
     expect(message.textContent).toContain('Andrei');
     fireEvent.click(screen.getByRole('button'));

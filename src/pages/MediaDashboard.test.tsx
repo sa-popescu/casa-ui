@@ -170,6 +170,35 @@ describe('Media page', () => {
     expect(screen.queryByTestId('media-card-entity:media_player.kitchen')).toBeNull();
   });
 
+  it('shows a resting player that is tapped, even while another one is paused', () => {
+    render(
+      <MediaDashboard
+        haConnected
+        haStates={{
+          'media_player.living': { state: 'paused', mediaTitle: 'Sixteen Tons', rawAttributes: { friendly_name: 'Living' } },
+          'media_player.kitchen': { state: 'idle', rawAttributes: { friendly_name: 'Kitchen' } },
+        }}
+        haEntityRegistry={[
+          { entityId: 'media_player.living', platform: 'cast' },
+          { entityId: 'media_player.kitchen', platform: 'cast' },
+        ]}
+      />,
+    );
+
+    // What plays or is paused leads when the page opens.
+    expect(screen.getByTestId('media-card-entity:media_player.living')).not.toBeNull();
+
+    const choices = screen.getByRole('group', { name: 'Plays on' });
+    fireEvent.click(within(choices).getByRole('button', { name: 'Kitchen' }));
+    expect(screen.getByTestId('media-card-entity:media_player.kitchen')).not.toBeNull();
+    expect(screen.queryByTestId('media-card-entity:media_player.living')).toBeNull();
+    expect(within(choices).getByRole('button', { name: 'Kitchen' }).getAttribute('aria-pressed')).toBe('true');
+
+    // And back, by another tap.
+    fireEvent.click(within(choices).getByRole('button', { name: /^Living/ }));
+    expect(screen.getByTestId('media-card-entity:media_player.living')).not.toBeNull();
+  });
+
   it('offers one choice per device, however many integrations reach it', () => {
     render(
       <MediaDashboard

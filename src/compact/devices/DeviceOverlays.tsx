@@ -6,11 +6,12 @@ import { useI18n } from '../../i18n/I18nProvider';
 /**
  * What a device draws over every page when it is asked to from another one
  * (DeviceAgent): the notice that its camera sends, a black screen, a dark
- * layer, the lock on its touches and the messages that stay until closed.
+ * layer, the lock on its touches and the messages sent to it. They are all
+ * above the baby monitor and the screensaver, which cover the page's toasts.
  * A page cannot reach the backlight, so "black" and "dim" are layers.
  */
 
-export type KeptMessage = { id: number; text: string; from: string | null };
+export type ShownMessage = { id: number; text: string; from: string | null };
 
 type DeviceOverlaysProps = {
   /** The camera sends and its owner wants that said on the screen. */
@@ -22,7 +23,7 @@ type DeviceOverlaysProps = {
   dim: number;
   /** When the touches come back, in milliseconds; null while they are free. */
   lockedUntil: number | null;
-  messages: KeptMessage[];
+  messages: ShownMessage[];
   onCloseMessage: (id: number) => void;
 };
 
@@ -80,7 +81,7 @@ export function DeviceOverlays({ cameraNotice, black, onWake, dim, lockedUntil, 
             <div
               key={message.id}
               role="status"
-              data-testid="device-kept-message"
+              data-testid="device-message"
               className="pointer-events-auto flex w-full max-w-xl items-start gap-3 rounded-2xl border border-white/20 bg-neutral-900 px-4 py-3 text-white shadow-lg"
             >
               <MessageSquare size={20} className="mt-0.5 shrink-0" aria-hidden="true" />

@@ -884,6 +884,10 @@ export function MediaDashboard({
   const musicPlayers = radio?.players ?? NO_PLAYERS;
   // The player the page shows, remembered with the library's "Redă pe".
   const [choice, setChoice] = React.useState<string | null>(() => readStoredMusicPlayer());
+  // The player tapped on this visit. It is shown whatever plays elsewhere:
+  // the remembered choice alone gives way to a player that plays or is
+  // paused, so a tap on a resting player used to do nothing next to one.
+  const [picked, setPicked] = React.useState<string | null>(null);
   const [queueOpen, setQueueOpen] = React.useState(false);
   const remember = React.useCallback((entityId: string) => {
     setChoice(entityId);
@@ -916,6 +920,7 @@ export function MediaDashboard({
   const thisDevice = useThisDevicePlayer(musicPlayers, (entityId) => {
     const current = selectedRef.current;
     if (current?.active && current.music && current.music !== entityId) transferQueue(current.music, entityId);
+    setPicked(entityId);
     remember(entityId);
   });
 
@@ -941,8 +946,9 @@ export function MediaDashboard({
     );
   }
 
-  // The one player the page shows: the chosen one while it plays, else
-  // whatever plays (this device first), else the chosen one at rest.
+  // The one player the page shows: the one tapped on this visit, else the
+  // remembered one while it plays, else whatever plays (this device first),
+  // else the remembered one at rest.
   const groupOf = (entityId: string | null | undefined) =>
     entityId ? model.players.find((group) => group.entityIds.includes(entityId)) : undefined;
   const musicEntityOf = (group: MediaSurfaceGroup | undefined) =>
@@ -950,6 +956,7 @@ export function MediaDashboard({
   const chosen = groupOf(choice);
   const thisDeviceGroup = groupOf(thisDevice.player);
   const selected =
+    groupOf(picked) ??
     (chosen?.isActive ? chosen : undefined) ??
     (thisDeviceGroup?.isActive ? thisDeviceGroup : undefined) ??
     model.players.find((group) => group.isActive) ??
@@ -977,7 +984,9 @@ export function MediaDashboard({
     if (!selected || group === selected) return;
     const target = musicEntityOf(group);
     if (selected.isActive && !group.isActive && selectedMusic && target) transferQueue(selectedMusic, target);
-    remember(target ?? group.primary.entityId);
+    const next = target ?? group.primary.entityId;
+    setPicked(next);
+    remember(next);
   };
 
   return (

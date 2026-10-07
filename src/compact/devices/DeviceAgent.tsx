@@ -23,7 +23,7 @@ import { publishToast } from '../shell/toastBus';
 import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } from '../tablet/screenBus';
 import { askCameraPermission, publishCamera, type CameraPublisher } from './deviceCamera';
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
-import { DeviceOverlays, type KeptMessage } from './DeviceOverlays';
+import { DeviceOverlays, type ShownMessage } from './DeviceOverlays';
 
 /**
  * This browser as a Casa UI device (custom_components/casaui/devices.py): once
@@ -77,8 +77,13 @@ const REPORT_DELAY_MS = 200;
 const CAMERA_KEEP_MS = 150_000;
 const RESUME_KEY = 'casaui.device.resume';
 const RESUME_WINDOW_MS = 10 * 60_000;
-// Messages that stay until closed: the newest few.
-const MAX_KEPT_MESSAGES = 3;
+// Messages on the screen at once: the newest few.
+const MAX_SHOWN_MESSAGES = 3;
+// How long a message stays, unless it was sent to stay until closed.
+const MESSAGE_SHOWN_MS = 12_000;
+// What counts for the browser as someone being there, after which a page may
+// make sound: a finger lifted, a mouse button, a key.
+const RETRY_SOUND_EVENTS = ['pointerup', 'keydown'] as const;
 
 // The Battery Status API, where the browser has it (Chromium, on https).
 type BatteryManager = EventTarget & { level: number; charging: boolean };
@@ -185,8 +190,10 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
   const lockedRef = useRef(false);
   const lockTimer = useRef<number | null>(null);
-  const [keptMessages, setKeptMessages] = useState<KeptMessage[]>([]);
+  const [messages, setMessages] = useState<ShownMessage[]>([]);
   const messageSequence = useRef(0);
+  // The timers that take a message away again, by message id.
+  const messageTimers = useRef(new Map<number, number>());
   // Base mode: the parent page is older than this app (the page inside it was
   // reloaded after an update, the parent was not) and refuses a state with a
   // key it does not know, so the device says only what that page knows. Kept
@@ -270,6 +277,13 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
         if (error instanceof DOMException && error.name === 'NotAllowedError') {
           // The browser wants a tap before a page may make sound.
           audioAllowedRef.current = false;
+          // Any touch or key will do, also the one that wakes the screensaver
+          // or closes the baby monitor: both cover the notice below.
+          const retry = () => {
+            RETRY_SOUND_EVENTS.forEach((type) => window.removeEventListener(type, retry, { capture: true }));
+            if (hasMediaRef.current && audio.paused) void audio.play().catch(() => undefined);
+          };
+          RETRY_SOUND_EVENTS.forEach((type) => window.addEventListener(type, retry, { capture: true }));
           publishToast({
             tone: 'info',
             title: tRef.current('devices.tapForSound'),
@@ -350,7 +364,15 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   );
 
   const closeMessage = useCallback((id: number) => {
-    setKeptMessages((current) => current.filter((message) => message.id !== id));
+    window.clearTimeout(messageTimers.current.get(id));
+    messageTimers.current.delete(id);
+    setMessages((current) => current.filter((message) => message.id !== id));
+  }, []);
+
+  const clearMessages = useCallback(() => {
+    messageTimers.current.forEach((timer) => window.clearTimeout(timer));
+    messageTimers.current.clear();
+    setMessages([]);
   }, []);
 
   // Asked for by someone who watches. Obeyed only where this device's owner
@@ -423,20 +445,17 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           showBlack(false);
           onNavigateRef.current(command.route);
           break;
-        case 'message':
-          if (command.keep) {
-            messageSequence.current += 1;
-            const kept = { id: messageSequence.current, text: command.text, from: command.from };
-            setKeptMessages((current) => [...current, kept].slice(-MAX_KEPT_MESSAGES));
-            break;
-          }
-          publishToast({
-            tone: 'info',
-            title: command.from ? tRef.current('devices.message.from', { name: command.from }) : tRef.current('devices.message.title'),
-            message: command.text,
-            dedupeKey: `device-agent-message:${Date.now()}`,
-          });
+        case 'message': {
+          // Drawn over every page (DeviceOverlays), not as a toast: the toasts
+          // sit under the baby monitor and the screensaver, where a message
+          // sent to a wall tablet was never seen.
+          messageSequence.current += 1;
+          const id = messageSequence.current;
+          setMessages((current) => [...current, { id, text: command.text, from: command.from }].slice(-MAX_SHOWN_MESSAGES));
+          // Sent to stay, it waits to be closed; otherwise it goes by itself.
+          if (!command.keep) messageTimers.current.set(id, window.setTimeout(() => closeMessage(id), MESSAGE_SHOWN_MS));
           break;
+        }
         case 'reload':
           window.location.reload();
           break;
@@ -471,7 +490,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           break;
       }
     },
-    [applyDim, ensureAudio, lockTouch, showBlack, startAudio, startCamera, stopAudio, stopCamera, unlockTouch],
+    [applyDim, closeMessage, ensureAudio, lockTouch, showBlack, startAudio, startCamera, stopAudio, stopCamera, unlockTouch],
   );
 
   // The radio started on this device: the media player's sound makes room.
@@ -554,6 +573,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     () => () => {
       if (cameraTimer.current !== null) window.clearTimeout(cameraTimer.current);
       if (lockTimer.current !== null) window.clearTimeout(lockTimer.current);
+      messageTimers.current.forEach((timer) => window.clearTimeout(timer));
       cameraRef.current?.stop();
     },
     [],
@@ -564,8 +584,8 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     showBlack(false);
     applyDim(0);
     unlockTouch();
-    setKeptMessages([]);
-  }, [applyDim, enabled, showBlack, unlockTouch]);
+    clearMessages();
+  }, [applyDim, clearMessages, enabled, showBlack, unlockTouch]);
 
   useEffect(() => {
     const onVisibility = () => report();
@@ -709,7 +729,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
         onWake={() => showBlack(false)}
         dim={dim}
         lockedUntil={lockedUntil}
-        messages={keptMessages}
+        messages={messages}
         onCloseMessage={closeMessage}
       />
     </DeviceAgentContext.Provider>

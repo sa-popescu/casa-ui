@@ -24,6 +24,10 @@
   to "Let this device's camera be watched", on the device itself and nowhere
   else. The system's own camera indicator is not Casa UI's to hide.
 - Home Assistant's screen sensor of a device knows the black screen.
+- Radio can play on any Casa UI device that is open, not only on those
+  already set up as Music Assistant players: the others are offered among
+  "Plays on" and become players the first time they are chosen, from any
+  device. Before, a device could only be set up from the device itself.
 
 ### Fixed
 
@@ -40,6 +44,25 @@
   where they look. It is now named in package.json, a test fails when an
   import is not declared, and the install steps say `npm ci`.
 - The dependency audit passes again (source-map-js 1.2.2).
+- A message sent to a device is seen whatever its screen shows. It was drawn
+  among the page's notices, which sit under the baby monitor and the
+  screensaver, so on a wall tablet it was usually never seen. It is now drawn
+  over everything, for twelve seconds, or until closed when sent to stay.
+- On Media, a tap on a player that rests shows it. While another player was
+  playing or paused (a television left on pause, say), the tap did nothing.
+- When a browser holds a device's sound back until the page is touched, any
+  touch or key now starts it, also the one that wakes the screensaver. The
+  notice asking for that touch sits under the screensaver and the baby
+  monitor, so on a wall tablet it was easy to miss.
+- A device's camera starts when it is asked for. The viewer used to ask
+  go2rtc for the picture before the device had begun to send, got an error
+  ("streams: unknown error") and did not try again. It now waits until the
+  device says it sends, and the device says so only once its picture has
+  reached go2rtc.
+- A device's camera picture is lighter to send: 960 by 540 at 15 frames a
+  second, at most 1.2 Mbit/s, as H.264 where the browser can (tablets encode
+  it in hardware). 720p at the camera's full rate made a wall tablet's picture
+  stutter and fall behind.
 
 ### Changed
 

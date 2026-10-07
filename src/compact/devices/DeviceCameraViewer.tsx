@@ -10,25 +10,36 @@ import type { LiveCameraBridge } from '../../services/liveCamera/liveCameraHass'
 // The device keeps its camera on for a while after each request (see
 // DeviceAgent): asked again this often while someone watches.
 const KEEP_ASKING_MS = 60_000;
+// While the device starts its camera, how often the viewer asks whether it
+// sends yet.
+const WAITING_REFRESH_MS = 1_500;
 
 type DeviceCameraViewerProps = {
   device: DeviceInfo;
   stream: string;
   onCommand: (command: 'camera_on' | 'camera_off') => void;
+  /** Reads again how the device is; called often while its camera starts. */
+  onRefresh?: () => void;
   onClose: () => void;
 };
 
 /**
  * A device's own camera, full screen: asks the device to send while this is
  * open and to stop when it closes, and plays the go2rtc stream it sends into.
+ * The player starts only once the device says it sends: go2rtc answers a
+ * viewer that comes before the picture with an error, and this player does
+ * not try again by itself.
  */
-export function DeviceCameraViewer({ device, stream, onCommand, onClose }: DeviceCameraViewerProps) {
+export function DeviceCameraViewer({ device, stream, onCommand, onRefresh, onClose }: DeviceCameraViewerProps) {
   const { t } = useI18n();
   const connection = useHaPanelBridgeConnection();
   const inPanel = typeof window !== 'undefined' && window.parent !== window;
   const bridgeConnected = connection.status === 'connected';
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
+  const onRefreshRef = useRef(onRefresh);
+  onRefreshRef.current = onRefresh;
+  const live = device.camera === 'live';
   const closeRef = useRef<HTMLButtonElement | null>(null);
 
   useEffect(() => {
@@ -40,6 +51,12 @@ export function DeviceCameraViewer({ device, stream, onCommand, onClose }: Devic
       onCommandRef.current('camera_off');
     };
   }, []);
+
+  useEffect(() => {
+    if (live) return undefined;
+    const timer = window.setInterval(() => onRefreshRef.current?.(), WAITING_REFRESH_MS);
+    return () => window.clearInterval(timer);
+  }, [live]);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -72,15 +89,17 @@ export function DeviceCameraViewer({ device, stream, onCommand, onClose }: Devic
       aria-label={t('devices.camera.title', { name: device.name })}
       data-testid="device-camera-viewer"
     >
-      <LiveCameraSurface
-        streamName={stream}
-        label={t('devices.camera.title', { name: device.name })}
-        inPanel={inPanel}
-        bridgeConnected={bridgeConnected}
-        supportsWebrtcSigning={connection.supportsWebrtcSigning}
-        bridge={bridge}
-        plain
-      />
+      {live ? (
+        <LiveCameraSurface
+          streamName={stream}
+          label={t('devices.camera.title', { name: device.name })}
+          inPanel={inPanel}
+          bridgeConnected={bridgeConnected}
+          supportsWebrtcSigning={connection.supportsWebrtcSigning}
+          bridge={bridge}
+          plain
+        />
+      ) : null}
       <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-linear-to-b from-black/70 to-transparent p-3 pb-10">
         <button
           ref={closeRef}

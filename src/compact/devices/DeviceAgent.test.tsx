@@ -31,6 +31,8 @@ type FakeHomeOptions = {
   registers?: boolean;
   // How the first poll to reach Home Assistant fails, where one should.
   pollError?: Error;
+  // What the first answered poll brings for the device to do.
+  commands?: Array<Record<string, unknown>>;
 };
 
 /**
@@ -39,7 +41,7 @@ type FakeHomeOptions = {
  * through is answered and every later one waits, as a real one does: the
  * agent asks again for as long as it runs.
  */
-function fakeHome(accepts: (keys: string[]) => boolean, { registers = true, pollError }: FakeHomeOptions = {}) {
+function fakeHome(accepts: (keys: string[]) => boolean, { registers = true, pollError, commands = [] }: FakeHomeOptions = {}) {
   const sent: Array<Record<string, unknown>> = [];
   let answered = false;
   let failure = pollError;
@@ -62,7 +64,7 @@ function fakeHome(accepts: (keys: string[]) => boolean, { registers = true, poll
     }
     if (answered) return new Promise<never>(() => undefined);
     answered = true;
-    return Promise.resolve({ commands: [] });
+    return Promise.resolve({ commands });
   };
   // The keys of every state sent with requests of one type, in order.
   const keys = (type: string) =>
@@ -226,5 +228,65 @@ describe('DeviceAgentProvider', () => {
 
     expect(home.reports()).toEqual([ALL_KEYS]);
     expect(callService.mock.calls).toEqual([['media_player', 'media_play', { entity_id: PLAYER }]]);
+  });
+
+  it('starts the sound at the first touch when the browser wanted one', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(new DOMException('The page was not touched yet.', 'NotAllowedError'))
+      .mockResolvedValue(undefined);
+    // jsdom has no player: the agent pauses its sound when the page goes.
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const home = fakeHome(currentParent, { commands: [{ command: 'play', url: '/api/casaui/device/stream/abc' }] });
+    render(agent(home.callApi));
+    await pass();
+    expect(play).toHaveBeenCalledTimes(1);
+
+    // A touch anywhere, the screensaver included: no need to find the notice.
+    act(() => {
+      window.dispatchEvent(new Event('pointerup'));
+    });
+    await pass();
+    expect(play).toHaveBeenCalledTimes(2);
+
+    // Once is enough: later touches start nothing.
+    act(() => {
+      window.dispatchEvent(new Event('pointerup'));
+    });
+    await pass();
+    expect(play).toHaveBeenCalledTimes(2);
+    cleanup();
+    play.mockRestore();
+    pause.mockRestore();
+  });
+
+  // A message is drawn over every page, where the baby monitor and the
+  // screensaver cannot cover it, and not among the page's toasts.
+  it('shows a message over the page and takes it away by itself', async () => {
+    const home = fakeHome(currentParent, { commands: [{ command: 'message', text: 'Masa e gata', from: 'Sam' }] });
+    render(agent(home.callApi));
+    await pass();
+
+    expect(screen.getByTestId('device-message').textContent).toContain('Masa e gata');
+    expect(screen.getByTestId('device-message').textContent).toContain('Sam');
+
+    await pass(11_000);
+    expect(screen.queryByTestId('device-message')).not.toBeNull();
+    await pass(2_000);
+    expect(screen.queryByTestId('device-message')).toBeNull();
+  });
+
+  it('keeps a message sent to stay until someone closes it', async () => {
+    const home = fakeHome(currentParent, { commands: [{ command: 'message', text: 'Sună-mă', from: null, keep: true }] });
+    render(agent(home.callApi));
+    await pass();
+
+    await pass(10 * 60_000);
+    expect(screen.getByTestId('device-message').textContent).toContain('Sună-mă');
+
+    act(() => {
+      screen.getByRole('button').click();
+    });
+    expect(screen.queryByTestId('device-message')).toBeNull();
   });
 });

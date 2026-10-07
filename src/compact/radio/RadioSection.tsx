@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { RotateCcw, Search, Smartphone, Speaker } from 'lucide-react';
+import { MonitorSpeaker, RotateCcw, Search, Smartphone, Speaker } from 'lucide-react';
 import { SectionHeader } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
+import { useLinkableDevices } from '../devices/useLinkableDevices';
 import { useRadioPlayer } from './RadioPlayerContext';
 import { RadioStationTile } from './RadioStationTile';
 import { arrangeRadioStations, filterRadioStations, stationLabel, type RadioStation, type RadioTarget } from './radioModel';
@@ -11,12 +12,14 @@ import './radio.css';
 // SomaFM has dozens of channels; the shelf shows this many until asked.
 const COLLAPSED_SHELF_SIZE = 8;
 const TARGET_HINT_ID = 'media-radio-target-hint';
+const NO_PLAYERS: readonly { entityId: string }[] = [];
 
 type Shelf = { id: 'results' | 'favorites' | 'recent' | 'local' | 'somafm'; stations: RadioStation[] };
 
 /**
  * Every station of the owner's Music Assistant radio library, as the Radio
- * page shows it: where to play (this device or a Music Assistant player), a
+ * page shows it: where to play (this device, a Music Assistant player, or
+ * another Casa UI device, which becomes a player when first chosen), a
  * search, the favourites first, the stations played last on this device,
  * then the rest. Each station has its own favourite button.
  *
@@ -49,6 +52,10 @@ export function RadioSection({ titled = true }: { titled?: boolean }) {
     if (!needsPlayer) setPending(null);
   }, [needsPlayer]);
 
+  // The player a Casa UI device just became: it is the target at once.
+  const chooseNewPlayerRef = useRef<(entityId: string) => void>(() => undefined);
+  const linkable = useLinkableDevices(radio?.players ?? NO_PLAYERS, (entityId) => chooseNewPlayerRef.current(entityId));
+
   if (!radio) return null;
 
   const { players } = radio;
@@ -70,6 +77,7 @@ export function RadioSection({ titled = true }: { titled?: boolean }) {
       setPending(null);
     }
   };
+  chooseNewPlayerRef.current = onPlayer;
 
   const shelves: Shelf[] = searching
     ? [{ id: 'results', stations: results }]
@@ -123,6 +131,21 @@ export function RadioSection({ titled = true }: { titled?: boolean }) {
             >
               <Speaker size={15} aria-hidden="true" />
               {player.areaName ? `${player.name} · ${player.areaName}` : player.name}
+            </button>
+          ))}
+          {/* Open now, but not a Music Assistant player yet: the first choice makes it one. */}
+          {linkable.devices.map((device) => (
+            <button
+              key={device.deviceId}
+              type="button"
+              className="cx-radio-chip"
+              aria-pressed={false}
+              aria-busy={linkable.settingUp === device.deviceId || undefined}
+              disabled={linkable.settingUp !== null}
+              onClick={() => linkable.choose(device)}
+            >
+              <MonitorSpeaker size={15} aria-hidden="true" />
+              {linkable.settingUp === device.deviceId ? t('devices.thisDevice.settingUp') : device.name}
             </button>
           ))}
         </div>
