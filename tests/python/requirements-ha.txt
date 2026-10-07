@@ -1,0 +1,8 @@
+# The Home Assistant layer (tests/python/ha): Linux and Python 3.14 only.
+# Development only; nothing here ships in casaui.zip.
+#
+# This one pin decides the Home Assistant the tests run against: 0.13.367
+# installs homeassistant==2026.9.4, with pytest, pytest-asyncio, pytest-cov
+# and the rest of Home Assistant's own test tools. Move it together with
+# HA_VERSION in .github/workflows/real-ha-e2e.yml and with requirements-plain.txt.
+pytest-homeassistant-custom-component==0.13.367

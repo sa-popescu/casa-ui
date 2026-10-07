@@ -43,6 +43,68 @@ requests to `main`, and by hand. [Architecture notes](docs/architecture.md)
 describes the three layers and how to run the real Home Assistant specs
 against the harness locally.
 
+## Python tests
+
+The integration has tests of its own under `tests/python`, in two folders,
+because Home Assistant runs only on Linux with Python 3.14:
+
+- `tests/python/plain` is for the modules that import no Home Assistant code
+  (the shared documents, the house modes, the notification rules and their
+  engine, the client log). It runs anywhere with Python 3.13 or newer,
+  Windows included.
+- `tests/python/ha` is for everything else. It runs the integration inside
+  pytest-homeassistant-custom-component, which brings Home Assistant's own
+  test fixtures, so it needs Linux and Python 3.14. On Windows that means WSL.
+
+`npm run verify` does not run them, so you need no Python to work on the app.
+
+Keep the virtual environments outside the worktree, so the linters never walk
+into one: `..\casaui-venv` on Windows and `~/.venvs/casaui` in WSL.
+
+On Windows, once:
+
+```powershell
+python -m venv ..\casaui-venv
+..\casaui-venv\Scripts\python -m pip install -r tests\python\requirements-plain.txt
+```
+
+and then each time:
+
+```powershell
+..\casaui-venv\Scripts\python -m pytest tests\python\plain
+```
+
+In WSL, once (uv brings Python 3.14 without touching the system's packages):
+
+```bash
+curl -LsSf https://astral.sh/uv/install.sh | sh
+uv venv --python 3.14 ~/.venvs/casaui
+uv pip install --python ~/.venvs/casaui/bin/python -r tests/python/requirements-ha.txt
+```
+
+and then each time, from the worktree (under `/mnt/c/` when it lives on the
+Windows disk):
+
+```bash
+~/.venvs/casaui/bin/python -m pytest tests/python/ha
+~/.venvs/casaui/bin/python -m pytest tests/python/plain -p no:homeassistant
+```
+
+`-p no:homeassistant` switches Home Assistant's test plugin off, so the plain
+folder runs there the way it does on Windows.
+
+A few things to know:
+
+- `python -m pytest tests/python` runs what the environment can. Without Home
+  Assistant that is the plain folder, and the first lines of the run say that
+  the other one was left out;
+- `npm run test:py` runs the plain folder with whichever `python` comes first
+  on your PATH, so activate the environment before it;
+- the two folders are not packages, so a test or helper file name must not
+  repeat between them;
+- fixtures use invented data like everything else here: ids of the sample
+  house, and addresses from 192.0.2.0/24 for a device on the local network.
+
 ## Where things live
 
 - `custom_components/casaui/`: the Home Assistant integration (Python)
@@ -50,6 +112,7 @@ against the harness locally.
   time; edit it there, not in `dist/`
 - `src/`: the React app; `src/i18n/` holds the four languages
 - `tests/`: harness specs and the real Home Assistant suite
+- `tests/python/`: the integration's Python tests
 
 ## Pull requests
 

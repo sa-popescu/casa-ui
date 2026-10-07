@@ -1,6 +1,6 @@
 # Release checklist
 
-Updated: 2026-10-01
+Updated: 2026-10-08
 
 How a Casa UI release is made. HACS installs the `casaui.zip` attached to a
 GitHub release; the repository itself does not hold the built app.
@@ -9,6 +9,12 @@ GitHub release; the repository itself does not hold the built app.
 
 - [ ] `npm run verify` is green: type-check, lint, locales, unit tests, build,
       bundle budget, dependency audit.
+- [ ] The Python tests of the integration are green (`tests/python`): the
+      latest Python tests run on `main` against the pinned Home Assistant, or
+      both folders locally as [CONTRIBUTING.md](../CONTRIBUTING.md) describes.
+      The weekly run tries the newest Home Assistant instead, so a red one is
+      a warning about that upgrade. The Release workflow does not run these
+      tests.
 - [ ] The harness suite is green: `npm run test:e2e`.
 - [ ] The latest Real Home Assistant e2e run on `main` is green (nightly, or run
       it by hand from the Actions tab).

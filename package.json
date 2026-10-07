@@ -23,6 +23,7 @@
     "test:e2e": "playwright test",
     "test:all": "npm run test:unit && npm run test:e2e",
     "test:watch": "vitest",
+    "test:py": "python -m pytest tests/python/plain",
     "verify": "npm run check && npm run lint && npm run i18n:parity && npm run i18n:audit && npm run i18n:values && npm run test:unit && npm run build && npm run build:budget && npm run audit",
     "deploy": "bash scripts/deploy-to-homeassistant.sh",
     "audit": "node scripts/audit-dependencies.mjs",

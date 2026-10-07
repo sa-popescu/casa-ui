@@ -59,6 +59,22 @@ and traces, and the whole Home Assistant log; a browser error that is expected
 there and says nothing about Casa UI goes into `KNOWN_BENIGN` in
 `tests/real-ha/support/appErrors.cjs`, with its reason.
 
+The integration's Python has tests of its own beside these three, in two
+layers under `tests/python`:
+
+- plain (`tests/python/plain`): the modules that import no Home Assistant
+  code (the shared documents, the house modes, the notification rules and
+  their engine, the client log), with plain pytest and fakes. It runs on any
+  Python from 3.13, Windows included.
+- Home Assistant (`tests/python/ha`): everything else (the config entry, the
+  websocket commands, the devices and their entities), inside
+  pytest-homeassistant-custom-component, which brings Home Assistant's own
+  test fixtures: its core in memory, without its frontend or a browser. It
+  needs Linux and Python 3.14.
+
+`npm run verify` does not run them; `.github/workflows/python-tests.yml` does,
+and [CONTRIBUTING.md](../CONTRIBUTING.md) has the commands.
+
 ## Language catalogs
 
 - the catalogs are written one module per feature under `src/i18n/`,

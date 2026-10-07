@@ -1,0 +1,130 @@
+name: Python tests
+
+# The tests of the Home Assistant integration (custom_components/casaui), in
+# the two layers CONTRIBUTING.md describes:
+#
+# - plain: the modules that import no Home Assistant code. Home Assistant is
+#   not installed, only what tests/python/requirements-plain.txt lists, on the
+#   Python of the laptop (3.13) and on the one Home Assistant needs (3.14).
+# - Home Assistant: everything else, inside
+#   pytest-homeassistant-custom-component. tests/python/requirements-ha.txt
+#   pins that plugin, and the plugin decides the Home Assistant under test.
+#
+# Once a week the Home Assistant layer runs against the newest Home Assistant
+# the plugin has a release for, betas included, so the next upgrade is met
+# here before a house meets it. A red weekly run is a warning about that
+# upgrade, not about the last commit.
+
+on:
+  pull_request:
+  # The repository is private and every run is billed, so a push runs the
+  # tests only when it changes what they read. Branches only: GitHub does not
+  # apply a path filter to a pushed tag.
+  push:
+    branches:
+      - '**'
+    paths:
+      - custom_components/**
+      - tests/python/**
+      - pytest.ini
+      - .github/workflows/python-tests.yml
+  workflow_dispatch:
+    inputs:
+      newest_home_assistant:
+        description: Test against the newest Home Assistant the test plugin supports, not the pinned one
+        type: boolean
+        default: false
+  schedule:
+    # Mondays at 03:45 UTC. Scheduled runs use this file as it is on main.
+    - cron: '45 3 * * 1'
+
+permissions:
+  contents: read
+
+# A newer push to the same branch makes the older run pointless. The event is
+# part of the name because the weekly run tests another Home Assistant: it and
+# a push to main must not cancel each other.
+concurrency:
+  group: python-tests-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  plain:
+    # GitHub adds the Python version: "Plain layer (3.13)".
+    name: Plain layer
+    # Left out when the run is about the newest Home Assistant, which this
+    # layer never sees.
+    if: ${{ github.event_name != 'schedule' && !inputs.newest_home_assistant }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      # Each Python gives its own answer.
+      fail-fast: false
+      matrix:
+        # Quoted, so YAML does not read a version as a number.
+        python: ['3.13', '3.14']
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Set up Python ${{ matrix.python }}
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+          cache: pip
+          cache-dependency-path: tests/python/requirements-plain.txt
+
+      # No Home Assistant here: that the layer runs without it is the point.
+      - name: Install dependencies
+        run: python -m pip install -r tests/python/requirements-plain.txt
+
+      - name: Run the plain layer
+        run: python -m pytest tests/python/plain
+
+  home-assistant:
+    name: Home Assistant layer
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      # Home Assistant 2026.9 needs Python 3.14.2 or newer.
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: '3.14'
+          cache: pip
+          cache-dependency-path: tests/python/requirements-ha.txt
+
+      # One pin. The plugin brings Home Assistant, pytest and pytest-cov.
+      - name: Install dependencies
+        run: python -m pip install -r tests/python/requirements-ha.txt
+
+      # Over the pin. No --pre: the plugin's releases for a Home Assistant beta
+      # carry ordinary version numbers and name that beta exactly, which pip
+      # accepts as it is.
+      - name: Move to the newest Home Assistant
+        if: ${{ github.event_name == 'schedule' || inputs.newest_home_assistant }}
+        run: |
+          python -m pip install --upgrade pytest-homeassistant-custom-component
+          # Into a variable first: the step's shell has no pipefail, so a pipe
+          # would hide a python that failed.
+          tested="$(python -c "from importlib.metadata import version; print('Home Assistant', version('homeassistant'), 'with pytest-homeassistant-custom-component', version('pytest-homeassistant-custom-component'))")"
+          echo "This run: $tested" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      # Coverage is a report here, not a gate: there is no threshold.
+      - name: Run the Home Assistant layer
+        run: python -m pytest tests/python/ha --cov=custom_components/casaui --cov-report=
+
+      # The modules without Home Assistant (the house modes, the notification
+      # rules and their engine) are tested by the plain layer; from the layer
+      # above alone the table would show them as mostly untested. So the plain
+      # layer runs here as well, with the plugin off as on the laptop, and the
+      # table counts both layers.
+      - name: Run the plain layer and print what both layers cover
+        run: python -m pytest tests/python/plain -p no:homeassistant --cov=custom_components/casaui --cov-append --cov-report=term-missing:skip-covered

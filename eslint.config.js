@@ -17,6 +17,8 @@ export default tseslint.config(
       '.i18n-work/',
       '.tmp-*/',
       '.casaui-deploy/',
+      // A Python virtual environment, should one be made inside the worktree.
+      '.venv/',
     ],
   },
   js.configs.recommended,

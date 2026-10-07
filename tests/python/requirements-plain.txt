@@ -1,0 +1,12 @@
+# The plain layer (tests/python/plain): runs on any Python 3.13 or newer,
+# Windows included. Development only; nothing here ships in casaui.zip.
+#
+# The versions are the ones requirements-ha.txt brings in (the test plugin
+# pins pytest and pytest-asyncio, Home Assistant pins aiohttp and yarl), so
+# both layers run on the same tools. Move them together with that file.
+pytest==9.0.3
+pytest-asyncio==1.4.0
+# Only tv_relay.py and music_images.py import these two; their tests are
+# skipped where the compiled modules cannot load.
+aiohttp==3.14.3
+yarl==1.24.5

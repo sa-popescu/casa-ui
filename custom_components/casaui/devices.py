@@ -862,4 +862,4 @@ async def async_register_devices(hass: HomeAssistant) -> None:
     hass.http.register_view(DeviceStreamView(hass))
     for command in COMMANDS:
         websocket_api.async_register_command(hass, command)
-    async_track_time_interval(hass, controller.async_check_presence, PRESENCE_CHECK)
+    async_track_time_interval(hass, controller.async_check_presence, PRESENCE_CHECK, cancel_on_shutdown=True)
