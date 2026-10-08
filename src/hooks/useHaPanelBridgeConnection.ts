@@ -4,6 +4,7 @@ import { mapHassEntitiesToMock, normalizeHassUrl } from '../services/haLive';
 import { createHaEntityStore } from '../services/haEntityStore';
 import { registryKindForEvent, type HaRegistryKind } from '../services/haRegistryService';
 import { useI18n } from '../i18n/I18nProvider';
+import { panelTransportCapabilities } from '../services/haTransport';
 import type { HaArea, HaConnectionStatus } from './useHaLiveConnection';
 import { parseSharedHouseConfiguration } from '../services/dashboardConfigurationRepository';
 import { parseDashboardRevisionHistory } from '../services/dashboardRevisionHistory';
@@ -136,14 +137,16 @@ type PendingRequestRecord = {
   timeoutId: ReturnType<typeof globalThis.setTimeout>;
 };
 
-const REQUEST_TIMEOUT_MS = 15000;
+// How long a request waits for its answer. The direct websocket gives its own
+// requests the same time (useHaLiveConnection).
+export const REQUEST_TIMEOUT_MS = 15000;
 const BRIDGE_HEARTBEAT_INTERVAL_MS = 10_000;
 const BRIDGE_RECONNECTING_AFTER_MS = 20_000;
 const BRIDGE_OFFLINE_AFTER_MS = 40_000;
 const HA_NAME_PATTERN = /^[a-z0-9_]+$/;
-const HA_ENTITY_ID_PATTERN = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+export const HA_ENTITY_ID_PATTERN = /^[a-z0-9_]+\.[a-z0-9_]+$/;
 const REQUEST_ID_PATTERN = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
-const MAX_BRIDGE_STATES = 20_000;
+export const MAX_BRIDGE_STATES = 20_000;
 const PANEL_BRIDGE_CAPABILITIES = new Set([
   'shared_configuration',
   'app_configurations',
@@ -1248,7 +1251,12 @@ export function useHaPanelBridgeConnection() {
     callApi,
   });
 
+  // What this connection can do, in the words every connection uses.
+  const capabilities = useMemo(() => panelTransportCapabilities(bridgeCapabilities), [bridgeCapabilities]);
+
   return {
+    kind: 'panel' as const,
+    capabilities,
     isManagedByParent,
     bridgeProtocolVersion,
     bridgeCapabilities,

@@ -56,7 +56,7 @@ export function useHaConnection({
   accessRef.current = administrativeAccessFor(dashboardSecurity);
 
   const [registries] = useState(() => createHaRegistryService());
-  const registryEvents: HaRegistryEventSource | null = activeHaConnection.supportsRegistryEvents
+  const registryEvents: HaRegistryEventSource | null = activeHaConnection.capabilities.registryEvents
     ? activeHaConnection.subscribeRegistryEvents
     : null;
   useRegistryConnection(registries, isHaConnected, callHaApi, registryEvents);
@@ -70,6 +70,11 @@ export function useHaConnection({
     haError: activeHaConnection.error,
     haAreas: activeHaConnection.haAreas,
     isHaConnected,
+    // What the active connection is and what it can do. A feature asks these,
+    // not whether Casa UI sits in the panel.
+    transportKind: activeHaConnection.kind,
+    capabilities: activeHaConnection.capabilities,
+    bridgeProtocolVersion: panelHaBridgeConnection.bridgeProtocolVersion,
     isHaManagedByParent,
     panelBridge: panelHaBridgeConnection,
     haUrl,

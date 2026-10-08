@@ -58,7 +58,7 @@ export function useBoardEditing({
     persistence,
     navigation,
     isHaManagedByParent: connection.isHaManagedByParent,
-    bridgeProtocolVersion: connection.panelBridge.bridgeProtocolVersion,
+    bridgeProtocolVersion: connection.bridgeProtocolVersion,
     setSelectedWidgetId: selection.setSelectedWidgetId,
     addNotification,
   });

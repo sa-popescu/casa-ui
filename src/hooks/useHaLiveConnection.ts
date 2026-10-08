@@ -30,8 +30,15 @@ import {
   type HaConnectionStatus,
 } from '../services/haConnectionState';
 import { useI18n } from '../i18n/I18nProvider';
+import { DIRECT_TRANSPORT_CAPABILITIES } from '../services/haTransport';
+import { isRecord } from '../utils/values';
 import {
+  HA_ENTITY_ID_PATTERN,
+  MAX_BRIDGE_STATES,
+  REQUEST_TIMEOUT_MS,
+  validatePanelApiMessage,
   validatePanelRestRequest,
+  validatePanelServiceRequest,
   type HaRestMethod,
 } from './useHaPanelBridgeConnection';
 import { useClientLogTransport } from './useClientLogTransport';
@@ -124,6 +131,79 @@ function toHaErrorMessage(error: unknown, t: Translate) {
   return t('platform.connection.failed');
 }
 
+/** A failed command: Home Assistant's message, and its code where it gave one. */
+export type HaCommandError = Error & { code?: string | number };
+
+// The websocket library does not reject a command with an Error. It hands on
+// Home Assistant's own { code, message }, the same wrapped in a result when
+// the socket closed under the command, or a bare number for a command that
+// was still queued. Everything above reads Error.message, as it does behind
+// the panel bridge, so all three become an Error here. The code stays on it
+// for the callers that tell failures apart by it.
+function toHaCommandError(rejection: unknown, t: Translate): HaCommandError {
+  if (rejection instanceof Error) {
+    return rejection;
+  }
+  const failure = isRecord(rejection) && isRecord(rejection.error) ? rejection.error : rejection;
+  const details: Record<string, unknown> = isRecord(failure) ? failure : { code: failure };
+  if (typeof details.code === 'number') {
+    // The library's own numbers: the connection went before the answer came.
+    return Object.assign(new Error(t('platform.connection.unavailable')), { code: details.code });
+  }
+  const text = typeof details.message === 'string' && details.message.trim() ? details.message : '';
+  const error: HaCommandError = new Error(text || t('platform.connection.requestFailed'));
+  if (isRecord(failure) && typeof failure.code === 'string') {
+    error.code = failure.code;
+  }
+  return error;
+}
+
+// The answer did not come in time. The app stops waiting; Home Assistant may
+// still carry the command out, exactly as behind the panel bridge.
+class RequestTimeoutError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'RequestTimeoutError';
+  }
+}
+
+// `work`, given up on after the time the panel bridge gives a request. An
+// answer that arrives later is dropped here, so it rejects nothing.
+function withRequestTimeout<TResult>(work: Promise<TResult>, describeTimeout: () => string) {
+  return new Promise<TResult>((resolve, reject) => {
+    const timeoutId = globalThis.setTimeout(
+      () => reject(new RequestTimeoutError(describeTimeout())),
+      REQUEST_TIMEOUT_MS,
+    );
+    work.then(
+      (value) => {
+        globalThis.clearTimeout(timeoutId);
+        resolve(value);
+      },
+      (failure: unknown) => {
+        globalThis.clearTimeout(timeoutId);
+        reject(failure);
+      },
+    );
+  });
+}
+
+// The two rules the panel bridge applies to states before they reach the
+// store: an entity id shaped domain.object_id with an object for a state, and
+// no more of them than the bridge would accept. `null` is a snapshot refused
+// whole. An object that needs no filtering is handed back as it is.
+function acceptedEntities(entities: HassEntities): HassEntities | null {
+  const entityIds = Object.keys(entities);
+  if (entityIds.length > MAX_BRIDGE_STATES) {
+    return null;
+  }
+  const isAccepted = (entityId: string) => HA_ENTITY_ID_PATTERN.test(entityId) && isRecord(entities[entityId]);
+  if (entityIds.every(isAccepted)) {
+    return entities;
+  }
+  return Object.fromEntries(entityIds.filter(isAccepted).map((entityId) => [entityId, entities[entityId]])) as HassEntities;
+}
+
 export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   const { t, locale } = useI18n();
   const [status, setStatus] = useState<HaConnectionStatus>('disconnected');
@@ -140,6 +220,8 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   const rawEntitiesRef = useRef<HassEntities>({});
   const pendingEntitiesRef = useRef<HassEntities | null>(null);
   const entityUpdateTimeoutRef = useRef<number | null>(null);
+  // Set once a snapshot was refused for its size, so the console says it once.
+  const snapshotRefusedRef = useRef(false);
   const statusRef = useRef<HaConnectionStatus>('disconnected');
   const manualDisconnectRef = useRef(false);
   // Bumped by every connect() call. A call whose generation is stale lost a
@@ -179,7 +261,18 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     pendingEntitiesRef.current = null;
   }, []);
 
-  const publishEntitySnapshot = useCallback((entities: HassEntities, hassUrl: string) => {
+  const publishEntitySnapshot = useCallback((received: HassEntities, hassUrl: string) => {
+    const accepted = acceptedEntities(received);
+    if (!accepted && !snapshotRefusedRef.current) {
+      snapshotRefusedRef.current = true;
+      console.warn('[CasaUI:connection] snapshot refused: more entities than Casa UI accepts', {
+        source: 'websocket',
+        received: Object.keys(received).length,
+        limit: MAX_BRIDGE_STATES,
+      });
+    }
+    // A refused snapshot leaves an empty Home, as it does in the panel.
+    const entities = accepted ?? {};
     const previousRawEntities = rawEntitiesRef.current;
     const changedEntities: HassEntities = {};
     let changed = false;
@@ -288,6 +381,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     unsubscribeRef.current = null;
     connectionRef.current?.close();
     connectionRef.current = null;
+    snapshotRefusedRef.current = false;
     if (clearSnapshots) {
       store.clear();
       setHaAreas([]);
@@ -515,8 +609,16 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     }
   }, [clearOfflineTimeout, clearWatchdog, locale, markTransientDisconnection, queueEntitySnapshot, startRegistryEvents, startWatchdog, t, teardownConnection, token, updateStatus, url]);
 
+  // callService and callApi pass the gate the panel bridge applies before a
+  // request leaves the app, so this connection sends nothing the panel would
+  // refuse. The hook's own messages (the entity subscription, registry events,
+  // the area list, the watchdog's ping) are written here and do not pass it.
   const callService = useCallback(
     async (domain: string, service: string, serviceData: Record<string, unknown>) => {
+      if (!validatePanelServiceRequest(domain, service, serviceData)) {
+        setError(t('platform.connection.serviceRequestInvalid'));
+        return false;
+      }
       if (
         statusRef.current !== 'connected' ||
         !connectionRef.current ||
@@ -527,11 +629,18 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       }
 
       try {
-        await callHaService(connectionRef.current, domain, service, serviceData);
+        await withRequestTimeout(
+          callHaService(connectionRef.current, domain, service, serviceData),
+          () => t('platform.bridge.requestTimeout'),
+        );
         setError(null);
         return true;
       } catch (err) {
-        setError(err instanceof Error ? err.message : t('platform.connection.requestFailed'));
+        if (err instanceof RequestTimeoutError) {
+          // Sent, not yet answered: the device state will confirm it or not.
+          return true;
+        }
+        setError(toHaCommandError(err, t).message);
         return false;
       }
     },
@@ -543,6 +652,16 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       message: Record<string, unknown>,
       options?: { reportError?: boolean; throwOnError?: boolean },
     ) => {
+      if (!validatePanelApiMessage(message)) {
+        const validationError = new Error(t('platform.connection.requestTypeNotAllowed'));
+        if (options?.reportError !== false) {
+          setError(validationError.message);
+        }
+        if (options?.throwOnError) {
+          throw validationError;
+        }
+        return null;
+      }
       if (
         statusRef.current !== 'connected' ||
         !connectionRef.current ||
@@ -559,19 +678,21 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       }
 
       try {
-        const response = await connectionRef.current.sendMessagePromise<TResponse>(
-          message as never,
+        const response = await withRequestTimeout(
+          connectionRef.current.sendMessagePromise<TResponse>(message as never),
+          () => t('platform.bridge.requestTimeout'),
         );
         if (options?.reportError !== false) {
           setError(null);
         }
         return response;
       } catch (err) {
+        const commandError = toHaCommandError(err, t);
         if (options?.reportError !== false) {
-          setError(err instanceof Error ? err.message : t('platform.connection.requestFailed'));
+          setError(commandError.message);
         }
         if (options?.throwOnError) {
-          throw err;
+          throw commandError;
         }
         return null;
       }
@@ -602,26 +723,41 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         headers['Content-Type'] = 'application/json';
       }
 
+      // One limit for the whole request, the time the panel bridge gives one.
+      // Past it the fetch is aborted, whether it was still sending or reading.
+      const deadline = new AbortController();
+      const timeoutId = globalThis.setTimeout(() => deadline.abort(), REQUEST_TIMEOUT_MS);
       let response: Response;
-      try {
-        response = await fetch(`${baseUrl}/api/${path}`, {
-          method,
-          headers,
-          body: method === 'POST' ? JSON.stringify(data) : undefined,
-        });
-      } catch (networkError) {
-        throw new Error(
-          networkError instanceof Error && networkError.message.trim()
-            ? networkError.message.trim()
-            : t('platform.connection.requestFailed'),
-        );
-      }
-
       let payload: unknown = null;
       try {
-        payload = await response.json();
-      } catch {
-        payload = null;
+        try {
+          response = await fetch(`${baseUrl}/api/${path}`, {
+            method,
+            headers,
+            body: method === 'POST' ? JSON.stringify(data) : undefined,
+            signal: deadline.signal,
+          });
+        } catch (networkError) {
+          if (deadline.signal.aborted) {
+            throw new RequestTimeoutError(t('platform.bridge.requestTimeout'));
+          }
+          throw new Error(
+            networkError instanceof Error && networkError.message.trim()
+              ? networkError.message.trim()
+              : t('platform.connection.requestFailed'),
+          );
+        }
+
+        try {
+          payload = await response.json();
+        } catch {
+          if (deadline.signal.aborted) {
+            throw new RequestTimeoutError(t('platform.bridge.requestTimeout'));
+          }
+          payload = null;
+        }
+      } finally {
+        globalThis.clearTimeout(timeoutId);
       }
 
       if (!response.ok) {
@@ -647,6 +783,8 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   useClientLogTransport({ source: 'websocket', status, enabled: true, callApi });
 
   return {
+    kind: 'direct' as const,
+    capabilities: DIRECT_TRANSPORT_CAPABILITIES,
     status,
     error,
     store,

@@ -7,6 +7,7 @@ import type { HaConnectionStatus } from '../../services/haConnectionState';
 import { mapHassEntitiesToMock } from '../../services/haLive';
 import { createHaEntityStore, type HaEntityStore } from '../../services/haEntityStore';
 import type { HaRegistryKind } from '../../services/haRegistryService';
+import { DIRECT_TRANSPORT_CAPABILITIES, panelTransportCapabilities } from '../../services/haTransport';
 import {
   createFakeSharedDocumentServer,
   type FakeSharedDocumentServer,
@@ -391,10 +392,14 @@ const BRIDGE_CAPABILITIES = [
   'registry_events',
 ];
 
+const BRIDGE_TRANSPORT_CAPABILITIES = panelTransportCapabilities(BRIDGE_CAPABILITIES);
+
 /** Stands in for useHaPanelBridgeConnection: Casa UI running inside the panel. */
 export function useFakePanelBridgeConnection() {
   const snapshot = useSyncExternalStore(subscribe, getSnapshot, getSnapshot);
   return {
+    kind: 'panel' as const,
+    capabilities: BRIDGE_TRANSPORT_CAPABILITIES,
     isManagedByParent: true,
     bridgeProtocolVersion: 3,
     bridgeCapabilities: BRIDGE_CAPABILITIES,
@@ -424,6 +429,8 @@ const idleStore = createHaEntityStore();
 
 export function useIdleLiveConnection() {
   return {
+    kind: 'direct' as const,
+    capabilities: DIRECT_TRANSPORT_CAPABILITIES,
     status: 'disconnected' as HaConnectionStatus,
     error: null,
     store: idleStore,

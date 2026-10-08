@@ -176,9 +176,7 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
                 haStates={haStates}
                 haStatus={haStatus}
                 canManageAutomations={security.can('manage_automations')}
-                automationConfigChannelAvailable={
-                  connection.isHaManagedByParent ? connection.panelBridge.supportsAutomationConfig : true
-                }
+                automationConfigChannelAvailable={connection.capabilities.automationConfig}
                 onCallService={connection.callHaService}
                 onCallRest={connection.callHaRest}
                 onCallApi={connection.callHaApi}

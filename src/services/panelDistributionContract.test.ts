@@ -1,6 +1,7 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
+import { APP_URL_PATH, STATIC_URL_PATH } from '../navigation/servedPaths';
 import { must } from '../test/must';
 
 const PANEL_ELEMENT_NAME = 'ha-dashboard-builder-panel';
@@ -130,6 +131,14 @@ describe('Home Assistant panel distribution contract', () => {
     expect(pythonConstant(deployScript, 'STATIC_URL_PATH')).toBe(
       pythonConstant(readProjectFile('custom_components/casaui/const.py'), 'STATIC_URL_PATH'),
     );
+    // The app names the same address when it asks how it is running.
+    expect(pythonConstant(readProjectFile('custom_components/casaui/const.py'), 'STATIC_URL_PATH')).toBe(
+      JSON.stringify(STATIC_URL_PATH),
+    );
+    // Two addresses, neither inside the other: a page under one is never
+    // taken for a page under the other.
+    expect(APP_URL_PATH.startsWith(STATIC_URL_PATH)).toBe(false);
+    expect(STATIC_URL_PATH.startsWith(APP_URL_PATH)).toBe(false);
 
     // Each read-only call names a command the integration defines.
     const integrationDirectory = 'custom_components/casaui';

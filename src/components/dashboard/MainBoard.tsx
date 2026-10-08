@@ -209,7 +209,7 @@ function MainBoardShell({
   // The sidebar choice from Settings lives on the account; this applies it on
   // whichever device Casa UI is opened on.
   useAccountSidebarPreference({
-    isBridgeAvailable: Boolean(connection.isHaManagedByParent),
+    isBridgeAvailable: connection.capabilities.haShell,
     isConnected: isHaConnected,
     callHaApi,
   });
@@ -323,7 +323,7 @@ function MainBoardShell({
       entityRegistry={registries.entities}
       deviceRegistry={registries.devices}
       areas={connection.haAreas}
-      supportsRadioStream={connection.panelBridge.supportsRadioStream}
+      supportsRadioStream={connection.capabilities.radioStream}
     >
     {/* This browser as a device: played on and controlled once its owner opts in. */}
     <DeviceAgentProvider
