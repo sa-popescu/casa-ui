@@ -301,3 +301,140 @@ describe('Irrigation first run on a home with no irrigation', () => {
     expect(screen.getAllByText('Only Owners and Admins can add zones.').length).toBeGreaterThan(0);
   });
 });
+
+describe('Irrigation automations and the connection', () => {
+  const RAIN_SENSOR_SWITCH = 'Enable or disable the rain sensor for automation logic';
+  const STORED_SESSION_KEY = 'hass_auth_tokens';
+  // Two zones wired to a valve and scheduled, and one with nothing to drive.
+  const zones = [
+    { id: 'north-lawn', name: 'North lawn', entityId: 'switch.irrigation_north_lawn', days: ['mon', 'thu'], startTimes: ['06:00'] },
+    { id: 'roses', name: 'Roses', entityId: 'switch.irrigation_roses', days: ['tue'], startTimes: ['07:30'] },
+    { id: 'unwired', name: 'Unwired', entityId: '' },
+  ];
+
+  function renderIrrigation(props) {
+    const onNotify = vi.fn();
+    render(
+      <AppGallery
+        suppressBrowserNavigation
+        navigationRoute="/appgallery/irrigation"
+        canConfigureApps
+        currentUserId="owner-1"
+        haConnected
+        haEntityIds={['switch.irrigation_north_lawn', 'switch.irrigation_roses']}
+        onNotify={onNotify}
+        {...props}
+      />,
+    );
+    return onNotify;
+  }
+
+  // The page must reach Home Assistant through the connection alone: no
+  // request of its own, and no look at a session kept in storage.
+  function watchOwnAccess() {
+    const fetchMock = vi.fn(async () => {
+      throw new Error('the page made a request of its own');
+    });
+    vi.stubGlobal('fetch', fetchMock);
+    const readStorage = vi.spyOn(Storage.prototype, 'getItem');
+    return {
+      fetchMock,
+      sessionReads: () => readStorage.mock.calls.filter(([key]) => key === STORED_SESSION_KEY),
+    };
+  }
+
+  beforeEach(() => {
+    storeIrrigationConfiguration({ zones });
+    // A session another page of this address may have left behind.
+    window.localStorage.setItem(STORED_SESSION_KEY, JSON.stringify({ access_token: 'not-for-this-page' }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+    vi.unstubAllGlobals();
+  });
+
+  it('saves a zone schedule through the connection', async () => {
+    const own = watchOwnAccess();
+    const onCallRest = vi.fn(async () => ({ result: 'ok' }));
+    const onNotify = renderIrrigation({ onCallRest });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Schedule North lawn' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith('info', 'Automation saved to Home Assistant: irrigation_north-lawn'),
+    );
+    expect(onCallRest).toHaveBeenCalledTimes(1);
+    expect(onCallRest).toHaveBeenCalledWith(
+      'POST',
+      'config/automation/config/irrigation_north-lawn',
+      expect.objectContaining({ id: 'irrigation_north-lawn', mode: 'single' }),
+    );
+    expect(own.fetchMock).not.toHaveBeenCalled();
+    expect(own.sessionReads()).toEqual([]);
+  });
+
+  it('shows why a zone schedule was refused', async () => {
+    const onCallRest = vi.fn(async () => {
+      throw new Error('Only administrators can change automations.');
+    });
+    const onNotify = renderIrrigation({ onCallRest });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Schedule North lawn' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith(
+        'alert',
+        'Could not save the automation. Only administrators can change automations.',
+      ),
+    );
+    // The schedule stays open for another try.
+    expect(screen.getByRole('button', { name: 'Save schedule' })).toBeTruthy();
+  });
+
+  it('saves every wired zone once when the rain sensor is switched', async () => {
+    const own = watchOwnAccess();
+    const onCallRest = vi.fn(async () => ({ result: 'ok' }));
+    const onNotify = renderIrrigation({ onCallRest });
+
+    fireEvent.click(screen.getAllByRole('switch', { name: RAIN_SENSOR_SWITCH })[0]);
+
+    await waitFor(() => expect(onNotify).toHaveBeenCalledWith('info', '2 automations saved · 1 skipped.'));
+    expect(onCallRest.mock.calls.map(([method, path]) => [method, path])).toEqual([
+      ['POST', 'config/automation/config/irrigation_north-lawn'],
+      ['POST', 'config/automation/config/irrigation_roses'],
+    ]);
+    expect(own.fetchMock).not.toHaveBeenCalled();
+    expect(own.sessionReads()).toEqual([]);
+  });
+
+  it('says how many zones the rain sensor switch could not save', async () => {
+    const onCallRest = vi.fn(async (_method, path) => {
+      if (path.endsWith('irrigation_roses')) throw new Error('HTTP 500');
+      return { result: 'ok' };
+    });
+    const onNotify = renderIrrigation({ onCallRest });
+
+    fireEvent.click(screen.getAllByRole('switch', { name: RAIN_SENSOR_SWITCH })[0]);
+
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith('alert', 'Sensor updated, but 1 automations were not saved.'),
+    );
+  });
+
+  it('fails the save without a connection to carry it, and tries nothing of its own', async () => {
+    const own = watchOwnAccess();
+    const onNotify = renderIrrigation({ haUrl: 'https://ha.example.test', haToken: 'pasted-token' });
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Schedule North lawn' })[0]);
+    fireEvent.click(screen.getByRole('button', { name: 'Save schedule' }));
+
+    await waitFor(() =>
+      expect(onNotify).toHaveBeenCalledWith('alert', expect.stringContaining('Could not save the automation.')),
+    );
+    expect(own.fetchMock).not.toHaveBeenCalled();
+    expect(own.sessionReads()).toEqual([]);
+  });
+});

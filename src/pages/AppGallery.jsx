@@ -38,7 +38,7 @@ import {
   createHaAppConfigurationsRepository,
   IRRIGATION_CONFIGURATION_CACHE_KEY,
 } from '../services/haAppConfigurationsRepository';
-import { loadHassAuthTokensFromStorage, normalizeHassUrl } from '../services/haLive';
+import { normalizeHassUrl } from '../services/haLive';
 import { useI18n } from '../i18n/I18nProvider';
 import {
   CalendarDays,
@@ -132,56 +132,11 @@ const DEFAULT_IRRIGATION_CONFIG = {
   zones: [...DEFAULT_IRRIGATION_ZONES],
 };
 
-async function readHaErrorResponse(response) {
-  let payload = null;
-  try {
-    payload = await response.json();
-  } catch {
-    payload = null;
-  }
-
-  if (payload && typeof payload === 'object') {
-    if (typeof payload.message === 'string' && payload.message.trim()) {
-      return payload.message.trim();
-    }
-    if (typeof payload.error === 'string' && payload.error.trim()) {
-      return payload.error.trim();
-    }
-  }
-
-  return `HTTP ${response.status}`;
-}
-
 function toErrorMessage(error, fallback) {
   if (error instanceof Error && error.message.trim()) {
     return error.message.trim();
   }
   return fallback;
-}
-
-async function resolveHaApiContext(haUrl, haToken) {
-  const directUrl = normalizeHassUrl(haUrl ?? '');
-  const directToken = typeof haToken === 'string' ? haToken.trim() : '';
-  const storedTokens = directToken ? undefined : await loadHassAuthTokensFromStorage();
-  const oauthUrl = normalizeHassUrl(storedTokens?.hassUrl ?? '');
-  const oauthToken =
-    typeof storedTokens?.access_token === 'string' ? storedTokens.access_token.trim() : '';
-  const baseUrl = directUrl || oauthUrl;
-  const token = directToken || oauthToken;
-
-  // This helper is module scoped and cannot translate, so it reports a
-  // stable code and the caller turns it into a message.
-  if (!baseUrl) {
-    const error = new Error('Home Assistant URL missing');
-    error.code = 'ha_url_missing';
-    throw error;
-  }
-  if (!token) {
-    const error = new Error('Home Assistant token missing');
-    error.code = 'ha_token_missing';
-    throw error;
-  }
-  return { baseUrl, token };
 }
 
 function normalizeEntityId(value) {
@@ -945,6 +900,7 @@ function IrrigationDashboardView({
   haToken = '',
   onCallService,
   onCallApi,
+  onCallRest,
   onNotify,
   navigationRoute = '',
   onNavigate = navigateTo,
@@ -1832,23 +1788,13 @@ function IrrigationDashboardView({
     }
 
     try {
-      const { baseUrl, token } = await resolveHaApiContext(haUrl, haToken);
-      const response = await fetch(
-        `${baseUrl}/api/config/automation/config/${encodeURIComponent(automationId)}`,
-        {
-          method: 'POST',
-          headers: {
-            Authorization: `Bearer ${token}`,
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify(automationPayload),
-        },
-      );
-
-      if (!response.ok) {
-        const errorMessage = await readHaErrorResponse(response);
-        throw new Error(`HTTP ${response.status}: ${errorMessage}`);
+      // The connection carries the save: the panel's REST channel inside Home
+      // Assistant, the direct connection's own request elsewhere. This page
+      // holds no token for it and reads none.
+      if (typeof onCallRest !== 'function') {
+        throw new Error(t('common.error.restFailed'));
       }
+      await onCallRest('POST', `config/automation/config/${automationId}`, automationPayload);
 
       console.log('[Irrigation] Automation saved via Home Assistant REST API', {
         automation_id: automationId,
@@ -1859,19 +1805,9 @@ function IrrigationDashboardView({
       return true;
     } catch (error) {
       const rawMessage = toErrorMessage(error, t('common.error.unknown'));
-      const networkLikeFailure =
-        error instanceof TypeError && /fetch/i.test(rawMessage.toLowerCase());
-      const credentialKey =
-        error?.code === 'ha_url_missing'
-          ? 'common.haUrlMissing'
-          : error?.code === 'ha_token_missing'
-            ? 'common.haTokenMissing'
-            : null;
-      const detailMessage = credentialKey
-        ? t(credentialKey)
-        : networkLikeFailure
-          ? t('common.error.restFailed')
-          : rawMessage;
+      // What a browser says when the request never left or never arrived.
+      const networkLikeFailure = /failed to fetch|networkerror|load failed/i.test(rawMessage);
+      const detailMessage = networkLikeFailure ? t('common.error.restFailed') : rawMessage;
 
       if (notifyError && typeof onNotify === 'function') {
         onNotify('alert', `${t('irrigation.notify.automationFailed')} ${detailMessage}`);
@@ -2603,6 +2539,7 @@ function IrrigationDashboardView({
  * @property {string=} haToken
  * @property {import('../components/dashboard/mainboard/useAdminGuards').HaServiceCaller} [onCallService]
  * @property {(message: Record<string, unknown>, options?: { reportError?: boolean }) => Promise<unknown>} [onCallApi]
+ * @property {import('../components/dashboard/mainboard/useAdminGuards').HaRestCaller} [onCallRest]
  * @property {(type: import('../context/NotificationProvider').NotificationType, message: string) => unknown} [onNotify]
  * @property {(path: string) => void} [onNavigate]
  */
@@ -2622,6 +2559,7 @@ export function AppGallery({
   haToken = '',
   onCallService,
   onCallApi,
+  onCallRest,
   onNotify,
   onNavigate: externalOnNavigate,
 } = {}) {
@@ -2656,6 +2594,7 @@ export function AppGallery({
         haToken={haToken}
         onCallService={onCallService}
         onCallApi={onCallApi}
+        onCallRest={onCallRest}
         onNotify={onNotify}
         navigationRoute={navigationRoute}
         onNavigate={handleNavigate}

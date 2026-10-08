@@ -146,4 +146,28 @@ describe('SettingsHomeAssistantSection', () => {
     expect(await screen.findByText('OAuth non disponibile')).toBeTruthy();
     expect(onStartOAuth).toHaveBeenCalledTimes(1);
   });
+
+  it('offers no sign-in inside a frame, only the pasted token', () => {
+    // A frame whose parent page is not Home Assistant's panel: the full form
+    // is shown, and Casa UI starts no sign-in from inside a frame.
+    const originalParent = Object.getOwnPropertyDescriptor(window, 'parent');
+    Object.defineProperty(window, 'parent', { configurable: true, value: {} });
+    try {
+      render(<SettingsHomeAssistantSection {...baseProps} />);
+
+      expect(screen.queryByRole('button', { name: 'Accedi con OAuth' })).toBeNull();
+      expect(screen.queryByText(/L’accesso con OAuth è consigliato/)).toBeNull();
+      expect(screen.getByRole('button', { name: 'Connetti' })).toBeTruthy();
+      expect(screen.getByDisplayValue('secret-token')).toBeTruthy();
+    } finally {
+      if (originalParent) Object.defineProperty(window, 'parent', originalParent);
+    }
+  });
+
+  it('recommends the sign-in on a page of its own', () => {
+    render(<SettingsHomeAssistantSection {...baseProps} />);
+
+    expect(screen.getByRole('button', { name: 'Accedi con OAuth' })).toBeTruthy();
+    expect(screen.getByText(/L’accesso con OAuth è consigliato/)).toBeTruthy();
+  });
 });

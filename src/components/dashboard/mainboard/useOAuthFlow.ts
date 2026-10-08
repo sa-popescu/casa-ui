@@ -15,6 +15,7 @@ import {
   type HaOAuthStatePayload,
 } from '../../../security/oauthState';
 import type { HaConnectionStatus } from '../../../services/haConnectionState';
+import { isPanelRuntime } from '../../../services/runtimeMode';
 import { createOAuthNonce } from './mainBoardNavigation';
 
 const HA_OAUTH_CALLBACK_PARAM = 'ha_oauth_callback';
@@ -24,6 +25,11 @@ const HA_OAUTH_SESSION_STATE_KEY = 'ha.dashboard.oauth.state';
  * Signing in to Home Assistant with OAuth for the direct connection: the
  * callback exchange, the reconnect with stored tokens, and the way back to the
  * connection setup. The panel bridge never needs any of it.
+ *
+ * Inside a frame none of it runs. The session in storage there belongs to the
+ * page around the frame, or to Casa UI as a page of its own on the same
+ * address: the frame does not read it, connect with it, replace it or delete
+ * it, and it starts and finishes no sign-in of its own.
  */
 export function useOAuthFlow({
   canUseBrowserRouteNavigation,
@@ -55,7 +61,7 @@ export function useOAuthFlow({
 
   // The redirect back from Home Assistant's authorize page.
   useEffect(() => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || isPanelRuntime()) {
       return;
     }
 
@@ -160,6 +166,9 @@ export function useOAuthFlow({
 
   // Tokens stored by an earlier sign-in: point the connection at their server.
   useEffect(() => {
+    if (isPanelRuntime()) {
+      return;
+    }
     if (haStatus !== 'disconnected') {
       return;
     }
@@ -195,7 +204,7 @@ export function useOAuthFlow({
 
   // ...and connect once the address is that server's.
   useEffect(() => {
-    if (!pendingStoredOAuthReconnectUrl) {
+    if (!pendingStoredOAuthReconnectUrl || isPanelRuntime()) {
       return;
     }
     if (haStatus !== 'disconnected') {
@@ -213,7 +222,7 @@ export function useOAuthFlow({
   }, [connectHa, haStatus, haToken, haUrl, pendingStoredOAuthReconnectUrl]);
 
   const startHomeAssistantOAuth = async () => {
-    if (typeof window === 'undefined') {
+    if (typeof window === 'undefined' || isPanelRuntime()) {
       return;
     }
 
@@ -250,6 +259,12 @@ export function useOAuthFlow({
   };
 
   const returnToHomeAssistantConnection = () => {
+    if (isPanelRuntime()) {
+      // Nothing to sign in to from here, and nothing of this page's to
+      // forget: the button tries the connection again, as Retry does.
+      void connectHa();
+      return;
+    }
     disconnectHa();
     clearHassAuthTokensStorage();
     window.sessionStorage.removeItem(HA_OAUTH_SESSION_STATE_KEY);

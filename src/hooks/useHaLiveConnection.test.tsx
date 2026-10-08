@@ -1,6 +1,7 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HA_CONNECTION_OFFLINE_DELAY_MS } from '../services/haConnectionState';
+import { HASS_TOKENS_KEY } from '../services/haLive';
 import { at, must } from '../test/must';
 import { useHaLiveConnection } from './useHaLiveConnection';
 import { MAX_BRIDGE_STATES, REQUEST_TIMEOUT_MS } from './useHaPanelBridgeConnection';
@@ -36,7 +37,9 @@ const mocks = vi.hoisted(() => {
     callService: vi.fn(
       async (_connection: unknown, _domain: string, _service: string, _data: unknown): Promise<unknown> => undefined,
     ),
-    createConnection: vi.fn(async () => connection),
+    createConnection: vi.fn(async (): Promise<typeof connection> => connection),
+    createLongLivedTokenAuth: vi.fn(() => ({ type: 'token' })),
+    getAuth: vi.fn(async () => ({ type: 'oauth' })),
     subscribeEntities: vi.fn((_connection: unknown, callback: (entities: Record<string, unknown>) => void) => {
       callback({
         'light.test': {
@@ -62,8 +65,8 @@ vi.mock('home-assistant-js-websocket', () => ({
   ERR_INVALID_AUTH_CALLBACK: 6,
   callService: mocks.callService,
   createConnection: mocks.createConnection,
-  createLongLivedTokenAuth: vi.fn(() => ({ type: 'token' })),
-  getAuth: vi.fn(async () => ({ type: 'oauth' })),
+  createLongLivedTokenAuth: mocks.createLongLivedTokenAuth,
+  getAuth: mocks.getAuth,
   subscribeEntities: mocks.subscribeEntities,
 }));
 
@@ -78,6 +81,8 @@ function resetLibrary() {
   mocks.connection.sendMessagePromise.mockClear();
   mocks.callService.mockClear();
   mocks.createConnection.mockClear();
+  mocks.createLongLivedTokenAuth.mockClear();
+  mocks.getAuth.mockClear();
   mocks.subscribeEntities.mockClear();
 }
 
@@ -476,5 +481,385 @@ describe('the states the direct connection hands to the store', () => {
     const result = await connected();
 
     expect(Object.keys(result.current.store.getSnapshot())).toHaveLength(MAX_BRIDGE_STATES);
+  });
+});
+
+const SESSION_EXPIRED = 'The Home Assistant session is no longer valid. Please sign in again.';
+const HALF_AN_HOUR_MS = 30 * 60_000;
+// What an earlier sign-in left in storage. The values are made up.
+const STORED_SESSION = JSON.stringify({
+  hassUrl: 'https://ha.example.test',
+  clientId: 'https://ha.example.test/',
+  expires: 1,
+  refresh_token: 'stored-refresh',
+  access_token: 'stored-access',
+  expires_in: 1800,
+});
+
+const originalParent = Object.getOwnPropertyDescriptor(window, 'parent');
+
+function insideFrame() {
+  Object.defineProperty(window, 'parent', { configurable: true, value: {} });
+}
+
+function leaveFrame() {
+  if (originalParent) {
+    Object.defineProperty(window, 'parent', originalParent);
+  }
+}
+
+// A session as the library holds it: an access token that runs out, and a
+// refresh token to get the next one with. `renewal` stands in for Home
+// Assistant's answer to that request.
+function session(msLeft: number, renewal: () => Promise<void> = async () => undefined) {
+  const auth = {
+    data: {
+      hassUrl: 'https://ha.example.test',
+      clientId: 'https://ha.example.test/',
+      refresh_token: 'refresh',
+      access_token: 'old',
+      expires: Date.now() + msLeft,
+      expires_in: 1800,
+    },
+    get accessToken() {
+      return auth.data.access_token;
+    },
+    refreshAccessToken: vi.fn(async () => {
+      await renewal();
+      auth.data = { ...auth.data, access_token: 'new', expires: Date.now() + HALF_AN_HOUR_MS };
+    }),
+  };
+  return auth;
+}
+
+// A token pasted into Settings: no refresh token, and no end worth naming.
+function pastedToken() {
+  return {
+    data: {
+      hassUrl: 'https://ha.example.test',
+      clientId: null,
+      refresh_token: '',
+      access_token: 'pasted',
+      expires: Date.now() + 1e11,
+      expires_in: 1e11,
+    },
+    accessToken: 'pasted',
+    refreshAccessToken: vi.fn(async () => undefined),
+  };
+}
+
+// Home Assistant's REST side: answers each request in turn with the next status.
+function restAnswers(...statuses: number[]) {
+  const remaining = [...statuses];
+  const fetchMock = vi.fn(async (_url: string, _init: RequestInit) => {
+    const status = remaining.shift() ?? 200;
+    return {
+      ok: status >= 200 && status < 300,
+      status,
+      json: async () => (status === 200 ? { id: 'morning' } : { message: '' }),
+    };
+  });
+  vi.stubGlobal('fetch', fetchMock);
+  return fetchMock;
+}
+
+function bearerOf(fetchMock: ReturnType<typeof restAnswers>, call: number) {
+  const [, init] = at(fetchMock.mock.calls, call);
+  return (init.headers as Record<string, string>).Authorization;
+}
+
+const AUTOMATION = 'config/automation/config/morning';
+
+describe('a REST call on a session whose access token runs out', () => {
+  beforeEach(resetLibrary);
+  afterEach(() => {
+    restoreTimers();
+    vi.unstubAllGlobals();
+    window.localStorage.clear();
+  });
+
+  it('sends the token as it is while it has time left', async () => {
+    const result = await connected();
+    const auth = session(HALF_AN_HOUR_MS);
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(200);
+
+    await act(async () => {
+      expect(await result.current.callRest('GET', AUTOMATION)).toEqual({ id: 'morning' });
+    });
+
+    expect(auth.refreshAccessToken).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(bearerOf(fetchMock, 0)).toBe('Bearer old');
+  });
+
+  it.each([
+    ['has expired', -1_000],
+    ['has thirty seconds left', 30_000],
+  ])('renews the token first when it %s, and sends the new one', async (_name, msLeft) => {
+    const result = await connected();
+    const auth = session(msLeft);
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(200);
+
+    await act(async () => {
+      await result.current.callRest('GET', AUTOMATION);
+    });
+
+    expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(bearerOf(fetchMock, 0)).toBe('Bearer new');
+  });
+
+  it('renews once after a 401 and tries once more', async () => {
+    const result = await connected();
+    const auth = session(HALF_AN_HOUR_MS);
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(401, 200);
+
+    await act(async () => {
+      expect(await result.current.callRest('GET', AUTOMATION)).toEqual({ id: 'morning' });
+    });
+
+    expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(bearerOf(fetchMock, 0)).toBe('Bearer old');
+    expect(bearerOf(fetchMock, 1)).toBe('Bearer new');
+  });
+
+  it('shows the second 401 and does not renew again', async () => {
+    const result = await connected();
+    const auth = session(HALF_AN_HOUR_MS);
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(401, 401, 200);
+
+    await act(async () => {
+      await expect(result.current.callRest('GET', AUTOMATION)).rejects.toThrow('HTTP 401');
+    });
+
+    expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it('takes a 401 right after a renewal as the answer', async () => {
+    const result = await connected();
+    const auth = session(30_000);
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(401, 200);
+
+    await act(async () => {
+      await expect(result.current.callRest('GET', AUTOMATION)).rejects.toThrow('HTTP 401');
+    });
+
+    expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it('asks for one renewal when several calls find the token due together', async () => {
+    const result = await connected();
+    const auth = session(-1_000);
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(200, 200, 200);
+
+    await act(async () => {
+      await Promise.all([
+        result.current.callRest('GET', AUTOMATION),
+        result.current.callRest('GET', 'config/automation/config/evening'),
+        result.current.callRest('GET', 'config/automation/config/night'),
+      ]);
+    });
+
+    expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
+    expect([0, 1, 2].map((call) => bearerOf(fetchMock, call))).toEqual(['Bearer new', 'Bearer new', 'Bearer new']);
+  });
+
+  it('stops at a renewal Home Assistant refuses, and ends nothing by itself', async () => {
+    window.localStorage.setItem(HASS_TOKENS_KEY, STORED_SESSION);
+    const result = await connected();
+    // The library's ERR_INVALID_AUTH: the refresh token was refused.
+    const auth = session(-1_000, async () => {
+      throw 2;
+    });
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(200);
+
+    await act(async () => {
+      await expect(result.current.callRest('GET', AUTOMATION)).rejects.toThrow(SESSION_EXPIRED);
+    });
+
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBe(STORED_SESSION);
+    expect(result.current.status).toBe('connected');
+
+    // The next call does not ask Home Assistant again: each try is a failed login in its log.
+    await act(async () => {
+      await expect(result.current.callRest('GET', AUTOMATION)).rejects.toThrow(SESSION_EXPIRED);
+    });
+    expect(auth.refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it('tries a renewal again after one that only failed to get through', async () => {
+    const result = await connected();
+    let attempts = 0;
+    const auth = session(-1_000, async () => {
+      attempts += 1;
+      if (attempts === 1) throw new Error('Unable to fetch tokens');
+    });
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(200);
+
+    await act(async () => {
+      await expect(result.current.callRest('GET', AUTOMATION)).rejects.toThrow('Unable to fetch tokens');
+    });
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    await act(async () => {
+      expect(await result.current.callRest('GET', AUTOMATION)).toEqual({ id: 'morning' });
+    });
+    expect(auth.refreshAccessToken).toHaveBeenCalledTimes(2);
+  });
+
+  it('never renews a pasted token, whatever Home Assistant answers', async () => {
+    const result = await connected();
+    const auth = pastedToken();
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(401, 200);
+
+    await act(async () => {
+      await expect(result.current.callRest('GET', AUTOMATION)).rejects.toThrow('HTTP 401');
+    });
+
+    expect(auth.refreshAccessToken).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(bearerOf(fetchMock, 0)).toBe('Bearer pasted');
+  });
+
+  it('counts a renewal that never answers against the time the request has', async () => {
+    const result = await connected();
+    const auth = session(-1_000, () => new Promise(() => undefined));
+    mocks.connection.options = { auth };
+    const fetchMock = restAnswers(200);
+
+    let failure: unknown = 'waiting';
+    act(() => {
+      void result.current.callRest('GET', AUTOMATION).catch((error: unknown) => {
+        failure = error;
+      });
+    });
+    await act(async () => vi.advanceTimersByTimeAsync(REQUEST_TIMEOUT_MS));
+
+    expect((failure as Error).message).toBe('The request to Home Assistant timed out.');
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe('the stored session and a frame', () => {
+  beforeEach(() => {
+    resetLibrary();
+    window.localStorage.setItem(HASS_TOKENS_KEY, STORED_SESSION);
+  });
+  afterEach(() => {
+    restoreTimers();
+    leaveFrame();
+    vi.restoreAllMocks();
+    window.localStorage.clear();
+  });
+
+  it('is never read inside a frame: connecting without a pasted token stops there', async () => {
+    insideFrame();
+    const storage = {
+      get: vi.spyOn(Storage.prototype, 'getItem'),
+      set: vi.spyOn(Storage.prototype, 'setItem'),
+      remove: vi.spyOn(Storage.prototype, 'removeItem'),
+    };
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: '' }));
+
+    await act(async () => result.current.connect());
+
+    expect(mocks.getAuth).not.toHaveBeenCalled();
+    expect(mocks.createConnection).not.toHaveBeenCalled();
+    expect(result.current.status).toBe('error');
+    expect(result.current.error).toBe('The Home Assistant connection is unavailable.');
+    for (const spy of Object.values(storage)) {
+      expect(spy.mock.calls.filter((call) => call[0] === HASS_TOKENS_KEY)).toEqual([]);
+    }
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBe(STORED_SESSION);
+  });
+
+  it('is not needed for a pasted token, which still connects inside a frame', async () => {
+    insideFrame();
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: 'pasted' }));
+
+    await act(async () => result.current.connect());
+
+    expect(mocks.getAuth).not.toHaveBeenCalled();
+    expect(mocks.createLongLivedTokenAuth).toHaveBeenCalledWith('https://ha.example.test', 'pasted');
+    expect(result.current.status).toBe('connected');
+  });
+
+  it('is what a page of its own connects with, as before', async () => {
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: '' }));
+
+    await act(async () => result.current.connect());
+
+    expect(mocks.getAuth).toHaveBeenCalledTimes(1);
+    expect(result.current.status).toBe('connected');
+  });
+
+  it('is forgotten when the connection built from it is refused for good', async () => {
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: '' }));
+    await act(async () => result.current.connect());
+
+    act(() => mocks.emit('reconnect-error', 2));
+
+    expect(result.current.status).toBe('reauth_required');
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBeNull();
+  });
+
+  it('is forgotten when Home Assistant refuses it at the first connection', async () => {
+    mocks.createConnection.mockRejectedValueOnce(2);
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: '' }));
+
+    await act(async () => result.current.connect());
+
+    expect(result.current.status).toBe('reauth_required');
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBeNull();
+  });
+
+  it('outlives a pasted token that stopped working', async () => {
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: 'pasted' }));
+    await act(async () => result.current.connect());
+
+    act(() => mocks.emit('reconnect-error', 2));
+
+    expect(result.current.status).toBe('reauth_required');
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBe(STORED_SESSION);
+  });
+
+  it('outlives a pasted token Home Assistant refuses at the first connection', async () => {
+    mocks.createConnection.mockRejectedValueOnce(2);
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: 'pasted' }));
+
+    await act(async () => result.current.connect());
+
+    expect(result.current.status).toBe('reauth_required');
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBe(STORED_SESSION);
+  });
+
+  it('outlives everything that goes wrong inside a frame', async () => {
+    insideFrame();
+    const { result } = renderHook(() => useHaLiveConnection({ url: 'https://ha.example.test', token: 'pasted' }));
+    await act(async () => result.current.connect());
+
+    act(() => mocks.emit('reconnect-error', 2));
+    expect(result.current.status).toBe('reauth_required');
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBe(STORED_SESSION);
+
+    mocks.createConnection.mockRejectedValueOnce(2);
+    await act(async () => result.current.connect());
+    expect(result.current.status).toBe('reauth_required');
+    expect(window.localStorage.getItem(HASS_TOKENS_KEY)).toBe(STORED_SESSION);
   });
 });

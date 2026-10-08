@@ -12,6 +12,7 @@ import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import { validateHassUrl, type HassUrlErrorCode } from '../../services/haLive';
+import { isPanelRuntime } from '../../services/runtimeMode';
 import type { DashboardAppearance } from '../../theme/dashboardTheme';
 import GlassToggle from '../ui/GlassToggle';
 
@@ -192,6 +193,9 @@ export function SettingsHomeAssistantSection({
     );
   }
 
+  // Inside a frame Casa UI starts no sign-in and keeps no session, so the
+  // button would do nothing: a pasted token is the one way to connect there.
+  const canOfferOAuth = !isPanelRuntime();
   const isRememberedTokenStored =
     haRememberToken && haToken.trim().length > 0 && manualTokenDraft.length === 0;
   const haUrlValidation = haUrl.trim() ? validateHassUrl(haUrl, locale) : null;
@@ -308,22 +312,26 @@ export function SettingsHomeAssistantSection({
       </div>
 
       <div className={`mt-4 ${settingsGroupClass}`}>
-        <button
-          type="button"
-          onClick={handleStartOAuth}
-          disabled={isOAuthBusy || !canStartOAuth}
-          className={`${settingsRowClass} ${rowHoverClass}`}
-        >
-          {renderSettingsIcon(KeyRound)}
-          <div className="min-w-0 flex-1">
-            <p className={settingsTitleClass}>
-              {isOAuthBusy ? t('settings.connection.oauthBusy') : t('settings.connection.oauthLogin')}
-            </p>
-          </div>
-          <ChevronRight size={16} className={subtleTextClass} />
-        </button>
+        {canOfferOAuth ? (
+          <>
+            <button
+              type="button"
+              onClick={handleStartOAuth}
+              disabled={isOAuthBusy || !canStartOAuth}
+              className={`${settingsRowClass} ${rowHoverClass}`}
+            >
+              {renderSettingsIcon(KeyRound)}
+              <div className="min-w-0 flex-1">
+                <p className={settingsTitleClass}>
+                  {isOAuthBusy ? t('settings.connection.oauthBusy') : t('settings.connection.oauthLogin')}
+                </p>
+              </div>
+              <ChevronRight size={16} className={subtleTextClass} />
+            </button>
 
-        <div className={settingsDividerClass} />
+            <div className={settingsDividerClass} />
+          </>
+        ) : null}
 
         {isConnected ? (
           <button
@@ -354,9 +362,11 @@ export function SettingsHomeAssistantSection({
         )}
       </div>
 
-      <p className={`mt-3 px-1 text-xs leading-5 ${subtleTextClass}`}>
-        {t('settings.connection.oauthRecommended')}
-      </p>
+      {canOfferOAuth ? (
+        <p className={`mt-3 px-1 text-xs leading-5 ${subtleTextClass}`}>
+          {t('settings.connection.oauthRecommended')}
+        </p>
+      ) : null}
 
       {haToken.trim().length > 0 ? (
         <p className={`mt-2 px-1 text-xs leading-5 ${subtleTextClass}`}>

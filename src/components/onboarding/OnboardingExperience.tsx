@@ -42,6 +42,7 @@ import {
   type SetupJourney,
   type SetupScanSummary,
 } from '../../services/setupJourney';
+import { isPanelRuntime } from '../../services/runtimeMode';
 import {
   parseSharedHouseConfiguration,
   type SharedHouseConfiguration,
@@ -258,7 +259,10 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     [locale],
   );
   const navigate = useNavigate();
-  const isEmbedded = useMemo(() => window.parent !== window, []);
+  // Inside a frame the setup has one way in, the page around it: it offers no
+  // address step, starts and finishes no sign-in, and leaves the session in
+  // storage alone. That session is not the frame's (see runtimeMode.ts).
+  const isEmbedded = useMemo(isPanelRuntime, []);
   const navigateInsideApp = useCallback(
     (path: string) => {
       if (!isEmbedded) {
@@ -289,7 +293,8 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   panelReadyRef.current = panelReady;
   panelConnectRef.current = panelConnection.connect;
   const [discoveryMinimumElapsed, setDiscoveryMinimumElapsed] = useState(false);
-  const usesPanelConnection = journey.connectionMethod === 'panel';
+  // A journey stored as 'direct' is read as the panel's inside a frame.
+  const usesPanelConnection = isEmbedded || journey.connectionMethod === 'panel';
   const activeConnection = usesPanelConnection ? panelConnection : connection;
   // Both are stable useCallback functions of a connection object that is new on
   // every render, so the effects below depend on them, not on the object.
@@ -301,12 +306,16 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   activeStoreRef.current = activeConnection.store;
   latestHaAreasRef.current = activeConnection.haAreas;
   const detectedEntityCount = useEntityStates(countEntities, Object.is, { store: panelConnection.store });
-  const effectivePhase =
+  const requestedPhase =
     forceConfiguration && journey.phase === 'done'
       ? usesPanelConnection
         ? 'discover'
         : 'server'
       : journey.phase;
+  // The address and sign-in steps are a page's own. A frame that finds a
+  // journey left on one of them goes back to looking for the page around it.
+  const effectivePhase =
+    isEmbedded && (requestedPhase === 'server' || requestedPhase === 'authorize') ? 'discover' : requestedPhase;
   const isDiscoveryPhase = effectivePhase === 'discover' || effectivePhase === 'detected';
 
   const updateJourney = (patch: Partial<SetupJourney>) => {
@@ -337,6 +346,8 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       navigateInsideApp('/setup?panel=1');
       return;
     }
+    // Not reached inside a frame, where the connection is always the panel's:
+    // the stored session is forgotten by a page of its own only.
     clearHassAuthTokensStorage();
     window.sessionStorage.removeItem(HA_OAUTH_SESSION_STATE_KEY);
     oauthExchangePromiseRef.current = null;
@@ -359,6 +370,19 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
       () => setDiscoveryMinimumElapsed(true),
       DISCOVERY_MINIMUM_VISIBLE_MS,
     );
+    if (isEmbedded) {
+      // No address step to fall back to: the page around the frame is asked
+      // again for as long as it has not answered.
+      const askAgainId = window.setInterval(() => {
+        if (!panelReadyRef.current) {
+          void panelConnectRef.current();
+        }
+      }, PANEL_DISCOVERY_TIMEOUT_MS);
+      return () => {
+        window.clearTimeout(minimumId);
+        window.clearInterval(askAgainId);
+      };
+    }
     const fallbackId = window.setTimeout(() => {
       if (panelReadyRef.current) {
         return;
@@ -371,7 +395,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         onJourneyChange,
       );
       navigateInsideApp('/setup?manual=1');
-    }, isEmbedded ? PANEL_DISCOVERY_TIMEOUT_MS : DIRECT_DISCOVERY_TIMEOUT_MS);
+    }, DIRECT_DISCOVERY_TIMEOUT_MS);
 
     return () => {
       window.clearTimeout(minimumId);
@@ -380,6 +404,8 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
   }, [isDiscoveryPhase, isEmbedded, navigateInsideApp, onJourneyChange]);
 
   useEffect(() => {
+    // The way back from a sign-in is never finished inside a frame.
+    if (isEmbedded) return;
     const callbackUrl = new URL(window.location.href);
     if (callbackUrl.searchParams.get(HA_OAUTH_CALLBACK_PARAM) !== '1') return;
     const code = callbackUrl.searchParams.get('code');
@@ -387,7 +413,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     const expectedState = window.sessionStorage.getItem(HA_OAUTH_SESSION_STATE_KEY);
     const validation = validateHaOAuthCallbackState(receivedState, expectedState);
     const cleanup = (path = '/setup') => {
-      window.history.replaceState({}, '', isEmbedded ? window.location.pathname : path);
+      window.history.replaceState({}, '', path);
     };
 
     if (!validation.ok || !code) {
@@ -606,6 +632,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
     const showDetectedHome = panelReady && discoveryMinimumElapsed;
     const detectedAreaCount = panelConnection.haAreas.length;
     const chooseManualConnection = () => {
+      if (isEmbedded) return;
       panelConnection.disconnect();
       persistJourney(
         {
@@ -691,9 +718,11 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
           )}
         </div>
         <WizardActions>
-          <SetupSecondaryButton onClick={chooseManualConnection}>
-            {ot('discovery.manual')}
-          </SetupSecondaryButton>
+          {isEmbedded ? null : (
+            <SetupSecondaryButton onClick={chooseManualConnection}>
+              {ot('discovery.manual')}
+            </SetupSecondaryButton>
+          )}
           {showDetectedHome ? (
             <SetupActionButton onClick={confirmDetectedHome}>{ot('discovery.use')}</SetupActionButton>
           ) : null}
@@ -704,6 +733,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
 
   if (effectivePhase === 'server' || effectivePhase === 'authorize') {
     const startOAuth = () => {
+      if (isEmbedded) return;
       const validation = validateHassUrl(hassUrl);
       if (validation.ok === false) {
         const errorKey = validation.error.includes('obbligatorio')
@@ -728,10 +758,7 @@ export function OnboardingExperience({ journey, onJourneyChange, forceConfigurat
         issuedAt: Date.now(),
       };
       const serializedState = JSON.stringify(state);
-      const callbackUrl = new URL(
-        isEmbedded ? window.location.pathname : '/setup',
-        window.location.origin,
-      );
+      const callbackUrl = new URL('/setup', window.location.origin);
       callbackUrl.searchParams.set(HA_OAUTH_CALLBACK_PARAM, '1');
       saveHaLiveConfig({ url: normalizedUrl, token: '', rememberToken: false });
       persistJourney({

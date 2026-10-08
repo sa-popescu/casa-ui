@@ -201,6 +201,7 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
                 haToken={profileSettings.haToken}
                 onCallService={connection.callHaService}
                 onCallApi={connection.callHaApi}
+                onCallRest={connection.callHaRest}
                 onNavigate={navigation.navigateWithinDashboard}
                 onNotify={props.onNotify}
               />

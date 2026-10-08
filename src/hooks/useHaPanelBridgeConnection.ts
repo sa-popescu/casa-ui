@@ -1143,6 +1143,12 @@ export function useHaPanelBridgeConnection() {
     if (!isInIframe || !isManagedByParent) {
       setStatus('error');
       setError(tRef.current('platform.bridge.notInPage'));
+      // Inside a frame the page around it may only not have answered yet. It
+      // is asked again, as on the first load; its answer replaces this error.
+      if (isInIframe) {
+        postToParent({ type: 'ha-panel-ready' });
+        postToParent({ type: 'ha-panel-request-sync' });
+      }
       return;
     }
     setIsPaused(false);

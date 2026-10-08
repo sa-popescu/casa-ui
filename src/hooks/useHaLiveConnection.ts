@@ -5,6 +5,7 @@ import {
   createLongLivedTokenAuth,
   getAuth,
   subscribeEntities,
+  type Auth,
   type Connection,
 } from 'home-assistant-js-websocket';
 import type { HassEntities } from 'home-assistant-js-websocket';
@@ -31,6 +32,7 @@ import {
 } from '../services/haConnectionState';
 import { useI18n } from '../i18n/I18nProvider';
 import { DIRECT_TRANSPORT_CAPABILITIES } from '../services/haTransport';
+import { isPanelRuntime } from '../services/runtimeMode';
 import { isRecord } from '../utils/values';
 import {
   HA_ENTITY_ID_PATTERN,
@@ -66,6 +68,11 @@ export type HaArea = {
 // Coalesce noisy sensor streams. A dashboard does not benefit from repainting
 // the whole canvas eight times per second, especially on large HA registries.
 const HA_ENTITY_UPDATE_INTERVAL_MS = 250;
+
+// A REST call renews an access token with less than this left. Home Assistant
+// records a request with an expired token as a failed login before anything
+// can be tried again, so the token is renewed ahead of time, not after.
+const ACCESS_TOKEN_RENEWAL_MARGIN_MS = 60_000;
 
 function parseAreaRegistryPayload(payload: unknown): HaArea[] {
   if (!Array.isArray(payload)) {
@@ -188,6 +195,16 @@ function withRequestTimeout<TResult>(work: Promise<TResult>, describeTimeout: ()
   });
 }
 
+// Only a session Home Assistant issued can be renewed. A pasted token comes
+// without a refresh token and is always sent as it is.
+function isRenewableSession(auth: Auth) {
+  return Boolean(auth.data.refresh_token);
+}
+
+function isAccessTokenDue(auth: Auth) {
+  return auth.data.expires - Date.now() < ACCESS_TOKEN_RENEWAL_MARGIN_MS;
+}
+
 // The two rules the panel bridge applies to states before they reach the
 // store: an entity id shaped domain.object_id with an object for a state, and
 // no more of them than the bridge would accept. `null` is a snapshot refused
@@ -222,6 +239,12 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
   const entityUpdateTimeoutRef = useRef<number | null>(null);
   // Set once a snapshot was refused for its size, so the console says it once.
   const snapshotRefusedRef = useRef(false);
+  // Renewals of an access token under way, so REST calls that find it due at
+  // the same moment share one request to Home Assistant.
+  const renewalsRef = useRef(new WeakMap<Auth, Promise<void>>());
+  // Sessions Home Assistant refused to renew. Each further attempt would be
+  // one more failed login in its log, so none is made.
+  const refusedSessionsRef = useRef(new WeakSet<Auth>());
   const statusRef = useRef<HaConnectionStatus>('disconnected');
   const manualDisconnectRef = useRef(false);
   // Bumped by every connect() call. A call whose generation is stale lost a
@@ -476,6 +499,20 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       return;
     }
 
+    // Inside a frame the session in storage is not this page's to use: it
+    // belongs to the page around it, or to Casa UI as a page of its own on
+    // the same address. Without a pasted token there is nothing to connect
+    // with, and getAuth would either read that session or send the frame off
+    // to sign in.
+    if (!tokenValue && isPanelRuntime()) {
+      updateStatus('error');
+      setError(t('platform.connection.unavailable'));
+      return;
+    }
+    // The stored session is forgotten only by a connection that was built
+    // from it. A pasted token that stopped working says nothing about it.
+    const mayForgetStoredSession = () => !tokenValue && !isPanelRuntime();
+
     manualDisconnectRef.current = false;
     teardownConnection(false);
     updateStatus('connecting');
@@ -527,7 +564,9 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         if (isHaAuthenticationFailure(eventData)) {
           clearOfflineTimeout();
           clearWatchdog();
-          clearHassAuthTokensStorage();
+          if (mayForgetStoredSession()) {
+            clearHassAuthTokensStorage();
+          }
           updateStatus('reauth_required');
           setError(t('platform.connection.sessionExpired'));
           return;
@@ -600,7 +639,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
         return;
       }
       const failureStatus = classifyHaConnectionFailure(err);
-      if (!tokenValue && failureStatus === 'reauth_required') {
+      if (failureStatus === 'reauth_required' && mayForgetStoredSession()) {
         clearHassAuthTokensStorage();
       }
       updateStatus(failureStatus);
@@ -700,6 +739,42 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     [t],
   );
 
+  // A new access token for a session, asked for once however many REST calls
+  // find it due together. A session Home Assistant refuses to renew is
+  // remembered and not asked about again. Nothing here ends the session: the
+  // stored tokens and the status are left to the socket, which meets the same
+  // refusal on its next reconnect and then asks the user to sign in.
+  const renewAccessToken = useCallback(
+    (auth: Auth) => {
+      if (refusedSessionsRef.current.has(auth)) {
+        return Promise.reject(new Error(t('platform.connection.sessionExpired')));
+      }
+      const underWay = renewalsRef.current.get(auth);
+      if (underWay) {
+        return underWay;
+      }
+      const renewal = auth
+        .refreshAccessToken()
+        .catch((renewalError: unknown) => {
+          if (isHaAuthenticationFailure(renewalError)) {
+            refusedSessionsRef.current.add(auth);
+            throw new Error(t('platform.connection.sessionExpired'));
+          }
+          throw new Error(
+            renewalError instanceof Error && renewalError.message.trim()
+              ? renewalError.message.trim()
+              : t('platform.connection.requestFailed'),
+          );
+        })
+        .finally(() => {
+          renewalsRef.current.delete(auth);
+        });
+      renewalsRef.current.set(auth, renewal);
+      return renewal;
+    },
+    [t],
+  );
+
   // Same allow-list as the panel bridge, applied before the request leaves the
   // app, so the direct connection cannot reach a path the iframe could not.
   const callRest = useCallback(
@@ -713,64 +788,87 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       }
       const auth = connection.options.auth;
       const baseUrl = auth?.data?.hassUrl ? auth.data.hassUrl.replace(/\/+$/, '') : '';
-      const accessToken = auth?.accessToken ?? '';
-      if (!baseUrl || !accessToken) {
+      if (!auth || !baseUrl || !auth.accessToken) {
         throw new Error(t('platform.connection.unavailable'));
       }
 
-      const headers: Record<string, string> = { Authorization: `Bearer ${accessToken}` };
-      if (method === 'POST') {
-        headers['Content-Type'] = 'application/json';
-      }
-
-      // One limit for the whole request, the time the panel bridge gives one.
-      // Past it the fetch is aborted, whether it was still sending or reading.
+      // One limit for the whole request, the time the panel bridge gives one:
+      // a renewal of the token and a second try are inside it. Past it the
+      // fetch is aborted, whether it was still sending or reading.
       const deadline = new AbortController();
       const timeoutId = globalThis.setTimeout(() => deadline.abort(), REQUEST_TIMEOUT_MS);
-      let response: Response;
-      let payload: unknown = null;
-      try {
+      const timedOut = new Promise<never>((_resolve, reject) => {
+        deadline.signal.addEventListener('abort', () => {
+          reject(new RequestTimeoutError(t('platform.bridge.requestTimeout')));
+        });
+      });
+
+      // The token is read for each try, so a second one carries the renewed token.
+      const send = async () => {
+        const headers: Record<string, string> = { Authorization: `Bearer ${auth.accessToken}` };
+        if (method === 'POST') {
+          headers['Content-Type'] = 'application/json';
+        }
         try {
-          response = await fetch(`${baseUrl}/api/${path}`, {
+          return await fetch(`${baseUrl}/api/${path}`, {
             method,
             headers,
             body: method === 'POST' ? JSON.stringify(data) : undefined,
             signal: deadline.signal,
           });
         } catch (networkError) {
-          if (deadline.signal.aborted) {
-            throw new RequestTimeoutError(t('platform.bridge.requestTimeout'));
-          }
           throw new Error(
             networkError instanceof Error && networkError.message.trim()
               ? networkError.message.trim()
               : t('platform.connection.requestFailed'),
           );
         }
+      };
 
+      const request = async () => {
+        // At most one renewal per call: ahead of time when the token is about
+        // to expire, or after a 401 when it was not. A 401 that follows a
+        // renewal is the answer.
+        let renewed = false;
+        const renew = async () => {
+          renewed = true;
+          await renewAccessToken(auth);
+        };
+        const renewable = isRenewableSession(auth);
+        if (renewable && (isAccessTokenDue(auth) || refusedSessionsRef.current.has(auth))) {
+          await renew();
+        }
+        let response = await send();
+        if (response.status === 401 && renewable && !renewed) {
+          await renew();
+          response = await send();
+        }
+
+        let payload: unknown = null;
         try {
           payload = await response.json();
         } catch {
-          if (deadline.signal.aborted) {
-            throw new RequestTimeoutError(t('platform.bridge.requestTimeout'));
-          }
           payload = null;
         }
+
+        if (!response.ok) {
+          const message =
+            payload && typeof payload === 'object' && typeof (payload as { message?: unknown }).message === 'string'
+              ? (payload as { message: string }).message.trim()
+              : '';
+          throw new Error(message || `HTTP ${response.status}`);
+        }
+
+        return payload as TResponse;
+      };
+
+      try {
+        return await Promise.race([request(), timedOut]);
       } finally {
         globalThis.clearTimeout(timeoutId);
       }
-
-      if (!response.ok) {
-        const message =
-          payload && typeof payload === 'object' && typeof (payload as { message?: unknown }).message === 'string'
-            ? (payload as { message: string }).message.trim()
-            : '';
-        throw new Error(message || `HTTP ${response.status}`);
-      }
-
-      return payload as TResponse;
     },
-    [t],
+    [renewAccessToken, t],
   );
 
   useEffect(() => () => {
