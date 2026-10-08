@@ -19,6 +19,48 @@ user documentation starts at the [README](../README.md), and the
   token: everything goes through the panel bridge with the signed-in user's
   session.
 
+## The connection to Home Assistant
+
+Casa UI runs in one of three ways, and `src/services/runtimeMode.ts` is the one
+place that says which: `panel` (inside a frame), `standalone` (a page of its
+own under `/casaui_app` on Home Assistant's address, not served yet) or
+`external` (any other page of its own, the dev server for one). A frame always
+wins over the address.
+
+A connection is one of two transports with one contract,
+`src/services/haTransport.ts`:
+
+- `panel`, `useHaPanelBridgeConnection`: the parent page's session, through the
+  bridge. Used whenever the parent page answers;
+- `direct`, `useHaLiveConnection`: a websocket the page opens itself, with a
+  pasted token or a session from a sign-in.
+
+Each says what it can do (`capabilities`: registry events, the automation REST
+channel, signed paths for the camera and the radio, Home Assistant's shell
+around the app), and the board asks that instead of asking where it runs.
+
+What leaves the app is the same in both. The direct transport passes every
+`callApi`, `callService` and `callRest` through the validators the bridge hook
+uses (`validatePanelApiMessage`, `validatePanelServiceRequest`,
+`validatePanelRestRequest`) before anything reaches its socket; its own
+messages (the entity subscription, registry events, the area list, the ping)
+are the written exception. A refused command is an `Error` with Home
+Assistant's message and code on both, a request waits 15 seconds on both, and
+states pass the same two rules before they reach the store. Three tests hold
+this together: `panelBridgeAllowList.test.ts` (the panel script's list and the
+app's are the same set), `directTransportAllowList.test.ts` (sample messages
+sent through the direct hook, with its socket watched) and the
+`panelBridge*.test.ts` tables.
+
+Inside a frame the session in the browser's storage is never the frame's: it
+belongs to the page around it or to the standalone page on the same address.
+There the app does not read it, connect with it, replace it or delete it, and
+starts and finishes no sign-in. `scripts/token-surface-contract.mjs` names the
+only files that may touch a stored session, a pasted token, a sign-in, the
+library's session objects, an `Authorization` header or a signed path, each
+with its reason, and `tokenSurfaceContract.test.ts` fails when another file
+does, or when a named file no longer does.
+
 ## Testing layers
 
 Casa UI is tested at three levels, each catching what the one before cannot:

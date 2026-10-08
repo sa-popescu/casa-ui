@@ -31,6 +31,21 @@
 
 ### Fixed
 
+- The irrigation app saves from inside Home Assistant. Saving a zone's
+  schedule, and the rain sensor switch, which saves every zone again, asked
+  for a token the panel never has and answered "token missing". Both now go
+  through the connection, as the automation editor's save does: the rain
+  sensor switch rewrites the automation of every zone that drives a valve,
+  and a user who may not manage automations is told so before anything is
+  sent.
+- Outside the panel, a request to Home Assistant's automation storage no
+  longer goes out with an access token that has run out. Home Assistant
+  records such a request as a failed login. The token is now renewed when
+  less than a minute of it is left, and once more after a refusal, before
+  the request is tried a second time.
+- A pasted token that stops working no longer signs out a session kept in
+  the same browser. Only a connection that was built from that session
+  forgets it.
 - The relay that plays sound on a Casa UI device hands on sound and video
   only. It answers from Home Assistant's own address without a sign-in, and
   it used to hand on whatever a source answered, a web page included, which a
@@ -93,6 +108,26 @@
 
 ### Changed
 
+- The first-run setup inside Home Assistant no longer offers "Configure
+  manually", and no longer moves to the address step by itself when the page
+  around it is slow to answer: it keeps looking for that page and asks it
+  again. Inside Home Assistant that page is the only way in.
+- Inside a frame Casa UI never reads, creates or deletes a session stored in
+  the browser. It starts and finishes no sign-in there, "Log in again" on the
+  connection notice tries the connection again, and Settings shows no "Sign in
+  with OAuth". A frame that is not Home Assistant's panel connects with a
+  pasted token only. This comes before Casa UI as a page of its own, which
+  will keep its session in that storage.
+- Outside the panel the connection now behaves as the panel's does. It
+  refuses the message types the panel refuses before anything is sent, a
+  command Home Assistant refuses carries Home Assistant's own words, a request
+  gives up after 15 seconds, and states pass the same two checks before they
+  are shown.
+- Three more contract tests run with every `npm run verify`: the panel script
+  and the app allow exactly the same message types; real messages are sent
+  through the direct connection and its socket is watched; and tokens,
+  sign-in, sockets and Authorization headers stay in the files named in
+  `scripts/token-surface-contract.mjs`.
 - The limit on the build's total size is 6.8 MB (it was 6.0 MB, and the
   devices' own pages crossed it). The limit on what every start downloads
   first stays where it was.
