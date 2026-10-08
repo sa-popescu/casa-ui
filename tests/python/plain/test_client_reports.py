@@ -332,16 +332,9 @@ def test_a_report_that_cannot_be_written_as_json_is_refused(overrides: dict[str,
     assert verdict(**overrides) == NOT_JSON
 
 
-# Known defect. client_reports.py lines 154 and 156 look the level and the kind
-# up in a frozenset, and a list or an object cannot be looked up in one: the
-# check raises TypeError, not InvalidReportError. submit() only catches the
-# second, so one such report costs the whole call (the websocket suite pins what
-# the caller sees, in tests/python/ha/test_client_log_ws.py).
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason="Known defect: a list or an object for level or kind raises TypeError (client_reports.py:154 and 156)",
-)
+# A list or an object cannot be looked up in the set of levels or kinds at
+# all, so the check asks for text first. Without that it raised TypeError,
+# which submit() does not catch, and one such report cost the whole call.
 @pytest.mark.parametrize(
     ("overrides", "problem"),
     [

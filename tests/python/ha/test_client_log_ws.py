@@ -574,26 +574,20 @@ async def test_the_reports_outlive_a_reload_of_the_entry(
     assert listing["totals"] == counts(accepted=2)
 
 
-# ── A known defect ───────────────────────────────────────────────────────────
+# ── One bad report never costs the batch ─────────────────────────────────────
 
 
-async def test_today_one_report_with_a_list_for_its_level_costs_the_whole_call(
-    member: MockHAClientWebSocket, client_log: ClientReportJournal, caplog: pytest.LogCaptureFixture
+@pytest.mark.parametrize("field", ["level", "kind"])
+async def test_one_report_with_a_list_for_its_level_or_kind_is_rejected_and_the_others_are_taken(
+    member: MockHAClientWebSocket, client_log: ClientReportJournal, caplog: pytest.LogCaptureFixture, field: str
 ) -> None:
-    # Known defect, pinned as it is today. A report that does not fit should be
-    # counted as rejected and the two good ones taken. But a level (or a kind)
-    # that is a list makes validate_report raise TypeError, which nothing here
-    # catches (client_reports.py lines 154 and 156): Home Assistant answers
-    # "unknown_error" and writes a traceback, and the good reports are lost.
-    # The plain suite holds the same defect as an expected failure
-    # (test_client_reports.py); fixing it changes both.
-    call = report_call(said("first"), sample_report(level=["error"]), said("second"))
+    # A list cannot be looked up among the levels or the kinds. It used to
+    # raise out of the command: "unknown_error", a traceback in the log, and
+    # the good reports of the same call lost.
+    call = report_call(said("first"), sample_report(**{field: ["error"]}), said("second"))
 
-    error = await refused(member, call)
+    result = await answered(member, call)
 
-    assert error["code"] == "unknown_error"
-    assert client_log.recent() == {"reports": [], "totals": counts()}
-    assert frontend_records(caplog) == []
-    # The traceback in the log: one for every such call, whatever the rate limits say.
-    raised = [record.exc_info[0] for record in caplog.records if record.exc_info]
-    assert raised == [TypeError]
+    assert result == counts(accepted=2, rejected=1)
+    assert [listed["message"] for listed in client_log.recent()["reports"]] == ["second", "first"]
+    assert [record for record in caplog.records if record.exc_info] == []

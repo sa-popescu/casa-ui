@@ -1355,15 +1355,6 @@ async def test_a_device_with_one_watched_entity_is_reminded_at_the_repeat_interv
     assert sent_times(engine) == [after(minutes=30), after(minutes=90), after(minutes=150)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "known defect: when a rule watches two entities of one device, each one's reminder finds the other "
-        "already reported (notification_engine.py _fire and _reported_sibling) and stays silent, so the "
-        "device is reported once and never again whatever repeat_minutes says"
-    ),
-)
 async def test_a_device_with_two_watched_entities_is_reminded_at_the_repeat_interval(host: FakeEngineHost) -> None:
     motion_sensor_stops_answering(host)
     engine = run(host, sample_rule("unavailable", entities=[MOTION_BATTERY, HALL_MOTION], repeat_minutes=60))
@@ -1374,14 +1365,23 @@ async def test_a_device_with_two_watched_entities_is_reminded_at_the_repeat_inte
     assert sent_times(engine) == [after(minutes=30), after(minutes=90), after(minutes=150)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "known defect: the same sibling check swallows a snooze. The engine answers 'snoozed', and an hour "
-        "later the snoozed entity finds the device's other entity already reported and sends nothing"
-    ),
-)
+async def test_a_snooze_holds_for_every_watched_entity_of_the_device(host: FakeEngineHost) -> None:
+    motion_sensor_stops_answering(host)
+    engine = run(host, sample_rule("unavailable", entities=[MOTION_BATTERY, HALL_MOTION], repeat_minutes=60))
+    host.advance(minutes=35)
+    await host.drain()
+
+    # Snoozed five minutes after it came, so until 95 minutes in. The other
+    # entity's own reminder falls at 90: it waits for the snooze to end, and
+    # the device is then told about once, not twice.
+    answer = await engine.async_handle_action(button(host.notifications[0], "SNOOZE"), SAM)
+    host.advance(minutes=145)
+    await host.drain()
+
+    assert answer == "snoozed"
+    assert sent_times(engine) == [after(minutes=30), after(minutes=95), after(minutes=155)]
+
+
 async def test_snoozing_a_device_with_two_watched_entities_brings_its_notification_back(host: FakeEngineHost) -> None:
     motion_sensor_stops_answering(host)
     engine = run(host, sample_rule("unavailable", entities=[MOTION_BATTERY, HALL_MOTION]))

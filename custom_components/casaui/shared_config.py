@@ -34,6 +34,7 @@ from .shared_store import (
     DOCUMENT_IDS,
     DOCUMENT_SPECS,
     CallbackLegacyLocation,
+    DocumentNotStoredError,
     DocumentPermissionError,
     InvalidDocumentError,
     LegacyUnavailableError,
@@ -67,6 +68,13 @@ class _HomeAssistantBackend:
 
     async def async_save(self, data: dict[str, Any]) -> None:
         await self._store.async_save(data)
+        # Home Assistant's Store logs a failed write (a full or read-only
+        # disk) and returns as if it had worked. Read back, the file tells: a
+        # document answered "saved" has to be the one a restart will find.
+        if await self._store.async_load() != data:
+            raise DocumentNotStoredError(
+                "Home Assistant could not write the document to its storage; the one stored before stands"
+            )
 
 
 async def _async_frontend_system_store(hass: HomeAssistant) -> Any | None:
@@ -152,7 +160,7 @@ def _send_store_error(
     """The refusals the dashboard tells apart (see haSharedDocuments.ts)."""
     if isinstance(error, DocumentPermissionError):
         connection.send_error(msg_id, websocket_api.ERR_UNAUTHORIZED, str(error))
-    elif isinstance(error, LegacyUnavailableError):
+    elif isinstance(error, (LegacyUnavailableError, DocumentNotStoredError)):
         # A passing failure, tried again on the next access. Deliberately not
         # "not supported", which the dashboard reads as a missing integration.
         connection.send_error(msg_id, websocket_api.ERR_HOME_ASSISTANT_ERROR, str(error))
@@ -175,7 +183,7 @@ async def _ws_config_get(
     document_id = msg["document"]
     try:
         record = await _store(hass, document_id).async_read()
-    except (LegacyUnavailableError, InvalidDocumentError) as error:
+    except (LegacyUnavailableError, InvalidDocumentError, DocumentNotStoredError) as error:
         _send_store_error(connection, msg["id"], document_id, error)
         return
     connection.send_result(msg["id"], record.snapshot(document_id))
@@ -200,7 +208,7 @@ async def _ws_config_set(
         outcome = await _store(hass, document_id).async_write(
             msg["value"], msg["expected_fingerprint"], connection.user
         )
-    except (DocumentPermissionError, InvalidDocumentError, LegacyUnavailableError) as error:
+    except (DocumentPermissionError, InvalidDocumentError, LegacyUnavailableError, DocumentNotStoredError) as error:
         _send_store_error(connection, msg["id"], document_id, error)
         return
     connection.send_result(msg["id"], {"status": outcome.status, **outcome.record.snapshot(document_id)})

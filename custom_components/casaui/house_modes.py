@@ -740,6 +740,12 @@ def plan_activation(mode: Mapping[str, Any], house: HouseView) -> ActivationPlan
     plan = ActivationPlan()
     actions = mode["actions"]
     budget = MAX_CALLS_PER_ACTIVATION
+    # What the waves before this one are about to change. The house is looked
+    # at once, before anything runs, so "it is already off" says nothing about
+    # a light an earlier action turns on, nor about anything once a scene or a
+    # script has run.
+    changed_earlier: set[str] = set()
+    ran_earlier = False
     for wave_indexes in build_waves(actions):
         wave: list[PlannedCall] = []
         for index in wave_indexes:
@@ -765,7 +771,11 @@ def plan_activation(mode: Mapping[str, Any], house: HouseView) -> ActivationPlan
                     else:
                         plan.skipped += 1
                     continue
-                if _already_there(action, entity.state):
+                if (
+                    not ran_earlier
+                    and entity_id not in changed_earlier
+                    and _already_there(action, entity.state)
+                ):
                     plan.skipped += 1
                     continue
                 if budget <= 0:
@@ -776,6 +786,8 @@ def plan_activation(mode: Mapping[str, Any], house: HouseView) -> ActivationPlan
                 wave.append(PlannedCall(index, action["kind"], domain, service, data, entity_id))
         if wave:
             plan.waves.append(wave)
+            changed_earlier.update(call.entity_id for call in wave)
+            ran_earlier = ran_earlier or any(call.kind == "run" for call in wave)
     return plan
 
 

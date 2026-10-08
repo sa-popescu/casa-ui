@@ -1440,13 +1440,6 @@ def test_an_open_cover_that_cannot_close_gets_no_button(attributes: dict[str, An
     assert action_plan(rule, snapshot("cover.garage_door", "open", attributes)) is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "known defect: close_supported (notification_rules.py:612) accepts only a value whose type is exactly "
-        "int, but a live cover's state holds a CoverEntityFeature, an IntFlag, so the Close button is never offered"
-    ),
-)
 def test_a_cover_whose_features_are_a_flag_as_home_assistant_stores_them_gets_a_close_button() -> None:
     rule = parsed("left_open", entities=["cover.garage_door"])
     features = CoverFeature.OPEN | CoverFeature.CLOSE | CoverFeature.STOP

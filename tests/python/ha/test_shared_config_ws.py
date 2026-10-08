@@ -661,16 +661,6 @@ async def test_a_document_nested_deeper_than_home_assistant_can_write_is_refused
     assert read["success"] and read["result"]["value"] == apps(1)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: Home Assistant's Store logs a failed write and returns (helpers/storage.py, "
-        "_async_handle_write_data catches WriteError and SerializationError), so the backend's async_save never "
-        "raises for a full or read-only disk (shared_config.py line 68). The write is answered 'saved' and served "
-        "from memory until the next restart, when the file as it was comes back"
-    ),
-)
 async def test_a_write_that_did_not_reach_the_disk_is_not_answered_as_saved(
     admin: MockHAClientWebSocket, hass_storage: dict[str, Any]
 ) -> None:
@@ -681,10 +671,25 @@ async def test_a_write_that_did_not_reach_the_disk_is_not_answered_as_saved(
         reply = await ask(admin, put("shared_house", house(2), read["fingerprint"]))
     later = await answered(admin, get("shared_house"))
 
-    # The file was not written, whatever was answered.
+    # Home Assistant's Store logs such a failure and returns as if it had
+    # worked; the backend reads the file back and says what it found.
     assert hass_storage["casaui_shared_house"]["data"] == file_holding(house(1))
-    assert not reply["success"] or reply["result"]["status"] != "saved"
+    assert not reply["success"] and reply["error"]["code"] == "home_assistant_error"
     assert later["value"] == house(1)
+
+
+async def test_the_same_write_goes_through_once_the_disk_takes_it(
+    admin: MockHAClientWebSocket, hass_storage: dict[str, Any]
+) -> None:
+    put_file(hass_storage, "casaui_shared_house", file_holding(house(1)))
+    read = await answered(admin, get("shared_house"))
+    with patch.object(Store, "_async_write_data", side_effect=WriteError("No space left on device")):
+        await ask(admin, put("shared_house", house(2), read["fingerprint"]))
+
+    reply = await answered(admin, put("shared_house", house(2), read["fingerprint"]))
+
+    assert reply["status"] == "saved"
+    assert hass_storage["casaui_shared_house"]["data"]["value"] == house(2)
 
 
 # ── The one-time import from the frontend system data ────────────────────────

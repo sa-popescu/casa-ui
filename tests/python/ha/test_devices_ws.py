@@ -988,15 +988,6 @@ class CommandLost(Exception):
     """
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=CommandLost,
-    reason=(
-        "Known defect: a poll goes on waiting after its connection has closed (devices.py, _ws_poll, lines 604 to "
-        "610: nothing ends it), takes the next command out of the queue (async_poll, line 443) and answers it to "
-        "nobody, so the command is lost while its sender is told the device is online (line 673)"
-    ),
-)
 async def test_a_command_sent_after_the_device_lost_its_connection_waits_for_it_to_come_back(
     hass: HomeAssistant,
     administrator: MockHAClientWebSocket,

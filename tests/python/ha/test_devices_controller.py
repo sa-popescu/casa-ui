@@ -1103,16 +1103,6 @@ async def test_forgetting_a_device_removes_its_entry_in_the_device_registry_and_
 # ── A poll and the page that sent it ─────────────────────────────────────────
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: a waiting poll outlives the page that sent it. When the page's connection closes, the poll "
-        "keeps waiting for up to POLL_WAIT_SECONDS (devices.py, _ws_poll, lines 604-610: nothing ends it), so a "
-        "command sent in that time is taken out of the queue by async_poll (line 443) and answered to a connection "
-        "that is closed. The command is lost, and whoever sent it was told the device is online (line 673)."
-    ),
-)
 @pytest.mark.usefixtures("patient_polls")
 async def test_a_command_sent_after_the_page_of_a_waiting_poll_closed_still_waits_for_the_device(
     hass: HomeAssistant, devices: DevicesController, hass_ws_client: WebSocketGenerator, tablet: str

@@ -152,6 +152,16 @@ COMMAND_FIELDS = {"dim": "level", "lock": "seconds", "rename": "name"}
 ADMIN_COMMANDS = ("camera_on",)
 # Headers of the upstream answer the browser needs to play and to seek.
 RELAYED_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges")
+# What the relay hands on: sound and video. It answers from Home Assistant's
+# own address without a sign-in, so a web page, an SVG or a script from a
+# source would otherwise be one of Home Assistant's own for a browser.
+RELAYED_TYPE_PREFIXES = ("audio/", "video/")
+RELAYED_TYPES = ("application/ogg", "application/octet-stream", "binary/octet-stream")
+# And what passes is never run or drawn as a document, whatever it claims.
+PROTECTIVE_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "Content-Security-Policy": "sandbox; default-src 'none'",
+}
 
 
 class DeviceError(Exception):
@@ -514,6 +524,15 @@ def controller_of(hass: HomeAssistant) -> DevicesController:
 # ── The relay ───────────────────────────────────────────────────────────────
 
 
+def is_relayed_type(content_type: str | None) -> bool:
+    """Whether a source's answer is something a player plays."""
+    if not content_type:
+        # Old radio servers name no type; the protective headers still hold.
+        return True
+    kind = content_type.split(";", 1)[0].strip().lower()
+    return kind.startswith(RELAYED_TYPE_PREFIXES) or kind in RELAYED_TYPES
+
+
 class DeviceStreamView(HomeAssistantView):
     """/api/casaui/device/stream/<token>: what a device's media player plays,
     fetched for the browser, which cannot reach a local address from https."""
@@ -531,7 +550,11 @@ class DeviceStreamView(HomeAssistantView):
         url = controller_of(self._hass).stream_url(token)
         if url is None:
             return web.Response(status=404)
-        headers = {"Range": request.headers["Range"]} if "Range" in request.headers else {}
+        # Asked for as it is: an answer the session unpacks is longer than the
+        # Content-Length the source named, and the listener would get its start only.
+        headers = {"Accept-Encoding": "identity"}
+        if "Range" in request.headers:
+            headers["Range"] = request.headers["Range"]
         session = async_get_clientsession(self._hass)
         try:
             upstream = await session.get(url, headers=headers, timeout=UPSTREAM_TIMEOUT)
@@ -541,11 +564,21 @@ class DeviceStreamView(HomeAssistantView):
         try:
             if upstream.status not in (200, 206):
                 return web.Response(status=502)
+            if not is_relayed_type(upstream.headers.get("Content-Type")):
+                _LOGGER.debug(
+                    "The stream for a Casa UI device is neither sound nor video (%s): not relayed",
+                    upstream.headers.get("Content-Type"),
+                )
+                return web.Response(status=502)
+            # A source that packs its answer although asked not to: its length
+            # is that of the packed bytes, which the session has unpacked.
+            packed = "Content-Encoding" in upstream.headers
             response = web.StreamResponse(status=upstream.status)
             for header in RELAYED_HEADERS:
-                if header in upstream.headers:
+                if header in upstream.headers and not (packed and header == "Content-Length"):
                     response.headers[header] = upstream.headers[header]
             response.headers["Cache-Control"] = "no-store"
+            response.headers.update(PROTECTIVE_HEADERS)
             await response.prepare(request)
             async for chunk in upstream.content.iter_chunked(CHUNK_BYTES):
                 await response.write(chunk)
@@ -602,11 +635,19 @@ def _ws_register(hass: HomeAssistant, connection: websocket_api.ActiveConnection
 )
 @websocket_api.async_response
 async def _ws_poll(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    # A poll waits for up to POLL_WAIT_SECONDS. It ends with its connection:
+    # left waiting for a page that closed, reloaded or lost the network, it
+    # would take the next command out of the queue and answer it to nobody.
+    task = asyncio.current_task()
+    if task is not None:
+        connection.subscriptions[msg["id"]] = task.cancel
     try:
         commands = await controller_of(hass).async_poll(msg["device_id"], clean_state(msg["state"]))
     except DeviceError as error:
         connection.send_error(msg["id"], error.code, str(error))
         return
+    finally:
+        connection.subscriptions.pop(msg["id"], None)
     connection.send_result(msg["id"], {"commands": commands})
 
 

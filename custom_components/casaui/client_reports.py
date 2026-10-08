@@ -95,7 +95,53 @@ _SECRET_ASSIGNMENT = re.compile(
 _BEARER = re.compile(r"\bbearer\s+[A-Za-z0-9._~+/=-]+", re.IGNORECASE)
 _JWT = re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*")
 # Session ids, fingerprints, device ids: long runs with letters and digits.
-_OPAQUE_ID = re.compile(r"\b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b")
+# What is redacted is what this expression matches:
+#   \b(?=[A-Za-z0-9_-]*\d)(?=[A-Za-z0-9_-]*[A-Za-z])[A-Za-z0-9_-]{32,}\b
+# It is not run as written: its two lookaheads read the rest of a run again at
+# every word boundary, so a long run of short words ("a-a-a-...") took time
+# with the square of its length, and twenty such reports held Home Assistant
+# for over a second. _redact_opaque_ids finds the same matches in one pass.
+_ID_RUN = re.compile(r"[A-Za-z0-9_-]{32,}")
+_MIN_ID_CHARS = 32
+_ASCII_DIGITS = frozenset("0123456789")
+_ASCII_LETTERS = frozenset("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ")
+
+
+def _is_word_character(character: str) -> bool:
+    """What the expression's \b calls a word character."""
+    return character == "_" or character.isalnum()
+
+
+def _redact_opaque_ids(text: str) -> str:
+    def is_boundary(index: int) -> bool:
+        before = index > 0 and _is_word_character(text[index - 1])
+        after = index < len(text) and _is_word_character(text[index])
+        return before != after
+
+    pieces: list[str] = []
+    kept_from = 0
+    for run in _ID_RUN.finditer(text):
+        run_start, run_end = run.span()
+        # A run holds at most one match: from its first word boundary to its last.
+        start = next((index for index in range(run_start, run_end) if is_boundary(index)), None)
+        if start is None:
+            continue
+        end = next((index for index in range(run_end, start, -1) if is_boundary(index)), None)
+        if end is None or end - start < _MIN_ID_CHARS:
+            continue
+        rest = text[start:run_end]
+        # The digit may also be the character right after the run (a digit of
+        # another script is no part of the run, yet \d takes it).
+        has_digit = any(character in _ASCII_DIGITS for character in rest) or (
+            run_end < len(text) and text[run_end].isdecimal()
+        )
+        if not has_digit or not any(character in _ASCII_LETTERS for character in rest):
+            continue
+        pieces.append(text[kept_from:start])
+        pieces.append("[redacted]")
+        kept_from = end
+    pieces.append(text[kept_from:])
+    return "".join(pieces)
 
 
 def redact_text(text: str) -> str:
@@ -111,7 +157,7 @@ def redact_text(text: str) -> str:
     text = _SECRET_ASSIGNMENT.sub(lambda match: f"{match.group(1)}=[redacted]", text)
     text = _BEARER.sub("Bearer [redacted]", text)
     text = _JWT.sub("[redacted]", text)
-    return _OPAQUE_ID.sub("[redacted]", text)
+    return _redact_opaque_ids(text)
 
 
 def _one_line(text: str) -> str:
@@ -151,9 +197,10 @@ def validate_report(value: Any) -> dict[str, Any]:
     if size > MAX_REPORT_BYTES:
         raise InvalidReportError(f"a report is at most {MAX_REPORT_BYTES} bytes")
 
-    if value["level"] not in LEVELS:
+    # Text first: a list or an object cannot be looked up in a set at all.
+    if not isinstance(value["level"], str) or value["level"] not in LEVELS:
         raise InvalidReportError("level is error or warning")
-    if value["kind"] not in KINDS:
+    if not isinstance(value["kind"], str) or value["kind"] not in KINDS:
         raise InvalidReportError("kind is not one Casa UI reports")
 
     message = value["message"]

@@ -31,6 +31,33 @@
 
 ### Fixed
 
+- The relay that plays sound on a Casa UI device hands on sound and video
+  only. It answers from Home Assistant's own address without a sign-in, and
+  it used to hand on whatever a source answered, a web page included, which a
+  browser would then have run as one of Home Assistant's own. Anything else
+  is now refused, and what passes is marked so that a browser neither runs it
+  nor takes it for another kind of content.
+- A source that compresses its answer is relayed whole. The relay handed on
+  the unpacked bytes under the length of the packed ones, so only the
+  beginning arrived.
+- A command sent to a device right after its page closed or reloaded is no
+  longer lost. The request the old page had left waiting took the command
+  and answered it to nobody, while its sender was told the device was online.
+- A notification about an open cover or valve offers its Close button. The
+  check for what a cover can do never passed for a live entity.
+- A device with two watched entities is reminded again when its rule says so,
+  and comes back after a snooze. Each entity took the other's earlier report
+  for a fresh one, so the device was reported once and never again.
+- A house mode that turns all the lights off and then one on again leaves
+  that one on. Whether a device needed a call was decided from the house as
+  it was before the mode ran, so a later action skipped what an earlier one
+  was about to change; the same held after a scene or a script.
+- A dashboard edit that did not reach the disk is no longer answered as
+  saved. Home Assistant logs a failed write and carries on; the edit then
+  lived in memory until the next restart and was gone after it.
+- One malformed error report no longer costs the others sent with it, and a
+  report built to be slow to check no longer holds Home Assistant for a
+  second or two.
 - A device no longer shows as offline after an update until someone reloads
   the Home Assistant page. When only Casa UI was reloaded (a reload asked
   from another device, or the one Casa UI does by itself after an update),

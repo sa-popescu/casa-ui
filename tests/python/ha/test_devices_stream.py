@@ -35,6 +35,8 @@ if TYPE_CHECKING:
     from conftest import FakeTime
 
 DEVICE_ID = "0123456789abcdef0123456789abcdef"
+# The one header the relay adds for the source: send it as it is, not packed.
+AS_IT_IS = {"Accept-Encoding": "identity"}
 # Music Assistant's stream server, somewhere on the local network.
 SOURCE = "http://192.0.2.10:8097/flow.mp3"
 NEXT_SOURCE = "http://192.0.2.10:8097/next.mp3"
@@ -168,7 +170,7 @@ async def test_a_live_token_plays_what_the_device_was_asked_to_play_without_a_si
 
     assert answer.status == 200
     assert await answer.read() == b"an mp3, in bytes"
-    assert asked_of_the_source(aioclient_mock) == [(SOURCE, {})]
+    assert asked_of_the_source(aioclient_mock) == [(SOURCE, AS_IT_IS)]
 
 
 async def test_a_token_nobody_was_given_is_not_found_and_nothing_is_fetched(
@@ -207,7 +209,7 @@ async def test_a_token_is_good_for_every_request_until_it_is_replaced(
     again = await listener.get(stream_path)
 
     assert (first.status, again.status) == (200, 200)
-    assert asked_of_the_source(aioclient_mock) == [(SOURCE, {}), (SOURCE, {})]
+    assert asked_of_the_source(aioclient_mock) == [(SOURCE, AS_IT_IS), (SOURCE, AS_IT_IS)]
 
 
 async def test_the_next_thing_played_takes_the_place_of_the_token_before_it(
@@ -272,7 +274,7 @@ async def test_a_range_is_asked_of_the_source_and_its_partial_answer_kept(
 
     answer = await listener.get(stream_path, headers={"Range": "bytes=6-"})
 
-    assert asked_of_the_source(aioclient_mock) == [(SOURCE, {"Range": "bytes=6-"})]
+    assert asked_of_the_source(aioclient_mock) == [(SOURCE, {**AS_IT_IS, "Range": "bytes=6-"})]
     assert answer.status == 206
     assert answer.headers["Content-Range"] == "bytes 6-10/11"
     assert answer.headers["Content-Length"] == "5"
@@ -289,7 +291,7 @@ async def test_nothing_else_the_listener_sends_reaches_the_source(
         headers={"Authorization": "Bearer sample-token", "Cookie": "session=sample", "Referer": "https://ha.example/"},
     )
 
-    assert asked_of_the_source(aioclient_mock) == [(SOURCE, {})]
+    assert asked_of_the_source(aioclient_mock) == [(SOURCE, AS_IT_IS)]
 
 
 async def test_a_stream_with_no_length_arrives_whole_however_many_chunks_it_takes(
@@ -306,31 +308,50 @@ async def test_a_stream_with_no_length_arrives_whole_however_many_chunks_it_take
     assert await answer.read() == radio
 
 
-async def test_a_source_that_answers_with_a_web_page_is_handed_on_as_a_web_page(
-    listener: TestClient, stream_path: str, aioclient_mock: AiohttpClientMocker
+@pytest.mark.parametrize(
+    "content_type",
+    [
+        "text/html; charset=utf-8",
+        "application/xhtml+xml",
+        "image/svg+xml",
+        "text/javascript",
+        "application/json",
+        "text/plain",
+    ],
+)
+async def test_a_source_that_answers_with_anything_but_sound_or_video_is_not_relayed(
+    listener: TestClient, stream_path: str, aioclient_mock: AiohttpClientMocker, content_type: str
 ) -> None:
-    # Known defect, pinned as the relay behaves today (reported, not fixed here).
-    # The relay hands on whatever kind of content the source names, from Home
-    # Assistant's own address and without a sign-in. A browser that opens the
-    # path of a source answering with a web page runs that page as one of Home
-    # Assistant's own, with the reach of whoever is signed in there. Nothing on
-    # the answer says otherwise: no sandbox, no "save this, do not show it", and
-    # not even the headers Home Assistant puts on its own answers, which are
-    # added once a view has returned, when the relay has long sent its own (a
-    # refusal is not streamed, and carries them). The day the relay keeps to
-    # sound and video, or marks what it hands on as not to be run, this test
-    # fails and is to be rewritten.
+    # The relay answers from Home Assistant's own address without a sign-in. A
+    # web page or a script handed on from a source would be one of Home
+    # Assistant's own for a browser, with the reach of whoever is signed in.
     web_page = b"<!doctype html><script>/* would run as Home Assistant's own */</script>"
-    aioclient_mock.get(SOURCE, content=web_page, headers={"Content-Type": "text/html; charset=utf-8"})
+    aioclient_mock.get(SOURCE, content=web_page, headers={"Content-Type": content_type})
 
     answer = await listener.get(stream_path)
-    refusal = await listener.get(f"{STREAM_URL_PREFIX}/a-token-nobody-was-given")
 
-    assert (answer.status, answer.headers["Content-Type"]) == (200, "text/html; charset=utf-8")
-    assert await answer.read() == web_page
-    protective = ("Content-Security-Policy", "Content-Disposition", "X-Content-Type-Options")
-    assert [name for name in protective if name in answer.headers] == []
-    assert refusal.headers["X-Content-Type-Options"] == "nosniff"
+    assert answer.status == 502
+    assert web_page not in await answer.read()
+
+
+@pytest.mark.parametrize(
+    "content_type",
+    ["audio/mpeg", "AUDIO/AAC; codecs=mp4a.40.2", "video/mp4", "application/ogg", "application/octet-stream", None],
+)
+async def test_sound_and_video_pass_marked_as_nothing_a_browser_may_run(
+    listener: TestClient, stream_path: str, aioclient_mock: AiohttpClientMocker, content_type: str | None
+) -> None:
+    # A source that names no type at all is an old radio server: it passes too.
+    aioclient_mock.get(SOURCE, content=b"an mp3, in bytes", headers={"Content-Type": content_type} if content_type else {})
+
+    answer = await listener.get(stream_path)
+
+    assert answer.status == 200
+    assert await answer.read() == b"an mp3, in bytes"
+    # Whatever the bytes turn out to be, a browser neither guesses another
+    # kind for them nor runs them as a page of Home Assistant.
+    assert answer.headers["X-Content-Type-Options"] == "nosniff"
+    assert answer.headers["Content-Security-Policy"] == "sandbox; default-src 'none'"
 
 
 # ── When the source does not play along ──────────────────────────────────────
@@ -460,15 +481,6 @@ async def test_when_the_listener_leaves_an_endless_source_is_let_go(
         await source.released.wait()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: Home Assistant's session asks every source for a compressed answer and unpacks it, and the "
-        "relay hands on the unpacked bytes under the Content-Length of the packed ones, so the listener gets only "
-        "the beginning (devices.py, DeviceStreamView.get)"
-    ),
-)
 async def test_a_source_that_compresses_its_answer_arrives_whole(
     devices: DevicesController, start_source: SourceStarter, hass_client_no_auth: ClientSessionGenerator
 ) -> None:
@@ -489,6 +501,28 @@ async def test_a_source_that_compresses_its_answer_arrives_whole(
     listener = await hass_client_no_auth()
     answer = await listener.get(path)
 
+    assert await answer.read() == song
+
+
+async def test_a_source_that_packs_its_answer_unasked_still_arrives_whole(
+    devices: DevicesController, start_source: SourceStarter, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    song = bytes(range(256)) * 40
+
+    async def song_always_packed(request: web.Request) -> web.Response:
+        return web.Response(
+            body=gzip.compress(song), headers={"Content-Type": "audio/wav", "Content-Encoding": "gzip"}
+        )
+
+    source = await start_source({"/song.wav": song_always_packed})
+    devices.async_register(DEVICE_ID, "Kitchen tablet")
+    path = devices.relay_path(DEVICE_ID, str(source.make_url("/song.wav")))
+
+    listener = await hass_client_no_auth()
+    answer = await listener.get(path)
+
+    # The length the source named is that of the packed bytes: it is left out.
+    assert "Content-Length" not in answer.headers
     assert await answer.read() == song
 
 

@@ -609,7 +609,9 @@ def close_supported(snapshot: Snapshot | None) -> bool:
     if snapshot is None:
         return False
     features = snapshot.attributes.get("supported_features")
-    return _is_int(features) and bool(features & CLOSE_FEATURE)
+    # A live entity holds its features as a flag (CoverEntityFeature), which is
+    # an int but not of type int; a stored state holds the bare number.
+    return isinstance(features, int) and not isinstance(features, bool) and bool(features & CLOSE_FEATURE)
 
 
 def action_plan(rule: Rule, snapshot: Snapshot | None, target: Snapshot | None = None) -> ActionPlan | None:

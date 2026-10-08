@@ -94,6 +94,10 @@ class LegacyUnavailableError(SharedDocumentError):
     """The old location cannot be read, so the one-time import cannot happen yet."""
 
 
+class DocumentNotStoredError(SharedDocumentError):
+    """The document did not reach its file; the one stored before stands."""
+
+
 class DocumentUser(Protocol):
     """The part of a Home Assistant user the permission check needs."""
 

@@ -688,10 +688,22 @@ class NotificationEngine:
             return
 
         if rule.kind == UNAVAILABLE:
-            sibling = self._reported_sibling(episode)
+            # A device with several watched entities is told about once, and
+            # a snooze of its notification holds for all of them.
+            siblings = self._siblings(episode)
+            snoozed = max(
+                (other.snoozed_until for other in siblings if other.snoozed_until is not None and other.snoozed_until > now),
+                default=None,
+            )
+            if snoozed is not None:
+                self._set_timer(episode, snoozed)
+                return
+            sibling = self._reported_sibling(episode, siblings)
             if sibling is not None:
-                # Another entity of the same device already told the news.
-                episode.notified_at = now
+                # Another entity of the same device already told the news,
+                # this time round: this one counts from the same moment, so
+                # the next reminder is due for all of them together.
+                episode.notified_at = sibling.notified_at
                 episode.snoozed_until = None
                 episode.sent_to = sibling.sent_to
                 self._changed()
@@ -727,16 +739,28 @@ class NotificationEngine:
 
         self._send(episode, rule, snapshot, now)
 
-    def _reported_sibling(self, episode: Episode) -> Episode | None:
-        for other in self._episodes.values():
-            if (
-                other is not episode
-                and other.rule_id == episode.rule_id
-                and other.subject == episode.subject
-                and other.notified_at is not None
-            ):
-                return other
-        return None
+    def _siblings(self, episode: Episode) -> list[Episode]:
+        """The episodes of the same rule about the same device."""
+        return [
+            other
+            for other in self._episodes.values()
+            if other is not episode and other.rule_id == episode.rule_id and other.subject == episode.subject
+        ]
+
+    @staticmethod
+    def _reported_sibling(episode: Episode, siblings: list[Episode]) -> Episode | None:
+        """The sibling that told the news since this episode last counted as told.
+
+        One that told it earlier, or at the same moment, told the news of an
+        earlier round: taking it for this round silenced every reminder and
+        every snooze of a device with two watched entities.
+        """
+        newer = [
+            other
+            for other in siblings
+            if other.notified_at is not None and (episode.notified_at is None or other.notified_at > episode.notified_at)
+        ]
+        return max(newer, key=lambda other: other.notified_at, default=None)  # type: ignore[arg-type, return-value]
 
     def _house_allows(self, safety: bool, now: datetime) -> bool:
         self._house_log = [(moment, kind) for moment, kind in self._house_log if now - moment < HOUSE_WINDOW]

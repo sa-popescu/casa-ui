@@ -510,16 +510,9 @@ def test_all_lights_off_then_one_light_on_at_a_brightness_stay_in_that_order() -
     assert plan.waves[1][0].data == {"entity_id": "light.hall", "brightness_pct": 10}
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "known defect, house_modes.py:768: whether a device is 'already there' is decided from its state "
-        "before the activation, so a light an earlier wave turns off is not turned on again by a later "
-        "'on' action without a brightness, and the hall ends dark"
-    ),
-)
 def test_a_light_an_earlier_action_turns_off_is_turned_on_again_by_a_later_one() -> None:
+    # The house is looked at once, before anything runs: the hall was on then,
+    # and will be off by the time the second action has its turn.
     house = {"light.hall": EntityView("on"), "light.living": EntityView("on")}
 
     plan = planned(house, lights("off"), lights("on", "light.hall"))
@@ -528,6 +521,37 @@ def test_a_light_an_earlier_action_turns_off_is_turned_on_again_by_a_later_one()
         ["light.turn_off light.hall", "light.turn_off light.living"],
         ["light.turn_on light.hall"],
     ]
+
+
+def test_a_light_an_earlier_action_turns_on_is_turned_off_again_by_a_later_one() -> None:
+    house = {"light.hall": EntityView("off"), "light.living": EntityView("off")}
+
+    plan = planned(house, lights("on"), lights("off", "light.hall"))
+
+    assert calls_of(plan) == [
+        ["light.turn_on light.hall", "light.turn_on light.living"],
+        ["light.turn_off light.hall"],
+    ]
+
+
+def test_a_later_action_still_skips_a_device_no_earlier_action_changes() -> None:
+    # The hall is off and the first action leaves it alone, so "hall off" has nothing to do.
+    house = {"light.hall": EntityView("off"), "light.living": EntityView("on")}
+
+    plan = planned(house, lights("off", "light.living"), lights("off", "light.hall"))
+
+    assert calls_of(plan) == [["light.turn_off light.living"]]
+    assert plan.skipped == 1
+
+
+def test_after_a_scene_nothing_is_taken_as_already_there() -> None:
+    # A scene may change any device, so what the house looked like before it says nothing.
+    house = {"scene.evening": EntityView("scening"), "light.hall": EntityView("off")}
+
+    plan = planned(house, run("scene.evening"), lights("off", "light.hall"))
+
+    assert calls_of(plan) == [["scene.turn_on scene.evening"], ["light.turn_off light.hall"]]
+    assert plan.skipped == 0
 
 
 def test_the_201st_call_of_one_activation_is_refused() -> None:
