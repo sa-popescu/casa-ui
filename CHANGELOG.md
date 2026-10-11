@@ -28,9 +28,25 @@
   already set up as Music Assistant players: the others are offered among
   "Plays on" and become players the first time they are chosen, from any
   device. Before, a device could only be set up from the device itself.
+- The screensaver darkens the photo in the corner behind the clock, the way
+  a film poster darkens behind its title, so the time reads on any picture.
+  Settings > Wall tablet > "Darker corner behind the clock": none, soft
+  (the default) or strong.
+
+### Changed
+
+- Nothing on the screensaver moves any more. The clock used to shift a
+  little every minute and the photo to drift, against burn-in; both are now
+  off unless "Slow movement" is turned on in Settings > Wall tablet, for a
+  screen that keeps a still image.
 
 ### Fixed
 
+- Back on the baby monitor works at the first press after a load straight
+  onto it (its own panel, a reload while it showed). The app underneath
+  started only at that press, found the monitor in what it had kept for a
+  reload and opened it again; the second press worked. A wall tablet did
+  this every time.
 - The irrigation app saves from inside Home Assistant. Saving a zone's
   schedule, and the rain sensor switch, which saves every zone again, asked
   for a token the panel never has and answered "token missing". Both now go

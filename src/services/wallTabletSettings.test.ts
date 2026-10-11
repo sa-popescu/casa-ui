@@ -29,7 +29,15 @@ describe('parseWallTabletSettings', () => {
       nightEnd: '07:00',
       motionEntityId: null,
       quickEntityIds: [],
+      // Nothing on the screensaver moves, and the clock gets its darker corner.
+      movement: false,
+      clockShade: 'soft',
     });
+  });
+
+  it('reads the movement and the shade behind the clock, and refuses a shade it does not know', () => {
+    expect(parseWallTabletSettings({ movement: true, clockShade: 'strong' })).toMatchObject({ movement: true, clockShade: 'strong' });
+    expect(parseWallTabletSettings({ movement: 'yes', clockShade: 'black' })).toMatchObject({ movement: false, clockShade: 'soft' });
   });
 
   it('keeps each valid field and falls back for the others', () => {

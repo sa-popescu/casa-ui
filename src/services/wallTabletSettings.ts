@@ -29,6 +29,10 @@ export type WallTabletLayout = (typeof WALL_TABLET_LAYOUTS)[number];
 export const WALL_TABLET_SIZES = ['medium', 'large', 'huge'] as const;
 export type WallTabletSize = (typeof WALL_TABLET_SIZES)[number];
 
+/** How much the photo is darkened behind the screensaver's clock. */
+export const WALL_TABLET_CLOCK_SHADES = ['off', 'soft', 'strong'] as const;
+export type WallTabletClockShade = (typeof WALL_TABLET_CLOCK_SHADES)[number];
+
 export type WallTabletSettings = {
   enabled: boolean;
   idleMinutes: WallTabletIdleMinutes;
@@ -43,6 +47,13 @@ export type WallTabletSettings = {
   weatherSize: WallTabletSize;
   /** Bing's photo of the day behind the screensaver, where the integration serves it. */
   showPhoto: boolean;
+  /** The darker corner the photo fades into behind the clock. */
+  clockShade: WallTabletClockShade;
+  /**
+   * The slow walk of the content and the drift of the photo, for screens that
+   * keep a still image. Off: nothing on the screensaver moves.
+   */
+  movement: boolean;
   showDate: boolean;
   showWeather: boolean;
   showIndoor: boolean;
@@ -63,6 +74,8 @@ export const DEFAULT_WALL_TABLET_SETTINGS: Readonly<WallTabletSettings> = {
   clockSize: 'large',
   weatherSize: 'large',
   showPhoto: true,
+  clockShade: 'soft',
+  movement: false,
   showDate: true,
   showWeather: true,
   showIndoor: true,
@@ -126,6 +139,8 @@ export function parseWallTabletSettings(raw: unknown): WallTabletSettings {
     clockSize: oneOf(WALL_TABLET_SIZES, source.clockSize, defaults.clockSize),
     weatherSize: oneOf(WALL_TABLET_SIZES, source.weatherSize, defaults.weatherSize),
     showPhoto: booleanOr(source.showPhoto, defaults.showPhoto),
+    clockShade: oneOf(WALL_TABLET_CLOCK_SHADES, source.clockShade, defaults.clockShade),
+    movement: booleanOr(source.movement, defaults.movement),
     showDate: booleanOr(source.showDate, defaults.showDate),
     showWeather: booleanOr(source.showWeather, defaults.showWeather),
     showIndoor: booleanOr(source.showIndoor, defaults.showIndoor),

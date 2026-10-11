@@ -171,6 +171,26 @@ describe('WallTabletLayer', () => {
     expect(screensaver.textContent).not.toContain('2 things need attention');
   });
 
+  it('stands still and darkens the corner behind the clock, unless the owner chose otherwise', () => {
+    renderLayer({ settings: settingsWith({}) });
+    advance(MINUTE);
+    const screensaver = screen.getByRole('dialog', { name: 'Screensaver' });
+    const content = screensaver.querySelector<HTMLElement>('.cx-screensaver__content');
+    expect(screensaver.hasAttribute('data-movement')).toBe(false);
+    expect(content?.style.getPropertyValue('--cx-shift-x')).toBe('');
+    expect(screensaver.dataset.clockShade).toBe('soft');
+  });
+
+  it('walks against burn-in and drops the shade when the owner asked for that', () => {
+    renderLayer({ settings: settingsWith({ movement: true, clockShade: 'off' }) });
+    advance(MINUTE);
+    const screensaver = screen.getByRole('dialog', { name: 'Screensaver' });
+    const content = screensaver.querySelector<HTMLElement>('.cx-screensaver__content');
+    expect(screensaver.hasAttribute('data-movement')).toBe(true);
+    expect(content?.style.getPropertyValue('--cx-shift-x')).toMatch(/^-?\d+(\.\d+)?px$/);
+    expect(screensaver.dataset.clockShade).toBe('off');
+  });
+
   it('wakes back to the page on a tap', () => {
     renderLayer({ settings: settingsWith({}) });
     advance(MINUTE);

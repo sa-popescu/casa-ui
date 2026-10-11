@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { LAST_PAGE_BEAT_MS, pageToResume, readLastPage, saveLastPage } from '../navigation/lastPage';
-import { buildStandaloneLocation, readStandaloneRoute } from '../navigation/standaloneRoutes';
+import { LAST_PAGE_BEAT_MS, pageToResume, readLastPage, saveLastPage, standaloneToResume } from '../navigation/lastPage';
+import { buildStandaloneLocation, readEntryStandaloneRoute, readStandaloneRoute } from '../navigation/standaloneRoutes';
 
 const START_PAGE = '/home';
 
@@ -30,7 +30,8 @@ export function useResumeLastPage({ page, onNavigate, always }: ResumeLastPageOp
     const saved = pageToResume(readLastPage(), Date.now(), start.always);
     if (!saved) return;
     if (start.page === START_PAGE && saved.page !== START_PAGE) start.onNavigate(saved.page);
-    if (saved.standalone && !start.standalone) start.navigate(buildStandaloneLocation(saved.standalone), { replace: true });
+    const view = standaloneToResume(saved, start.standalone, readEntryStandaloneRoute());
+    if (view) start.navigate(buildStandaloneLocation(view), { replace: true });
   }, []);
 
   useEffect(() => {

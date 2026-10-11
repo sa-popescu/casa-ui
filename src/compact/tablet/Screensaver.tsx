@@ -184,8 +184,9 @@ export function Screensaver({
 
   const clock = formatDate(now, { hour: '2-digit', minute: '2-digit' });
   const date = formatDate(now, { weekday: 'long', day: 'numeric', month: 'long' });
+  // Still unless the owner asked for the walk (a screen that keeps an image).
   const step = Math.floor(now / (reducedMotion ? BURN_IN_STEP_REDUCED_MS : BURN_IN_STEP_MS));
-  const offset = burnInOffset(step, BURN_IN_AMPLITUDE);
+  const offset = settings.movement ? burnInOffset(step, BURN_IN_AMPLITUDE) : null;
 
   // The photo behind it all. Until it has loaded, and wherever it cannot (no
   // integration, no internet yet), the screensaver is as plain as before.
@@ -215,6 +216,8 @@ export function Screensaver({
       data-layout={settings.layout}
       data-clock-size={settings.clockSize}
       data-weather-size={settings.weatherSize}
+      data-clock-shade={settings.clockShade}
+      data-movement={settings.movement || undefined}
       data-photo={hasPhoto || undefined}
       role="dialog"
       aria-modal="true"
@@ -240,7 +243,7 @@ export function Screensaver({
       ) : null}
       <div
         className="cx-screensaver__content"
-        style={{ '--cx-shift-x': `${offset.x}px`, '--cx-shift-y': `${offset.y}px` } as CSSProperties}
+        style={offset ? ({ '--cx-shift-x': `${offset.x}px`, '--cx-shift-y': `${offset.y}px` } as CSSProperties) : undefined}
       >
         <div className="cx-screensaver__time">
           <time className="cx-screensaver__clock" dateTime={new Date(now).toISOString()}>

@@ -25,6 +25,12 @@ export function readStandaloneRoute(search: string): string | null {
   return isStandaloneRoute(value) ? value : null;
 }
 
+// The view the document was loaded straight onto, if any: the view's own Home
+// Assistant panel, or a reload of the iframe while it showed.
+export function readEntryStandaloneRoute(): string | null {
+  return readStandaloneRoute(entrySearch);
+}
+
 // Keeps whatever the entry URL carried (the ?v= cache buster) and adds the view.
 export function buildStandaloneLocation(route: string) {
   const params = new URLSearchParams(entrySearch);

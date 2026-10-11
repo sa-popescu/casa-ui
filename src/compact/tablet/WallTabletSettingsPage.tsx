@@ -6,10 +6,12 @@ import type { TranslationKey } from '../../i18n/translations';
 import {
   isClockTime,
   useWallTabletSettings,
+  WALL_TABLET_CLOCK_SHADES,
   WALL_TABLET_IDLE_MINUTES,
   WALL_TABLET_MAX_QUICK_BUTTONS,
   WALL_TABLET_QUICK_DOMAINS,
   WALL_TABLET_SIZES,
+  type WallTabletClockShade,
   type WallTabletIdleMinutes,
   type WallTabletLayout,
   type WallTabletNightMode,
@@ -33,6 +35,12 @@ const SIZE_LABEL_KEYS: Record<WallTabletSize, TranslationKey> = {
   medium: 'wallTablet.settings.size.medium',
   large: 'wallTablet.settings.size.large',
   huge: 'wallTablet.settings.size.huge',
+};
+
+const SHADE_LABEL_KEYS: Record<WallTabletClockShade, TranslationKey> = {
+  off: 'wallTablet.settings.clockShade.off',
+  soft: 'wallTablet.settings.clockShade.soft',
+  strong: 'wallTablet.settings.clockShade.strong',
 };
 
 function nameOf(entityId: string, entity: HaEntityState | undefined) {
@@ -145,6 +153,10 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
   const sizeOptions: SegmentedOption<WallTabletSize>[] = WALL_TABLET_SIZES.map((size) => ({
     value: size,
     label: t(SIZE_LABEL_KEYS[size]),
+  }));
+  const shadeOptions: SegmentedOption<WallTabletClockShade>[] = WALL_TABLET_CLOCK_SHADES.map((shade) => ({
+    value: shade,
+    label: t(SHADE_LABEL_KEYS[shade]),
   }));
   const hasSun = Boolean(states['sun.sun']);
   const canAddQuick = settings.quickEntityIds.length < WALL_TABLET_MAX_QUICK_BUTTONS;
@@ -342,6 +354,30 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
               options={sizeOptions}
               value={settings.weatherSize}
               onChange={(weatherSize) => update({ weatherSize })}
+            />
+          }
+        />
+        <Row
+          stacked
+          title={t('wallTablet.settings.clockShade')}
+          description={t(settings.showPhoto ? 'wallTablet.settings.clockShadeHint' : 'wallTablet.settings.clockShadeHidden')}
+          control={
+            <SegmentedControl
+              label={t('wallTablet.settings.clockShade')}
+              options={shadeOptions}
+              value={settings.clockShade}
+              onChange={(clockShade) => update({ clockShade })}
+            />
+          }
+        />
+        <Row
+          title={t('wallTablet.settings.movement')}
+          description={t('wallTablet.settings.movementHint')}
+          control={
+            <Switch
+              checked={settings.movement}
+              onChange={(movement) => update({ movement })}
+              label={t('wallTablet.settings.movement')}
             />
           }
         />

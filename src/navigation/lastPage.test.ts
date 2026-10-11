@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LAST_PAGE_RESUME_MS, pageToResume, parseLastPage } from './lastPage';
+import { LAST_PAGE_RESUME_MS, pageToResume, parseLastPage, standaloneToResume } from './lastPage';
 
 const NOW = 1_791_230_000_000;
 
@@ -25,5 +25,19 @@ describe('the page kept for a reload', () => {
     expect(pageToResume(saved, NOW + LAST_PAGE_RESUME_MS + 1, false)).toBeNull();
     expect(pageToResume(saved, NOW + 24 * 3600_000, true)).toEqual(saved);
     expect(pageToResume(null, NOW, true)).toBeNull();
+  });
+
+  it('opens the baby monitor again after a reload of the whole app', () => {
+    const saved = { page: '/rooms', standalone: '/bebe', at: NOW };
+    expect(standaloneToResume(saved, null, null)).toBe('/bebe');
+    expect(standaloneToResume({ ...saved, standalone: null }, null, null)).toBeNull();
+    // Already showing: nothing to open.
+    expect(standaloneToResume(saved, '/bebe', '/bebe')).toBeNull();
+  });
+
+  it('leaves the baby monitor closed once Back left it after a load straight onto it', () => {
+    // The board mounts only now, and the record still names the monitor.
+    const saved = { page: '/rooms', standalone: '/bebe', at: NOW };
+    expect(standaloneToResume(saved, null, '/bebe')).toBeNull();
   });
 });

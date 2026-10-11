@@ -51,8 +51,15 @@
 .cx-screensaver__content {
   display: grid;
   gap: var(--ui-space-8);
+  /* Over the photo, whether or not it moves. */
+  position: relative;
+  z-index: 1;
   /* Room on both sides for the walk against burn-in (28 px either way). */
   width: min(calc(100% - 4rem), 76rem);
+}
+
+/* The walk against burn-in, only where the owner turned movement on. */
+.cx-screensaver[data-movement] .cx-screensaver__content {
   transform: translate(var(--cx-shift-x, 0px), var(--cx-shift-y, 0px));
   transition: transform 4s ease-in-out;
 }
@@ -343,7 +350,11 @@
   width: 100%;
   height: 100%;
   object-fit: cover;
-  /* A slow drift, so no edge of the photo rests on the same pixels all day. */
+}
+
+/* With movement on: a slow drift, so no edge of the photo rests on the same
+   pixels all day. */
+.cx-screensaver[data-movement] .cx-screensaver__photo {
   animation: cx-screensaver-photo-drift 90s ease-in-out infinite alternate;
 }
 
@@ -354,6 +365,46 @@
   position: absolute;
   inset: 0;
   background: linear-gradient(to bottom, rgb(0 0 0 / 0.14), rgb(0 0 0 / 0.08) 55%, rgb(0 0 0 / 0.3));
+}
+
+/* A darker corner behind the clock, the way a film poster darkens behind its
+   title: the photo fades into it from the top left, where the time sits, and
+   is untouched towards the opposite corner. Its strength is a setting. */
+.cx-screensaver__backdrop::before {
+  --cx-ss-shade: 0;
+  content: "";
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(
+      ellipse 95% 110% at 0% 0%,
+      rgb(0 0 0 / var(--cx-ss-shade)) 0%,
+      rgb(0 0 0 / calc(var(--cx-ss-shade) * 0.6)) 42%,
+      rgb(0 0 0 / 0) 100%
+    ),
+    linear-gradient(to right, rgb(0 0 0 / calc(var(--cx-ss-shade) * 0.55)), rgb(0 0 0 / 0) 58%);
+}
+
+.cx-screensaver[data-clock-shade="soft"] .cx-screensaver__backdrop::before {
+  --cx-ss-shade: 0.5;
+}
+
+.cx-screensaver[data-clock-shade="strong"] .cx-screensaver__backdrop::before {
+  --cx-ss-shade: 0.8;
+}
+
+/* Stacked: the clock is centred near the top, so the shade sits behind it. */
+.cx-screensaver[data-layout="stacked"] .cx-screensaver__backdrop::before {
+  background: radial-gradient(
+    ellipse 75% 65% at 50% 32%,
+    rgb(0 0 0 / var(--cx-ss-shade)) 0%,
+    rgb(0 0 0 / calc(var(--cx-ss-shade) * 0.6)) 45%,
+    rgb(0 0 0 / 0) 100%
+  );
+}
+
+.cx-screensaver[data-clock-shade="off"] .cx-screensaver__backdrop::before {
+  display: none;
 }
 
 /* Over a photo the words are white whatever the appearance, each on a black
@@ -400,7 +451,7 @@
     transition: none;
   }
 
-  .cx-screensaver__photo {
+  .cx-screensaver[data-movement] .cx-screensaver__photo {
     animation: none;
   }
 }
@@ -459,7 +510,7 @@
     animation: none;
   }
 
-  .cx-screensaver__content {
+  .cx-screensaver[data-movement] .cx-screensaver__content {
     transition: none;
   }
 }

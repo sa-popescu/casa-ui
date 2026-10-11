@@ -52,3 +52,14 @@ export function pageToResume(saved: LastPage | null, now: number, always: boolea
   if (!always && now - saved.at > LAST_PAGE_RESUME_MS) return null;
   return saved;
 }
+
+/**
+ * The view to draw over the board again, or null. A document loaded straight
+ * onto a view starts without the board, which mounts only when the user leaves
+ * that view; the record still names the view then, and opening it again would
+ * undo their Back.
+ */
+export function standaloneToResume(saved: LastPage, shown: string | null, entry: string | null): string | null {
+  if (shown || entry) return null;
+  return saved.standalone;
+}
