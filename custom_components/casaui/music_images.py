@@ -5,15 +5,17 @@ Assistant's own origin, data: and blob:, so an album cover cannot be loaded
 from Music Assistant or a streaming service directly. Every cover the library
 commands hand out is a path on Home Assistant instead:
 
-    /api/casaui/music/image/<session>/<image id>
+    /api/casaui/music/image/<session>/<image id>[?size=512]
 
 * ``<image id>`` is the opaque ``proxy_id`` Music Assistant puts on each
   image it serialises (64 hex characters). The view only serves ids a library
   answer handed out, never one made up by the browser.
 * The image is fetched from Music Assistant's own ``/imageproxy`` on the
   server Home Assistant's Music Assistant integration is connected to, at one
-  fixed size. No other address is ever fetched: not the image's original URL,
-  not anything the browser sends.
+  of two fixed sizes: the small one for lists and grids, and the large one,
+  asked for with ``?size=512``, for the one cover a player shows in large. No
+  other size and no other address is ever fetched: not the image's original
+  URL, not anything else the browser sends.
 * ``<session>`` is a random id tied to the signed-in user who received the
   answer, like the TV relay's media id: an <img> element cannot send Home
   Assistant's token. It lasts 12 hours and dies with a deleted or deactivated
@@ -46,9 +48,14 @@ IMAGE_URL_PREFIX = "/api/casaui/music/image"
 IMAGE_ID = re.compile(r"[0-9a-f]{64}")
 # secrets.token_urlsafe(32)
 SESSION_ID = re.compile(r"[A-Za-z0-9_-]{43}")
-# One size for every cover (one of the sizes Music Assistant accepts): a grid
-# tile is at most about 170 CSS pixels, so this is sharp on most screens.
+# The size of every cover in a list or a grid (one of the sizes Music Assistant
+# accepts): a grid tile is at most about 170 CSS pixels, so this is sharp on
+# most screens.
 IMAGE_SIZE = 256
+# The cover a player shows in large (Media, the screensaver): up to about 320
+# CSS pixels, on screens that draw two device pixels for each.
+LARGE_IMAGE_SIZE = 512
+IMAGE_SIZES = (IMAGE_SIZE, LARGE_IMAGE_SIZE)
 SESSION_TTL_SECONDS = 12 * 3600
 # A session with less than this left is not handed out again: a page loaded
 # now keeps working for at least this long.
@@ -99,6 +106,14 @@ def imageproxy_base(server_url: Any) -> str | None:
     if scheme not in ("http", "https") or not parts.netloc or "@" in parts.netloc:
         return None
     return f"{scheme}://{parts.netloc}"
+
+
+def image_size_of(value: str | None) -> int | None:
+    """The size a request asks for: the small one unless it names the large
+    one, and None for anything else (which is then not served)."""
+    if value is None:
+        return IMAGE_SIZE
+    return LARGE_IMAGE_SIZE if value == str(LARGE_IMAGE_SIZE) else None
 
 
 def image_id_of(image: Any) -> str | None:
@@ -164,11 +179,11 @@ class MusicImageSessions:
 
 
 class MusicImageCache:
-    """Covers by image id: which ids were handed out, and their bytes."""
+    """Covers by image id and size: which ids were handed out, and their bytes."""
 
     def __init__(
         self,
-        fetch: Callable[[str], Awaitable[bytes | None]],
+        fetch: Callable[[str, int], Awaitable[bytes | None]],
         *,
         max_issued: int = MAX_ISSUED_IDS,
         max_bytes: int = MAX_CACHE_BYTES,
@@ -179,10 +194,11 @@ class MusicImageCache:
         self._max_bytes = max_bytes
         self._clock = clock
         self._issued: OrderedDict[str, None] = OrderedDict()
-        self._images: OrderedDict[str, tuple[bytes, str]] = OrderedDict()
+        # Keyed by (image id, size): the two sizes of a cover are two images.
+        self._images: OrderedDict[tuple[str, int], tuple[bytes, str]] = OrderedDict()
         self._bytes = 0
-        self._missing: OrderedDict[str, float] = OrderedDict()
-        self._pending: dict[str, asyncio.Task[tuple[bytes, str] | None]] = {}
+        self._missing: OrderedDict[tuple[str, int], float] = OrderedDict()
+        self._pending: dict[tuple[str, int], asyncio.Task[tuple[bytes, str] | None]] = {}
         self._limit = asyncio.Semaphore(PARALLEL_FETCHES)
 
     @property
@@ -199,50 +215,52 @@ class MusicImageCache:
     def is_issued(self, image_id: str) -> bool:
         return image_id in self._issued
 
-    async def async_get(self, image_id: str) -> tuple[bytes, str] | None:
+    async def async_get(self, image_id: str, size: int = IMAGE_SIZE) -> tuple[bytes, str] | None:
         """The cover's bytes and type, fetched once and then kept for a while."""
-        cached = self._images.get(image_id)
+        key = (image_id, size)
+        cached = self._images.get(key)
         if cached is not None:
-            self._images.move_to_end(image_id)
+            self._images.move_to_end(key)
             return cached
-        retry_at = self._missing.get(image_id)
+        retry_at = self._missing.get(key)
         if retry_at is not None and retry_at > self._clock():
             return None
         # Requests for the same cover share one fetch, which runs on its own:
         # a browser that goes away does not cancel it for the others.
-        task = self._pending.get(image_id)
+        task = self._pending.get(key)
         if task is None:
-            task = asyncio.get_running_loop().create_task(self._async_load(image_id))
-            self._pending[image_id] = task
-            task.add_done_callback(lambda done: self._finish(image_id, done))
+            task = asyncio.get_running_loop().create_task(self._async_load(key))
+            self._pending[key] = task
+            task.add_done_callback(lambda done: self._finish(key, done))
         return await asyncio.shield(task)
 
-    def _finish(self, image_id: str, task: asyncio.Task[tuple[bytes, str] | None]) -> None:
-        self._pending.pop(image_id, None)
+    def _finish(self, key: tuple[str, int], task: asyncio.Task[tuple[bytes, str] | None]) -> None:
+        self._pending.pop(key, None)
         if not task.cancelled() and task.exception() is not None:
-            _LOGGER.debug("Music cover %s failed: %s", image_id[:12], task.exception())
+            _LOGGER.debug("Music cover %s failed: %s", key[0][:12], task.exception())
 
-    async def _async_load(self, image_id: str) -> tuple[bytes, str] | None:
+    async def _async_load(self, key: tuple[str, int]) -> tuple[bytes, str] | None:
+        image_id, size = key
         async with self._limit:
-            data = await self._fetch(image_id)
+            data = await self._fetch(image_id, size)
         content_type = sniff_image_type(data) if data else None
         if not data or content_type is None or len(data) > MAX_IMAGE_BYTES:
-            self._missing[image_id] = self._clock() + MISSING_RETRY_SECONDS
-            self._missing.move_to_end(image_id)
+            self._missing[key] = self._clock() + MISSING_RETRY_SECONDS
+            self._missing.move_to_end(key)
             while len(self._missing) > MAX_MISSING:
                 self._missing.popitem(last=False)
             return None
-        self._missing.pop(image_id, None)
-        self._store(image_id, data, content_type)
+        self._missing.pop(key, None)
+        self._store(key, data, content_type)
         return data, content_type
 
-    def _store(self, image_id: str, data: bytes, content_type: str) -> None:
+    def _store(self, key: tuple[str, int], data: bytes, content_type: str) -> None:
         if len(data) > self._max_bytes:
             return
-        previous = self._images.pop(image_id, None)
+        previous = self._images.pop(key, None)
         if previous is not None:
             self._bytes -= len(previous[0])
-        self._images[image_id] = (data, content_type)
+        self._images[key] = (data, content_type)
         self._bytes += len(data)
         while self._bytes > self._max_bytes and self._images:
             _, (evicted, _type) = self._images.popitem(last=False)
@@ -250,12 +268,12 @@ class MusicImageCache:
 
 
 async def async_fetch_from_imageproxy(
-    session: aiohttp.ClientSession, base: str, image_id: str
+    session: aiohttp.ClientSession, base: str, image_id: str, size: int = IMAGE_SIZE
 ) -> bytes | None:
-    """One cover from Music Assistant's imageproxy, at IMAGE_SIZE, or None."""
-    if not IMAGE_ID.fullmatch(image_id):
+    """One cover from Music Assistant's imageproxy, at one of IMAGE_SIZES, or None."""
+    if not IMAGE_ID.fullmatch(image_id) or size not in IMAGE_SIZES:
         return None
-    url = f"{base}/imageproxy/{image_id}?size={IMAGE_SIZE}&fmt=jpg"
+    url = f"{base}/imageproxy/{image_id}?size={size}&fmt=jpg"
     try:
         async with session.get(url, timeout=FETCH_TIMEOUT, allow_redirects=False) as response:
             if response.status != 200:
@@ -290,16 +308,20 @@ class MusicImageView:
         self._cache = cache
         self._is_user_active = is_user_active
 
-    async def async_handle(self, session_id: str, image_id: str) -> web.Response:
+    async def async_handle(self, session_id: str, image_id: str, size: str | None = None) -> web.Response:
+        """`size` is the request's ?size= as sent: absent for the small cover."""
         not_found = web.Response(status=404, headers={"Cache-Control": "no-store"})
         if not SESSION_ID.fullmatch(session_id) or not IMAGE_ID.fullmatch(image_id):
+            return not_found
+        pixels = image_size_of(size)
+        if pixels is None:
             return not_found
         user_id = self._sessions.user_for(session_id)
         if user_id is None or not self._cache.is_issued(image_id):
             return not_found
         if not await self._is_user_active(user_id):
             return not_found
-        image = await self._cache.async_get(image_id)
+        image = await self._cache.async_get(image_id, pixels)
         if image is None:
             return not_found
         data, content_type = image

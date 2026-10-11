@@ -1237,7 +1237,7 @@ class MusicImageHttpView(HomeAssistantView):
         self._handler = handler
 
     async def get(self, request: web.Request, session: str, image_id: str) -> web.Response:
-        return await self._handler.async_handle(session, image_id)
+        return await self._handler.async_handle(session, image_id, request.query.get("size"))
 
 
 COMMANDS = (
@@ -1256,7 +1256,7 @@ COMMANDS = (
 def async_register_music(hass: HomeAssistant) -> None:
     """Register the library commands and the cover view, once per start."""
 
-    async def fetch(image_id: str) -> bytes | None:
+    async def fetch(image_id: str, size: int) -> bytes | None:
         try:
             mass = music_assistant_client(hass)
         except MusicUnavailableError:
@@ -1264,7 +1264,7 @@ def async_register_music(hass: HomeAssistant) -> None:
         base = imageproxy_base(getattr(mass, "server_url", None))
         if base is None:
             return None
-        return await async_fetch_from_imageproxy(async_get_clientsession(hass), base, image_id)
+        return await async_fetch_from_imageproxy(async_get_clientsession(hass), base, image_id, size)
 
     async def is_user_active(user_id: str) -> bool:
         user = await hass.auth.async_get_user(user_id)

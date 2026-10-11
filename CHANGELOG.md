@@ -66,6 +66,17 @@
   small player at the bottom of the screen showed it.
 - Podcasts have their own tab in Media, beside Now, Library and Radio; they
   are no longer one of the kinds to pick inside the library.
+- On the Radio page this device is one choice, not two. A device that is a
+  Music Assistant player was listed twice, as "This device" (the page's own
+  sound, which no other device could see or stop) and again under its name.
+  "This device" now plays through that player, so what it plays shows on
+  Media, on the other tablets' screensaver and under the baby camera, and
+  can be turned down or stopped from any of them. A device that is no player
+  still plays through the page itself. A choice of "This device" made before
+  follows the device to its player.
+- The cover a player shows in large (Media, the screensaver) is fetched at
+  512 pixels; lists and grids keep the 256 pixel one. The integration serves
+  no other size.
 - Nothing on the screensaver moves any more. The clock used to shift a
   little every minute and the photo to drift, against burn-in; both are now
   off unless "Slow movement" is turned on in Settings > Wall tablet, for a

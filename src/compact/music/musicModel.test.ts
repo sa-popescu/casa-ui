@@ -8,6 +8,7 @@ import {
   episodeProgress,
   formatEpisodeDate,
   formatMusicDuration,
+  largeMusicCover,
   musicItemOpens,
   musicItemPlays,
   musicMonogram,
@@ -196,6 +197,17 @@ describe('music presentation', () => {
     expect(resolveMusicPlayer([], null)).toBeNull();
     window.localStorage.setItem('casaui.music.player.v1', 'light.kitchen');
     expect(readStoredMusicPlayer()).toBeNull();
+  });
+});
+
+describe('the large cover', () => {
+  it('asks the relay for its large size, and leaves any other picture alone', () => {
+    const path = `/api/casaui/music/image/${'s'.repeat(43)}/${'a'.repeat(64)}`;
+    expect(largeMusicCover(path)).toBe(`${path}?size=512`);
+    expect(largeMusicCover('/api/media_player_proxy/media_player.kitchen?token=abc')).toBe('/api/media_player_proxy/media_player.kitchen?token=abc');
+    expect(largeMusicCover('data:image/webp;base64,AAAA')).toBe('data:image/webp;base64,AAAA');
+    expect(largeMusicCover(null)).toBeNull();
+    expect(largeMusicCover(undefined)).toBeNull();
   });
 });
 

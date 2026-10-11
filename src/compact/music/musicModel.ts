@@ -126,6 +126,20 @@ export function musicImagePath(value: unknown): string | null {
   return typeof value === 'string' && IMAGE_PATH.test(value) ? value : null;
 }
 
+// The integration's other cover size (LARGE_IMAGE_SIZE in music_images.py).
+const LARGE_COVER_SIZE = 512;
+
+/**
+ * The same cover at the large size, for the one place a player shows it in
+ * large. Only the integration's own cover paths have one; any other picture
+ * is handed back as it is. An integration older than the large size ignores
+ * the request and answers with the small cover.
+ */
+export function largeMusicCover(path: string | null | undefined): string | null {
+  if (!path) return null;
+  return IMAGE_PATH.test(path) ? `${path}?size=${LARGE_COVER_SIZE}` : path;
+}
+
 const EPISODE_DATE = /^\d{4}-(?:0[1-9]|1[0-2])-(?:0[1-9]|[12]\d|3[01])$/;
 
 export function parseMusicItem(value: unknown): MusicItem | null {

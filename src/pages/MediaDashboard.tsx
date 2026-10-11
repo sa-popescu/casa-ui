@@ -48,7 +48,7 @@ import { useThisDevicePlayer } from '../compact/devices/useThisDevicePlayer';
 import { MediaTabs } from '../compact/media/MediaTabs';
 import { MusicActionsProvider } from '../compact/music/MusicActions';
 import { createMusicApi } from '../compact/music/musicApi';
-import { readStoredMusicPlayer, storeMusicPlayer } from '../compact/music/musicModel';
+import { largeMusicCover, readStoredMusicPlayer, storeMusicPlayer } from '../compact/music/musicModel';
 import { MusicQueueSheet } from '../compact/music/MusicQueueSheet';
 import { isMusicAssistantCover, useMusicCover, useMusicNowPlaying } from '../compact/music/useMusicCover';
 import { useHaApi } from '../compact/shell/HaApiContext';
@@ -144,7 +144,8 @@ function MediaArtwork({
   // opened over https cannot load: they come through the integration's relay.
   const relayedPlayer = isMusicAssistantCover(metadata.imageUrl) ? group.primary.entityId : null;
   const relayedCover = useMusicCover(relayedPlayer, metadata.title);
-  const imageUrl = relayedPlayer ? relayedCover : metadata.imageUrl;
+  // In large, the relay's large cover: the small one is made for a list.
+  const imageUrl = relayedPlayer ? (size === 'hero' ? largeMusicCover(relayedCover) : relayedCover) : metadata.imageUrl;
   // A cover that does not load gives way to the icon, not to its alt text.
   const [failedUrl, setFailedUrl] = React.useState<string | null>(null);
 

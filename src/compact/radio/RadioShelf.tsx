@@ -6,6 +6,7 @@ import { useRadioPlayer } from './RadioPlayerContext';
 import { RadioStationTile } from './RadioStationTile';
 import { radioShelfStations, type RadioStation } from './radioModel';
 import { effectiveRadioTarget, radioNeedsPlayer, tapRadioStation } from './radioTap';
+import { useOwnRadioPlayer } from './useOwnRadioPlayer';
 import './radio.css';
 
 /**
@@ -24,13 +25,15 @@ export function RadioShelf({ onOpenPage }: { onOpenPage: () => void }) {
   const stations = radio?.stations;
   const recent = radio?.recent;
   const shown = useMemo(() => radioShelfStations(stations ?? [], recent ?? [], locale), [locale, recent, stations]);
+  // This device's own Music Assistant player is "this device" here too.
+  const ownPlayer = useOwnRadioPlayer(radio);
 
   if (!radio || (radio.stationsStatus === 'ready' && radio.stations.length === 0)) return null;
 
   const target = effectiveRadioTarget(radio);
   const needsPlayer = radioNeedsPlayer(radio, target);
   const playsOn =
-    target.kind === 'player'
+    target.kind === 'player' && target.entityId !== ownPlayer
       ? t('radioShelf.playsOn', {
           where: radio.players.find((player) => player.entityId === target.entityId)?.name ?? target.entityId,
         })

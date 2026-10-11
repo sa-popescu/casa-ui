@@ -2,6 +2,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { WallTabletPlayerScope } from '../../services/wallTabletSettings';
 import { useDeviceAgent } from '../devices/DeviceAgent';
 import { nowPlayingToggleService } from '../media/nowPlaying';
+import { largeMusicCover } from '../music/musicModel';
 import type { NowPlayingCardProps, NowPlayingToggle } from '../media/NowPlayingCard';
 import { useNowPlaying } from '../media/useNowPlaying';
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
@@ -76,7 +77,8 @@ export function useScreensaverPlayer({
     label,
     title: view.title,
     detail: view.artist ? `${view.artist} · ${where}` : where,
-    cover: cover ?? sentHere?.logo ?? null,
+    // Read from across the room, so the relay's large cover.
+    cover: largeMusicCover(cover) ?? sentHere?.logo ?? null,
     disabled: !isConnected,
     toggle,
     toggleLabel: toggle === 'play' ? t('music.mini.play') : toggle === 'pause' ? t('music.mini.pause') : t('compact.radio.stop'),

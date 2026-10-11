@@ -7,6 +7,7 @@ import { useRadioPlayer } from './RadioPlayerContext';
 import { RadioStationTile } from './RadioStationTile';
 import { arrangeRadioStations, filterRadioStations, stationLabel, type RadioStation, type RadioTarget } from './radioModel';
 import { effectiveRadioTarget, radioNeedsPlayer, tapRadioStation } from './radioTap';
+import { useOwnRadioPlayer } from './useOwnRadioPlayer';
 import './radio.css';
 
 // SomaFM has dozens of channels; the shelf shows this many until asked.
@@ -18,8 +19,8 @@ type Shelf = { id: 'results' | 'favorites' | 'recent' | 'local' | 'somafm'; stat
 
 /**
  * Every station of the owner's Music Assistant radio library, as the Radio
- * page shows it: where to play (this device, a Music Assistant player, or
- * another Casa UI device, which becomes a player when first chosen), a
+ * page shows it: where to play (this device, once; a Music Assistant player;
+ * or another Casa UI device, which becomes a player when first chosen), a
  * search, the favourites first, the stations played last on this device,
  * then the rest. Each station has its own favourite button.
  *
@@ -55,6 +56,9 @@ export function RadioSection({ titled = true }: { titled?: boolean }) {
   // The player a Casa UI device just became: it is the target at once.
   const chooseNewPlayerRef = useRef<(entityId: string) => void>(() => undefined);
   const linkable = useLinkableDevices(radio?.players ?? NO_PLAYERS, (entityId) => chooseNewPlayerRef.current(entityId));
+  // This device has one entry: its Music Assistant player when it is one,
+  // the page's own sound otherwise (see useOwnRadioPlayer).
+  const ownPlayer = useOwnRadioPlayer(radio);
 
   if (!radio) return null;
 
@@ -78,6 +82,10 @@ export function RadioSection({ titled = true }: { titled?: boolean }) {
     }
   };
   chooseNewPlayerRef.current = onPlayer;
+
+  const onThisDevice =
+    effectiveTarget.kind === 'device' || (effectiveTarget.kind === 'player' && effectiveTarget.entityId === ownPlayer);
+  const otherPlayers = ownPlayer ? players.filter((player) => player.entityId !== ownPlayer) : players;
 
   const shelves: Shelf[] = searching
     ? [{ id: 'results', stations: results }]
@@ -112,15 +120,15 @@ export function RadioSection({ titled = true }: { titled?: boolean }) {
           <button
             type="button"
             className="cx-radio-chip"
-            aria-pressed={effectiveTarget.kind === 'device'}
-            disabled={!radio.canPlayOnDevice}
+            aria-pressed={onThisDevice}
+            disabled={!ownPlayer && !radio.canPlayOnDevice}
             aria-describedby={needsPlayer ? TARGET_HINT_ID : undefined}
-            onClick={() => radio.selectTarget({ kind: 'device' })}
+            onClick={() => (ownPlayer ? onPlayer(ownPlayer) : radio.selectTarget({ kind: 'device' }))}
           >
             <Smartphone size={15} aria-hidden="true" />
             {t('compact.radio.thisDevice')}
           </button>
-          {players.map((player, index) => (
+          {otherPlayers.map((player, index) => (
             <button
               key={player.entityId}
               ref={index === 0 ? firstPlayerRef : undefined}
