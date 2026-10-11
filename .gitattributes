@@ -2,3 +2,9 @@
 
 # Shell scripts run on Linux (the HA host, CI): keep LF even on Windows checkouts.
 *.sh text eol=lf
+
+# The integration is copied to the Home Assistant host as it is checked out,
+# and the deploy script tells "Python changed, Core must restart" from the
+# bytes. With Windows line endings on one laptop and not on another, every
+# deploy from the other one asked for a restart nothing called for.
+custom_components/** text=auto eol=lf
