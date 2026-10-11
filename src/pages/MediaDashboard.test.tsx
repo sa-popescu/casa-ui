@@ -17,7 +17,19 @@ vi.mock('../compact/radio/RadioShelf', () => ({
   ),
 }));
 
-afterEach(cleanup);
+// The radio and the Music Assistant players it knows come from its provider;
+// each test says what it holds (nothing, unless the test is about them).
+const radioState = vi.hoisted(() => ({ value: null as unknown }));
+vi.mock('../compact/radio/RadioPlayerContext', () => ({
+  useRadioPlayer: () => radioState.value,
+}));
+
+afterEach(() => {
+  cleanup();
+  radioState.value = null;
+});
+
+const playersList = () => screen.getByRole('region', { name: 'Players in the house' });
 
 /**
  * Rendered without an I18nProvider, so the page falls back to the default
@@ -108,7 +120,7 @@ describe('Media page', () => {
     expect(screen.queryByText('Nothing is playing')).toBeNull();
   });
 
-  it('shows one player, the one that plays, and offers the others as a choice', () => {
+  it('shows one player in large, the one that plays, and lists the others beside it', () => {
     render(
       <MediaDashboard
         haConnected
@@ -128,17 +140,21 @@ describe('Media page', () => {
 
     const nowPlaying = screen.getByRole('region', { name: 'Now playing' });
     expect(within(nowPlaying).getByTestId('media-card-entity:media_player.living')).not.toBeNull();
-    // No list of the other players under it: they are the choices on the card.
+    expect(within(nowPlaying).getByText('Plays on').parentElement?.textContent).toBe('Plays on Living · Living room');
+    // One card in large; the other players are rows, not cards.
     expect(screen.queryByTestId('media-card-entity:media_player.kitchen')).toBeNull();
-    expect(screen.queryByRole('region', { name: 'Other players' })).toBeNull();
-    const choices = within(nowPlaying).getByRole('group', { name: 'Plays on' });
-    expect(within(choices).getByRole('button', { name: 'Living · Living room' }).getAttribute('aria-pressed')).toBe('true');
-    expect(within(choices).getByRole('button', { name: 'Kitchen' }).getAttribute('aria-pressed')).toBe('false');
-    // A player that does not answer is not a choice.
-    expect(within(choices).queryByRole('button', { name: 'Attic' })).toBeNull();
+
+    const list = playersList();
+    const playing = within(list).getByRole('list', { name: 'Playing now' });
+    expect(within(playing).getByRole('button', { name: /^Living · Living room/ }).getAttribute('aria-pressed')).toBe('true');
+    const resting = within(list).getByRole('list', { name: 'Other players' });
+    expect(within(resting).getByRole('button', { name: /^Kitchen/ }).getAttribute('aria-pressed')).toBe('false');
+    // A player that does not answer is named once and is not a row.
+    expect(within(list).queryByRole('button', { name: /^Attic/ })).toBeNull();
+    expect(within(list).getByText('Unreachable: Attic')).not.toBeNull();
 
     const radio = screen.getByTestId('radio-shelf');
-    expect(nowPlaying.compareDocumentPosition(radio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(list.compareDocumentPosition(radio) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
   it('shows the player that is chosen, and invites to play when it rests', () => {
@@ -165,7 +181,7 @@ describe('Media page', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Open the Library' }));
     expect(onNavigate).toHaveBeenLastCalledWith('/media?tab=library');
 
-    fireEvent.click(within(screen.getByRole('group', { name: 'Plays on' })).getByRole('button', { name: 'Living' }));
+    fireEvent.click(within(playersList()).getByRole('button', { name: /^Living/ }));
     expect(screen.getByTestId('media-card-entity:media_player.living')).not.toBeNull();
     expect(screen.queryByTestId('media-card-entity:media_player.kitchen')).toBeNull();
   });
@@ -188,18 +204,18 @@ describe('Media page', () => {
     // What plays or is paused leads when the page opens.
     expect(screen.getByTestId('media-card-entity:media_player.living')).not.toBeNull();
 
-    const choices = screen.getByRole('group', { name: 'Plays on' });
-    fireEvent.click(within(choices).getByRole('button', { name: 'Kitchen' }));
+    const list = playersList();
+    fireEvent.click(within(list).getByRole('button', { name: /^Kitchen/ }));
     expect(screen.getByTestId('media-card-entity:media_player.kitchen')).not.toBeNull();
     expect(screen.queryByTestId('media-card-entity:media_player.living')).toBeNull();
-    expect(within(choices).getByRole('button', { name: 'Kitchen' }).getAttribute('aria-pressed')).toBe('true');
+    expect(within(list).getByRole('button', { name: /^Kitchen/ }).getAttribute('aria-pressed')).toBe('true');
 
     // And back, by another tap.
-    fireEvent.click(within(choices).getByRole('button', { name: /^Living/ }));
+    fireEvent.click(within(list).getByRole('button', { name: /^Living/ }));
     expect(screen.getByTestId('media-card-entity:media_player.living')).not.toBeNull();
   });
 
-  it('offers one choice per device, however many integrations reach it', () => {
+  it('lists one row per device, however many integrations reach it', () => {
     render(
       <MediaDashboard
         haConnected
@@ -217,8 +233,9 @@ describe('Media page', () => {
       />,
     );
 
-    const choices = within(screen.getByRole('group', { name: 'Plays on' })).getAllByRole('button');
-    expect(choices.map((button) => button.textContent)).toEqual(['Kitchen', 'Bravia']);
+    const rows = within(playersList()).getAllByRole('listitem');
+    expect(rows.map((row) => row.getAttribute('data-testid'))).toHaveLength(2);
+    expect(rows.map((row) => row.textContent)).toEqual([expect.stringMatching(/^Kitchen/), expect.stringMatching(/^Bravia/)]);
   });
 
   it('opens the player from one place on its card and offers no room transfer there', () => {
@@ -258,6 +275,118 @@ describe('Media page', () => {
     expect(screen.queryByRole('button', { name: 'Player settings' })).toBeNull();
     expect(screen.queryByText('Send to another room')).toBeNull();
     expect(screen.queryByRole('button', { name: /^Send to/ })).toBeNull();
+  });
+
+  it('turns down and pauses what plays on another player from its row, and moves nothing', () => {
+    const runHaCoordinatedCommand = vi.fn(async (_args: HaCoordinatedCommandArgs) => true);
+    const features = MEDIA_FEATURE_PLAY | MEDIA_FEATURE_PAUSE | MEDIA_FEATURE_VOLUME_SET;
+    render(
+      <MediaDashboard
+        haConnected
+        haStates={{
+          'media_player.living': { state: 'playing', mediaTitle: 'Sixteen Tons', supportedFeatures: features, volumeLevel: 40, rawAttributes: { friendly_name: 'Living' } },
+          'media_player.kitchen': { state: 'playing', mediaTitle: 'Lullaby', supportedFeatures: features, volumeLevel: 70, rawAttributes: { friendly_name: 'Kitchen' } },
+        }}
+        haEntityRegistry={[
+          { entityId: 'media_player.living', platform: 'cast' },
+          { entityId: 'media_player.kitchen', platform: 'cast' },
+        ]}
+        runHaCoordinatedCommand={runHaCoordinatedCommand}
+      />,
+    );
+
+    // The page shows one of them; the other keeps its controls on its row.
+    const shown = screen.getByRole('region', { name: 'Now playing' }).querySelector('article')?.getAttribute('aria-label');
+    const other = shown === 'Living' ? 'Kitchen' : 'Living';
+    const otherId = `media_player.${other.toLowerCase()}`;
+    const list = playersList();
+    expect(within(list).queryByRole('slider', { name: `Volume for ${shown}` })).toBeNull();
+
+    fireEvent.change(within(list).getByRole('slider', { name: `Volume for ${other}` }), { target: { value: '25' } });
+    expect(at(runHaCoordinatedCommand.mock.calls, 0)[0]).toMatchObject({
+      entityId: otherId,
+      service: 'volume_set',
+      payload: { volume_level: 0.25 },
+    });
+    fireEvent.click(within(list).getByRole('button', { name: `Pause ${other}` }));
+    expect(at(runHaCoordinatedCommand.mock.calls, 1)[0]).toMatchObject({ entityId: otherId, service: 'media_play_pause' });
+    // Its card did not take the page, and nothing was moved.
+    expect(screen.getByRole('region', { name: 'Now playing' }).querySelector('article')?.getAttribute('aria-label')).toBe(shown);
+    expect(runHaCoordinatedCommand.mock.calls.some(([args]) => args.service === 'transfer_queue')).toBe(false);
+  });
+
+  it('never moves the music on a tap, and moves it when asked by name', () => {
+    radioState.value = {
+      players: [
+        { entityId: 'media_player.living', name: 'Living' },
+        { entityId: 'media_player.kitchen', name: 'Kitchen' },
+      ],
+    };
+    const runHaCoordinatedCommand = vi.fn(async (_args: HaCoordinatedCommandArgs) => true);
+    render(
+      <MediaDashboard
+        haConnected
+        haStates={{
+          'media_player.living': { state: 'playing', mediaTitle: 'Sixteen Tons', rawAttributes: { friendly_name: 'Living' } },
+          'media_player.kitchen': { state: 'idle', rawAttributes: { friendly_name: 'Kitchen' } },
+        }}
+        haEntityRegistry={[
+          { entityId: 'media_player.living', platform: 'music_assistant' },
+          { entityId: 'media_player.kitchen', platform: 'music_assistant' },
+        ]}
+        runHaCoordinatedCommand={runHaCoordinatedCommand}
+      />,
+    );
+
+    fireEvent.click(within(playersList()).getByRole('button', { name: /^Kitchen/ }));
+    expect(screen.getByTestId('media-card-entity:media_player.kitchen')).not.toBeNull();
+    // Looking at the kitchen left the music in the living room.
+    expect(runHaCoordinatedCommand).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Move here what plays on Living' }));
+    expect(runHaCoordinatedCommand).toHaveBeenCalledTimes(1);
+    expect(at(runHaCoordinatedCommand.mock.calls, 0)[0]).toMatchObject({
+      entityId: 'media_player.kitchen',
+      domain: 'music_assistant',
+      service: 'transfer_queue',
+      payload: { source_player: 'media_player.living' },
+    });
+  });
+
+  it('leads with the radio this device plays itself, and gives the page to a player that is tapped', () => {
+    const stop = vi.fn();
+    radioState.value = {
+      players: [],
+      station: { uri: 'library://radio/1', name: 'Radio One', logo: null, favorite: false },
+      activeTarget: { kind: 'device' },
+      status: 'playing',
+      volume: 0.5,
+      stop,
+      resume: vi.fn(),
+      setVolume: vi.fn(),
+    };
+    render(
+      <MediaDashboard
+        haConnected
+        haStates={{ 'media_player.kitchen': { state: 'idle', rawAttributes: { friendly_name: 'Kitchen' } } }}
+        haEntityRegistry={[{ entityId: 'media_player.kitchen', platform: 'cast' }]}
+      />,
+    );
+
+    const card = screen.getByTestId('media-card-local-radio');
+    expect(within(card).getByRole('heading', { name: 'Radio One' })).not.toBeNull();
+    expect(card.textContent).toContain('Playing on This device');
+    const list = playersList();
+    expect(within(list).getByRole('button', { name: /^This device/ }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(within(card).getByRole('button', { name: 'Stop the radio' }));
+    expect(stop).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(within(list).getByRole('button', { name: /^Kitchen/ }));
+    expect(screen.queryByTestId('media-card-local-radio')).toBeNull();
+    expect(screen.getByTestId('media-card-entity:media_player.kitchen')).not.toBeNull();
+    // And back to the radio, by its row.
+    fireEvent.click(within(list).getByRole('button', { name: /^This device/ }));
+    expect(screen.getByTestId('media-card-local-radio')).not.toBeNull();
   });
 
   it('sends the volume once, when the slider is let go', () => {

@@ -1,8 +1,8 @@
-/* The Media page's two views (now playing, library), links in a segmented
-   look: the current one marked like a chosen option. */
+/* The Media page's views (now playing, library, radio, podcasts), links in a
+   segmented look: the current one marked like a chosen option. */
 
 .cx-media-tabs {
-  max-width: 24rem;
+  max-width: 30rem;
 }
 
 .cx-media-tabs .cx-segmented__option {

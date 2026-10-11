@@ -21,26 +21,34 @@ export type MusicLibraryPageProps = {
   connected: boolean;
   callApi: DashboardHaApiCaller;
   onNavigate?: (route: string) => void;
+  /** The Podcasts tab is this same page, on the podcasts alone. */
+  view?: MusicLibraryView;
 };
 
+export type MusicLibraryView = 'library' | 'podcasts';
+
 const NO_PLAYERS: RadioPlayer[] = [];
-const KINDS: readonly Exclude<MusicBrowseKind, 'radios'>[] = ['recent', 'albums', 'artists', 'playlists', 'tracks', 'podcasts'];
+// Podcasts have a tab of their own, so they are not a kind to pick here.
+const KINDS: readonly Exclude<MusicBrowseKind, 'radios' | 'podcasts'>[] = ['recent', 'albums', 'artists', 'playlists', 'tracks'];
 const SEARCH_GROUPS = ['artists', 'albums', 'playlists', 'podcasts', 'tracks', 'radios'] as const;
+const PODCAST_SEARCH_GROUPS = ['podcasts'] as const;
 
 /**
  * The Library tab of Media (/media?tab=library): the owner's Music Assistant
  * library, browsed by kind or searched, with covers, played now, next or at
  * the end of the queue of a chosen Music Assistant player, and that player's
- * queue. Podcasts open on their episodes. Radio is the next tab of Media.
+ * queue. Podcasts open on their episodes, and have the Podcasts tab
+ * (/media?tab=podcasts), which is this page on the podcasts alone. Radio is
+ * another tab of Media.
  */
-export default function MusicLibraryPage({ connected, callApi, onNavigate }: MusicLibraryPageProps) {
+export default function MusicLibraryPage({ connected, callApi, onNavigate, view = 'library' }: MusicLibraryPageProps) {
   const radio = useRadioPlayer();
   const callApiRef = useRef(callApi);
   callApiRef.current = callApi;
   const api = useMemo(() => createMusicApi(() => callApiRef.current), []);
   return (
     <MusicActionsProvider api={api} players={radio?.players ?? NO_PLAYERS}>
-      <MusicLibraryBody api={api} connected={connected} onNavigate={onNavigate} />
+      <MusicLibraryBody api={api} connected={connected} onNavigate={onNavigate} view={view} />
     </MusicActionsProvider>
   );
 }
@@ -72,10 +80,21 @@ function EntryList({ items, kind, onOpen }: { items: MusicItem[]; kind: MusicBro
   );
 }
 
-function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; connected: boolean; onNavigate?: (route: string) => void }) {
+function MusicLibraryBody({
+  api,
+  connected,
+  onNavigate,
+  view,
+}: {
+  api: MusicApi;
+  connected: boolean;
+  onNavigate?: (route: string) => void;
+  view: MusicLibraryView;
+}) {
   const { t } = useI18n();
   const actions = useMusicActions();
-  const browser = useMusicBrowser(api, connected);
+  const podcastsOnly = view === 'podcasts';
+  const browser = useMusicBrowser(api, connected, podcastsOnly ? 'podcasts' : 'albums');
   const [stack, setStack] = useState<MusicItem[]>([]);
   const [queueOpen, setQueueOpen] = useState(false);
   const thisDevice = useThisDevicePlayer(actions.players, actions.choosePlayer);
@@ -95,7 +114,7 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
     } else if (search.status === 'error') {
       content = <ProblemNote problem={search.problem} onRetry={browser.retrySearch} />;
     } else {
-      const groups = SEARCH_GROUPS.filter((group) => search.answer[group].length > 0);
+      const groups = (podcastsOnly ? PODCAST_SEARCH_GROUPS : SEARCH_GROUPS).filter((group) => search.answer[group].length > 0);
       content =
         groups.length === 0 ? (
           <p className="cx-music-note" role="status">{t('music.search.empty', { query: browser.query.trim() })}</p>
@@ -136,7 +155,7 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
         </div>
         <PageActivityButton />
       </header>
-      <MediaTabs current="library" onNavigate={onNavigate} />
+      <MediaTabs current={view} onNavigate={onNavigate} />
 
       <div className="cx-music-toolbar">
         <label className="cx-music-search">
@@ -217,11 +236,13 @@ function MusicLibraryBody({ api, connected, onNavigate }: { api: MusicApi; conne
 
       {browser.searching ? null : (
         <div className="cx-radio__targets cx-music-kinds" role="group" aria-label={t('music.kind.label')}>
-          {KINDS.map((kind) => (
-            <button key={kind} type="button" className="cx-radio-chip" aria-pressed={browser.kind === kind} onClick={() => browser.setKind(kind)}>
-              {t(`music.kind.${kind}`)}
-            </button>
-          ))}
+          {podcastsOnly
+            ? null
+            : KINDS.map((kind) => (
+                <button key={kind} type="button" className="cx-radio-chip" aria-pressed={browser.kind === kind} onClick={() => browser.setKind(kind)}>
+                  {t(`music.kind.${kind}`)}
+                </button>
+              ))}
           <button type="button" className="cx-radio-chip" aria-pressed={browser.favorite} onClick={() => browser.setFavorite(!browser.favorite)}>
             <Star size={15} fill={browser.favorite ? 'currentColor' : 'none'} aria-hidden="true" />
             {t('music.filter.favorites')}

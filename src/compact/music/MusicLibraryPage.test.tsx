@@ -108,11 +108,15 @@ function fakeApi() {
   });
 }
 
-function renderPage({ connected = true, onNavigate = vi.fn() } = {}) {
+function renderPage({
+  connected = true,
+  onNavigate = vi.fn(),
+  view,
+}: { connected?: boolean; onNavigate?: (route: string) => void; view?: 'library' | 'podcasts' } = {}) {
   const callApi = fakeApi();
   render(
     <I18nProvider>
-      <MusicLibraryPage connected={connected} callApi={callApi} onNavigate={onNavigate} />
+      <MusicLibraryPage connected={connected} callApi={callApi} onNavigate={onNavigate} view={view} />
     </I18nProvider>,
   );
   return { callApi, onNavigate };
@@ -438,10 +442,25 @@ describe('Music library', { timeout: 20_000 }, () => {
     expect(screen.getByText('Update the Casa UI integration to browse the music library.')).toBeTruthy();
   });
 
-  it('lists podcasts and opens one on its newest episodes', async () => {
-    const { callApi } = renderPage();
+  it('leads from the library to the Podcasts tab, which has no kinds to pick', async () => {
+    const onNavigate = vi.fn();
+    renderPage({ onNavigate });
     await flush();
+    // In the library, Podcasts is a view of Media, not one more kind.
     fireEvent.click(screen.getByRole('button', { name: 'Podcasts' }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/media?tab=podcasts');
+    cleanup();
+
+    renderPage({ view: 'podcasts' });
+    await flush();
+    const views = screen.getByRole('navigation', { name: 'Media views' });
+    expect(within(views).getByRole('button', { name: 'Podcasts' }).getAttribute('aria-current')).toBe('page');
+    expect(screen.queryByRole('button', { name: 'Albums' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Favourites' })).toBeTruthy();
+  });
+
+  it('lists podcasts and opens one on its newest episodes', async () => {
+    const { callApi } = renderPage({ view: 'podcasts' });
     await flush();
     expect(sent(callApi, 'casaui/music/browse').at(-1)).toEqual({ type: 'casaui/music/browse', kind: 'podcasts', page: 0, limit: 40 });
     const list = screen.getByRole('region', { name: 'Podcasts' });
@@ -492,9 +511,7 @@ describe('Music library', { timeout: 20_000 }, () => {
   });
 
   it('says when Music Assistant lists no episodes', async () => {
-    renderPage();
-    await flush();
-    fireEvent.click(screen.getByRole('button', { name: 'Podcasts' }));
+    renderPage({ view: 'podcasts' });
     await flush();
     fireEvent.click(screen.getByRole('button', { name: 'Open Podcast 2' }));
     await flush();

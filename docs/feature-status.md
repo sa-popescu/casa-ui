@@ -1,6 +1,6 @@
 # Feature status
 
-Updated: 2026-10-01, for release 1.0.0
+Updated: 2026-10-11, after release 1.7.1
 
 What works today, what depends on something else being installed, and what is
 partial. Available means the main path is implemented and covered by the
@@ -13,8 +13,8 @@ the same way.
 | --- | --- | --- |
 | Home | Available | Generated from Home Assistant areas: a hero with clock and weather, house modes, lights, what is on, one tile grid per room; editing in place (order, pin, wide, hide, rebuild from Home Assistant), versions, shared layout |
 | Rooms | Available | Room and floor browsing with the controls Home Assistant allows; unavailable entities are hidden |
-| Media | Available | Players by room, with details and grouping |
-| Radio and music library | Optional | Needs Music Assistant; stations, favourites, sleep timer, library, queue |
+| Media | Available | One player in large (cover, what plays, controls) and every player of the house beside it, each with its own pause and volume; details and grouping in the player's sheet |
+| Radio, music library and podcasts | Optional | Need Music Assistant; stations, favourites, sleep timer, library, queue, podcasts with their episodes and where each was left |
 | TV | Optional | Needs a DigiTV add-on on the host; otherwise the page says it is not installed |
 | Security | Available | Alarm, locks, cameras and chosen sensors; Home Assistant stays the authority |
 | Consumption | Available | Energy from Home Assistant's statistics and measuring plugs; the building account section needs the e-bloc.ro integration |
@@ -37,8 +37,7 @@ the same way.
 
 - calendar and lists;
 - a floor plan view;
-- voice control from Casa UI;
-- podcasts in the music library.
+- voice control from Casa UI.
 
 Pages that are not ready must say so plainly. Nothing incomplete is shown as if
 it worked.

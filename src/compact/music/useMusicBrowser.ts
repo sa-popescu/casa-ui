@@ -35,8 +35,8 @@ export type MusicSearchState =
  * unless this device chose otherwise. Answers that arrive after the choice
  * changed are dropped.
  */
-export function useMusicBrowser(api: MusicApi, connected: boolean) {
-  const [kind, setKind] = useState<MusicBrowseKind>('albums');
+export function useMusicBrowser(api: MusicApi, connected: boolean, initialKind: MusicBrowseKind = 'albums') {
+  const [kind, setKind] = useState<MusicBrowseKind>(initialKind);
   const [favorite, setFavorite] = useState(false);
   const [query, setQuery] = useState('');
   const [catalogChoice, setCatalogChoice] = useState(() => readStoredMusicCatalogSearch());

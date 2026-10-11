@@ -48,6 +48,24 @@
 
 ### Changed
 
+- Media opens on a player: the cover in large, the title and the artist
+  under it, the position, the controls and the volume, all on the first
+  screen of a phone. Beside it on a tablet, under it on a phone, are the
+  players of the house: the ones that play first, each with its own pause
+  and volume on its row, then the ones that rest, and the unreachable ones
+  named in one line. What sounds on another device can be turned down or
+  paused from here without leaving what this device plays.
+- A tap on a player only shows it in large. It used to take the music along
+  when the tapped player was free, so looking at the kitchen moved the queue
+  there. The music now moves only when asked: a resting Music Assistant
+  player shows "Move here what plays on ..." while another one plays.
+  Becoming a player ("Play on this device too") no longer brings the music
+  along either.
+- The radio this device plays itself shows as the page's player, with its
+  stop and its volume, and has a row among the players; before, only the
+  small player at the bottom of the screen showed it.
+- Podcasts have their own tab in Media, beside Now, Library and Radio; they
+  are no longer one of the kinds to pick inside the library.
 - Nothing on the screensaver moves any more. The clock used to shift a
   little every minute and the photo to drift, against burn-in; both are now
   off unless "Slow movement" is turned on in Settings > Wall tablet, for a

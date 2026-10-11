@@ -1,10 +1,10 @@
 /**
  * The Media surface.
  *
- * Ordered the way the question is actually asked: what is playing, where it is
- * playing, and what can be done about it. A player that is idle or off never
- * becomes the headline; it waits in its room below, and a player that plays
- * is shown once, under "Now playing", not again in its room.
+ * A player first: the cover in large, what plays, and its controls. Beside
+ * it (under it on a phone) every player of the house, so what sounds on
+ * another device is seen and turned down from here. A tap there only shows
+ * that player in large; the music moves when it is asked to by name.
  *
  * Nothing on this page is invented. Artwork, titles, artists, positions and
  * volumes are drawn only when Home Assistant reported them, and every gap says
@@ -17,6 +17,7 @@
  */
 import React from 'react';
 import {
+  ArrowRightLeft,
   ChevronRight,
   History,
   ListMusic,
@@ -64,6 +65,8 @@ import type { HaArea } from '../hooks/useHaLiveConnection';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../types/ha';
 import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
+import { isLocalRadioActive, LocalRadioCard } from './media/LocalRadioCard';
+import { hasMediaPlayersList, MediaPlayersList } from './media/MediaPlayersList';
 import { buildMediaSurfaceModel, type MediaSurfaceGroup } from './media/mediaSurfaceModel';
 import { cn } from '../utils/cn';
 
@@ -133,7 +136,9 @@ function MediaArtwork({
 }) {
   const { t } = useI18n();
   const { metadata } = group.primary;
-  const sizeClass = size === 'hero' ? 'h-40 w-40 sm:h-48 sm:w-48' : 'h-16 w-16';
+  // The cover is what the page is about, as large as leaves the controls on
+  // the first screen: a player whose play button needs a scroll is no player.
+  const sizeClass = size === 'hero' ? 'aspect-square w-[min(100%,20rem,30vh)]' : 'h-16 w-16';
   const DeviceIcon = resolveDeviceIcon(metadata.deviceClass);
   // Music Assistant's covers sit on its own local address, which a page
   // opened over https cannot load: they come through the integration's relay.
@@ -162,7 +167,7 @@ function MediaArtwork({
         sizeClass,
       )}
     >
-      <DeviceIcon size={size === 'hero' ? 34 : 20} strokeWidth={1.6} />
+      <DeviceIcon size={size === 'hero' ? 56 : 20} strokeWidth={size === 'hero' ? 1.4 : 1.6} />
       {/* Said while something plays; a player at rest has no cover to miss. */}
       {size === 'hero' && group.isActive ? (
         <span className="px-3 text-center text-[10px] font-medium leading-tight">
@@ -194,7 +199,7 @@ function TransportControls({
     // about an idle one, whose missing controls are not news.
     if (targets.power) {
       return (
-        <div className="flex items-center gap-2">
+        <div className={cn('flex items-center gap-2', size === 'hero' && 'justify-center')}>
           <button
             type="button"
             className={CONTROL_BUTTON_CLASS}
@@ -212,7 +217,7 @@ function TransportControls({
   }
 
   return (
-    <div className="flex flex-wrap items-center gap-2">
+    <div className={cn('flex flex-wrap items-center gap-2', size === 'hero' && 'justify-center')}>
       {targets.previous ? (
         <button
           type="button"
@@ -531,7 +536,7 @@ function MusicExtras({
 
   const fixed = favorite && now.uri !== null && !isMusicLibraryUri(now.uri);
   return (
-    <div className="cx-radio__targets">
+    <div className="cx-radio__targets justify-center-safe">
       <button
         type="button"
         className="cx-radio-chip"
@@ -595,91 +600,6 @@ function MergeNote({ group }: { group: MediaSurfaceGroup }) {
   );
 }
 
-/**
- * Where it sounds, as on the Radio page: this device and every player that
- * answers, the one the card shows marked. Choosing another shows it, and
- * takes the music along when both are Music Assistant players and the other
- * one is free (see MediaDashboard's choosePlayer).
- */
-function PlayTargets({
-  players,
-  selected,
-  thisDeviceGroup,
-  thisDevice,
-  canSetup,
-  disabled,
-  onChoose,
-}: {
-  players: MediaSurfaceGroup[];
-  selected: MediaSurfaceGroup;
-  // This browser's own player, once it is one of the players.
-  thisDeviceGroup: MediaSurfaceGroup | undefined;
-  thisDevice: ReturnType<typeof useThisDevicePlayer>;
-  // Whether this device can become a player: Music Assistant is what plays on it.
-  canSetup: boolean;
-  disabled: boolean;
-  onChoose: (group: MediaSurfaceGroup) => void;
-}) {
-  const { t } = useI18n();
-  const labelId = React.useId();
-  // Offered before it is a player: the first choice sets it up.
-  const offerSetup = canSetup && thisDevice.offered && !thisDeviceGroup;
-
-  if (players.length <= 1 && !offerSetup) {
-    return (
-      <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
-        <span className="font-medium text-[color:var(--ui-text-secondary)]">{t('media.playsOn')} </span>
-        {selected === thisDeviceGroup ? t('devices.thisDevice') : selected.name}
-        {selected.areaName ? <span className="font-medium text-[color:var(--ui-text-secondary)]">{` · ${selected.areaName}`}</span> : null}
-      </p>
-    );
-  }
-
-  const ordered = thisDeviceGroup ? [thisDeviceGroup, ...players.filter((group) => group !== thisDeviceGroup)] : players;
-  return (
-    <div className="flex min-w-0 flex-col gap-2">
-      <span id={labelId} className="text-xs font-semibold uppercase tracking-[0.08em] text-[color:var(--ui-text-secondary)]">
-        {t('media.playsOn')}
-      </span>
-      <div className="cx-radio__targets" role="group" aria-labelledby={labelId}>
-        {offerSetup ? (
-          <button
-            type="button"
-            className="cx-radio-chip"
-            aria-pressed={false}
-            aria-busy={thisDevice.settingUp || undefined}
-            disabled={disabled || thisDevice.settingUp}
-            onClick={thisDevice.choose}
-          >
-            <MonitorSpeaker size={15} aria-hidden="true" />
-            {thisDevice.settingUp ? t('devices.thisDevice.settingUp') : t('devices.thisDevice')}
-          </button>
-        ) : null}
-        {ordered.map((group) => {
-          const mine = group === thisDeviceGroup;
-          const name = mine ? t('devices.thisDevice') : group.areaName ? `${group.name} · ${group.areaName}` : group.name;
-          const busy = group.isActive && group !== selected;
-          return (
-            <button
-              key={group.id}
-              type="button"
-              className="cx-radio-chip"
-              aria-pressed={group === selected}
-              aria-label={busy ? t('media.player.chipPlaying', { name }) : undefined}
-              onClick={() => onChoose(group)}
-            >
-              {mine ? <MonitorSpeaker size={15} aria-hidden="true" /> : <Speaker size={15} aria-hidden="true" />}
-              {name}
-              {/* Something plays there too. */}
-              {busy ? <span className="h-2 w-2 rounded-full bg-[color:var(--ui-accent)]" aria-hidden="true" /> : null}
-            </button>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-
 function PlayerCard({
   group,
   variant,
@@ -687,7 +607,8 @@ function PlayerCard({
   disabled,
   showArea = false,
   onOpen,
-  targets,
+  where,
+  moveAction,
   restingActions,
   queueAction,
 }: {
@@ -695,8 +616,10 @@ function PlayerCard({
   variant: 'hero' | 'compact';
   commands: MediaCommands;
   disabled: boolean;
-  /** The hero card's choice of player, drawn above what plays. */
-  targets?: React.ReactNode;
+  /** Where the hero card's player sounds, said above what plays. */
+  where?: React.ReactNode;
+  /** Brings here what plays on another player, when that can be done. */
+  moveAction?: React.ReactNode;
   /** What to do next, shown while the player rests with nothing loaded. */
   restingActions?: React.ReactNode;
   /** Opens the queue, for a Music Assistant player. */
@@ -740,7 +663,7 @@ function PlayerCard({
 
   return (
     <article
-      className={cn(CARD_CLASS, isHero && 'sm:flex-row sm:items-start sm:gap-6')}
+      className={cn(CARD_CLASS, isHero && 'items-center p-5 text-center sm:gap-5 sm:p-6')}
       data-testid={`media-card-${group.id}`}
       aria-label={group.name}
     >
@@ -751,25 +674,25 @@ function PlayerCard({
           onClick={openDetail}
           className={cn(
             'flex min-h-11 min-w-0 gap-4 rounded-[var(--ui-radius-tile)] text-left transition-colors hover:bg-[color:var(--ui-fill-tertiary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--ui-focus-ring)]',
-            isHero ? 'self-start sm:flex-col sm:items-center' : 'items-center',
+            isHero ? 'w-full justify-center' : 'items-center',
           )}
           aria-label={t('compact.media.openPlayer', { name: group.name })}
         >
           {identity}
         </button>
       ) : (
-        <div className={cn('flex min-w-0 gap-4', isHero ? 'sm:flex-col sm:items-center' : 'items-center')}>
+        <div className={cn('flex min-w-0 gap-4', isHero ? 'w-full justify-center' : 'items-center')}>
           {identity}
         </div>
       )}
 
-      <div className="flex min-w-0 flex-1 flex-col gap-3">
+      <div className={cn('flex min-w-0 flex-col gap-3', isHero ? 'w-full max-w-xl' : 'flex-1')}>
         {isHero ? (
           <div className="flex min-w-0 flex-col gap-1">
-            {targets}
+            {where}
             {resting ? (
               <>
-                <h3 className="mt-2 text-lg font-semibold leading-snug text-[color:var(--ui-text-primary)]">
+                <h3 className="mt-2 text-2xl font-semibold leading-snug text-[color:var(--ui-text-primary)]">
                   {t('media.nowPlaying.emptyTitle')}
                 </h3>
                 <p className="text-sm leading-relaxed text-[color:var(--ui-text-secondary)]">{t('media.player.restingHint')}</p>
@@ -780,13 +703,13 @@ function PlayerCard({
                 <span className="mt-1 truncate text-xs font-semibold text-[color:var(--ui-text-secondary)]">
                   {group.primary.displayStateLabel}
                 </span>
-                {/* Below the 22 px page title: the track is content, not a heading of the page. */}
-                <h3 className="truncate text-lg font-semibold leading-snug text-[color:var(--ui-text-primary)]">
+                {/* What plays, as large as the page's own title: on this page it is the headline. */}
+                <h3 className="line-clamp-2 text-2xl font-semibold leading-snug text-[color:var(--ui-text-primary)]">
                   {metadata.title ?? group.name}
                 </h3>
                 {metadata.title || !showMissingTitle ? null : <MissingValue label={t('media.card.titleMissing')} />}
                 {metadata.artist ? (
-                  <p className="truncate text-sm font-medium text-[color:var(--ui-text-secondary)]">
+                  <p className="truncate text-base font-medium text-[color:var(--ui-text-secondary)]">
                     {metadata.artist}
                   </p>
                 ) : showMissingTitle ? (
@@ -794,6 +717,7 @@ function PlayerCard({
                 ) : null}
               </>
             )}
+            {moveAction ? <div className="cx-radio__targets mt-2 justify-center-safe">{moveAction}</div> : null}
           </div>
         ) : (
           <div className="flex min-w-0 flex-col gap-0.5">
@@ -813,10 +737,17 @@ function PlayerCard({
         )}
 
         {resting ? null : <MetadataLine group={group} />}
-        {isHero && !resting ? <ProgressRow group={group} commands={commands} disabled={disabled} /> : null}
+        {isHero && !resting ? (
+          // The sliders keep their own left-to-right reading in the centred card.
+          <div className="text-left">
+            <ProgressRow group={group} commands={commands} disabled={disabled} />
+          </div>
+        ) : null}
         {resting ? null : <TransportControls group={group} commands={commands} disabled={disabled} size={variant} />}
         {isHero && !resting ? <MusicExtras group={group} disabled={disabled} queueAction={queueAction} /> : null}
-        <VolumeControl group={group} commands={commands} disabled={disabled} />
+        <div className={isHero ? 'text-left' : undefined}>
+          <VolumeControl group={group} commands={commands} disabled={disabled} />
+        </div>
         {isHero && !resting ? <SourceControl group={group} commands={commands} disabled={disabled} /> : null}
         <MergeNote group={group} />
       </div>
@@ -888,6 +819,9 @@ export function MediaDashboard({
   // the remembered choice alone gives way to a player that plays or is
   // paused, so a tap on a resting player used to do nothing next to one.
   const [picked, setPicked] = React.useState<string | null>(null);
+  // The radio this device plays itself leads the page until another player is
+  // tapped; a tap on its row brings it back.
+  const [radioHidden, setRadioHidden] = React.useState(false);
   const [queueOpen, setQueueOpen] = React.useState(false);
   const remember = React.useCallback((entityId: string) => {
     setChoice(entityId);
@@ -895,9 +829,6 @@ export function MediaDashboard({
   }, []);
   const haCallApi = haApi?.callApi;
   const musicApi = React.useMemo(() => (haCallApi ? createMusicApi(() => haCallApi) : null), [haCallApi]);
-  // What the card shows now, for the moment this device becomes a player.
-  const selectedRef = React.useRef<{ active: boolean; music: string | null } | null>(null);
-
   // The queue of one Music Assistant player continues on another.
   const transferQueue = React.useCallback(
     (source: string, target: string) => {
@@ -915,14 +846,18 @@ export function MediaDashboard({
     [runHaCoordinatedCommand, t],
   );
 
-  // This device just became a player: the card shows it, and what plays
-  // elsewhere on a Music Assistant player comes along.
+  // This device just became a player: the page shows it. What plays
+  // elsewhere stays there until it is moved here by name.
   const thisDevice = useThisDevicePlayer(musicPlayers, (entityId) => {
-    const current = selectedRef.current;
-    if (current?.active && current.music && current.music !== entityId) transferQueue(current.music, entityId);
     setPicked(entityId);
+    setRadioHidden(true);
     remember(entityId);
   });
+
+  const localRadio = isLocalRadioActive(radio) ? radio : null;
+  // A station that ended takes its claim on the page with it.
+  if (!localRadio && radioHidden) setRadioHidden(false);
+  const showsRadio = localRadio !== null && !radioHidden;
 
   if (!model.hasAnyPlayer) {
     return (
@@ -963,7 +898,6 @@ export function MediaDashboard({
     chosen ??
     thisDeviceGroup ??
     model.players[0];
-  selectedRef.current = selected ? { active: selected.isActive, music: musicEntityOf(selected) } : null;
   const selectedMusic = musicEntityOf(selected);
 
   // What was played last, again, on the player the card shows.
@@ -978,16 +912,25 @@ export function MediaDashboard({
     }, failed);
   };
 
-  // Another player: the card shows it, and the music goes along when it can
-  // (both are Music Assistant players and the other one is free).
+  // Another player: the page shows it. Looking at a player never moves the
+  // music; turning the kitchen down must not bring its queue here.
   const choosePlayer = (group: MediaSurfaceGroup) => {
-    if (!selected || group === selected) return;
-    const target = musicEntityOf(group);
-    if (selected.isActive && !group.isActive && selectedMusic && target) transferQueue(selectedMusic, target);
-    const next = target ?? group.primary.entityId;
+    setRadioHidden(true);
+    const next = musicEntityOf(group) ?? group.primary.entityId;
     setPicked(next);
     remember(next);
   };
+
+  // What could come to the player shown: the music of another Music Assistant
+  // player, when the one shown is one too and rests.
+  const moveSource =
+    !showsRadio && selected && !selected.isActive && selectedMusic
+      ? model.activeGroups.find((group) => group !== selected && musicEntityOf(group) !== null)
+      : undefined;
+  const moveSourceMusic = musicEntityOf(moveSource);
+
+  const offerSetup = musicPlayers.length > 0 && thisDevice.offered && !thisDeviceGroup;
+  const hasList = hasMediaPlayersList(model.players.length, localRadio !== null, offerSetup);
 
   return (
     <div className="media-dashboard dashboard-page-scroll">
@@ -1023,30 +966,49 @@ export function MediaDashboard({
           </section>
         ) : null}
 
-        <section className="mt-6 flex flex-col gap-3" aria-labelledby="media-now-playing-title">
+        <div
+          className={cn(
+            'mt-6 grid min-w-0 gap-6',
+            hasList ? 'lg:grid-cols-[minmax(0,1.1fr)_minmax(0,0.9fr)] lg:items-start' : 'mx-auto w-full max-w-3xl',
+          )}
+        >
+        <section className="flex min-w-0 flex-col gap-3" aria-labelledby="media-now-playing-title">
           <SectionHeader id="media-now-playing-title" title={t('media.section.nowPlaying')} />
 
-          {selected ? (
+          {showsRadio && localRadio ? (
+            <LocalRadioCard radio={localRadio} onOpenRadio={onNavigate ? () => onNavigate(RADIO_ROUTE) : undefined} />
+          ) : selected ? (
             <PlayerCard
               group={selected}
               variant="hero"
               commands={commands}
               disabled={controlsDisabled}
               onOpen={onOpenPlayer}
-              targets={
-                <PlayTargets
-                  players={model.players}
-                  selected={selected}
-                  thisDeviceGroup={thisDeviceGroup}
-                  thisDevice={thisDevice}
-                  canSetup={musicPlayers.length > 0}
-                  disabled={controlsDisabled}
-                  onChoose={choosePlayer}
-                />
+              where={
+                <p className="truncate text-sm font-semibold text-[color:var(--ui-text-primary)]">
+                  <span className="font-medium text-[color:var(--ui-text-secondary)]">{t('media.playsOn')} </span>
+                  {selected === thisDeviceGroup ? t('devices.thisDevice') : selected.name}
+                  {selected.areaName ? (
+                    <span className="font-medium text-[color:var(--ui-text-secondary)]">{` · ${selected.areaName}`}</span>
+                  ) : null}
+                </p>
+              }
+              moveAction={
+                moveSource && moveSourceMusic && selectedMusic ? (
+                  <button
+                    type="button"
+                    className="cx-radio-chip"
+                    disabled={controlsDisabled}
+                    onClick={() => transferQueue(moveSourceMusic, selectedMusic)}
+                  >
+                    <ArrowRightLeft size={15} aria-hidden="true" />
+                    {t('media.transfer.here', { name: moveSource === thisDeviceGroup ? t('devices.thisDevice') : moveSource.name })}
+                  </button>
+                ) : null
               }
               restingActions={
                 onNavigate ? (
-                  <div className="cx-radio__targets mt-1">
+                  <div className="cx-radio__targets mt-1 justify-center-safe">
                     {selectedMusic && musicApi ? (
                       <button type="button" className="cx-radio-chip" disabled={controlsDisabled} onClick={() => playRecent(selectedMusic)}>
                         <History size={15} aria-hidden="true" />
@@ -1092,6 +1054,28 @@ export function MediaDashboard({
             </div>
           )}
         </section>
+
+        <MediaPlayersList
+          players={model.players}
+          offline={model.offlineGroups}
+          selected={showsRadio ? undefined : selected}
+          thisDeviceGroup={thisDeviceGroup}
+          localRadio={
+            localRadio?.station
+              ? {
+                  stationName: localRadio.station.name,
+                  logo: localRadio.station.logo,
+                  current: showsRadio,
+                  onSelect: () => setRadioHidden(false),
+                }
+              : undefined
+          }
+          setup={offerSetup ? { settingUp: thisDevice.settingUp, onChoose: thisDevice.choose } : undefined}
+          commands={commands}
+          disabled={controlsDisabled}
+          onSelect={choosePlayer}
+        />
+        </div>
 
         {/* The radio comes after the player, never above it; every station,
             the player choice and the sleep timer are on the Radio page. */}

@@ -221,8 +221,11 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
             />
           ) : navigation.isRadioView ? (
             <RadioPage onNavigate={navigation.navigateWithinDashboard} />
-          ) : navigation.isMusicLibraryView ? (
+          ) : navigation.isMusicLibraryView || navigation.isPodcastsView ? (
             <MusicLibraryPage
+              // Each tab starts on its own list, search and all.
+              key={navigation.isPodcastsView ? 'podcasts' : 'library'}
+              view={navigation.isPodcastsView ? 'podcasts' : 'library'}
               connected={isHaConnected}
               callApi={connection.callHaApi}
               onNavigate={navigation.navigateWithinDashboard}

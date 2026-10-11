@@ -27,7 +27,8 @@ describe('Media tab routes', () => {
 
   it('leaves Media itself and other pages alone', () => {
     expect(mediaTabOf('/media')).toBeNull();
-    expect(mediaTabOf('/media?tab=podcasts')).toBeNull();
+    expect(mediaTabOf('/media?tab=podcasts')).toBe('podcasts');
+    expect(mediaTabOf('/media?tab=videos')).toBeNull();
     expect(mediaTabOf('/home?tab=radio')).toBeNull();
     expect(mediaTabOf('')).toBeNull();
   });

@@ -4,7 +4,7 @@ import { resolveApplicationRoutePath } from '../../../navigation/applicationRout
 import type { ProfileSectionId } from '../../settings/profileModels';
 import type { SettingsManagementSectionId } from '../../settings/settingsManagementRegistry';
 import { isTvNavigationTarget } from '../../../compact/tv/tvRoute';
-import { isLibraryNavigationTarget, isRadioNavigationTarget } from '../../../compact/media/mediaTabRoute';
+import { isLibraryNavigationTarget, isPodcastsNavigationTarget, isRadioNavigationTarget } from '../../../compact/media/mediaTabRoute';
 import { isCompactViewportNow, isWideViewportNow } from '../dashboardViewport';
 import {
   isExternalNavigationTarget,
@@ -196,6 +196,8 @@ export function useShellNavigation({
   // Radio and the music library are Media tabs too (/media?tab=radio, ?tab=library).
   const isRadioView = isMediaView && isRadioNavigationTarget(currentNavigationRoute);
   const isMusicLibraryView = isMediaView && isLibraryNavigationTarget(currentNavigationRoute);
+  // Podcasts are the same library, opened on its podcasts (/media?tab=podcasts).
+  const isPodcastsView = isMediaView && isPodcastsNavigationTarget(currentNavigationRoute);
   const isSecurityImmersiveView = isSecurityView && isSecurityCamerasView;
   const isConsumptionImmersiveView = isConsumptionView && isConsumptionDetailView;
   const isAppGalleryImmersiveView = isAppGalleryView && isNestedDashboardNavigationTarget(currentNavigationRoute);
@@ -238,6 +240,7 @@ export function useShellNavigation({
     isTvView,
     isRadioView,
     isMusicLibraryView,
+    isPodcastsView,
     isImmersiveView,
     isHomeView,
     isNestedDashboardPage,

@@ -1,18 +1,19 @@
 /**
- * The Radio page and the music library live under Media, like TV:
- * /media?tab=radio and /media?tab=library. A query rather than a nested path,
+ * The Radio page, the music library and the podcasts live under Media, like
+ * TV: /media?tab=radio, ?tab=library and ?tab=podcasts. A query rather than a nested path,
  * because the shell treats /media/<anything> as a detail page and hides the
  * phone tab bar there. Works for browser routes and for the hash routes of
  * embedded installs. Kept apart from the pages so the shell can import it
  * without pulling the lazily loaded pages into the main bundle.
  */
-export type MediaTab = 'tv' | 'radio' | 'library';
+export type MediaTab = 'tv' | 'radio' | 'library' | 'podcasts';
 
 export const MEDIA_ROUTE = '/media';
 export const RADIO_ROUTE = '/media?tab=radio';
 export const LIBRARY_ROUTE = '/media?tab=library';
+export const PODCASTS_ROUTE = '/media?tab=podcasts';
 
-const MEDIA_TABS: readonly MediaTab[] = ['tv', 'radio', 'library'];
+const MEDIA_TABS: readonly MediaTab[] = ['tv', 'radio', 'library', 'podcasts'];
 
 function tabOfLocation(url: URL): MediaTab | null {
   const segments = url.pathname.toLowerCase().split('/').filter(Boolean);
@@ -42,4 +43,8 @@ export function isRadioNavigationTarget(route: string) {
 
 export function isLibraryNavigationTarget(route: string) {
   return mediaTabOf(route) === 'library';
+}
+
+export function isPodcastsNavigationTarget(route: string) {
+  return mediaTabOf(route) === 'podcasts';
 }
