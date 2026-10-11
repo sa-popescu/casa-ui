@@ -2,11 +2,14 @@ import { useEffect, useMemo, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ChevronLeft } from 'lucide-react';
 import { LiveCameraSurface } from '../components/camera/LiveCameraSurface';
+import { BabyMonitorPlayerStrip } from '../compact/media/BabyMonitorPlayerStrip';
+import { HaApiProvider } from '../compact/shell/HaApiContext';
 import { useHaPanelBridgeConnection } from '../hooks/useHaPanelBridgeConnection';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useI18n } from '../i18n/I18nProvider';
 import { BABY_MONITOR_STREAM_NAME } from '../services/liveCamera/babyMonitorConfig';
 import type { LiveCameraBridge } from '../services/liveCamera/liveCameraHass';
+import { useWallTabletSettings } from '../services/wallTabletSettings';
 import { leaveStandaloneRoute } from '../navigation/standaloneRoutes';
 
 // The baby monitor, full screen. It is opened from the navigation or straight
@@ -21,6 +24,7 @@ export default function BabyMonitorPage() {
   const inPanel = typeof window !== 'undefined' && window.parent !== window;
   const bridgeConnected = connection.status === 'connected';
   const titleRef = useRef<HTMLHeadingElement | null>(null);
+  const [deviceSettings] = useWallTabletSettings();
 
   // A monitor left on for the night must not let the screen go dark.
   useScreenWakeLock(true);
@@ -43,7 +47,7 @@ export default function BabyMonitorPage() {
   );
 
   return (
-    <div className="fixed inset-0 z-1000 bg-black" data-testid="baby-monitor-page">
+    <div className="fixed inset-0 z-1000 flex flex-col bg-black" data-testid="baby-monitor-page">
       {/* Only the back button takes input; taps elsewhere reach the player.
           The button carries its own near-opaque surface, a light border and a
           shadow, so it reads over any picture, dark night vision or bright day. */}
@@ -61,14 +65,23 @@ export default function BabyMonitorPage() {
           {t('babyMonitor.title')}
         </h1>
       </header>
-      <LiveCameraSurface
-        streamName={BABY_MONITOR_STREAM_NAME}
-        label={t('babyMonitor.videoLabel')}
-        inPanel={inPanel}
-        bridgeConnected={bridgeConnected}
-        supportsWebrtcSigning={connection.supportsWebrtcSigning}
-        bridge={bridge}
-      />
+      <div className="relative min-h-0 flex-1">
+        <LiveCameraSurface
+          streamName={BABY_MONITOR_STREAM_NAME}
+          label={t('babyMonitor.videoLabel')}
+          inPanel={inPanel}
+          bridgeConnected={bridgeConnected}
+          supportsWebrtcSigning={connection.supportsWebrtcSigning}
+          bridge={bridge}
+        />
+      </div>
+      {/* The music that plays, under the picture and never over it; the
+          picture gives it the room only while something plays. */}
+      {deviceSettings.babyMonitorPlayer ? (
+        <HaApiProvider connected={bridgeConnected} callApi={callApi}>
+          <BabyMonitorPlayerStrip store={connection.store} connected={bridgeConnected} callService={callService} />
+        </HaApiProvider>
+      ) : null}
     </div>
   );
 }

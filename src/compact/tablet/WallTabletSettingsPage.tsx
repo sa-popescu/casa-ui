@@ -9,12 +9,14 @@ import {
   WALL_TABLET_CLOCK_SHADES,
   WALL_TABLET_IDLE_MINUTES,
   WALL_TABLET_MAX_QUICK_BUTTONS,
+  WALL_TABLET_PLAYER_SCOPES,
   WALL_TABLET_QUICK_DOMAINS,
   WALL_TABLET_SIZES,
   type WallTabletClockShade,
   type WallTabletIdleMinutes,
   type WallTabletLayout,
   type WallTabletNightMode,
+  type WallTabletPlayerScope,
   type WallTabletSize,
 } from '../../services/wallTabletSettings';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
@@ -35,6 +37,12 @@ const SIZE_LABEL_KEYS: Record<WallTabletSize, TranslationKey> = {
   medium: 'wallTablet.settings.size.medium',
   large: 'wallTablet.settings.size.large',
   huge: 'wallTablet.settings.size.huge',
+};
+
+const PLAYER_SCOPE_LABEL_KEYS: Record<WallTabletPlayerScope, TranslationKey> = {
+  off: 'wallTablet.settings.screensaverPlayer.off',
+  device: 'wallTablet.settings.screensaverPlayer.device',
+  house: 'wallTablet.settings.screensaverPlayer.house',
 };
 
 const SHADE_LABEL_KEYS: Record<WallTabletClockShade, TranslationKey> = {
@@ -157,6 +165,10 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
   const shadeOptions: SegmentedOption<WallTabletClockShade>[] = WALL_TABLET_CLOCK_SHADES.map((shade) => ({
     value: shade,
     label: t(SHADE_LABEL_KEYS[shade]),
+  }));
+  const playerScopeOptions: SegmentedOption<WallTabletPlayerScope>[] = WALL_TABLET_PLAYER_SCOPES.map((scope) => ({
+    value: scope,
+    label: t(PLAYER_SCOPE_LABEL_KEYS[scope]),
   }));
   const hasSun = Boolean(states['sun.sun']);
   const canAddQuick = settings.quickEntityIds.length < WALL_TABLET_MAX_QUICK_BUTTONS;
@@ -381,6 +393,35 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
             />
           }
         />
+      </Group>
+
+      <Group title={t('wallTablet.settings.section.player')}>
+        <Row
+          stacked
+          title={t('wallTablet.settings.screensaverPlayer')}
+          description={t('wallTablet.settings.screensaverPlayerHint')}
+          control={
+            <SegmentedControl
+              label={t('wallTablet.settings.screensaverPlayer')}
+              options={playerScopeOptions}
+              value={settings.screensaverPlayer}
+              onChange={(screensaverPlayer) => update({ screensaverPlayer })}
+            />
+          }
+        />
+        {shell.isBabyMonitorAvailable ? (
+          <Row
+            title={t('wallTablet.settings.babyPlayer')}
+            description={t('wallTablet.settings.babyPlayerHint')}
+            control={
+              <Switch
+                checked={settings.babyMonitorPlayer}
+                onChange={(babyMonitorPlayer) => update({ babyMonitorPlayer })}
+                label={t('wallTablet.settings.babyPlayer')}
+              />
+            }
+          />
+        ) : null}
       </Group>
 
       <Group title={t('wallTablet.settings.section.night')}>

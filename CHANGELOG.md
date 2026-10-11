@@ -32,6 +32,19 @@
   a film poster darkens behind its title, so the time reads on any picture.
   Settings > Wall tablet > "Darker corner behind the clock": none, soft
   (the default) or strong.
+- While music plays, the screensaver shows its player in place of the
+  weather and the home: the cover, the title, the artist and where it
+  sounds, with previous, play or pause, and next. A press on them leaves the
+  screen asleep. This device's own player comes first (the radio it plays
+  itself included), then any music player in the house; televisions are left
+  out. A player paused from there stays for ten minutes. Settings > Wall
+  tablet > "Player on the screensaver": off, this device, or the whole house
+  (the default).
+- The baby camera has the same player in one row under the picture, never
+  over it, with the volume: what plays in the house can be turned down or
+  stopped without leaving the baby. It shows only while something plays, and
+  has its own switch in Settings > Wall tablet, which holds on this device
+  with or without wall tablet mode.
 
 ### Changed
 

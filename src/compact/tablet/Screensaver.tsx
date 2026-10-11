@@ -12,9 +12,11 @@ import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { toDisplayTemperature, weatherTemperatureUnit } from '../detail/weatherModel';
 import { buildHomeView, selectHomeStates } from '../home/homeViewModel';
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
+import { NowPlayingCard } from '../media/NowPlayingCard';
 import { burnInOffset } from './idleModel';
 import { useStaleDataLabel } from './StaleDataMarker';
 import { useMinuteClock } from './useMinuteClock';
+import { useScreensaverPlayer } from './useScreensaverPlayer';
 import '../../components/compact/compact.css';
 import './tablet.css';
 
@@ -102,6 +104,8 @@ export type ScreensaverProps = {
   dimmed: boolean;
   onWake: () => void;
   onQuickAction: (entityId: string) => Promise<unknown> | void;
+  /** Home Assistant's services, for the player shown while music plays. */
+  callService: (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>;
   /** Absent when there is no baby camera or the owner did not want the button. */
   onOpenBaby?: () => void;
 };
@@ -123,6 +127,7 @@ export function Screensaver({
   dimmed,
   onWake,
   onQuickAction,
+  callService,
   onOpenBaby,
 }: ScreensaverProps) {
   const { t, formatDate, formatNumber } = useI18n();
@@ -204,6 +209,9 @@ export function Screensaver({
     };
   }, []);
 
+  // While music plays its player takes the place of the weather and the home.
+  const player = useScreensaverPlayer({ scope: settings.screensaverPlayer, isConnected, callService });
+
   const shownAttention = settings.showAttention ? attentionItems.slice(0, ATTENTION_SHOWN) : [];
   const moreAttention = settings.showAttention ? Math.max(0, attentionItems.length - ATTENTION_SHOWN) : 0;
   const hasFacts =
@@ -218,6 +226,7 @@ export function Screensaver({
       data-weather-size={settings.weatherSize}
       data-clock-shade={settings.clockShade}
       data-movement={settings.movement || undefined}
+      data-playing={player ? true : undefined}
       data-photo={hasPhoto || undefined}
       role="dialog"
       aria-modal="true"
@@ -255,7 +264,9 @@ export function Screensaver({
           {staleLabel ? <p className="cx-screensaver__stale">{staleLabel}</p> : null}
         </div>
 
-        {hasFacts ? (
+        {player ? (
+          <NowPlayingCard variant="screensaver" {...player} />
+        ) : hasFacts ? (
           <div className="cx-screensaver__facts">
             {settings.showWeather && weather ? (
               // The weather is read from across the room like the clock, so it

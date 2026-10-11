@@ -33,6 +33,13 @@ export type WallTabletSize = (typeof WALL_TABLET_SIZES)[number];
 export const WALL_TABLET_CLOCK_SHADES = ['off', 'soft', 'strong'] as const;
 export type WallTabletClockShade = (typeof WALL_TABLET_CLOCK_SHADES)[number];
 
+/**
+ * Whose music the screensaver shows while it plays. off: none. device: only
+ * what this device plays. house: this device first, then any music player.
+ */
+export const WALL_TABLET_PLAYER_SCOPES = ['off', 'device', 'house'] as const;
+export type WallTabletPlayerScope = (typeof WALL_TABLET_PLAYER_SCOPES)[number];
+
 export type WallTabletSettings = {
   enabled: boolean;
   idleMinutes: WallTabletIdleMinutes;
@@ -54,6 +61,13 @@ export type WallTabletSettings = {
    * keep a still image. Off: nothing on the screensaver moves.
    */
   movement: boolean;
+  /** The player that takes the home's place on the screensaver while music plays. */
+  screensaverPlayer: WallTabletPlayerScope;
+  /**
+   * The same player in one row under the baby monitor. It follows this device
+   * whether or not wall tablet mode is on.
+   */
+  babyMonitorPlayer: boolean;
   showDate: boolean;
   showWeather: boolean;
   showIndoor: boolean;
@@ -76,6 +90,8 @@ export const DEFAULT_WALL_TABLET_SETTINGS: Readonly<WallTabletSettings> = {
   showPhoto: true,
   clockShade: 'soft',
   movement: false,
+  screensaverPlayer: 'house',
+  babyMonitorPlayer: true,
   showDate: true,
   showWeather: true,
   showIndoor: true,
@@ -141,6 +157,8 @@ export function parseWallTabletSettings(raw: unknown): WallTabletSettings {
     showPhoto: booleanOr(source.showPhoto, defaults.showPhoto),
     clockShade: oneOf(WALL_TABLET_CLOCK_SHADES, source.clockShade, defaults.clockShade),
     movement: booleanOr(source.movement, defaults.movement),
+    screensaverPlayer: oneOf(WALL_TABLET_PLAYER_SCOPES, source.screensaverPlayer, defaults.screensaverPlayer),
+    babyMonitorPlayer: booleanOr(source.babyMonitorPlayer, defaults.babyMonitorPlayer),
     showDate: booleanOr(source.showDate, defaults.showDate),
     showWeather: booleanOr(source.showWeather, defaults.showWeather),
     showIndoor: booleanOr(source.showIndoor, defaults.showIndoor),

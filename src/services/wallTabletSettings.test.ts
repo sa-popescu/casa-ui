@@ -32,12 +32,20 @@ describe('parseWallTabletSettings', () => {
       // Nothing on the screensaver moves, and the clock gets its darker corner.
       movement: false,
       clockShade: 'soft',
+      // The music that plays shows on the screensaver and under the baby camera.
+      screensaverPlayer: 'house',
+      babyMonitorPlayer: true,
     });
   });
 
   it('reads the movement and the shade behind the clock, and refuses a shade it does not know', () => {
     expect(parseWallTabletSettings({ movement: true, clockShade: 'strong' })).toMatchObject({ movement: true, clockShade: 'strong' });
     expect(parseWallTabletSettings({ movement: 'yes', clockShade: 'black' })).toMatchObject({ movement: false, clockShade: 'soft' });
+    expect(parseWallTabletSettings({ screensaverPlayer: 'device', babyMonitorPlayer: false })).toMatchObject({
+      screensaverPlayer: 'device',
+      babyMonitorPlayer: false,
+    });
+    expect(parseWallTabletSettings({ screensaverPlayer: 'street' }).screensaverPlayer).toBe('house');
   });
 
   it('keeps each valid field and falls back for the others', () => {

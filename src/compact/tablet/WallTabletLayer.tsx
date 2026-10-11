@@ -177,6 +177,7 @@ export function WallTabletLayer({
               dimmed={isNight && !fullyDims}
               onWake={wake}
               onQuickAction={(entityId) => runQuickAction(callService, entityId)}
+              callService={callService}
               onOpenBaby={babyButton}
             />,
             document.body,

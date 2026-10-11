@@ -75,6 +75,12 @@
   .cx-screensaver[data-layout="side"] .cx-screensaver__actions {
     grid-column: 1 / -1;
   }
+
+  /* While music plays its player needs the wider half: a cover and a title. */
+  .cx-screensaver[data-layout="side"][data-playing] .cx-screensaver__content {
+    grid-template-columns: minmax(0, 0.85fr) minmax(0, 1.15fr);
+    column-gap: 3rem;
+  }
 }
 
 /* Stacked: everything in one centred column, the weather beside the indoor

@@ -1,0 +1,257 @@
+/* One player in small (NowPlayingCard): large on the screensaver, a single
+   row under the baby monitor. Solid surfaces, no blur. */
+
+.cx-now-playing {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  font-family: var(--ui-font-system);
+}
+
+.cx-now-playing__cover {
+  flex-shrink: 0;
+  display: grid;
+  place-items: center;
+  overflow: hidden;
+  aspect-ratio: 1;
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-now-playing__cover img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cx-now-playing__text {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cx-now-playing__title,
+.cx-now-playing__detail {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cx-now-playing__detail {
+  white-space: nowrap;
+  color: var(--ui-text-secondary);
+}
+
+.cx-now-playing__controls {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+}
+
+.cx-now-playing__button {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: 50%;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cx-now-playing__button:disabled {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.cx-now-playing__button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+/* Play, pause or stop: the one that is pressed most. */
+.cx-now-playing__button--main {
+  border-color: var(--ui-text-primary);
+  background: var(--ui-text-primary);
+  color: var(--ui-bg-canvas);
+}
+
+/* ── On the screensaver ────────────────────────────────────────────────── */
+
+.cx-now-playing--screensaver {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  grid-template-areas:
+    "cover text"
+    "cover controls";
+  align-items: center;
+  column-gap: var(--ui-space-6);
+  row-gap: var(--ui-space-4);
+}
+
+.cx-now-playing--screensaver .cx-now-playing__cover {
+  grid-area: cover;
+  width: clamp(9rem, 30vh, 17rem);
+  border-radius: var(--ui-radius-tile);
+  box-shadow: 0 0.75rem 2.5rem rgb(0 0 0 / 0.4);
+}
+
+.cx-now-playing--screensaver .cx-now-playing__text {
+  grid-area: text;
+  align-self: end;
+  gap: var(--ui-space-2);
+  text-align: left;
+}
+
+.cx-now-playing--screensaver .cx-now-playing__title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: clamp(1.375rem, 2.6vw, 2.25rem);
+  font-weight: 600;
+  line-height: 1.15;
+  /* Room for the descenders of the last line, which the clamp would cut. */
+  padding-bottom: 0.12em;
+}
+
+.cx-now-playing--screensaver .cx-now-playing__detail {
+  font-size: clamp(1.0625rem, 1.7vw, 1.5rem);
+}
+
+.cx-now-playing--screensaver .cx-now-playing__controls {
+  grid-area: controls;
+  align-self: start;
+  gap: var(--ui-space-4);
+}
+
+.cx-now-playing--screensaver .cx-now-playing__button {
+  width: 4rem;
+  height: 4rem;
+}
+
+.cx-now-playing--screensaver .cx-now-playing__button--main {
+  width: 4.75rem;
+  height: 4.75rem;
+}
+
+/* Over the photo the words are white on their shadow, as the clock is, and
+   the controls keep solid surfaces that read on any picture. */
+.cx-screensaver[data-photo] .cx-now-playing__text {
+  color: #fff;
+  text-shadow: var(--cx-ss-shadow);
+}
+
+.cx-screensaver[data-photo] .cx-now-playing__detail {
+  color: rgb(255 255 255 / 0.92);
+}
+
+.cx-screensaver[data-photo] .cx-now-playing__button {
+  border: 2px solid rgb(255 255 255 / 0.7);
+  background: rgb(0 0 0 / 0.8);
+  color: #fff;
+}
+
+.cx-screensaver[data-photo] .cx-now-playing__button--main {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+/* Stacked: the player centred under the clock. */
+.cx-screensaver[data-layout="stacked"] .cx-now-playing--screensaver {
+  width: min(100%, 44rem);
+}
+
+/* Narrow screens: the cover above the words. */
+@media (max-width: 40rem) {
+  .cx-now-playing--screensaver {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "cover"
+      "text"
+      "controls";
+    justify-items: start;
+  }
+}
+
+/* ── Under the baby monitor ────────────────────────────────────────────── */
+
+/* The baby monitor is black whatever the appearance, so is its strip. */
+.cx-now-playing--strip {
+  box-sizing: border-box;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.5rem calc(var(--app-safe-right, 0px) + 0.75rem) calc(var(--app-safe-bottom, 0px) + 0.5rem)
+    calc(var(--app-safe-left, 0px) + 0.75rem);
+  border-top: 1px solid rgb(255 255 255 / 0.16);
+  background: #000;
+  color: #fff;
+}
+
+.cx-now-playing--strip .cx-now-playing__cover {
+  width: 2.75rem;
+  border-radius: 0.5rem;
+  background: rgb(255 255 255 / 0.12);
+  color: rgb(255 255 255 / 0.7);
+}
+
+/* The words give way before the controls do. */
+.cx-now-playing--strip .cx-now-playing__text {
+  flex: 1 1 0;
+}
+
+.cx-now-playing--strip .cx-now-playing__title {
+  white-space: nowrap;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.cx-now-playing--strip .cx-now-playing__detail {
+  font-size: 0.8125rem;
+  color: rgb(255 255 255 / 0.7);
+}
+
+.cx-now-playing--strip .cx-now-playing__volume {
+  flex: 0 1 8rem;
+  min-width: 4.5rem;
+  height: 2.75rem;
+  margin: 0;
+  accent-color: #fff;
+  cursor: pointer;
+}
+
+.cx-now-playing--strip .cx-now-playing__controls {
+  gap: 0.5rem;
+}
+
+.cx-now-playing--strip .cx-now-playing__button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border-color: rgb(255 255 255 / 0.35);
+  background: rgb(255 255 255 / 0.12);
+  color: #fff;
+}
+
+.cx-now-playing--strip .cx-now-playing__button--main {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}
+
+.cx-now-playing--strip .cx-now-playing__button:focus-visible {
+  outline-color: #fff;
+}
+
+/* A phone held upright: the volume gets a row of its own under the title. */
+@media (max-width: 30rem) {
+  .cx-now-playing--strip {
+    flex-wrap: wrap;
+  }
+
+  .cx-now-playing--strip .cx-now-playing__volume {
+    order: 1;
+    flex: 1 1 100%;
+  }
+}

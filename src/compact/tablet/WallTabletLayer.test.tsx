@@ -191,6 +191,74 @@ describe('WallTabletLayer', () => {
     expect(screensaver.dataset.clockShade).toBe('off');
   });
 
+  it('shows the music that plays in place of the home, with controls that leave the screen asleep', () => {
+    const { store, callService } = renderLayer({ settings: settingsWith({}) });
+    act(() =>
+      store.patch({
+        'media_player.kitchen': {
+          state: 'playing',
+          rawAttributes: {
+            friendly_name: 'Kitchen',
+            media_title: 'Blue in Green',
+            media_artist: 'Miles Davis',
+            mass_player_type: 'player',
+            supported_features: 1 | 16 | 32,
+          },
+        },
+        // A television in an app is not music.
+        'media_player.tv': { state: 'playing', rawAttributes: { friendly_name: 'TV', app_id: 'com.netflix.ninja' } },
+      }),
+    );
+    advance(MINUTE);
+
+    const screensaver = screen.getByRole('dialog', { name: 'Screensaver' });
+    const card = screen.getByTestId('now-playing-card');
+    expect(card.textContent).toContain('Blue in Green');
+    expect(card.textContent).toContain('Miles Davis · Kitchen');
+    // The clock stays; the weather and what needs attention make room.
+    expect(screensaver.querySelector('time')?.textContent).toBe('02:06 PM');
+    expect(screen.queryByTestId('wall-tablet-screensaver-weather')).toBeNull();
+    expect(screensaver.textContent).not.toContain('2 things need attention');
+
+    fireEvent.click(screen.getByRole('button', { name: 'Pause' }));
+    expect(callService).toHaveBeenCalledWith('media_player', 'media_pause', { entity_id: 'media_player.kitchen' });
+    fireEvent.click(screen.getByRole('button', { name: 'Next track' }));
+    expect(callService).toHaveBeenCalledWith('media_player', 'media_next_track', { entity_id: 'media_player.kitchen' });
+    expect(screen.getByRole('dialog', { name: 'Screensaver' })).toBeTruthy();
+
+    // Paused from here it stays, to be started again.
+    act(() =>
+      store.patch({
+        'media_player.kitchen': {
+          state: 'paused',
+          rawAttributes: { friendly_name: 'Kitchen', media_title: 'Blue in Green', mass_player_type: 'player', supported_features: 1 },
+        },
+      }),
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Play' }));
+    expect(callService).toHaveBeenCalledWith('media_player', 'media_play', { entity_id: 'media_player.kitchen' });
+  });
+
+  it('shows no player when the owner turned it off, or when only another device plays and it looks at this one', () => {
+    const playing = {
+      'media_player.kitchen': {
+        state: 'playing',
+        rawAttributes: { friendly_name: 'Kitchen', media_title: 'Blue in Green', mass_player_type: 'player' },
+      },
+    };
+    const off = renderLayer({ settings: settingsWith({ screensaverPlayer: 'off' }) });
+    act(() => off.store.patch(playing));
+    advance(MINUTE);
+    expect(screen.queryByTestId('now-playing-card')).toBeNull();
+    expect(screen.getByTestId('wall-tablet-screensaver-weather')).toBeTruthy();
+    cleanup();
+
+    const device = renderLayer({ settings: settingsWith({ screensaverPlayer: 'device' }) });
+    act(() => device.store.patch(playing));
+    advance(MINUTE);
+    expect(screen.queryByTestId('now-playing-card')).toBeNull();
+  });
+
   it('wakes back to the page on a tap', () => {
     renderLayer({ settings: settingsWith({}) });
     advance(MINUTE);
