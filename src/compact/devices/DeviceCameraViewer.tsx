@@ -100,12 +100,15 @@ export function DeviceCameraViewer({ device, stream, onCommand, onRefresh, onClo
           plain
         />
       ) : null}
-      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-linear-to-b from-black/70 to-transparent p-3 pb-10">
+      {/* The bar clears the phone's status bar and rounded corners, measured
+          from the parent document into --app-safe-* (env() is 0 in the panel
+          iframe), so the Close button is never tucked behind the notch. */}
+      <header className="pointer-events-none absolute inset-x-0 top-0 z-20 flex items-center gap-3 bg-linear-to-b from-black/70 to-transparent pb-10 pl-[calc(var(--app-safe-left,0px)+12px)] pr-[calc(var(--app-safe-right,0px)+12px)] pt-[calc(var(--app-safe-top,0px)+12px)]">
         <button
           ref={closeRef}
           type="button"
           onClick={onClose}
-          className="pointer-events-auto inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border-2 border-white/70 bg-black/80 pl-3 pr-5 text-base font-semibold text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+          className="pointer-events-auto inline-flex h-12 shrink-0 items-center gap-1.5 rounded-full border-2 border-white/70 bg-black/80 pl-3 pr-5 text-base font-semibold text-white shadow-[0_2px_12px_rgb(0_0_0/0.6)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
         >
           <X className="h-5 w-5" aria-hidden="true" />
           {t('devices.camera.close')}
@@ -115,7 +118,7 @@ export function DeviceCameraViewer({ device, stream, onCommand, onRefresh, onClo
       {note ? (
         <p
           role="status"
-          className="pointer-events-none absolute inset-x-0 bottom-6 z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-black/70 px-4 py-2 text-center text-sm text-white/90"
+          className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--app-safe-bottom,0px)+16px)] z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-black/70 px-4 py-2 text-center text-sm text-white/90"
         >
           {note}
         </p>
