@@ -49,6 +49,27 @@ export function resolveLiveCameraStatus(input: StatusInput): LiveCameraSurfaceSt
   return 'playing';
 }
 
+// A baby monitor whose picture has not been live for this long, while it is
+// meant to be playing, rebuilds its player: a clean reconnection to go2rtc in
+// a few seconds. The bebe card also reloads the whole page after its
+// reload_after_seconds (180), but that is a slower last resort; this recovers
+// a stream that died on its own (a Home Assistant restart takes go2rtc with
+// it) without a page reload and without waiting three minutes.
+export const LIVE_CAMERA_RESTART_AFTER_STALL_MS = 25_000;
+
+export function shouldRestartStalledStream(input: {
+  // The plain player (a camera watched for a moment) heals by being reopened.
+  plain: boolean;
+  started: boolean;
+  bridgeConnected: boolean;
+  playerReady: boolean;
+  // How long the picture has not been live while it should be, in ms.
+  notLiveForMs: number;
+}): boolean {
+  if (input.plain || !input.started || !input.bridgeConnected || !input.playerReady) return false;
+  return input.notLiveForMs >= LIVE_CAMERA_RESTART_AFTER_STALL_MS;
+}
+
 // What a parent reads, in plain words, and the technical cause for whoever
 // looks after Home Assistant, kept behind "Details".
 const STATUS_COPY: Record<Exclude<LiveCameraSurfaceStatus, 'playing'>, { message: TranslationKey; detail?: TranslationKey }> = {
@@ -198,6 +219,50 @@ export function LiveCameraSurface({
   const status = resolveLiveCameraStatus({ inPanel, bridgeConnected, supportsWebrtcSigning, player, started });
   const copy = status === 'playing' ? null : STATUS_COPY[status];
   const health = useLiveStreamHealth(hostRef, status === 'playing' && Boolean(player));
+
+  // Rebuild the player when the picture has been frozen too long (not for the
+  // plain viewer, which is reopened by hand). The latest values are read
+  // through refs so the watchdog is one interval for the player's whole life.
+  const healthRef = useRef(health);
+  healthRef.current = health;
+  const startedRef = useRef(started);
+  startedRef.current = started;
+  const bridgeConnectedRef = useRef(bridgeConnected);
+  bridgeConnectedRef.current = bridgeConnected;
+  const playerReadyRef = useRef(Boolean(player));
+  playerReadyRef.current = Boolean(player);
+  useEffect(() => {
+    if (plain || !inPanel) return undefined;
+    let notLiveSince: number | null = null;
+    const check = () => {
+      const live = healthRef.current.state === 'live';
+      if (live || !startedRef.current || !bridgeConnectedRef.current || !playerReadyRef.current) {
+        notLiveSince = null;
+        return;
+      }
+      const now = Date.now();
+      if (notLiveSince === null) {
+        notLiveSince = now;
+        return;
+      }
+      if (
+        shouldRestartStalledStream({
+          plain,
+          started: startedRef.current,
+          bridgeConnected: bridgeConnectedRef.current,
+          playerReady: playerReadyRef.current,
+          notLiveForMs: now - notLiveSince,
+        })
+      ) {
+        notLiveSince = null;
+        // A fresh load tears the element down and builds it again: a clean
+        // reconnection, which the effects above do when loadAttempt changes.
+        setLoadAttempt((attempt) => attempt + 1);
+      }
+    };
+    const timer = window.setInterval(check, 5_000);
+    return () => window.clearInterval(timer);
+  }, [plain, inPanel]);
 
   return (
     <div className="relative h-full w-full bg-black" data-testid="live-camera-surface" data-status={status}>

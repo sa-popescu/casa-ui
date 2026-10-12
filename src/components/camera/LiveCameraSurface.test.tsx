@@ -2,7 +2,7 @@ import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { LiveCameraBridge } from '../../services/liveCamera/liveCameraHass';
-import { LiveCameraSurface, resolveLiveCameraStatus } from './LiveCameraSurface';
+import { LIVE_CAMERA_RESTART_AFTER_STALL_MS, LiveCameraSurface, resolveLiveCameraStatus, shouldRestartStalledStream } from './LiveCameraSurface';
 import { at } from '../../test/must';
 
 const loadLiveCameraPlayer = vi.fn();
@@ -79,6 +79,31 @@ describe('resolveLiveCameraStatus', () => {
 
   it('keeps showing the picture through a bridge blip once it has started', () => {
     expect(resolveLiveCameraStatus({ ...base, started: true, bridgeConnected: false })).toBe('playing');
+  });
+});
+
+describe('shouldRestartStalledStream', () => {
+  const stalled = {
+    plain: false,
+    started: true,
+    bridgeConnected: true,
+    playerReady: true,
+    notLiveForMs: LIVE_CAMERA_RESTART_AFTER_STALL_MS,
+  };
+
+  it('rebuilds the baby monitor once the picture has been frozen long enough', () => {
+    expect(shouldRestartStalledStream(stalled)).toBe(true);
+    expect(shouldRestartStalledStream({ ...stalled, notLiveForMs: LIVE_CAMERA_RESTART_AFTER_STALL_MS - 1 })).toBe(false);
+  });
+
+  it('waits for the bridge and a loaded player before restarting', () => {
+    expect(shouldRestartStalledStream({ ...stalled, bridgeConnected: false })).toBe(false);
+    expect(shouldRestartStalledStream({ ...stalled, playerReady: false })).toBe(false);
+    expect(shouldRestartStalledStream({ ...stalled, started: false })).toBe(false);
+  });
+
+  it('never restarts the plain viewer, which is reopened by hand', () => {
+    expect(shouldRestartStalledStream({ ...stalled, plain: true })).toBe(false);
   });
 });
 

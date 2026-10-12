@@ -95,6 +95,17 @@
 
 ### Fixed
 
+- The baby monitor recovers a frozen picture on its own, in seconds. When the
+  stream died (a Home Assistant restart takes go2rtc with it), the picture
+  stayed stopped behind the "image stopped" badge until the player's own
+  last-resort page reload three minutes later, or a manual refresh. It now
+  rebuilds the player after about 25 seconds without a live frame, a clean
+  reconnection to go2rtc with no page reload. The panel bridge keeps
+  reconnecting on its own as before, so a frozen picture no longer needs a
+  refresh.
+- The Close button on another device's camera clears the phone's status bar
+  and rounded corner instead of tucking under them, with a shadow so it reads
+  over any picture, as the baby monitor's Back button already did.
 - Back on the baby monitor works at the first press after a load straight
   onto it (its own panel, a reload while it showed). The app underneath
   started only at that press, found the monitor in what it had kept for a
