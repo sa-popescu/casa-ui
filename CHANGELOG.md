@@ -48,6 +48,17 @@
 
 ### Changed
 
+- A watched device no longer shows the red "camera is sending" notice by
+  default. The switch for it, on the device itself, is now off to begin with
+  and turned on where the notice is wanted. The device's own system camera
+  indicator shows regardless; Casa UI does not touch it. A device already set
+  up keeps whatever it had, so its switch is turned off once to drop the
+  notice.
+- A recovered Home Assistant connection no longer leaves a notice in the
+  Activity inbox. One was added on every reconnection, so a connection that
+  flapped filled the inbox with "Home Assistant reconnected" lines. The
+  "reconnecting" notice still shows while it is away, and a reconnection that
+  fails or a session that expires still raises its alert.
 - Media opens on a player: the cover in large, the title and the artist
   under it, the position, the controls and the volume, all on the first
   screen of a phone. Beside it on a tablet, under it on a phone, are the

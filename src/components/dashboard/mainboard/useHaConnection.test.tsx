@@ -2,7 +2,7 @@ import { cleanup, renderHook } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHaEntityStore } from '../../../services/haEntityStore';
 import { DIRECT_TRANSPORT_CAPABILITIES, panelTransportCapabilities } from '../../../services/haTransport';
-import { useHaConnection } from './useHaConnection';
+import { useConnectionNotices, useHaConnection } from './useHaConnection';
 
 // The two connections the board chooses between, as plain objects the tests
 // set up before rendering. Neither talks to anything.
@@ -137,5 +137,54 @@ describe('what the board is told about its connection', () => {
     const connection = renderConnection();
 
     expect(asTheBoardReadsNow(connection)).toEqual(asTheBoardUsedToRead(connection));
+  });
+});
+
+describe('what the Activity inbox is told about reconnections', () => {
+  type Status = Parameters<typeof useConnectionNotices>[0];
+
+  // A stand-in inbox: every added notice is live until it is removed, so the
+  // test can see what is left behind once a reconnection settles.
+  function inbox() {
+    const live = new Map<string, string>();
+    let counter = 0;
+    const added: string[] = [];
+    return {
+      live,
+      added,
+      addNotification: (type: string) => {
+        const id = `n${(counter += 1)}`;
+        live.set(id, type);
+        added.push(type);
+        return id;
+      },
+      removeNotification: (id: string) => void live.delete(id),
+    };
+  }
+
+  function driveThrough(statuses: Status[]) {
+    const io = inbox();
+    const { rerender } = renderHook(({ status }) => useConnectionNotices(status, io.addNotification, io.removeNotification), {
+      initialProps: { status: statuses[0]! },
+    });
+    for (const status of statuses.slice(1)) rerender({ status });
+    return io;
+  }
+
+  it('leaves nothing in the inbox once a connection drops and comes back', () => {
+    const io = driveThrough(['connected', 'reconnecting', 'connected']);
+    // The "reconnecting" notice was shown and then cleared; no lasting entry.
+    expect(io.added).toEqual(['warning']);
+    expect(io.live.size).toBe(0);
+  });
+
+  it('does not pile up when the connection flaps several times', () => {
+    const io = driveThrough(['connected', 'reconnecting', 'connected', 'reconnecting', 'connected', 'reconnecting', 'connected']);
+    expect(io.live.size).toBe(0);
+  });
+
+  it('keeps one alert when a reconnection fails, and when the session expires', () => {
+    expect([...driveThrough(['connected', 'reconnecting', 'offline']).live.values()]).toEqual(['alert']);
+    expect([...driveThrough(['connected', 'reauth_required']).live.values()]).toEqual(['alert']);
   });
 });

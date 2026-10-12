@@ -26,7 +26,6 @@ export const dashboardSurfaceTranslations = {
 
 
     'surface.ha.reconnecting': 'Riconnessione Home Assistant in corso...',
-    'surface.ha.reconnected': 'Home Assistant riconnesso con successo.',
     'surface.ha.reconnectFailed': 'Riconnessione Home Assistant non riuscita.',
     'surface.ha.sessionExpired': 'Sessione Home Assistant scaduta. Accedi nuovamente.',
     'surface.ha.adminPermissionRequired': 'Permesso amministrativo Home Assistant richiesto.',
@@ -159,7 +158,6 @@ export const dashboardSurfaceTranslations = {
 
 
     'surface.ha.reconnecting': 'Reconnecting to Home Assistant...',
-    'surface.ha.reconnected': 'Home Assistant reconnected successfully.',
     'surface.ha.reconnectFailed': 'Could not reconnect to Home Assistant.',
     'surface.ha.sessionExpired': 'The Home Assistant session expired. Sign in again.',
     'surface.ha.adminPermissionRequired': 'Home Assistant administrator permission is required.',
@@ -292,7 +290,6 @@ export const dashboardSurfaceTranslations = {
 
 
     'surface.ha.reconnecting': 'Reconnexion à Home Assistant en cours...',
-    'surface.ha.reconnected': 'Home Assistant reconnecté avec succès.',
     'surface.ha.reconnectFailed': 'La reconnexion à Home Assistant a échoué.',
     'surface.ha.sessionExpired': 'La session Home Assistant a expiré. Reconnectez-vous.',
     'surface.ha.adminPermissionRequired': 'Une autorisation d’administrateur Home Assistant est requise.',
@@ -425,7 +422,6 @@ export const dashboardSurfaceTranslations = {
 
 
     'surface.ha.reconnecting': 'Se reconectează la Home Assistant...',
-    'surface.ha.reconnected': 'Home Assistant s-a reconectat cu succes.',
     'surface.ha.reconnectFailed': 'Reconectarea la Home Assistant nu a reușit.',
     'surface.ha.sessionExpired': 'Sesiunea Home Assistant a expirat. Autentifică-te din nou.',
     'surface.ha.adminPermissionRequired': 'Este necesară permisiunea de administrator Home Assistant.',

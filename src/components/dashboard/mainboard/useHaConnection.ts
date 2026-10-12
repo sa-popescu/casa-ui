@@ -113,8 +113,10 @@ function useRegistryConnection(
   useEffect(() => () => registries.disconnect(), [registries]);
 }
 
-// A toast while Home Assistant reconnects, and one when it is back or lost.
-function useConnectionNotices(
+// A notice while Home Assistant reconnects, and one when it is lost for good.
+// A recovery is the expected outcome and leaves no notice of its own, so a
+// connection that flaps does not fill the inbox with "reconnected" entries.
+export function useConnectionNotices(
   haStatus: ReturnType<typeof useHaPanelBridgeConnection>['status'],
   addNotification: Notify,
   removeNotification: (id: string) => void,
@@ -147,14 +149,14 @@ function useConnectionNotices(
 
     if (haStatus === 'connected') {
       hadSuccessfulConnectionRef.current = true;
+      // Back to normal: clear the "reconnecting" notice and leave nothing in
+      // its place. A persistent "reconnected" entry added here was piling up
+      // one line per blip, which is what filled the Activity inbox.
       if (reconnectToastId) {
         removeNotification(reconnectToastId);
         reconnectToastIdRef.current = null;
       }
-      if (reconnectInFlightRef.current) {
-        addNotification('info', t('surface.ha.reconnected'));
-        reconnectInFlightRef.current = false;
-      }
+      reconnectInFlightRef.current = false;
     }
 
     if (haStatus === 'error' || haStatus === 'offline' || haStatus === 'reauth_required') {

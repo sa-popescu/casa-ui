@@ -57,8 +57,9 @@ function parse(raw: string | null): DeviceIdentity | null {
     if (typeof value !== 'object' || value === null) return null;
     const { id, name, enabled, camera, cameraNotice } = value as Record<string, unknown>;
     if (!isDeviceId(id) || !isDeviceName(name)) return null;
-    // The notice shows unless its owner turned it off.
-    return { id, name: name.trim(), enabled: enabled === true, camera: camera === true, cameraNotice: cameraNotice !== false };
+    // The on-screen notice shows only where its owner turned it on; the
+    // device's own system camera indicator shows regardless.
+    return { id, name: name.trim(), enabled: enabled === true, camera: camera === true, cameraNotice: cameraNotice === true };
   } catch {
     return null;
   }
@@ -74,7 +75,7 @@ export function readDeviceIdentity(): DeviceIdentity {
   }
   if (stored) return stored;
   const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  return { id: randomId(), name: defaultDeviceName(userAgent), enabled: false, camera: false, cameraNotice: true };
+  return { id: randomId(), name: defaultDeviceName(userAgent), enabled: false, camera: false, cameraNotice: false };
 }
 
 /** False when the browser keeps nothing (private mode): the device would be a new one on every visit. */
