@@ -108,6 +108,11 @@
 
 ### Fixed
 
+- The black screen stays black until someone ends it: the volume and media
+  keys of a tablet (turning the baby's sound up) no longer end it, it comes
+  back after a reload of the page (the baby player's last resort, an update,
+  Home Assistant coming back), and a page that is not a Casa UI device no
+  longer drops it whenever it draws again.
 - The baby monitor recovers a frozen picture on its own, in seconds. When the
   stream died (a Home Assistant restart takes go2rtc with it), the picture
   stayed stopped behind the "image stopped" badge until the player's own

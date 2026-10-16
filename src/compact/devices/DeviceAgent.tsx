@@ -574,10 +574,15 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     },
     [],
   );
-  // No longer a device: nothing asked from afar stays on its screen.
+  // No longer a device: nothing asked from afar stays on its screen. Only when
+  // it stops being one: a page that loads as no device keeps the black screen
+  // it was left with (blackScreen.ts), which this device itself asked for.
+  const wasEnabledRef = useRef(enabled);
   useEffect(() => {
+    const wasEnabled = wasEnabledRef.current;
+    wasEnabledRef.current = enabled;
     if (enabled) return;
-    showBlack(false);
+    if (wasEnabled) showBlack(false);
     applyDim(0);
     unlockTouch();
     clearMessages();

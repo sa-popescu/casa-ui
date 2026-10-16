@@ -6,9 +6,32 @@ import { useSyncExternalStore } from 'react';
  * camera's bar) or from another device (DeviceAgent), and a tap or a key ends
  * it (BlackScreenLayer). Kept here, outside both, because the baby monitor can
  * load on its own, without the board that runs the device agent.
+ *
+ * It outlives a reload of the page (the baby player's last resort, an update
+ * of Casa UI, Home Assistant coming back): it is kept for this tab until
+ * something ends it, so a sleeping room does not light up by itself.
  */
 
-let shown = false;
+const STORAGE_KEY = 'casaui.blackScreen.v1';
+
+function readKept(): boolean {
+  try {
+    return typeof window !== 'undefined' && window.sessionStorage.getItem(STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function keep(next: boolean) {
+  try {
+    if (next) window.sessionStorage.setItem(STORAGE_KEY, '1');
+    else window.sessionStorage.removeItem(STORAGE_KEY);
+  } catch {
+    // Storage blocked: the black screen still works, it just ends with a reload.
+  }
+}
+
+let shown = readKept();
 // While another device has locked this one's touches, a key does not end it.
 let touchLocked = false;
 const listeners = new Set<() => void>();
@@ -20,6 +43,7 @@ export function isBlackScreenShown() {
 export function setBlackScreen(next: boolean) {
   if (shown === next) return;
   shown = next;
+  keep(next);
   listeners.forEach((listener) => listener());
 }
 
