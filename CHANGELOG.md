@@ -6,8 +6,8 @@
 
 - A press on the music in a camera's bar (or on "Music" while nothing plays)
   opens the player over the picture: what plays, where to play and every
-  station, as on the Radio page. It covers part of the camera only, a sheet
-  above the bar or a panel on the right of a landscape tablet, and its X (or
+  station, as on the Radio page. It stands in the middle of the picture,
+  between the camera's title and its bar, up to 46 rem wide, and its X (or
   Escape) brings the whole picture back.
 - The baby monitor, and a device's camera watched from another one, end in
   a slim bar under the picture: the music that plays in the house (cover,

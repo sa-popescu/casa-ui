@@ -17,9 +17,9 @@ type CameraPlayerSheetProps = {
 /**
  * The player over a camera's picture, opened from the camera's bar: what
  * plays, then where to play and every station, as on the Radio page. It
- * covers part of the picture only (a sheet at the bottom, a panel on the
- * right of a landscape tablet), the camera goes on around it, and its X
- * (or Escape) brings the whole picture back. Drawn by the board, where the
+ * stands in the middle of the picture, between the camera's title and its
+ * bar, the camera goes on around it, and its X (or Escape) brings the whole
+ * picture back. Drawn by the board, where the
  * radio and the devices are, above the baby monitor.
  */
 export function CameraPlayerSheet({ connected, callService }: CameraPlayerSheetProps) {
@@ -48,37 +48,39 @@ export function CameraPlayerSheet({ connected, callService }: CameraPlayerSheetP
   if (!open || typeof document === 'undefined') return null;
   const radioShown = Boolean(radio?.station && radio.status !== 'idle');
   return createPortal(
-    <section
-      className="cx-player-sheet"
-      role="dialog"
-      aria-modal="false"
-      aria-label={t('camera.player.title')}
-      data-testid="camera-player-sheet"
-    >
-      <header className="cx-player-sheet__header">
-        <h2 className="cx-player-sheet__title">{t('camera.player.title')}</h2>
-        <button
-          ref={closeRef}
-          type="button"
-          className="cx-player-sheet__close"
-          onClick={closePlayerSheet}
-          aria-label={t('camera.player.close')}
-          title={t('camera.player.close')}
-        >
-          <X size={20} aria-hidden="true" />
-        </button>
-      </header>
-      <div className="cx-player-sheet__body">
-        {radioShown ? (
-          <RadioMiniPlayer inline />
-        ) : (
-          <div className="cx-player-sheet__music">
-            <BabyMonitorPlayerStrip connected={connected} callService={callService} />
-          </div>
-        )}
-        <RadioSection />
-      </div>
-    </section>,
+    <div className="cx-player-sheet-frame">
+      <section
+        className="cx-player-sheet"
+        role="dialog"
+        aria-modal="false"
+        aria-label={t('camera.player.title')}
+        data-testid="camera-player-sheet"
+      >
+        <header className="cx-player-sheet__header">
+          <h2 className="cx-player-sheet__title">{t('camera.player.title')}</h2>
+          <button
+            ref={closeRef}
+            type="button"
+            className="cx-player-sheet__close"
+            onClick={closePlayerSheet}
+            aria-label={t('camera.player.close')}
+            title={t('camera.player.close')}
+          >
+            <X size={20} aria-hidden="true" />
+          </button>
+        </header>
+        <div className="cx-player-sheet__body">
+          {radioShown ? (
+            <RadioMiniPlayer inline />
+          ) : (
+            <div className="cx-player-sheet__music">
+              <BabyMonitorPlayerStrip connected={connected} callService={callService} />
+            </div>
+          )}
+          <RadioSection />
+        </div>
+      </section>
+    </div>,
     document.body,
   );
 }
