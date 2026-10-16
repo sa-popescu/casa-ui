@@ -1,5 +1,6 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
+import { BlackScreenLayer } from './compact/devices/BlackScreenLayer';
 import { ExperienceGate } from './components/onboarding/ExperienceGate';
 import { usePanelDeepLink } from './hooks/usePanelDeepLink';
 import { BABY_MONITOR_ROUTE, readStandaloneRoute } from './navigation/standaloneRoutes';
@@ -71,6 +72,8 @@ export default function App() {
           <BabyMonitorPage />
         </Suspense>
       ) : null}
+      {/* Over everything, the baby monitor loaded on its own included. */}
+      <BlackScreenLayer />
     </>
   );
 }

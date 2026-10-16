@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { LiveCameraSurface } from '../../components/camera/LiveCameraSurface';
+import { CameraBar } from '../camera/CameraBar';
 import { useHaPanelBridgeConnection } from '../../hooks/useHaPanelBridgeConnection';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DeviceInfo } from '../../services/deviceProtocol';
@@ -83,23 +84,25 @@ export function DeviceCameraViewer({ device, stream, onCommand, onRefresh, onClo
   if (typeof document === 'undefined') return null;
   return createPortal(
     <div
-      className="fixed inset-0 z-950 bg-black"
+      className="fixed inset-0 z-950 flex flex-col bg-black"
       role="dialog"
       aria-modal="true"
       aria-label={t('devices.camera.title', { name: device.name })}
       data-testid="device-camera-viewer"
     >
-      {live ? (
-        <LiveCameraSurface
-          streamName={stream}
-          label={t('devices.camera.title', { name: device.name })}
-          inPanel={inPanel}
-          bridgeConnected={bridgeConnected}
-          supportsWebrtcSigning={connection.supportsWebrtcSigning}
-          bridge={bridge}
-          plain
-        />
-      ) : null}
+      <div className="relative min-h-0 flex-1">
+        {live ? (
+          <LiveCameraSurface
+            streamName={stream}
+            label={t('devices.camera.title', { name: device.name })}
+            inPanel={inPanel}
+            bridgeConnected={bridgeConnected}
+            supportsWebrtcSigning={connection.supportsWebrtcSigning}
+            bridge={bridge}
+            plain
+          />
+        ) : null}
+      </div>
       {/* The bar clears the phone's status bar and rounded corners, measured
           from the parent document into --app-safe-* (env() is 0 in the panel
           iframe), so the Close button is never tucked behind the notch. */}
@@ -118,11 +121,12 @@ export function DeviceCameraViewer({ device, stream, onCommand, onRefresh, onClo
       {note ? (
         <p
           role="status"
-          className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--app-safe-bottom,0px)+16px)] z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-black/70 px-4 py-2 text-center text-sm text-white/90"
+          className="pointer-events-none absolute inset-x-0 bottom-[calc(var(--app-safe-bottom,0px)+4.5rem)] z-20 mx-auto w-fit max-w-[90%] rounded-xl bg-black/70 px-4 py-2 text-center text-sm text-white/90"
         >
           {note}
         </p>
       ) : null}
+      <CameraBar store={connection.store} connected={bridgeConnected} callApi={connection.callApi} callService={connection.callService} />
     </div>,
     document.body,
   );

@@ -4,6 +4,14 @@
 
 ### Added
 
+- The baby monitor, and a device's camera watched from another one, end in
+  a slim bar under the picture: the music that plays in the house (cover,
+  title, previous, play or pause, next, and the volume on a wide screen),
+  and a "Black screen" button that turns the screen black while the baby's
+  sound and the music go on; a tap brings the picture back. It is the same
+  black screen another device can ask for, so Home Assistant's screen sensor
+  says "black" either way. The music in the bar follows the wall tablet
+  setting it had; the black screen button is always there.
 - The devices with Casa UI open have their own place in Settings: "Casa UI
   devices" lists them, and each one opens on a page of its own, with what it
   says about itself and what can be sent to it grouped by screen, sound,

@@ -1,0 +1,62 @@
+/* One slim row under a camera's picture, black whatever the appearance like
+   the picture around it. It clears the phone's rounded corners and home bar,
+   measured from the parent document into --app-safe-* (env() is 0 in the
+   panel iframe). */
+.cx-camera-bar {
+  box-sizing: border-box;
+  display: flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0.125rem calc(var(--app-safe-right, 0px) + 0.5rem) calc(var(--app-safe-bottom, 0px) + 0.125rem)
+    calc(var(--app-safe-left, 0px) + 0.75rem);
+  border-top: 1px solid rgb(255 255 255 / 0.12);
+  background: #000;
+  color: #fff;
+}
+
+.cx-camera-bar__player {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cx-camera-bar__black {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 0.375rem;
+  height: 2.75rem;
+  padding: 0 0.875rem;
+  border: 1px solid rgb(255 255 255 / 0.3);
+  border-radius: 999px;
+  background: rgb(255 255 255 / 0.08);
+  color: #fff;
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.cx-camera-bar__black:hover {
+  background: rgb(255 255 255 / 0.16);
+}
+
+.cx-camera-bar__black:focus-visible {
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+}
+
+/* A phone held upright: the button keeps only its icon. */
+@media (max-width: 30rem) {
+  .cx-camera-bar__black {
+    justify-content: center;
+    width: 2.75rem;
+    padding: 0;
+  }
+
+  .cx-camera-bar__black-label {
+    display: none;
+  }
+}

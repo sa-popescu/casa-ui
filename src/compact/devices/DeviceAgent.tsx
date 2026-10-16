@@ -23,6 +23,7 @@ import { publishToast } from '../shell/toastBus';
 import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } from '../tablet/screenBus';
 import { askCameraPermission, publishCamera, type CameraPublisher } from './deviceCamera';
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
+import { isBlackScreenShown, setBlackScreen, setBlackScreenTouchLocked, subscribeBlackScreen } from './blackScreen';
 import { DeviceOverlays, type ShownMessage } from './DeviceOverlays';
 
 /**
@@ -183,8 +184,6 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   // Drawn on the screen for as long as the camera sends.
   const [cameraLive, setCameraLive] = useState(false);
   // What another device asked of this screen. The refs are what is reported.
-  const [black, setBlack] = useState(false);
-  const blackRef = useRef(false);
   const [dim, setDim] = useState(0);
   const dimRef = useRef(0);
   const [lockedUntil, setLockedUntil] = useState<number | null>(null);
@@ -223,7 +222,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       screen:
         typeof document !== 'undefined' && document.hidden
           ? 'hidden'
-          : blackRef.current
+          : isBlackScreenShown()
             ? 'black'
             : isScreensaverShown()
               ? 'screensaver'
@@ -323,15 +322,10 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     [report],
   );
 
-  const showBlack = useCallback(
-    (shown: boolean) => {
-      if (blackRef.current === shown) return;
-      blackRef.current = shown;
-      setBlack(shown);
-      report();
-    },
-    [report],
-  );
+  // The black screen is shared with this device's own button (blackScreen.ts);
+  // whoever turns it on or off, the change is reported.
+  const showBlack = useCallback((shown: boolean) => setBlackScreen(shown), []);
+  useEffect(() => subscribeBlackScreen(report), [report]);
 
   const applyDim = useCallback(
     (level: number) => {
@@ -346,6 +340,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     if (lockTimer.current !== null) window.clearTimeout(lockTimer.current);
     lockTimer.current = null;
     lockedRef.current = false;
+    setBlackScreenTouchLocked(false);
     setLockedUntil(null);
     report();
   }, [report]);
@@ -357,6 +352,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       if (lockTimer.current !== null) window.clearTimeout(lockTimer.current);
       lockTimer.current = window.setTimeout(unlockTouch, seconds * 1000);
       lockedRef.current = true;
+      setBlackScreenTouchLocked(true);
       setLockedUntil(Date.now() + seconds * 1000);
       report();
     },
@@ -725,8 +721,6 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       {children}
       <DeviceOverlays
         cameraNotice={cameraLive && cameraNotice}
-        black={black}
-        onWake={() => showBlack(false)}
         dim={dim}
         lockedUntil={lockedUntil}
         messages={messages}

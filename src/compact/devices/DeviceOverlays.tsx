@@ -1,14 +1,15 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Lock, MessageSquare, Video, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 
 /**
  * What a device draws over every page when it is asked to from another one
- * (DeviceAgent): the notice that its camera sends, a black screen, a dark
- * layer, the lock on its touches and the messages sent to it. They are all
- * above the baby monitor and the screensaver, which cover the page's toasts.
- * A page cannot reach the backlight, so "black" and "dim" are layers.
+ * (DeviceAgent): the notice that its camera sends, a dark layer, the lock on
+ * its touches and the messages sent to it. They are all above the baby
+ * monitor and the screensaver, which cover the page's toasts. A page cannot
+ * reach the backlight, so "dim" is a layer; the black screen has a layer of
+ * its own (BlackScreenLayer), since the device itself asks for it too.
  */
 
 export type ShownMessage = { id: number; text: string; from: string | null };
@@ -16,9 +17,6 @@ export type ShownMessage = { id: number; text: string; from: string | null };
 type DeviceOverlaysProps = {
   /** The camera sends and its owner wants that said on the screen. */
   cameraNotice: boolean;
-  black: boolean;
-  /** A tap or a key on the black screen. */
-  onWake: () => void;
   /** 0 to 90 percent. */
   dim: number;
   /** When the touches come back, in milliseconds; null while they are free. */
@@ -32,12 +30,10 @@ function remaining(until: number, now: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-export function DeviceOverlays({ cameraNotice, black, onWake, dim, lockedUntil, messages, onCloseMessage }: DeviceOverlaysProps) {
+export function DeviceOverlays({ cameraNotice, dim, lockedUntil, messages, onCloseMessage }: DeviceOverlaysProps) {
   const { t } = useI18n();
   const locked = lockedUntil !== null;
   const [now, setNow] = useState(() => Date.now());
-  const onWakeRef = useRef(onWake);
-  onWakeRef.current = onWake;
 
   // The time left, counted down while the lock shows.
   useEffect(() => {
@@ -47,34 +43,22 @@ export function DeviceOverlays({ cameraNotice, black, onWake, dim, lockedUntil, 
     return () => window.clearInterval(timer);
   }, [locked]);
 
-  // A locked device ignores its keys too; a black one wakes at the first key,
-  // which goes no further (as on the screensaver).
+  // A locked device ignores its keys too.
   useEffect(() => {
-    if (!locked && !black) return undefined;
+    if (!locked) return undefined;
     const onKey = (event: KeyboardEvent) => {
       event.preventDefault();
       event.stopPropagation();
-      if (!locked) onWakeRef.current();
     };
     window.addEventListener('keydown', onKey, { capture: true });
     return () => window.removeEventListener('keydown', onKey, { capture: true });
-  }, [black, locked]);
+  }, [locked]);
 
   if (typeof document === 'undefined') return null;
-  if (!cameraNotice && !black && dim <= 0 && !locked && messages.length === 0) return null;
+  if (!cameraNotice && dim <= 0 && !locked && messages.length === 0) return null;
 
   return createPortal(
     <>
-      {black ? (
-        <button
-          type="button"
-          data-testid="device-black-screen"
-          className="fixed inset-0 z-1085 cursor-default bg-black"
-          aria-label={t('devices.overlay.black')}
-          onClick={onWake}
-          onContextMenu={(event) => event.preventDefault()}
-        />
-      ) : null}
       {messages.length > 0 ? (
         <div className="pointer-events-none fixed inset-x-0 top-[calc(env(safe-area-inset-top,0px)+64px)] z-1090 flex flex-col items-center gap-2 px-4">
           {messages.map((message) => (
