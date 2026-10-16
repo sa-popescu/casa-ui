@@ -4,6 +4,11 @@
 
 ### Added
 
+- A press on the music in a camera's bar (or on "Music" while nothing plays)
+  opens the player over the picture: what plays, where to play and every
+  station, as on the Radio page. It covers part of the camera only, a sheet
+  above the bar or a panel on the right of a landscape tablet, and its X (or
+  Escape) brings the whole picture back.
 - The baby monitor, and a device's camera watched from another one, end in
   a slim bar under the picture: the music that plays in the house (cover,
   title, previous, play or pause, next, and the volume on a wide screen),

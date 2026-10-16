@@ -21,7 +21,7 @@
   min-width: 0;
 }
 
-.cx-camera-bar__black {
+.cx-camera-bar__button {
   display: inline-flex;
   flex-shrink: 0;
   align-items: center;
@@ -39,11 +39,11 @@
   cursor: pointer;
 }
 
-.cx-camera-bar__black:hover {
+.cx-camera-bar__button:hover {
   background: rgb(255 255 255 / 0.16);
 }
 
-.cx-camera-bar__black:focus-visible {
+.cx-camera-bar__button:focus-visible {
   outline: 2px solid #fff;
   outline-offset: 2px;
 }

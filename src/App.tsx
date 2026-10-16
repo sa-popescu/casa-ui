@@ -1,6 +1,7 @@
 import React, { Suspense, useEffect, useRef, useState } from 'react';
 import { Route, Routes, useLocation } from 'react-router';
 import { BlackScreenLayer } from './compact/devices/BlackScreenLayer';
+import { usePlayerSheetOpen } from './compact/media/playerSheet';
 import { ExperienceGate } from './components/onboarding/ExperienceGate';
 import { usePanelDeepLink } from './hooks/usePanelDeepLink';
 import { BABY_MONITOR_ROUTE, readStandaloneRoute } from './navigation/standaloneRoutes';
@@ -21,8 +22,11 @@ export default function App() {
   // going underneath and Back returns to it. The app is mounted the first time
   // it is needed: a load straight onto the monitor (its own Home Assistant
   // panel, a deep link, the player's last-resort reload) starts only the monitor.
+  // The player sheet asked for from the monitor lives in the app (where the
+  // radio is), so it mounts the app too.
+  const isPlayerSheetOpen = usePlayerSheetOpen();
   const [isShellMounted, setIsShellMounted] = useState(!isBabyMonitorOpen);
-  if (!isBabyMonitorOpen && !isShellMounted) {
+  if ((!isBabyMonitorOpen || isPlayerSheetOpen) && !isShellMounted) {
     setIsShellMounted(true);
   }
 

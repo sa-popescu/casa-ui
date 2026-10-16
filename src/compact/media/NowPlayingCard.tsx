@@ -23,6 +23,8 @@ export type NowPlayingCardProps = {
   previous?: { label: string; onPress: () => void };
   next?: { label: string; onPress: () => void };
   volume?: { label: string; value: number; onChange: (value: number) => void };
+  // The cover and the words open the player in full (the camera bar's sheet).
+  open?: { label: string; onPress: () => void };
 };
 
 const TOGGLE_ICON = { play: Play, pause: Pause, stop: Square } as const;
@@ -45,6 +47,7 @@ export function NowPlayingCard({
   previous,
   next,
   volume,
+  open,
 }: NowPlayingCardProps) {
   const large = variant === 'screensaver';
   const iconSize = large ? 26 : 18;
@@ -67,8 +70,8 @@ export function NowPlayingCard({
     </button>
   );
 
-  return (
-    <div className={`cx-now-playing cx-now-playing--${variant}`} role="region" aria-label={label} data-testid="now-playing-card">
+  const summary = (
+    <>
       <span className="cx-now-playing__cover" aria-hidden="true">
         {cover ? <img src={cover} alt="" draggable={false} /> : <Music2 size={large ? 56 : 20} />}
       </span>
@@ -76,6 +79,24 @@ export function NowPlayingCard({
         <span className="cx-now-playing__title">{title}</span>
         {detail ? <span className="cx-now-playing__detail">{detail}</span> : null}
       </span>
+    </>
+  );
+
+  return (
+    <div className={`cx-now-playing cx-now-playing--${variant}`} role="region" aria-label={label} data-testid="now-playing-card">
+      {open ? (
+        <button
+          type="button"
+          className="cx-now-playing__open"
+          onClick={press(open.onPress)}
+          aria-label={`${open.label}: ${title}`}
+          data-testid="now-playing-open"
+        >
+          {summary}
+        </button>
+      ) : (
+        summary
+      )}
       {volume ? (
         // A player is sent its new level once, when the slider is let go.
         <RadioVolumeSlider

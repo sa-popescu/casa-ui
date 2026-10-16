@@ -8,6 +8,7 @@ import { ShellActivityProvider } from '../../compact/shell/ShellActivity';
 import { DeviceDetailProvider } from '../../compact/detail/DeviceDetailContext';
 import { DeviceAgentProvider } from '../../compact/devices/DeviceAgent';
 import { MEDIA_ROUTE, mediaTabOf } from '../../compact/media/mediaTabRoute';
+import { CameraPlayerSheet } from '../../compact/media/CameraPlayerSheet';
 import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
 import { HaApiProvider } from '../../compact/shell/HaApiContext';
 import { StaleDataLabel } from '../../compact/tablet/StaleDataMarker';
@@ -538,6 +539,9 @@ function MainBoardShell({
         hidden={navigation.isMediaView && mediaTabOf(navigation.currentNavigationRoute) === null}
         onOpen={() => navigation.navigateWithinDashboard(MEDIA_ROUTE)}
       />
+
+      {/* Opened from a camera's bar, over the baby monitor or a device's camera. */}
+      <CameraPlayerSheet connected={isHaConnected} callService={callHaService} />
 
       <WallTabletLayer
         settings={wallTablet}

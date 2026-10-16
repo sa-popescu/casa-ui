@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useMemo, type ReactNode } from 'react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { HaEntityStore } from '../../services/haEntityStore';
 import { readStoredMusicPlayer } from '../music/musicModel';
@@ -11,6 +11,10 @@ type BabyMonitorPlayerStripProps = {
   store?: HaEntityStore;
   connected: boolean;
   callService: (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>;
+  // A press on the cover or the title opens the player in full.
+  onOpen?: () => void;
+  // Drawn in its place while nothing plays.
+  fallback?: ReactNode;
 };
 
 /**
@@ -18,13 +22,13 @@ type BabyMonitorPlayerStripProps = {
  * what it is, where, the volume and the fewest controls, so the monitor need
  * not be left to turn a lullaby down. Nothing is drawn while nothing plays.
  */
-export function BabyMonitorPlayerStrip({ store, connected, callService }: BabyMonitorPlayerStripProps) {
+export function BabyMonitorPlayerStrip({ store, connected, callService, onOpen, fallback = null }: BabyMonitorPlayerStripProps) {
   const { t } = useI18n();
   // The player this device's library last played on comes first.
   const stored = readStoredMusicPlayer();
   const preferred = useMemo(() => (stored ? [stored] : []), [stored]);
   const player = useNowPlaying({ scope: 'house', preferred, callService, store });
-  if (!player) return null;
+  if (!player) return <>{fallback}</>;
 
   const { view, cover, send } = player;
   const service = nowPlayingToggleService(view);
@@ -47,6 +51,7 @@ export function BabyMonitorPlayerStrip({ store, connected, callService }: BabyMo
           ? { label: t('compact.radio.volume'), value: view.volume, onChange: (value) => send('volume_set', { volume_level: value }) }
           : undefined
       }
+      open={onOpen ? { label: t('camera.player.open'), onPress: onOpen } : undefined}
     />
   );
 }
