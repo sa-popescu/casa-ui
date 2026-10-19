@@ -23,7 +23,7 @@ import { publishToast } from '../shell/toastBus';
 import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } from '../tablet/screenBus';
 import { askCameraPermission, publishCamera, type CameraPublisher } from './deviceCamera';
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
-import { isBlackScreenShown, setBlackScreen, setBlackScreenTouchLocked, subscribeBlackScreen } from './blackScreen';
+import { endBlackScreen, isBlackScreenShown, setBlackScreen, setBlackScreenTouchLocked, subscribeBlackScreen } from './blackScreen';
 import { DeviceOverlays, type ShownMessage } from './DeviceOverlays';
 
 /**
@@ -324,7 +324,9 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
 
   // The black screen is shared with this device's own button (blackScreen.ts);
   // whoever turns it on or off, the change is reported.
-  const showBlack = useCallback((shown: boolean) => setBlackScreen(shown), []);
+  // Asked for from afar it ends at the first tap; ended from afar, the
+  // camera's black screen mode ends with it.
+  const showBlack = useCallback((shown: boolean) => (shown ? setBlackScreen(true) : endBlackScreen()), []);
   useEffect(() => subscribeBlackScreen(report), [report]);
 
   const applyDim = useCallback(

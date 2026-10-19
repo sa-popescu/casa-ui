@@ -4,6 +4,11 @@
 
 ### Added
 
+- The black screen of a camera is a mode that stays on: a tap shows the
+  picture for a moment and the screen goes black again 20 seconds after the
+  last touch, until the button in the camera's bar (white while the mode is
+  on) turns it off, or the camera view closes. Asked for from another
+  device it still ends at the first tap.
 - A press on the music in a camera's bar (or on "Music" while nothing plays)
   opens the player over the picture: what plays, where to play and every
   station, as on the Radio page. It stands in the middle of the picture,

@@ -60,3 +60,10 @@
     display: none;
   }
 }
+
+/* The black screen mode is on: the picture shows only for a moment. */
+.cx-camera-bar__black[aria-pressed="true"] {
+  border-color: #fff;
+  background: #fff;
+  color: #000;
+}

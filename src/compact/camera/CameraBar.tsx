@@ -4,7 +4,7 @@ import { useI18n } from '../../i18n/I18nProvider';
 import type { HaEntityStore } from '../../services/haEntityStore';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { useWallTabletSettings } from '../../services/wallTabletSettings';
-import { setBlackScreen } from '../devices/blackScreen';
+import { setBlackScreenMode, useBlackScreenMode } from '../devices/blackScreen';
 import { BabyMonitorPlayerStrip } from '../media/BabyMonitorPlayerStrip';
 import { closePlayerSheet, openPlayerSheet } from '../media/playerSheet';
 import { HaApiProvider } from '../shell/HaApiContext';
@@ -29,8 +29,16 @@ type CameraBarProps = {
 export function CameraBar({ store, connected, callApi, callService }: CameraBarProps) {
   const { t } = useI18n();
   const [settings] = useWallTabletSettings();
-  // The sheet belongs to the camera: it goes when the camera view does.
-  useEffect(() => () => closePlayerSheet(), []);
+  const blackMode = useBlackScreenMode();
+  // The sheet and the black screen mode belong to the camera: they go when
+  // the camera view does.
+  useEffect(
+    () => () => {
+      closePlayerSheet();
+      setBlackScreenMode(false);
+    },
+    [],
+  );
 
   const musicButton = (
     <button type="button" className="cx-camera-bar__button" onClick={openPlayerSheet} data-testid="camera-bar-music">
@@ -58,13 +66,14 @@ export function CameraBar({ store, connected, callApi, callService }: CameraBarP
       <button
         type="button"
         className="cx-camera-bar__button cx-camera-bar__black"
-        onClick={() => setBlackScreen(true)}
+        onClick={() => setBlackScreenMode(!blackMode)}
+        aria-pressed={blackMode}
         aria-label={t('devices.command.black')}
-        title={t('camera.bar.blackHint')}
+        title={t(blackMode ? 'camera.bar.blackOnHint' : 'camera.bar.blackHint')}
         data-testid="camera-bar-black"
       >
         <MonitorOff size={18} aria-hidden="true" />
-        <span className="cx-camera-bar__black-label">{t('devices.command.black')}</span>
+        <span className="cx-camera-bar__black-label">{t(blackMode ? 'camera.bar.blackOn' : 'devices.command.black')}</span>
       </button>
     </div>
   );

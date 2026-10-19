@@ -2,12 +2,12 @@
 
 import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { isBlackScreenShown, setBlackScreen, setBlackScreenTouchLocked } from './blackScreen';
-import { BlackScreenLayer } from './BlackScreenLayer';
+import { isBlackScreenShown, setBlackScreen, setBlackScreenMode, setBlackScreenTouchLocked } from './blackScreen';
+import { BLACK_SCREEN_PEEK_MS, BlackScreenLayer } from './BlackScreenLayer';
 
 afterEach(() => {
   cleanup();
-  act(() => setBlackScreen(false));
+  act(() => setBlackScreenMode(false));
   setBlackScreenTouchLocked(false);
   window.sessionStorage.clear();
 });
@@ -54,5 +54,30 @@ describe('the black screen across a reload and the volume keys', () => {
     reloaded.setBlackScreen(false);
     vi.resetModules();
     expect((await import('./blackScreen')).isBlackScreenShown()).toBe(false);
+  });
+});
+
+describe('the camera black screen mode', () => {
+  it('goes black again a while after the last touch, until the mode is turned off', () => {
+    vi.useFakeTimers();
+    render(<BlackScreenLayer />);
+    act(() => setBlackScreenMode(true));
+    expect(screen.getByTestId('device-black-screen')).toBeTruthy();
+
+    // A tap shows the picture; touches keep it.
+    fireEvent.click(screen.getByTestId('device-black-screen'));
+    expect(screen.queryByTestId('device-black-screen')).toBeNull();
+    act(() => vi.advanceTimersByTime(BLACK_SCREEN_PEEK_MS - 1000));
+    fireEvent.pointerDown(window);
+    act(() => vi.advanceTimersByTime(BLACK_SCREEN_PEEK_MS - 1000));
+    expect(screen.queryByTestId('device-black-screen')).toBeNull();
+    act(() => vi.advanceTimersByTime(1000));
+    expect(screen.getByTestId('device-black-screen')).toBeTruthy();
+
+    // Off: the picture comes back and stays.
+    act(() => setBlackScreenMode(false));
+    act(() => vi.advanceTimersByTime(BLACK_SCREEN_PEEK_MS * 2));
+    expect(screen.queryByTestId('device-black-screen')).toBeNull();
+    vi.useRealTimers();
   });
 });
