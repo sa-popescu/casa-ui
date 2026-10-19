@@ -2404,9 +2404,17 @@ export function RoomsDashboard({
   );
 
   const roomAmbientSubtitle = React.useMemo(() => {
-    const temperatureEntityId = activeRoomArea?.temperature_entity_id ?? null;
-    const humidityEntityId = activeRoomArea?.humidity_entity_id ?? null;
-    const temperatureValue = temperatureEntityId ? getEntityNumericValue(haStates[temperatureEntityId]) : undefined;
+    // The sensors the panels below draw (found in the room when Home
+    // Assistant's area names none), else the ones the area names.
+    const temperatureEntityId = roomAmbientSensors.temperature ?? activeRoomArea?.temperature_entity_id ?? null;
+    const humidityEntityId = roomAmbientSensors.humidity ?? activeRoomArea?.humidity_entity_id ?? null;
+    // No thermometer in the room: what its air conditioner or thermostat measures.
+    const climateTemperature = roomPanelEntityIds
+      .filter((entityId) => entityId.startsWith('climate.'))
+      .map((entityId) => Number(haStates[entityId]?.rawAttributes?.current_temperature))
+      .find((value) => Number.isFinite(value));
+    const temperatureValue =
+      (temperatureEntityId ? getEntityNumericValue(haStates[temperatureEntityId]) : undefined) ?? climateTemperature;
     const humidityValue = humidityEntityId ? getEntityNumericValue(haStates[humidityEntityId]) : undefined;
     const temperatureLabel = typeof temperatureValue === 'number' ? formatTemperature(temperatureValue) : null;
     const humidityLabel = typeof humidityValue === 'number' ? `${formatNumber(humidityValue, { maximumFractionDigits: 0 })}%` : null;
@@ -2421,7 +2429,7 @@ export function RoomsDashboard({
       return rt('ambientHumidity', { humidity: humidityLabel });
     }
     return rt('noSensor');
-  }, [activeRoomArea, formatNumber, formatTemperature, haStates, rt]);
+  }, [activeRoomArea, formatNumber, formatTemperature, haStates, roomAmbientSensors, roomPanelEntityIds, rt]);
 
   const roomsGridBreakpoint = useGridEngineBreakpoint();
   const isSecurityAlert = React.useMemo(

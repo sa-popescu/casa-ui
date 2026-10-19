@@ -61,6 +61,16 @@ const OPTION_LABEL_KEYS: Record<string, TranslationKey> = {
   heat_pump: 'detailDevices.option.heatPump',
   high_demand: 'detailDevices.option.highDemand',
   performance: 'detailDevices.option.performance',
+  // Fan speeds between the usual three, and where the louvres stand (Gree).
+  medium_low: 'detailDevices.option.mediumLow',
+  medium_high: 'detailDevices.option.mediumHigh',
+  default: 'detailDevices.option.default',
+  swing_full: 'detailDevices.option.swingFull',
+  fixed_upmost: 'detailDevices.option.fixedTop',
+  fixed_middle_up: 'detailDevices.option.fixedUpperMiddle',
+  fixed_middle: 'detailDevices.option.fixedMiddle',
+  fixed_middle_low: 'detailDevices.option.fixedLowerMiddle',
+  fixed_lowest: 'detailDevices.option.fixedBottom',
 };
 
 export function optionLabel(value: string, t: Translate): string {

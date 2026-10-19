@@ -230,7 +230,7 @@ export function DeviceDetailContent({
     if (!entity || presentation.unavailable) return null;
     switch (widget.kind) {
       case 'climate':
-        return <ClimateDetail entity={entity} commands={commands.climate} />;
+        return <ClimateDetail entity={entity} commands={commands.climate} showCurrent={!foldExtras} />;
       case 'light':
         return <LightDetail entity={entity} commands={commands.light} />;
       case 'fan':

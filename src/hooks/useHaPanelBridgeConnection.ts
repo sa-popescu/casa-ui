@@ -57,6 +57,7 @@ import {
 } from '../services/notificationRulesProtocol';
 import { DEVICE_MESSAGE_TYPES, isDeviceMessageType, isValidDeviceMessage } from '../services/deviceProtocol';
 import { MUSIC_MESSAGE_TYPES, isMusicMessageType, isValidMusicMessage } from '../services/musicProtocol';
+import { LAST_REPORTED_TYPE, isValidLastReportedMessage } from '../services/entityReports';
 import { useClientLogTransport } from './useClientLogTransport';
 import { isRecord } from '../utils/values';
 
@@ -273,6 +274,8 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'casaui/radio/favorite',
   // A session with the Casa UI TV relay, new or renewed (see validatePanelApiMessage).
   'casaui/tv/session',
+  // When up to 50 sensors last reported, read-only (see entityReports.ts).
+  LAST_REPORTED_TYPE,
   // Casa UI's shared documents, read and written with compare-and-set by the
   // integration (see validatePanelApiMessage and haSharedDocuments.ts).
   SHARED_DOCUMENT_GET_TYPE,
@@ -477,6 +480,10 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
         (typeof message.session === 'string' && HA_PANEL_TV_SESSION_ID.test(message.session))) &&
       Object.keys(message).every((key) => key === 'type' || key === 'session')
     );
+  }
+  if (message.type === LAST_REPORTED_TYPE) {
+    // Exactly { type, entity_ids }: 1 to 50 distinct entity ids.
+    return isValidLastReportedMessage(message);
   }
   if (message.type === SHARED_DOCUMENT_GET_TYPE) {
     // Exactly { type, document }, for one of the three shared documents.

@@ -59,6 +59,7 @@ const ALLOWED_WS_TYPES = new Set([
   "config/floor_registry/delete",
   "casaui/radio/stations", "casaui/radio/favorite",
   "casaui/tv/session",
+  "casaui/entity/last_reported",
   "casaui/config/get", "casaui/config/set",
   "casaui/client_log/report", "casaui/client_log/list",
   "casaui/modes/get", "casaui/modes/set", "casaui/modes/activate",
@@ -688,6 +689,13 @@ const isValidWsMessage = (message) => {
     return (message.session === undefined || (typeof message.session === "string" && TV_SESSION_ID.test(message.session))) &&
       Object.keys(message).every((key) => key === "type" || key === "session");
   }
+  if (message.type === "casaui/entity/last_reported") {
+    // Exactly { type, entity_ids }: 1 to 50 distinct entity ids, read-only.
+    const ids = message.entity_ids;
+    return hasOnlyKeys(message, ["type", "entity_ids"]) && Array.isArray(ids) &&
+      ids.length >= 1 && ids.length <= 50 && new Set(ids).size === ids.length &&
+      ids.every((id) => typeof id === "string" && id.length <= 255 && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id));
+  }
   if (message.type === "casaui/config/get") {
     // Exactly { type, document }, for one of the three shared documents.
     return SHARED_DOCUMENTS.has(message.document) && hasOnlyKeys(message, ["type", "document"]);
@@ -1271,6 +1279,8 @@ The Library tab of the Media page (`/media?tab=library`) browses the owner's Mus
 - `casaui/music/favorite` with `{ uri, favorite }` marks one library item as a Music Assistant favourite or takes the mark off; a provider's item (not a single episode) can be marked, which takes it into the library;
 - `casaui/music/library_add` with `{ uri }` adds one provider item (an artist, album, track, playlist, radio or podcast that is not a library item) to the Music Assistant library and answers `{ uri, item }`, the library item it became;
 - `casaui/music/played` with `{ uri, played }` marks one podcast episode as played, or as not played (which also forgets where it stopped), through Music Assistant's `music/mark_played` and `music/mark_unplayed`.
+
+When a sensor last reported comes from `casaui/entity/last_reported` (`custom_components/casaui/entity_reports.py`): with `{ entity_ids }`, 1 to 50 distinct entity ids, any signed-in user gets `{ last_reported }`, each entity they may read with the time Home Assistant last heard from it (ISO 8601), a value equal to the last one included. The state stream leaves `last_reported` out, so a battery sensor that wakes and finds the room unchanged looks silent without it.
 
 The device commands (`custom_components/casaui/devices.py`) let a browser that opted in be played on and controlled; any signed-in user may send them, and the shapes are exact:
 

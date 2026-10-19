@@ -100,10 +100,11 @@
   opacity: 0.5;
 }
 
-/* Five modes side by side, icon over label. */
+/* The modes side by side, icon over label, as many per row as fit with
+   their words whole ("Dezumidificare"): five on a tablet, three on a phone. */
 .cx-option-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(3.75rem, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
   gap: var(--ui-space-2);
 }
 
@@ -114,9 +115,7 @@
   justify-content: center;
   gap: 0.25rem;
   min-height: 3.625rem;
-  /* Little side padding: at the 12 px caption size a fifth of a phone is
-     just wide enough for "Ventilație". */
-  padding: 0.25rem 0.125rem;
+  padding: 0.25rem;
   border: 1px solid var(--ui-border);
   border-radius: var(--ui-radius-tile);
   background: var(--ui-surface-primary);
@@ -126,8 +125,9 @@
   font-weight: 500;
   line-height: 1.15;
   text-align: center;
-  /* "Dezumidificare" has to fit a fifth of a phone. */
-  overflow-wrap: anywhere;
+  /* A word longer than the button breaks, never one that fits. */
+  overflow-wrap: break-word;
+  hyphens: auto;
   cursor: pointer;
 }
 
@@ -337,8 +337,9 @@
   color: var(--ui-text-secondary);
 }
 
+/* "More" and its line across the whole panel, the arrow at the end. */
 .cx-detail-more {
-  align-self: flex-start;
+  align-self: stretch;
 }
 
 .cx-round-button:focus-visible,

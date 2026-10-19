@@ -4,6 +4,15 @@
 
 ### Added
 
+- A reading says when its sensor last reported: "Synced 12 minutes ago"
+  under the temperature and the humidity of a room, and in the sensor's
+  detail, a report of the same value included (a Shelly H&T wakes every two
+  hours and finds the room as it was). Quiet for over 3 hours it turns amber,
+  "Last signal 4 hours ago". It comes from the integration's new read-only
+  command casaui/entity/last_reported, since the state stream leaves
+  Home Assistant's last_reported out, so it shows once Core has restarted
+  into this release.
+
 - Automations made outside Casa UI (in Home Assistant's editor or in
   automations.yaml) can be edited too: their name, description and what
   happens when one starts while it runs, with an overview of what starts it,
@@ -140,6 +149,23 @@
   screen that keeps a still image.
 
 ### Fixed
+
+- On an iPhone, a room no longer leaves a tall empty space under its panels
+  after "More" of an appliance was opened and closed: Safari kept the height
+  the panel had while open. Where only one column fits, the panels are now a
+  plain list.
+- A room's header line no longer says "No temperature sensor" above the
+  room's temperature: it reads the sensors its panels show, and where the
+  room has none, the temperature its air conditioner measures.
+- Climate modes keep their words whole ("Dezumidificare", not "Dezum
+  idificar e"): as many per row as fit, three on a phone, five on a tablet,
+  icon over label in a room's panel too.
+- A Gree air conditioner's speeds and louvre positions are translated
+  ("Mediu-ridicat", "Oscilare completă", "Fix sus") instead of shown as
+  Home Assistant names them.
+- "More" under an appliance spans the panel, its arrow at the end, and an
+  air conditioner's panel no longer repeats the room's temperature its
+  header already gives.
 
 - Only a touch on the screen ends the black screen. A tablet's own keys (the
   wake key its presence or proximity sensor sends when someone walks by)

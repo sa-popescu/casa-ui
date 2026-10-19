@@ -54,7 +54,16 @@ const ACTION_LABELS: Record<string, TranslationKey> = {
   defrosting: 'detailDevices.state.defrosting',
 };
 
-export function ClimateDetail({ entity, commands }: { entity: HaEntityState; commands: ClimateCommands }) {
+export function ClimateDetail({
+  entity,
+  commands,
+  showCurrent = true,
+}: {
+  entity: HaEntityState;
+  commands: ClimateCommands;
+  // Off in a room's panel, whose header already says "inside 25°".
+  showCurrent?: boolean;
+}) {
   const { t, formatNumber } = useI18n();
   const attributes = entity.rawAttributes;
   const label = (value: string) => optionLabel(value, t);
@@ -86,7 +95,7 @@ export function ClimateDetail({ entity, commands }: { entity: HaEntityState; com
 
   const round = (value: number) => Math.round(value / step) * step;
   const now = [
-    current !== undefined ? t('detailDevices.detail.now', { value: degrees(current) }) : null,
+    current !== undefined && showCurrent ? t('detailDevices.detail.now', { value: degrees(current) }) : null,
     isOn && action && ACTION_LABELS[action] ? t(ACTION_LABELS[action]) : null,
   ].filter(Boolean).join(' · ');
 

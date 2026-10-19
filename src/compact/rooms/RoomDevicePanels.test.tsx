@@ -3,10 +3,14 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HaEntityStateMap } from '../../types/ha';
 import type { CompactDeviceCommands } from '../detail/CompactDeviceSheet';
 import { DeviceDetailProvider, type DeviceDetailEnvironment } from '../detail/DeviceDetailContext';
+import { resetLastReportedSupport } from '../detail/useLastReported';
 import { RoomDevicePanels, roomPanelColumns, roomPanelKind } from './RoomDevicePanels';
 import { selectRoomActionAppliances, type RoomRegistryEntity } from './roomTileModel';
 
-afterEach(cleanup);
+afterEach(() => {
+  cleanup();
+  resetLastReportedSupport();
+});
 
 const HUMIDIFIER = 'humidifier.bedroom';
 const FAN = 'fan.ceiling';
@@ -132,6 +136,47 @@ describe('RoomDevicePanels', () => {
     // Arming one action does not arm another.
     fireEvent.click(within(panel).getByRole('button', { name: 'Empty' }));
     expect(press).toHaveBeenCalledTimes(1);
+  });
+
+  it('says when a reading last reported, in amber once it is quiet for long', async () => {
+    const commands = { humidifier: {}, fan: {}, toggleRelated: vi.fn() } as unknown as CompactDeviceCommands;
+    let reportedAt = Date.now() - 12 * 60_000;
+    const callApi = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === 'casaui/entity/last_reported'
+        ? { last_reported: { [HUMIDITY]: new Date(reportedAt).toISOString() } }
+        : {},
+    );
+    renderPanels({ entityRegistry: [], deviceRegistry: [], commandsFor: () => commands, callApi });
+
+    const synced = await screen.findByTestId('sensor-synced');
+    expect(synced.textContent).toMatch(/^Synced 12 minutes ago$/);
+    expect(synced.getAttribute('data-tone')).toBeNull();
+    expect(callApi).toHaveBeenCalledWith({ type: 'casaui/entity/last_reported', entity_ids: [HUMIDITY] }, expect.anything());
+
+    cleanup();
+    reportedAt = Date.now() - 4 * 60 * 60_000;
+    renderPanels({ entityRegistry: [], deviceRegistry: [], commandsFor: () => commands, callApi });
+    const quiet = await screen.findByText(/^Last signal 4 hours ago$/);
+    expect(quiet.getAttribute('data-tone')).toBe('warning');
+  });
+
+  it('says nothing of the last report where Home Assistant cannot tell, and stops asking', async () => {
+    const commands = { humidifier: {}, fan: {}, toggleRelated: vi.fn() } as unknown as CompactDeviceCommands;
+    const callApi = vi.fn(async (message: Record<string, unknown>) => {
+      if (message.type === 'casaui/entity/last_reported') throw Object.assign(new Error('Unknown command.'), { code: 'unknown_command' });
+      return {};
+    });
+    renderPanels({ entityRegistry: [], deviceRegistry: [], commandsFor: () => commands, callApi });
+    await vi.waitFor(() => expect(callApi).toHaveBeenCalledWith(expect.objectContaining({ type: 'casaui/entity/last_reported' }), expect.anything()));
+    // The refusal is read once it has come back.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(screen.queryByTestId('sensor-synced')).toBeNull();
+
+    cleanup();
+    callApi.mockClear();
+    renderPanels({ entityRegistry: [], deviceRegistry: [], commandsFor: () => commands, callApi });
+    await screen.findByRole('article', { name: 'Humidity' });
+    expect(callApi).not.toHaveBeenCalledWith(expect.objectContaining({ type: 'casaui/entity/last_reported' }), expect.anything());
   });
 
   it('draws nothing where the board does not provide the controls', () => {

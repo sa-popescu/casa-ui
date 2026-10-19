@@ -8,6 +8,11 @@
    hole beside a tall one. At most --cx-room-panel-columns of them (the
    number that leaves none empty, see roomPanelColumns), fewer when they would
    be narrower than a readable width; a phone gets one. */
+.cx-room-panels-frame {
+  container: cx-room-panels / inline-size;
+  min-width: 0;
+}
+
 .cx-room-panels {
   column-width: 21rem;
   column-count: var(--cx-room-panel-columns, 3);
@@ -161,6 +166,23 @@
   display: none;
 }
 
+/* Room for one column only (a phone): a plain list. In columns, Safari keeps
+   the height a panel had with "More" open after it closes, which left a
+   hole as tall as the folded part under the panels. */
+@container cx-room-panels (width < 43rem) {
+  .cx-room-panels {
+    display: flex;
+    flex-direction: column;
+    gap: var(--ui-space-4);
+    margin-bottom: 0;
+    columns: auto;
+  }
+
+  .cx-room-panels > .cx-room-panel {
+    margin: 0;
+  }
+}
+
 /* ── Compact ──────────────────────────────────────────────────────────── */
 
 /* A room shows a lot at once, so its panels are small: less padding, a
@@ -253,10 +275,4 @@
 .cx-room-panel--device .cx-round-button {
   width: 2.75rem;
   height: 2.75rem;
-}
-
-.cx-room-panel--device .cx-option {
-  flex-direction: row;
-  gap: 0.375rem;
-  min-height: 2.75rem;
 }

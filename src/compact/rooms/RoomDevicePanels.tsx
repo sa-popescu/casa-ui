@@ -256,58 +256,62 @@ export function RoomDevicePanels({ entityIds, appliances = [], ambient, states, 
   if (sensors.length === 0 && devices.length === 0 && shownAppliances.length === 0) return null;
 
   return (
-    <section
-      className="cx-room-panels"
-      aria-label={t('roomPanels.label')}
-      data-testid="room-device-panels"
-      inert={disabled || undefined}
-      style={{ '--cx-room-panel-columns': roomPanelColumns(sensors.length, devices.length + shownAppliances.length) } as CSSProperties}
-    >
-      {sensors.map((sensor) => (
-        <AmbientPanel key={sensor.entityId} entityId={sensor.entityId} title={sensor.title} states={states} callApi={environment.callApi} />
-      ))}
-      {devices.map((widget) => {
-        const presentation = describeTile(widget, states[widget.entityId], t, (value, options) => formatNumber(value, options));
-        const Icon = presentation.icon;
-        return (
-          <article key={widget.entityId} className="cx-room-panel cx-room-panel--device" aria-label={presentation.name} data-testid={`room-panel-${widget.entityId}`}>
-            <header className="cx-room-panel__header">
-              <span className="cx-room-panel__icon cx-tone" data-tone={presentation.tone} aria-hidden="true">
-                <Icon size={20} strokeWidth={2} />
-              </span>
-              <span className="cx-room-panel__titles">
-                <span className="cx-room-panel__name">{presentation.name}</span>
-                <span className="cx-room-panel__status">{presentation.status}</span>
-              </span>
-              {onOpen ? (
-                <button
-                  type="button"
-                  className="cx-room-panel__open"
-                  onClick={() => onOpen(widget.entityId)}
-                  aria-label={t('roomPanels.open', { name: presentation.name })}
-                  title={t('roomPanels.open', { name: presentation.name })}
-                >
-                  <ChevronRight size={18} aria-hidden="true" />
-                </button>
-              ) : null}
-            </header>
-            <div className="cx-detail">
-              <DeviceDetailContent
-                widget={widget}
-                states={states}
-                entityRegistry={environment.entityRegistry}
-                deviceRegistry={environment.deviceRegistry}
-                commands={environment.commandsFor(widget)}
-                callApi={environment.callApi}
-                foldExtras
-              />
-            </div>
-          </article>
-        );
-      })}
-      {shownAppliances.map((appliance) => (
-        <AppliancePanel key={appliance.deviceId} appliance={appliance} environment={environment} states={states} nameOf={nameOf} onOpen={onOpen} />
-      ))}
-    </section>
+    // The frame is what the layout measures: one column wide, the panels are
+    // a plain list (see roomPanels.css).
+    <div className="cx-room-panels-frame">
+      <section
+        className="cx-room-panels"
+        aria-label={t('roomPanels.label')}
+        data-testid="room-device-panels"
+        inert={disabled || undefined}
+        style={{ '--cx-room-panel-columns': roomPanelColumns(sensors.length, devices.length + shownAppliances.length) } as CSSProperties}
+      >
+        {sensors.map((sensor) => (
+          <AmbientPanel key={sensor.entityId} entityId={sensor.entityId} title={sensor.title} states={states} callApi={environment.callApi} />
+        ))}
+        {devices.map((widget) => {
+          const presentation = describeTile(widget, states[widget.entityId], t, (value, options) => formatNumber(value, options));
+          const Icon = presentation.icon;
+          return (
+            <article key={widget.entityId} className="cx-room-panel cx-room-panel--device" aria-label={presentation.name} data-testid={`room-panel-${widget.entityId}`}>
+              <header className="cx-room-panel__header">
+                <span className="cx-room-panel__icon cx-tone" data-tone={presentation.tone} aria-hidden="true">
+                  <Icon size={20} strokeWidth={2} />
+                </span>
+                <span className="cx-room-panel__titles">
+                  <span className="cx-room-panel__name">{presentation.name}</span>
+                  <span className="cx-room-panel__status">{presentation.status}</span>
+                </span>
+                {onOpen ? (
+                  <button
+                    type="button"
+                    className="cx-room-panel__open"
+                    onClick={() => onOpen(widget.entityId)}
+                    aria-label={t('roomPanels.open', { name: presentation.name })}
+                    title={t('roomPanels.open', { name: presentation.name })}
+                  >
+                    <ChevronRight size={18} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </header>
+              <div className="cx-detail">
+                <DeviceDetailContent
+                  widget={widget}
+                  states={states}
+                  entityRegistry={environment.entityRegistry}
+                  deviceRegistry={environment.deviceRegistry}
+                  commands={environment.commandsFor(widget)}
+                  callApi={environment.callApi}
+                  foldExtras
+                />
+              </div>
+            </article>
+          );
+        })}
+        {shownAppliances.map((appliance) => (
+          <AppliancePanel key={appliance.deviceId} appliance={appliance} environment={environment} states={states} nameOf={nameOf} onOpen={onOpen} />
+        ))}
+      </section>
+    </div>
   );
 }

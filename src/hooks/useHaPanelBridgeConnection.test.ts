@@ -34,6 +34,13 @@ describe('Home Assistant panel bridge schema', () => {
     expect(validatePanelApiMessage({ type: 'casaui/tv/session', session: `${tvSession}x` })).toBe(false);
     expect(validatePanelApiMessage({ type: 'casaui/tv/session', session: 'x/../y' })).toBe(false);
     expect(validatePanelApiMessage({ type: 'casaui/tv/session', user_id: 'someone' })).toBe(false);
+    // When sensors last reported: 1 to 50 distinct entity ids, nothing else.
+    expect(validatePanelApiMessage({ type: 'casaui/entity/last_reported', entity_ids: ['sensor.bedroom_temperature'] })).toBe(true);
+    expect(validatePanelApiMessage({ type: 'casaui/entity/last_reported', entity_ids: [] })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/entity/last_reported', entity_ids: ['sensor.a', 'sensor.a'] })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/entity/last_reported', entity_ids: ['sensor.a/../b'] })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/entity/last_reported', entity_ids: Array.from({ length: 51 }, (_, i) => `sensor.s${i}`) })).toBe(false);
+    expect(validatePanelApiMessage({ type: 'casaui/entity/last_reported', entity_ids: ['sensor.a'], user_id: 'x' })).toBe(false);
     expect(validatePanelApiMessage({ type: 'call_service', domain: 'light', service: 'turn_on', service_data: {} })).toBe(true);
     expect(validatePanelApiMessage({ type: 'call_service', domain: 'light!', service: 'turn_on' })).toBe(false);
   });

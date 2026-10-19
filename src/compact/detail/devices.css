@@ -13,6 +13,11 @@
   font-weight: 600;
 }
 
+.cx-dev-status[data-tone="warning"] {
+  color: var(--ui-warning);
+  font-weight: 600;
+}
+
 .cx-dev-status[data-tone="error"] {
   color: var(--ui-danger);
   font-weight: 600;
