@@ -197,31 +197,35 @@ export const HomeHero = memo(function HomeHero({
         ) : null}
       </div>
 
-      {stats.length > 0 ? (
-        <dl className="cx-hero__stats" aria-label={t('homeHero.stats.label')} tabIndex={compact ? 0 : undefined}>
-          {stats.map((stat) => {
-            const Icon = stat.icon;
-            return (
-              <div key={stat.id} className="cx-hero__stat">
-                <dt className="cx-hero__stat-label">
-                  <Icon size={14} strokeWidth={2} aria-hidden="true" />
-                  {stat.label}
-                  {stat.hint ? <span className="sr-only">{`, ${stat.hint}`}</span> : null}
-                </dt>
-                <dd className="cx-hero__stat-value">{stat.value}</dd>
-              </div>
-            );
-          })}
-        </dl>
-      ) : null}
+      {/* The readings and the service's extras: two rows on a phone, one
+          line of small pills under the band on a tablet. */}
+      <div className="cx-hero__extras">
+        {stats.length > 0 ? (
+          <dl className="cx-hero__stats" aria-label={t('homeHero.stats.label')} tabIndex={compact ? 0 : undefined}>
+            {stats.map((stat) => {
+              const Icon = stat.icon;
+              return (
+                <div key={stat.id} className="cx-hero__stat" title={stat.label}>
+                  <dt className="cx-hero__stat-label">
+                    <Icon size={14} strokeWidth={2} aria-hidden="true" />
+                    <span className="cx-hero__stat-name">{stat.label}</span>
+                    {stat.hint ? <span className="sr-only">{`, ${stat.hint}`}</span> : null}
+                  </dt>
+                  <dd className="cx-hero__stat-value">{stat.value}</dd>
+                </div>
+              );
+            })}
+          </dl>
+        ) : null}
 
-      {highlights.length > 0 ? (
-        <ul className="cx-hero__chips" aria-label={t('homeHero.highlights.label')} tabIndex={compact ? 0 : undefined}>
-          {highlights.map((highlight) => (
-            <HighlightChip key={highlight.entityId} highlight={highlight} />
-          ))}
-        </ul>
-      ) : null}
+        {highlights.length > 0 ? (
+          <ul className="cx-hero__chips" aria-label={t('homeHero.highlights.label')} tabIndex={compact ? 0 : undefined}>
+            {highlights.map((highlight) => (
+              <HighlightChip key={highlight.entityId} highlight={highlight} />
+            ))}
+          </ul>
+        ) : null}
+      </div>
 
       {weather && forecasts?.hourly ? (
         <HourlyForecast hourly={forecasts.hourly} sun={sun} entity={entity} unit={unit} />

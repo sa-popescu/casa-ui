@@ -269,6 +269,11 @@
   white-space: nowrap;
 }
 
+/* A phone keeps the readings and the extras as two rows of the hero. */
+.cx-hero__extras {
+  display: contents;
+}
+
 /* Narrow: the readings in one row that scrolls, edge to edge of the hero. */
 .cx-hero__stats {
   display: flex;
@@ -477,18 +482,114 @@
   }
 }
 
-/* A tablet or a desktop: the hero is one band across the top. The clock and
-   the greeting beside the weather now; the next hours beside them on a wide
-   screen, under them on a tablet; then the extras, and last the readings, in
-   one row whatever the width (it scrolls sideways when they do not fit).
-   The hero is a container itself, so its own layout follows Home's width. */
+/* A tablet or a desktop: the hero is one low band across the top, so the
+   lights under it stay in view. The clock and the greeting, the weather now
+   and the next hours side by side (the hours scroll sideways when they do not
+   fit); under them one line of small pills: the readings, with their icon
+   (their name is said to screen readers and shown on hover), and the
+   service's extras. The hero is a container itself, so its own layout follows
+   Home's width. */
 @container cx-home (min-width: 52rem) {
   .cx-home-showcase .cx-hero {
     display: grid;
     grid-template-columns: max-content max-content minmax(0, 1fr);
     align-items: center;
-    gap: var(--ui-space-3) var(--ui-space-6);
-    padding: var(--ui-space-4) var(--ui-space-6);
+    gap: var(--ui-space-2) var(--ui-space-6);
+    padding: var(--ui-space-3) var(--ui-space-4);
+  }
+
+  .cx-home-showcase .cx-hero__greeting {
+    font-size: 0.9375rem;
+  }
+
+  .cx-home-showcase .cx-hero__clock {
+    margin-top: 2px;
+    font-size: 3.25rem;
+  }
+
+  .cx-home-showcase .cx-hero__date {
+    margin-top: 2px;
+    font-size: var(--ui-type-caption);
+  }
+
+  .cx-home-showcase .cx-hero__icon svg {
+    width: 3.5rem;
+    height: 3.5rem;
+  }
+
+  .cx-home-showcase .cx-hero__temperature {
+    font-size: 2.75rem;
+  }
+
+  .cx-home-showcase .cx-hero__condition {
+    margin-top: 2px;
+    font-size: var(--ui-type-body);
+  }
+
+  .cx-home-showcase .cx-hero__feel {
+    margin-top: 0;
+    font-size: var(--ui-type-caption);
+  }
+
+  .cx-home-showcase .cx-hero .cx-hourly {
+    grid-column: 3;
+    grid-row: 1;
+    align-self: center;
+    padding-top: 0;
+    padding-left: var(--ui-space-4);
+    border-top: 0;
+    border-left: 1px solid var(--cx-hero-pill-border);
+  }
+
+  .cx-home-showcase .cx-hourly__slot {
+    padding: var(--ui-space-1) 0;
+  }
+
+  .cx-home-showcase .cx-hero__extras {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.375rem;
+  }
+
+  .cx-home-showcase .cx-hero__extras .cx-hero__stats,
+  .cx-home-showcase .cx-hero__extras .cx-hero__chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.375rem;
+    min-height: 0;
+    margin: 0;
+    padding: 0;
+    overflow: visible;
+  }
+
+  .cx-home-showcase .cx-hero__extras .cx-hero__stat {
+    flex-direction: row;
+    align-items: center;
+    gap: 0.375rem;
+    min-width: 0;
+    padding: 0.25rem 0.625rem;
+    border-radius: 999px;
+  }
+
+  .cx-home-showcase .cx-hero__extras .cx-hero__stat-name {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .cx-home-showcase .cx-hero__extras .cx-hero__stat-value {
+    font-size: var(--ui-type-caption);
+  }
+
+  .cx-home-showcase .cx-hero__extras .cx-hero__chip {
+    padding: 0.25rem 0.625rem;
+    font-size: var(--ui-type-caption);
+    white-space: nowrap;
   }
 
   .cx-hero__top {
@@ -506,54 +607,6 @@
     margin: 0;
   }
 
-  .cx-hero .cx-hourly {
-    grid-column: 1 / -1;
-    grid-row: 2;
-  }
-
-  /* The rows under the band, in this order whatever the markup's. */
-  .cx-hero__chips {
-    grid-column: 1 / -1;
-    order: 1;
-  }
-
-  .cx-hero__stats {
-    grid-column: 1 / -1;
-    order: 2;
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: minmax(8.5rem, 1fr);
-    overflow-x: auto;
-    scrollbar-width: none;
-  }
-
-  /* One line each: the name on the left, the reading on the right. */
-  .cx-hero__stat {
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--ui-space-2);
-  }
-
-  .cx-hero__stat-label {
-    flex: 0 1 auto;
-  }
-
-  .cx-hero__stat-value {
-    flex: 0 0 auto;
-  }
-}
-
-@container cx-home (min-width: 72rem) {
-  .cx-hero .cx-hourly {
-    grid-column: 3;
-    grid-row: 1;
-    align-self: center;
-    padding-top: 0;
-    padding-left: var(--ui-space-6);
-    border-top: 0;
-    border-left: 1px solid var(--cx-hero-pill-border);
-  }
 }
 
 /* ── Hourly strip ──────────────────────────────────────────────────────── */

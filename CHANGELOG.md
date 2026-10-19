@@ -66,6 +66,11 @@
 
 ### Changed
 
+- Home's weather band takes far less height on a tablet, so the lights under
+  it stay in view: a smaller clock and weather, the next hours beside them
+  rather than in a row of their own, and the readings and the service's
+  extras as one line of small pills (a reading shows its icon and value;
+  its name is read out and shown on hover). Phones keep their layout.
 - A watched device no longer shows the red "camera is sending" notice by
   default. The switch for it, on the device itself, is now off to begin with
   and turned on where the notice is wanted. The device's own system camera
