@@ -141,6 +141,10 @@
 
 ### Fixed
 
+- Only a touch on the screen ends the black screen. A tablet's own keys (the
+  wake key its presence or proximity sensor sends when someone walks by)
+  lit it up again and again; keys now pass the black screen without waking
+  it.
 - The black screen stays black until someone ends it: the volume and media
   keys of a tablet (turning the baby's sound up) no longer end it, it comes
   back after a reload of the page (the baby player's last resort, an update,

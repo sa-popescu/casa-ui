@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n/I18nProvider';
-import { isBlackScreenTouchLocked, setBlackScreen, useBlackScreen, useBlackScreenMode } from './blackScreen';
+import { setBlackScreen, useBlackScreen, useBlackScreenMode } from './blackScreen';
 
 // Keys that are not someone at the screen: a tablet's volume and media keys
 // (some Android browsers send the volume keys with no name, as codes 24 and
@@ -62,15 +62,16 @@ export function BlackScreenLayer() {
     };
   }, [black, mode]);
 
-  // The first key wakes it and goes no further, as on the screensaver; under
-  // a touch lock (DeviceOverlays) the keys wake nothing.
+  // Only a touch on the screen ends it. A tablet sends keys of its own (the
+  // wake key of its presence or proximity sensor, a cover opening), which
+  // lit the screen up whenever someone walked by: a key never wakes it, and
+  // goes no further than the black screen so it presses nothing under it.
   useEffect(() => {
     if (!black) return undefined;
     const onKey = (event: KeyboardEvent) => {
       if (isPassingKey(event)) return;
       event.preventDefault();
       event.stopPropagation();
-      if (!isBlackScreenTouchLocked()) setBlackScreen(false);
     };
     window.addEventListener('keydown', onKey, { capture: true });
     return () => window.removeEventListener('keydown', onKey, { capture: true });

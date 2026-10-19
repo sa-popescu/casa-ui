@@ -3,8 +3,8 @@ import { useSyncExternalStore } from 'react';
 /**
  * The black screen: a black layer over everything, since a page cannot reach
  * the backlight. It is asked for by this device itself (the button in a
- * camera's bar) or from another device (DeviceAgent), and a tap or a key ends
- * it (BlackScreenLayer). Kept here, outside both, because the baby monitor can
+ * camera's bar) or from another device (DeviceAgent), and only a tap on the
+ * screen ends it (BlackScreenLayer). Kept here, outside both, because the baby monitor can
  * load on its own, without the board that runs the device agent.
  *
  * It outlives a reload of the page (the baby player's last resort, an update

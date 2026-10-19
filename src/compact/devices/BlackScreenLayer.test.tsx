@@ -13,7 +13,7 @@ afterEach(() => {
 });
 
 describe('BlackScreenLayer', () => {
-  it('turns black when asked, and back at a tap or a key', () => {
+  it('turns black when asked, and back at a tap only', () => {
     render(<BlackScreenLayer />);
     expect(screen.queryByTestId('device-black-screen')).toBeNull();
 
@@ -22,16 +22,10 @@ describe('BlackScreenLayer', () => {
     expect(isBlackScreenShown()).toBe(false);
     expect(screen.queryByTestId('device-black-screen')).toBeNull();
 
+    // A key, the tablet's own wake key included, leaves it black.
     act(() => setBlackScreen(true));
     fireEvent.keyDown(window, { key: 'Enter' });
-    expect(screen.queryByTestId('device-black-screen')).toBeNull();
-  });
-
-  it('keeps black at a key while the touches are locked from another device', () => {
-    render(<BlackScreenLayer />);
-    act(() => setBlackScreen(true));
-    setBlackScreenTouchLocked(true);
-    fireEvent.keyDown(window, { key: 'Enter' });
+    fireEvent.keyDown(window, { key: 'WakeUp', keyCode: 224 });
     expect(screen.getByTestId('device-black-screen')).toBeTruthy();
   });
 });
