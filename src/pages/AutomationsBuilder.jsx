@@ -23,6 +23,7 @@ import {
   withTemplates,
 } from './automations/utils';
 import { useI18n } from '../i18n/I18nProvider';
+import { HaAutomationEditor } from './automations/HaAutomationEditor';
 import './automations/automations.css';
 
 // The automation config route on the panel bridge. Home Assistant exposes
@@ -87,6 +88,8 @@ export function AutomationsBuilder({
   const [builderError, setBuilderError] = React.useState(null);
   const [isSaving, setIsSaving] = React.useState(false);
   const [isBuilderOpen, setIsBuilderOpen] = React.useState(false);
+  // An automation made outside the builder, open in its own editor.
+  const [haEditing, setHaEditing] = React.useState(null);
 
   const [busyKey, setBusyKey] = React.useState(null);
   const [deletingId, setDeletingId] = React.useState(null);
@@ -850,7 +853,17 @@ export function AutomationsBuilder({
         onToggle={toggleAutomation}
         onRun={runAutomation}
         onEdit={editAutomation}
+        onEditHa={setHaEditing}
         onDelete={deleteAutomation}
+      />
+
+      <HaAutomationEditor
+        automation={haEditing}
+        canWrite={canWriteAutomations}
+        writeBlockedReason={writeBlockedReason}
+        onCallRest={onCallRest}
+        onClose={() => setHaEditing(null)}
+        onSaved={() => setListError(null)}
       />
 
       <DetailSheet

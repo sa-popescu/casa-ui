@@ -4,6 +4,12 @@
 
 ### Added
 
+- Automations made outside Casa UI (in Home Assistant's editor or in
+  automations.yaml) can be edited too: their name, description and what
+  happens when one starts while it runs, with an overview of what starts it,
+  what it checks and what it does, and all of that as JSON under "Advanced
+  editing". Home Assistant checks and reloads it on save. Home Assistant's
+  own editor is one link away for the rest.
 - The black screen of a camera is a mode that stays on: a tap shows the
   picture for a moment and the screen goes black again 20 seconds after the
   last touch, until the button in the camera's bar (white while the mode is

@@ -19,6 +19,7 @@ export function AutomationList({
   onToggle,
   onRun,
   onEdit,
+  onEditHa,
   onDelete,
 }) {
   const { t, locale } = useI18n();
@@ -103,6 +104,19 @@ export function AutomationList({
                   <Play size={16} strokeWidth={2} aria-hidden="true" />
                   {busy ? t('automations.saved.running') : t('automations.saved.run')}
                 </button>
+                {!record && ha?.configId ? (
+                  // Made in Home Assistant (its editor, automations.yaml):
+                  // edited as Home Assistant keeps it.
+                  <button
+                    type="button"
+                    className="cx-automation__button"
+                    disabled={!connected}
+                    onClick={() => onEditHa({ configId: ha.configId, name: entry.name })}
+                  >
+                    <Pencil size={16} strokeWidth={2} aria-hidden="true" />
+                    {t('automations.saved.edit')}
+                  </button>
+                ) : null}
                 {record ? (
                   <>
                     <button

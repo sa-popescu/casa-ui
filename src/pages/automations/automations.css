@@ -560,3 +560,96 @@
   outline: 2px solid var(--ui-focus-ring);
   outline-offset: 2px;
 }
+
+/* An automation made outside the builder, in its own editor (HaAutomationEditor). */
+.cx-ha-automation {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+}
+
+.cx-ha-automation__field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-1);
+  font-size: var(--ui-type-meta);
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.cx-ha-automation__field .ui-input {
+  min-height: 2.75rem;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-radius: var(--ui-radius-tile);
+  font-size: 0.9375rem;
+  font-weight: 400;
+  color: var(--ui-text-primary);
+}
+
+.cx-ha-automation__overview {
+  display: grid;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+}
+
+.cx-ha-automation__overview dt {
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+}
+
+.cx-ha-automation__overview dd {
+  margin: 2px 0 0;
+  font-size: var(--ui-type-meta);
+  overflow-wrap: anywhere;
+}
+
+.cx-ha-automation__none {
+  color: var(--ui-text-tertiary);
+}
+
+.cx-ha-automation__advanced summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-size: var(--ui-type-meta);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-ha-automation__hint {
+  margin: 0 0 var(--ui-space-2);
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-ha-automation__code {
+  width: 100%;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border-radius: var(--ui-radius-tile);
+  font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.45;
+  white-space: pre;
+}
+
+.cx-ha-automation__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.cx-ha-automation__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 2.75rem;
+  font-size: var(--ui-type-meta);
+  font-weight: 600;
+  color: var(--ui-accent-strong);
+}
