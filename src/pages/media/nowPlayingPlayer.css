@@ -1,0 +1,341 @@
+/* The player in full on the Media page (NowPlayingPlayer), drawn as music
+   apps draw theirs: side by side once it has room, one column on a phone. */
+
+.cx-player {
+  position: relative;
+  isolation: isolate;
+  display: grid;
+  gap: var(--ui-space-4);
+  min-width: 0;
+  padding: var(--ui-space-4);
+  overflow: hidden;
+  border: 1px solid var(--ui-border);
+  border-radius: 1.25rem;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+}
+
+/* The cover's colours, washed behind the whole card. */
+.cx-player__backdrop {
+  position: absolute;
+  inset: -30%;
+  z-index: -1;
+  background-position: center;
+  background-size: cover;
+  filter: blur(60px) saturate(1.5);
+  opacity: 0.32;
+  pointer-events: none;
+}
+
+.dashboard-theme-dark .cx-player__backdrop {
+  opacity: 0.4;
+}
+
+.cx-player__art {
+  display: grid;
+  place-items: center;
+  justify-self: center;
+  width: min(100%, 18rem);
+  aspect-ratio: 1;
+  padding: 0;
+  overflow: hidden;
+  border: 0;
+  border-radius: 1rem;
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-tertiary);
+  box-shadow: 0 18px 44px rgb(0 0 0 / 0.28);
+}
+
+button.cx-player__art {
+  cursor: pointer;
+}
+
+.cx-player__art img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.cx-player__art:focus-visible,
+.cx-player__control:focus-visible,
+.cx-player__play:focus-visible,
+.cx-player__icon-button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.cx-player__body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+  min-width: 0;
+}
+
+.cx-player__where {
+  min-width: 0;
+  font-size: var(--ui-type-meta);
+}
+
+.cx-player__titles {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.cx-player__state {
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+}
+
+.cx-player__title {
+  display: -webkit-box;
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  font-size: 1.5rem;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.cx-player__artist {
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 500;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cx-player__meta {
+  margin: 0.25rem 0 0;
+  overflow: hidden;
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-tertiary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+/* ── The thin sliders: seek and volume ───────────────────────────────── */
+
+.cx-player__range {
+  --cx-fill: 0%;
+  width: 100%;
+  height: 1.75rem;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.cx-player__range:disabled {
+  cursor: default;
+  opacity: 0.5;
+}
+
+.cx-player__range::-webkit-slider-runnable-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ui-text-primary) var(--cx-fill), var(--ui-fill-secondary) var(--cx-fill));
+}
+
+.cx-player__range::-moz-range-track {
+  height: 0.25rem;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--ui-text-primary) var(--cx-fill), var(--ui-fill-secondary) var(--cx-fill));
+}
+
+.cx-player__range::-webkit-slider-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  margin-top: -0.3125rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-text-primary);
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.cx-player__range::-moz-range-thumb {
+  width: 0.875rem;
+  height: 0.875rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-text-primary);
+}
+
+.cx-player__range:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+
+.cx-player__seek {
+  display: flex;
+  flex-direction: column;
+}
+
+.cx-player__times {
+  display: flex;
+  justify-content: space-between;
+  margin-top: -0.25rem;
+  font-size: var(--ui-type-caption);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+
+/* ── Transport ─────────────────────────────────────────────────────────── */
+
+.cx-player__transport {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-3);
+}
+
+.cx-player__control,
+.cx-player__icon-button {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+  transition: background-color 150ms ease, transform 150ms ease;
+}
+
+.cx-player__control:hover:not(:disabled),
+.cx-player__icon-button:hover:not(:disabled) {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-player__control:active:not(:disabled),
+.cx-player__icon-button:active:not(:disabled) {
+  transform: scale(0.92);
+}
+
+.cx-player__control[aria-pressed="true"],
+.cx-player__icon-button[aria-pressed="true"] {
+  color: var(--ui-accent-strong);
+}
+
+.cx-player__control:disabled,
+.cx-player__icon-button:disabled {
+  cursor: default;
+  opacity: 0.35;
+}
+
+.cx-player__control--skip {
+  width: 3.25rem;
+  height: 3.25rem;
+}
+
+.cx-player__play {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 4rem;
+  height: 4rem;
+  padding: 0;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-text-primary);
+  color: var(--ui-surface-primary);
+  box-shadow: 0 8px 22px rgb(0 0 0 / 0.22);
+  cursor: pointer;
+  transition: transform 150ms ease;
+}
+
+.cx-player__play:hover:not(:disabled) {
+  transform: scale(1.04);
+}
+
+.cx-player__play:active:not(:disabled) {
+  transform: scale(0.95);
+}
+
+.cx-player__play:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+/* ── Favourite, similar, queue and the volume ────────────────────────── */
+
+.cx-player__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--ui-space-2);
+}
+
+.cx-player__actions {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-1);
+}
+
+.cx-player__volume {
+  display: flex;
+  flex: 1 1 10rem;
+  align-items: center;
+  gap: var(--ui-space-1);
+  max-width: 18rem;
+  margin-left: auto;
+}
+
+.cx-player__volume-icon {
+  flex-shrink: 0;
+  color: var(--ui-text-secondary);
+}
+
+.cx-player__volume-value {
+  flex-shrink: 0;
+  min-width: 2.5rem;
+  font-size: var(--ui-type-caption);
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  color: var(--ui-text-secondary);
+}
+
+.cx-player__move {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+/* Room for the cover beside the rest (a tablet, a desktop): the frame around
+   the card is the container, since a card cannot query its own width. */
+.cx-player-frame {
+  container: cx-player-frame / inline-size;
+  min-width: 0;
+}
+
+@container cx-player-frame (min-width: 40rem) {
+  .cx-player {
+    grid-template-columns: minmax(13rem, 17rem) minmax(0, 1fr);
+    align-items: center;
+    gap: var(--ui-space-6);
+    padding: var(--ui-space-6);
+  }
+
+  .cx-player__art {
+    width: 100%;
+  }
+
+  .cx-player__title {
+    font-size: 1.875rem;
+  }
+}

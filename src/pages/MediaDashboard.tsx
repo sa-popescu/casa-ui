@@ -68,6 +68,7 @@ import { normalizeMediaPlayerStateKey } from '../utils/mediaPlayerState';
 import { isLocalRadioActive, LocalRadioCard } from './media/LocalRadioCard';
 import { hasMediaPlayersList, MediaPlayersList } from './media/MediaPlayersList';
 import { buildMediaSurfaceModel, type MediaSurfaceGroup } from './media/mediaSurfaceModel';
+import { NowPlayingPlayer } from './media/NowPlayingPlayer';
 import { cn } from '../utils/cn';
 
 type MediaDashboardProps = {
@@ -477,10 +478,13 @@ function MusicExtras({
   group,
   disabled,
   queueAction,
+  look = 'chips',
 }: {
   group: MediaSurfaceGroup;
   disabled: boolean;
   queueAction?: React.ReactNode;
+  // icons: the full player's quiet buttons beside the volume.
+  look?: 'chips' | 'icons';
 }) {
   const { t } = useI18n();
   const api = useHaApi();
@@ -536,6 +540,36 @@ function MusicExtras({
   };
 
   const fixed = favorite && now.uri !== null && !isMusicLibraryUri(now.uri);
+  if (look === 'icons') {
+    const favoriteLabel = favorite ? t('music.now.favorite') : t('music.action.favoriteAdd');
+    return (
+      <>
+        <button
+          type="button"
+          className="cx-player__icon-button"
+          aria-pressed={favorite}
+          aria-label={favoriteLabel}
+          title={favoriteLabel}
+          disabled={disabled || !now.uri || fixed}
+          onClick={toggleFavorite}
+        >
+          <Star size={20} fill={favorite ? 'currentColor' : 'none'} aria-hidden="true" />
+        </button>
+        <button
+          type="button"
+          className="cx-player__icon-button"
+          aria-pressed={autoplayOn}
+          aria-label={t('music.now.autoplay')}
+          title={t('music.now.autoplay')}
+          disabled={disabled}
+          onClick={toggleAutoplay}
+        >
+          <Sparkles size={20} aria-hidden="true" />
+        </button>
+        {queueAction}
+      </>
+    );
+  }
   return (
     <div className="cx-radio__targets justify-center-safe">
       <button
@@ -642,6 +676,21 @@ function PlayerCard({
   const status = showArea && group.areaName
     ? `${group.areaName} · ${group.primary.displayStateLabel}`
     : group.primary.displayStateLabel;
+
+  if (isHero && !resting) {
+    return (
+      <NowPlayingPlayer
+        group={group}
+        commands={commands}
+        disabled={disabled}
+        onOpen={onOpen}
+        where={where}
+        moveAction={moveAction}
+        actions={<MusicExtras group={group} disabled={disabled} queueAction={queueAction} look="icons" />}
+        source={<SourceControl group={group} commands={commands} disabled={disabled} />}
+      />
+    );
+  }
 
   const identity = (
     <>
@@ -1031,15 +1080,16 @@ export function MediaDashboard({
                 selectedMusic && musicApi ? (
                   <button
                     type="button"
-                    className="cx-radio-chip"
+                    className="cx-player__icon-button"
+                    aria-label={t('music.queue.open')}
+                    title={t('music.queue.open')}
                     onClick={() => {
                       // The queue sheet shows the player the library plays on.
                       storeMusicPlayer(selectedMusic);
                       setQueueOpen(true);
                     }}
                   >
-                    <ListMusic size={15} aria-hidden="true" />
-                    {t('music.queue.open')}
+                    <ListMusic size={20} aria-hidden="true" />
                   </button>
                 ) : null
               }

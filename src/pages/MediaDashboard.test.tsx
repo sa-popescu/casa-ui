@@ -70,7 +70,7 @@ describe('Media page', () => {
     expect(screen.queryByRole('button')).toBeNull();
   });
 
-  it('names every missing reading instead of drawing a placeholder', () => {
+  it('draws only the readings a player gives, never a placeholder', () => {
     render(
       <MediaDashboard
         haConnected
@@ -81,13 +81,13 @@ describe('Media page', () => {
       />,
     );
 
-    expect(screen.getAllByText('No artwork reported').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('No title reported').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('No artist reported').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('No position reported').length).toBeGreaterThan(0);
-    expect(screen.getAllByText('No volume reported').length).toBeGreaterThan(0);
+    // The full player names the player when nothing is titled, and draws no
+    // seek bar and no volume it was not given.
+    const player = screen.getAllByRole('article')[0]!;
+    expect(player.querySelector('h3')?.textContent).toBe(player.getAttribute('aria-label'));
+    expect(screen.queryByRole('slider')).toBeNull();
     // Nothing anywhere on the page pretends the track has started.
-    expect(screen.queryByText('0:00 of 0:00')).toBeNull();
+    expect(screen.queryByText('0:00')).toBeNull();
   });
 
   it('shows the readings that exist and leads with what is playing', () => {
@@ -115,7 +115,8 @@ describe('Media page', () => {
 
     expect(screen.getByText('Sixteen Tons')).not.toBeNull();
     expect(screen.getByText('Tennessee Ernie Ford')).not.toBeNull();
-    expect(screen.getByText('0:30 of 2:34')).not.toBeNull();
+    expect(screen.getByText('0:30')).not.toBeNull();
+    expect(screen.getByText('-2:04')).not.toBeNull();
     expect(screen.getByText('42%')).not.toBeNull();
     expect(screen.queryByText('Nothing is playing')).toBeNull();
   });

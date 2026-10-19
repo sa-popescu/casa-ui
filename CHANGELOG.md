@@ -72,6 +72,13 @@
 
 ### Changed
 
+- The Media page's player is drawn as music apps draw theirs: the cover
+  large with its colours washed behind the card, what plays in large type, a
+  thin seek bar with the time gone and left, shuffle, previous, a large play
+  button, next and repeat, and the favourite, similar tracks and the queue as
+  quiet buttons beside a thin volume slider. Side by side on a tablet, one
+  column on a phone. A player that gives no title, cover, length or volume
+  simply shows none, instead of a line saying so.
 - On a phone (and a tablet held upright) the room is chosen from its name in
   large, between buttons for the room before and after it; the name opens
   every room as big buttons, with the floor at the foot of the list. It
