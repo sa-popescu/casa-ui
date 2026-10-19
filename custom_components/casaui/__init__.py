@@ -17,6 +17,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .client_log import async_register_client_log
 from .devices import async_register_devices
+from .entity_reports import async_register_entity_reports
 from .const import (
     BABY_PANEL_ICON,
     BABY_PANEL_ROUTE,
@@ -261,6 +262,10 @@ async def async_setup_entry(
         # The photo of the day behind the screensaver.
         async_register_wallpaper(hass)
         domain_data["wallpaper_registered"] = True
+    if not domain_data.get("entity_reports_registered"):
+        # When the sensors on screen last reported, for "Synced 12 minutes ago".
+        async_register_entity_reports(hass)
+        domain_data["entity_reports_registered"] = True
     if not domain_data.get("notifications_registered"):
         # The notification rules' store and commands; the rules run per entry.
         async_register_notifications(hass)

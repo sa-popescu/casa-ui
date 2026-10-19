@@ -732,6 +732,8 @@ READ_ONLY_CALLS = (
     {"type": "casaui/config/get", "document": "app_configurations"},
     {"type": "casaui/client_log/list"},
     {"type": "casaui/device/list"},
+    # When an entity last reported; sun.sun is there on almost every install.
+    {"type": "casaui/entity/last_reported", "entity_ids": ["sun.sun"]},
     # The library's first albums, with the providers a catalogue search reaches.
     {"type": "casaui/music/browse", "kind": "albums", "page": 0, "limit": 1},
     # The providers' catalogues as well as the library: it only reads.
@@ -1089,6 +1091,8 @@ def summarize(call, result):
     if kind == "casaui/device/list":
         devices = result.get("devices") or []
         return f"{len(devices)} devices, {sum(1 for device in devices if device.get('online'))} online"
+    if kind == "casaui/entity/last_reported":
+        return f"{len(result.get('last_reported') or {})} of 1 entities with a last report"
     if kind == "casaui/music/browse":
         sources = ", ".join(str(name) for name in result.get("sources") or []) or "none"
         return f"library answered; catalogue sources: {sources}"
