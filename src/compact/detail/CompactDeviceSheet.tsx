@@ -139,6 +139,9 @@ export type DeviceDetailContentProps = {
   consumptionHistory?: number[];
   // A lock's or an alarm's recent changes, as MainBoard loads them.
   activity?: DetailActivity;
+  // The device's options, settings and readings folded under "More", for a
+  // room's panel where only the main control shows at first.
+  foldExtras?: boolean;
   // Reads Home Assistant's recorder: a camera's recent events.
   callApi?: HaApiCaller;
   // Room names for a player's speaker groups.
@@ -170,6 +173,7 @@ export function DeviceDetailContent({
   activity,
   callApi,
   areas,
+  foldExtras = false,
 }: DeviceDetailContentProps) {
   const { t, formatNumber, formatDate } = useI18n();
   const entity = states[widget.entityId];
@@ -296,9 +300,8 @@ export function DeviceDetailContent({
     }
   })();
 
-  return (
+  const extras = (
     <>
-      {panel}
       {toggles.length > 0 ? (
         <DetailSection title={t('compact.detail.options')}>
           <ToggleList items={toggles} onToggle={commands.toggleRelated} />
@@ -314,6 +317,21 @@ export function DeviceDetailContent({
           <ReadingList items={shownReadings} />
         </DetailSection>
       ) : null}
+    </>
+  );
+  const extraCount = toggles.length + (commands.related ? settings.length : 0) + shownReadings.length;
+
+  return (
+    <>
+      {panel}
+      {foldExtras && extraCount > 0 ? (
+        <details className="cx-detail-more" data-testid="detail-more">
+          <summary className="cx-detail-more__summary">{t('compact.detail.more', { count: extraCount })}</summary>
+          <div className="cx-detail cx-detail-more__body">{extras}</div>
+        </details>
+      ) : (
+        extras
+      )}
     </>
   );
 }

@@ -160,3 +160,103 @@
 .cx-room-panel__action-hint:empty {
   display: none;
 }
+
+/* ── Compact ──────────────────────────────────────────────────────────── */
+
+/* A room shows a lot at once, so its panels are small: less padding, a
+   reading's value and last day in little room, an appliance's main control
+   lower, and its options, settings and readings folded under "More". */
+.cx-room-panel {
+  gap: var(--ui-space-2);
+  padding: var(--ui-space-3);
+}
+
+.cx-room-panel .cx-detail {
+  gap: var(--ui-space-3);
+}
+
+.cx-room-panel--reading .cx-dev-value {
+  padding: 0;
+}
+
+.cx-room-panel--reading .cx-dev-value__number {
+  font-size: 2rem;
+}
+
+.cx-room-panel--reading .cx-dev-value__unit {
+  font-size: 1rem;
+}
+
+.cx-room-panel--reading .cx-dev-value__caption,
+.cx-room-panel--reading .cx-detail-section__title {
+  display: none;
+}
+
+.cx-room-panel--reading .cx-dev-sparkline {
+  height: 2.5rem;
+}
+
+.cx-room-panel--device .cx-power-button {
+  height: 2.75rem;
+}
+
+.cx-detail-more {
+  border-top: 1px solid var(--ui-border);
+}
+
+.cx-detail-more__summary {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  font-size: var(--ui-type-meta);
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+  list-style: none;
+}
+
+.cx-detail-more__summary::-webkit-details-marker {
+  display: none;
+}
+
+.cx-detail-more__summary::after {
+  content: "";
+  width: 0.5rem;
+  height: 0.5rem;
+  margin-left: auto;
+  border-right: 2px solid currentColor;
+  border-bottom: 2px solid currentColor;
+  transform: rotate(45deg);
+  transition: transform 150ms ease;
+}
+
+.cx-detail-more[open] > .cx-detail-more__summary::after {
+  transform: rotate(-135deg);
+}
+
+.cx-detail-more__summary:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+  border-radius: var(--ui-radius-control, 8px);
+}
+
+.cx-detail-more__body {
+  padding-bottom: var(--ui-space-2);
+}
+
+/* An appliance's main control in less height: the set point, its buttons,
+   its modes. Targets stay 44 px. */
+.cx-room-panel--device .cx-detail-stepper__number {
+  font-size: 2.5rem;
+}
+
+.cx-room-panel--device .cx-round-button {
+  width: 2.75rem;
+  height: 2.75rem;
+}
+
+.cx-room-panel--device .cx-option {
+  flex-direction: row;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+}

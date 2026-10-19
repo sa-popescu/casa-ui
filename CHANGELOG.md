@@ -66,6 +66,11 @@
 
 ### Changed
 
+- A room takes less room. Its panels are smaller (less padding, a reading's
+  value and last day in little height, an appliance's set point, buttons and
+  modes lower), an appliance's options, settings and readings fold under
+  "More (n)", and a section with nothing in it (no climate, no security) is
+  shown only while the page is edited, where it offers to add devices.
 - Home's weather band takes far less height on a tablet, so the lights under
   it stay in view: a smaller clock and weather, the next hours beside them
   rather than in a row of their own, and the readings and the service's

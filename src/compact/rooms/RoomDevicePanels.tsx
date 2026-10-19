@@ -89,7 +89,7 @@ function AmbientPanel({ entityId, title, states, callApi }: { entityId: string; 
   const history = useLastDay(callApi, entityId);
   if (!entity) return null;
   return (
-    <article className="cx-room-panel" aria-label={title} data-testid={`room-ambient-${entityId}`}>
+    <article className="cx-room-panel cx-room-panel--reading" aria-label={title} data-testid={`room-ambient-${entityId}`}>
       <h3 className="cx-room-panel__caption">{title}</h3>
       <div className="cx-detail">
         <SensorDetail entityId={entityId} entity={entity} history={history} />
@@ -299,6 +299,7 @@ export function RoomDevicePanels({ entityIds, appliances = [], ambient, states, 
                 deviceRegistry={environment.deviceRegistry}
                 commands={environment.commandsFor(widget)}
                 callApi={environment.callApi}
+                foldExtras
               />
             </div>
           </article>

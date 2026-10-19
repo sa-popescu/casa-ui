@@ -3244,11 +3244,12 @@ export function RoomsDashboard({
   const isSectionWorthShowing = (sectionId: string) => {
     // Comfort devices drawn as panels above leave no empty section behind.
     if (sectionId === 'clima' && roomPanelEntityIds.length > 0 && !hasSectionContent('clima')) return false;
-    return (
-      sectionId !== 'accessories' ||
-      hasSectionContent('accessories') ||
-      (roomSections.get('accessories')?.hiddenCount ?? 0) > 0
-    );
+    if (hasSectionContent(sectionId)) return true;
+    // An empty section, with its "add devices", is for setting the room up:
+    // it shows while the page is edited, or when it hides something.
+    if (isEditMode) return sectionId !== 'accessories' || (roomSections.get('accessories')?.hiddenCount ?? 0) > 0;
+    const section = roomSections.get(sectionId);
+    return (section?.hiddenCount ?? 0) > 0 || (section?.unavailableCount ?? 0) > 0;
   };
 
   const renderSectionById = (sectionId: string) =>
