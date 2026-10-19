@@ -11,10 +11,9 @@ import { useSyncExternalStore } from 'react';
  * of Casa UI, Home Assistant coming back): it is kept for this tab until
  * something ends it, so a sleeping room does not light up by itself.
  *
- * Asked for from a camera's bar it is a mode: a tap shows the picture for a
- * moment and the screen goes black again by itself (BlackScreenLayer), until
- * the bar's button turns the mode off or the camera view closes. Asked for
- * from another device it ends at the first tap, as before.
+ * Asked for from a camera's bar it is a mode (the bar's button shows it on),
+ * which a tap on the black screen, the bar's button or closing the camera
+ * view ends. Either way a tap brings the picture back for good.
  */
 
 const STORAGE_KEY = 'casaui.blackScreen.v1';

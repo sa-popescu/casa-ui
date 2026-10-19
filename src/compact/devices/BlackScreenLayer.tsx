@@ -1,7 +1,7 @@
 import { useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import { useI18n } from '../../i18n/I18nProvider';
-import { setBlackScreen, useBlackScreen, useBlackScreenMode } from './blackScreen';
+import { endBlackScreen, useBlackScreen } from './blackScreen';
 
 // Keys that are not someone at the screen: a tablet's volume and media keys
 // (some Android browsers send the volume keys with no name, as codes 24 and
@@ -27,11 +27,6 @@ const PASSING_KEYS: ReadonlySet<string> = new Set([
 ]);
 const PASSING_KEY_CODES: ReadonlySet<number> = new Set([24, 25, 164, 173, 174, 175, 179]);
 
-// In the camera's black screen mode, a tap shows the picture this long after
-// the last touch, then the screen goes black again by itself.
-export const BLACK_SCREEN_PEEK_MS = 20_000;
-const PEEK_ACTIVITY = ['pointerdown', 'keydown', 'wheel'] as const;
-
 export function isPassingKey(event: Pick<KeyboardEvent, 'key' | 'keyCode'>): boolean {
   return PASSING_KEYS.has(event.key) || PASSING_KEY_CODES.has(event.keyCode);
 }
@@ -45,24 +40,9 @@ export function isPassingKey(event: Pick<KeyboardEvent, 'key' | 'keyCode'>): boo
 export function BlackScreenLayer() {
   const { t } = useI18n();
   const black = useBlackScreen();
-  const mode = useBlackScreenMode();
 
-  // The mode's peek: black again a while after the last touch.
-  useEffect(() => {
-    if (black || !mode) return undefined;
-    let timer = window.setTimeout(() => setBlackScreen(true), BLACK_SCREEN_PEEK_MS);
-    const restart = () => {
-      window.clearTimeout(timer);
-      timer = window.setTimeout(() => setBlackScreen(true), BLACK_SCREEN_PEEK_MS);
-    };
-    PEEK_ACTIVITY.forEach((type) => window.addEventListener(type, restart, { capture: true, passive: true }));
-    return () => {
-      window.clearTimeout(timer);
-      PEEK_ACTIVITY.forEach((type) => window.removeEventListener(type, restart, { capture: true }));
-    };
-  }, [black, mode]);
-
-  // Only a touch on the screen ends it. A tablet sends keys of its own (the
+  // Only a touch on the screen ends it, and for good: the camera bar's mode
+  // goes off with it, so the screen does not go black again by itself. A tablet sends keys of its own (the
   // wake key of its presence or proximity sensor, a cover opening), which
   // lit the screen up whenever someone walked by: a key never wakes it, and
   // goes no further than the black screen so it presses nothing under it.
@@ -84,7 +64,7 @@ export function BlackScreenLayer() {
       data-testid="device-black-screen"
       className="fixed inset-0 z-1085 cursor-default bg-black"
       aria-label={t('devices.overlay.black')}
-      onClick={() => setBlackScreen(false)}
+      onClick={() => endBlackScreen()}
       onContextMenu={(event) => event.preventDefault()}
     />,
     document.body,

@@ -10,11 +10,11 @@
   what it checks and what it does, and all of that as JSON under "Advanced
   editing". Home Assistant checks and reloads it on save. Home Assistant's
   own editor is one link away for the rest.
-- The black screen of a camera is a mode that stays on: a tap shows the
-  picture for a moment and the screen goes black again 20 seconds after the
-  last touch, until the button in the camera's bar (white while the mode is
-  on) turns it off, or the camera view closes. Asked for from another
-  device it still ends at the first tap.
+- The black screen of a camera stays on until a tap on the screen, the
+  button in the camera's bar (white while it is on) or closing the camera
+  view ends it. After a tap the picture stays; the screen does not go black
+  again by itself. A key never ends it (a tablet's wake key fired whenever
+  someone walked by), and the volume keys still work under it.
 - A press on the music in a camera's bar (or on "Music" while nothing plays)
   opens the player over the picture: what plays, where to play and every
   station, as on the Radio page. It stands in the middle of the picture,
