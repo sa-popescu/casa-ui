@@ -66,6 +66,7 @@ import { MAINTENANCE_BUTTON_CLASSES } from '../compact/detail/relatedEntities';
 import { buildCameraCardModel } from '../components/widgets/cameraCardModel';
 import CameraViewer from '../components/camera/CameraViewer';
 import { useDeviceDetailEnvironment } from '../compact/detail/DeviceDetailContext';
+import { RoomSwitcher } from '../compact/rooms/RoomSwitcher';
 import { RoomDevicePanels, roomPanelColumns, roomPanelKind, type RoomAmbientSensors } from '../compact/rooms/RoomDevicePanels';
 import { PageActivityButton } from '../compact/shell/ShellActivity';
 import type { CameraPtzDirection } from '../components/camera/CameraPtzJoystick';
@@ -4757,6 +4758,16 @@ export function RoomsDashboard({
           </div>
         ) : null}
         <div className="flex min-w-0 items-center gap-3">
+          {isMobileRoomsGrid ? (
+            // A phone: the room's name in large and the rooms on either side,
+            // instead of a row of chips to scroll and hit with a thumb.
+            <RoomSwitcher
+              rooms={roomTabs}
+              activeId={activeRoomTab?.id ?? null}
+              onSelect={setActiveRoomId}
+              floor={{ label: currentFloorLabel, onOpen: () => setIsFloorLayerOpen(true) }}
+            />
+          ) : (
           <div
             ref={roomTitleScrollerRef}
             onPointerDown={handleRoomTitlePointerDown}
@@ -4780,6 +4791,9 @@ export function RoomsDashboard({
               ))}
             </nav>
           </div>
+          )}
+          {/* On a phone the floors are chosen from the room list. */}
+          {isMobileRoomsGrid ? null : (
           <button
             type="button"
             onClick={() => setIsFloorLayerOpen(true)}
@@ -4796,11 +4810,12 @@ export function RoomsDashboard({
             <span className="hidden max-w-[12rem] truncate sm:inline lg:max-w-none">{currentFloorLabel}</span>
             <ChevronDown className="hidden h-3 w-3 text-[color:var(--ui-text-tertiary)] sm:block" />
           </button>
+          )}
           {/* Activity, one tap away on phones. */}
           <PageActivityButton className="mr-1" />
         </div>
         <h1
-          className="rooms-page-title dashboard-page-title mt-4 truncate"
+          className={cn('rooms-page-title dashboard-page-title mt-4 truncate', isMobileRoomsGrid && 'sr-only')}
           aria-live="polite"
           title={activeRoomTitle}
         >

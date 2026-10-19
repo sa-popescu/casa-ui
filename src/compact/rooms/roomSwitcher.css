@@ -1,0 +1,114 @@
+/* The room switcher of a phone (RoomSwitcher): the room's name in large
+   between the rooms before and after it, then every room as big buttons. */
+.cx-room-switcher {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--ui-space-1);
+  min-width: 0;
+}
+
+.cx-room-switcher__step {
+  display: grid;
+  flex-shrink: 0;
+  place-items: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  padding: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.cx-room-switcher__step:disabled {
+  cursor: default;
+  opacity: 0.4;
+}
+
+.cx-room-switcher__current {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-1);
+  min-width: 0;
+  height: 2.75rem;
+  padding: 0 var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 1.0625rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-room-switcher__name {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cx-room-switcher__step:focus-visible,
+.cx-room-switcher__current:focus-visible,
+.cx-room-switcher__room:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+.cx-room-switcher__grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-room-switcher__room {
+  width: 100%;
+  min-height: 3.5rem;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-align: left;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.cx-room-switcher__room[aria-pressed="true"] {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-tone-info-bg, var(--ui-fill-tertiary));
+  color: var(--ui-accent-strong);
+}
+
+.cx-room-switcher__floor {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  width: 100%;
+  min-height: 2.75rem;
+  margin-top: var(--ui-space-3);
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: var(--ui-type-meta);
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-room-switcher__floor:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}

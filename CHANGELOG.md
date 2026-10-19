@@ -66,6 +66,11 @@
 
 ### Changed
 
+- On a phone (and a tablet held upright) the room is chosen from its name in
+  large, between buttons for the room before and after it; the name opens
+  every room as big buttons, with the floor at the foot of the list. It
+  replaces the row of room chips a thumb had to scroll and hit. A wide screen
+  keeps the chips.
 - A room takes less room. Its panels are smaller (less padding, a reading's
   value and last day in little height, an appliance's set point, buttons and
   modes lower), an appliance's options, settings and readings fold under
