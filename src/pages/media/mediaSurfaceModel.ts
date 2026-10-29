@@ -470,6 +470,20 @@ function buildGroup({
 
 const MUSIC_ASSISTANT_PLATFORM = 'music_assistant';
 
+/** The name a player goes by, for matching a mirror to what it mirrors. */
+function playerNameKey(
+  entityId: string,
+  states: HaEntityStateMap,
+  entityRegistryById: Map<string, HaEntityRegistryEntry>,
+) {
+  const registryEntry = entityRegistryById.get(entityId);
+  const name =
+    toTrimmedString(registryEntry?.name) ??
+    toTrimmedString(states[entityId]?.rawAttributes?.friendly_name) ??
+    toTrimmedString(registryEntry?.originalName);
+  return name?.toLowerCase() ?? '';
+}
+
 /**
  * Puts a Home Assistant player on the card of the Music Assistant player that
  * plays through it: Music Assistant's `active_queue` names the entity it
@@ -482,13 +496,43 @@ function mergeDrivenPlayers(
 ): MediaDeduplicationDecision[] {
   const byEntityId = new Map(decisions.map((decision) => [decision.entityId, decision] as const));
   const keyOfDriven = new Map<string, string>();
+  const silentMirrors: MediaDeduplicationDecision[] = [];
   decisions.forEach((decision) => {
     if (entityRegistryById.get(decision.entityId)?.platform !== MUSIC_ASSISTANT_PLATFORM) return;
     const driven = states[decision.entityId]?.rawAttributes?.active_queue;
-    if (typeof driven !== 'string' || driven === decision.entityId || !byEntityId.has(driven)) return;
+    if (typeof driven !== 'string') {
+      silentMirrors.push(decision);
+      return;
+    }
+    if (driven === decision.entityId || !byEntityId.has(driven)) return;
     if (entityRegistryById.get(driven)?.platform === MUSIC_ASSISTANT_PLATFORM) return;
     keyOfDriven.set(driven, decision.key);
   });
+
+  // A Music Assistant player Home Assistant cannot reach reports no
+  // `active_queue`, so the pair would sit apart in the list of players the
+  // house cannot reach, the same device named twice. Music Assistant builds
+  // those mirrors out of Home Assistant's own players and keeps their name,
+  // so for a silent mirror the name is what it is, not a guess about two
+  // unrelated devices. Still only used when exactly one player carries the
+  // name, and never for a mirror that speaks for itself.
+  if (silentMirrors.length > 0) {
+    const nameOwners = new Map<string, string[]>();
+    decisions.forEach((decision) => {
+      if (entityRegistryById.get(decision.entityId)?.platform === MUSIC_ASSISTANT_PLATFORM) return;
+      const name = playerNameKey(decision.entityId, states, entityRegistryById);
+      if (!name) return;
+      nameOwners.set(name, [...(nameOwners.get(name) ?? []), decision.entityId]);
+    });
+    silentMirrors.forEach((mirror) => {
+      const name = playerNameKey(mirror.entityId, states, entityRegistryById);
+      const owners = name ? nameOwners.get(name) : undefined;
+      const owner = owners?.length === 1 ? owners[0] : undefined;
+      if (!owner || keyOfDriven.has(owner)) return;
+      keyOfDriven.set(owner, mirror.key);
+    });
+  }
+
   if (keyOfDriven.size === 0) return decisions;
   return decisions.map((decision) => {
     const key = keyOfDriven.get(decision.entityId);

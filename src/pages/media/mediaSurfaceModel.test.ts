@@ -301,6 +301,59 @@ describe('one speaker, one card', () => {
     expect(card?.mergeEvidence).toBe('driver');
   });
 
+  it('keeps a mirror of a player the house cannot reach on one card, by the name it was built from', () => {
+    const offline = (name: string) => ({
+      state: 'unavailable',
+      supportedFeatures: MEDIA_FEATURE_PLAY,
+      rawAttributes: { friendly_name: name },
+    });
+    const model = buildMediaSurfaceModel({
+      states: {
+        'media_player.casa_ui_tablet': offline('Casa UI tablet'),
+        'media_player.casa_ui_tablet_2': offline('Casa UI tablet'),
+      },
+      entityRegistry: [
+        entity('media_player.casa_ui_tablet', 'device-tablet', 'casaui'),
+        entity('media_player.casa_ui_tablet_2', 'device-tablet-mass', 'music_assistant'),
+      ],
+      deviceRegistry: [device('device-tablet', 'Casa UI tablet'), device('device-tablet-mass', 'Casa UI tablet')],
+      areas: [],
+    });
+    expect(model.cardCount).toBe(1);
+    expect(model.offlineGroups).toHaveLength(1);
+    expect(model.offlineGroups[0]?.entityIds.sort()).toEqual([
+      'media_player.casa_ui_tablet',
+      'media_player.casa_ui_tablet_2',
+    ]);
+  });
+
+  it('leaves two unreachable players apart when the name does not say which one is the mirror', () => {
+    const offline = (name: string) => ({
+      state: 'unavailable',
+      supportedFeatures: MEDIA_FEATURE_PLAY,
+      rawAttributes: { friendly_name: name },
+    });
+    const model = buildMediaSurfaceModel({
+      states: {
+        'media_player.kitchen_speaker': offline('Kitchen'),
+        'media_player.kitchen_display': offline('Kitchen'),
+        'media_player.mass_kitchen': offline('Kitchen'),
+      },
+      entityRegistry: [
+        entity('media_player.kitchen_speaker', 'device-speaker', 'cast'),
+        entity('media_player.kitchen_display', 'device-display', 'cast'),
+        entity('media_player.mass_kitchen', 'device-mass-kitchen', 'music_assistant'),
+      ],
+      deviceRegistry: [
+        device('device-speaker', 'Kitchen speaker'),
+        device('device-display', 'Kitchen display'),
+        device('device-mass-kitchen', 'Kitchen'),
+      ],
+      areas: [],
+    });
+    expect(model.cardCount).toBe(3);
+  });
+
   it('takes the account that repeats a playing track out of now playing, and only then', () => {
     const registry = [
       entity('media_player.living_room_tv', 'device-tv', 'music_assistant'),
