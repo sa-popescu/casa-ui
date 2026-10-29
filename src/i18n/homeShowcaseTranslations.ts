@@ -1,7 +1,7 @@
 /**
  * Copy for Home's showcase: the hero with the clock, the greeting and the
  * weather, the hourly strip, the Lights panel with "all off", and the glance
- * row (indoors, people, attention, power right now).
+ * row (indoors, people, attention, power right now, the family's day).
  */
 
 export const homeShowcaseTranslations = {
@@ -50,6 +50,16 @@ export const homeShowcaseTranslations = {
     'homeGlance.power.grid': 'Contatore di casa',
     'homeGlance.power.devices': '{count, plural, one {# dispositivo misurato} other {# dispositivi misurati}}',
     'homeGlance.power.open': 'Consumo adesso: {value}. Apri Consumi',
+    'homeGlance.family.title': 'Oggi in famiglia',
+    'homeGlance.family.sheetTitle': 'Ricorrenze in famiglia',
+    'homeGlance.family.today': 'Oggi',
+    'homeGlance.family.tomorrow': 'domani',
+    'homeGlance.family.inDays': '{count, plural, one {tra # giorno} other {tra # giorni}}',
+    'homeGlance.family.more': '{count, plural, one {e un’altra} other {e altre #}}',
+    'homeGlance.family.upcoming': 'In arrivo',
+    'homeGlance.family.nothingToday': 'Niente oggi',
+    'homeGlance.family.nothingSoon': 'Niente nei prossimi 30 giorni',
+    'homeGlance.family.open': 'Oggi in famiglia: {value}. Vedi tutte le ricorrenze',
   },
   en: {
     'homeHero.greeting.morning': 'Good morning',
@@ -96,6 +106,16 @@ export const homeShowcaseTranslations = {
     'homeGlance.power.grid': 'House meter',
     'homeGlance.power.devices': '{count, plural, one {# measured device} other {# measured devices}}',
     'homeGlance.power.open': 'Using now: {value}. Open Consumption',
+    'homeGlance.family.title': 'Family today',
+    'homeGlance.family.sheetTitle': 'Family occasions',
+    'homeGlance.family.today': 'Today',
+    'homeGlance.family.tomorrow': 'tomorrow',
+    'homeGlance.family.inDays': '{count, plural, one {in # day} other {in # days}}',
+    'homeGlance.family.more': 'and {count} more',
+    'homeGlance.family.upcoming': 'Coming up',
+    'homeGlance.family.nothingToday': 'Nothing today',
+    'homeGlance.family.nothingSoon': 'Nothing in the next 30 days',
+    'homeGlance.family.open': 'Family today: {value}. See all occasions',
   },
   fr: {
     'homeHero.greeting.morning': 'Bonjour',
@@ -142,6 +162,16 @@ export const homeShowcaseTranslations = {
     'homeGlance.power.grid': 'Compteur de la maison',
     'homeGlance.power.devices': '{count, plural, one {# appareil mesuré} other {# appareils mesurés}}',
     'homeGlance.power.open': 'Consommation actuelle : {value}. Ouvrir Consommation',
+    'homeGlance.family.title': 'Aujourd’hui en famille',
+    'homeGlance.family.sheetTitle': 'Fêtes de famille',
+    'homeGlance.family.today': 'Aujourd’hui',
+    'homeGlance.family.tomorrow': 'demain',
+    'homeGlance.family.inDays': '{count, plural, one {dans # jour} other {dans # jours}}',
+    'homeGlance.family.more': 'et {count} de plus',
+    'homeGlance.family.upcoming': 'À venir',
+    'homeGlance.family.nothingToday': 'Rien aujourd’hui',
+    'homeGlance.family.nothingSoon': 'Rien dans les 30 prochains jours',
+    'homeGlance.family.open': 'Aujourd’hui en famille : {value}. Voir toutes les fêtes',
   },
   ro: {
     'homeHero.greeting.morning': 'Bună dimineața',
@@ -188,5 +218,15 @@ export const homeShowcaseTranslations = {
     'homeGlance.power.grid': 'Contorul casei',
     'homeGlance.power.devices': '{count, plural, one {# dispozitiv măsurat} few {# dispozitive măsurate} other {# de dispozitive măsurate}}',
     'homeGlance.power.open': 'Consum acum: {value}. Deschide Consum',
+    'homeGlance.family.title': 'Azi în familie',
+    'homeGlance.family.sheetTitle': 'Evenimente în familie',
+    'homeGlance.family.today': 'Azi',
+    'homeGlance.family.tomorrow': 'mâine',
+    'homeGlance.family.inDays': '{count, plural, one {în # zi} few {în # zile} other {în # de zile}}',
+    'homeGlance.family.more': 'și încă {count}',
+    'homeGlance.family.upcoming': 'Urmează',
+    'homeGlance.family.nothingToday': 'Nimic azi',
+    'homeGlance.family.nothingSoon': 'Nimic în următoarele 30 de zile',
+    'homeGlance.family.open': 'Azi în familie: {value}. Vezi toate evenimentele',
   },
 } as const;

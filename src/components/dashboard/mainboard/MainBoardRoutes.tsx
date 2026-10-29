@@ -28,6 +28,7 @@ import { SecurityRoute } from './SecurityRoute';
 import { SettingsRoute } from './SettingsRoute';
 import { HomeRoute, WithHaStates } from './storeViews';
 import { HouseModeBar } from '../../../compact/modes/HouseModeBar';
+import { HomeFamilyGlance } from '../../../compact/home/showcase/HomeFamilyGlance';
 import { HomePowerGlance } from '../../../compact/home/showcase/HomePowerGlance';
 import { lightsPowerCommands } from '../../../compact/home/showcase/lightsModel';
 import type { HaConnection } from './useHaConnection';
@@ -373,6 +374,7 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
                 onOpen={() => navigation.navigateWithinDashboard('/consumi')}
               />
             }
+            family={<HomeFamilyGlance />}
           />
         </div>
       )}

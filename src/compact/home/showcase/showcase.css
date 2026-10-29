@@ -1128,6 +1128,47 @@
   overflow: hidden;
 }
 
+/* The family card says a sentence, not a reading: a little smaller, and it
+   may take two lines before it is cut. */
+.cx-glance__item[data-multiline] .cx-glance__value {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  white-space: normal;
+  font-size: 1.0625rem;
+  font-variant-numeric: normal;
+  overflow-wrap: anywhere;
+}
+
+/* The family sheet: today and the next thirty days, one icon per kind of
+   occasion. Its rows are read, not pressed. */
+.cx-family-row {
+  cursor: default;
+}
+
+.cx-family-row:hover {
+  background: transparent;
+}
+
+.cx-family-row__icon {
+  display: inline-flex;
+  flex-shrink: 0;
+  color: var(--ui-text-secondary);
+}
+
+.cx-family-row__text {
+  white-space: normal;
+  overflow: visible;
+}
+
+.cx-family-empty {
+  margin: 0;
+  padding: 0 0.875rem;
+  font-size: 0.875rem;
+  color: var(--ui-text-secondary);
+}
+
 /* ── Wider screens ─────────────────────────────────────────────────────── */
 
 @media (min-width: 640px) {

@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore, type CSSProperties } from 'react';
-import { AlertTriangle, Bell, Lightbulb, Play, Power, Sparkles, Thermometer, Video, type LucideIcon } from 'lucide-react';
+import { AlertTriangle, Bell, CalendarHeart, Lightbulb, Play, Power, Sparkles, Thermometer, Video, type LucideIcon } from 'lucide-react';
 import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
 import { useNotifications } from '../../context/NotificationProvider';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
-import { entityMapEquality, useEntityStates } from '../../hooks/useHaEntities';
+import { entityMapEquality, useEntity, useEntityStates } from '../../hooks/useHaEntities';
 import { useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { WallTabletSettings } from '../../services/wallTabletSettings';
@@ -11,6 +11,7 @@ import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import { toDisplayTemperature, weatherTemperatureUnit } from '../detail/weatherModel';
 import { buildHomeView, selectHomeStates } from '../home/homeViewModel';
+import { describeFamilyLine, FAMILY_ENTITY_ID, readFamilyEvents } from '../home/showcase/familyModel';
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
 import { NowPlayingCard } from '../media/NowPlayingCard';
 import { burnInOffset } from './idleModel';
@@ -113,9 +114,9 @@ export type ScreensaverProps = {
 /**
  * The calm full-screen view of an idle wall tablet: a clock readable from
  * across the room, the date, the weather Home shows, the indoor temperature,
- * what needs attention, and optionally a few scenes or lights and the baby
- * camera. A tap anywhere else, a key or the wake sensor brings back the page
- * underneath exactly as it was.
+ * the family's day, what needs attention, and optionally a few scenes or
+ * lights and the baby camera. A tap anywhere else, a key or the wake sensor
+ * brings back the page underneath exactly as it was.
  */
 export function Screensaver({
   settings,
@@ -173,6 +174,9 @@ export function Screensaver({
       : undefined;
   const WeatherIcon = weatherConditionIcon(weather?.state, states['sun.sun']?.state === 'below_horizon');
   const indoor = view.indoor ? [view.indoor.temperature, view.indoor.humidity].filter(Boolean).join(' · ') : '';
+  // The family's day, from its own sensor: Home's states leave it out.
+  const familyEntity = useEntity(settings.showFamily ? FAMILY_ENTITY_ID : null);
+  const familyLine = useMemo(() => describeFamilyLine(readFamilyEvents(familyEntity), t), [familyEntity, t]);
 
   const quickButtons = quickIds.map((entityId) => describeQuickButton(entityId, states[entityId], t));
   const [pendingIds, setPendingIds] = useState<ReadonlySet<string>>(() => new Set());
@@ -215,7 +219,10 @@ export function Screensaver({
   const shownAttention = settings.showAttention ? attentionItems.slice(0, ATTENTION_SHOWN) : [];
   const moreAttention = settings.showAttention ? Math.max(0, attentionItems.length - ATTENTION_SHOWN) : 0;
   const hasFacts =
-    (settings.showWeather && weather) || (settings.showIndoor && indoor) || settings.showAttention;
+    (settings.showWeather && weather) ||
+    (settings.showIndoor && indoor) ||
+    (settings.showFamily && familyLine) ||
+    settings.showAttention;
 
   return (
     <div
@@ -288,6 +295,13 @@ export function Screensaver({
                 <Thermometer className="cx-screensaver__fact-icon" aria-hidden="true" />
                 <span className="cx-screensaver__fact-value">{indoor}</span>
                 <span className="cx-screensaver__fact-label">{t('compact.home.inside')}</span>
+              </div>
+            ) : null}
+            {settings.showFamily && familyLine ? (
+              <div className="cx-screensaver__fact cx-screensaver__fact--family" data-testid="wall-tablet-screensaver-family">
+                <CalendarHeart className="cx-screensaver__fact-icon" aria-hidden="true" />
+                <span className="cx-screensaver__fact-value">{familyLine.value}</span>
+                <span className="cx-screensaver__fact-label">{familyLine.label}</span>
               </div>
             ) : null}
             {settings.showAttention ? (

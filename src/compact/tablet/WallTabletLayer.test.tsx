@@ -158,6 +158,41 @@ describe('WallTabletLayer', () => {
     expect(screen.queryByTestId('wall-tablet-screensaver-photo')).toBeNull();
   });
 
+  it('shows the family’s day when the house has that sensor, unless the owner turned it off', () => {
+    const store = makeStore();
+    const birthday = {
+      date: '2026-09-30',
+      days_until: 0,
+      kind: 'birthday',
+      title: 'Ana Ionescu',
+      text: 'Ana Ionescu împlinește 30 de ani',
+      persons: ['Ana Ionescu'],
+      years: 30,
+    };
+    store.patch({
+      'sensor.familia_azi': {
+        state: '1',
+        rawAttributes: { date: '2026-09-30', today: [birthday], today_text: birthday.text, upcoming: [], next: null },
+      },
+    });
+    const view = renderLayer({ settings: settingsWith({}), store });
+    advance(MINUTE);
+    const line = screen.getByTestId('wall-tablet-screensaver-family');
+    expect(line.textContent).toContain('Ana Ionescu împlinește 30 de ani');
+    expect(line.textContent).toContain('Family today');
+
+    view.unmount();
+    renderLayer({ settings: settingsWith({ showFamily: false }), store });
+    advance(MINUTE);
+    expect(screen.queryByTestId('wall-tablet-screensaver-family')).toBeNull();
+  });
+
+  it('keeps the family line off the screensaver without the sensor', () => {
+    renderLayer({ settings: settingsWith({}) });
+    advance(MINUTE);
+    expect(screen.queryByTestId('wall-tablet-screensaver-family')).toBeNull();
+  });
+
   it('follows the chosen layout, sizes and blocks', () => {
     renderLayer({
       settings: settingsWith({ layout: 'stacked', clockSize: 'huge', weatherSize: 'medium', showDate: false, showAttention: false }),

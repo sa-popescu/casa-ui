@@ -12,6 +12,7 @@ import { isHaConnectionRecoveryStatus, type HaConnectionStatus } from '../../ser
 import type { HaEntityStore } from '../../services/haEntityStore';
 import type { WallTabletSettings } from '../../services/wallTabletSettings';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
+import { FAMILY_ENTITY_ID } from '../home/showcase/familyModel';
 import { createFullyBrightness, findFullyKiosk } from './fullyKiosk';
 import { isNightNow } from './idleModel';
 import { Screensaver } from './Screensaver';
@@ -82,9 +83,11 @@ export function WallTabletLayer({
 
   const motionKey = settings.motionEntityId ?? '';
   const quickKey = settings.quickEntityIds.join(',');
+  // The family sensor is on no card, so the snapshot is told to keep it.
+  const showFamily = settings.showFamily;
   const extraEntityIds = useMemo(
-    () => [motionKey, ...(quickKey ? quickKey.split(',') : [])].filter(Boolean),
-    [motionKey, quickKey],
+    () => [motionKey, ...(quickKey ? quickKey.split(',') : []), showFamily ? FAMILY_ENTITY_ID : ''].filter(Boolean),
+    [motionKey, quickKey, showFamily],
   );
   useLastKnownHomeRecorder({
     enabled: settings.enabled,

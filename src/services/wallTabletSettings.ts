@@ -71,6 +71,8 @@ export type WallTabletSettings = {
   showDate: boolean;
   showWeather: boolean;
   showIndoor: boolean;
+  /** Today's birthday, name day or anniversary in the family, else the next one. */
+  showFamily: boolean;
   showAttention: boolean;
   showBabyButton: boolean;
   quickEntityIds: string[];
@@ -95,6 +97,7 @@ export const DEFAULT_WALL_TABLET_SETTINGS: Readonly<WallTabletSettings> = {
   showDate: true,
   showWeather: true,
   showIndoor: true,
+  showFamily: true,
   showAttention: true,
   showBabyButton: false,
   quickEntityIds: [],
@@ -162,6 +165,7 @@ export function parseWallTabletSettings(raw: unknown): WallTabletSettings {
     showDate: booleanOr(source.showDate, defaults.showDate),
     showWeather: booleanOr(source.showWeather, defaults.showWeather),
     showIndoor: booleanOr(source.showIndoor, defaults.showIndoor),
+    showFamily: booleanOr(source.showFamily, defaults.showFamily),
     showAttention: booleanOr(source.showAttention, defaults.showAttention),
     showBabyButton: booleanOr(source.showBabyButton, defaults.showBabyButton),
     quickEntityIds,

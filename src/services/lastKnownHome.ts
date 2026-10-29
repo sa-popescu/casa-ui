@@ -68,6 +68,8 @@ const KEPT_ATTRIBUTES = new Set([
   'wind_speed',
   'wind_speed_unit',
   'apparent_temperature',
+  // The family sensor's words for today, so the glance keeps them offline.
+  'today_text',
 ]);
 
 // The mapped fields worth keeping: plain values, never a URL.

@@ -212,6 +212,14 @@
   color: var(--ui-text-secondary);
 }
 
+/* The family's day is a sentence: smaller than a reading, and it may wrap. */
+.cx-screensaver__fact--family .cx-screensaver__fact-value {
+  font-size: clamp(1.5rem, 2.8vw, 2.5rem);
+  line-height: 1.15;
+  font-variant-numeric: normal;
+  overflow-wrap: anywhere;
+}
+
 .cx-screensaver__attention {
   display: grid;
   gap: var(--ui-space-2);

@@ -245,6 +245,17 @@ export function WallTabletSettingsPage({ states }: { states: HaEntityStateMap })
           }
         />
         <Row
+          title={t('wallTablet.settings.showFamily')}
+          description={t('wallTablet.settings.showFamilyHint')}
+          control={
+            <Switch
+              checked={settings.showFamily}
+              onChange={(showFamily) => update({ showFamily })}
+              label={t('wallTablet.settings.showFamily')}
+            />
+          }
+        />
+        <Row
           title={t('wallTablet.settings.showAttention')}
           control={
             <Switch

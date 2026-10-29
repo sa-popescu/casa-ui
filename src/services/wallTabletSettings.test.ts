@@ -35,6 +35,8 @@ describe('parseWallTabletSettings', () => {
       // The music that plays shows on the screensaver and under the baby camera.
       screensaverPlayer: 'house',
       babyMonitorPlayer: true,
+      // The family's day shows on the screensaver until it is switched off.
+      showFamily: true,
     });
   });
 
@@ -46,6 +48,7 @@ describe('parseWallTabletSettings', () => {
       babyMonitorPlayer: false,
     });
     expect(parseWallTabletSettings({ screensaverPlayer: 'street' }).screensaverPlayer).toBe('house');
+    expect(parseWallTabletSettings({ showFamily: 'no' }).showFamily).toBe(true);
   });
 
   it('keeps each valid field and falls back for the others', () => {
@@ -62,8 +65,9 @@ describe('parseWallTabletSettings', () => {
       clockSize: 'giant',
       weatherSize: 'huge',
       showDate: false,
+      showFamily: false,
     });
-    expect(parsed).toMatchObject({ layout: 'stacked', clockSize: 'large', weatherSize: 'huge', showDate: false });
+    expect(parsed).toMatchObject({ layout: 'stacked', clockSize: 'large', weatherSize: 'huge', showDate: false, showFamily: false });
     expect(parsed.enabled).toBe(true);
     // 3 is not one of 1, 2, 5, 10.
     expect(parsed.idleMinutes).toBe(2);

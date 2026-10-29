@@ -93,6 +93,9 @@ export type CompactHomeProps = {
   // The power the house draws right now, as a glance card (HomePowerGlance);
   // absent or empty when the board does not know it.
   power?: ReactNode;
+  // The family's day, as a glance card (HomeFamilyGlance); absent when the
+  // house has no family sensor.
+  family?: ReactNode;
   // The entity and device registries: the Lights panel lists every light Home
   // Assistant knows by its room, leaving out hidden, disabled, settings and
   // diagnostics. Without them it lists the lights on Home's cards.
@@ -651,6 +654,7 @@ export function CompactHome(props: CompactHomeProps) {
                 areas={areas}
                 attentionItems={props.attentionItems}
                 power={props.power}
+                family={props.family}
                 onOpenPeople={() => setIsPeopleOpen(true)}
                 onOpenActivity={props.onOpenActivity}
                 onOpenRoom={props.onOpenRoom}

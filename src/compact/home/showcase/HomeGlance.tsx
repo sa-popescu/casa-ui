@@ -22,6 +22,7 @@ export function GlanceButton({
   value,
   detail,
   tone = 'neutral',
+  multiline = false,
   label,
   onClick,
 }: {
@@ -30,12 +31,21 @@ export function GlanceButton({
   value: string;
   detail?: string;
   tone?: GlanceTone;
+  // A value that is a sentence rather than a reading: it may take two lines.
+  multiline?: boolean;
   // The whole card said at once, when its parts would read badly in a row.
   label?: string;
   onClick: () => void;
 }) {
   return (
-    <button type="button" className="cx-glance__item" data-tone={tone} onClick={onClick} aria-label={label}>
+    <button
+      type="button"
+      className="cx-glance__item"
+      data-tone={tone}
+      data-multiline={multiline || undefined}
+      onClick={onClick}
+      aria-label={label}
+    >
       <span className="cx-glance__head">
         <span className="cx-glance__icon" aria-hidden="true">
           <Icon size={16} strokeWidth={2} />
@@ -110,7 +120,8 @@ function IndoorSheet({
 /**
  * The glance row: the climate indoors (the average, each room in a sheet),
  * who is home, what needs attention and, when the board knows it, the power
- * the house draws right now. Each card opens its page or sheet.
+ * the house draws right now and the family's day. Each card opens its page
+ * or sheet.
  */
 export function HomeGlance({
   view,
@@ -118,6 +129,7 @@ export function HomeGlance({
   areas,
   attentionItems,
   power,
+  family,
   onOpenPeople,
   onOpenActivity,
   onOpenRoom,
@@ -127,6 +139,8 @@ export function HomeGlance({
   areas: HaArea[];
   attentionItems: HomeAttentionItem[];
   power?: ReactNode;
+  // The family's day (HomeFamilyGlance), when the house has that sensor.
+  family?: ReactNode;
   onOpenPeople: () => void;
   onOpenActivity: () => void;
   onOpenRoom: (areaId: string | null) => void;
@@ -179,6 +193,7 @@ export function HomeGlance({
         onClick={onOpenActivity}
       />
       {power}
+      {family}
       {rooms.length > 0 ? (
         <IndoorSheet open={indoorOpen} onClose={() => setIndoorOpen(false)} rooms={rooms} onOpenRoom={onOpenRoom} />
       ) : null}

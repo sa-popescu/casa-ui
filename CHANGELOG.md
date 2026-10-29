@@ -4,6 +4,14 @@
 
 ### Added
 
+- "Today in the family" on Home and on the screensaver, where Home Assistant
+  has the family calendar sensor (sensor.familia_azi): a glance card with
+  today's birthday, name day or anniversary (and how many more), otherwise
+  the next one and how far it is, or that nothing comes in the next 30 days.
+  A tap lists today and the next thirty days, one icon per kind of occasion.
+  The screensaver shows the same line beside the indoor temperature, with a
+  switch of its own in the wall tablet settings, and the offline snapshot
+  keeps today's words. A house without the sensor sees nothing new.
 - A reading says when its sensor last reported: "Synced 12 minutes ago"
   under the temperature and the humidity of a room, and in the sensor's
   detail, a report of the same value included (a Shelly H&T wakes every two
