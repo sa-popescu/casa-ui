@@ -2,6 +2,13 @@ name: Verify
 
 on:
   push:
+    # DevSync uploads a snapshot to autosave/* on every sync. The repository is
+    # private and every run is billed, so those pushes run nothing. Naming tags
+    # keeps tag pushes running, which a branch filter alone would switch off.
+    branches-ignore:
+      - 'autosave/**'
+    tags:
+      - '**'
   pull_request:
   workflow_dispatch:
 
