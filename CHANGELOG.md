@@ -158,6 +158,12 @@
 
 ### Fixed
 
+- The deploy health check reads the Core log again. Core now writes the
+  time zone after the time ("23:41:33.684+02:00"), which the check did not
+  expect, so it matched no line and passed without looking. And where
+  Supervisor breaks off a long read of the log, as it does at a damaged
+  journal entry, the check reads fewer lines (5000, 2000, 1000, then 500)
+  and says so, instead of failing and rolling a good deploy back.
 - On an iPhone, a room no longer leaves a tall empty space under its panels
   after "More" of an appliance was opened and closed: Safari kept the height
   the panel had while open. Where only one column fits, the panels are now a

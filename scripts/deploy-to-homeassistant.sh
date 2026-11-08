@@ -744,8 +744,19 @@ READ_ONLY_CALLS = (
 FAILED_CALL_CODES = {"unknown_command", "unknown_error", "home_assistant_error", "timeout"}
 
 LOG_LINES = 10000
+# Shorter reads, tried in turn when the one above fails. Supervisor's log stream
+# can break off with "unexpected EOF" at a damaged journal entry (on 2026-11-08,
+# at one written on 6 November); a read that starts after that entry still
+# reaches back to the start of a deploy that takes minutes, and the check says
+# when it does not.
+LOG_LINES_FALLBACK = (5000, 2000, 1000, 500)
+# Core writes "2026-11-07 23:41:33.684+02:00 ERROR (MainThread) [logger] ...";
+# older releases left the UTC offset out. The offset is dropped from the stamp:
+# the shell this runs in keeps the host's time zone, as Core does, so the stamp
+# compares with the local start of the deploy as it is. Without the optional
+# offset no line matched, and the check passed on an empty log.
 LOG_HEADER = re.compile(
-    r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:\.\d+)? +(DEBUG|INFO|WARNING|ERROR|CRITICAL) +\([^)]*\) +\[([^\]]+)\]"
+    r"^(\d{4}-\d{2}-\d{2} \d{2}:\d{2}:\d{2})(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})? +(DEBUG|INFO|WARNING|ERROR|CRITICAL) +\([^)]*\) +\[([^\]]+)\]"
 )
 ANSI_ESCAPE = re.compile(r"\x1b\[[0-9;]*[A-Za-z]")
 # Browser error reports (casaui/client_log/report) are logged under this name.
@@ -1147,26 +1158,40 @@ def is_casaui_error(logger, text):
     return logger.startswith(SETUP_LOGGERS) and re.search(r"\bcasaui\b", text) is not None
 
 
-def check_log(report, since_epoch):
-    label = "Core log"
-    since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(since_epoch))
+def read_core_log(line_count):
+    """The last line_count lines of the Core log: (stdout bytes, None) or (None, why not)."""
     try:
         completed = subprocess.run(
-            ["ha", "core", "logs", "--lines", str(LOG_LINES), "--no-progress"],
+            ["ha", "core", "logs", "--lines", str(line_count), "--no-progress"],
             stdin=subprocess.DEVNULL,
             capture_output=True,
             timeout=120,
             check=False,
         )
     except (OSError, subprocess.SubprocessError) as error:
-        report.add(False, label, f"could not be read ({describe(error)})")
-        return
+        return None, describe(error)
     if completed.returncode != 0:
+        # ha writes some failures ("unexpected EOF") to stdout, after the lines it got.
         message = completed.stderr.decode("utf-8", "replace").strip().splitlines()
-        report.add(False, label, f"could not be read (ha exited {completed.returncode}: {redact(message[0]) if message else 'no message'})")
+        message = message or completed.stdout.decode("utf-8", "replace").strip().splitlines()[-1:]
+        return None, f"ha exited {completed.returncode}: {redact(message[0]) if message else 'no message'}"
+    return completed.stdout, None
+
+
+def check_log(report, since_epoch):
+    label = "Core log"
+    since = time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(since_epoch))
+    read_notes = []
+    for line_count in (LOG_LINES, *LOG_LINES_FALLBACK):
+        output, failure = read_core_log(line_count)
+        if output is not None:
+            break
+        read_notes.append(f"the last {line_count} lines could not be read ({failure})")
+    else:
+        report.add(False, label, f"could not be read ({failure})", read_notes[:-1])
         return
     entries, oldest = [], None
-    for raw_line in completed.stdout.decode("utf-8", "replace").splitlines():
+    for raw_line in output.decode("utf-8", "replace").splitlines():
         line = ANSI_ESCAPE.sub("", raw_line).rstrip()
         match = LOG_HEADER.match(line)
         if match:
@@ -1185,8 +1210,9 @@ def check_log(report, since_epoch):
     notes = [redact(line)[:300] for line in errors[:5]]
     if len(errors) > 5:
         notes.append(f"... and {len(errors) - 5} more")
+    notes.extend(read_notes)
     if oldest is None or oldest > since:
-        notes.append(f"the last {LOG_LINES} lines begin after {since}; earlier lines were not read")
+        notes.append(f"the last {line_count} lines begin after {since}; earlier lines were not read")
     if browser_reports:
         notes.append(f"{browser_reports} browser error report(s) since then, not counted: open pages may still run the previous version")
     if errors:

@@ -103,7 +103,10 @@ FAIL for each part:
   one from a `custom_components.casaui` logger, a traceback through its code, or
   a setup failure. Browser error reports (`custom_components.casaui.frontend`)
   are counted apart and do not fail the check, because open pages may still run
-  the previous version.
+  the previous version. The script reads the last 10000 lines; when
+  Supervisor breaks that read off (it can, at a damaged journal entry), it
+  tries 5000, 2000, 1000 and 500 lines in turn and says so, and also when the
+  lines it read begin after the deploy started.
 
 When the check fails, the script rolls back on its own (see below). One deploy
 runs at a time on the host; a second one stops before touching anything.
