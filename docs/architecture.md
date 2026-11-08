@@ -137,13 +137,49 @@ and [CONTRIBUTING.md](../CONTRIBUTING.md) has the commands.
 - a failed download at start goes to the error boundary, which reloads once
   when the cause is a stale build, as it does for a lazy route.
 
-The bundle budget (`scripts/check-bundle-budget.mjs`) has limits for the entry
-chunk, for each chunk and for the total, and `npm run verify` fails when one is
-crossed.
+The onboarding catalog (`onboardingTranslations.ts`) travels with the setup
+wizard, which is lazy (below), and the rooms catalog with the Rooms chunk; both
+keep their own lookup and could move to the same mechanism.
 
-Still open: the onboarding catalog (`onboardingTranslations.ts`, about 40 kB for
-the four languages) is still in the entry chunk, and the rooms catalog is in the
-Rooms chunk; both keep their own lookup and could move to the same mechanism.
+## What loads when
+
+A cold start fetches as little as it can before Home is drawn, and the rest
+follows when it is needed:
+
+- the entry chunk (`index.html`): React, the router, the error boundary, the
+  first steps of the connection and the lookup that fetches one language.
+  About 0.32 MB;
+- with it, in parallel: the shell (`src/pages/Home.tsx` and
+  `components/dashboard/MainBoard.tsx`: menu, routes, the screen agent, the
+  radio) and the Home page (`compact/home/CompactHome.tsx`). The entry starts
+  both downloads at once (`components/onboarding/ExperienceGate.tsx` with
+  `compact/home/loadCompactHome.ts`), so they do not come one after the other;
+- when the browser is idle after the first page (`utils/whenIdle.ts`,
+  `preloadShellOverlays` in `mainboard/mainBoardWorkspaces.tsx`): the detail
+  sheets, the card and weather settings and the Activity inbox. They are
+  rendered through `React.lazy`, so a tap that comes before the preload still
+  works, after a short wait;
+- the animation features (`src/motion/`): components use `m.div` from
+  framer-motion under one `LazyMotion` (`MotionProvider`), whose features
+  (animations, exit, hover, tap; no layout or drag) arrive in their own chunk
+  after the first render. Before that an element shows without animating. An
+  ESLint rule stops `motion` from being imported again, which would put every
+  feature back into the first download;
+- each page (Rooms, Devices, Media, TV, Radio, Security, Consumption,
+  Settings, Profile, Automations), the setup wizard and the baby monitor:
+  when opened. Shaka Player (TV) and MapLibre (maps) when a channel or a map
+  is shown;
+- kept in the shell on purpose: the wall tablet screensaver, which shows at
+  night, often while the network is down for the router's 05:00 restart, so it
+  must not depend on a download.
+
+The bundle budget (`scripts/check-bundle-budget.mjs`) has limits for the entry
+chunk, for each file, for the cold start (the entry, the shell and Home with
+everything they import statically, JS and CSS, read from Vite's manifest) and
+for the total, and `npm run verify` fails when one is crossed. On 2026-11-08
+the cold start went from 1.87 MB to 1.45 MB, the entry from 0.60 MB to
+0.32 MB and the total from 6.26 MB to 5.96 MB (the Settings trend lines are
+plain SVG, `components/ui/sparkline/`, instead of recharts).
 
 ## Entity store, registries and the board
 

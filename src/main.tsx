@@ -1,10 +1,10 @@
 import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
-import { MotionConfig } from 'framer-motion';
 import bootMessages from 'virtual:casa-locale/boot';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
+import { MotionProvider } from './motion/MotionProvider';
 import { NotificationProvider } from './context/NotificationProvider';
 import { loadCatalog, registerFallbackMessages, setCatalogLoader } from './i18n/catalogStore';
 import { I18nProvider, readStartupLocales, type AppLocale } from './i18n/I18nProvider';
@@ -66,7 +66,7 @@ initialCatalog.then(
     root.render(
       <StrictMode>
         <BrowserRouter>
-          <MotionConfig reducedMotion="user">
+          <MotionProvider>
             <ErrorBoundary>
               <I18nProvider>
                 <NotificationProvider>
@@ -74,7 +74,7 @@ initialCatalog.then(
                 </NotificationProvider>
               </I18nProvider>
             </ErrorBoundary>
-          </MotionConfig>
+          </MotionProvider>
         </BrowserRouter>
       </StrictMode>,
     );

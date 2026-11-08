@@ -2,11 +2,20 @@ import React, { Suspense, useCallback, useState } from 'react';
 import { useLocation } from 'react-router';
 import { readSetupJourney, type SetupJourney } from '../../services/setupJourney';
 import GlassLoader from '../ui/GlassLoader';
-import { OnboardingExperience } from './OnboardingExperience';
-import { useDeviceAppearance } from './OnboardingGlass';
+import { useDeviceAppearance } from './useDeviceAppearance';
+import { loadCompactHome } from '../../compact/home/loadCompactHome';
 import { useI18n } from '../../i18n/I18nProvider';
 
-const DashboardPage = React.lazy(() => import('../../pages/Home'));
+const DashboardPage = React.lazy(() => {
+  // The Home page, in parallel with the shell that shows it.
+  void loadCompactHome().catch(() => undefined);
+  return import('../../pages/Home');
+});
+// The setup wizard runs once per browser, so it is not part of the first
+// download of every later start.
+const OnboardingExperience = React.lazy(() =>
+  import('./OnboardingExperience').then((module) => ({ default: module.OnboardingExperience })),
+);
 
 export function isSetupRoute(pathname: string) {
   const normalized = pathname.toLowerCase().replace(/\/+$/, '') || '/';
@@ -57,11 +66,13 @@ export function ExperienceGate() {
 
   if (journey.phase !== 'done' || (setupRoute && forceConfiguration)) {
     return (
-      <OnboardingExperience
-        journey={journey}
-        onJourneyChange={handleJourneyChange}
-        forceConfiguration={forceConfiguration}
-      />
+      <Suspense fallback={<DashboardLoading />}>
+        <OnboardingExperience
+          journey={journey}
+          onJourneyChange={handleJourneyChange}
+          forceConfiguration={forceConfiguration}
+        />
+      </Suspense>
     );
   }
 

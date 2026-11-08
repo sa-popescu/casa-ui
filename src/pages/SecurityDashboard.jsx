@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import { PageActivityButton } from '../compact/shell/ShellActivity';
 import {
   Activity,
@@ -554,7 +554,7 @@ function SecurityMainShield({
 
       <div className="mt-5 grid grid-cols-[repeat(auto-fit,minmax(min(100%,14rem),1fr))] items-center gap-5 sm:mt-6">
         <div className="flex items-center justify-center py-2">
-          <motion.button
+          <m.button
             type="button"
             onClick={onPrimaryAction}
             disabled={disabled}
@@ -567,7 +567,7 @@ function SecurityMainShield({
             transition={{ duration: prefersReducedMotion ? 0 : 0.55, ease: [0.22, 1, 0.36, 1] }}
             aria-label={`${statusLabel}. ${primaryActionLabel}`}
           >
-            <motion.div
+            <m.div
               className="pointer-events-none absolute -inset-3 rounded-full sm:-inset-4"
               animate={haloAnimation}
               transition={haloTransition}
@@ -575,7 +575,7 @@ function SecurityMainShield({
             {showDelayProgress ? (
               <svg className="pointer-events-none absolute inset-0 h-full w-full -rotate-90" viewBox={`0 0 ${SHIELD_SIZE} ${SHIELD_SIZE}`} fill="none">
                 <circle cx={SHIELD_SIZE / 2} cy={SHIELD_SIZE / 2} r={SHIELD_PROGRESS_RADIUS} style={{ stroke: 'var(--ui-fill-primary)' }} strokeWidth="4.5" />
-                <motion.circle
+                <m.circle
                   cx={SHIELD_SIZE / 2}
                   cy={SHIELD_SIZE / 2}
                   r={SHIELD_PROGRESS_RADIUS}
@@ -594,7 +594,7 @@ function SecurityMainShield({
               <p className="mt-1.5 text-[11px] leading-snug text-[color:var(--ui-text-secondary)] sm:text-xs">{t(visual.helperKey)}</p>
               {showDelayProgress ? <p className="mt-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-[color:var(--ui-text-secondary)]">{t('security.shield.exitDelay', { seconds: delayRemainingSeconds })}</p> : null}
             </div>
-          </motion.button>
+          </m.button>
         </div>
 
         <div className="min-w-0">

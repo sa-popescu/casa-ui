@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { Check, Delete, Fingerprint, KeyRound, LoaderCircle, RotateCcw, ShieldCheck, X } from 'lucide-react';
 import { clsx } from 'clsx';
 import { twMerge } from 'tailwind-merge';
@@ -219,7 +219,7 @@ export function SecurityAuthModal({
   const modal = (
     <AnimatePresence>
       {isOpen ? (
-        <motion.div
+        <m.div
           className="cx-auth-layer"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -228,7 +228,7 @@ export function SecurityAuthModal({
         >
           <div className="cx-auth-scrim" onClick={onClose} aria-hidden="true" />
 
-          <motion.div
+          <m.div
             ref={panelRef}
             className="cx-auth"
             role="dialog"
@@ -257,7 +257,7 @@ export function SecurityAuthModal({
 
             <AnimatePresence mode="wait" initial={false}>
               {shouldShowDeviceStage ? (
-                <motion.div
+                <m.div
                   key="device-auth"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -281,9 +281,9 @@ export function SecurityAuthModal({
                   {devicePhase === 'failed' && !pendingStateRequiresCode ? (
                     <p className="cx-auth__notice">{t('auth.deviceUnavailable')}</p>
                   ) : null}
-                </motion.div>
+                </m.div>
               ) : shouldShowPinStage ? (
-                <motion.div
+                <m.div
                   key="pin"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -354,9 +354,9 @@ export function SecurityAuthModal({
                   >
                     {isAuthBusy ? t('auth.checking') : t('auth.confirm')}
                   </button>
-                </motion.div>
+                </m.div>
               ) : (
-                <motion.p
+                <m.p
                   key="no-fallback"
                   initial={{ opacity: 0 }}
                   animate={{ opacity: 1 }}
@@ -365,15 +365,15 @@ export function SecurityAuthModal({
                   className="cx-auth__notice"
                 >
                   {t('auth.unavailable')}
-                </motion.p>
+                </m.p>
               )}
             </AnimatePresence>
 
             {authError && !shouldShowDeviceStage ? (
               <p className="cx-auth__error" role="alert">{authError}</p>
             ) : null}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       ) : null}
     </AnimatePresence>
   );

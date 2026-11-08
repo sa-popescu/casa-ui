@@ -1,5 +1,5 @@
 import type { Widget, WidgetKind } from '../../types/dashboardModels';
-import { compactKindForEntity } from '../detail/CompactDeviceSheet';
+import { compactKindForEntity } from '../detail/compactDetailKinds';
 
 // Kinds Rooms draws as tiles although they have no compact detail: a camera
 // opens the room's camera viewer, a lock its full panel.

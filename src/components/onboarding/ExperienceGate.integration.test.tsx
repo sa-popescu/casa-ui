@@ -46,12 +46,13 @@ describe('ExperienceGate onboarding completion', () => {
       </MemoryRouter></I18nProvider>,
     );
 
-    fireEvent.click(screen.getByRole('button', { name: 'Apri la dashboard' }));
+    // The wizard is loaded on demand, so it appears after a moment.
+    fireEvent.click(await screen.findByRole('button', { name: 'Apri la dashboard' }));
 
     expect(await screen.findByText('Dashboard Casa UI')).toBeTruthy();
   });
 
-  it('keeps the explicit reconnect route in the quick configuration flow', () => {
+  it('keeps the explicit reconnect route in the quick configuration flow', async () => {
     saveSetupJourney({
       phase: 'done',
       connectionMethod: 'panel',
@@ -63,7 +64,7 @@ describe('ExperienceGate onboarding completion', () => {
       </MemoryRouter></I18nProvider>,
     );
 
-    expect(screen.getByRole('button', { name: 'Apri la dashboard' })).toBeTruthy();
+    expect(await screen.findByRole('button', { name: 'Apri la dashboard' })).toBeTruthy();
     expect(screen.queryByText('Dashboard Casa UI')).toBeNull();
   });
 });

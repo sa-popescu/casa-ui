@@ -6,7 +6,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
-import { CompactDeviceSheet, hasCompactDetail, type CompactDeviceCommands } from './CompactDeviceSheet';
+import { CompactDeviceSheet, type CompactDeviceCommands } from './CompactDeviceSheet';
+import { hasCompactDetail } from './compactDetailKinds';
 import { findRelatedEntities } from './relatedEntities';
 
 const renderLocalized = (node: ReactElement) => render(node, { wrapper: I18nProvider });

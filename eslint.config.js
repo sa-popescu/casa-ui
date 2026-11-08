@@ -35,6 +35,21 @@ export default tseslint.config(
     rules: {
       'react-hooks/rules-of-hooks': 'error',
       'react-hooks/exhaustive-deps': 'warn',
+      // Animations go through LazyMotion (src/motion/MotionProvider.tsx):
+      // `m.div`, not `motion.div`, which would bring every feature back
+      // into the first download.
+      'no-restricted-imports': [
+        'error',
+        {
+          paths: [
+            {
+              name: 'framer-motion',
+              importNames: ['motion'],
+              message: 'Use `m` from framer-motion (LazyMotion, see src/motion/MotionProvider.tsx).',
+            },
+          ],
+        },
+      ],
       // Unused code is reported as warnings here; TypeScript's noUnused checks
       // are the gate. A leading underscore marks a deliberately unused name.
       '@typescript-eslint/no-unused-vars': [

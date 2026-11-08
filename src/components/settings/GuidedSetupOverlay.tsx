@@ -1,15 +1,12 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import { createPortal } from 'react-dom';
 import { Check, Info, Sparkles, type LucideIcon } from 'lucide-react';
 import clsx from 'clsx';
 import GlassLoader from '../ui/GlassLoader';
 import GlassModal from '../ui/GlassModal';
-import {
-  SetupActionButton,
-  SetupSecondaryButton,
-  useDeviceAppearance,
-} from '../onboarding/OnboardingGlass';
+import { SetupActionButton, SetupSecondaryButton } from '../onboarding/OnboardingGlass';
+import { useDeviceAppearance } from '../onboarding/useDeviceAppearance';
 import { useI18n } from '../../i18n/I18nProvider';
 import { clamp } from '../../utils/values';
 
@@ -393,7 +390,7 @@ export function GuidedSetupOverlay({
     const targetOverlay = (
       <div className={clsx('fixed inset-0 z-[220] pointer-events-none', neutralScopeClass)} data-guided-step={currentStep.id}>
         {targetSnapshot ? (
-          <motion.div
+          <m.div
             className="fixed z-[221] border-2 border-[rgb(var(--ui-accent-rgb)/0.9)] shadow-[0_0_0_9999px_rgba(0,0,0,0.34),0_0_0_7px_rgb(var(--ui-accent-rgb)/0.16),0_14px_38px_rgb(var(--ui-accent-rgb)/0.24)]"
             initial={false}
             animate={{
@@ -410,7 +407,7 @@ export function GuidedSetupOverlay({
           <div className="absolute inset-0 bg-[color:var(--ui-scrim)]" aria-hidden />
         )}
 
-        <motion.aside
+        <m.aside
           ref={coachmarkRef}
           role="dialog"
           aria-modal="false"
@@ -469,7 +466,7 @@ export function GuidedSetupOverlay({
               </SetupActionButton>
             </div>
           </div>
-        </motion.aside>
+        </m.aside>
       </div>
     );
     return typeof document === 'undefined' ? targetOverlay : createPortal(targetOverlay, document.body);
@@ -525,13 +522,13 @@ export function GuidedSetupOverlay({
           })}
         </nav>
         <section className="onboarding-card relative flex min-h-[18rem] min-w-0 flex-col justify-center overflow-hidden p-5 sm:p-7 lg:min-h-0 lg:p-8">
-          <motion.div key={`${heading}-${safeStepIndex}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} className="relative">
+          <m.div key={`${heading}-${safeStepIndex}`} initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.22, ease: [0.22, 1, 0.36, 1] }} className="relative">
             <span className="onboarding-choice-icon !h-12 !w-12 !rounded-[1rem] sm:!h-14 sm:!w-14"><CurrentIcon size={22} strokeWidth={1.8} /></span>
             <p className="mt-6 text-[10px] font-semibold uppercase tracking-[0.17em] text-[color:var(--ui-text-secondary)]">{t('guide.step.number', { number: safeStepIndex + 1 })}</p>
             <h3 className="mt-2 text-[clamp(1.35rem,4vw,2rem)] font-semibold leading-tight tracking-[-0.035em] text-[color:var(--ui-text-primary)]">{currentStep.title}</h3>
             <p className="mt-3 max-w-xl text-sm leading-6 text-[color:var(--ui-text-secondary)] sm:text-[0.95rem]">{currentStep.description}</p>
             {currentStep.hint ? <div className="onboarding-notice mt-5 !p-3.5"><span className="onboarding-notice-icon !h-8 !w-8"><Info size={15} /></span><p className="min-w-0 text-xs leading-5 text-[color:var(--ui-text-secondary)]">{currentStep.hint}</p></div> : null}
-          </motion.div>
+          </m.div>
         </section>
       </div>
     </GlassModal>

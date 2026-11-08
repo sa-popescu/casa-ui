@@ -1,35 +1,50 @@
-import { readdir, stat } from 'node:fs/promises';
+import { readFile, readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 
 // Usage: node scripts/check-bundle-budget.mjs [outDir]   (default: dist)
-const DIST_DIR = path.resolve(process.argv[2] ?? 'dist', 'assets');
+const OUT_DIR = path.resolve(process.argv[2] ?? 'dist');
+const DIST_DIR = path.join(OUT_DIR, 'assets');
+const MANIFEST_PATH = path.join(OUT_DIR, '.vite', 'manifest.json');
 
-// The largest chunk is the lazy Home workspace, about 0.89 MB.
-const scriptBudget = { warning: 1_000_000, blocking: 1_300_000 };
+// Any single file. The largest is Shaka Player (about 0.70 MB, the build with
+// DASH and HLS), fetched only when a TV channel starts playing; the next is
+// the shell (below).
+const scriptBudget = { warning: 800_000, blocking: 1_000_000 };
 const budgets = {
   '.js': scriptBudget,
   // MapLibre ships as ES modules kept under their own names (assets/vendor/maplibre).
   '.mjs': scriptBudget,
-  '.css': { warning: 550_000, blocking: 700_000 },
+  // The main stylesheet (Tailwind and the shared styles) is about 0.22 MB.
+  '.css': { warning: 300_000, blocking: 400_000 },
 };
 
-// The entry chunk is what every session downloads before the first render,
-// together with one language. It is about 0.59 MB now that each language is
-// its own chunk (locale-<xx>-<hash>.js, about 0.24-0.26 MB each); it was 1.31 MB
-// with the four catalogs inside. A catalog imported statically again would put
-// them all back here, and this limit stops that. This is the limit to hold:
-// it is paid at every cold start.
+// The entry chunk: React, the router, the connection's first steps, and the
+// lookup that fetches one language. Every start waits for it before anything
+// is drawn. About 0.32 MB since the setup wizard, the animation features and
+// the shell's own code load apart (it was 0.60 MB). A static import of a page
+// or of a language catalog would put it back up; this limit stops that.
 const ENTRY_CHUNK = /^index-[\w-]+\.js$/;
-const entryBudget = { warning: 700_000, blocking: 900_000 };
+const entryBudget = { warning: 380_000, blocking: 450_000 };
 
-// The total covers every lazy route, all four language chunks (a session
-// fetches one, or two when Home Assistant's language differs from the
-// browser's) and Shaka Player (about 0.7 MB, the build with DASH and HLS, for
-// the clear streams where Widevine is missing), which the TV page fetches only
-// when a channel starts playing. It is about 6.01 MB. The limit was raised
-// from 6.0 MB when the devices' own pages in Settings crossed it: every page
-// and every string in four languages counts here, while a session downloads
-// only the pages it opens and one language.
+// The cold start: what the browser fetches before Home can be drawn. The
+// entry, the shell (the "Home" chunk of src/pages/Home.tsx: menu, routes, the
+// screen agent, the radio) and the Home page ("CompactHome", which the entry
+// starts loading together with the shell), with everything they import
+// statically, JS and CSS, read from Vite's manifest. About 1.45 MB, 1.12 MB
+// of it JavaScript; it was 1.87 MB before the split of 2026-11-08, when the
+// details, the Activity inbox, the setup wizard and every animation feature
+// came with it. One language chunk (about 0.27 MB) comes on top. The
+// details, the Activity inbox and the
+// animation features follow when the browser is idle; every other page when
+// it is opened. The chunks are found by name among the entry's dynamic
+// imports: Rollup names them after their module, and when one of them shares
+// its module with others the manifest keys it by chunk, not by source path.
+const STARTUP_CHUNK_NAMES = ['Home', 'CompactHome'];
+const startupBudget = { warning: 1_550_000, blocking: 1_750_000 };
+
+// Everything: every page, the four language chunks, Shaka Player, MapLibre.
+// A session downloads only the pages it opens and one language. About 5.96 MB
+// (6.26 MB before the Settings trend lines left recharts for plain SVG).
 const totalBudget = { warning: 6_200_000, blocking: 6_800_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
@@ -45,11 +60,39 @@ const collectFiles = async (directory) => {
   return files.flat();
 };
 
+/** The files a cold start loads: the entry, the startup chunks and their static imports, with their CSS. */
+const collectStartupFiles = (manifest) => {
+  const entryKey = Object.keys(manifest).find((key) => manifest[key].isEntry);
+  if (!entryKey) throw new Error("Vite's manifest has no entry chunk.");
+  const roots = [entryKey];
+  for (const name of STARTUP_CHUNK_NAMES) {
+    const key = (manifest[entryKey].dynamicImports ?? []).find((candidate) => manifest[candidate]?.name === name);
+    if (!key) throw new Error(`the entry does not load a chunk named ${name}; see STARTUP_CHUNK_NAMES.`);
+    roots.push(key);
+  }
+  const files = new Set();
+  const visited = new Set();
+  const stack = roots;
+  while (stack.length > 0) {
+    const key = stack.pop();
+    if (visited.has(key)) continue;
+    visited.add(key);
+    const chunk = manifest[key];
+    if (!chunk) throw new Error(`Vite's manifest has no entry for ${key}.`);
+    files.add(chunk.file);
+    for (const css of chunk.css ?? []) files.add(css);
+    stack.push(...(chunk.imports ?? []));
+  }
+  return [...files];
+};
+
 let files;
+let manifest;
 try {
   files = await collectFiles(DIST_DIR);
+  manifest = JSON.parse(await readFile(MANIFEST_PATH, 'utf8'));
 } catch (error) {
-  console.error(`Bundle budget: could not read ${DIST_DIR}. Run \`npm run build\` first.`);
+  console.error(`Bundle budget: could not read ${OUT_DIR} (assets and .vite/manifest.json). Run \`npm run build\` first.`);
   console.error(error instanceof Error ? error.message : error);
   process.exit(1);
 }
@@ -66,33 +109,46 @@ if (measuredFiles.length === 0) {
 let hasBlockingFailure = false;
 let hasWarning = false;
 
+const judge = (size, budget) => {
+  if (size > budget.blocking) {
+    hasBlockingFailure = true;
+    return 'FAIL';
+  }
+  if (size > budget.warning) {
+    hasWarning = true;
+    return 'WARN';
+  }
+  return 'OK';
+};
+const limits = (budget) => `(warning ${formatBytes(budget.warning)}, limit ${formatBytes(budget.blocking)})`;
+
 console.log('Bundle budget (raw sizes):');
 for (const file of measuredFiles) {
   const budget = ENTRY_CHUNK.test(file.name) ? entryBudget : budgets[path.extname(file.name)];
-  let status = 'OK';
-
-  if (file.size > budget.blocking) {
-    status = 'FAIL';
-    hasBlockingFailure = true;
-  } else if (file.size > budget.warning) {
-    status = 'WARN';
-    hasWarning = true;
-  }
-
-  console.log(`- [${status}] ${file.name}: ${formatBytes(file.size)} (warning ${formatBytes(budget.warning)}, limit ${formatBytes(budget.blocking)})`);
+  console.log(`- [${judge(file.size, budget)}] ${file.name}: ${formatBytes(file.size)} ${limits(budget)}`);
 }
+
+const sizeByAsset = new Map(files.map((file) => [`assets/${file.name.split(path.sep).join('/')}`, file.size]));
+let startupFiles;
+try {
+  startupFiles = collectStartupFiles(manifest);
+} catch (error) {
+  console.error(`Bundle budget: ${error instanceof Error ? error.message : error}`);
+  process.exit(1);
+}
+const missing = startupFiles.filter((file) => !sizeByAsset.has(file));
+if (missing.length > 0) {
+  console.error(`Bundle budget: the manifest names files the build does not have: ${missing.join(', ')}`);
+  process.exit(1);
+}
+const startupSize = startupFiles.reduce((sum, file) => sum + sizeByAsset.get(file), 0);
+console.log(
+  `- [${judge(startupSize, startupBudget)}] Cold start (entry, shell, Home; ${startupFiles.length} files, one language on top): ` +
+    `${formatBytes(startupSize)} ${limits(startupBudget)}`,
+);
 
 const totalSize = measuredFiles.reduce((sum, file) => sum + file.size, 0);
-let totalStatus = 'OK';
-if (totalSize > totalBudget.blocking) {
-  totalStatus = 'FAIL';
-  hasBlockingFailure = true;
-} else if (totalSize > totalBudget.warning) {
-  totalStatus = 'WARN';
-  hasWarning = true;
-}
-
-console.log(`- [${totalStatus}] Total JS + CSS: ${formatBytes(totalSize)} (warning ${formatBytes(totalBudget.warning)}, limit ${formatBytes(totalBudget.blocking)})`);
+console.log(`- [${judge(totalSize, totalBudget)}] Total JS + CSS: ${formatBytes(totalSize)} ${limits(totalBudget)}`);
 
 if (hasBlockingFailure) {
   console.error('Bundle budget exceeded: the release is blocked.');

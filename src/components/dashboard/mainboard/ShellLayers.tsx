@@ -1,5 +1,5 @@
 import React from 'react';
-import { compactKindForEntity, hasCompactDetail } from '../../../compact/detail/CompactDeviceSheet';
+import { compactKindForEntity, hasCompactDetail } from '../../../compact/detail/compactDetailKinds';
 import { CommandToasts } from '../../../compact/shell/CommandToasts';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { HaConnectionStatus } from '../../../services/haConnectionState';

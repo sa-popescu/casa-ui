@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { ArrowLeft, ChevronDown, Clock, DownloadCloud, Loader2 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 
@@ -121,7 +121,7 @@ export function UpdatesCenterModal({
   return createPortal(
     <AnimatePresence>
       {isOpen ? (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-[200] flex items-stretch justify-stretch p-0 md:items-center md:justify-center md:p-8"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -134,7 +134,7 @@ export function UpdatesCenterModal({
             className="absolute inset-0 bg-[color:var(--ui-scrim)]"
           />
 
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-label={t('settings.updates.title')}
@@ -259,7 +259,7 @@ export function UpdatesCenterModal({
 
                           <AnimatePresence initial={false}>
                             {isExpanded ? (
-                              <motion.div
+                              <m.div
                                 key="body"
                                 initial={{ height: 0, opacity: 0 }}
                                 animate={{ height: 'auto', opacity: 1 }}
@@ -295,7 +295,7 @@ export function UpdatesCenterModal({
                                     </p>
                                   ) : null}
                                 </div>
-                              </motion.div>
+                              </m.div>
                             ) : null}
                           </AnimatePresence>
                         </>
@@ -327,8 +327,8 @@ export function UpdatesCenterModal({
                 )}
               </div>
             ) : null}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       ) : null}
     </AnimatePresence>,
     document.body,

@@ -17,9 +17,11 @@ describe('global accessibility contract', () => {
 
   it('honors the operating system reduced-motion preference globally', () => {
     const main = read('src/main.tsx');
+    const motion = read('src/motion/MotionProvider.tsx');
     const css = read('src/assets/index.css');
 
-    expect(main).toContain('<MotionConfig reducedMotion="user">');
+    expect(main).toContain('<MotionProvider>');
+    expect(motion).toContain('<MotionConfig reducedMotion="user">');
     expect(css).toContain('@media (prefers-reduced-motion: reduce)');
     expect(css).toContain('animation-duration: 0.01ms !important');
     expect(css).toContain('transition-duration: 0.01ms !important');

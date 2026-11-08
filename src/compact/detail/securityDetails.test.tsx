@@ -9,7 +9,8 @@ import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { alarmModes, describeAlarm } from './alarmModel';
 import { liveStreamUrl, pickCameraControls } from './cameraModel';
-import { CompactDeviceSheet, compactKindForEntity, hasCompactDetail, type CompactDeviceCommands } from './CompactDeviceSheet';
+import { CompactDeviceSheet, type CompactDeviceCommands } from './CompactDeviceSheet';
+import { compactKindForEntity, hasCompactDetail } from './compactDetailKinds';
 import { describeLock, findLockSensors } from './lockModel';
 
 const renderLocalized = (node: ReactElement) => render(node, { wrapper: I18nProvider });

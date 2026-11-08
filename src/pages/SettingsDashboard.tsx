@@ -63,7 +63,7 @@ import NestedPageHeader from '../components/ui/NestedPageHeader';
 import { UpdatesCenterModal } from '../components/settings/UpdatesCenterModal';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
 import type { HaEntityState, HaEntityStateMap } from '../types/ha';
-import { Area, AreaChart, ResponsiveContainer } from 'recharts';
+import { Sparkline } from '../components/ui/sparkline/Sparkline';
 import { useDashboardSecurity } from '../security/dashboardAccess';
 import {
   useHomeAttentionPreferences,
@@ -581,38 +581,17 @@ function VitalMeter({
   );
 }
 
-function MiniSparkline({ id, data }: { id: string; data: number[] }) {
+function MiniSparkline({ data }: { data: number[] }) {
   const { t } = useI18n();
-  const chartData = useMemo(() => data.slice(-24).map((value, index) => ({ index, value })), [data]);
-  if (chartData.length < 2) {
+  const values = useMemo(() => data.slice(-24), [data]);
+  if (values.length < 2) {
     return (
       <div className="flex h-full w-full items-center justify-center rounded-lg bg-[color:var(--ui-surface-glass)] text-[11px] font-medium text-[color:var(--ui-text-secondary)]">
         {t('settings.system.insufficientData')}
       </div>
     );
   }
-  return (
-    <ResponsiveContainer width="100%" height="100%">
-      <AreaChart data={chartData} margin={{ top: 4, right: 0, left: 0, bottom: 0 }}>
-        {/* The accent token, so the line keeps its contrast on both themes. */}
-        <defs>
-          <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
-            <stop offset="0%" style={{ stopColor: 'var(--ui-accent)', stopOpacity: 0.24 }} />
-            <stop offset="100%" style={{ stopColor: 'var(--ui-accent)', stopOpacity: 0.02 }} />
-          </linearGradient>
-        </defs>
-        <Area
-          type="monotone"
-          dataKey="value"
-          stroke="var(--ui-accent)"
-          strokeWidth={1.8}
-          fill={`url(#${id})`}
-          dot={false}
-          isAnimationActive={false}
-        />
-      </AreaChart>
-    </ResponsiveContainer>
-  );
+  return <Sparkline values={values} />;
 }
 
 function LiquidButton({
@@ -2539,7 +2518,7 @@ export default function SettingsDashboard({
                 <div className="mt-auto">
                   <p className="text-xs font-medium text-[color:var(--ui-text-secondary)]">{t('settings.system.cpuTrend')}</p>
                   <div className="mt-2 h-14 min-w-0">
-                    <MiniSparkline id="settings-cpu-trend" data={processorUseHistory} />
+                    <MiniSparkline data={processorUseHistory} />
                   </div>
                 </div>
               ) : null}
@@ -2650,7 +2629,7 @@ export default function SettingsDashboard({
                     <p className="text-sm font-semibold text-[color:var(--ui-text-primary)]">{formatLatency(latencyPick.ms, formatNumber)}</p>
                   </div>
                   <div className="mt-2 h-12 min-w-0 flex-1">
-                    <MiniSparkline id="settings-latency-trend" data={latencyHistory} />
+                    <MiniSparkline data={latencyHistory} />
                   </div>
                 </div>
               ) : null}

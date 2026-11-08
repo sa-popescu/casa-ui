@@ -192,6 +192,10 @@ export default defineConfig(({ mode }) => {
       external: (id) => id === 'maplibre-gl',
       output: {
         paths: { 'maplibre-gl': MAPLIBRE_IMPORT_FROM_CHUNK },
+        // No experimentalMinChunkSize: tried on 2026-11-08 to fold the small
+        // shared icon chunks together, it merged lazy pieces (the animation
+        // features, a modal) into the shell and made the cold start larger.
+        // The small chunks are preloaded in parallel with their parent.
       },
     },
   },

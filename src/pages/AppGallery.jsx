@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion } from 'framer-motion';
+import { m } from 'framer-motion';
 import GlassSlider from '../components/ui/GlassSlider';
 import GlassModal from '../components/ui/GlassModal';
 import AppWorkspaceShell from '../components/apps/AppWorkspaceShell';
@@ -2274,7 +2274,7 @@ function IrrigationDashboardView({
         />
       ) : (
       <>
-      <motion.div
+      <m.div
         ref={irrigationProgressRootRef}
         data-testid="irrigation-progressive-root"
         variants={containerVariants}
@@ -2283,7 +2283,7 @@ function IrrigationDashboardView({
         className={`relative isolate grid min-h-full content-start grid-cols-1 bg-[color:var(--ui-bg-grouped)] pb-6 md:bg-transparent xl:grid-cols-12 ${activeWorkspaceSection === 'overview' ? 'gap-0 md:gap-5 md:px-6 md:pt-6 lg:px-8 xl:px-10' : 'gap-4 px-3 pt-[calc(var(--app-safe-top)+1rem)] sm:px-5 md:gap-5 md:px-6 md:pt-6 lg:px-8 xl:px-10'}`}
         style={{ '--irrigation-scroll-progress': 0 }}
       >
-        <motion.section
+        <m.section
           id="irrigation-overview"
           variants={cardVariants}
           className={`relative scroll-mt-5 overflow-hidden xl:col-span-8 ${activeWorkspaceSection !== 'overview' ? 'hidden' : 'sticky top-0 z-0 md:static'}`}
@@ -2307,7 +2307,7 @@ function IrrigationDashboardView({
               void handleMasterPrimaryAction();
             }}
           />
-        </motion.section>
+        </m.section>
 
         <div
           data-testid="irrigation-progressive-sheet"
@@ -2378,7 +2378,7 @@ function IrrigationDashboardView({
                   </button>
                 ) : null}
               />
-              <motion.section variants={cardVariants} className="xl:col-span-12">
+              <m.section variants={cardVariants} className="xl:col-span-12">
                 <IrrigationCalendarPage
                   zones={calendarZones}
                   rainProtectionActive={rainSensorEnabled}
@@ -2386,7 +2386,7 @@ function IrrigationDashboardView({
                   onOpenProgram={openZoneConfigModal}
                   onOpenSettings={canConfigureApps ? () => handleWorkspaceNavigation('configuration') : undefined}
                 />
-              </motion.section>
+              </m.section>
             </>
           ) : null}
 
@@ -2398,7 +2398,7 @@ function IrrigationDashboardView({
             />
           ) : null}
 
-        <motion.section
+        <m.section
           variants={cardVariants}
           className={`${activeWorkspaceSection !== 'overview' ? 'hidden' : ''} mx-3 mb-3 md:mx-0 md:mb-0 xl:col-span-4`}
         >
@@ -2411,9 +2411,9 @@ function IrrigationDashboardView({
               />
             </div>
           </div>
-        </motion.section>
+        </m.section>
 
-        <motion.section
+        <m.section
           variants={cardVariants}
           className={`${activeWorkspaceSection !== 'overview' ? 'hidden' : ''} mx-3 mb-3 md:mx-0 md:mb-0 xl:col-span-8`}
         >
@@ -2422,9 +2422,9 @@ function IrrigationDashboardView({
             nextCycleLabel={overviewNextCycleLabel}
             onOpen={() => handleWorkspaceNavigation('zones')}
           />
-        </motion.section>
+        </m.section>
 
-        <motion.section
+        <m.section
           variants={cardVariants}
           className={`${activeWorkspaceSection !== 'overview' ? 'hidden' : ''} mx-3 mb-3 md:mx-0 md:mb-0 xl:col-span-4`}
         >
@@ -2436,9 +2436,9 @@ function IrrigationDashboardView({
             bars={NO_WATER_USAGE_BARS}
             onOpen={() => handleWorkspaceNavigation('usage')}
           />
-        </motion.section>
+        </m.section>
 
-        <motion.section
+        <m.section
           id="irrigation-zones"
           variants={cardVariants}
           className={`scroll-mt-5 ${activeWorkspaceSection !== 'zones' ? 'hidden' : ''} xl:col-span-12`}
@@ -2477,9 +2477,9 @@ function IrrigationDashboardView({
               />
             )}
           </div>
-        </motion.section>
+        </m.section>
 
-        <motion.section
+        <m.section
           id="irrigation-usage"
           variants={cardVariants}
           className={`scroll-mt-5 ${activeWorkspaceSection !== 'usage' ? 'hidden' : ''} xl:col-span-12`}
@@ -2503,9 +2503,9 @@ function IrrigationDashboardView({
             onOpenSettings={canConfigureApps ? () => handleWorkspaceNavigation('configuration') : undefined}
             onManageZones={canConfigureApps ? () => handleWorkspaceNavigation('zonesManagement') : undefined}
           />
-        </motion.section>
+        </m.section>
         </div>
-      </motion.div>
+      </m.div>
 
       <ZoneConfigModal
         isOpen={isConfigOpen}

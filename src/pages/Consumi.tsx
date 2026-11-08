@@ -1,5 +1,5 @@
 import React from 'react';
-import { motion, useReducedMotion } from 'framer-motion';
+import { m, useReducedMotion } from 'framer-motion';
 import {
   Bolt,
   Building2,
@@ -217,7 +217,7 @@ function SectionShell({
 }) {
   const prefersReducedMotion = useReducedMotion();
   return (
-    <motion.section
+    <m.section
       initial={prefersReducedMotion ? false : { opacity: 0, y: 12 }}
       animate={{ opacity: 1, y: 0 }}
       transition={{ duration: 0.35, ease: 'easeOut' }}
@@ -239,7 +239,7 @@ function SectionShell({
         </div>
         <div className="mt-5">{children}</div>
       </div>
-    </motion.section>
+    </m.section>
   );
 }
 

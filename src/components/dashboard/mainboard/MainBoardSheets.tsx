@@ -1,10 +1,7 @@
 import React, { useMemo } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import { CardSettingsSheet } from '../../../compact/detail/CardSettingsSheet';
-import { CompactDeviceSheet } from '../../../compact/detail/CompactDeviceSheet';
 import type { DetailActivity } from '../../../compact/detail/securityActivityModel';
-import { CompactWeatherSheet } from '../../../compact/detail/WeatherDetail';
-import { WeatherSettingsSheet, type WeatherSettings } from '../../../compact/detail/WeatherSettingsSheet';
+import type { WeatherSettings } from '../../../compact/detail/WeatherSettingsSheet';
 import type { ConsumptionCardId, useConsumptionConfig } from '../../../hooks/useConsumptionConfig';
 import type { HaArea } from '../../../hooks/useHaLiveConnection';
 import type { HaRegistryService, HaRegistrySnapshot } from '../../../services/haRegistryService';
@@ -14,7 +11,14 @@ import { pickWeatherSection } from '../../../services/weatherEntityRanking';
 import type { DashboardSection, Widget } from '../../../types/dashboardModels';
 import { parseVacuumMappedAreas } from '../../widgets/vacuumDeviceModel';
 import { buildCompactDeviceCommands } from './compactDeviceCommands';
-import { ConsumptionEditorSidebar, SecondaryWorkspaceLoading } from './mainBoardWorkspaces';
+import {
+  CardSettingsSheet,
+  CompactDeviceSheet,
+  CompactWeatherSheet,
+  ConsumptionEditorSidebar,
+  SecondaryWorkspaceLoading,
+  WeatherSettingsSheet,
+} from './mainBoardWorkspaces';
 import { WithHaStates } from './storeViews';
 import type { HaApiCaller } from './useAdminGuards';
 import type { DeviceCommands } from './useDeviceCommands';
@@ -170,7 +174,9 @@ export function MainBoardSheets({
   };
 
   return (
-    <>
+    // The sheets load on first use; they are preloaded once the first page
+    // is up (MainBoard), so this fallback is seldom seen.
+    <React.Suspense fallback={null}>
       {showDeviceDetail && selectedWidget ? (
         <WithHaStates>
           {(states) => (
@@ -289,7 +295,7 @@ export function MainBoardSheets({
           </WithHaStates>
         </React.Suspense>
       ) : null}
-    </>
+    </React.Suspense>
   );
 }
 

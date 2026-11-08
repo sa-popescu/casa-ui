@@ -1,6 +1,6 @@
 import type { MicroWidget, Widget } from '../../types/dashboardModels';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
-import { compactKindForEntity } from './CompactDeviceSheet';
+import { compactKindForEntity } from './compactDetailKinds';
 import { isLinkableEntity, linkedEntityIds } from './linkedEntities';
 
 export { linkedEntityIds };

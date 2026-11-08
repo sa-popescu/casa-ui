@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import type { Widget } from '../../types/dashboardModels';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useNotifications } from '../../context/NotificationProvider';
@@ -16,7 +16,7 @@ import { WallTabletLayer } from '../../compact/tablet/WallTabletLayer';
 import { WallTabletShellProvider, useWallTabletShellValue } from '../../compact/tablet/wallTabletShell';
 import { LastKnownHomeProvider, useLastKnownHomeSource, useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
 import { useWallTabletSettings } from '../../services/wallTabletSettings';
-import { hasCompactDetail } from '../../compact/detail/CompactDeviceSheet';
+import { hasCompactDetail } from '../../compact/detail/compactDetailKinds';
 import { useConsumptionConfig } from '../../hooks/useConsumptionConfig';
 import { useConsumptionCardSelection } from '../../hooks/useConsumptionCardSelection';
 import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
@@ -46,6 +46,8 @@ import { BoardCommandToasts, EditToolbarLayer, MainGuideLayer } from './mainboar
 import { buildCompactDeviceCommands } from './mainboard/compactDeviceCommands';
 import { StoreActivityInbox, StoreMusicMiniPlayer, StoreRadioPlayerProvider } from './mainboard/storeViews';
 import { toTrimmedString } from './mainboard/mainBoardValueUtils';
+import { preloadShellOverlays } from './mainboard/mainBoardWorkspaces';
+import { whenIdle } from '../../utils/whenIdle';
 import { useActivityFeeds } from './mainboard/useActivityFeeds';
 import { useActivityInbox } from './mainboard/useActivityInbox';
 import { useBoardEditing } from './mainboard/useBoardEditing';
@@ -80,6 +82,9 @@ export function MainBoard() {
   });
   // Until Home Assistant answers, a wall tablet shows the home it saved last.
   const lastKnown = useLastKnownHomeSource({ liveStore: connection.store, haStatus: connection.haStatus });
+  // What opens over the pages (details, Activity) is fetched once the first
+  // page is drawn, so a tap does not wait for a download.
+  useEffect(() => whenIdle(preloadShellOverlays), []);
   return (
     <HaDataProvider store={lastKnown.store} registries={connection.registries}>
       <LastKnownHomeProvider value={lastKnown.status}>

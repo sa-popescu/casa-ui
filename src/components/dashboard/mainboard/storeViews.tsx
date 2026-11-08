@@ -1,12 +1,13 @@
 import { MusicMiniPlayer } from '../../../compact/music/MusicMiniPlayer';
-import { useCallback, type ReactNode } from 'react';
-import { ActivityInbox } from '../../../compact/activity/ActivityInbox';
-import { CompactHome, type CompactHomeProps } from '../../../compact/home/CompactHome';
+import { Suspense, useCallback, useState, type ReactNode } from 'react';
+import type { ActivityInboxProps } from '../../../compact/activity/ActivityInbox';
+import type { CompactHomeProps } from '../../../compact/home/CompactHome';
 import { selectHomeStates } from '../../../compact/home/homeViewModel';
 import { RadioPlayerProvider } from '../../../compact/radio/RadioPlayerContext';
 import { entityMapEquality, useEntityStates, useHaStates } from '../../../hooks/useHaEntities';
 import { useLastKnownHomeStatus } from '../../../hooks/useLastKnownHome';
 import type { HaEntityStateMap } from '../../../types/ha';
+import { ActivityInbox, CompactHome } from './mainBoardWorkspaces';
 
 /**
  * The board's pages as readers of the entity store: each subscribes to what
@@ -92,10 +93,20 @@ function sameFriendlyNames(left: FriendlyNames, right: FriendlyNames) {
 
 /** The Activity inbox, whose feed names entities: it follows renames, not readings. */
 export function StoreActivityInbox(
-  props: Omit<Parameters<typeof ActivityInbox>[0], 'feed'> & {
-    feed: Omit<Parameters<typeof ActivityInbox>[0]['feed'], 'haStates'>;
+  props: Omit<ActivityInboxProps, 'feed'> & {
+    feed: Omit<ActivityInboxProps['feed'], 'haStates'>;
   },
 ) {
   const names = useEntityStates(selectFriendlyNames, sameFriendlyNames);
-  return <ActivityInbox {...props} feed={{ ...props.feed, haStates: names }} />;
+  // Mounted from its first opening on: its code is fetched when idle
+  // (MainBoard) rather than with the shell, and once there it stays, so it
+  // can play its closing animation.
+  const [wasOpened, setWasOpened] = useState(props.open);
+  if (props.open && !wasOpened) setWasOpened(true);
+  if (!wasOpened) return null;
+  return (
+    <Suspense fallback={null}>
+      <ActivityInbox {...props} feed={{ ...props.feed, haStates: names }} />
+    </Suspense>
+  );
 }

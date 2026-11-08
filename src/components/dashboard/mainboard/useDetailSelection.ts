@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { compactKindForEntity, hasCompactDetail } from '../../../compact/detail/CompactDeviceSheet';
+import { compactKindForEntity, hasCompactDetail } from '../../../compact/detail/compactDetailKinds';
 import type { HaEntityStore } from '../../../services/haEntityStore';
 import type { Widget } from '../../../types/dashboardModels';
 

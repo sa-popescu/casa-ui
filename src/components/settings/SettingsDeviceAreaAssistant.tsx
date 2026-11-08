@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { ArrowLeft, Check, CircleAlert, Loader2, MapPin, ShieldAlert } from 'lucide-react';
 import type { HaArea } from '../../hooks/useHaLiveConnection';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -324,7 +324,7 @@ export function SettingsDeviceAreaAssistant({
   return createPortal(
     <AnimatePresence>
       {isOpen ? (
-        <motion.div
+        <m.div
           className="fixed inset-0 z-[200] flex items-stretch justify-stretch p-0 md:items-center md:justify-center md:p-8"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
@@ -337,7 +337,7 @@ export function SettingsDeviceAreaAssistant({
             className="absolute inset-0 bg-[color:var(--ui-scrim)]"
           />
 
-          <motion.div
+          <m.div
             role="dialog"
             aria-modal="true"
             aria-label={t('settings.deviceAreas.title')}
@@ -467,8 +467,8 @@ export function SettingsDeviceAreaAssistant({
                 </ul>
               )}
             </div>
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       ) : null}
     </AnimatePresence>,
     document.body,

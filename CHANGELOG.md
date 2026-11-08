@@ -128,6 +128,19 @@
 
 ### Changed
 
+- Casa UI starts with less to download: 1.45 MB before Home is drawn instead
+  of 1.87 MB, and 0.32 MB for the first file instead of 0.60 MB. The setup
+  wizard, the detail sheets, the Activity inbox and the animations are no
+  longer part of the start: the sheets and the inbox are fetched while the
+  screen is idle right after, the animations just after the first render
+  (until then things appear without animating) and the wizard only on a
+  browser that has not been set up. The Home page downloads together with
+  the shell instead of after it. The wall tablet screensaver stays in the
+  first download, so it shows even when the network is down. The bundle
+  budget now also checks the cold start.
+- The trend lines on Settings › System (processor, latency) are drawn as
+  plain SVG; the chart library behind them (recharts, about 0.45 MB with what
+  it needs) is gone from the app and its dependencies.
 - "This device" (this browser as a screen, its camera) and wall tablet mode
   moved from Settings to Devices › This device; Settings keeps one row that
   leads there, and the old addresses (/settings/tablet,

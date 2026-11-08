@@ -1,6 +1,6 @@
 import React, { useEffect, useId, useRef } from 'react';
 import { createPortal } from 'react-dom';
-import { AnimatePresence, motion } from 'framer-motion';
+import { AnimatePresence, m } from 'framer-motion';
 import { X } from 'lucide-react';
 import clsx from 'clsx';
 import { useI18n } from '../../i18n/I18nProvider';
@@ -189,7 +189,7 @@ export function GlassModal({
   const modal = (
     <AnimatePresence>
       {isOpen ? (
-        <motion.div
+        <m.div
           className={overlayClassName}
           style={{ zIndex }}
           initial={{ opacity: 0 }}
@@ -203,7 +203,7 @@ export function GlassModal({
             onClick={dismissible ? onClose : undefined}
           />
 
-          <motion.div
+          <m.div
             ref={panelRef}
             role="dialog"
             aria-modal="true"
@@ -246,8 +246,8 @@ export function GlassModal({
 
             {children ? <div className={clsx('mt-5 min-h-0 flex-1 overflow-y-auto overscroll-contain glass-scrollbar', bodyClassName)}>{children}</div> : null}
             {footer ? <footer className={clsx('mt-auto flex shrink-0 items-center justify-end gap-3 pt-5', footerClassName)}>{footer}</footer> : null}
-          </motion.div>
-        </motion.div>
+          </m.div>
+        </m.div>
       ) : null}
     </AnimatePresence>
   );
