@@ -59,19 +59,20 @@ because Home Assistant runs only on Linux with Python 3.14:
 `npm run verify` does not run them, so you need no Python to work on the app.
 
 Keep the virtual environments outside the worktree, so the linters never walk
-into one: `..\casaui-venv` on Windows and `~/.venvs/casaui` in WSL.
+into one, and outside the projects folder, so it holds only projects:
+`~\.venvs\casaui` on Windows and `~/.venvs/casaui` in WSL.
 
 On Windows, once:
 
 ```powershell
-python -m venv ..\casaui-venv
-..\casaui-venv\Scripts\python -m pip install -r tests\python\requirements-plain.txt
+python -m venv $HOME\.venvs\casaui
+~\.venvs\casaui\Scripts\python -m pip install -r tests\python\requirements-plain.txt
 ```
 
 and then each time:
 
 ```powershell
-..\casaui-venv\Scripts\python -m pytest tests\python\plain
+~\.venvs\casaui\Scripts\python -m pytest tests\python\plain
 ```
 
 In WSL, once (uv brings Python 3.14 without touching the system's packages):
