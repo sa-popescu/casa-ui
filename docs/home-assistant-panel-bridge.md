@@ -71,6 +71,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/device/register", "casaui/device/poll", "casaui/device/state", "casaui/device/list",
   "casaui/device/command", "casaui/device/forget", "casaui/device/link_music",
   "casaui/device/camera_streams", "casaui/device/camera_set", "casaui/device/camera_offer",
+  "casaui/device/seen", "casaui/device/note", "casaui/device/log",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
@@ -573,7 +574,8 @@ const isValidMusicMessage = (message) => {
 const DEVICE_ID = /^[a-f0-9]{32}$/;
 const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
 const DEVICE_STATE_KEYS = new Set(["playback", "volume", "muted", "position", "duration", "audio", "visible", "page",
-  "battery", "charging", "screen", "app", "version", "camera", "dim", "locked"]);
+  "battery", "charging", "screen", "app", "version", "camera", "dim", "locked", "recovery"]);
+const DEVICE_MESSAGE_ID = /^[a-f0-9]{16}$/;
 const DEVICE_CAMERA_STREAM = /^[a-z0-9_]{1,40}$/;
 const isDeviceLine = (value, maximum) => {
   if (typeof value !== "string") return false;
@@ -618,9 +620,25 @@ const isValidDeviceMessage = (message) => {
       if (message.command === "rename") {
         return musicExactKeys(message, ["type", "device_id", "command", "name"]) && isDeviceLine(message.name, 60);
       }
+      if (message.command === "recovery") {
+        // Whether the device reloads itself once Home Assistant answers again.
+        return musicExactKeys(message, ["type", "device_id", "command", "enabled"]) && typeof message.enabled === "boolean";
+      }
+      // message: keep and chime, when there, are true (left out, the message goes away by itself, silently).
       if (message.command !== "message" || !isDeviceLine(message.text, 300)) return false;
-      return musicExactKeys(message, ["type", "device_id", "command", "text"]) ||
-        (musicExactKeys(message, ["type", "device_id", "command", "text", "keep"]) && message.keep === true);
+      return musicExactKeys(message, ["type", "device_id", "command", "text"], ["keep", "chime"]) &&
+        (!("keep" in message) || message.keep === true) && (!("chime" in message) || message.chime === true);
+    case "casaui/device/seen":
+      // Exactly { type, device_id, message_id }: the id the integration gave the message.
+      return musicExactKeys(message, ["type", "device_id", "message_id"]) &&
+        typeof message.message_id === "string" && DEVICE_MESSAGE_ID.test(message.message_id);
+    case "casaui/device/note":
+      // Exactly { type, device_id, event: "recovered", offline_seconds }: 0 to 30 days.
+      return musicExactKeys(message, ["type", "device_id", "event", "offline_seconds"]) &&
+        message.event === "recovered" && Number.isInteger(message.offline_seconds) &&
+        message.offline_seconds >= 0 && message.offline_seconds <= 2592000;
+    case "casaui/device/log":
+      // Exactly { type, device_id }, like forget and link_music below.
     case "casaui/device/forget":
     case "casaui/device/link_music":
       return musicExactKeys(message, ["type", "device_id"]);
@@ -1285,9 +1303,12 @@ When a sensor last reported comes from `casaui/entity/last_reported` (`custom_co
 The device commands (`custom_components/casaui/devices.py`) let a browser that opted in be played on and controlled; any signed-in user may send them, and the shapes are exact:
 
 - `casaui/device/register` with `{ device_id, name }` registers this browser (the id is 32 hexadecimal characters it made itself) or renames it, and answers `{ device_id, name, entity_id, music_player, online, state, title }`;
-- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible`, `page`, `battery`, `charging`, `screen`, `app`, `version`, `camera`, `dim` and `locked`;
+- `casaui/device/poll` with `{ device_id, state }` waits up to 10 seconds for commands and answers `{ commands }`; `casaui/device/state` with the same fields reports a change at once. `state` holds only `playback`, `volume`, `muted`, `position`, `duration`, `audio`, `visible`, `page`, `battery`, `charging`, `screen`, `app`, `version`, `camera`, `dim`, `locked` and `recovery`;
 - `casaui/device/list` answers `{ devices }`;
-- `casaui/device/command` with `{ device_id, command }` sends `reload`, `sleep` or `wake` (the screensaver, shown or dismissed; `wake` also ends a black screen), `black` (the page turns black), `dim` (plus `level`, a dark layer of 0 to 90 percent), `lock` (plus `seconds`, 5 to 600, for which the device ignores touches) or `unlock`, `rename` (plus `name`, one line of at most 60 characters, which the device keeps as its own), `camera_on` or `camera_off` (the device's own camera; `camera_on` is answered to administrators only, and obeyed only by a device whose owner allowed it there), `navigate` (plus `route`, a Casa UI route) or `message` (plus `text`, one line of at most 300 characters, and optionally `keep: true`, which leaves it on the screen until someone closes it);
+- `casaui/device/command` with `{ device_id, command }` sends `reload`, `sleep` or `wake` (the screensaver, shown or dismissed; `wake` also ends a black screen), `black` (the page turns black), `dim` (plus `level`, a dark layer of 0 to 90 percent), `lock` (plus `seconds`, 5 to 600, for which the device ignores touches) or `unlock`, `rename` (plus `name`, one line of at most 60 characters, which the device keeps as its own), `camera_on` or `camera_off` (the device's own camera; `camera_on` is answered to administrators only, and obeyed only by a device whose owner allowed it there), `navigate` (plus `route`, a Casa UI route), `recovery` (plus `enabled`, true or false: whether the device reloads itself once Home Assistant answers again after it lost touch) or `message` (plus `text`, one line of at most 300 characters, and optionally `keep: true`, which leaves it on the screen until someone closes it, and `chime: true`, a short sound as it appears). A message is answered with `{ device_id, online, message_id }`: the id the integration gave it, which the device gets with the message;
+- `casaui/device/seen` with `{ device_id, message_id }` (`message_id` 16 lowercase hexadecimal characters) says someone tapped "Seen" on the device's last message; `casaui/device/list` then shows it under `last_message` (`{ id, text, from, sent_at, seen_at }`, the times in seconds since 1970);
+- `casaui/device/note` with `{ device_id, event, offline_seconds }`, `event` exactly `recovered` and `offline_seconds` a whole number of 0 to 2 592 000, says the device came back by reloading itself after that long without Home Assistant;
+- `casaui/device/log` with `{ device_id }` answers `{ device_id, events }`, the device's connection log of the last 14 days: `{ at, kind, cause, seconds }`, `kind` `offline` (with `cause` `restart`, `network`, `hidden`, `reload` or `unknown`) or `online` (with `cause` `recovered` and `seconds` when it reloaded itself);
 - `casaui/device/camera_streams` (exactly `{ type }`) lists the go2rtc streams with no source, which a device can publish its camera into, and `casaui/device/camera_set` with `{ device_id, stream }` gives a device one of them (or `null` for none); both are answered to administrators only;
 - `casaui/device/camera_offer` with `{ device_id, sdp }` hands the device's WebRTC offer to go2rtc for the stream chosen for it and answers `{ sdp }`; nothing but that stream can be published into;
 - `casaui/device/link_music` with `{ device_id }` adds the device's media player to Music Assistant's Home Assistant players;

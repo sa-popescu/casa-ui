@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
+import { DEVICE_LOG_TYPE, parseConnectionLog, type ConnectionEvent } from '../../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import { Group } from '../../devices/deviceSettingsUi';
 import {
@@ -9,6 +10,7 @@ import {
   summarizeConnection,
   type ConnectionHistory,
 } from './connectionHistory';
+import { causeOfOutage } from './connectionCauses';
 import { formatSpan } from './screenModel';
 
 // The log is read again this often while the page shows.
@@ -16,10 +18,22 @@ const REFRESH_MS = 5 * 60_000;
 
 type Status = 'loading' | 'ready' | 'failed';
 
-function useConnectionHistory(entityId: string | null, callApi: DashboardHaApiCaller | undefined, connected: boolean) {
-  const [state, setState] = useState<{ status: Status; history: ConnectionHistory | null; at: number }>({
+function useConnectionHistory(
+  entityId: string | null,
+  deviceId: string,
+  callApi: DashboardHaApiCaller | undefined,
+  connected: boolean,
+) {
+  const [state, setState] = useState<{
+    status: Status;
+    history: ConnectionHistory | null;
+    // Why each drop happened, from the integration (1.8.0 and later).
+    events: ConnectionEvent[];
+    at: number;
+  }>({
     status: 'loading',
     history: null,
+    events: [],
     at: Date.now(),
   });
   const callApiRef = useRef(callApi);
@@ -33,11 +47,20 @@ function useConnectionHistory(entityId: string | null, callApi: DashboardHaApiCa
       if (!call) return;
       const now = Date.now();
       try {
-        const answer = await call(buildConnectionHistoryRequest(entityId, now), { reportError: false, throwOnError: true });
+        const [answer, log] = await Promise.all([
+          call(buildConnectionHistoryRequest(entityId, now), { reportError: false, throwOnError: true }),
+          // Without the log (an older integration or parent) the outages show without a cause.
+          call({ type: DEVICE_LOG_TYPE, device_id: deviceId }, { reportError: false, throwOnError: true }).catch(() => null),
+        ]);
         if (cancelled) return;
         const rows = parseStateRows(answer, entityId);
         const start = now - CONNECTION_HISTORY_DAYS * 86_400_000;
-        setState({ status: 'ready', history: summarizeConnection(rows, start, now), at: now });
+        setState({
+          status: 'ready',
+          history: summarizeConnection(rows, start, now),
+          events: parseConnectionLog(log) ?? [],
+          at: now,
+        });
       } catch {
         if (!cancelled) setState((current) => ({ ...current, status: current.history ? 'ready' : 'failed' }));
       }
@@ -48,7 +71,7 @@ function useConnectionHistory(entityId: string | null, callApi: DashboardHaApiCa
       cancelled = true;
       window.clearInterval(timer);
     };
-  }, [connected, entityId]);
+  }, [connected, deviceId, entityId]);
 
   return state;
 }
@@ -60,15 +83,17 @@ function useConnectionHistory(entityId: string | null, callApi: DashboardHaApiCa
  */
 export function ConnectionGroup({
   entityId,
+  deviceId,
   callApi,
   connected,
 }: {
   entityId: string | null;
+  deviceId: string;
   callApi: DashboardHaApiCaller | undefined;
   connected: boolean;
 }) {
   const { t, formatDate, formatNumber } = useI18n();
-  const { status, history, at } = useConnectionHistory(entityId, callApi, connected);
+  const { status, history, events, at } = useConnectionHistory(entityId, deviceId, callApi, connected);
   if (!entityId) return null;
 
   const dayLabel = (start: number, index: number) =>
@@ -115,18 +140,29 @@ export function ConnectionGroup({
               <span className="cx-eq-muted">{t('equipment.connection.noOutages')}</span>
             ) : (
               <ul className="cx-eq-rows">
-                {history.outages.map((outage) => (
-                  <li key={outage.from} className="cx-eq-row">
-                    <span className="cx-eq-row__text">
-                      <span>{time(outage.from)}</span>
-                      <span className="cx-eq-muted">
-                        {outage.to === null
-                          ? t('equipment.connection.stillOffline', { span: formatSpan(at - outage.from, t) })
-                          : t('equipment.connection.outage', { span: formatSpan(outage.to - outage.from, t) })}
+                {history.outages.map((outage) => {
+                  const { cause, recoveredAfter } = causeOfOutage(outage, events);
+                  const length =
+                    outage.to === null
+                      ? t('equipment.connection.stillOffline', { span: formatSpan(at - outage.from, t) })
+                      : t('equipment.connection.outage', { span: formatSpan(outage.to - outage.from, t) });
+                  return (
+                    <li key={outage.from} className="cx-eq-row" data-testid="screen-outage">
+                      <span className="cx-eq-row__text">
+                        <span>{time(outage.from)}</span>
+                        <span className="cx-eq-muted">
+                          {[
+                            length,
+                            cause ? t(`equipment.connection.cause.${cause}`) : null,
+                            recoveredAfter !== null ? t('equipment.connection.recovered') : null,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')}
+                        </span>
                       </span>
-                    </span>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             )}
           </>

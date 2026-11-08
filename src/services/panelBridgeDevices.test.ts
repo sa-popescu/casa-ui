@@ -35,6 +35,7 @@ const ID = '0123456789abcdef0123456789abcdef';
 const STATE = {
   playback: 'playing', volume: 0.6, muted: false, position: 12.5, duration: null, audio: true, visible: true, page: '/media',
   battery: 81, charging: false, screen: 'black', app: 'installed', version: '1.6.0', camera: 'live', dim: 40, locked: true,
+  recovery: true,
 };
 // What a device says under a parent page that was not reloaded since an update.
 const BASE_STATE = Object.fromEntries(DEVICE_BASE_STATE_KEYS.map((key) => [key, STATE[key]]));
@@ -102,6 +103,26 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['a message', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata' }, true],
   ['a message that stays', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', keep: true }, true],
   ['a message with keep off', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', keep: false }, false],
+  ['a message with a chime', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', chime: true }, true],
+  ['a message that stays, with a chime', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', keep: true, chime: true }, true],
+  ['a message with the chime off', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', chime: false }, false],
+  ['a message with a sound of its own', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'Masa e gata', sound: 'bell' }, false],
+  ['recovery off', { type: 'casaui/device/command', device_id: ID, command: 'recovery', enabled: false }, true],
+  ['recovery on', { type: 'casaui/device/command', device_id: ID, command: 'recovery', enabled: true }, true],
+  ['recovery as a word', { type: 'casaui/device/command', device_id: ID, command: 'recovery', enabled: 'yes' }, false],
+  ['recovery without saying which', { type: 'casaui/device/command', device_id: ID, command: 'recovery' }, false],
+  ['seen', { type: 'casaui/device/seen', device_id: ID, message_id: '0123456789abcdef' }, true],
+  ['seen with an id in capitals', { type: 'casaui/device/seen', device_id: ID, message_id: '0123456789ABCDEF' }, false],
+  ['seen with a short id', { type: 'casaui/device/seen', device_id: ID, message_id: '0123' }, false],
+  ['seen without an id', { type: 'casaui/device/seen', device_id: ID }, false],
+  ['seen with a text', { type: 'casaui/device/seen', device_id: ID, message_id: '0123456789abcdef', text: 'ok' }, false],
+  ['a note of recovery', { type: 'casaui/device/note', device_id: ID, event: 'recovered', offline_seconds: 640 }, true],
+  ['a note of another event', { type: 'casaui/device/note', device_id: ID, event: 'crashed', offline_seconds: 640 }, false],
+  ['a note of 31 days', { type: 'casaui/device/note', device_id: ID, event: 'recovered', offline_seconds: 2_678_400 }, false],
+  ['a note of a fraction', { type: 'casaui/device/note', device_id: ID, event: 'recovered', offline_seconds: 1.5 }, false],
+  ['the log', { type: 'casaui/device/log', device_id: ID }, true],
+  ['the log of every device', { type: 'casaui/device/log' }, false],
+  ['the log since a date', { type: 'casaui/device/log', device_id: ID, since: 0 }, false],
   ['an empty message', { type: 'casaui/device/command', device_id: ID, command: 'message', text: ' ' }, false],
   ['a message of 301 characters', { type: 'casaui/device/command', device_id: ID, command: 'message', text: 'x'.repeat(301) }, false],
   ['play from another user', { type: 'casaui/device/command', device_id: ID, command: 'play', url: '/api/x' }, false],
@@ -114,8 +135,8 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
 ];
 
 describe('panel bridge devices', () => {
-  it('allows the ten commands on both sides', () => {
-    expect(DEVICE_MESSAGE_TYPES).toHaveLength(10);
+  it('allows the thirteen commands on both sides', () => {
+    expect(DEVICE_MESSAGE_TYPES).toHaveLength(13);
     for (const type of DEVICE_MESSAGE_TYPES) {
       expect(bridge.ALLOWED_WS_TYPES.has(type)).toBe(true);
     }
@@ -175,6 +196,8 @@ describe('device answers', () => {
       cameraStream: 'tableta_windows',
       camera: 'live',
       seenAt: 1791230000000,
+      recovery: null,
+      lastMessage: null,
     });
     expect(parseDeviceInfo({ ...device, camera_stream: 'rtsp://x' })?.cameraStream).toBeNull();
     expect(parseCameraStreams({ streams: ['tableta_windows', 'RTSP://x', 4] })).toEqual(['tableta_windows']);
@@ -206,6 +229,10 @@ describe('device answers', () => {
         { command: 'navigate', route: 'javascript:alert(1)' },
         { command: 'message', text: ' Hello ', from: 'Andrei' },
         { command: 'message', text: 'Stay', from: null, keep: true },
+        { command: 'message', text: 'Ring', from: 'Andrei', chime: true, id: '0123456789abcdef' },
+        { command: 'message', text: 'Odd id', from: null, id: 'not-an-id' },
+        { command: 'recovery', enabled: false },
+        { command: 'recovery', enabled: 'no' },
         { command: 'exec', text: 'x' },
         { command: 'black' },
         { command: 'dim', level: 30 },
@@ -226,8 +253,11 @@ describe('device answers', () => {
       { command: 'play', url: '/api/casaui/device/stream/abc', title: 'Song', artist: null },
       { command: 'volume', level: 0.4 },
       { command: 'navigate', route: '/media' },
-      { command: 'message', text: 'Hello', from: 'Andrei', keep: false },
-      { command: 'message', text: 'Stay', from: null, keep: true },
+      { command: 'message', text: 'Hello', from: 'Andrei', keep: false, chime: false, id: null },
+      { command: 'message', text: 'Stay', from: null, keep: true, chime: false, id: null },
+      { command: 'message', text: 'Ring', from: 'Andrei', keep: false, chime: true, id: '0123456789abcdef' },
+      { command: 'message', text: 'Odd id', from: null, keep: false, chime: false, id: null },
+      { command: 'recovery', enabled: false },
       { command: 'black' },
       { command: 'dim', level: 30 },
       { command: 'lock', seconds: 30 },

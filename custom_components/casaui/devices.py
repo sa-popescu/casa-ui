@@ -22,9 +22,20 @@ Websocket commands, for any signed-in user unless noted:
 * ``casaui/device/list`` answers every device with whether it is online;
 * ``casaui/device/command`` ``{device_id, command, ...}`` sends ``reload``,
   ``navigate`` (``route``), ``message`` (``text``, kept on screen with
-  ``keep``), what the screen shows (``sleep``, ``wake``, ``black``, ``dim``
-  with ``level``), ``lock`` (``seconds``) and ``unlock`` for its touches, or
-  ``rename`` (``name``);
+  ``keep``, announced with a short sound with ``chime``), what the screen
+  shows (``sleep``, ``wake``, ``black``, ``dim`` with ``level``), ``lock``
+  (``seconds``) and ``unlock`` for its touches, ``rename`` (``name``), or
+  ``recovery`` (``enabled``: whether the page reloads itself once Home
+  Assistant answers again after it lost touch);
+* ``casaui/device/seen`` ``{device_id, message_id}``: the device says someone
+  tapped "Seen" on that message; the list then tells the sender when;
+* ``casaui/device/note`` ``{device_id, event, offline_seconds}``: the device
+  says it came back by reloading itself (``event`` is ``recovered``) after
+  that long without Home Assistant;
+* ``casaui/device/log`` ``{device_id}`` answers the device's connection log:
+  when it went quiet and why, as far as Home Assistant can tell (Home
+  Assistant restarted, several screens dropped at once, its page was hidden
+  or its screen off, it was reloaded from afar), and when it came back;
 * ``casaui/device/link_music`` ``{device_id}`` adds the device's media player
   to Music Assistant's Home Assistant players, so the library and the
   streaming providers can play on it;
@@ -56,6 +67,7 @@ from yarl import URL
 
 from homeassistant.components import websocket_api
 from homeassistant.components.http import HomeAssistantView
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP
 from homeassistant.core import HomeAssistant, callback
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
@@ -69,6 +81,11 @@ _LOGGER = logging.getLogger(__name__)
 DATA_DEVICES = "devices"
 STORAGE_KEY = "casaui_devices"
 STORAGE_VERSION = 1
+# The connection log changes far more often than the devices, so it has a
+# file of its own and is written a few seconds after a change.
+LOG_STORAGE_KEY = "casaui_device_log"
+LOG_STORAGE_VERSION = 1
+LOG_SAVE_DELAY_SECONDS = 5
 
 REGISTER_TYPE = "casaui/device/register"
 POLL_TYPE = "casaui/device/poll"
@@ -80,6 +97,9 @@ LINK_MUSIC_TYPE = "casaui/device/link_music"
 CAMERA_STREAMS_TYPE = "casaui/device/camera_streams"
 CAMERA_SET_TYPE = "casaui/device/camera_set"
 CAMERA_OFFER_TYPE = "casaui/device/camera_offer"
+SEEN_TYPE = "casaui/device/seen"
+NOTE_TYPE = "casaui/device/note"
+LOG_TYPE = "casaui/device/log"
 # Music Assistant's provider for Home Assistant media players and the setting
 # that lists the entities it plays on (its player id is the entity id).
 MA_DOMAIN = "music_assistant"
@@ -131,6 +151,26 @@ WEBRTC_DOMAIN = "webrtc"
 GO2RTC_DEFAULT_URL = "http://localhost:1984/"
 GO2RTC_TIMEOUT = aiohttp.ClientTimeout(total=10)
 MAX_VERSION_LENGTH = 40
+# A message the integration handed to a device, by the id it gave it.
+MESSAGE_ID = re.compile(r"^[a-f0-9]{16}$")
+# The connection log: what is kept per device, and for how long.
+MAX_LOG_EVENTS = 100
+LOG_SECONDS = 14 * 24 * 60 * 60
+# Screens that went quiet this close together lost the network (or Home
+# Assistant's address) together; one screen alone is something of its own.
+SHARED_OUTAGE_SECONDS = 90
+# A screen that goes quiet this soon after it was asked to reload is reloading.
+RELOAD_WINDOW_SECONDS = 60
+# A note of a recovery is put on the return logged this long before it.
+NOTE_WINDOW_SECONDS = 120
+MAX_OFFLINE_SECONDS = 30 * 24 * 60 * 60
+# Why a screen went quiet: Home Assistant stopped, the network went (several
+# screens at once), its page was hidden or its screen turned off, it was
+# reloaded from afar, or nothing Home Assistant can tell.
+OFFLINE_CAUSES = ("restart", "network", "hidden", "reload", "unknown")
+# How a screen came back: by itself, or by reloading itself (recovery).
+ONLINE_CAUSES = ("recovered",)
+NOTE_EVENTS = ("recovered",)
 # What another user may ask of a device; playing goes through its media player.
 REMOTE_COMMANDS = (
     "reload",
@@ -145,9 +185,10 @@ REMOTE_COMMANDS = (
     "rename",
     "camera_on",
     "camera_off",
+    "recovery",
 )
 # The one field each of these commands carries.
-COMMAND_FIELDS = {"dim": "level", "lock": "seconds", "rename": "name"}
+COMMAND_FIELDS = {"dim": "level", "lock": "seconds", "rename": "name", "recovery": "enabled"}
 # Asking for a device's camera is for administrators.
 ADMIN_COMMANDS = ("camera_on",)
 # Headers of the upstream answer the browser needs to play and to seek.
@@ -176,6 +217,10 @@ class DeviceLimitError(DeviceError):
     code = "too_many_devices"
 
 
+class UnknownMessageError(DeviceError):
+    code = "unknown_message"
+
+
 # ── Validation ──────────────────────────────────────────────────────────────
 
 
@@ -195,6 +240,12 @@ def _line(maximum: int) -> Callable[[Any], str]:
         return text
 
     return validate
+
+
+def _message_id(value: Any) -> str:
+    if not isinstance(value, str) or not MESSAGE_ID.fullmatch(value):
+        raise vol.Invalid("expected a message id of 16 hexadecimal characters")
+    return value
 
 
 def _route(value: Any) -> str:
@@ -249,8 +300,32 @@ def clean_state(value: Any) -> dict[str, Any]:
         "camera": source.get("camera") if source.get("camera") in CAMERA_STATES else "off",
         "dim": _number(source.get("dim"), 0, MAX_DIM) or 0,
         "locked": source.get("locked") is True,
+        # Whether it reloads itself after losing Home Assistant; None from a
+        # page that does not say (an older one, or behind an older parent).
+        "recovery": source.get("recovery") if isinstance(source.get("recovery"), bool) else None,
         "version": _short(source.get("version"), MAX_VERSION_LENGTH),
     }
+
+
+def clean_log(value: Any) -> list[dict[str, Any]]:
+    """A stored connection log, with anything that is not an event of it dropped."""
+    events: list[dict[str, Any]] = []
+    for entry in value if isinstance(value, list) else []:
+        if not isinstance(entry, dict):
+            continue
+        at, kind, cause, seconds = entry.get("at"), entry.get("kind"), entry.get("cause"), entry.get("seconds")
+        if isinstance(at, bool) or not isinstance(at, (int, float)) or kind not in ("offline", "online"):
+            continue
+        causes = OFFLINE_CAUSES if kind == "offline" else ONLINE_CAUSES
+        events.append(
+            {
+                "at": float(at),
+                "kind": kind,
+                "cause": cause if cause in causes else None,
+                "seconds": seconds if isinstance(seconds, int) and not isinstance(seconds, bool) and seconds >= 0 else None,
+            }
+        )
+    return events[-MAX_LOG_EVENTS:]
 
 
 # ── The devices ─────────────────────────────────────────────────────────────
@@ -269,6 +344,10 @@ class DeviceRuntime:
         self.media: dict[str, Any] = {}
         self.stream_token: str | None = None
         self.online = False
+        # The last message handed to it, and whether someone tapped "Seen" on it.
+        self.last_message: dict[str, Any] | None = None
+        # When it was last asked to reload (seconds since 1970).
+        self.reload_sent_at: float | None = None
 
 
 class DevicesController:
@@ -277,11 +356,15 @@ class DevicesController:
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
         self._store: Store[dict[str, Any]] = Store(hass, STORAGE_VERSION, STORAGE_KEY)
+        self._log_store: Store[dict[str, Any]] = Store(hass, LOG_STORAGE_VERSION, LOG_STORAGE_KEY)
         self.devices: dict[str, dict[str, Any]] = {}
         self._runtime: dict[str, DeviceRuntime] = {}
         self._streams: dict[str, tuple[str, str, float]] = {}
         self._listeners: dict[str, set[Callable[[], None]]] = {}
         self._on_added: list[Callable[[str], None]] = []
+        # Each device's connection log, oldest first (see clean_log).
+        self.log: dict[str, list[dict[str, Any]]] = {}
+        self._stopping = False
         self._loaded = False
 
     async def async_load(self) -> None:
@@ -297,10 +380,19 @@ class DevicesController:
                     stream = record.get("camera_stream")
                     if isinstance(stream, str) and CAMERA_STREAM.fullmatch(stream):
                         self.devices[device_id]["camera_stream"] = stream
+        log_data = await self._log_store.async_load()
+        log = log_data.get("log") if isinstance(log_data, dict) else None
+        if isinstance(log, dict):
+            for device_id, events in log.items():
+                if device_id in self.devices:
+                    self.log[device_id] = clean_log(events)
         self._loaded = True
 
     def _save(self) -> None:
         self._store.async_delay_save(lambda: {"devices": self.devices}, 1)
+
+    def _save_log(self) -> None:
+        self._log_store.async_delay_save(lambda: {"log": self.log}, LOG_SAVE_DELAY_SECONDS)
 
     def runtime(self, device_id: str) -> DeviceRuntime:
         return self._runtime.setdefault(device_id, DeviceRuntime())
@@ -362,6 +454,8 @@ class DevicesController:
             runtime.waiter.set_result(None)
         del self.devices[device_id]
         self._runtime.pop(device_id, None)
+        if self.log.pop(device_id, None) is not None:
+            self._save_log()
         self._save()
         entities = er.async_get(self.hass)
         entity_id = entities.async_get_entity_id("media_player", DOMAIN, unique_id(device_id))
@@ -391,6 +485,9 @@ class DevicesController:
             "seen_at": round(runtime.state_at) if runtime.state_at else None,
             "state": runtime.state if online else None,
             "title": runtime.media.get("title") if online else None,
+            # The last message sent to it since Home Assistant started:
+            # { id, text, from, sent_at, seen_at }, the times in seconds since 1970.
+            "last_message": dict(runtime.last_message) if runtime.last_message else None,
         }
 
     def describe_all(self) -> list[dict[str, Any]]:
@@ -414,15 +511,112 @@ class DevicesController:
         """Queues a command for the device and wakes its waiting request."""
         self.require(device_id)
         runtime = self.runtime(device_id)
+        if command["command"] == "reload":
+            runtime.reload_sent_at = time.time()
         runtime.queue.append(command)
         del runtime.queue[:-MAX_QUEUED_COMMANDS]
         if runtime.waiter and not runtime.waiter.done():
             runtime.waiter.set_result(None)
 
     @callback
+    def async_send_message(self, device_id: str, text: str, sender: str | None, keep: bool, chime: bool) -> str:
+        """Queues a message with an id of its own, kept as the device's last one; answers the id."""
+        self.require(device_id)
+        message_id = secrets.token_hex(8)
+        self.runtime(device_id).last_message = {
+            "id": message_id,
+            "text": text,
+            "from": sender,
+            "sent_at": round(time.time()),
+            "seen_at": None,
+        }
+        self.send(
+            device_id,
+            {"command": "message", "text": text, "from": sender, "keep": keep, "chime": chime, "id": message_id},
+        )
+        return message_id
+
+    @callback
+    def async_seen(self, device_id: str, message_id: str) -> dict[str, Any]:
+        """Someone tapped "Seen" on the device's last message."""
+        self.require(device_id)
+        message = self.runtime(device_id).last_message
+        if message is None or message["id"] != message_id:
+            raise UnknownMessageError("This is not the last message sent to this device.")
+        if message["seen_at"] is None:
+            message["seen_at"] = round(time.time())
+            self._notify(device_id)
+        return {"device_id": device_id, "message_id": message_id, "seen_at": message["seen_at"]}
+
+    # ── The connection log ──────────────────────────────────────────────────
+
+    def _log_event(self, device_id: str, kind: str, at: float, cause: str | None = None) -> dict[str, Any]:
+        events = self.log.setdefault(device_id, [])
+        event = {"at": round(at, 1), "kind": kind, "cause": cause, "seconds": None}
+        events.append(event)
+        cutoff = time.time() - LOG_SECONDS
+        events[:] = [entry for entry in events if entry["at"] >= cutoff][-MAX_LOG_EVENTS:]
+        self._save_log()
+        return event
+
+    def _offline_cause(self, device_id: str, runtime: DeviceRuntime, at: float) -> str:
+        """Why the device went quiet at `at`, as far as Home Assistant can tell."""
+        if runtime.reload_sent_at is not None and abs(at - runtime.reload_sent_at) <= RELOAD_WINDOW_SECONDS:
+            return "reload"
+        if runtime.state.get("visible") is False or runtime.state.get("screen") == "hidden":
+            return "hidden"
+        shared = False
+        for other_id, events in self.log.items():
+            last = events[-1] if other_id != device_id and events else None
+            if (
+                last is not None
+                and last["kind"] == "offline"
+                and last["cause"] in ("unknown", "network")
+                and abs(last["at"] - at) <= SHARED_OUTAGE_SECONDS
+            ):
+                # The other screen went quiet with this one: the network, not that screen.
+                last["cause"] = "network"
+                shared = True
+        return "network" if shared else "unknown"
+
+    @callback
+    def async_note(self, device_id: str, event: str, offline_seconds: int) -> dict[str, Any]:
+        """The device came back by reloading itself after `offline_seconds` without Home Assistant."""
+        self.require(device_id)
+        events = self.log.setdefault(device_id, [])
+        now = time.time()
+        back = next(
+            (entry for entry in reversed(events) if entry["kind"] == "online" and now - entry["at"] <= NOTE_WINDOW_SECONDS),
+            None,
+        )
+        if back is None:
+            back = self._log_event(device_id, "online", now)
+        back["cause"] = event
+        back["seconds"] = offline_seconds
+        self._save_log()
+        return {"device_id": device_id}
+
+    def connection_log(self, device_id: str) -> list[dict[str, Any]]:
+        self.require(device_id)
+        return [dict(event) for event in self.log.get(device_id, [])]
+
+    @callback
+    def async_on_stop(self, _event: Any = None) -> None:
+        """Home Assistant is stopping: every screen still connected loses it now, for that reason."""
+        self._stopping = True
+        now = time.time()
+        for device_id in list(self.devices):
+            runtime = self.runtime(device_id)
+            if runtime.online:
+                runtime.online = False
+                self._log_event(device_id, "offline", now, "restart")
+
+    @callback
     def async_report(self, device_id: str, state: dict[str, Any]) -> None:
         self.require(device_id)
         runtime = self.runtime(device_id)
+        if not runtime.online and not self._stopping:
+            self._log_event(device_id, "online", time.time())
         runtime.last_seen = time.monotonic()
         runtime.online = True
         runtime.state = state
@@ -456,11 +650,17 @@ class DevicesController:
     @callback
     def async_check_presence(self, _now: Any = None) -> None:
         """Tells the media players of devices that went quiet."""
+        if self._stopping:
+            return
         for device_id in list(self.devices):
             runtime = self.runtime(device_id)
             online = self.is_online(device_id)
             if runtime.online and not online:
                 runtime.online = False
+                # It went quiet when it was last heard from, not at this check.
+                quiet_for = time.monotonic() - runtime.last_seen if runtime.last_seen is not None else 0.0
+                at = time.time() - quiet_for
+                self._log_event(device_id, "offline", at, self._offline_cause(device_id, runtime, at))
                 runtime.state = clean_state(None)
                 runtime.media = {}
                 self._drop_stream(runtime)
@@ -684,6 +884,8 @@ def _ws_list(hass: HomeAssistant, connection: websocket_api.ActiveConnection, ms
         vol.Optional("level"): _whole(0, MAX_DIM),
         vol.Optional("seconds"): _whole(MIN_LOCK_SECONDS, MAX_LOCK_SECONDS),
         vol.Optional("name"): _line(MAX_NAME_LENGTH),
+        vol.Optional("chime"): bool,
+        vol.Optional("enabled"): bool,
     }
 )
 @callback
@@ -691,17 +893,27 @@ def _ws_command(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
     def work() -> dict[str, Any]:
         if msg["command"] in ADMIN_COMMANDS and not connection.user.is_admin:
             raise DeviceError("Only an administrator may ask for a device's camera.")
+        controller = controller_of(hass)
+        if msg["command"] == "message":
+            if "text" not in msg:
+                raise DeviceError("A text is needed.")
+            message_id = controller.async_send_message(
+                msg["device_id"],
+                msg["text"],
+                _short(getattr(connection.user, "name", None), MAX_NAME_LENGTH),
+                keep=msg.get("keep") is True,
+                chime=msg.get("chime") is True,
+            )
+            return {
+                "device_id": msg["device_id"],
+                "online": controller.is_online(msg["device_id"]),
+                "message_id": message_id,
+            }
         command: dict[str, Any] = {"command": msg["command"]}
         if msg["command"] == "navigate":
             if "route" not in msg:
                 raise DeviceError("A route is needed.")
             command["route"] = msg["route"]
-        elif msg["command"] == "message":
-            if "text" not in msg:
-                raise DeviceError("A text is needed.")
-            command["text"] = msg["text"]
-            command["from"] = _short(getattr(connection.user, "name", None), MAX_NAME_LENGTH)
-            command["keep"] = msg.get("keep") is True
         elif msg["command"] in COMMAND_FIELDS:
             # The device keeps its own name, so a new one is handed to it and
             # comes back with its next registration.
@@ -709,11 +921,43 @@ def _ws_command(hass: HomeAssistant, connection: websocket_api.ActiveConnection,
             if field not in msg:
                 raise DeviceError(f"A {field} is needed.")
             command[field] = msg[field]
-        controller = controller_of(hass)
         controller.send(msg["device_id"], command)
         return {"device_id": msg["device_id"], "online": controller.is_online(msg["device_id"])}
 
     _answer(connection, msg, work)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): SEEN_TYPE, vol.Required("device_id"): _device_id, vol.Required("message_id"): _message_id}
+)
+@callback
+def _ws_seen(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    _answer(connection, msg, lambda: controller_of(hass).async_seen(msg["device_id"], msg["message_id"]))
+
+
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): NOTE_TYPE,
+        vol.Required("device_id"): _device_id,
+        vol.Required("event"): vol.In(NOTE_EVENTS),
+        vol.Required("offline_seconds"): _whole(0, MAX_OFFLINE_SECONDS),
+    }
+)
+@callback
+def _ws_note(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    _answer(
+        connection, msg, lambda: controller_of(hass).async_note(msg["device_id"], msg["event"], msg["offline_seconds"])
+    )
+
+
+@websocket_api.websocket_command({vol.Required("type"): LOG_TYPE, vol.Required("device_id"): _device_id})
+@callback
+def _ws_log(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    _answer(
+        connection,
+        msg,
+        lambda: {"device_id": msg["device_id"], "events": controller_of(hass).connection_log(msg["device_id"])},
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): FORGET_TYPE, vol.Required("device_id"): _device_id})
@@ -892,6 +1136,9 @@ COMMANDS = (
     _ws_camera_streams,
     _ws_camera_set,
     _ws_camera_offer,
+    _ws_seen,
+    _ws_note,
+    _ws_log,
 )
 
 
@@ -904,3 +1151,5 @@ async def async_register_devices(hass: HomeAssistant) -> None:
     for command in COMMANDS:
         websocket_api.async_register_command(hass, command)
     async_track_time_interval(hass, controller.async_check_presence, PRESENCE_CHECK, cancel_on_shutdown=True)
+    # The screens still connected when Home Assistant stops lose it for that reason.
+    hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, controller.async_on_stop)

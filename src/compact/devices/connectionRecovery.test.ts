@@ -1,5 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
+  markRecoveryNoted,
+  pendingRecoveryNote,
+  RECOVERY_NOTE_WINDOW_MS,
   RECOVERY_MAX_RELOADS,
   RECOVERY_RESUME_GRACE_MS,
   RECOVERY_STALE_MS,
@@ -77,7 +80,7 @@ describe('the reload record', () => {
     expect(noteRecoveryReload(NOW, 180_000, storage)).toBe(true);
     const record = readRecoveryRecord(storage);
     expect(record.reloads).toEqual([NOW]);
-    expect(record.last).toEqual({ at: NOW, reason: 'stale', offlineMs: 180_000 });
+    expect(record.last).toEqual({ at: NOW, reason: 'stale', offlineMs: 180_000, noted: false });
   });
 
   it('reads nothing from a damaged record', () => {
@@ -132,5 +135,46 @@ describe('reloadWholeApp', () => {
     } as unknown as Window;
     reloadWholeApp(foreign);
     expect(foreignReload).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('the note of a recovery', () => {
+  function memoryStorage(): Storage {
+    const values = new Map<string, string>();
+    return {
+      get length() {
+        return values.size;
+      },
+      clear: () => values.clear(),
+      getItem: (key) => values.get(key) ?? null,
+      key: (index) => [...values.keys()][index] ?? null,
+      removeItem: (key) => void values.delete(key),
+      setItem: (key, value) => void values.set(key, value),
+    };
+  }
+
+  it('is due once, right after the reload, with the seconds the page was away', () => {
+    const storage = memoryStorage();
+    const at = 1_000_000_000;
+    noteRecoveryReload(at, 125_400, storage);
+
+    expect(pendingRecoveryNote(at + 4_000, storage)).toBe(125);
+    markRecoveryNoted(storage);
+    expect(pendingRecoveryNote(at + 5_000, storage)).toBeNull();
+  });
+
+  it('is not due long after the reload, or with nothing stored', () => {
+    const storage = memoryStorage();
+    expect(pendingRecoveryNote(1_000, storage)).toBeNull();
+    noteRecoveryReload(1_000, 60_000, storage);
+    expect(pendingRecoveryNote(1_000 + RECOVERY_NOTE_WINDOW_MS + 1, storage)).toBeNull();
+  });
+
+  it('is due again for the next reload', () => {
+    const storage = memoryStorage();
+    noteRecoveryReload(1_000, 60_000, storage);
+    markRecoveryNoted(storage);
+    noteRecoveryReload(9_000, 30_000, storage);
+    expect(pendingRecoveryNote(10_000, storage)).toBe(30);
   });
 });

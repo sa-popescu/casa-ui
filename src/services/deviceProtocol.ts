@@ -17,6 +17,11 @@ export const DEVICE_LINK_MUSIC_TYPE = 'casaui/device/link_music';
 export const DEVICE_CAMERA_STREAMS_TYPE = 'casaui/device/camera_streams';
 export const DEVICE_CAMERA_SET_TYPE = 'casaui/device/camera_set';
 export const DEVICE_CAMERA_OFFER_TYPE = 'casaui/device/camera_offer';
+// The device says someone tapped "Seen" on a message, that it came back by
+// reloading itself, and anyone may read a device's connection log.
+export const DEVICE_SEEN_TYPE = 'casaui/device/seen';
+export const DEVICE_NOTE_TYPE = 'casaui/device/note';
+export const DEVICE_LOG_TYPE = 'casaui/device/log';
 
 export const DEVICE_MESSAGE_TYPES = [
   DEVICE_REGISTER_TYPE,
@@ -29,10 +34,14 @@ export const DEVICE_MESSAGE_TYPES = [
   DEVICE_CAMERA_STREAMS_TYPE,
   DEVICE_CAMERA_SET_TYPE,
   DEVICE_CAMERA_OFFER_TYPE,
+  DEVICE_SEEN_TYPE,
+  DEVICE_NOTE_TYPE,
+  DEVICE_LOG_TYPE,
 ] as const;
 
 export const DEVICE_REMOTE_COMMANDS = [
   'reload', 'navigate', 'message', 'sleep', 'wake', 'black', 'dim', 'lock', 'unlock', 'rename', 'camera_on', 'camera_off',
+  'recovery',
 ] as const;
 export type DeviceRemoteCommand = (typeof DEVICE_REMOTE_COMMANDS)[number];
 export const DEVICE_PLAYBACK_STATES = ['idle', 'playing', 'paused'] as const;
@@ -57,6 +66,8 @@ export const DEVICE_MAX_DIM = 90;
 // How long a device may ignore touches; it always unlocks by itself.
 export const DEVICE_MIN_LOCK_SECONDS = 5;
 export const DEVICE_MAX_LOCK_SECONDS = 600;
+// How long a device may say it was away when it reloaded itself: 30 days.
+export const DEVICE_MAX_OFFLINE_SECONDS = 30 * 24 * 60 * 60;
 
 // What a device says about itself with every request.
 export type DeviceState = {
@@ -80,6 +91,9 @@ export type DeviceState = {
   dim: number;
   // Whether it ignores touches for now.
   locked: boolean;
+  // Whether it reloads itself once Home Assistant answers again after it lost
+  // touch (connectionRecovery.ts).
+  recovery: boolean;
 };
 
 // The state keys the parent page of release 1.7.1 lets through. They mirror a
@@ -91,7 +105,7 @@ export const DEVICE_BASE_STATE_KEYS = [
   'battery', 'charging', 'screen', 'app', 'version', 'camera',
 ] as const;
 
-const STATE_KEYS: readonly string[] = [...DEVICE_BASE_STATE_KEYS, 'dim', 'locked'];
+const STATE_KEYS: readonly string[] = [...DEVICE_BASE_STATE_KEYS, 'dim', 'locked', 'recovery'];
 
 // Mirrors DEVICE_ID, DEVICE_ROUTE and the control characters in the bridge doc.
 const DEVICE_ID = /^[a-f0-9]{32}$/;
@@ -100,6 +114,12 @@ const DEVICE_ROUTE = /^\/(?!\/)[A-Za-z0-9/_?=&.-]{0,200}$/;
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 // A go2rtc stream a device publishes its camera into.
 const CAMERA_STREAM = /^[a-z0-9_]{1,40}$/;
+// The id the integration gives each message it hands to a device.
+const MESSAGE_ID = /^[a-f0-9]{16}$/;
+
+export function isMessageId(value: unknown): value is string {
+  return typeof value === 'string' && MESSAGE_ID.test(value);
+}
 
 export function isCameraStream(value: unknown): value is string {
   return typeof value === 'string' && CAMERA_STREAM.test(value);
@@ -189,16 +209,31 @@ export function isValidDeviceMessage(message: Record<string, unknown>): boolean 
       if (message.command === 'rename') {
         return hasOnlyKeys(message, ['type', 'device_id', 'command', 'name']) && isDeviceName(message.name);
       }
+      if (message.command === 'recovery') {
+        return hasOnlyKeys(message, ['type', 'device_id', 'command', 'enabled']) && typeof message.enabled === 'boolean';
+      }
       if (message.command === 'message') {
-        // `keep` is only ever true: left out, the message goes away by itself.
+        // `keep` and `chime` are only ever true: left out, the message goes away
+        // by itself, and silently.
         return (
-          hasOnlyKeys(message, ['type', 'device_id', 'command', 'text'], ['keep']) &&
+          hasOnlyKeys(message, ['type', 'device_id', 'command', 'text'], ['keep', 'chime']) &&
           isLine(message.text, DEVICE_MAX_TEXT_LENGTH) &&
-          (!('keep' in message) || message.keep === true)
+          (!('keep' in message) || message.keep === true) &&
+          (!('chime' in message) || message.chime === true)
         );
       }
       return false;
     }
+    case DEVICE_SEEN_TYPE:
+      return hasOnlyKeys(message, ['type', 'device_id', 'message_id']) && isDeviceId(message.device_id) && isMessageId(message.message_id);
+    case DEVICE_NOTE_TYPE:
+      return (
+        hasOnlyKeys(message, ['type', 'device_id', 'event', 'offline_seconds']) &&
+        isDeviceId(message.device_id) &&
+        message.event === 'recovered' &&
+        isWhole(message.offline_seconds, 0, DEVICE_MAX_OFFLINE_SECONDS)
+      );
+    case DEVICE_LOG_TYPE:
     case DEVICE_FORGET_TYPE:
     case DEVICE_LINK_MUSIC_TYPE:
       return hasOnlyKeys(message, ['type', 'device_id']) && isDeviceId(message.device_id);
@@ -237,6 +272,21 @@ export type DeviceInfo = {
   camera: DeviceCameraState | null;
   // When it last reported, in milliseconds; null since Home Assistant started.
   seenAt: number | null;
+  // Whether it reloads itself after losing Home Assistant; null while it is
+  // offline or does not say (an older page, or one under an older parent).
+  recovery: boolean | null;
+  // The last message sent to it since Home Assistant started, and when
+  // someone tapped "Seen" on it.
+  lastMessage: DeviceMessageReceipt | null;
+};
+
+export type DeviceMessageReceipt = {
+  id: string;
+  text: string;
+  from: string | null;
+  // In milliseconds.
+  sentAt: number;
+  seenAt: number | null;
 };
 
 const ENTITY_ID = /^media_player\.[a-z0-9_]{1,200}$/;
@@ -247,6 +297,22 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 
 function within(value: unknown, minimum: number, maximum: number): number | null {
   return typeof value === 'number' && value >= minimum && value <= maximum ? value : null;
+}
+
+// Seconds since 1970 from the integration, as milliseconds; null when absent.
+const fromSeconds = (value: unknown) => (typeof value === 'number' && value > 0 ? value * 1000 : null);
+
+function parseReceipt(value: unknown): DeviceMessageReceipt | null {
+  if (!isRecord(value) || !isMessageId(value.id) || typeof value.text !== 'string' || !value.text.trim()) return null;
+  const sentAt = fromSeconds(value.sent_at);
+  if (sentAt === null) return null;
+  return {
+    id: value.id,
+    text: value.text.trim().slice(0, DEVICE_MAX_TEXT_LENGTH),
+    from: typeof value.from === 'string' && value.from.trim() ? value.from.trim().slice(0, DEVICE_MAX_NAME_LENGTH) : null,
+    sentAt,
+    seenAt: fromSeconds(value.seen_at),
+  };
 }
 
 export function parseDeviceInfo(value: unknown): DeviceInfo | null {
@@ -273,8 +339,47 @@ export function parseDeviceInfo(value: unknown): DeviceInfo | null {
     page: isDeviceRoute(state?.page) ? state.page : null,
     cameraStream: isCameraStream(value.camera_stream) ? value.camera_stream : null,
     camera: DEVICE_CAMERA_STATES.find((candidate) => candidate === state?.camera) ?? null,
-    seenAt: typeof value.seen_at === 'number' && value.seen_at > 0 ? value.seen_at * 1000 : null,
+    seenAt: fromSeconds(value.seen_at),
+    recovery: typeof state?.recovery === 'boolean' ? state.recovery : null,
+    lastMessage: parseReceipt(value.last_message),
   };
+}
+
+/** The id the integration gave a message it just queued, from its answer. */
+export function parseSentMessageId(payload: unknown): string | null {
+  return isRecord(payload) && isMessageId(payload.message_id) ? payload.message_id : null;
+}
+
+// ── The connection log ─────────────────────────────────────────────────────
+
+// Why a device went quiet: Home Assistant stopped, the network went (several
+// screens at once), its page was hidden or its screen off, it was reloaded
+// from afar, or nothing Home Assistant can tell.
+export const CONNECTION_OFFLINE_CAUSES = ['restart', 'network', 'hidden', 'reload', 'unknown'] as const;
+export type ConnectionOfflineCause = (typeof CONNECTION_OFFLINE_CAUSES)[number];
+
+export type ConnectionEvent =
+  | { kind: 'offline'; at: number; cause: ConnectionOfflineCause | null }
+  // `recoveredAfter`: it came back by reloading itself after this many seconds.
+  | { kind: 'online'; at: number; recoveredAfter: number | null };
+
+/** A device's connection log (casaui/device/log), oldest first, the times in milliseconds. */
+export function parseConnectionLog(payload: unknown): ConnectionEvent[] | null {
+  if (!isRecord(payload) || !Array.isArray(payload.events)) return null;
+  return payload.events.flatMap((entry): ConnectionEvent[] => {
+    if (!isRecord(entry)) return [];
+    const at = fromSeconds(entry.at);
+    if (at === null) return [];
+    if (entry.kind === 'offline') {
+      const cause = CONNECTION_OFFLINE_CAUSES.find((candidate) => candidate === entry.cause) ?? null;
+      return [{ kind: 'offline', at, cause }];
+    }
+    if (entry.kind === 'online') {
+      const recovered = entry.cause === 'recovered' && isWhole(entry.seconds, 0, DEVICE_MAX_OFFLINE_SECONDS);
+      return [{ kind: 'online', at, recoveredAfter: recovered ? (entry.seconds as number) : null }];
+    }
+    return [];
+  });
 }
 
 /** The go2rtc streams a device can publish into. */
@@ -297,14 +402,17 @@ export function parseDeviceList(payload: unknown): DeviceInfo[] | null {
 
 // A command the page takes: from its media player (play, pause, resume, stop,
 // volume, mute) or from another user (reload, navigate, message, sleep, wake,
-// black, dim, lock, unlock, rename, camera_on, camera_off).
+// black, dim, lock, unlock, rename, camera_on, camera_off, recovery).
 export type DeviceCommand =
   | { command: 'play'; url: string; title: string | null; artist: string | null }
   | { command: 'pause' | 'resume' | 'stop' | 'reload' | 'sleep' | 'wake' | 'black' | 'unlock' | 'camera_on' | 'camera_off' }
   | { command: 'volume'; level: number }
   | { command: 'mute'; muted: boolean }
   | { command: 'navigate'; route: string }
-  | { command: 'message'; text: string; from: string | null; keep: boolean }
+  // `id`: what the device says back when someone taps "Seen"; null from an
+  // integration older than 1.8.0, which gives none.
+  | { command: 'message'; text: string; from: string | null; keep: boolean; chime: boolean; id: string | null }
+  | { command: 'recovery'; enabled: boolean }
   | { command: 'dim'; level: number }
   | { command: 'lock'; seconds: number }
   | { command: 'rename'; name: string };
@@ -348,9 +456,22 @@ export function parseDeviceCommands(payload: unknown): DeviceCommand[] {
         return typeof entry.muted === 'boolean' ? [{ command: 'mute', muted: entry.muted }] : [];
       case 'navigate':
         return isDeviceRoute(entry.route) ? [{ command: 'navigate', route: entry.route }] : [];
+      case 'recovery':
+        return typeof entry.enabled === 'boolean' ? [{ command: 'recovery', enabled: entry.enabled }] : [];
       case 'message': {
         const message = text(entry.text);
-        return message ? [{ command: 'message', text: message, from: text(entry.from), keep: entry.keep === true }] : [];
+        return message
+          ? [
+              {
+                command: 'message',
+                text: message,
+                from: text(entry.from),
+                keep: entry.keep === true,
+                chime: entry.chime === true,
+                id: isMessageId(entry.id) ? entry.id : null,
+              },
+            ]
+          : [];
       }
       default:
         return [];

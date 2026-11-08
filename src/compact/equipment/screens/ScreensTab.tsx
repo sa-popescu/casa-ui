@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import { ChevronRight, MessageSquare, RotateCw, Settings2, Sun, Trash2 } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
+import { LastMessageLine } from './LastMessageLine';
 import type { DeviceInfo } from '../../../services/deviceProtocol';
 import { DeviceBattery } from '../../devices/deviceSettingsUi';
 import { formatSpan, isStaleScreen, pageKeyOf, splitScreens } from './screenModel';
@@ -228,6 +229,7 @@ function ScreenCard({
           ))}
         </ul>
       ) : null}
+      <LastMessageLine message={device.lastMessage} now={now} />
       <div className="cx-eq-actions">
         {isThis ? (
           <button type="button" className="ui-button" onClick={onOpenThisDevice}>

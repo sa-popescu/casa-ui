@@ -2,7 +2,7 @@
 
 The validators behind the websocket commands (a device id, one line of text, a
 Casa UI route, a whole number, a camera stream, a WebRTC offer) and
-clean_state, which keeps the sixteen things a device reports and drops the
+clean_state, which keeps the seventeen things a device reports and drops the
 rest. Home Assistant is needed for the import only, so no test here takes
 `hass`.
 
@@ -38,7 +38,7 @@ from custom_components.casaui.devices import (
 DEVICE = "0123456789abcdef0123456789abcdef"
 
 # What clean_state answers for a device that said nothing it knows. The keys
-# are the sixteen the bridge lets through in a state (its DEVICE_STATE_KEYS).
+# are the seventeen the bridge lets through in a state (its DEVICE_STATE_KEYS).
 DEFAULTS: dict[str, object] = {
     "playback": "idle",
     "volume": None,
@@ -55,6 +55,7 @@ DEFAULTS: dict[str, object] = {
     "camera": "off",
     "dim": 0,
     "locked": False,
+    "recovery": None,
     "version": None,
 }
 # A device with everything to say, each part already as clean_state keeps it.
@@ -74,11 +75,13 @@ REPORT: dict[str, object] = {
     "camera": "live",
     "dim": 40.0,
     "locked": True,
+    "recovery": True,
     "version": "1.8.0",
 }
-# The two keys the parent page of release 1.7.1 does not let through: a device
-# under a Home Assistant page that was not reloaded since says the other fourteen.
-NEWER_STATE_KEYS = ("dim", "locked")
+# The keys an older parent page does not let through (dim and locked came
+# after 1.7.1, recovery with 1.8.0): a device under a Home Assistant page that
+# was not reloaded since says only the other fourteen.
+NEWER_STATE_KEYS = ("dim", "locked", "recovery")
 
 
 def kept_for(key: str, said: object) -> object:
@@ -447,7 +450,7 @@ def test_keys_a_state_does_not_have_are_dropped() -> None:
 def test_a_device_under_an_older_parent_page_is_not_dimmed_and_not_locked() -> None:
     base_state = {key: value for key, value in REPORT.items() if key not in NEWER_STATE_KEYS}
 
-    assert clean_state(base_state) == {**REPORT, "dim": 0, "locked": False}
+    assert clean_state(base_state) == {**REPORT, "dim": 0, "locked": False, "recovery": None}
 
 
 @pytest.mark.parametrize(
@@ -628,7 +631,7 @@ def test_whatever_is_said_under_one_key_the_answer_is_a_whole_state_of_plain_val
         kept = clean_state({key: said})
 
         assert kept[key] is None or isinstance(kept[key], (bool, int, float, str)), f"{key}: {said!r}"
-        # The sixteen keys, and nothing said under one of them reaches another.
+        # The seventeen keys, and nothing said under one of them reaches another.
         assert {**kept, key: DEFAULTS[key]} == DEFAULTS, f"{key}: {said!r}"
 
 
@@ -659,6 +662,7 @@ WORD_LISTS = {
         "rename",
         "camera_on",
         "camera_off",
+        "recovery",
     ),
     "PLAYBACK_STATES": ("idle", "playing", "paused"),
     "SCREEN_STATES": ("on", "screensaver", "black", "hidden"),
@@ -681,8 +685,8 @@ def test_asking_for_a_camera_is_the_one_command_for_administrators() -> None:
     assert tuple(ADMIN_COMMANDS) == ("camera_on",)
 
 
-def test_dim_lock_and_rename_each_carry_one_field() -> None:
-    assert COMMAND_FIELDS == {"dim": "level", "lock": "seconds", "rename": "name"}
+def test_dim_lock_rename_and_recovery_each_carry_one_field() -> None:
+    assert COMMAND_FIELDS == {"dim": "level", "lock": "seconds", "rename": "name", "recovery": "enabled"}
 
 
 def test_a_command_with_a_rule_of_its_own_is_one_that_can_be_sent() -> None:

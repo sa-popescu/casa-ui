@@ -52,15 +52,19 @@ from custom_components.casaui.devices import (
     FORGET_TYPE,
     LINK_MUSIC_TYPE,
     LIST_TYPE,
+    LOG_STORAGE_KEY,
+    LOG_TYPE,
     MA_CONF_PLAYERS,
     MA_DOMAIN,
     MA_HASS_PLAYERS,
     MAX_DEVICES,
     MAX_SDP_LENGTH,
+    NOTE_TYPE,
     ONLINE_SECONDS,
     POLL_TYPE,
     REGISTER_TYPE,
     REMOTE_COMMANDS,
+    SEEN_TYPE,
     STATE_TYPE,
     STORAGE_KEY,
     DevicesController,
@@ -120,6 +124,10 @@ WHO_MAY: dict[str, tuple[str, str, str]] = {
     "command rename":                (ALLOWED,       ALLOWED,         ALLOWED),
     "command camera_on":             (ALLOWED,       "device_failed", "device_failed"),
     "command camera_off":            (ALLOWED,       ALLOWED,         ALLOWED),
+    "command recovery":              (ALLOWED,       ALLOWED,         ALLOWED),
+    "seen":                          (ALLOWED,       ALLOWED,         ALLOWED),
+    "note":                          (ALLOWED,       ALLOWED,         ALLOWED),
+    "log":                           (ALLOWED,       ALLOWED,         ALLOWED),
 }
 # fmt: on
 
@@ -163,6 +171,7 @@ COMMAND_EXAMPLES: dict[str, dict[str, Any]] = {
     "rename": {"name": "Hall tablet"},
     "camera_on": {},
     "camera_off": {},
+    "recovery": {"enabled": False},
 }
 
 
@@ -200,6 +209,18 @@ def camera_set(device_id: str, stream: str | None) -> dict[str, Any]:
 
 def camera_offer(device_id: str, sdp: str = OFFER) -> dict[str, Any]:
     return {"type": CAMERA_OFFER_TYPE, "device_id": device_id, "sdp": sdp}
+
+
+def seen(device_id: str, message_id: str) -> dict[str, Any]:
+    return {"type": SEEN_TYPE, "device_id": device_id, "message_id": message_id}
+
+
+def note(device_id: str, offline_seconds: int, event: str = "recovered") -> dict[str, Any]:
+    return {"type": NOTE_TYPE, "device_id": device_id, "event": event, "offline_seconds": offline_seconds}
+
+
+def log(device_id: str) -> dict[str, Any]:
+    return {"type": LOG_TYPE, "device_id": device_id}
 
 
 LIST: dict[str, Any] = {"type": LIST_TYPE}
@@ -348,6 +369,10 @@ class Request:
     done: Callable[[Scene], bool] | None
 
 
+# The id of the message the scene's kitchen tablet was sent last.
+SCENE_MESSAGE = "0123456789abcdef"
+
+
 def queued(name: str) -> Callable[[Scene], bool]:
     """Whether a command of this name waits for the kitchen tablet."""
     return lambda scene: any(waiting["command"] == name for waiting in scene.devices.runtime(KITCHEN).queue)
@@ -375,6 +400,16 @@ REQUESTS: dict[str, Request] = {
     ),
     "camera_offer": Request(camera_offer(KITCHEN), lambda scene: scene.go2rtc.call_count > 0),
     **{f"command {name}": Request(command(name, **fields), queued(name)) for name, fields in COMMAND_EXAMPLES.items()},
+    # The scene's tablet was sent a message whose id is SCENE_MESSAGE.
+    "seen": Request(
+        seen(KITCHEN, SCENE_MESSAGE),
+        lambda scene: (scene.devices.runtime(KITCHEN).last_message or {}).get("seen_at") is not None,
+    ),
+    "note": Request(
+        note(KITCHEN, 300),
+        lambda scene: any(event["cause"] == "recovered" for event in scene.devices.log.get(KITCHEN, [])),
+    ),
+    "log": Request(log(KITCHEN), None),
 }
 
 
@@ -490,6 +525,13 @@ async def scene(
     """
     relay_path = devices.relay_path(KITCHEN, "http://192.0.2.10:8097/flow.mp3")
     devices.send(KITCHEN, {"command": "play", "url": relay_path, "title": "Morning news", "artist": None})
+    devices.runtime(KITCHEN).last_message = {
+        "id": SCENE_MESSAGE,
+        "text": "Dinner is ready",
+        "from": "Sam",
+        "sent_at": 1772442000,
+        "seen_at": None,
+    }
     return Scene(devices, go2rtc, music)
 
 
@@ -560,10 +602,17 @@ async def test_navigate_queues_the_route(administrator: MockHAClientWebSocket, d
 async def test_a_message_queues_its_trimmed_text_and_who_sent_it(
     administrator: MockHAClientWebSocket, devices: DevicesController, hass_admin_user: MockUser
 ) -> None:
-    await answered(administrator, command("message", text="  Dinner is ready "))
+    answer = await answered(administrator, command("message", text="  Dinner is ready "))
 
     assert devices.runtime(KITCHEN).queue == [
-        {"command": "message", "text": "Dinner is ready", "from": hass_admin_user.name, "keep": False}
+        {
+            "command": "message",
+            "text": "Dinner is ready",
+            "from": hass_admin_user.name,
+            "keep": False,
+            "chime": False,
+            "id": answer["message_id"],
+        }
     ]
 
 
@@ -775,7 +824,15 @@ async def test_today_a_command_for_a_device_that_is_away_waits_in_its_queue_unti
 async def test_devices_that_never_reported_are_listed_offline_and_without_a_state(
     administrator: MockHAClientWebSocket,
 ) -> None:
-    quiet = {"entity_id": None, "music_player": None, "online": False, "seen_at": None, "state": None, "title": None}
+    quiet = {
+        "entity_id": None,
+        "music_player": None,
+        "online": False,
+        "seen_at": None,
+        "state": None,
+        "title": None,
+        "last_message": None,
+    }
 
     assert await answered(administrator, LIST) == {
         "devices": [
@@ -800,6 +857,7 @@ async def test_registering_a_new_device_answers_its_description_and_adds_it_to_t
         "seen_at": None,
         "state": None,
         "title": None,
+        "last_message": None,
     }
     assert (await listed(administrator))[LAPTOP] == description
 
@@ -862,6 +920,7 @@ async def test_a_reported_state_shows_the_device_online_with_what_it_said_and_wh
         "camera": "live",
         "dim": 40,
         "locked": True,
+        "recovery": True,
         "version": "1.6.0",
     }
 
@@ -1440,3 +1499,217 @@ async def test_linking_a_device_that_has_no_media_player_fails_after_waiting_for
 
     assert error == {"code": "device_failed", "message": "This device has no media player yet."}
     assert music.saved == []
+
+
+# ── Messages: their id, the chime and "Seen" ─────────────────────────────────
+
+
+async def test_a_message_is_answered_with_its_id_and_listed_as_the_devices_last_one_not_yet_seen(
+    administrator: MockHAClientWebSocket, hass_admin_user: MockUser, clock: FakeTime
+) -> None:
+    answer = await answered(administrator, command("message", text="Dinner is ready", keep=True))
+
+    assert set(answer) == {"device_id", "online", "message_id"}
+    assert len(answer["message_id"]) == 16
+    assert (await listed(administrator))[KITCHEN]["last_message"] == {
+        "id": answer["message_id"],
+        "text": "Dinner is ready",
+        "from": hass_admin_user.name,
+        "sent_at": round(clock.time()),
+        "seen_at": None,
+    }
+
+
+async def test_each_message_has_an_id_of_its_own_and_only_the_last_one_is_listed(
+    administrator: MockHAClientWebSocket, devices: DevicesController
+) -> None:
+    first = await answered(administrator, command("message", text="Dinner is ready"))
+    second = await answered(administrator, command("message", text="Come down"))
+
+    assert first["message_id"] != second["message_id"]
+    assert [waiting["id"] for waiting in devices.runtime(KITCHEN).queue] == [first["message_id"], second["message_id"]]
+    assert (await listed(administrator))[KITCHEN]["last_message"]["text"] == "Come down"
+
+
+async def test_a_message_rings_only_when_chime_is_true(
+    administrator: MockHAClientWebSocket, devices: DevicesController
+) -> None:
+    await answered(administrator, command("message", text="Quietly"))
+    await answered(administrator, command("message", text="With a sound", chime=True))
+
+    assert [(waiting["text"], waiting["chime"]) for waiting in devices.runtime(KITCHEN).queue] == [
+        ("Quietly", False),
+        ("With a sound", True),
+    ]
+
+
+async def test_seen_is_listed_with_its_time_once_and_stays_at_the_first_tap(
+    administrator: MockHAClientWebSocket, tablet: MockHAClientWebSocket, clock: FakeTime
+) -> None:
+    message_id = (await answered(administrator, command("message", text="Dinner is ready")))["message_id"]
+    clock.advance(40)
+    first = await answered(tablet, seen(KITCHEN, message_id))
+    clock.advance(5)
+    again = await answered(tablet, seen(KITCHEN, message_id))
+
+    assert first == again == {"device_id": KITCHEN, "message_id": message_id, "seen_at": round(clock.time()) - 5}
+    assert (await listed(administrator))[KITCHEN]["last_message"]["seen_at"] == round(clock.time()) - 5
+
+
+async def test_seen_for_a_message_that_is_not_the_last_one_is_refused_and_marks_nothing(
+    administrator: MockHAClientWebSocket, tablet: MockHAClientWebSocket
+) -> None:
+    first = (await answered(administrator, command("message", text="Dinner is ready")))["message_id"]
+    await answered(administrator, command("message", text="Come down"))
+
+    error = await refused(tablet, seen(KITCHEN, first))
+
+    assert error["code"] == "unknown_message"
+    assert (await listed(administrator))[KITCHEN]["last_message"]["seen_at"] is None
+
+
+@pytest.mark.parametrize(
+    "message_id",
+    ["0123456789ABCDEF", "0123456789abcde", "0123456789abcdef0", "", None, 7],
+    ids=["capitals", "15 characters", "17 characters", "empty", "null", "a number"],
+)
+async def test_seen_needs_an_id_of_16_lowercase_hexadecimal_characters(
+    message_id: Any, tablet: MockHAClientWebSocket
+) -> None:
+    error = await refused(tablet, {"type": SEEN_TYPE, "device_id": KITCHEN, "message_id": message_id})
+
+    assert error["code"] == "invalid_format"
+
+
+# ── The recovery switch ──────────────────────────────────────────────────────
+
+
+async def test_recovery_queues_whether_it_is_on(administrator: MockHAClientWebSocket, devices: DevicesController) -> None:
+    await answered(administrator, command("recovery", enabled=False))
+    await answered(administrator, command("recovery", enabled=True))
+
+    assert devices.runtime(KITCHEN).queue == [
+        {"command": "recovery", "enabled": False},
+        {"command": "recovery", "enabled": True},
+    ]
+
+
+async def test_recovery_without_enabled_or_with_a_word_for_it_is_refused(
+    administrator: MockHAClientWebSocket, devices: DevicesController
+) -> None:
+    missing = await refused(administrator, command("recovery"))
+    word = await refused(administrator, command("recovery", enabled="yes"))
+
+    assert (missing["code"], word["code"]) == ("device_failed", "invalid_format")
+    assert devices.runtime(KITCHEN).queue == []
+
+
+# ── The connection log ───────────────────────────────────────────────────────
+
+
+async def went_quiet(devices: DevicesController, clock: FakeTime) -> None:
+    """Lets the devices' time to answer run out, and the presence check see it."""
+    clock.advance(ONLINE_SECONDS + 1)
+    devices.async_check_presence()
+
+
+async def test_a_screen_that_goes_quiet_alone_is_logged_from_when_it_was_last_heard_without_a_cause(
+    administrator: MockHAClientWebSocket, tablet: MockHAClientWebSocket, devices: DevicesController, clock: FakeTime
+) -> None:
+    await answered(tablet, report(KITCHEN, {"playback": "idle"}))
+    heard_at = clock.time()
+    await went_quiet(devices, clock)
+
+    events = (await answered(administrator, log(KITCHEN)))["events"]
+
+    assert events == [
+        {"at": heard_at, "kind": "online", "cause": None, "seconds": None},
+        {"at": heard_at, "kind": "offline", "cause": "unknown", "seconds": None},
+    ]
+
+
+async def test_screens_that_go_quiet_together_lost_the_network_both(
+    tablet: MockHAClientWebSocket, devices: DevicesController, clock: FakeTime
+) -> None:
+    await answered(tablet, report(KITCHEN, {}))
+    clock.advance(20)
+    await answered(tablet, report(HALL, {}))
+    await went_quiet(devices, clock)
+
+    assert [devices.log[device][-1]["cause"] for device in (KITCHEN, HALL)] == ["network", "network"]
+
+
+async def test_a_screen_that_last_said_it_was_hidden_went_quiet_for_that(
+    tablet: MockHAClientWebSocket, devices: DevicesController, clock: FakeTime
+) -> None:
+    await answered(tablet, report(KITCHEN, {"visible": False, "screen": "hidden"}))
+    await went_quiet(devices, clock)
+
+    assert devices.log[KITCHEN][-1]["cause"] == "hidden"
+
+
+async def test_a_screen_asked_to_reload_went_quiet_for_that(
+    administrator: MockHAClientWebSocket, tablet: MockHAClientWebSocket, devices: DevicesController, clock: FakeTime
+) -> None:
+    await answered(tablet, report(KITCHEN, {}))
+    await answered(administrator, command("reload"))
+    await went_quiet(devices, clock)
+
+    assert devices.log[KITCHEN][-1]["cause"] == "reload"
+
+
+async def test_screens_still_connected_when_home_assistant_stops_lose_it_for_that_and_nothing_more_is_logged(
+    hass: HomeAssistant, tablet: MockHAClientWebSocket, devices: DevicesController, clock: FakeTime
+) -> None:
+    await answered(tablet, report(KITCHEN, {}))
+    devices.async_on_stop()
+    await went_quiet(devices, clock)
+
+    assert [(event["kind"], event["cause"]) for event in devices.log[KITCHEN]] == [("online", None), ("offline", "restart")]
+    assert HALL not in devices.log
+
+
+async def test_a_note_of_recovery_marks_the_return_it_follows(
+    administrator: MockHAClientWebSocket, tablet: MockHAClientWebSocket, devices: DevicesController, clock: FakeTime
+) -> None:
+    await answered(tablet, report(KITCHEN, {}))
+    await went_quiet(devices, clock)
+    clock.advance(600)
+    await answered(tablet, report(KITCHEN, {}))
+    clock.advance(3)
+    await answered(tablet, note(KITCHEN, 640))
+
+    back = (await answered(administrator, log(KITCHEN)))["events"][-1]
+
+    assert (back["kind"], back["cause"], back["seconds"]) == ("online", "recovered", 640)
+
+
+async def test_a_note_with_another_event_is_refused(tablet: MockHAClientWebSocket) -> None:
+    error = await refused(tablet, note(KITCHEN, 30, event="crashed"))
+
+    assert error["code"] == "invalid_format"
+
+
+async def test_the_log_is_kept_in_a_file_of_its_own_and_loaded_at_the_next_start(
+    hass: HomeAssistant, tablet: MockHAClientWebSocket, devices: DevicesController, clock: FakeTime,
+    hass_storage: dict[str, Any],
+) -> None:
+    await answered(tablet, report(KITCHEN, {}))
+    await went_quiet(devices, clock)
+    await flush_store(devices._log_store)
+
+    after_restart = DevicesController(hass)
+    await after_restart.async_load()
+
+    assert after_restart.log[KITCHEN] == devices.log[KITCHEN]
+    assert "log" not in hass_storage[STORAGE_KEY]["data"]
+    assert hass_storage[LOG_STORAGE_KEY]["data"]["log"][KITCHEN] == devices.log[KITCHEN]
+
+
+async def test_forgetting_a_device_forgets_its_log(
+    administrator: MockHAClientWebSocket, tablet: MockHAClientWebSocket, devices: DevicesController
+) -> None:
+    await answered(tablet, report(KITCHEN, {}))
+    await answered(administrator, forget(KITCHEN))
+
+    assert KITCHEN not in devices.log

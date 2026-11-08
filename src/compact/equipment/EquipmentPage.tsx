@@ -65,6 +65,10 @@ function useNow(intervalMs = 30_000) {
  * appliances of the house, two tabs of one page, plus a message to one
  * screen or to all of them from anywhere on it.
  */
+// The parent page or the integration does not know this shape (yet).
+const isRefusedShape = (error: unknown) =>
+  /unknown command|not allowed|invalid_format|extra keys/i.test(error instanceof Error ? error.message : String(error));
+
 export default function EquipmentPage(props: EquipmentPageProps) {
   const { t } = useI18n();
   const { route, onNavigate, connected, callApi, callService, areas, entityRegistry, deviceRegistry, isAdmin } = props;
@@ -112,13 +116,21 @@ export default function EquipmentPage(props: EquipmentPageProps) {
           if (options.wake && (target.screen === 'black' || target.screen === 'screensaver')) {
             await casa.ask({ type: DEVICE_COMMAND_TYPE, device_id: target.deviceId, command: 'wake' });
           }
-          await casa.ask({
+          const message = {
             type: DEVICE_COMMAND_TYPE,
             device_id: target.deviceId,
             command: 'message',
             text,
             ...(options.keep ? { keep: true } : {}),
-          });
+          };
+          try {
+            await casa.ask(options.chime ? { ...message, chime: true } : message);
+          } catch (error) {
+            // A Home Assistant page from before 1.8.0 around this one refuses
+            // the chime: the message goes without it.
+            if (!options.chime || !isRefusedShape(error)) throw error;
+            await casa.ask(message);
+          }
           return { target, ok: true };
         } catch (error) {
           console.warn('[CasaUI:equipment] message not sent', { device: target.deviceId, error });

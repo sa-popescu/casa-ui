@@ -34,6 +34,7 @@ from .const import (
     STATIC_URL_PATH,
 )
 from .frontend_files import (
+    FrontendAppView,
     FrontendBuild,
     FrontendIndexView,
     read_frontend_build,
@@ -226,6 +227,8 @@ async def async_setup_entry(
         )
         await hass.http.async_register_static_paths(static_paths)
         hass.http.register_view(FrontendIndexView(frontend_directory))
+        # The same files again for the installed app, under its own scope.
+        hass.http.register_view(FrontendAppView(frontend_directory))
         domain_data["static_registered"] = True
 
     # Views and websocket commands cannot be unregistered, so they are added

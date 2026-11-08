@@ -3,12 +3,18 @@
 from __future__ import annotations
 
 DOMAIN = "casaui"
-VERSION = "1.7.1"
+VERSION = "1.8.0"
 PANEL_TITLE = "Casa UI"
 PANEL_ICON = "mdi:home-assistant"
 PANEL_URL_PATH = "casaui"
 PANEL_WEB_COMPONENT = "ha-dashboard-builder-panel"
 STATIC_URL_PATH = "/casaui_static"
+# The same build, served at a path of its own for Casa UI as an installed app
+# outside Home Assistant's frontend (casaui.bluemouse.cc, stage 3 of the
+# plan): the app's own scope, manifest and, later, service worker live here.
+# Like STATIC_URL_PATH it serves the built files only, with no sign-in; the
+# app signs in to Home Assistant itself.
+APP_URL_PATH = "/casaui_app"
 
 # The baby monitor can have its own sidebar entry and URL (https://<ha>/bebe).
 # It is the same Casa UI build opened straight on the camera view, which is

@@ -148,8 +148,14 @@ export function DeviceSettingsPage({
           />
         </div>
         <div>
-          <ConnectionGroup entityId={connectivityEntityId} callApi={callApi} connected={connected} />
-          <RecoveryGroup isThis={isThis} agent={agent} online={device.online} onReload={() => command({ command: 'reload' })} />
+          <ConnectionGroup entityId={connectivityEntityId} deviceId={device.deviceId} callApi={callApi} connected={connected} />
+          <RecoveryGroup
+            isThis={isThis}
+            agent={agent}
+            device={device}
+            onReload={() => command({ command: 'reload' })}
+            onRecovery={(enabled) => command({ command: 'recovery', enabled })}
+          />
         </div>
       </div>
     </div>
@@ -186,15 +192,18 @@ function OfflineNote({ device }: { device: DeviceInfo }) {
 function RecoveryGroup({
   isThis,
   agent,
-  online,
+  device,
   onReload,
+  onRecovery,
 }: {
   isThis: boolean;
   agent: DeviceAgentValue;
-  online: boolean;
+  device: DeviceInfo;
   onReload: () => void;
+  onRecovery: (enabled: boolean) => void;
 }) {
   const { t } = useI18n();
+  const online = device.online;
   return (
     <Group title={t('equipment.recovery.title')}>
       {isThis ? (
@@ -204,7 +213,17 @@ function RecoveryGroup({
           control={<Switch checked={agent.recovery} onChange={agent.setRecovery} label={t('equipment.recovery.toggle')} />}
         />
       ) : (
-        <Row title={t('equipment.recovery.toggle')} description={t('equipment.recovery.remoteHint')} control={null} />
+        // Another screen says whether it reloads itself (1.8.0 and later) and
+        // takes the switch from here while it is connected.
+        <Row
+          title={t('equipment.recovery.toggle')}
+          description={t(online && device.recovery !== null ? 'equipment.recovery.remoteHint' : 'equipment.recovery.remoteUnknown')}
+          control={
+            online && device.recovery !== null ? (
+              <Switch checked={device.recovery} onChange={onRecovery} label={t('equipment.recovery.toggle')} />
+            ) : null
+          }
+        />
       )}
       {online && !isThis ? (
         <li className="flex flex-wrap items-center gap-2 px-4 py-3">

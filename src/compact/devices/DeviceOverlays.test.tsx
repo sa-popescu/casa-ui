@@ -10,6 +10,7 @@ const NOTHING = {
   lockedUntil: null,
   messages: [],
   onCloseMessage: () => undefined,
+  onSeenMessage: () => undefined,
 };
 
 afterEach(() => {
@@ -48,13 +49,33 @@ describe('DeviceOverlays', () => {
     expect(screen.getByTestId('device-touch-lock').textContent).toContain('1:00');
   });
 
-  it('shows a message with who sent it and a way to close it', () => {
+  it('shows a message from an older integration with who sent it and a way to close it', () => {
     const onCloseMessage = vi.fn();
-    render(<DeviceOverlays {...NOTHING} messages={[{ id: 7, text: 'Masa e gata', from: 'Andrei' }]} onCloseMessage={onCloseMessage} />);
+    render(
+      <DeviceOverlays {...NOTHING} messages={[{ id: 7, text: 'Masa e gata', from: 'Andrei', receipt: null }]} onCloseMessage={onCloseMessage} />,
+    );
     const message = screen.getByTestId('device-message');
     expect(message.textContent).toContain('Masa e gata');
     expect(message.textContent).toContain('Andrei');
     fireEvent.click(screen.getByRole('button'));
     expect(onCloseMessage).toHaveBeenCalledWith(7);
+  });
+
+  it('offers Seen on a message the integration gave an id, and says which one was seen', () => {
+    const onSeenMessage = vi.fn();
+    const onCloseMessage = vi.fn();
+    render(
+      <DeviceOverlays
+        {...NOTHING}
+        messages={[{ id: 8, text: 'Masa e gata', from: 'Andrei', receipt: '0123456789abcdef' }]}
+        onCloseMessage={onCloseMessage}
+        onSeenMessage={onSeenMessage}
+      />,
+    );
+    // One button only: Seen closes it too.
+    expect(screen.getAllByRole('button')).toHaveLength(1);
+    fireEvent.click(screen.getByTestId('device-message-seen'));
+    expect(onSeenMessage).toHaveBeenCalledWith(8, '0123456789abcdef');
+    expect(onCloseMessage).not.toHaveBeenCalled();
   });
 });

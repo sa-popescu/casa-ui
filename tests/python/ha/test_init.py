@@ -111,6 +111,50 @@ async def test_the_built_frontend_is_served_without_a_sign_in(
     assert await bridge.text() == "// the panel bridge"
 
 
+async def test_the_installed_app_is_the_same_build_at_a_path_of_its_own_without_a_sign_in(
+    hass: HomeAssistant,
+    casaui_entry: MockConfigEntry,
+    integration_dir: Path,
+    hass_client_no_auth: ClientSessionGenerator,
+) -> None:
+    client = await hass_client_no_auth()
+
+    page = await client.get("/casaui_app/")
+    bare = await client.get("/casaui_app?route=/bebe", allow_redirects=False)
+    bridge = await client.get("/casaui_app/ha-dashboard-builder-panel.js")
+
+    assert page.status == 200
+    assert await page.text() == (integration_dir / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert page.headers["Cache-Control"] == "no-cache"
+    # The build names its files relatively, so the page is opened with the slash.
+    assert bare.status == 302
+    assert bare.headers["Location"] == "/casaui_app/?route=/bebe"
+    assert bridge.status == 200
+    assert bridge.headers["Cache-Control"] == "no-cache"
+
+
+async def test_the_installed_app_serves_nothing_outside_the_frontend_and_no_dotfile(
+    hass: HomeAssistant,
+    casaui_entry: MockConfigEntry,
+    integration_dir: Path,
+    hass_client_no_auth: ClientSessionGenerator,
+) -> None:
+    (integration_dir / "frontend" / ".vite").mkdir(exist_ok=True)
+    (integration_dir / "frontend" / ".vite" / "manifest.json").write_text("{}", encoding="utf-8")
+    client = await hass_client_no_auth()
+
+    for path in (
+        "/casaui_app/%2e%2e/manifest.json",
+        "/casaui_app/..%2fmanifest.json",
+        "/casaui_app/.vite/manifest.json",
+        "/casaui_app/no-such-file.js",
+        "/casaui_app/assets",
+    ):
+        answer = await client.get(path)
+        # Refused, whichever part of Home Assistant refuses it first.
+        assert answer.status in (400, 404), path
+
+
 async def test_a_reload_after_a_frontend_deploy_gives_the_panel_a_new_cache_key(
     hass: HomeAssistant, casaui_entry: MockConfigEntry, integration_dir: Path
 ) -> None:

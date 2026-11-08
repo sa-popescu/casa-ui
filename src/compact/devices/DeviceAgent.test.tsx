@@ -2,10 +2,21 @@
 
 import { act, cleanup, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { DEVICE_POLL_TYPE, DEVICE_REGISTER_TYPE, DEVICE_STATE_TYPE } from '../../services/deviceProtocol';
+import {
+  DEVICE_NOTE_TYPE,
+  DEVICE_POLL_TYPE,
+  DEVICE_REGISTER_TYPE,
+  DEVICE_SEEN_TYPE,
+  DEVICE_STATE_TYPE,
+} from '../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { DeviceAgentProvider, useDeviceAgent } from './DeviceAgent';
-import { storeDeviceIdentity } from './deviceIdentity';
+import { noteRecoveryReload } from './connectionRecovery';
+import { readDeviceIdentity, storeDeviceIdentity } from './deviceIdentity';
+import { playMessageChime } from './messageChime';
+
+// The chime is Web Audio, which jsdom does not have: what matters is whether it is asked for.
+vi.mock('./messageChime', () => ({ playMessageChime: vi.fn(async () => true) }));
 
 const ID = '0123456789abcdef0123456789abcdef';
 // The Music Assistant player that plays on this device.
@@ -16,7 +27,7 @@ const RELEASED_KEYS = [
   'app', 'audio', 'battery', 'camera', 'charging', 'duration', 'muted', 'page',
   'playback', 'position', 'screen', 'version', 'visible', 'volume',
 ];
-const ALL_KEYS = [...RELEASED_KEYS, 'dim', 'locked'].sort();
+const ALL_KEYS = [...RELEASED_KEYS, 'dim', 'locked', 'recovery'].sort();
 const REFUSED = 'call-api message not allowed.';
 // Where the agent notes, for the next page load, that music plays here.
 const RESUME_KEY = 'casaui.device.resume';
@@ -55,6 +66,8 @@ function fakeHome(accepts: (keys: string[]) => boolean, { registers = true, poll
       if (!registers) return Promise.reject(new Error(REFUSED));
       return Promise.resolve({ device_id: ID, name: 'Tablet', music_player: PLAYER });
     }
+    // "Seen" and the note of a recovery carry no state.
+    if (message.type === DEVICE_SEEN_TYPE || message.type === DEVICE_NOTE_TYPE) return Promise.resolve({ device_id: ID });
     if (!accepts(Object.keys(message.state as Record<string, unknown>))) return Promise.reject(new Error(REFUSED));
     if (message.type !== DEVICE_POLL_TYPE) return Promise.resolve(null);
     if (failure) {
@@ -74,6 +87,8 @@ function fakeHome(accepts: (keys: string[]) => boolean, { registers = true, poll
     registrations: () => sent.filter((message) => message.type === DEVICE_REGISTER_TYPE).length,
     polls: () => keys(DEVICE_POLL_TYPE),
     reports: () => keys(DEVICE_STATE_TYPE),
+    // Every request of one type, as sent.
+    sentOf: (type: string) => sent.filter((message) => message.type === type),
   };
 }
 
@@ -113,6 +128,7 @@ const available = () => screen.getByTestId('available').textContent;
 beforeEach(() => {
   vi.useFakeTimers();
   callService.mockClear();
+  vi.mocked(playMessageChime).mockClear();
   storeDeviceIdentity({ id: ID, name: 'Tablet', enabled: true, camera: false, cameraNotice: true, recovery: true });
 });
 
@@ -288,5 +304,64 @@ describe('DeviceAgentProvider', () => {
       screen.getByRole('button').click();
     });
     expect(screen.queryByTestId('device-message')).toBeNull();
+  });
+});
+
+describe('DeviceAgentProvider, messages and recovery from afar', () => {
+  const MESSAGE_ID = '0123456789abcdef';
+
+  it('offers Seen on a message that has an id, and tells Home Assistant once it is tapped', async () => {
+    const home = fakeHome(currentParent, {
+      commands: [{ command: 'message', text: 'Masa e gata', from: 'Andrei', keep: true, id: MESSAGE_ID }],
+    });
+    render(agent(home.callApi));
+    await pass();
+
+    act(() => {
+      screen.getByTestId('device-message-seen').click();
+    });
+    await pass();
+
+    expect(home.sentOf(DEVICE_SEEN_TYPE)).toEqual([{ type: DEVICE_SEEN_TYPE, device_id: ID, message_id: MESSAGE_ID }]);
+    expect(screen.queryByTestId('device-message')).toBeNull();
+  });
+
+  it('rings only for a message sent with a chime', async () => {
+    const home = fakeHome(currentParent, {
+      commands: [
+        { command: 'message', text: 'Quietly', from: null },
+        { command: 'message', text: 'Masa e gata', from: 'Andrei', chime: true, id: MESSAGE_ID },
+      ],
+    });
+    render(agent(home.callApi));
+    await pass();
+
+    expect(playMessageChime).toHaveBeenCalledTimes(1);
+  });
+
+  it('turns its recovery off when asked from another screen, and says so in its next report', async () => {
+    const home = fakeHome(currentParent, { commands: [{ command: 'recovery', enabled: false }] });
+    render(agent(home.callApi));
+    await pass(1_000);
+
+    expect(readDeviceIdentity().recovery).toBe(false);
+    const last = home.sentOf(DEVICE_STATE_TYPE).at(-1);
+    expect((last?.state as Record<string, unknown> | undefined)?.recovery).toBe(false);
+  });
+
+  it('tells Home Assistant once that it came back by reloading itself, with how long it was away', async () => {
+    noteRecoveryReload(Date.now() - 3_000, 320_400);
+    const first = fakeHome(currentParent);
+    render(agent(first.callApi));
+    await pass();
+    cleanup();
+    const second = fakeHome(currentParent);
+    render(agent(second.callApi));
+    await pass();
+
+    expect(first.sentOf(DEVICE_NOTE_TYPE)).toEqual([
+      { type: DEVICE_NOTE_TYPE, device_id: ID, event: 'recovered', offline_seconds: 320 },
+    ]);
+    expect(second.sentOf(DEVICE_NOTE_TYPE)).toEqual([]);
   });
 });

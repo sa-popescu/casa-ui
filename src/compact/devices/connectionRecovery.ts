@@ -33,6 +33,9 @@ export const RECOVERY_CHECK_MS = 15_000;
 export const RECOVERY_PROBE_TIMEOUT_MS = 8_000;
 export const RECOVERY_MAX_RELOADS = 3;
 export const RECOVERY_WINDOW_MS = 30 * 60_000;
+// A reload this recent is told to Home Assistant once the page is back
+// (casaui/device/note), so the connection log says how the screen returned.
+export const RECOVERY_NOTE_WINDOW_MS = 5 * 60_000;
 
 const STORAGE_KEY = 'casaui.device.recovery.v1';
 // The file asked for: served by the integration without signing in (an
@@ -46,8 +49,9 @@ export type RecoveryReason = 'stale';
 export type RecoveryRecord = {
   // When this browser reloaded itself, newest last, within the window.
   reloads: number[];
-  // The last reload, for the connection log of the next page.
-  last: { at: number; reason: RecoveryReason; offlineMs: number } | null;
+  // The last reload, for the connection log of the next page; `noted` once
+  // Home Assistant was told about it.
+  last: { at: number; reason: RecoveryReason; offlineMs: number; noted: boolean } | null;
 };
 
 export type RecoveryInput = {
@@ -92,7 +96,7 @@ export function parseRecoveryRecord(raw: string | null): RecoveryRecord {
     const last = record.last as Record<string, unknown> | null | undefined;
     const lastValid =
       last && typeof last.at === 'number' && last.reason === 'stale' && typeof last.offlineMs === 'number'
-        ? { at: last.at, reason: 'stale' as const, offlineMs: Math.max(0, last.offlineMs) }
+        ? { at: last.at, reason: 'stale' as const, offlineMs: Math.max(0, last.offlineMs), noted: last.noted === true }
         : null;
     return { reloads, last: lastValid };
   } catch {
@@ -114,7 +118,7 @@ export function noteRecoveryReload(now: number, offlineMs: number, storage: Stor
   const current = readRecoveryRecord(storage);
   const next: RecoveryRecord = {
     reloads: [...recentReloads(current.reloads, now), now],
-    last: { at: now, reason: 'stale', offlineMs },
+    last: { at: now, reason: 'stale', offlineMs, noted: false },
   };
   try {
     storage.setItem(STORAGE_KEY, JSON.stringify(next));
@@ -122,6 +126,28 @@ export function noteRecoveryReload(now: number, offlineMs: number, storage: Stor
   } catch {
     // Without storage the limit could not be kept, so no reload either.
     return false;
+  }
+}
+
+/**
+ * The seconds this page was without Home Assistant before it reloaded itself,
+ * when that reload was just now and Home Assistant was not told yet; else null.
+ */
+export function pendingRecoveryNote(now: number, storage: Storage | null = safeLocalStorage()): number | null {
+  const last = readRecoveryRecord(storage).last;
+  if (!last || last.noted || now < last.at || now - last.at > RECOVERY_NOTE_WINDOW_MS) return null;
+  return Math.round(last.offlineMs / 1000);
+}
+
+/** Marks the last reload as told, so it is told once. */
+export function markRecoveryNoted(storage: Storage | null = safeLocalStorage()) {
+  if (!storage) return;
+  const current = readRecoveryRecord(storage);
+  if (!current.last) return;
+  try {
+    storage.setItem(STORAGE_KEY, JSON.stringify({ ...current, last: { ...current.last, noted: true } }));
+  } catch {
+    // Not stored: the note may go once more after the next reload, which is harmless.
   }
 }
 

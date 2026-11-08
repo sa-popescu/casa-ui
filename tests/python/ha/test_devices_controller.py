@@ -87,6 +87,7 @@ def described_offline(device_id: str, name: str, camera_stream: str | None = Non
         "seen_at": None,
         "state": None,
         "title": None,
+        "last_message": None,
     }
 
 

@@ -17,9 +17,9 @@ from pathlib import Path
 
 from aiohttp import hdrs, web
 
-from homeassistant.components.http import HomeAssistantView, StaticPathConfig
+from homeassistant.components.http import KEY_HASS, HomeAssistantView, StaticPathConfig
 
-from .const import STATIC_URL_PATH, VERSION
+from .const import APP_URL_PATH, STATIC_URL_PATH, VERSION
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -130,3 +130,53 @@ class FrontendIndexView(HomeAssistantView):
         # FileResponse stats and opens the file in the executor, and answers
         # 404 by itself if the file is missing.
         return web.FileResponse(self._index, headers={hdrs.CACHE_CONTROL: "no-cache"})
+
+
+class FrontendAppView(HomeAssistantView):
+    """The installed app: the frontend's files under /casaui_app/.
+
+    The same build as STATIC_URL_PATH, at a path of its own so the installed
+    app has its own scope (its manifest and service worker belong under it).
+    One view rather than static paths: a static path at /casaui_app would
+    answer /casaui_app/ itself, with a 403 for a directory.
+
+    /casaui_app/ is index.html. The build names its files relatively
+    (./assets/...), so /casaui_app without the slash is sent there, its query
+    string kept. Content-hashed files under assets/ are cached for long; the
+    rest (index.html, the fixed names under assets/vendor, a manifest, a
+    service worker) is revalidated on every load. Only regular files inside
+    the frontend directory are served, and no dotfile or dot directory.
+    Unauthenticated like the panel's own files: they hold no data, and the
+    app signs in to Home Assistant by itself.
+    """
+
+    url = f"{APP_URL_PATH}/{{path:.*}}"
+    extra_urls = [APP_URL_PATH]
+    name = "casaui:frontend:app"
+    requires_auth = False
+
+    def __init__(self, frontend_directory: Path) -> None:
+        self._root = frontend_directory
+
+    def _file(self, path: str) -> Path | None:
+        """The file `path` names inside the frontend directory, or None. Blocks: run in the executor."""
+        parts = [part for part in path.split("/") if part]
+        if any(part.startswith(".") or "\\" in part for part in parts):
+            return None
+        root = self._root.resolve()
+        target = (root.joinpath(*parts) if parts else root / INDEX_FILE).resolve()
+        if not target.is_relative_to(root) or not target.is_file():
+            return None
+        return target
+
+    async def get(self, request: web.Request, path: str = "") -> web.FileResponse:
+        if request.path == APP_URL_PATH:
+            query = f"?{request.query_string}" if request.query_string else ""
+            raise web.HTTPFound(f"{APP_URL_PATH}/{query}")
+        hass = request.app[KEY_HASS]
+        target = await hass.async_add_executor_job(self._file, path)
+        if target is None:
+            raise web.HTTPNotFound
+        hashed = path.startswith(f"{HASHED_ASSETS_DIRECTORY}/") and not path.startswith(f"{FIXED_NAME_ASSETS_DIRECTORY}/")
+        cache = "public, max-age=31536000, immutable" if hashed else "no-cache"
+        return web.FileResponse(target, headers={hdrs.CACHE_CONTROL: cache})

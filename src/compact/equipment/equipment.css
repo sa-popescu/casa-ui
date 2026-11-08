@@ -292,6 +292,30 @@
   align-items: flex-end;
 }
 
+/* The last message sent to a screen, and whether it was seen there. */
+.cx-eq-receipt {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-receipt > svg {
+  flex: none;
+  margin-top: 0.125rem;
+}
+
+.cx-eq-receipt[data-seen='true'] > svg {
+  color: var(--ui-success, var(--ui-accent));
+}
+
+.cx-eq-receipt > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
 /* ── Filters and appliance tiles ─────────────────────────────────────── */
 
 .cx-eq-chips {

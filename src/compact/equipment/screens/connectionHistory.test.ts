@@ -70,6 +70,8 @@ function screen(patch: Partial<DeviceInfo>): DeviceInfo {
     cameraStream: null,
     camera: null,
     seenAt: null,
+    recovery: null,
+    lastMessage: null,
     ...patch,
   };
 }

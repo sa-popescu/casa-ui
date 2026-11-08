@@ -5,8 +5,10 @@ import {
   DEVICE_CAMERA_OFFER_TYPE,
   DEVICE_LINK_MUSIC_TYPE,
   DEVICE_LIST_TYPE,
+  DEVICE_NOTE_TYPE,
   DEVICE_POLL_TYPE,
   DEVICE_REGISTER_TYPE,
+  DEVICE_SEEN_TYPE,
   DEVICE_STATE_TYPE,
   parseCameraAnswer,
   parseDeviceCommands,
@@ -24,7 +26,9 @@ import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } fro
 import {
   RECOVERY_CHECK_MS,
   decideRecovery,
+  markRecoveryNoted,
   noteRecoveryReload,
+  pendingRecoveryNote,
   probeHomeAssistant,
   readRecoveryRecord,
   reloadWholeApp,
@@ -33,6 +37,7 @@ import { askCameraPermission, publishCamera, type CameraPublisher } from './devi
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
 import { endBlackScreen, isBlackScreenShown, setBlackScreen, setBlackScreenTouchLocked, subscribeBlackScreen } from './blackScreen';
 import { DeviceOverlays, type ShownMessage } from './DeviceOverlays';
+import { playMessageChime } from './messageChime';
 
 /**
  * This browser as a Casa UI device (custom_components/casaui/devices.py): once
@@ -189,6 +194,8 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   onNavigateRef.current = onNavigate;
   // Set below, once `rename` exists; read when a command arrives.
   const renameRef = useRef<(name: string) => void>(() => undefined);
+  // Likewise for the recovery switch, asked for from another device.
+  const recoveryRef = useRef<(on: boolean) => void>(() => undefined);
   const radioRef = useRef(radio);
   radioRef.current = radio;
   const pageRef = useRef(page);
@@ -266,6 +273,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       camera: cameraStateRef.current,
       dim: dimRef.current,
       locked: lockedRef.current,
+      recovery: identityRef.current.recovery,
     };
     if (!baseModeRef.current) return state;
     return Object.fromEntries(Object.entries(state).filter(([key]) => BASE_STATE_KEYS.includes(key)));
@@ -483,7 +491,11 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           // sent to a wall tablet was never seen.
           messageSequence.current += 1;
           const id = messageSequence.current;
-          setMessages((current) => [...current, { id, text: command.text, from: command.from }].slice(-MAX_SHOWN_MESSAGES));
+          setMessages((current) =>
+            [...current, { id, text: command.text, from: command.from, receipt: command.id }].slice(-MAX_SHOWN_MESSAGES),
+          );
+          // Silent where the browser does not let the page make sound yet.
+          if (command.chime) void playMessageChime();
           // Sent to stay, it waits to be closed; otherwise it goes by itself.
           if (!command.keep) messageTimers.current.set(id, window.setTimeout(() => closeMessage(id), MESSAGE_SHOWN_MS));
           break;
@@ -523,9 +535,14 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
         case 'camera_off':
           stopCamera();
           break;
+        case 'recovery':
+          // Kept here like the switch under This device; the next report says it.
+          recoveryRef.current(command.enabled);
+          report();
+          break;
       }
     },
-    [applyDim, closeMessage, ensureAudio, lockTouch, showBlack, startAudio, startCamera, stopAudio, stopCamera, unlockTouch],
+    [applyDim, closeMessage, ensureAudio, lockTouch, report, showBlack, startAudio, startCamera, stopAudio, stopCamera, unlockTouch],
   );
 
   // The radio started on this device: the media player's sound makes room.
@@ -558,6 +575,15 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
             lastContactRef.current = Date.now();
             if (registration) setInfo(registration);
             registered = true;
+            // Back after reloading itself: the connection log says so.
+            const offlineSeconds = pendingRecoveryNote(Date.now());
+            if (offlineSeconds !== null) {
+              void ask({ type: DEVICE_NOTE_TYPE, device_id: deviceId, event: 'recovered', offline_seconds: offlineSeconds })
+                // An older integration or parent does not know the note: told once either way.
+                .then(() => markRecoveryNoted(), (error: unknown) => {
+                  if (isOutdated(error)) markRecoveryNoted();
+                });
+            }
             // The page was reloaded while music played here: ask Music
             // Assistant to go on. The request below is already waiting when
             // its "play" arrives.
@@ -798,6 +824,16 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   const cameraNotice = identity.cameraNotice;
   const setCameraNotice = useCallback((shown: boolean) => update({ cameraNotice: shown }), [update]);
   const setRecovery = useCallback((on: boolean) => update({ recovery: on }), [update]);
+  recoveryRef.current = setRecovery;
+
+  // Someone tapped "Seen": the message goes and its sender is told.
+  const seeMessage = useCallback(
+    (id: number, receipt: string) => {
+      closeMessage(id);
+      void ask({ type: DEVICE_SEEN_TYPE, device_id: identityRef.current.id, message_id: receipt }).catch(() => undefined);
+    },
+    [ask, closeMessage],
+  );
 
   const allowCamera = useCallback(
     async (allowed: boolean) => {
@@ -843,6 +879,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
         lockedUntil={lockedUntil}
         messages={messages}
         onCloseMessage={closeMessage}
+        onSeenMessage={seeMessage}
       />
     </DeviceAgentContext.Provider>
   );

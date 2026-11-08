@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { Lock, MessageSquare, Video, X } from 'lucide-react';
+import { Check, Lock, MessageSquare, Video, X } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 
 /**
@@ -12,7 +12,9 @@ import { useI18n } from '../../i18n/I18nProvider';
  * its own (BlackScreenLayer), since the device itself asks for it too.
  */
 
-export type ShownMessage = { id: number; text: string; from: string | null };
+// `receipt`: the id the integration gave the message, said back when someone
+// taps "Seen"; null from an older integration, which shows a close button.
+export type ShownMessage = { id: number; text: string; from: string | null; receipt: string | null };
 
 type DeviceOverlaysProps = {
   /** The camera sends and its owner wants that said on the screen. */
@@ -23,6 +25,8 @@ type DeviceOverlaysProps = {
   lockedUntil: number | null;
   messages: ShownMessage[];
   onCloseMessage: (id: number) => void;
+  /** Someone tapped "Seen": the message closes and the sender is told. */
+  onSeenMessage: (id: number, receipt: string) => void;
 };
 
 function remaining(until: number, now: number) {
@@ -30,7 +34,7 @@ function remaining(until: number, now: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-export function DeviceOverlays({ cameraNotice, dim, lockedUntil, messages, onCloseMessage }: DeviceOverlaysProps) {
+export function DeviceOverlays({ cameraNotice, dim, lockedUntil, messages, onCloseMessage, onSeenMessage }: DeviceOverlaysProps) {
   const { t } = useI18n();
   const locked = lockedUntil !== null;
   const [now, setNow] = useState(() => Date.now());
@@ -75,15 +79,27 @@ export function DeviceOverlays({ cameraNotice, dim, lockedUntil, messages, onClo
                 </span>
                 <span className="mt-1 block break-words text-lg leading-7">{message.text}</span>
               </span>
-              <button
-                type="button"
-                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
-                aria-label={t('devices.message.close')}
-                title={t('devices.message.close')}
-                onClick={() => onCloseMessage(message.id)}
-              >
-                <X size={20} aria-hidden="true" />
-              </button>
+              {message.receipt ? (
+                <button
+                  type="button"
+                  data-testid="device-message-seen"
+                  className="flex min-h-11 shrink-0 items-center gap-1.5 self-center rounded-xl bg-white px-3.5 text-sm font-semibold text-neutral-900 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  onClick={() => onSeenMessage(message.id, message.receipt as string)}
+                >
+                  <Check size={18} aria-hidden="true" />
+                  {t('devices.message.seen')}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white"
+                  aria-label={t('devices.message.close')}
+                  title={t('devices.message.close')}
+                  onClick={() => onCloseMessage(message.id)}
+                >
+                  <X size={20} aria-hidden="true" />
+                </button>
+              )}
             </div>
           ))}
         </div>

@@ -5,7 +5,7 @@ import { DEVICE_MAX_TEXT_LENGTH, type DeviceInfo } from '../../../services/devic
 import { useModalDialog } from '../../tv/useModalDialog';
 import { DEFAULT_PHRASE_KEYS, readSavedPhrases, removePhrase, savePhrase } from './messagePhrases';
 
-export type MessageOptions = { wake: boolean; keep: boolean };
+export type MessageOptions = { wake: boolean; keep: boolean; chime: boolean };
 
 type MessageDialogProps = {
   screens: readonly DeviceInfo[];
@@ -37,6 +37,7 @@ export function MessageDialog({ screens, initialTo, senderName, onSend, onClose 
   const [text, setText] = useState('');
   const [wake, setWake] = useState(true);
   const [keep, setKeep] = useState(false);
+  const [chime, setChime] = useState(true);
   const [saved, setSaved] = useState(readSavedPhrases);
 
   const message = text.trim();
@@ -70,7 +71,7 @@ export function MessageDialog({ screens, initialTo, senderName, onSend, onClose 
             onSubmit={(event) => {
               event.preventDefault();
               if (!message || targets.length === 0) return;
-              onSend(targets, message, { wake, keep });
+              onSend(targets, message, { wake, keep, chime });
             }}
           >
             <div className="cx-eq-dialog__head">
@@ -165,6 +166,13 @@ export function MessageDialog({ screens, initialTo, senderName, onSend, onClose 
                   <span className="cx-eq-muted">{t('equipment.message.wakeHint')}</span>
                 </span>
                 <input type="checkbox" checked={wake} onChange={(event) => setWake(event.target.checked)} />
+              </label>
+              <label className="cx-eq-toggle">
+                <span>
+                  {t('equipment.message.chime')}
+                  <span className="cx-eq-muted">{t('equipment.message.chimeHint')}</span>
+                </span>
+                <input type="checkbox" checked={chime} onChange={(event) => setChime(event.target.checked)} />
               </label>
               <label className="cx-eq-toggle">
                 <span>

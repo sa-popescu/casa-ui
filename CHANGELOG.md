@@ -1,9 +1,33 @@
 # Changelog
 
-## Unreleased
+## 1.8.0 - 2026-11-08
 
 ### Added
 
+- "Seen" for messages: a message sent to a screen shows a Seen button there
+  instead of the close button, and the screen's card on Devices then says
+  when it was seen ("„Masa e gata” · văzut la 21:58"), or that it was not
+  seen yet. The integration gives every message an id
+  (casaui/device/seen; the last message per screen, kept until Home
+  Assistant restarts).
+- A short sound with a message, on by default in the message dialog: two
+  soft notes made in the browser, no sound file. A screen that has not been
+  touched since it started may not be allowed to make sound; the message
+  then shows silently.
+- The cause of each drop in a screen's connection log: Home Assistant
+  restarted, the network dropped (several screens went quiet within a
+  minute and a half, as with the router's 05:00 restart), the page was
+  hidden or the screen off, it was reloaded from afar, or unknown; and
+  "came back by reloading itself" when the in-page recovery brought it
+  back. The integration keeps 14 days per screen in a file of its own
+  (.storage/casaui_device_log, casaui/device/log and casaui/device/note).
+- The recovery switch of another screen, on its page under Devices: a
+  connected screen says whether it reloads itself and takes the change at
+  once (the `recovery` command and state key).
+- The integration serves the same public build also at /casaui_app/, the
+  path the installed app will live under (next release); nothing links to
+  it yet. Like /casaui_static it serves only the built files, without a
+  sign-in, and no dotfile or anything outside the frontend folder.
 - A "Devices" page in the menu, right after Rooms (on a phone it takes the
   third tab; Security moves to More). Its Screens tab lists the tablets,
   phones and laptops running Casa UI: the connected ones as cards with what
