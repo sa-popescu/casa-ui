@@ -113,7 +113,7 @@ const available = () => screen.getByTestId('available').textContent;
 beforeEach(() => {
   vi.useFakeTimers();
   callService.mockClear();
-  storeDeviceIdentity({ id: ID, name: 'Tablet', enabled: true, camera: false, cameraNotice: true });
+  storeDeviceIdentity({ id: ID, name: 'Tablet', enabled: true, camera: false, cameraNotice: true, recovery: true });
 });
 
 afterEach(() => {

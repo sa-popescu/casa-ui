@@ -18,6 +18,7 @@ import { detailDevicesTranslations } from './detailDevicesTranslations';
 import { cardSettingsTranslations } from './cardSettingsTranslations';
 import { houseModesTranslations } from './houseModesTranslations';
 import { wallTabletTranslations } from './wallTabletTranslations';
+import { equipmentTranslations } from './equipmentTranslations';
 import { energyTranslations } from './energyTranslations';
 import { houseHealthTranslations } from './houseHealthTranslations';
 import { homeShowcaseTranslations } from './homeShowcaseTranslations';
@@ -328,6 +329,7 @@ export const italianTranslations = {
   ...cardSettingsTranslations.it,
   ...houseModesTranslations.it,
   ...wallTabletTranslations.it,
+  ...equipmentTranslations.it,
   ...energyTranslations.it,
   ...houseHealthTranslations.it,
   ...homeShowcaseTranslations.it,
@@ -576,6 +578,7 @@ export const englishTranslations: Record<TranslationKey, string> = {
   ...cardSettingsTranslations.en,
   ...houseModesTranslations.en,
   ...wallTabletTranslations.en,
+  ...equipmentTranslations.en,
   ...energyTranslations.en,
   ...houseHealthTranslations.en,
   ...homeShowcaseTranslations.en,
@@ -815,6 +818,7 @@ export const frenchTranslations: Record<TranslationKey, string> = {
   ...cardSettingsTranslations.fr,
   ...houseModesTranslations.fr,
   ...wallTabletTranslations.fr,
+  ...equipmentTranslations.fr,
   ...energyTranslations.fr,
   ...houseHealthTranslations.fr,
   ...homeShowcaseTranslations.fr,
@@ -1126,6 +1130,7 @@ export const romanianTranslations: Record<TranslationKey, string> = {
   ...cardSettingsTranslations.ro,
   ...houseModesTranslations.ro,
   ...wallTabletTranslations.ro,
+  ...equipmentTranslations.ro,
   ...energyTranslations.ro,
   ...houseHealthTranslations.ro,
   ...homeShowcaseTranslations.ro,

@@ -19,6 +19,7 @@ export const APPLICATION_ROUTE_IDS = [
   'appgallery',
   'home',
   'rooms',
+  'equipment',
   'automation',
   'security',
   'consumi',
@@ -47,6 +48,8 @@ export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] =
   { id: 'appgallery', label: 'Irrigation', path: '/appgallery', icon: 'dashboard' },
   { id: 'home', label: 'Home', path: '/home', icon: 'home' },
   { id: 'rooms', label: 'Rooms', path: '/rooms', icon: 'rooms' },
+  // Not /devices: that path is an old alias of the irrigation page.
+  { id: 'equipment', label: 'Devices', path: '/equipment', icon: 'devices' },
   { id: 'automation', label: 'Automations', path: '/automations', icon: 'automation' },
   { id: 'security', label: 'Security', path: '/security', icon: 'security' },
   { id: 'consumi', label: 'Consumption', path: '/consumi', icon: 'chart' },

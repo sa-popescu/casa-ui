@@ -25,6 +25,7 @@ describe('dashboardNavigation', () => {
     expect(entries.map(({ id, path, label }) => ({ id, path, label }))).toEqual([
       { id: 'home', path: '/home', label: 'Dashboard' },
       { id: 'rooms', path: '/rooms', label: 'Rooms' },
+      { id: 'equipment', path: '/equipment', label: 'Devices' },
       { id: 'media', path: '/media', label: 'Media' },
       { id: 'security', path: '/security', label: 'Security' },
       { id: 'consumi', path: '/consumi', label: 'Consumption' },
@@ -130,6 +131,7 @@ describe('home navigation capabilities', () => {
     expect(resolveAvailableNavigationRouteIds(ALL_NAVIGATION_CAPABILITIES)).toEqual([
       'home',
       'rooms',
+      'equipment',
       'media',
       'security',
       'consumi',
@@ -141,19 +143,20 @@ describe('home navigation capabilities', () => {
         hasSecuritySurface: true,
         hasConsumptionSource: false,
       }),
-    ).toEqual(['home', 'rooms', 'security']);
+    ).toEqual(['home', 'rooms', 'equipment', 'security']);
 
-    expect(resolveAvailableNavigationRouteIds(NOTHING_AVAILABLE)).toEqual(['home', 'rooms']);
+    // The screens and the appliances have a page in every home.
+    expect(resolveAvailableNavigationRouteIds(NOTHING_AVAILABLE)).toEqual(['home', 'rooms', 'equipment']);
   });
 
   it('caps the bottom bar at four entries so Settings still fits', () => {
-    // This home has all three optional surfaces, so Consumption is the one
-    // that moves to the sidebar rather than becoming a sixth tab.
+    // This home has all three optional surfaces, so Security and Consumption
+    // move to More rather than becoming a sixth and seventh tab.
     expect(resolveBottomBarNavigationRouteIds(ALL_NAVIGATION_CAPABILITIES)).toEqual([
       'home',
       'rooms',
+      'equipment',
       'media',
-      'security',
     ]);
 
     expect(
@@ -162,7 +165,7 @@ describe('home navigation capabilities', () => {
         hasSecuritySurface: true,
         hasConsumptionSource: true,
       }),
-    ).toEqual(['home', 'rooms', 'security', 'consumi']);
+    ).toEqual(['home', 'rooms', 'equipment', 'security']);
   });
 
   it('assumes everything is present when the home has not been measured', () => {

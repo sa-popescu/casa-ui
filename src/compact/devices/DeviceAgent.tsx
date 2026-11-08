@@ -21,6 +21,14 @@ import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurati
 import { useRadioPlayer } from '../radio/RadioPlayerContext';
 import { publishToast } from '../shell/toastBus';
 import { isScreensaverShown, requestScreensaver, subscribeScreensaverShown } from '../tablet/screenBus';
+import {
+  RECOVERY_CHECK_MS,
+  decideRecovery,
+  noteRecoveryReload,
+  probeHomeAssistant,
+  readRecoveryRecord,
+  reloadWholeApp,
+} from './connectionRecovery';
 import { askCameraPermission, publishCamera, type CameraPublisher } from './deviceCamera';
 import { cleanDeviceName, readDeviceIdentity, storeDeviceIdentity, type DeviceIdentity } from './deviceIdentity';
 import { endBlackScreen, isBlackScreenShown, setBlackScreen, setBlackScreenTouchLocked, subscribeBlackScreen } from './blackScreen';
@@ -62,6 +70,9 @@ export type DeviceAgentValue = {
   // Whether this device says on its screen that its camera sends.
   cameraNotice: boolean;
   setCameraNotice: (shown: boolean) => void;
+  // Whether the page reloads itself after losing Home Assistant (connectionRecovery.ts).
+  recovery: boolean;
+  setRecovery: (on: boolean) => void;
 };
 
 const DeviceAgentContext = createContext<DeviceAgentValue | null>(null);
@@ -85,6 +96,10 @@ const MESSAGE_SHOWN_MS = 12_000;
 // What counts for the browser as someone being there, after which a page may
 // make sound: a finger lifted, a mouse button, a key.
 const RETRY_SOUND_EVENTS = ['pointerup', 'keydown'] as const;
+// Someone uses the screen: no reload under their finger.
+const INPUT_EVENTS = ['pointerdown', 'keydown', 'wheel'] as const;
+// The page came back: shown again, back online, restored from the cache.
+const WAKE_WINDOW_EVENTS = ['online', 'pageshow'] as const;
 
 // The Battery Status API, where the browser has it (Chromium, on https).
 type BatteryManager = EventTarget & { level: number; charging: boolean };
@@ -127,6 +142,18 @@ const LINK_CHECKS = 12;
 const LINK_CHECK_MS = 2_000;
 
 const sleep = (ms: number) => new Promise<void>((resolve) => window.setTimeout(resolve, ms));
+// A wait the page can cut short when it wakes up, so it asks again at once.
+function wakeableSleep(ms: number, wakeRef: { current: (() => void) | null }) {
+  return new Promise<void>((resolve) => {
+    const timer = window.setTimeout(done, ms);
+    function done() {
+      window.clearTimeout(timer);
+      if (wakeRef.current === done) wakeRef.current = null;
+      resolve();
+    }
+    wakeRef.current = done;
+  });
+}
 const errorText = (error: unknown) => (error instanceof Error ? error.message : typeof error === 'string' ? error : '');
 // An older integration or panel file does not know the command.
 const isOutdated = (error: unknown) => /unknown command|not allowed/i.test(errorText(error));
@@ -170,6 +197,13 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
   tRef.current = t;
   const identityRef = useRef(identity);
   identityRef.current = identity;
+  // When Home Assistant last answered this device, when the page last woke
+  // up and when someone last used it: what the recovery decides on.
+  const lastContactRef = useRef(Date.now());
+  const resumedAtRef = useRef(Date.now());
+  const lastInputAtRef = useRef(0);
+  // Ends the poll loop's wait early, once the page is back.
+  const wakeRef = useRef<(() => void) | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
   // Whether the media player has something loaded (playing or paused).
@@ -455,7 +489,10 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           break;
         }
         case 'reload':
-          window.location.reload();
+          // The whole app, the Home Assistant page around the panel included:
+          // a parent that kept an old bridge or a stuck connection is what a
+          // reload asked from afar usually has to cure.
+          reloadWholeApp();
           break;
         case 'sleep':
         case 'wake':
@@ -518,6 +555,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           if (!registered) {
             const registration = parseDeviceInfo(await ask({ type: DEVICE_REGISTER_TYPE, device_id: deviceId, name }));
             if (cancelled) return;
+            lastContactRef.current = Date.now();
             if (registration) setInfo(registration);
             registered = true;
             // The page was reloaded while music played here: ask Music
@@ -531,6 +569,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           }
           const answer = await ask({ type: DEVICE_POLL_TYPE, device_id: deviceId, state: snapshot() });
           if (cancelled) return;
+          lastContactRef.current = Date.now();
           failures = 0;
           parseDeviceCommands(answer).forEach(handle);
         } catch (error) {
@@ -551,15 +590,83 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
           }
           if (isUnknownDevice(error)) registered = false;
           failures += 1;
-          await sleep(Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (failures - 1)));
+          await wakeableSleep(Math.min(RETRY_MAX_MS, RETRY_MS * 2 ** (failures - 1)), wakeRef);
         }
       }
     };
     void run();
+    // Ends a retry wait at once, so a stopped loop does not linger.
+    const endWait = () => wakeRef.current?.();
     return () => {
       cancelled = true;
+      endWait();
     };
   }, [ask, available, connected, deviceId, enabled, handle, name, snapshot]);
+
+  // The page woke up: the poll loop asks again at once instead of finishing
+  // its wait, and the recovery gives the connection a moment to come back.
+  useEffect(() => {
+    const wake = () => {
+      if (document.visibilityState === 'hidden') return;
+      resumedAtRef.current = Date.now();
+      wakeRef.current?.();
+    };
+    const used = () => {
+      lastInputAtRef.current = Date.now();
+    };
+    document.addEventListener('visibilitychange', wake);
+    // Chromium's Page Lifecycle: the page was frozen and runs again.
+    document.addEventListener('resume', wake);
+    WAKE_WINDOW_EVENTS.forEach((type) => window.addEventListener(type, wake));
+    INPUT_EVENTS.forEach((type) => window.addEventListener(type, used, { capture: true, passive: true }));
+    return () => {
+      document.removeEventListener('visibilitychange', wake);
+      document.removeEventListener('resume', wake);
+      WAKE_WINDOW_EVENTS.forEach((type) => window.removeEventListener(type, wake));
+      INPUT_EVENTS.forEach((type) => window.removeEventListener(type, used, { capture: true }));
+    };
+  }, []);
+
+  // In-page recovery (connectionRecovery.ts): a device that has not heard
+  // from Home Assistant for two minutes reloads itself, but only once the
+  // server answers again, and a few times per half hour at most.
+  const recoveryOn = identity.recovery;
+  useEffect(() => {
+    if (!enabled || !available || !recoveryOn) return undefined;
+    let probing = false;
+    let cancelled = false;
+    const check = () => {
+      if (probing) return;
+      const now = Date.now();
+      const decision = decideRecovery({
+        now,
+        enabled: true,
+        lastContactAt: lastContactRef.current,
+        resumedAt: resumedAtRef.current,
+        lastInputAt: lastInputAtRef.current,
+        reloads: readRecoveryRecord().reloads,
+      });
+      if (decision !== 'probe') return;
+      probing = true;
+      const contactBefore = lastContactRef.current;
+      void probeHomeAssistant().then((answers) => {
+        probing = false;
+        // Reconnected while the server was asked: nothing to cure.
+        if (cancelled || !answers || lastContactRef.current !== contactBefore) return;
+        const at = Date.now();
+        if (!noteRecoveryReload(at, at - contactBefore)) return;
+        console.warn('[CasaUI:device] no answer from Home Assistant for too long; reloading', {
+          offlineSeconds: Math.round((at - contactBefore) / 1000),
+        });
+        reloadWholeApp();
+      });
+    };
+    const timer = window.setInterval(check, RECOVERY_CHECK_MS);
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [available, enabled, recoveryOn]);
 
   // The device stops being one: its sound and its camera end with it.
   const cameraAllowed = identity.camera;
@@ -642,6 +749,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
     const current = identityRef.current;
     try {
       const registration = parseDeviceInfo(await ask({ type: DEVICE_REGISTER_TYPE, device_id: current.id, name: current.name }));
+      lastContactRef.current = Date.now();
       if (registration) setInfo(registration);
     } catch (error) {
       if (isOutdated(error)) setAvailable(false);
@@ -689,6 +797,7 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
 
   const cameraNotice = identity.cameraNotice;
   const setCameraNotice = useCallback((shown: boolean) => update({ cameraNotice: shown }), [update]);
+  const setRecovery = useCallback((on: boolean) => update({ recovery: on }), [update]);
 
   const allowCamera = useCallback(
     async (allowed: boolean) => {
@@ -717,10 +826,12 @@ export function DeviceAgentProvider({ connected, callApi, callService, page, onN
       allowCamera,
       cameraNotice,
       setCameraNotice,
+      recovery: recoveryOn,
+      setRecovery,
     }),
     [
       allowCamera, available, cameraAllowed, cameraNotice, controlPlayback, deviceId, disable, enable, enabled, info,
-      linkMusic, name, rename, setCameraNotice, setMuted, setVolume,
+      linkMusic, name, recoveryOn, rename, setCameraNotice, setMuted, setRecovery, setVolume,
     ],
   );
   return (

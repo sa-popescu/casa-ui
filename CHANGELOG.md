@@ -4,6 +4,45 @@
 
 ### Added
 
+- A "Devices" page in the menu, right after Rooms (on a phone it takes the
+  third tab; Security moves to More). Its Screens tab lists the tablets,
+  phones and laptops running Casa UI: the connected ones as cards with what
+  they show (screen, page, volume or what plays, battery, since when they
+  are connected) and Wake, Message and Reload at hand, the others in a list
+  with when they were last seen and Forget for administrators (also for all
+  those offline over 7 days at once, never one Home Assistant has no date
+  for). A screen's own page adds its connection over the last 7 days, from
+  the integration's connectivity sensor (share of time connected, a strip
+  per day, the outages over a minute), and how it recovers.
+- One message to one screen or to all the connected ones, from the Devices
+  page or a screen's page: quick phrases (four offered, more saved on this
+  device), the recipients (offline screens greyed out, nothing is queued for
+  them), "Wake the screen" (a wake sent first to a black screen or a
+  screensaver) and "Stays until closed", with a preview of how it shows.
+- The Appliances tab: the air conditioner, the TV, the litter box, the
+  humidifier, the fan, the fridge, the pet feeder, smart plugs and the like,
+  found from Home Assistant's registries and grouped by room, with what each
+  is doing now, filters for what is on and what needs someone (a problem
+  reported, an open fridge door, an appliance Home Assistant cannot reach),
+  and Feed or Clean straight from the list. Each has a page with its main
+  controls drawn for its kind (the AC's temperature, mode, fan, air
+  direction and features with what they do; the TV's volume, apps and
+  inputs, a remote that also takes the arrow keys, and closing its apps or
+  restarting it; the litter box's readings, cleaning, automatic cleaning,
+  the last 48 hours of visits and its calibration) and every other control,
+  setting and reading of the device under it. Changes that are hard to take
+  back (calibrating, emptying, restarting) are asked again. An administrator
+  can hide an appliance from the list for everyone (Casa UI's shared app
+  configuration, 'equipment.appliances').
+- In-page recovery for the screens: a Casa UI device that has not heard
+  from Home Assistant for two minutes asks the server for a static file and,
+  once it answers, reloads the whole Home Assistant page around the panel,
+  never while someone uses the screen and at most three times in half an
+  hour. While the internet or Home Assistant is down it waits. A page that
+  wakes up (shown again, unfrozen, back online) asks for its commands at
+  once instead of finishing its retry wait. On by default, a switch under
+  This device turns it off.
+
 - "Today in the family" on Home and on the screensaver, where Home Assistant
   has the family calendar sensor (sensor.familia_azi): a glance card with
   today's birthday, name day or anniversary (and how many more), otherwise
@@ -88,6 +127,13 @@
   with or without wall tablet mode.
 
 ### Changed
+
+- "This device" (this browser as a screen, its camera) and wall tablet mode
+  moved from Settings to Devices › This device; Settings keeps one row that
+  leads there, and the old addresses (/settings/tablet,
+  /settings/casa-devices and a device under it) open the new pages. The
+  remote Reload of a screen now reloads the whole Home Assistant page around
+  the panel, which is what cures a parent page kept from before an update.
 
 - The Media page's player is drawn as music apps draw theirs: the cover
   large with its colours washed behind the card, what plays in large type, a

@@ -4,11 +4,20 @@ import { DEVICE_MAX_NAME_LENGTH, isDeviceId, isDeviceName } from '../../services
  * Who this browser is as a Casa UI device: an id it makes once and keeps, a
  * name its owner can change, whether it opted in, whether its camera may be
  * watched from the others and whether it says so on its screen while it sends
- * (both chosen on the device itself, never from afar).
+ * (both chosen on the device itself, never from afar), and whether the page
+ * may reload itself when it lost Home Assistant for too long (on unless its
+ * owner turned it off, see connectionRecovery.ts).
  * Kept in this browser's storage, so every tab of it is the same device.
  */
 
-export type DeviceIdentity = { id: string; name: string; enabled: boolean; camera: boolean; cameraNotice: boolean };
+export type DeviceIdentity = {
+  id: string;
+  name: string;
+  enabled: boolean;
+  camera: boolean;
+  cameraNotice: boolean;
+  recovery: boolean;
+};
 
 const STORAGE_KEY = 'casaui.device.v1';
 
@@ -55,11 +64,19 @@ function parse(raw: string | null): DeviceIdentity | null {
   try {
     const value: unknown = JSON.parse(raw);
     if (typeof value !== 'object' || value === null) return null;
-    const { id, name, enabled, camera, cameraNotice } = value as Record<string, unknown>;
+    const { id, name, enabled, camera, cameraNotice, recovery } = value as Record<string, unknown>;
     if (!isDeviceId(id) || !isDeviceName(name)) return null;
     // The on-screen notice shows only where its owner turned it on; the
-    // device's own system camera indicator shows regardless.
-    return { id, name: name.trim(), enabled: enabled === true, camera: camera === true, cameraNotice: cameraNotice === true };
+    // device's own system camera indicator shows regardless. Recovery is on
+    // for identities stored before it existed.
+    return {
+      id,
+      name: name.trim(),
+      enabled: enabled === true,
+      camera: camera === true,
+      cameraNotice: cameraNotice === true,
+      recovery: recovery !== false,
+    };
   } catch {
     return null;
   }
@@ -75,7 +92,7 @@ export function readDeviceIdentity(): DeviceIdentity {
   }
   if (stored) return stored;
   const userAgent = typeof navigator === 'undefined' ? '' : navigator.userAgent;
-  return { id: randomId(), name: defaultDeviceName(userAgent), enabled: false, camera: false, cameraNotice: false };
+  return { id: randomId(), name: defaultDeviceName(userAgent), enabled: false, camera: false, cameraNotice: false, recovery: true };
 }
 
 /** False when the browser keeps nothing (private mode): the device would be a new one on every visit. */

@@ -16,6 +16,7 @@ import {
   AutomationsBuilder,
   ConsumptionDashboardPage,
   ConsumptionEditorSidebar,
+  EquipmentPage,
   MediaDashboard,
   MusicLibraryPage,
   RadioPage,
@@ -247,6 +248,25 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
               )}
             </WithHaStates>
           )}
+        </div>
+      ) : navigation.isEquipmentView ? (
+        <div className="h-full min-h-0 flex-1 overflow-hidden">
+          <EquipmentPage
+            route={currentNavigationRoute}
+            onNavigate={navigation.navigateWithinDashboard}
+            connected={isHaConnected}
+            callApi={connection.callHaApi}
+            callService={connection.callHaService}
+            areas={haAreas}
+            entityRegistry={props.registries.entities}
+            deviceRegistry={props.registries.devices}
+            isAdmin={Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner)}
+            // The hidden appliances are the household's: casaui/config/set,
+            // which callHaApi allows only with manage_rooms.
+            canConfigure={Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner) && security.can('manage_rooms')}
+            userId={haCurrentUser?.id ?? ''}
+            userName={haCurrentUser?.name || profile.userName}
+          />
         </div>
       ) : navigation.isSecurityView ? (
         <SecurityRoute

@@ -47,10 +47,11 @@ async function dropHomeAssistant(page) {
   });
 }
 
-test('the Settings page turns wall tablet mode on for this device', async ({ page }) => {
+test('This device (Devices, reached from Settings) turns wall tablet mode on', async ({ page }) => {
   const app = await openPanel(page, { viewport: LANDSCAPE });
   await navigate(app, 'Settings');
-  await app.getByRole('button', { name: /^Wall tablet mode/ }).click();
+  await app.getByRole('button', { name: /^This device/ }).click();
+  await expect(app.getByTestId('this-device-page')).toBeVisible();
 
   const settingsPage = app.getByTestId('wall-tablet-settings');
   await expect(settingsPage).toBeVisible();

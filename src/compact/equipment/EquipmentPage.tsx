@@ -1,0 +1,304 @@
+import { useCallback, useEffect, useId, useMemo, useState } from 'react';
+import { ChevronLeft, Send } from 'lucide-react';
+import { Tabs } from '../../components/compact';
+import { useHaStates } from '../../hooks/useHaEntities';
+import type { HaArea } from '../../hooks/useHaLiveConnection';
+import { useI18n } from '../../i18n/I18nProvider';
+import { DEVICE_COMMAND_TYPE, DEVICE_FORGET_TYPE, type DeviceInfo } from '../../services/deviceProtocol';
+import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
+import { DeviceSettingsPage } from '../devices/DeviceSettingsPage';
+import { ThisDeviceSettings } from '../devices/DevicesSettings';
+import { useCasaDevices } from '../devices/useCasaDevices';
+import { publishToast } from '../shell/toastBus';
+import { WallTabletSettingsPage } from '../tablet/WallTabletSettingsPage';
+import { TV_ROUTE } from '../tv/tvRoute';
+import { AppliancePage } from './appliances/AppliancePage';
+import { AppliancesTab } from './appliances/AppliancesTab';
+import { useRunService, type ServiceCaller } from './appliances/applianceControls';
+import { discoverAppliances } from './appliances/applianceModel';
+import { useApplianceSettings } from './appliances/useApplianceSettings';
+import {
+  APPLIANCES_ROUTE,
+  EQUIPMENT_ROUTE,
+  THIS_DEVICE_ROUTE,
+  applianceRoute,
+  parseEquipmentRoute,
+  screenRoute,
+} from './equipmentRoute';
+import { MessageDialog, type MessageOptions } from './screens/MessageDialog';
+import { ScreensTab, type ScreenFacts } from './screens/ScreensTab';
+import { connectivityEntityOf, screenAreaId } from './screens/screenModel';
+import './equipment.css';
+
+export type EquipmentPageProps = {
+  route: string;
+  onNavigate: (route: string) => void;
+  connected: boolean;
+  callApi: DashboardHaApiCaller;
+  callService: ServiceCaller;
+  areas: readonly HaArea[];
+  entityRegistry: readonly HaEntityRegistryEntry[];
+  deviceRegistry: readonly HaDeviceRegistryEntry[];
+  // A Home Assistant administrator: forgets screens, watches their cameras.
+  isAdmin: boolean;
+  // May write the household's shared configuration (the hidden appliances).
+  canConfigure: boolean;
+  userId: string;
+  // Who the messages are from, as the screens show it.
+  userName: string;
+};
+
+type Tab = 'screens' | 'appliances';
+
+function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+/**
+ * Dispozitive: the screens running Casa UI (tablets, phones, laptops) and the
+ * appliances of the house, two tabs of one page, plus a message to one
+ * screen or to all of them from anywhere on it.
+ */
+export default function EquipmentPage(props: EquipmentPageProps) {
+  const { t } = useI18n();
+  const { route, onNavigate, connected, callApi, callService, areas, entityRegistry, deviceRegistry, isAdmin } = props;
+  const view = parseEquipmentRoute(route) ?? { kind: 'screens' as const };
+  const casa = useCasaDevices({ connected, callApi });
+  const states = useHaStates();
+  const now = useNow();
+  const run = useRunService(callService);
+  const settings = useApplianceSettings({ connected, callApi, canConfigure: props.canConfigure, userId: props.userId });
+  const [message, setMessage] = useState<{ to: string | null } | null>(null);
+  const titleId = useId();
+
+  const allAppliances = useMemo(
+    () => discoverAppliances({ entities: entityRegistry, devices: deviceRegistry, states }),
+    [deviceRegistry, entityRegistry, states],
+  );
+  const hiddenIds = useMemo(() => new Set(settings.hidden), [settings.hidden]);
+  const appliances = allAppliances.filter((appliance) => !hiddenIds.has(appliance.id));
+  const hiddenAppliances = allAppliances.filter((appliance) => hiddenIds.has(appliance.id));
+  const areaName = useCallback((areaId: string | null) => (areaId ? areas.find((area) => area.area_id === areaId)?.name ?? null : null), [areas]);
+
+  const screens = casa.devices ?? [];
+  const onlineCount = screens.filter((screen) => screen.online).length;
+  const factsOf = useCallback(
+    (device: DeviceInfo): ScreenFacts => {
+      const connectivity = connectivityEntityOf(device, entityRegistry);
+      const state = connectivity ? states[connectivity] : undefined;
+      const changed = state?.state === 'on' ? Date.parse(String(state.rawAttributes?.__last_changed ?? '')) : Number.NaN;
+      return {
+        areaName: areaName(screenAreaId(device, entityRegistry, deviceRegistry)),
+        connectedSince: Number.isFinite(changed) ? changed : null,
+      };
+    },
+    [areaName, deviceRegistry, entityRegistry, states],
+  );
+
+  const command = (deviceId: string, fields: Record<string, unknown>) => void casa.send({ type: DEVICE_COMMAND_TYPE, device_id: deviceId, ...fields });
+
+  const sendMessage = async (targets: DeviceInfo[], text: string, options: MessageOptions) => {
+    setMessage(null);
+    const results = await Promise.all(
+      targets.map(async (target) => {
+        try {
+          // Out of the black screen or the screensaver first, so it is seen.
+          if (options.wake && (target.screen === 'black' || target.screen === 'screensaver')) {
+            await casa.ask({ type: DEVICE_COMMAND_TYPE, device_id: target.deviceId, command: 'wake' });
+          }
+          await casa.ask({
+            type: DEVICE_COMMAND_TYPE,
+            device_id: target.deviceId,
+            command: 'message',
+            text,
+            ...(options.keep ? { keep: true } : {}),
+          });
+          return { target, ok: true };
+        } catch (error) {
+          console.warn('[CasaUI:equipment] message not sent', { device: target.deviceId, error });
+          return { target, ok: false };
+        }
+      }),
+    );
+    const sent = results.filter((result) => result.ok).map((result) => result.target.name);
+    const failed = results.filter((result) => !result.ok).map((result) => result.target.name);
+    publishToast(
+      failed.length === 0
+        ? { tone: 'success', title: t('equipment.message.sent', { names: sent.join(', ') }), dedupeKey: `equipment-message-${Date.now()}` }
+        : {
+            tone: 'failure',
+            title: t('equipment.message.notSent', { names: failed.join(', ') }),
+            message: sent.length > 0 ? t('equipment.message.sent', { names: sent.join(', ') }) : undefined,
+            dedupeKey: `equipment-message-failed-${Date.now()}`,
+          },
+    );
+    casa.refreshSoon();
+  };
+
+  const forget = async (deviceIds: string[]) => {
+    for (const deviceId of deviceIds) {
+      if (deviceId === casa.agent?.deviceId) casa.agent.disable();
+      await casa.send({ type: DEVICE_FORGET_TYPE, device_id: deviceId });
+    }
+    void casa.refresh();
+  };
+
+  const messageDialog = message ? (
+    <MessageDialog
+      screens={screens}
+      initialTo={message.to}
+      senderName={props.userName}
+      onSend={(targets, text, options) => void sendMessage(targets, text, options)}
+      onClose={() => setMessage(null)}
+    />
+  ) : null;
+
+  const back = (to: string, label: string) => (
+    <button type="button" className="cx-eq-back" onClick={() => onNavigate(to)}>
+      <ChevronLeft size={18} aria-hidden="true" />
+      {label}
+    </button>
+  );
+
+  if (view.kind === 'appliance') {
+    const appliance = allAppliances.find((entry) => entry.id === view.applianceId);
+    if (!appliance) {
+      return (
+        <div className="cx-page cx-equipment cx-eq-detail" data-testid="appliance-page">
+          {back(APPLIANCES_ROUTE, t('equipment.tab.appliances'))}
+          <p className="cx-eq-muted">{t('equipment.appliance.notFound')}</p>
+        </div>
+      );
+    }
+    return (
+      <AppliancePage
+        appliance={appliance}
+        areaName={areaName(appliance.areaId)}
+        states={states}
+        run={run}
+        callApi={callApi}
+        isAdmin={props.canConfigure}
+        hidden={hiddenIds.has(appliance.id)}
+        onBack={() => onNavigate(APPLIANCES_ROUTE)}
+        onSetHidden={(hidden) => {
+          void settings.setHidden(appliance.id, hidden).then((ok) => {
+            if (ok && hidden) onNavigate(APPLIANCES_ROUTE);
+          });
+        }}
+        onOpenChannels={appliance.kind === 'tv' ? () => onNavigate(TV_ROUTE) : undefined}
+      />
+    );
+  }
+
+  if (view.kind === 'screen') {
+    const device = screens.find((screen) => screen.deviceId === view.deviceId);
+    const facts = device ? factsOf(device) : { areaName: null, connectedSince: null };
+    return (
+      <div className="cx-page cx-equipment cx-eq-detail" data-testid="screen-page">
+        {back(EQUIPMENT_ROUTE, t('equipment.tab.screens'))}
+        <DeviceSettingsPage
+          deviceId={view.deviceId}
+          connected={connected}
+          callApi={callApi}
+          isAdmin={isAdmin}
+          areaName={facts.areaName}
+          connectedSince={facts.connectedSince}
+          connectivityEntityId={device ? connectivityEntityOf(device, entityRegistry) : null}
+          onMessage={() => setMessage({ to: view.deviceId })}
+          onOpenThisDevice={() => onNavigate(THIS_DEVICE_ROUTE)}
+          onForgotten={() => onNavigate(EQUIPMENT_ROUTE)}
+        />
+        {messageDialog}
+      </div>
+    );
+  }
+
+  if (view.kind === 'thisDevice') {
+    return (
+      <div className="cx-page cx-equipment cx-eq-detail" data-testid="this-device-page">
+        {back(EQUIPMENT_ROUTE, t('equipment.tab.screens'))}
+        <h1 className="cx-eq-detail__title">{t('devices.this.title')}</h1>
+        <div className="cx-eq-columns">
+          <div>
+            <ThisDeviceSettings connected={connected} callApi={callApi} />
+          </div>
+          <div>
+            <WallTabletSettingsPage states={states} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const tab: Tab = view.kind === 'appliances' ? 'appliances' : 'screens';
+  return (
+    <div className="cx-page cx-equipment" data-testid="equipment-page">
+      <header className="cx-page__header cx-equipment__header">
+        <div className="cx-page__titles">
+          <h1 id={titleId} className="cx-page__title">{t('navigation.equipment')}</h1>
+        </div>
+        <button
+          type="button"
+          className="cx-equipment__send"
+          onClick={() => setMessage({ to: null })}
+          disabled={!casa.usable}
+          aria-label={t('equipment.message.open')}
+          data-testid="equipment-send-message"
+        >
+          <Send size={17} aria-hidden="true" />
+          <span className="cx-equipment__send-label">{t('equipment.message.open')}</span>
+        </button>
+      </header>
+      <div className="cx-equipment__tabs">
+        <Tabs
+          label={t('equipment.tabs')}
+          tabs={[
+            { value: 'screens', label: casa.devices ? t('equipment.tab.screensCount', { online: onlineCount, total: screens.length }) : t('equipment.tab.screens') },
+            { value: 'appliances', label: t('equipment.tab.appliancesCount', { count: appliances.length }) },
+          ]}
+          value={tab}
+          onChange={(next) => onNavigate(next === 'appliances' ? APPLIANCES_ROUTE : EQUIPMENT_ROUTE)}
+        >
+          <div className="cx-eq-section" data-testid={`equipment-tab-${tab}`}>
+            {tab === 'screens' ? (
+              <ScreensTab
+                devices={casa.devices}
+                failed={casa.failed}
+                outdated={casa.agent ? !casa.agent.available : false}
+                thisDeviceId={casa.agent?.deviceId ?? ''}
+                thisDeviceEnabled={casa.agent?.enabled ?? false}
+                isAdmin={isAdmin}
+                now={now}
+                factsOf={factsOf}
+                onOpen={(deviceId) => onNavigate(screenRoute(deviceId))}
+                onOpenThisDevice={() => onNavigate(THIS_DEVICE_ROUTE)}
+                onMessage={(deviceId) => setMessage({ to: deviceId })}
+                onCommand={command}
+                onForget={(deviceIds) => void forget(deviceIds)}
+              />
+            ) : (
+              <AppliancesTab
+                appliances={appliances}
+                hiddenAppliances={hiddenAppliances}
+                areas={areas}
+                states={states}
+                run={run}
+                isAdmin={props.canConfigure}
+                onOpen={(applianceId) => onNavigate(applianceRoute(applianceId))}
+                onShow={(applianceId) => void settings.setHidden(applianceId, false)}
+              />
+            )}
+            {settings.saveFailed ? <p className="cx-eq-error" role="alert">{t('equipment.appliances.saveFailed')}</p> : null}
+          </div>
+        </Tabs>
+      </div>
+      {messageDialog}
+    </div>
+  );
+}

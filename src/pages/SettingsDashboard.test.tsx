@@ -114,7 +114,7 @@ describe('SettingsDashboard hub', () => {
         title: 'La mia casa',
         rows: ['Salute della casa', 'Stanze e piani', 'Persone e accessi', 'Avvisi e attenzione', 'Sicurezza'],
       },
-      { title: 'Per me', rows: ['Elena', 'Aspetto', 'Lingua', 'Modalità tablet a parete', 'Dispositivi Casa UI'] },
+      { title: 'Per me', rows: ['Elena', 'Aspetto', 'Lingua', 'Questo dispositivo'] },
       {
         title: 'Amministrazione',
         rows: [
@@ -148,7 +148,7 @@ describe('SettingsDashboard hub', () => {
 
     expect(hubGroups()).toEqual([
       { title: 'La mia casa', rows: ['Salute della casa', 'Avvisi e attenzione', 'Notifiche'] },
-      { title: 'Per me', rows: ['Elena', 'Lingua', 'Modalità tablet a parete', 'Dispositivi Casa UI'] },
+      { title: 'Per me', rows: ['Elena', 'Lingua', 'Questo dispositivo'] },
       { title: 'Home Assistant', rows: ['Connessione', 'Sistema'] },
     ]);
     // Home Assistant's devices, not the browsers with Casa UI open (everyone has those).
@@ -173,7 +173,7 @@ describe('SettingsDashboard hub', () => {
     open(/^Lingua/);
     open(/^Connessione/);
     open(/^Dispositivi(?! Casa UI)/);
-    open(/^Dispositivi Casa UI/);
+    open(/^Questo dispositivo/);
     open(/^Entità/);
     open(/^Sistema/);
     open(/^Configurazione di Casa UI/);
@@ -187,7 +187,8 @@ describe('SettingsDashboard hub', () => {
       '/settings/language',
       '/settings/connections',
       '/settings/devices',
-      '/settings/casa-devices',
+      // This browser as a screen, and wall tablet mode: on the Dispozitive page.
+      '/equipment/this-device',
       '/settings/entities',
       '/settings/system',
       '/settings/data',
@@ -196,6 +197,24 @@ describe('SettingsDashboard hub', () => {
 
     fireEvent.click(screen.getByRole('button', { name: /^Elena/ }));
     expect(profile.onOpen).toHaveBeenCalledTimes(1);
+  });
+
+  it('sends the old addresses of the screens and wall tablet pages to Dispozitive', () => {
+    const cases: Array<[string, string]> = [
+      ['/settings/tablet', '/equipment/this-device'],
+      ['/settings/casa-devices', '/equipment'],
+      ['/settings/casa-devices/0123456789abcdef0123456789abcdef', '/equipment/screen/0123456789abcdef0123456789abcdef'],
+    ];
+    cases.forEach(([from, to]) => {
+      const onNavigate = vi.fn();
+      const { unmount } = render(
+        <DashboardSecurityProvider value={security}>
+          <SettingsDashboard {...baseProps} navigationRoute={from} onNavigate={onNavigate} profile={profile} />
+        </DashboardSecurityProvider>,
+      );
+      expect(onNavigate).toHaveBeenCalledWith(to);
+      unmount();
+    });
   });
 
   it('opens the device-area assistant from the hub while a device has no room', () => {

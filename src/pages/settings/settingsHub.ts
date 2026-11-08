@@ -15,8 +15,7 @@ export type SettingsHubRowId =
   | 'profile'
   | 'appearance'
   | 'language'
-  | 'tablet'
-  | 'casaDevices'
+  | 'thisDevice'
   | 'panel'
   | 'connection'
   | 'devices'
@@ -89,11 +88,9 @@ export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGr
   if (access.hasProfile) personal.push('profile');
   if (access.canChangeAppearance) personal.push('appearance');
   personal.push('language');
-  // Wall tablet mode is a choice of this device, open to everyone.
-  personal.push('tablet');
-  // The browsers that opted in to be played on and controlled: any signed-in
-  // person may send them a page or a message.
-  personal.push('casaDevices');
+  // This browser as a screen of the house, and wall tablet mode: both live on
+  // the Dispozitive page now, with the other screens; the row leads there.
+  personal.push('thisDevice');
   if (access.panelAvailable) personal.push('panel');
 
   // The connection stays for everyone: without it nobody can be identified,

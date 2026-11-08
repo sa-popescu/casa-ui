@@ -31,7 +31,9 @@ import type { TranslationKey } from '../../i18n/translations';
  * the home gains and loses entities, and a bar that reshuffles under the thumb
  * is worse than one that is occasionally short.
  */
-export const PRIMARY_DASHBOARD_ROUTE_IDS = ['home', 'rooms', 'media', 'security', 'consumi'] as const;
+// Devices (the screens and the appliances) comes right after Rooms, so the
+// phone's tab bar keeps it next to Home and Rooms.
+export const PRIMARY_DASHBOARD_ROUTE_IDS = ['home', 'rooms', 'equipment', 'media', 'security', 'consumi'] as const;
 export const TOOL_DASHBOARD_ROUTE_IDS = ['automation', 'appgallery'] as const;
 
 /** Present whatever the home contains: the dashboard and the rooms it has. */
@@ -163,6 +165,7 @@ const DASHBOARD_NAVIGATION_TRANSLATION_KEYS: Record<ApplicationRouteId, Translat
   appgallery: 'navigation.appGallery',
   home: 'navigation.dashboard',
   rooms: 'navigation.rooms',
+  equipment: 'navigation.equipment',
   automation: 'navigation.automations',
   security: 'navigation.security',
   consumi: 'navigation.consumption',

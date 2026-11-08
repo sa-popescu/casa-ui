@@ -4,6 +4,7 @@ const { VIEWPORTS, openPanel, navigate, hasNoHorizontalOverflow } = require('./s
 // Where each destination has arrived, by what a person sees first there.
 const DESTINATIONS = [
   { label: 'Rooms', arrived: (app) => app.getByTestId('rooms-page-header') },
+  { label: 'Devices', arrived: (app) => app.getByTestId('equipment-page') },
   { label: 'Media', arrived: (app) => app.getByRole('heading', { level: 1, name: 'Media' }) },
   { label: 'Security', arrived: (app) => app.getByRole('heading', { level: 1, name: 'Security' }) },
   { label: 'Settings', arrived: (app) => app.getByRole('heading', { level: 1, name: 'Settings' }) },

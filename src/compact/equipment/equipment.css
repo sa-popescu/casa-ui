@@ -1,0 +1,1057 @@
+/* Dispozitive: the screens and the appliances (EquipmentPage). Solid
+   surfaces, 12-14 px radii and 8 px steps, as the compact pages. */
+
+.cx-equipment {
+  gap: var(--ui-space-5, 1.25rem);
+}
+
+.cx-equipment__header {
+  flex-wrap: wrap;
+}
+
+.cx-equipment__tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+}
+
+/* The tab list stays short; the panel under it takes the page's width. */
+.cx-equipment__tabs > .cx-segmented {
+  max-width: 26rem;
+}
+
+.cx-equipment__send {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  font: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-equipment__send:hover {
+  background: var(--ui-accent-strong);
+}
+
+.cx-equipment__send:focus-visible,
+.cx-eq-card__open:focus-visible,
+.cx-eq-tile:focus-visible,
+.cx-eq-chip:focus-visible,
+.cx-eq-remote button:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+@media (max-width: 639px) {
+  .cx-equipment__send-label {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+
+  .cx-equipment__send {
+    width: 2.75rem;
+    padding: 0;
+  }
+}
+
+.cx-eq-section {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.cx-eq-section__head {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 0.25rem 0.75rem;
+}
+
+.cx-eq-section__title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-section__hint {
+  font-size: 0.75rem;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-eq-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 19rem), 1fr));
+  gap: 0.75rem;
+}
+
+/* ── A screen ─────────────────────────────────────────────────────────── */
+
+.cx-eq-card {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-primary);
+}
+
+.cx-eq-card__top {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-width: 0;
+}
+
+.cx-eq-dot {
+  width: 0.5rem;
+  height: 0.5rem;
+  flex-shrink: 0;
+  border-radius: 999px;
+  background: var(--ui-text-tertiary);
+}
+
+.cx-eq-dot[data-tone='online'] {
+  background: var(--ui-success);
+}
+
+.cx-eq-dot[data-tone='warning'] {
+  background: var(--ui-warning);
+}
+
+.cx-eq-card__name {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.cx-eq-card__title {
+  overflow: hidden;
+  font-size: 1rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-eq-badge {
+  margin-left: 0.375rem;
+  padding: 0.0625rem 0.4375rem;
+  border-radius: 999px;
+  background: rgb(var(--ui-accent-rgb) / 0.16);
+  color: var(--ui-accent-text);
+  font-size: 0.6875rem;
+  font-weight: 600;
+  vertical-align: 0.125rem;
+}
+
+.cx-eq-card__sub,
+.cx-eq-muted {
+  font-size: 0.75rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-facts {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-eq-facts li {
+  padding: 0.1875rem 0.5rem;
+  border-radius: 8px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-secondary);
+  font-size: 0.75rem;
+}
+
+.cx-eq-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(5.5rem, 1fr));
+  gap: 0.375rem;
+}
+
+.cx-eq-actions .ui-button {
+  justify-content: center;
+  min-height: 2.75rem;
+}
+
+.cx-eq-card__open {
+  position: absolute;
+  top: 0.5rem;
+  right: 0.5rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  cursor: pointer;
+}
+
+.cx-eq-card__open:hover {
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-primary);
+}
+
+.cx-eq-card[data-has-open] .cx-eq-card__top {
+  padding-right: 2.5rem;
+}
+
+.cx-eq-warning {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ui-warning);
+}
+
+.cx-eq-error {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ui-danger);
+}
+
+.cx-eq-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-primary);
+  overflow: hidden;
+}
+
+.cx-eq-list > li {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3.25rem;
+  padding: 0.5rem 0.875rem;
+  border-top: 1px solid var(--ui-separator);
+}
+
+.cx-eq-list > li:first-child {
+  border-top: 0;
+}
+
+.cx-eq-list__text {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  font-size: 0.875rem;
+}
+
+.cx-eq-list__open {
+  min-height: 2.75rem;
+  justify-content: center;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-eq-start {
+  align-self: flex-start;
+}
+
+.cx-eq-grow {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cx-eq-volume {
+  width: 100%;
+}
+
+/* ── Filters and appliance tiles ─────────────────────────────────────── */
+
+.cx-eq-chips {
+  display: flex;
+  gap: 0.5rem;
+  overflow-x: auto;
+  padding-bottom: 0.125rem;
+}
+
+.cx-eq-chip {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  min-height: 2.25rem;
+  padding: 0 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.cx-eq-chip[aria-pressed='true'] {
+  border-color: var(--ui-accent);
+  background: rgb(var(--ui-accent-rgb) / 0.16);
+  font-weight: 600;
+}
+
+.cx-eq-chip:disabled {
+  border-style: dashed;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  cursor: default;
+}
+
+.cx-eq-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 0.625rem;
+}
+
+.cx-eq-tile {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4.5rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-primary);
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-eq-tile:hover {
+  border-color: var(--ui-border-strong);
+}
+
+.cx-eq-tile[data-attention] {
+  border-color: rgb(240 162 59 / 0.6);
+}
+
+.cx-eq-tile__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.5rem;
+  height: 2.5rem;
+  flex-shrink: 0;
+  border-radius: 12px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-tile[data-active] .cx-eq-tile__icon {
+  background: rgb(var(--ui-accent-rgb) / 0.18);
+  color: var(--ui-accent-text);
+}
+
+.cx-eq-tile__text {
+  min-width: 0;
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.cx-eq-tile__name {
+  overflow: hidden;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-eq-tile__status {
+  overflow: hidden;
+  font-size: 0.75rem;
+  color: var(--ui-text-secondary);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cx-eq-tile[data-attention] .cx-eq-tile__status {
+  color: var(--ui-warning);
+}
+
+.cx-eq-tile__value {
+  flex-shrink: 0;
+  font-size: 1.25rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-eq-tile__wrap {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.cx-eq-tile__wrap .cx-eq-tile {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cx-eq-quick {
+  flex-shrink: 0;
+  align-self: stretch;
+  min-width: 5.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-eq-quick:disabled {
+  color: var(--ui-text-tertiary);
+  cursor: default;
+}
+
+/* ── A detail page (a screen, an appliance) ───────────────────────────── */
+
+.cx-eq-detail {
+  max-width: 72rem;
+}
+
+.cx-eq-back {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem 0 0.375rem;
+  border: 0;
+  border-radius: 10px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.cx-eq-detail__header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem 1rem;
+}
+
+.cx-eq-detail__titles {
+  min-width: 0;
+  flex: 1 1 14rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.cx-eq-detail__title {
+  margin: 0;
+  font-size: var(--ui-type-page, 1.375rem);
+  font-weight: 650;
+  letter-spacing: -0.01em;
+}
+
+.cx-eq-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 1rem;
+  align-items: start;
+}
+
+@media (min-width: 1024px) {
+  .cx-eq-columns {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+  }
+}
+
+.cx-eq-column {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.cx-eq-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface-primary);
+}
+
+.cx-eq-panel__title {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.cx-eq-panel__title small {
+  margin-left: 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 400;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-eq-rows {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.cx-eq-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+  min-height: 3rem;
+  padding: 0.5rem 0;
+  border-top: 1px solid var(--ui-separator);
+}
+
+.cx-eq-row:first-child {
+  border-top: 0;
+}
+
+.cx-eq-row__text {
+  min-width: 0;
+  flex: 1 1 10rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  font-size: 0.875rem;
+}
+
+.cx-eq-row__value {
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-row__control {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cx-eq-row--stacked .cx-eq-row__control {
+  flex: 1 1 100%;
+}
+
+.cx-eq-number {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+}
+
+.cx-eq-number__value {
+  min-width: 4.5rem;
+  text-align: center;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-eq-number button {
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font-size: 1.125rem;
+  cursor: pointer;
+}
+
+.cx-eq-number button:disabled {
+  color: var(--ui-text-disabled);
+  cursor: default;
+}
+
+.cx-eq-number input {
+  width: 6.5rem;
+  height: 2.75rem;
+  padding: 0 0.625rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-eq-confirm {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0.625rem 0.75rem;
+  border: 1px solid rgb(240 162 59 / 0.5);
+  border-radius: 12px;
+  background: rgb(240 162 59 / 0.1);
+  font-size: 0.8125rem;
+}
+
+.cx-eq-confirm span {
+  flex: 1 1 12rem;
+}
+
+.cx-eq-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  gap: 0.625rem;
+}
+
+.cx-eq-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  padding: 0.75rem 0.875rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-primary);
+}
+
+.cx-eq-stat__label {
+  font-size: 0.75rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-stat__value {
+  font-size: 1.375rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-eq-stat__note {
+  font-size: 0.75rem;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-eq-buttons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(8rem, 1fr));
+  gap: 0.5rem;
+}
+
+.cx-eq-buttons .ui-button {
+  justify-content: center;
+  min-height: 3rem;
+}
+
+.cx-eq-sources {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6.5rem, 1fr));
+  gap: 0.5rem;
+}
+
+.cx-eq-sources .cx-option {
+  min-height: 3.5rem;
+}
+
+.cx-eq-details {
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  background: var(--ui-surface-primary);
+}
+
+.cx-eq-details > summary {
+  min-height: 3rem;
+  display: flex;
+  align-items: center;
+  padding: 0 1rem;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-eq-details > div {
+  padding: 0 1rem 0.75rem;
+}
+
+/* The TV remote: a ring of arrows around OK, then the other keys. */
+.cx-eq-remote {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 1rem;
+}
+
+.cx-eq-remote:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 4px;
+  border-radius: 16px;
+}
+
+.cx-eq-remote__ring {
+  position: relative;
+  width: 14.5rem;
+  height: 14.5rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  background: var(--ui-surface-secondary);
+}
+
+.cx-eq-remote__ring button {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 4rem;
+  height: 4rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.cx-eq-remote__ring button:hover:not(:disabled) {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-eq-remote__ring button:disabled {
+  color: var(--ui-text-disabled);
+  cursor: default;
+}
+
+.cx-eq-remote__ring [data-key='up'] { left: 5.25rem; top: 0.375rem; }
+.cx-eq-remote__ring [data-key='down'] { left: 5.25rem; bottom: 0.375rem; }
+.cx-eq-remote__ring [data-key='left'] { left: 0.375rem; top: 5.25rem; }
+.cx-eq-remote__ring [data-key='right'] { right: 0.375rem; top: 5.25rem; }
+
+.cx-eq-remote__ring [data-key='ok'] {
+  left: 4.25rem;
+  top: 4.25rem;
+  width: 6rem;
+  height: 6rem;
+  background: var(--ui-surface-tertiary);
+  font-size: 1rem;
+  font-weight: 600;
+}
+
+.cx-eq-remote__keys {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.5rem;
+  width: 100%;
+}
+
+.cx-eq-remote__keys--four {
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+/* In a panel the choices wrap instead of scrolling: there is room. */
+.cx-eq-panel .cx-choice-row {
+  flex-wrap: wrap;
+  overflow: visible;
+}
+
+.cx-eq-row__control .cx-range {
+  width: 100%;
+}
+
+.cx-eq-remote__keys .ui-button {
+  justify-content: center;
+  min-height: 3rem;
+}
+
+/* A screen's connection: one strip per day, green where it was connected. */
+.cx-eq-days {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.cx-eq-day {
+  display: grid;
+  grid-template-columns: 3.25rem minmax(0, 1fr);
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.75rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-day__bar {
+  position: relative;
+  height: 0.625rem;
+  overflow: hidden;
+  border-radius: 4px;
+  background: var(--ui-surface-tertiary);
+}
+
+.cx-eq-day__bar span {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+
+.cx-eq-day__bar [data-online='true'] {
+  background: var(--ui-success);
+}
+
+.cx-eq-day__bar [data-online='false'] {
+  background: var(--ui-danger);
+}
+
+/* ── The message dialog ───────────────────────────────────────────────── */
+
+/* Above the phone's tab bar and the sheets, like the compact DetailSheet. */
+.cx-eq-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 1rem;
+  background: rgb(0 0 0 / 0.55);
+}
+
+.cx-eq-dialog {
+  width: min(56rem, 100%);
+  max-height: calc(100dvh - 2rem);
+  overflow: hidden;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 20px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+}
+
+.cx-eq-dialog:focus {
+  outline: none;
+}
+
+.cx-eq-dialog__layout {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  max-height: calc(100dvh - 2rem);
+  overflow-y: auto;
+}
+
+@media (min-width: 900px) {
+  .cx-eq-dialog__layout {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+  }
+}
+
+.cx-eq-dialog__form {
+  display: flex;
+  flex-direction: column;
+  gap: 1rem;
+  padding: 1.25rem;
+}
+
+.cx-eq-dialog__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cx-eq-dialog__title {
+  margin: 0;
+  flex: 1 1 auto;
+  font-size: 1.125rem;
+  font-weight: 600;
+}
+
+.cx-eq-dialog__close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  border-radius: 999px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.cx-eq-dialog textarea {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 6rem;
+  padding: 0.75rem 0.875rem;
+  resize: vertical;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 12px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 1.0625rem;
+  line-height: 1.4;
+}
+
+.cx-eq-dialog textarea:focus-visible {
+  outline: none;
+  border-color: var(--ui-accent);
+}
+
+.cx-eq-dialog fieldset {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cx-eq-dialog legend {
+  margin-bottom: 0.5rem;
+  padding: 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-recipients {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cx-eq-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 3rem;
+  border-top: 1px solid var(--ui-separator);
+  font-size: 0.875rem;
+}
+
+.cx-eq-toggle span {
+  flex: 1 1 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+}
+
+.cx-eq-toggle input {
+  width: 1.375rem;
+  height: 1.375rem;
+  accent-color: var(--ui-accent);
+}
+
+.cx-eq-dialog__foot {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cx-eq-dialog__foot .cx-eq-muted {
+  flex: 1 1 10rem;
+}
+
+.cx-eq-primary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.5rem;
+  min-height: 3rem;
+  padding: 0 1.25rem;
+  border: 0;
+  border-radius: 14px;
+  background: var(--ui-accent);
+  color: var(--ui-accent-contrast);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-eq-primary:disabled {
+  background: var(--ui-surface-tertiary);
+  color: var(--ui-text-disabled);
+  cursor: default;
+}
+
+.cx-eq-dialog__preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 1.25rem;
+  border-left: 1px solid var(--ui-separator);
+  background: var(--ui-surface-secondary);
+}
+
+@media (max-width: 899px) {
+  .cx-eq-dialog__preview {
+    display: none;
+  }
+}
+
+.cx-eq-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 1rem;
+  border-radius: 16px;
+  background: #0e0f11;
+  color: #ecedee;
+}
+
+.cx-eq-preview__from {
+  font-size: 0.75rem;
+  color: #b4b9c0;
+}
+
+.cx-eq-preview__text {
+  font-size: 1.125rem;
+  font-weight: 600;
+  line-height: 1.35;
+  overflow-wrap: anywhere;
+}
+
+/* Phones: a sheet from the bottom. */
+@media (max-width: 639px) {
+  .cx-eq-backdrop {
+    align-items: flex-end;
+    padding: 0;
+  }
+
+  .cx-eq-dialog {
+    width: 100%;
+    max-height: 92dvh;
+    border-radius: 20px 20px 0 0;
+  }
+
+  .cx-eq-dialog__layout {
+    max-height: 92dvh;
+  }
+}

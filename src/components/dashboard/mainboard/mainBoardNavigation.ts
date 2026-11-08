@@ -106,6 +106,7 @@ const DASHBOARD_NAVIGATION_ROOTS = new Set([
   'automations',
   'automation',
   'consumi',
+  'equipment',
   'home',
   'impostazioni',
   'media',
@@ -247,6 +248,15 @@ export function resolveMediaFromLocation() {
   return resolveFromLocation(isMediaNavigationTarget);
 }
 
+export function isEquipmentNavigationTarget(path: string) {
+  const target = parseNavigationTarget(path);
+  return target ? hasSimpleRoute(target, ['equipment']) : false;
+}
+
+export function resolveEquipmentFromLocation() {
+  return resolveFromLocation(isEquipmentNavigationTarget);
+}
+
 export function isSecurityNavigationTarget(path: string) {
   const target = parseNavigationTarget(path);
   return target ? hasSimpleRoute(target, ['security']) : false;
@@ -319,6 +329,7 @@ export type DashboardRouteFlags = {
   isAppGallery: boolean;
   isRooms: boolean;
   isMedia: boolean;
+  isEquipment: boolean;
   isSecurity: boolean;
   isSecurityCameras: boolean;
   isProfile: boolean;
@@ -336,11 +347,21 @@ export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavi
   const isAppGallery = isAppGalleryNavigationTarget(route);
   const isRooms = isRoomsNavigationTarget(route);
   const isMedia = isMediaNavigationTarget(route);
+  const isEquipment = isEquipmentNavigationTarget(route);
   const isSecurity = isSecurityNavigationTarget(route);
   const isProfile = isProfileNavigationTarget(route);
   const isSettings = isSettingsNavigationTarget(route);
   const isKnownRoute =
-    isHome || isConsumption || isAutomation || isAppGallery || isRooms || isMedia || isSecurity || isProfile || isSettings;
+    isHome ||
+    isConsumption ||
+    isAutomation ||
+    isAppGallery ||
+    isRooms ||
+    isMedia ||
+    isEquipment ||
+    isSecurity ||
+    isProfile ||
+    isSettings;
   return {
     isConsumption,
     isConsumptionDetail: isConsumption && isConsumptionDetailNavigationTarget(route),
@@ -348,6 +369,7 @@ export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavi
     isAppGallery,
     isRooms,
     isMedia,
+    isEquipment,
     isSecurity,
     isSecurityCameras: isSecurityCamerasNavigationTarget(route),
     isProfile,

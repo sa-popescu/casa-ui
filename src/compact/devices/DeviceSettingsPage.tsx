@@ -1,5 +1,5 @@
 import { useEffect, useId, useState } from 'react';
-import { Lock, LockOpen, Moon, Pause, Play, RotateCw, Send, Square, Sun, SunDim, Trash2, Video, Volume2, VolumeX } from 'lucide-react';
+import { Lock, LockOpen, Moon, Pause, Play, RotateCw, Send, Settings2, Square, Sun, SunDim, Trash2, Video, Volume2, VolumeX } from 'lucide-react';
 import { Switch } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { BABY_MONITOR_ROUTE } from '../../navigation/standaloneRoutes';
@@ -10,16 +10,17 @@ import {
   DEVICE_FORGET_TYPE,
   DEVICE_MAX_DIM,
   DEVICE_MAX_NAME_LENGTH,
-  DEVICE_MAX_TEXT_LENGTH,
   parseCameraStreams,
   type DeviceInfo,
 } from '../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
+import { ConnectionGroup } from '../equipment/screens/ConnectionGroup';
+import { formatSpan } from '../equipment/screens/screenModel';
 import { RADIO_ROUTE } from '../media/mediaTabRoute';
 import { useWallTabletShell } from '../tablet/wallTabletShell';
 import type { DeviceAgentValue } from './DeviceAgent';
 import { DeviceCameraViewer } from './DeviceCameraViewer';
-import { CommitSlider, DeviceBattery, FIELD_CLASS, Group, NOTE_CLASS, OnlineDot, Row, SURFACE_CLASS, useDeviceSummary } from './deviceSettingsUi';
+import { CommitSlider, DeviceBattery, FIELD_CLASS, Group, OnlineDot, Row, SURFACE_CLASS, useDeviceSummary } from './deviceSettingsUi';
 import { useCasaDevices } from './useCasaDevices';
 
 // Where "open a page" can send a device.
@@ -41,16 +42,37 @@ type DeviceSettingsPageProps = {
   // Missing where the page is drawn without Home Assistant behind it.
   callApi?: DashboardHaApiCaller;
   isAdmin: boolean;
+  // The room it was put in, and since when Home Assistant has it connected.
+  areaName: string | null;
+  connectedSince: number | null;
+  // The integration's "connected" sensor, whose history is the connection log.
+  connectivityEntityId: string | null;
+  /** Opens the message dialog for this device. */
+  onMessage: () => void;
+  /** This browser's own settings (Dispozitive › Acest dispozitiv). */
+  onOpenThisDevice: () => void;
   /** The device was forgotten: there is nothing left to show here. */
   onForgotten: () => void;
 };
 
 /**
- * Settings › Casa UI devices › one device: what it says about itself and
- * what can be sent to it, grouped by what it touches there: its screen, its
- * sound, the page it shows, a message, its camera and the device itself.
+ * Dispozitive › one screen: what it says about itself and what can be sent to
+ * it, grouped by what it touches there: its screen, its sound, the page it
+ * shows, its camera and the device itself, then its connection over the last
+ * days and how it recovers by itself.
  */
-export function DeviceSettingsPage({ deviceId, connected, callApi, isAdmin, onForgotten }: DeviceSettingsPageProps) {
+export function DeviceSettingsPage({
+  deviceId,
+  connected,
+  callApi,
+  isAdmin,
+  areaName,
+  connectedSince,
+  connectivityEntityId,
+  onMessage,
+  onOpenThisDevice,
+  onForgotten,
+}: DeviceSettingsPageProps) {
   const { t } = useI18n();
   const { agent, usable, devices, failed, ask, refresh, refreshSoon, send } = useCasaDevices({ connected, callApi });
   // The go2rtc streams a device's camera can be sent into (administrators).
@@ -76,63 +98,179 @@ export function DeviceSettingsPage({ deviceId, connected, callApi, isAdmin, onFo
   const command = (fields: Record<string, unknown>) => void send({ type: DEVICE_COMMAND_TYPE, device_id: device.deviceId, ...fields });
 
   return (
-    <div className="max-w-2xl" data-testid="device-settings">
-      <DeviceHeader device={device} />
+    <div className="max-w-5xl" data-testid="device-settings">
+      <DeviceHeader
+        device={device}
+        areaName={areaName}
+        connectedSince={connectedSince}
+        isThis={isThis}
+        onMessage={onMessage}
+        onReload={() => command({ command: 'reload' })}
+        onOpenThisDevice={onOpenThisDevice}
+      />
       {failed ? (
         <p className="mb-4 px-1 text-xs text-[color:var(--ui-warning)]" role="alert">{t('devices.failed')}</p>
       ) : null}
-      {device.online ? (
-        <>
-          <ScreenGroup device={device} onCommand={command} />
-          <SoundGroup device={device} agent={agent} onChanged={refreshSoon} />
-          <PagesGroup onCommand={command} />
-          <MessageGroup device={device} onCommand={command} />
-        </>
-      ) : (
-        <p className={`mb-6 ${NOTE_CLASS}`}>{t('devices.offlineHint')}</p>
-      )}
-      {isAdmin && (cameraStreams.length > 0 || device.cameraStream) ? (
-        <CameraGroup
-          device={device}
-          isThis={isThis}
-          cameraStreams={cameraStreams}
-          onStream={(stream) => void send({ type: DEVICE_CAMERA_SET_TYPE, device_id: device.deviceId, stream })}
-          onCommand={command}
-          onRefresh={() => void refresh()}
-        />
-      ) : null}
-      <DeviceGroup
-        device={device}
-        isAdmin={isAdmin}
-        onRename={(name) => {
-          // This device keeps its own name; another one is told its new name.
-          if (isThis) agent.rename(name);
-          else command({ command: 'rename', name });
-          refreshSoon();
-        }}
-        onCommand={command}
-        onForget={() => {
-          if (isThis) agent.disable();
-          void send({ type: DEVICE_FORGET_TYPE, device_id: device.deviceId }).then(onForgotten);
-        }}
-      />
+      <div className="cx-eq-columns">
+        <div>
+          {device.online ? (
+            <>
+              <ScreenGroup device={device} onCommand={command} />
+              <SoundGroup device={device} agent={agent} onChanged={refreshSoon} />
+              <PagesGroup onCommand={command} />
+            </>
+          ) : (
+            <OfflineNote device={device} />
+          )}
+          {isAdmin && (cameraStreams.length > 0 || device.cameraStream) ? (
+            <CameraGroup
+              device={device}
+              isThis={isThis}
+              cameraStreams={cameraStreams}
+              onStream={(stream) => void send({ type: DEVICE_CAMERA_SET_TYPE, device_id: device.deviceId, stream })}
+              onCommand={command}
+              onRefresh={() => void refresh()}
+            />
+          ) : null}
+          <DeviceGroup
+            device={device}
+            isAdmin={isAdmin}
+            onRename={(name) => {
+              // This device keeps its own name; another one is told its new name.
+              if (isThis) agent.rename(name);
+              else command({ command: 'rename', name });
+              refreshSoon();
+            }}
+            onForget={() => {
+              if (isThis) agent.disable();
+              void send({ type: DEVICE_FORGET_TYPE, device_id: device.deviceId }).then(onForgotten);
+            }}
+          />
+        </div>
+        <div>
+          <ConnectionGroup entityId={connectivityEntityId} callApi={callApi} connected={connected} />
+          <RecoveryGroup isThis={isThis} agent={agent} online={device.online} onReload={() => command({ command: 'reload' })} />
+        </div>
+      </div>
     </div>
+  );
+}
+
+// How long since a device was last heard of, for the offline note.
+function useNow(intervalMs = 30_000) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const timer = window.setInterval(() => setNow(Date.now()), intervalMs);
+    return () => window.clearInterval(timer);
+  }, [intervalMs]);
+  return now;
+}
+
+function OfflineNote({ device }: { device: DeviceInfo }) {
+  const { t } = useI18n();
+  const now = useNow();
+  return (
+    <div className="cx-eq-confirm mb-6" role="status" data-testid="device-offline">
+      <span>
+        <strong className="block">
+          {device.seenAt
+            ? t('equipment.screen.offlineFor', { span: formatSpan(now - device.seenAt, t) })
+            : t('equipment.screens.notSinceStart')}
+        </strong>
+        {t('equipment.screen.offlineHint')}
+      </span>
+    </div>
+  );
+}
+
+function RecoveryGroup({
+  isThis,
+  agent,
+  online,
+  onReload,
+}: {
+  isThis: boolean;
+  agent: DeviceAgentValue;
+  online: boolean;
+  onReload: () => void;
+}) {
+  const { t } = useI18n();
+  return (
+    <Group title={t('equipment.recovery.title')}>
+      {isThis ? (
+        <Row
+          title={t('equipment.recovery.toggle')}
+          description={t('equipment.recovery.hint')}
+          control={<Switch checked={agent.recovery} onChange={agent.setRecovery} label={t('equipment.recovery.toggle')} />}
+        />
+      ) : (
+        <Row title={t('equipment.recovery.toggle')} description={t('equipment.recovery.remoteHint')} control={null} />
+      )}
+      {online && !isThis ? (
+        <li className="flex flex-wrap items-center gap-2 px-4 py-3">
+          <button type="button" className="ui-button" onClick={onReload}>
+            <RotateCw size={15} aria-hidden="true" />
+            {t('devices.command.reload')}
+          </button>
+          <span className="cx-eq-muted">{t('equipment.recovery.reloadHint')}</span>
+        </li>
+      ) : null}
+    </Group>
   );
 }
 
 type CommandSender = (fields: Record<string, unknown>) => void;
 
-function DeviceHeader({ device }: { device: DeviceInfo }) {
+function DeviceHeader({
+  device,
+  areaName,
+  connectedSince,
+  isThis,
+  onMessage,
+  onReload,
+  onOpenThisDevice,
+}: {
+  device: DeviceInfo;
+  areaName: string | null;
+  connectedSince: number | null;
+  isThis: boolean;
+  onMessage: () => void;
+  onReload: () => void;
+  onOpenThisDevice: () => void;
+}) {
+  const { t } = useI18n();
   const summary = useDeviceSummary(device);
+  const now = useNow();
+  const where = [areaName, connectedSince && device.online ? t('equipment.screens.connectedFor', { span: formatSpan(now - connectedSince, t) }) : null]
+    .filter(Boolean)
+    .join(' · ');
   return (
     <div className={`${SURFACE_CLASS} mb-6`}>
-      <div className="flex min-h-14 items-center gap-3 px-4 py-3">
+      <div className="flex min-h-14 flex-wrap items-center gap-3 px-4 py-3">
         <OnlineDot online={device.online} />
         <span className="min-w-0 flex-1">
           <span className="block truncate text-base font-semibold text-[color:var(--ui-text-primary)]">{device.name}</span>
+          {where ? <span className="block text-xs text-[color:var(--ui-text-secondary)]">{where}</span> : null}
           <span className="block text-xs text-[color:var(--ui-text-secondary)]" data-testid="device-summary">{summary}</span>
         </span>
         <DeviceBattery device={device} />
+        {isThis ? (
+          <button type="button" className="ui-button" onClick={onOpenThisDevice}>
+            <Settings2 size={15} aria-hidden="true" />
+            {t('equipment.screens.thisSettings')}
+          </button>
+        ) : device.online ? (
+          <>
+            <button type="button" className="ui-button" onClick={onMessage} data-testid="device-message">
+              <Send size={15} aria-hidden="true" />
+              {t('equipment.screens.message')}
+            </button>
+            <button type="button" className="ui-button" onClick={onReload}>
+              <RotateCw size={15} aria-hidden="true" />
+              {t('equipment.screens.reload')}
+            </button>
+          </>
+        ) : null}
       </div>
     </div>
   );
@@ -299,45 +437,6 @@ function PagesGroup({ onCommand }: { onCommand: CommandSender }) {
   );
 }
 
-function MessageGroup({ device, onCommand }: { device: DeviceInfo; onCommand: CommandSender }) {
-  const { t } = useI18n();
-  const messageId = useId();
-  const [text, setText] = useState('');
-  const [keep, setKeep] = useState(false);
-  const message = text.trim();
-  return (
-    <Group title={t('devices.section.message')}>
-      <li className="px-4 py-3">
-        <form
-          className="flex items-center gap-2"
-          onSubmit={(event) => {
-            event.preventDefault();
-            if (!message) return;
-            // `keep` is sent only when asked for: the message otherwise goes away by itself.
-            onCommand({ command: 'message', text: message, ...(keep ? { keep: true } : {}) });
-            setText('');
-          }}
-        >
-          <label htmlFor={messageId} className="sr-only">{t('devices.command.message', { name: device.name })}</label>
-          <input
-            id={messageId}
-            className={`${FIELD_CLASS} flex-1`}
-            value={text}
-            maxLength={DEVICE_MAX_TEXT_LENGTH}
-            placeholder={t('devices.command.messagePlaceholder')}
-            autoComplete="off"
-            onChange={(event) => setText(event.target.value)}
-          />
-          <button type="submit" className="ui-button" disabled={!message} aria-label={t('devices.command.send')} title={t('devices.command.send')}>
-            <Send size={15} aria-hidden="true" />
-          </button>
-        </form>
-      </li>
-      <Row title={t('devices.message.keep')} control={<Switch checked={keep} onChange={setKeep} label={t('devices.message.keep')} />} />
-    </Group>
-  );
-}
-
 function CameraGroup({
   device,
   isThis,
@@ -398,13 +497,11 @@ function DeviceGroup({
   device,
   isAdmin,
   onRename,
-  onCommand,
   onForget,
 }: {
   device: DeviceInfo;
   isAdmin: boolean;
   onRename: (name: string) => void;
-  onCommand: CommandSender;
   onForget: () => void;
 }) {
   const { t } = useI18n();
@@ -445,14 +542,8 @@ function DeviceGroup({
           </form>
         </li>
       ) : null}
-      {device.online || isAdmin ? (
+      {isAdmin ? (
         <li className="flex flex-wrap items-center gap-2 px-4 py-3">
-          {device.online ? (
-            <button type="button" className="ui-button" onClick={() => onCommand({ command: 'reload' })}>
-              <RotateCw size={15} aria-hidden="true" />
-              {t('devices.command.reload')}
-            </button>
-          ) : null}
           {isAdmin ? (
             confirmForget ? (
               <button type="button" className="ui-button ui-button-danger" onClick={onForget}>

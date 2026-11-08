@@ -17,6 +17,7 @@ export const loadTvPage = () => import('../../../compact/tv/TvPage');
 export const loadRadioPage = () => import('../../../compact/radio/RadioPage');
 export const loadMusicLibraryPage = () => import('../../../compact/music/MusicLibraryPage');
 export const loadRoomsDashboard = () => import('../../../pages/RoomsDashboard');
+export const loadEquipmentPage = () => import('../../../compact/equipment/EquipmentPage');
 export const loadSecurityDashboard = () => import('../../../pages/SecurityDashboard');
 export const loadSettingsDashboard = () => import('../../../pages/SettingsDashboard');
 export const loadModernProfilePage = () =>
@@ -38,6 +39,7 @@ export const TvPage = React.lazy(loadTvPage);
 export const RadioPage = React.lazy(loadRadioPage);
 export const MusicLibraryPage = React.lazy(loadMusicLibraryPage);
 export const RoomsDashboard = React.lazy(loadRoomsDashboard);
+export const EquipmentPage = React.lazy(loadEquipmentPage);
 export const SecurityDashboard = React.lazy(loadSecurityDashboard);
 export const SettingsDashboard = React.lazy(loadSettingsDashboard);
 export const ModernProfilePage = React.lazy(loadModernProfilePage);
@@ -50,6 +52,7 @@ export function prefetchDashboardWorkspace(path: string) {
   const normalizedPath = path.trim().toLowerCase().split(/[?#]/, 1)[0]!.replace(/\/+$/, '') || '/';
 
   if (normalizedPath === '/rooms') return void loadRoomsDashboard();
+  if (normalizedPath.startsWith('/equipment')) return void loadEquipmentPage();
   if (normalizedPath.startsWith('/media')) {
     // Radio and the library are tabs of Media with pages of their own.
     const tab = /[?&]tab=([a-z]+)/i.exec(path)?.[1]?.toLowerCase();

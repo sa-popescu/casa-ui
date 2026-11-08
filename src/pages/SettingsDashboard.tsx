@@ -86,11 +86,8 @@ import { buildHouseHealthSummary } from './settings/houseHealth/houseHealthModel
 import { useConfigEntriesSnapshot } from './settings/houseHealth/houseHealthSources';
 import { HOUSE_HEALTH_ROUTE } from './settings/houseHealth/useHouseHealthAttention';
 import { Tablet } from 'lucide-react';
-import { MonitorSmartphone } from 'lucide-react';
-import { DevicesSettings } from '../compact/devices/DevicesSettings';
-import { DeviceSettingsPage } from '../compact/devices/DeviceSettingsPage';
+import { EQUIPMENT_ROUTE, THIS_DEVICE_ROUTE, screenRoute } from '../compact/equipment/equipmentRoute';
 import { MenuModulesSettings } from '../compact/shell/MenuModulesSettings';
-import { WallTabletSettingsPage } from '../compact/tablet/WallTabletSettingsPage';
 import { useWallTabletSettings } from '../services/wallTabletSettings';
 import type {
   DashboardRevisionHistoryStatus,
@@ -1030,8 +1027,19 @@ function SettingsDetailShell({
 // That is also where the retired pages lead: /settings/home (its rows are on
 // the hub), /settings/dashboard (counters and a link to Home) and
 // /settings/security (one button to the Security page, now a hub row).
-// The browsers with Casa UI open; one of them is at CASA_DEVICES_ROUTE/<its id>.
+// The browsers with Casa UI open used to be listed at CASA_DEVICES_ROUTE (one
+// of them at CASA_DEVICES_ROUTE/<its id>) and wall tablet mode at
+// /settings/tablet. Both moved to the Dispozitive page; the old addresses,
+// still in bookmarks and in screens' saved last page, lead there.
 const CASA_DEVICES_ROUTE = '/settings/casa-devices';
+
+/** An old address of a page that moved out of Settings: goes there at once. */
+function MovedOutOfSettings({ to, onNavigate }: { to: string; onNavigate?: (path: string) => void }) {
+  useEffect(() => {
+    onNavigate?.(to);
+  }, [onNavigate, to]);
+  return null;
+}
 
 const SETTINGS_PAGE_PATHS = new Set([
   '/support',
@@ -1744,23 +1752,15 @@ export default function SettingsDashboard({
               onClick={() => navigateTo('/settings/language')}
             />
           );
-        case 'tablet':
+        case 'thisDevice':
+          // On the Dispozitive page, with the other screens of the house.
           return (
             <SettingsListRow
               key={row}
               icon={Tablet}
-              title={t('wallTablet.settings.title')}
-              value={t(wallTabletSettings.enabled ? 'wallTablet.settings.on' : 'wallTablet.settings.off')}
-              onClick={() => navigateTo('/settings/tablet')}
-            />
-          );
-        case 'casaDevices':
-          return (
-            <SettingsListRow
-              key={row}
-              icon={MonitorSmartphone}
-              title={t('settings.casaDevices.title')}
-              onClick={() => navigateTo(CASA_DEVICES_ROUTE)}
+              title={t('devices.this.title')}
+              value={t(wallTabletSettings.enabled ? 'equipment.settingsRow.wallOn' : 'equipment.settingsRow.wallOff')}
+              onClick={() => navigateTo(THIS_DEVICE_ROUTE)}
             />
           );
         case 'panel':
@@ -1979,53 +1979,15 @@ export default function SettingsDashboard({
   }
 
   if (settingsPath === '/settings/tablet') {
-    return (
-      <SettingsDetailShell
-        key={settingsPath}
-        title={t('wallTablet.settings.title')}
-        subtitle={t('wallTablet.settings.subtitle')}
-        onBack={() => navigateTo('/settings')}
-      >
-        <WallTabletSettingsPage states={haStates} />
-      </SettingsDetailShell>
-    );
+    return <MovedOutOfSettings to={THIS_DEVICE_ROUTE} onNavigate={onNavigate} />;
   }
 
   if (settingsPath === CASA_DEVICES_ROUTE) {
-    return (
-      <SettingsDetailShell
-        key={settingsPath}
-        title={t('settings.casaDevices.title')}
-        subtitle={t('settings.casaDevices.subtitle')}
-        onBack={() => navigateTo('/settings')}
-      >
-        <DevicesSettings
-          connected={isConnected}
-          callApi={onCallHaApi}
-          onOpenDevice={(deviceId) => navigateTo(`${CASA_DEVICES_ROUTE}/${deviceId}`)}
-        />
-      </SettingsDetailShell>
-    );
+    return <MovedOutOfSettings to={EQUIPMENT_ROUTE} onNavigate={onNavigate} />;
   }
 
   if (settingsPath.startsWith(`${CASA_DEVICES_ROUTE}/`)) {
-    const deviceId = settingsPath.slice(CASA_DEVICES_ROUTE.length + 1);
-    return (
-      <SettingsDetailShell
-        key={settingsPath}
-        title={t('settings.casaDevices.title')}
-        subtitle={t('settings.casaDevices.detailSubtitle')}
-        onBack={() => navigateTo(CASA_DEVICES_ROUTE)}
-      >
-        <DeviceSettingsPage
-          deviceId={deviceId}
-          connected={isConnected}
-          callApi={onCallHaApi}
-          isAdmin={Boolean(security.user?.isAdmin || security.user?.isOwner)}
-          onForgotten={() => navigateTo(CASA_DEVICES_ROUTE)}
-        />
-      </SettingsDetailShell>
-    );
+    return <MovedOutOfSettings to={screenRoute(settingsPath.slice(CASA_DEVICES_ROUTE.length + 1))} onNavigate={onNavigate} />;
   }
 
   if (settingsPath === '/settings/devices') {
