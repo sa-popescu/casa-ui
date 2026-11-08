@@ -284,8 +284,12 @@
   min-width: 0;
 }
 
+/* The slider's input is as tall as the buttons and draws its track in its
+   middle, so lining the buttons up at the bottom puts them on the track,
+   not halfway up the label above it. */
 .cx-eq-volume {
   width: 100%;
+  align-items: flex-end;
 }
 
 /* ── Filters and appliance tiles ─────────────────────────────────────── */
@@ -586,18 +590,34 @@
   font-variant-numeric: tabular-nums;
 }
 
-.cx-eq-number button {
+/* The square − / + (and mute) buttons, drawn like the page's other buttons.
+   Tailwind's base makes an svg a block, so the button centres its icon
+   itself; the field's Save button (.ui-button) keeps its own size. */
+.cx-eq-number > button:not(.ui-button) {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
   width: 2.75rem;
   height: 2.75rem;
-  border: 1px solid var(--ui-border);
-  border-radius: 10px;
-  background: var(--ui-surface-secondary);
+  padding: 0;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
   color: var(--ui-text-primary);
-  font-size: 1.125rem;
   cursor: pointer;
 }
 
-.cx-eq-number button:disabled {
+.cx-eq-number > button:not(.ui-button):not(:disabled):hover {
+  background: var(--ui-surface-secondary);
+}
+
+.cx-eq-number > button:not(.ui-button)[aria-pressed='true'] {
+  border-color: var(--ui-accent);
+  background: rgb(var(--ui-accent-rgb) / 0.16);
+}
+
+.cx-eq-number > button:not(.ui-button):disabled {
   color: var(--ui-text-disabled);
   cursor: default;
 }
