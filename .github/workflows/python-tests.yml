@@ -19,10 +19,12 @@ on:
   pull_request:
   # The repository is private and every run is billed, so a push runs the
   # tests only when it changes what they read. Branches only: GitHub does not
-  # apply a path filter to a pushed tag.
+  # apply a path filter to a pushed tag. DevSync's autosave/* snapshots run
+  # nothing either: they come with every sync, not with a change to test.
   push:
     branches:
       - '**'
+      - '!autosave/**'
     paths:
       - custom_components/**
       - tests/python/**
