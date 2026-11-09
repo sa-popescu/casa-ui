@@ -125,7 +125,7 @@ describe('the lists the contract holds', () => {
       'src/services/haLive.ts',
       'src/hooks/useHaLiveConnection.ts',
       'src/components/dashboard/mainboard/useOAuthFlow.ts',
-      'src/components/onboarding/OnboardingExperience.tsx',
+      'src/components/onboarding/experience/useOnboardingSignIn.ts',
     ]);
   });
 

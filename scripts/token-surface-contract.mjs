@@ -21,7 +21,7 @@ const HA_LIVE = 'src/services/haLive.ts';
 const DIRECT_HOOK = 'src/hooks/useHaLiveConnection.ts';
 const BRIDGE_HOOK = 'src/hooks/useHaPanelBridgeConnection.ts';
 const OAUTH_FLOW = 'src/components/dashboard/mainboard/useOAuthFlow.ts';
-const ONBOARDING = 'src/components/onboarding/OnboardingExperience.tsx';
+const ONBOARDING = 'src/components/onboarding/experience/useOnboardingSignIn.ts';
 const CONFIG_BACKUP = 'src/services/configBackup.ts';
 const SETUP_JOURNEY = 'src/services/setupJourney.ts';
 

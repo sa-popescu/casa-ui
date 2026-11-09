@@ -1,0 +1,40 @@
+// The icon of each entity group in the scan step's summary.
+import {
+  Bot,
+  Camera,
+  CloudSun,
+  Gauge,
+  Lightbulb,
+  LockKeyhole,
+  PanelsTopLeft,
+  Play,
+  RefreshCw,
+  Shapes,
+  ShieldCheck,
+  Thermometer,
+  ToggleLeft,
+  Users,
+  WandSparkles,
+  Zap,
+  type LucideIcon,
+} from 'lucide-react';
+import type { SetupEntityGroupId } from '../../../../services/setupEntityGroups';
+
+export const SETUP_GROUP_ICONS: Record<SetupEntityGroupId, LucideIcon> = {
+  lights: Lightbulb,
+  locks: LockKeyhole,
+  covers: PanelsTopLeft,
+  climate: Thermometer,
+  security: ShieldCheck,
+  cameras: Camera,
+  energy: Zap,
+  sensors: Gauge,
+  controls: ToggleLeft,
+  media: Play,
+  cleaning: Bot,
+  presence: Users,
+  scenes: WandSparkles,
+  weather: CloudSun,
+  updates: RefreshCw,
+  other: Shapes,
+};
