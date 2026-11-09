@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Pause, Play, SkipBack, SkipForward, Square } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MediaGroupAction, MediaGroupingOptions } from '../../pages/media/mediaSurfaceModel';
+import type { MediaGroupAction, MediaGroupingOptions } from '../../pages/media/surface/mediaGroupingOptions';
 import type { HaEntityState } from '../../types/ha';
 import { ChoiceRow, DetailSection, PowerButton, RangeField, numberAttribute, stringAttribute, stringList } from './DetailParts';
 import { MediaGroupSection } from './MediaGroupSection';

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { Unlink } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { MediaGroupAction, MediaGroupingOptions } from '../../pages/media/mediaSurfaceModel';
+import type { MediaGroupAction, MediaGroupingOptions } from '../../pages/media/surface/mediaGroupingOptions';
 import { DetailSection } from './DetailParts';
 
 type MediaGroupSectionProps = {

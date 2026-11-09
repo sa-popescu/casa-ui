@@ -1,6 +1,6 @@
 import { COMMAND_TIMEOUTS } from '../../components/dashboard/mainboard/commandFeedbackModel';
 import type { TranslationKey } from '../../i18n/translations';
-import type { MediaGroupAction } from '../../pages/media/mediaSurfaceModel';
+import type { MediaGroupAction } from '../../pages/media/surface/mediaGroupingOptions';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 
 // The commands behind the tiles and details of scenes, helpers and the

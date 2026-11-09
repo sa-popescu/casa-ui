@@ -6,15 +6,13 @@ import {
   MEDIA_FEATURE_PLAY,
   MEDIA_FEATURE_SELECT_SOURCE,
   MEDIA_FEATURE_VOLUME_SET,
-} from '../../components/widgets/mediaCardModel';
-import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
-import type { HaEntityStateMap } from '../../types/ha';
-import {
-  buildMediaSurfaceModel,
-  resolveMediaDeduplicationKeys,
-  resolveMediaGroupingOptions,
-} from './mediaSurfaceModel';
-import { at } from '../../test/must';
+} from '../../../components/widgets/mediaCardModel';
+import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
+import type { HaEntityStateMap } from '../../../types/ha';
+import { resolveMediaDeduplicationKeys } from './mediaDeduplication';
+import { resolveMediaGroupingOptions } from './mediaGroupingOptions';
+import { buildMediaSurfaceModel } from './mediaSurfaceModel';
+import { at } from '../../../test/must';
 
 /**
  * This home reaches one Sony Bravia through `braviatv` and through
