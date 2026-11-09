@@ -1,5 +1,18 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The Rooms, Settings and Media pages are put together from small modules
+  instead of one large file each (4911, 2816 and 1145 lines before):
+  src/pages/rooms/, src/pages/settings/ and src/pages/media/ hold one
+  component per file, the state in hooks and the logic in pure, tested
+  models; the page files only compose them. Nothing looks or behaves
+  differently. The Rooms and Settings chunks grew by about 20 kB each
+  (readable property names between hooks are not shortened by the
+  minifier); the cold start is unchanged at 1.45 MB.
+
 ## 1.8.0 - 2026-11-08
 
 ### Added
