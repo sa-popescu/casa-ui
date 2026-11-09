@@ -12,6 +12,14 @@
   differently. The Rooms and Settings chunks grew by about 20 kB each
   (readable property names between hooks are not shortened by the
   minifier); the cold start is unchanged at 1.45 MB.
+- The same for the Consumption page (src/pages/consumption/, with the
+  consumption settings and the energy model split by responsibility under
+  src/services/), the Profile page (src/components/settings/profile/) and
+  the setup wizard (src/components/onboarding/experience/ and organizer/,
+  one step per file, the journey in a pure model, ready to grow into the
+  first-install configuration). The wizard's sign-in code moved unchanged
+  into experience/useOnboardingSignIn.ts, which the token surface contract
+  now names. Nothing looks or behaves differently.
 
 ## 1.8.0 - 2026-11-08
 
