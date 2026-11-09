@@ -4,9 +4,9 @@
  * so the radio itself says what plays and takes the stop and the volume.
  */
 import { Play, Radio, Square } from 'lucide-react';
-import type { RadioContextValue } from '../../compact/radio/RadioPlayerContext';
-import { RadioVolumeSlider } from '../../compact/radio/RadioVolumeSlider';
-import { useI18n } from '../../i18n/I18nProvider';
+import type { RadioContextValue } from '../../../compact/radio/RadioPlayerContext';
+import { RadioVolumeSlider } from '../../../compact/radio/RadioVolumeSlider';
+import { useI18n } from '../../../i18n/I18nProvider';
 
 type LocalRadioCardProps = {
   radio: RadioContextValue;
