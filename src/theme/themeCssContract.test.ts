@@ -67,7 +67,7 @@ describe('semantic theme CSS contract', () => {
 
   it('uses one compact page-title size across the primary dashboard pages', () => {
     const titleConsumers = [
-      'src/pages/RoomsDashboard.tsx',
+      'src/pages/rooms/header/RoomsHeader.tsx',
       'src/pages/SecurityDashboard.jsx',
       // Settings draws its page title on the hub, which has a module of its own.
       'src/pages/settings/hub/SettingsHubPage.tsx',
@@ -163,7 +163,7 @@ describe('semantic theme CSS contract', () => {
     ].join('\n');
     const security = readSource('src/pages/SecurityDashboard.jsx');
     const consumptions = readSource('src/pages/Consumi.tsx');
-    const rooms = readSource('src/pages/RoomsDashboard.tsx');
+    const rooms = readSource('src/pages/rooms/sections/RoomTileSection.tsx');
 
     expect(settings).toContain('dashboard-content-surface');
     expect(settings).not.toMatch(/(?:text|bg|border)-(?:white|black)(?:\/|\b)/);
