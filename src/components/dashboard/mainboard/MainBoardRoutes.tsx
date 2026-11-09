@@ -1,11 +1,9 @@
 import React, { useMemo } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { useNotifications } from '../../../context/NotificationProvider';
-import {
-  createConsumptionDashboardData,
-  type ConsumptionCardId,
-  type useConsumptionConfig,
-} from '../../../hooks/useConsumptionConfig';
+import type { useConsumptionConfig } from '../../../hooks/useConsumptionConfig';
+import { createConsumptionDashboardData } from '../../../services/consumptionReadings';
+import type { ConsumptionCardId } from '../../../services/consumptionTypes';
 import type { useProfileSettings } from '../../../hooks/useProfileSettings';
 import type { HaRegistrySnapshot } from '../../../services/haRegistryService';
 import type { DashboardSecurityValue } from '../../../security/dashboardAccess';

@@ -7,7 +7,7 @@
  */
 import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
 import type { DashboardHaApiCaller } from './haDashboardConfigurationRepository';
-import { addLocalDays, addLocalMonths, HOUR_MS, startOfLocalDay, startOfLocalHour, startOfLocalMonth } from './energyInsightsModel';
+import { addLocalDays, addLocalMonths, HOUR_MS, startOfLocalDay, startOfLocalHour, startOfLocalMonth } from './energyCalendar';
 import { createFakeSharedDocumentServer } from './haSharedDocuments.fixture';
 
 export type FakeRowValue = { change?: number; mean?: number } | null;

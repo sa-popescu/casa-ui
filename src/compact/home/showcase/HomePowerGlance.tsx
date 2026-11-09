@@ -4,7 +4,7 @@ import { useEnergyEntityNames, usePowerNow } from '../../../hooks/useEnergyInsig
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import { fetchEnergySetup, type EnergySetup } from '../../../services/energyStatisticsClient';
-import { resolveEnergySources, type EnergyCardInput, type EnergySources } from '../../../services/energyInsightsModel';
+import { resolveEnergySources, type EnergyCardInput, type EnergySources } from '../../../services/energySources';
 import { GlanceButton } from './HomeGlance';
 
 // The same sensors as the Consumption page's "right now": the grid meters of

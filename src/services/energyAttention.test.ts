@@ -11,8 +11,8 @@ import {
 } from './energyAttention';
 import { clearEnergyStatisticsCache } from './energyStatisticsClient';
 import { createFakeEnergyHa } from './energyFakeHa.fixture';
-import { addLocalDays, startOfLocalDay } from './energyInsightsModel';
-import type { EnergyCardInput } from './energyInsightsModel';
+import { addLocalDays, startOfLocalDay } from './energyCalendar';
+import type { EnergyCardInput } from './energySources';
 
 const NOW = new Date(2026, 8, 30, 14, 25).getTime();
 const TODAY = startOfLocalDay(NOW);

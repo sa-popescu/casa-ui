@@ -71,7 +71,8 @@ describe('semantic theme CSS contract', () => {
       'src/pages/SecurityDashboard.jsx',
       // Settings draws its page title on the hub, which has a module of its own.
       'src/pages/settings/hub/SettingsHubPage.tsx',
-      'src/pages/Consumi.tsx',
+      // Consumption draws its page title in its header module.
+      'src/pages/consumption/page/ConsumptionHeader.tsx',
     ].map(readSource);
 
     for (const consumer of titleConsumers) {
@@ -162,7 +163,11 @@ describe('semantic theme CSS contract', () => {
       ...readComponentSources(resolve(process.cwd(), 'src/pages/settings')),
     ].join('\n');
     const security = readSource('src/pages/SecurityDashboard.jsx');
-    const consumptions = readSource('src/pages/Consumi.tsx');
+    // The Consumption page entry and the sections and panels it draws from ./consumption.
+    const consumptions = [
+      readSource('src/pages/Consumi.tsx'),
+      ...readComponentSources(resolve(process.cwd(), 'src/pages/consumption')),
+    ].join('\n');
     const rooms = readSource('src/pages/rooms/sections/RoomTileSection.tsx');
 
     expect(settings).toContain('dashboard-content-surface');

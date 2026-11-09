@@ -1,5 +1,5 @@
 import type { useI18n } from '../../i18n/I18nProvider';
-import type { EnergyBucketSize } from '../../services/energyInsightsModel';
+import type { EnergyBucketSize } from '../../services/energyCalendar';
 import { ENERGY_TARIFF_CURRENCY } from '../../services/energyTariff';
 
 type I18n = ReturnType<typeof useI18n>;

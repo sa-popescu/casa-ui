@@ -6,7 +6,7 @@ import type {
   ConsumptionEntityField,
   MeasuredApplianceConfig,
   MeasuredApplianceField,
-} from '../../hooks/useConsumptionConfig';
+} from '../../services/consumptionTypes';
 import { DetailSheet, SegmentedControl } from '../compact';
 import GlassCombobox from '../ui/GlassCombobox';
 import { useI18n } from '../../i18n/I18nProvider';

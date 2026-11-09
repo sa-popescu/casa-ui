@@ -11,22 +11,18 @@ import type { HomeAttentionItem } from '../components/homeAttention/homeAttentio
 import { formatNumberForLocale, translateForLocale, type AppLocale } from '../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from './haDashboardConfigurationRepository';
 import { fetchEnergySetup, fetchStatistics } from './energyStatisticsClient';
+import { addLocalDays, startOfLocalDay } from './energyCalendar';
+import { hasEnergySeries, resolveEnergySources, sourceStatisticIds, type EnergyCardInput } from './energySources';
 import {
-  addLocalDays,
   dailyTotals,
   detectHighUsageDay,
   detectLongRunningDevice,
-  hasEnergySeries,
   HIGH_USAGE_RULE,
   LONG_RUN_RULE,
   powerPointsFromRows,
-  resolveEnergySources,
-  sourceStatisticIds,
-  startOfLocalDay,
-  type EnergyCardInput,
   type HighUsageDay,
   type LongRunningDevice,
-} from './energyInsightsModel';
+} from './energyUnusualUse';
 import { isRecord } from '../utils/values';
 
 export type EnergyAnomalies = {
@@ -133,7 +129,7 @@ export type EnergyAnomalyCheckInput = {
 
 /**
  * Daily totals for the last eight weeks and hourly power for the last four,
- * then the two rules of energyInsightsModel. Null when nothing can be read.
+ * then the two rules of energyUnusualUse. Null when nothing can be read.
  */
 export async function checkEnergyAnomalies({
   callApi,

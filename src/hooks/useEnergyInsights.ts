@@ -5,20 +5,20 @@ import type { DashboardHaApiCaller } from '../services/haDashboardConfigurationR
 import { fetchEnergySetup, fetchStatistics, EnergyRequestError, type EnergySetup } from '../services/energyStatisticsClient';
 import {
   addLocalDays,
-  billablePoints,
-  buildEnergyPeriodReport,
-  hasEnergySeries,
-  measureNightShare,
   resolveEnergyPeriodWindow,
+  startOfLocalHour,
+  type EnergyPeriodKind,
+} from '../services/energyCalendar';
+import { measureNightShare, type EnergyCostBasis } from '../services/energyCost';
+import { buildEnergyPeriodReport, type EnergyPeriodReport } from '../services/energyInsightsModel';
+import { billablePoints } from '../services/energyPoints';
+import {
+  hasEnergySeries,
   resolveEnergySources,
   sourceStatisticIds,
-  startOfLocalHour,
   type EnergyCardInput,
-  type EnergyCostBasis,
-  type EnergyPeriodKind,
-  type EnergyPeriodReport,
   type EnergySources,
-} from '../services/energyInsightsModel';
+} from '../services/energySources';
 import type { StatisticRowsById } from '../services/energyStatisticsProtocol';
 import type { EnergyTariff } from '../services/energyTariff';
 import { checkEnergyAnomalies, getEnergyAnomaliesSnapshot, setEnergyAnomalies } from '../services/energyAttention';

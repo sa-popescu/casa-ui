@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { CircleCheck, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { EnergyAnomalies } from '../../services/energyAttention';
-import { HIGH_USAGE_RULE, LONG_RUN_RULE } from '../../services/energyInsightsModel';
+import { HIGH_USAGE_RULE, LONG_RUN_RULE } from '../../services/energyUnusualUse';
 import { formatHours, formatKWh, formatWatts } from './energyFormat';
 
 /**

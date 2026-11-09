@@ -4,7 +4,7 @@ import { cleanup, fireEvent, render, screen, within } from '@testing-library/rea
 import type { ComponentProps, ReactElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
-import type { ConsumptionEntityConfig } from '../../hooks/useConsumptionConfig';
+import type { ConsumptionEntityConfig } from '../../services/consumptionTypes';
 import { ConsumptionEditorSidebar } from './ConsumptionEditorSidebar';
 
 const renderIn = (locale: string, node: ReactElement) => {

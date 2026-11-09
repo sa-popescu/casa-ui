@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import type { ConsumptionCardId } from './useConsumptionConfig';
+import type { ConsumptionCardId } from '../services/consumptionTypes';
 
 export type ConsumptionCardSelectionInput = {
   isConsumptionView: boolean;

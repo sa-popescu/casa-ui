@@ -1,12 +1,9 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ConsumptionDashboardPage } from './Consumi';
-import {
-  createConsumptionDashboardData,
-  DEFAULT_CONSUMPTION_CONFIG,
-  type ConsumptionEntityConfig,
-  type MeasuredApplianceConfig,
-} from '../hooks/useConsumptionConfig';
+import { DEFAULT_CONSUMPTION_CONFIG } from '../services/consumptionDefaults';
+import { createConsumptionDashboardData } from '../services/consumptionReadings';
+import type { ConsumptionEntityConfig, MeasuredApplianceConfig } from '../services/consumptionTypes';
 import { at } from '../test/must';
 
 afterEach(cleanup);
