@@ -69,7 +69,8 @@ describe('semantic theme CSS contract', () => {
     const titleConsumers = [
       'src/pages/RoomsDashboard.tsx',
       'src/pages/SecurityDashboard.jsx',
-      'src/pages/SettingsDashboard.tsx',
+      // Settings draws its page title on the hub, which has a module of its own.
+      'src/pages/settings/hub/SettingsHubPage.tsx',
       'src/pages/Consumi.tsx',
     ].map(readSource);
 
@@ -155,7 +156,11 @@ describe('semantic theme CSS contract', () => {
     expect(ruleBody('.rooms-surface')).toContain('border-radius: var(--ui-radius-tile)');
     expect(ruleBody('.media-surface')).toContain('background: var(--ui-surface-primary)');
 
-    const settings = readSource('src/pages/SettingsDashboard.tsx');
+    // The Settings page entry and the pages and parts it draws from ./settings.
+    const settings = [
+      readSource('src/pages/SettingsDashboard.tsx'),
+      ...readComponentSources(resolve(process.cwd(), 'src/pages/settings')),
+    ].join('\n');
     const security = readSource('src/pages/SecurityDashboard.jsx');
     const consumptions = readSource('src/pages/Consumi.tsx');
     const rooms = readSource('src/pages/RoomsDashboard.tsx');
