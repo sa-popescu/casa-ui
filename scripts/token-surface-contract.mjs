@@ -99,11 +99,6 @@ export const TOKEN_SURFACE_RULES = [
         since: '2026-10-08',
         ends: 'when the history fallback asks the connection instead of fetching with the pasted token',
       },
-      {
-        file: 'src/pages/AppGallery.jsx',
-        since: '2026-10-08',
-        ends: 'when the water consumption fallback asks the connection instead of fetching with the pasted token',
-      },
     ],
   },
   {

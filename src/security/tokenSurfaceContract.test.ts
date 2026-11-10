@@ -134,12 +134,11 @@ describe('the lists the contract holds', () => {
     expect(ruleNamed('foreign-store').allowed).toEqual([]);
   });
 
-  it('let one file send an Authorization header, and date the two that still do', () => {
+  it('let one file send an Authorization header, and date the one that still does', () => {
     const rule = ruleNamed('authorization-header');
     expect(rule.allowed).toEqual(['src/hooks/useHaLiveConnection.ts']);
     expect(must(rule.exceptions, 'the exceptions').map((exception) => exception.file)).toEqual([
       'src/components/dashboard/mainboard/useSensorHistory.ts',
-      'src/pages/AppGallery.jsx',
     ]);
     for (const exception of must(rule.exceptions, 'the exceptions')) {
       expect(exception.since).toMatch(/^\d{4}-\d{2}-\d{2}$/);

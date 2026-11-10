@@ -27,7 +27,7 @@ describe('the Dispozitive routes', () => {
   it('works for the hash routes of embedded installs and ignores other pages', () => {
     expect(parseEquipmentRoute('/casaui#/equipment?tab=appliances')).toEqual({ kind: 'appliances' });
     expect(parseEquipmentRoute('/rooms')).toBeNull();
-    // The old /devices address stays the irrigation page's.
+    // The old /devices address is not this page's (it belonged to an app that is gone).
     expect(parseEquipmentRoute('/devices')).toBeNull();
   });
 

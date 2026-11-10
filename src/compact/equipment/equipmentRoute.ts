@@ -1,7 +1,7 @@
 /**
  * The Dispozitive page: the screens running Casa UI and the appliances of the
- * house. Its own path, /equipment, because /devices is an old alias of the
- * irrigation page that saved menus still use. Kept apart from the page so the
+ * house. Its own path, /equipment, because saved menus of old releases used
+ * /devices for an app that is gone. Kept apart from the page so the
  * shell can import it without pulling the lazily loaded page into the main
  * bundle.
  *

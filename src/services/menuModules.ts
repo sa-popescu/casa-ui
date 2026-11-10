@@ -1,13 +1,13 @@
 import { useSyncExternalStore } from 'react';
 
 /**
- * The parts of the app a home may not use (no irrigation, no television, no
+ * The parts of the app a home may not use (no television, no
  * alarm): each can be left out of the menu, on this device. Home, Rooms and
  * Media always show. Stored in this browser, like the appearance.
  */
 
 // Menu ids: the TV entry and the routes that can be left out.
-export const OPTIONAL_MENU_MODULES = ['tv', 'security', 'consumi', 'automation', 'appgallery'] as const;
+export const OPTIONAL_MENU_MODULES = ['tv', 'security', 'consumi', 'automation'] as const;
 export type OptionalMenuModule = (typeof OPTIONAL_MENU_MODULES)[number];
 
 const STORAGE_KEY = 'casaui.menu.hidden.v1';

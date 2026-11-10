@@ -56,7 +56,6 @@ describe('MainBoard lazy boundaries', () => {
     const secondaryModules: [string, string][] = [
       ['loadConsumptionDashboard', '../../../pages/Consumi'],
       ['loadAutomationsBuilder', '../../../pages/AutomationsBuilder'],
-      ['loadAppGallery', '../../../pages/AppGallery'],
       ['loadMediaDashboard', '../../../pages/MediaDashboard'],
       ['loadTvPage', '../../../compact/tv/TvPage'],
       ['loadRadioPage', '../../../compact/radio/RadioPage'],

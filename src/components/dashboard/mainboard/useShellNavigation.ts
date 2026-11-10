@@ -11,7 +11,6 @@ import {
   isNestedDashboardNavigationTarget,
   isProfileNavigationTarget,
   isSettingsNavigationTarget,
-  resolveAppGalleryFromLocation,
   resolveAutomationFromLocation,
   resolveConsumptionDetailFromLocation,
   resolveConsumptionFromLocation,
@@ -72,7 +71,6 @@ export function useShellNavigation({
   const [isConsumptionView, setIsConsumptionView] = useState(resolveConsumptionFromLocation);
   const [isConsumptionDetailView, setIsConsumptionDetailView] = useState(resolveConsumptionDetailFromLocation);
   const [isAutomationView, setIsAutomationView] = useState(resolveAutomationFromLocation);
-  const [isAppGalleryView, setIsAppGalleryView] = useState(resolveAppGalleryFromLocation);
   const [isRoomsView, setIsRoomsView] = useState(resolveRoomsFromLocation);
   const [isMediaView, setIsMediaView] = useState(resolveMediaFromLocation);
   const [isEquipmentView, setIsEquipmentView] = useState(resolveEquipmentFromLocation);
@@ -94,7 +92,6 @@ export function useShellNavigation({
     setIsConsumptionView(flags.isConsumption);
     setIsConsumptionDetailView(flags.isConsumptionDetail);
     setIsAutomationView(flags.isAutomation);
-    setIsAppGalleryView(flags.isAppGallery);
     setIsRoomsView(flags.isRooms);
     setIsMediaView(flags.isMedia);
     setIsEquipmentView(flags.isEquipment);
@@ -203,12 +200,10 @@ export function useShellNavigation({
   const isPodcastsView = isMediaView && isPodcastsNavigationTarget(currentNavigationRoute);
   const isSecurityImmersiveView = isSecurityView && isSecurityCamerasView;
   const isConsumptionImmersiveView = isConsumptionView && isConsumptionDetailView;
-  const isAppGalleryImmersiveView = isAppGalleryView && isNestedDashboardNavigationTarget(currentNavigationRoute);
-  const isImmersiveView = isSecurityImmersiveView || isConsumptionImmersiveView || isAppGalleryImmersiveView;
+  const isImmersiveView = isSecurityImmersiveView || isConsumptionImmersiveView;
   const isDashboardCanvasView =
     !isConsumptionView &&
     !isAutomationView &&
-    !isAppGalleryView &&
     !isRoomsView &&
     !isMediaView &&
     !isEquipmentView &&
@@ -241,7 +236,6 @@ export function useShellNavigation({
     isConsumptionDetailView,
     setIsConsumptionDetailView,
     isAutomationView,
-    isAppGalleryView,
     isRoomsView,
     isMediaView,
     isEquipmentView,

@@ -20,7 +20,6 @@ the same way.
 | Consumption | Available | Energy from Home Assistant's statistics and measuring plugs; the building account section needs the e-bloc.ro integration |
 | Settings | Available | Home, devices, entities, people, house modes, notifications, house health, system, backups, versions |
 | Baby monitor | Optional | Needs the WebRTC Camera integration, a go2rtc stream named `bebe` and `bebe-live-card`; hidden otherwise, and its own sidebar entry is an option |
-| Irrigation | Partial | Zones need a valve or switch entity, and the master control only stops running zones |
 | Automations | Partial | A simple builder for Home Assistant automations; anything more is edited in Home Assistant |
 
 ## Devices

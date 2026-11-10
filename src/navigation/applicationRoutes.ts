@@ -16,7 +16,6 @@ export const SIDEBAR_PATH_ICON_KEYS = [
 export type SidebarQuickPathIconKey = (typeof SIDEBAR_PATH_ICON_KEYS)[number];
 
 export const APPLICATION_ROUTE_IDS = [
-  'appgallery',
   'home',
   'rooms',
   'equipment',
@@ -45,10 +44,10 @@ type ApplicationRouteDefinition = Readonly<{
 }>;
 
 export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] = [
-  { id: 'appgallery', label: 'Irrigation', path: '/appgallery', icon: 'dashboard' },
   { id: 'home', label: 'Home', path: '/home', icon: 'home' },
   { id: 'rooms', label: 'Rooms', path: '/rooms', icon: 'rooms' },
-  // Not /devices: that path is an old alias of the irrigation page.
+  // Not /devices: saved menus of old releases used that path for an app
+  // that is gone, and such an entry is dropped, not turned into this page.
   { id: 'equipment', label: 'Devices', path: '/equipment', icon: 'devices' },
   { id: 'automation', label: 'Automations', path: '/automations', icon: 'automation' },
   { id: 'security', label: 'Security', path: '/security', icon: 'security' },
@@ -61,14 +60,11 @@ const ROUTE_BY_PATH = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.p
 
 const LEGACY_ID_ALIASES: Readonly<Record<string, ApplicationRouteId>> = {
   dashboard: 'home',
-  devices: 'appgallery',
 };
 
 const LEGACY_PATH_ALIASES: Readonly<Record<string, string>> = {
   '/example': '/home',
   '/automation': '/automations',
-  '/appgalley': '/appgallery',
-  '/devices': '/appgallery',
 };
 
 function normalizeRoutePath(value: string) {

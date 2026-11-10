@@ -2,6 +2,8 @@ import type { DashboardHaApiCaller } from './haDashboardConfigurationRepository'
 import { HaSharedDocumentsClient } from './haSharedDocuments';
 import { isRecord } from '../utils/values';
 
+// What the Irrigation app, removed in November 2026, kept in this browser.
+// A reset of the dashboard still clears it (dashboardResetClient.ts).
 export const IRRIGATION_CONFIGURATION_CACHE_KEY = 'ha.dashboard.appgallery.irrigation.config.v1';
 export const APP_CONFIGURATIONS_SCHEMA = 'casaui-app-configurations';
 export const APP_CONFIGURATIONS_VERSION = 1;

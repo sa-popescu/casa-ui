@@ -243,7 +243,7 @@ function MainBoardShell({
   });
   const guides = useMainGuides({
     isEditMode,
-    isToolPageOpen: navigation.isConsumptionView || navigation.isAutomationView || navigation.isAppGalleryView,
+    isToolPageOpen: navigation.isConsumptionView || navigation.isAutomationView,
     isDeviceDetailOpen: selection.isDeviceDetailOpen,
   });
 

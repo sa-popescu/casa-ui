@@ -10,7 +10,6 @@ import type { DashboardSecurityValue } from '../../../security/dashboardAccess';
 import type { Widget } from '../../../types/dashboardModels';
 import type { HomeAttentionItem } from '../../homeAttention/homeAttentionEngine';
 import {
-  AppGallery,
   AutomationsBuilder,
   ConsumptionDashboardPage,
   ConsumptionEditorSidebar,
@@ -181,29 +180,6 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
                 onCallRest={connection.callHaRest}
                 onCallApi={connection.callHaApi}
                 currentUserId={haCurrentUser?.id ?? ''}
-              />
-            )}
-          </WithHaStates>
-        </div>
-      ) : navigation.isAppGalleryView ? (
-        <div className="h-full min-h-0 flex-1 overflow-hidden">
-          <WithHaStates>
-            {(haStates) => (
-              <AppGallery
-                canConfigureApps={security.can('edit_dashboard')}
-                currentUserId={haCurrentUser?.id ?? null}
-                suppressBrowserNavigation={!canUseBrowserRouteNavigation}
-                navigationRoute={internalNavigationRoute}
-                haConnected={isHaConnected}
-                haStates={haStates}
-                haEntityIds={Object.keys(haStates)}
-                haUrl={connection.haUrl}
-                haToken={profileSettings.haToken}
-                onCallService={connection.callHaService}
-                onCallApi={connection.callHaApi}
-                onCallRest={connection.callHaRest}
-                onNavigate={navigation.navigateWithinDashboard}
-                onNotify={props.onNotify}
               />
             )}
           </WithHaStates>

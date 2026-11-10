@@ -109,7 +109,7 @@ export function useMainGuides({
   isDeviceDetailOpen,
 }: {
   isEditMode: boolean;
-  // Consumption, automations or the app gallery: no detail tour there.
+  // Consumption or automations: no detail tour there.
   isToolPageOpen: boolean;
   isDeviceDetailOpen: boolean;
 }) {

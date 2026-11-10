@@ -101,8 +101,6 @@ function parseNavigationTarget(path: string): ParsedNavigationTarget | null {
 }
 
 const DASHBOARD_NAVIGATION_ROOTS = new Set([
-  'appgallery',
-  'appgalley',
   'automations',
   'automation',
   'consumi',
@@ -219,17 +217,6 @@ export function resolveAutomationFromLocation() {
   return resolveFromLocation(isAutomationNavigationTarget);
 }
 
-export function isAppGalleryNavigationTarget(path: string) {
-  const target = parseNavigationTarget(path);
-  return target
-    ? hasSimpleRoute(target, ['appgallery', 'appgalley'])
-    : false;
-}
-
-export function resolveAppGalleryFromLocation() {
-  return resolveFromLocation(isAppGalleryNavigationTarget);
-}
-
 export function isRoomsNavigationTarget(path: string) {
   const target = parseNavigationTarget(path);
   return target ? hasSimpleRoute(target, ['rooms']) : false;
@@ -317,7 +304,6 @@ export function resolveEditAvailabilityFromLocation() {
   return (
     isHomeNavigationTarget(current) ||
     isConsumptionNavigationTarget(current) ||
-    isAppGalleryNavigationTarget(current) ||
     isSecurityNavigationTarget(current)
   );
 }
@@ -326,7 +312,6 @@ export type DashboardRouteFlags = {
   isConsumption: boolean;
   isConsumptionDetail: boolean;
   isAutomation: boolean;
-  isAppGallery: boolean;
   isRooms: boolean;
   isMedia: boolean;
   isEquipment: boolean;
@@ -344,7 +329,6 @@ export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavi
   const isHome = isHomeNavigationTarget(route);
   const isConsumption = isConsumptionNavigationTarget(route);
   const isAutomation = isAutomationNavigationTarget(route);
-  const isAppGallery = isAppGalleryNavigationTarget(route);
   const isRooms = isRoomsNavigationTarget(route);
   const isMedia = isMediaNavigationTarget(route);
   const isEquipment = isEquipmentNavigationTarget(route);
@@ -355,7 +339,6 @@ export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavi
     isHome ||
     isConsumption ||
     isAutomation ||
-    isAppGallery ||
     isRooms ||
     isMedia ||
     isEquipment ||
@@ -366,7 +349,6 @@ export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavi
     isConsumption,
     isConsumptionDetail: isConsumption && isConsumptionDetailNavigationTarget(route),
     isAutomation,
-    isAppGallery,
     isRooms,
     isMedia,
     isEquipment,
@@ -375,6 +357,6 @@ export function resolveDashboardRouteFlags(route: string, canUseBrowserRouteNavi
     isProfile,
     isSettings,
     isEditAvailable:
-      isHome || isConsumption || isAppGallery || isSecurity || (!canUseBrowserRouteNavigation && !isKnownRoute),
+      isHome || isConsumption || isSecurity || (!canUseBrowserRouteNavigation && !isKnownRoute),
   };
 }

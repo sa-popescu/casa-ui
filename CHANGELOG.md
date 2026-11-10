@@ -30,6 +30,18 @@
   Casa UI changed a kind the household had changed, naming what stays the
   household's.
 
+### Removed
+
+- The Irrigation app and the app gallery it was the only app of, inherited
+  from the project Casa UI started from and never used here: the page, its
+  menu entry, its 335 texts in each language and its end-to-end spec. Saved
+  menus that still name it lose that entry. What it had saved (its
+  configuration in the shared document, a cached copy in the browser) is
+  left in place and read by nothing; a reset of the dashboard clears the
+  browser copy. With it goes the page's own read of Home Assistant with a
+  pasted token, so the token surface contract lists one such exception
+  less.
+
 ### Security
 
 - Name patterns in appliance profiles are limited to expressions without

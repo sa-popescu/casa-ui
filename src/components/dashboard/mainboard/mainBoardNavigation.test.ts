@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest';
 import {
-  isAppGalleryNavigationTarget,
   isAutomationNavigationTarget,
   isConsumptionDetailNavigationTarget,
   isConsumptionNavigationTarget,
@@ -19,7 +18,6 @@ describe('mainBoardNavigation', () => {
     expect(isHomeNavigationTarget('/home')).toBe(true);
     expect(isRoomsNavigationTarget('/#rooms')).toBe(true);
     expect(isAutomationNavigationTarget('/?view=automation')).toBe(true);
-    expect(isAppGalleryNavigationTarget('/appgalley')).toBe(true);
     expect(isProfileNavigationTarget('/profilo')).toBe(true);
     expect(isSettingsNavigationTarget('/?view=impostazioni')).toBe(true);
     expect(isSettingsNavigationTarget('/support')).toBe(true);
@@ -54,8 +52,6 @@ describe('mainBoardNavigation', () => {
     expect(isNestedDashboardNavigationTarget('/profile/appearance')).toBe(true);
     expect(isNestedDashboardNavigationTarget('/rooms/living-room')).toBe(true);
     expect(isNestedDashboardNavigationTarget('/security/cameras')).toBe(true);
-    expect(isNestedDashboardNavigationTarget('/appgallery/irrigation')).toBe(true);
-    expect(isNestedDashboardNavigationTarget('/appgallery')).toBe(false);
     expect(isNestedDashboardNavigationTarget('/support')).toBe(true);
   });
 

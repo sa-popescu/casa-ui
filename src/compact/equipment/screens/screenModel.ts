@@ -91,7 +91,6 @@ export function pageKeyOf(page: string | null): TranslationKey | null {
   if (path.startsWith('/consumi')) return 'navigation.consumption';
   if (path.startsWith('/settings') || path.startsWith('/profile')) return 'navigation.settings';
   if (path.startsWith('/automations')) return 'navigation.automations';
-  if (path.startsWith('/appgallery')) return 'navigation.appGallery';
   if (path.startsWith('/home') || path === '/' || path === '') return 'compact.home.title';
   return null;
 }

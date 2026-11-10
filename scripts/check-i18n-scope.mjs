@@ -6,15 +6,12 @@ const roots = [
   'src/components/widgets',
   'src/components/settings',
   'src/components/security',
-  'src/components/apps',
 ];
 const italian = /[àèéìòùÀÈÉÌÒÙ]|\b(?:Aggiungi|Annulla|Apri|Attività|Batteria|Cancella|Cerca|Chiudi|Conferma|Connessione|Dispositivo|Elimina|Entità|Imposta|Impostazioni|Modalità|Modifica|Nessun[aoie]?|Rimuovi|Ripristina|Salva|Scegli|Seleziona|Sensore|Serratura|Sistema|Stato|Telecamera|Ultim[aoie]?|Visualizza)\b/u;
 const ignoredFiles = [
   /\.test\.[tj]sx?$/,
   /Settings/,
   /Mock\.[tj]sx?$/i,
-  /ComingSoonAppDemo\.tsx$/,
-  /irrigationConfigurationModel\.ts$/,
 ];
 const findings = [];
 
