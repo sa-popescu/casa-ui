@@ -1,0 +1,223 @@
+/**
+ * The automation being composed in the builder sheet: the trigger, the
+ * conditions, the action, the timers and the name, which picker is open, and
+ * whether the sheet itself is open. Nothing here talks to Home Assistant;
+ * saving is `useAutomationSave`.
+ */
+import React from 'react';
+import type {
+  ActionOption,
+  BuilderMenuKind,
+  BuilderRecord,
+  ConditionLogic,
+  ConditionOption,
+  EventOption,
+  PickedOption,
+} from '../automationTypes';
+
+export function useBuilderDraft() {
+  const [event, setEvent] = React.useState<EventOption | null>(null);
+  const [action, setAction] = React.useState<ActionOption | null>(null);
+  const [conditions, setConditions] = React.useState<ConditionOption[]>([]);
+  const [conditionLogic, setConditionLogic] = React.useState<ConditionLogic>('and');
+  const [showCondition, setShowCondition] = React.useState(false);
+  const [conditionMenuIndex, setConditionMenuIndex] = React.useState<number | null>(null);
+  const [activeMenu, setActiveMenu] = React.useState<BuilderMenuKind | null>(null);
+  const [automationName, setAutomationName] = React.useState('');
+  const [eventTime, setEventTime] = React.useState('19:00');
+  const [eventPersistenceSeconds, setEventPersistenceSeconds] = React.useState(0);
+  const [conditionPersistenceSeconds, setConditionPersistenceSeconds] = React.useState(0);
+  const [actionDelaySeconds, setActionDelaySeconds] = React.useState(0);
+  const [editingId, setEditingId] = React.useState<string | null>(null);
+  const [builderError, setBuilderError] = React.useState<string | null>(null);
+  const [isBuilderOpen, setIsBuilderOpen] = React.useState(false);
+
+  React.useEffect(() => {
+    if (!activeMenu || typeof window === 'undefined') {
+      return;
+    }
+    const onKeyDown = (eventKey: KeyboardEvent) => {
+      if (eventKey.key === 'Escape') {
+        setActiveMenu(null);
+        setConditionMenuIndex(null);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [activeMenu]);
+
+  const resetBuilder = React.useCallback(() => {
+    setEvent(null);
+    setAction(null);
+    setConditions([]);
+    setConditionLogic('and');
+    setShowCondition(false);
+    setConditionMenuIndex(null);
+    setAutomationName('');
+    setEventTime('19:00');
+    setEventPersistenceSeconds(0);
+    setConditionPersistenceSeconds(0);
+    setActionDelaySeconds(0);
+    setEditingId(null);
+    setBuilderError(null);
+    setActiveMenu(null);
+  }, []);
+
+  const closeBuilder = React.useCallback(() => {
+    setActiveMenu(null);
+    setConditionMenuIndex(null);
+    setIsBuilderOpen(false);
+  }, []);
+
+  const closeMenu = React.useCallback(() => {
+    setActiveMenu(null);
+    setConditionMenuIndex(null);
+  }, []);
+
+  const selectMenuItem = React.useCallback(
+    (item: PickedOption) => {
+      if (activeMenu === 'event') {
+        setEvent(item);
+        if (item.triggerType === 'time') {
+          setEventTime(item.defaultTime ?? '19:00');
+        }
+        const supportsPersistence =
+          item?.triggerType === 'state' || item?.triggerConfig?.trigger === 'state';
+        if (!supportsPersistence) {
+          setEventPersistenceSeconds(0);
+        }
+      } else if (activeMenu === 'condition') {
+        setConditions((current) => {
+          if (conditionMenuIndex === null || conditionMenuIndex < 0) {
+            return [...current, item];
+          }
+          if (conditionMenuIndex >= current.length) {
+            return [...current, item];
+          }
+          const next = [...current];
+          next[conditionMenuIndex] = item;
+          return next;
+        });
+        setShowCondition(true);
+        setConditionMenuIndex(null);
+      } else if (activeMenu === 'action') {
+        setAction(item);
+      }
+      setBuilderError(null);
+      setActiveMenu(null);
+    },
+    [activeMenu, conditionMenuIndex],
+  );
+
+  const openConditionMenuAt = React.useCallback((index: number) => {
+    setConditionMenuIndex(index);
+    setActiveMenu('condition');
+  }, []);
+
+  const addCondition = React.useCallback(() => {
+    setShowCondition(true);
+    setConditionMenuIndex(null);
+    setActiveMenu('condition');
+  }, []);
+
+  const removeConditionAt = React.useCallback((index: number) => {
+    setConditions((current) => {
+      const next = current.filter((_, itemIndex) => itemIndex !== index);
+      if (next.length === 0) {
+        setShowCondition(false);
+        setConditionPersistenceSeconds(0);
+      }
+      return next;
+    });
+  }, []);
+
+  const clearConditions = React.useCallback(() => {
+    setConditions([]);
+    setConditionLogic('and');
+    setConditionPersistenceSeconds(0);
+    setShowCondition(false);
+    setConditionMenuIndex(null);
+  }, []);
+
+  const openNewAutomation = React.useCallback(() => {
+    // An unsaved new draft is kept for when the sheet opens again; an edit of
+    // an existing automation is not a new one.
+    if (editingId) {
+      resetBuilder();
+    }
+    setIsBuilderOpen(true);
+  }, [editingId, resetBuilder]);
+
+  const editAutomation = React.useCallback((record: BuilderRecord) => {
+    setEditingId(record.id);
+    setAutomationName(record.name ?? '');
+    setEvent(record.event ?? null);
+    setEventTime(record.eventTime ?? record.event?.defaultTime ?? '19:00');
+    const nextConditions = Array.isArray(record.conditions)
+      ? record.conditions.filter((item) => item && typeof item === 'object')
+      : record.condition
+        ? [record.condition]
+        : [];
+    setConditions(nextConditions);
+    setConditionLogic(record.conditionLogic === 'or' ? 'or' : 'and');
+    setShowCondition(nextConditions.length > 0);
+    setConditionPersistenceSeconds(
+      Math.max(0, Number.parseInt(String(record.conditionPersistenceSeconds ?? 0), 10) || 0),
+    );
+    setEventPersistenceSeconds(
+      Math.max(0, Number.parseInt(String(record.eventPersistenceSeconds ?? 0), 10) || 0),
+    );
+    setActionDelaySeconds(
+      Math.max(0, Number.parseInt(String(record.actionDelaySeconds ?? 0), 10) || 0),
+    );
+    setConditionMenuIndex(null);
+    setAction(record.action ?? null);
+    setBuilderError(null);
+    setIsBuilderOpen(true);
+  }, []);
+
+  // Empties the draft and closes the sheet: after a save, a cancelled edit, or
+  // when the record being edited is gone.
+  const cancelEdit = React.useCallback(() => {
+    resetBuilder();
+    setIsBuilderOpen(false);
+  }, [resetBuilder]);
+
+  return {
+    event,
+    action,
+    conditions,
+    conditionLogic,
+    showCondition,
+    activeMenu,
+    automationName,
+    eventTime,
+    eventPersistenceSeconds,
+    conditionPersistenceSeconds,
+    actionDelaySeconds,
+    editingId,
+    builderError,
+    isBuilderOpen,
+    setActiveMenu,
+    setAutomationName,
+    setEventTime,
+    setConditionLogic,
+    setEventPersistenceSeconds,
+    setConditionPersistenceSeconds,
+    setActionDelaySeconds,
+    setBuilderError,
+    resetBuilder,
+    closeBuilder,
+    closeMenu,
+    selectMenuItem,
+    openConditionMenuAt,
+    addCondition,
+    removeConditionAt,
+    clearConditions,
+    openNewAutomation,
+    editAutomation,
+    cancelEdit,
+  };
+}
+
+export type BuilderDraftState = ReturnType<typeof useBuilderDraft>;

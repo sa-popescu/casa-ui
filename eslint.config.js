@@ -81,7 +81,6 @@ export default tseslint.config(
     files: [
       'src/pages/AppGallery.jsx',
       'src/pages/SecurityDashboard.jsx',
-      'src/pages/AutomationsBuilder.jsx',
       'src/hooks/useHaLiveConnection.ts',
       'src/compact/radio/RadioPlayerContext.tsx',
       'src/hooks/useHaPanelBridgeConnection.ts',

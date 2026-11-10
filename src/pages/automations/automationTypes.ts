@@ -42,6 +42,10 @@ export type ActionOption = BuilderOption & {
   serviceData?: Record<string, unknown>;
 };
 
+// An entry as a picker hands it back. The picker that is open says which of
+// the three it is, so the fields of all of them are optional here.
+export type PickedOption = EventOption & ConditionOption & ActionOption;
+
 export type ConditionLogic = 'and' | 'or';
 
 // Which of the three pickers is open.
