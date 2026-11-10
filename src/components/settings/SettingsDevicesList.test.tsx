@@ -2,7 +2,8 @@ import { fireEvent, render as renderTestingLibrary, screen } from '@testing-libr
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
-import { SettingsDeviceDetail, SettingsDevicesList } from './SettingsDevicesList';
+import { SettingsDeviceDetail } from './SettingsDeviceDetail';
+import { SettingsDevicesList } from './SettingsDevicesList';
 
 const render = (ui: ReactElement) => renderTestingLibrary(ui, { wrapper: I18nProvider });
 
