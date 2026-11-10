@@ -545,7 +545,7 @@ async def test_a_device_nobody_registered_is_refused_as_unknown(
 
     assert refused.value.code == "unknown_device"
     # The app knows this refusal by these words, not by its code, and registers
-    # again when it reads them (DeviceAgent.tsx, isUnknownDevice).
+    # again when it reads them (devices/agent/agentErrors.ts, isUnknownDevice).
     assert "not registered" in str(refused.value)
     assert list(devices.devices) == [tablet]
 

@@ -3,7 +3,7 @@ import { Switch } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import { DEVICE_MAX_NAME_LENGTH } from '../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
-import { isInstalledApp } from './DeviceAgent';
+import { isInstalledApp } from './agent/installedApp';
 import { canUseCamera } from './deviceCamera';
 import { FIELD_CLASS, HEADING_CLASS, NOTE_CLASS, Row, SURFACE_CLASS } from './deviceSettingsUi';
 import { useCasaDevices } from './useCasaDevices';

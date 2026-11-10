@@ -18,7 +18,7 @@ import { ConnectionGroup } from '../equipment/screens/ConnectionGroup';
 import { formatSpan } from '../equipment/screens/screenModel';
 import { RADIO_ROUTE } from '../media/mediaTabRoute';
 import { useWallTabletShell } from '../tablet/wallTabletShell';
-import type { DeviceAgentValue } from './DeviceAgent';
+import type { DeviceAgentValue } from './agent/agentTypes';
 import { DeviceCameraViewer } from './DeviceCameraViewer';
 import { CommitSlider, DeviceBattery, FIELD_CLASS, Group, OnlineDot, Row, SURFACE_CLASS, useDeviceSummary } from './deviceSettingsUi';
 import { useCasaDevices } from './useCasaDevices';
