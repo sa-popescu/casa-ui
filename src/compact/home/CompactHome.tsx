@@ -18,7 +18,7 @@ import {
 import { announcePolite, LinkButton, SectionHeader, Switch, Tile, TileGrid } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';

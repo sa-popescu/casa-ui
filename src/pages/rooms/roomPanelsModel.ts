@@ -2,7 +2,7 @@
 // RoomDevicePanels) instead of tiles: its appliances with their controls in
 // place, the devices known by their buttons, and the sensors that say how
 // warm and how humid the room is.
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { MAINTENANCE_BUTTON_CLASSES } from '../../compact/detail/relatedEntities';
 import { roomPanelKind, type RoomAmbientSensors } from '../../compact/rooms/RoomDevicePanels';
 import { selectRoomActionAppliances, type RoomRegistryEntity } from '../../compact/rooms/roomTileModel';

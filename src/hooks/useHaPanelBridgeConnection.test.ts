@@ -1,13 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import {
-  isValidPanelRequestId,
-  parsePanelBridgeCapabilities,
-  parsePanelLocale,
-  resolvePanelBridgeHeartbeatStatus,
-  validatePanelApiMessage,
-  validatePanelRestRequest,
-  validatePanelServiceRequest,
-} from './useHaPanelBridgeConnection';
+import { isValidPanelRequestId, resolvePanelBridgeHeartbeatStatus, validatePanelApiMessage, validatePanelRestRequest, validatePanelServiceRequest } from '../services/panelBridgeAllowList';
+import { parsePanelBridgeCapabilities, parsePanelLocale } from '../services/panelBridgePayloads';
 import { sampleClientLogReport } from '../services/clientLogProtocol.fixture';
 
 describe('Home Assistant panel bridge schema', () => {

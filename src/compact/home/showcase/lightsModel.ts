@@ -1,6 +1,6 @@
 import { COMMAND_TIMEOUTS } from '../../../components/dashboard/mainboard/commandFeedbackModel';
 import type { HaCoordinatedCommand } from '../../../components/dashboard/mainboard/useDeviceCommands';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { Widget } from '../../../types/dashboardModels';
 import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';

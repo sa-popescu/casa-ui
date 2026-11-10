@@ -3,7 +3,7 @@
 // with or what went wrong.
 import { Pencil, Trash2 } from 'lucide-react';
 import { SectionHeader } from '../../../components/compact';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import { useRoomsTranslations } from '../../../i18n/roomsTranslations';
 import type { RoomTab } from '../roomsTypes';
 import type { RoomManager } from './useRoomManager';

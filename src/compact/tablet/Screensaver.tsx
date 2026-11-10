@@ -2,7 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, useSyncExternalStore
 import { AlertTriangle, Bell, CalendarHeart, Lightbulb, Play, Power, Sparkles, Thermometer, Video, type LucideIcon } from 'lucide-react';
 import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
 import { useNotifications } from '../../context/NotificationProvider';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { entityMapEquality, useEntity, useEntityStates } from '../../hooks/useHaEntities';
 import { useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
 import { useI18n } from '../../i18n/I18nProvider';

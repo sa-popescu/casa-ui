@@ -3,7 +3,7 @@
 // whether something in it needs attention first.
 import { Lightbulb, Music2, Thermometer, type LucideIcon } from 'lucide-react';
 import type { RoomAmbientSensors } from '../../compact/rooms/RoomDevicePanels';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { RoomsTranslator } from '../../i18n/roomsTranslations';
 import type { HaEntityStateMap } from '../../types/ha';
 import { toFiniteNumber } from '../../utils/values';

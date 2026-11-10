@@ -65,7 +65,7 @@ function trimToNull(value: unknown): string | null {
 /**
  * The unit, read from the entity and nowhere else.
  *
- * `HaEntityState.unit` is what `mapHassEntitiesToMock` fills in from
+ * `HaEntityState.unit` is what `mapHassEntities` fills in from
  * `unit_of_measurement`, but states built anywhere else in the app carry the
  * attribute and not the field, and a few integrations only publish
  * `native_unit_of_measurement`. All three are the entity's own claim about

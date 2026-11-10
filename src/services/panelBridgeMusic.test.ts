@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
+import { validatePanelApiMessage } from './panelBridgeAllowList';
 import { isDashboardAdministrativeApiMessage } from '../security/dashboardAccess';
 import { must } from '../test/must';
 import { MUSIC_MESSAGE_TYPES } from './musicProtocol';

@@ -1,6 +1,6 @@
 import { useCallback, useRef } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { HaRestMethod } from '../../../hooks/useHaPanelBridgeConnection';
+import type { HaRestMethod } from '../../../services/panelBridgePayloads';
 import {
   isDashboardAdministrativeApiMessage,
   isDashboardAdministrativeRestRequest,

@@ -26,7 +26,7 @@ import { RADIO_ROUTE } from '../compact/media/mediaTabRoute';
 import { MusicActionsProvider } from '../compact/music/MusicActions';
 import { MusicQueueSheet } from '../compact/music/MusicQueueSheet';
 import { RadioShelf } from '../compact/radio/RadioShelf';
-import type { HaArea } from '../hooks/useHaLiveConnection';
+import type { HaArea } from '../services/haAreas';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../types/ha';
 import { cn } from '../utils/cn';

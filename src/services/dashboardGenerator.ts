@@ -5,7 +5,7 @@ import {
   type Widget,
   type WidgetKind,
 } from '../types/dashboardModels';
-import type { HaArea } from '../hooks/useHaLiveConnection';
+import type { HaArea } from './haAreas';
 import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,

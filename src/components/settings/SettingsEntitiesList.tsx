@@ -23,7 +23,7 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import { resolveStateLabelKey } from '../activity/activityPresentation';

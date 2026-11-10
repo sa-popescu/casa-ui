@@ -3,7 +3,7 @@ import { resolve } from 'node:path';
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { useHaLiveConnection } from '../hooks/useHaLiveConnection';
-import { validatePanelApiMessage, validatePanelServiceRequest } from '../hooks/useHaPanelBridgeConnection';
+import { validatePanelApiMessage, validatePanelServiceRequest } from './panelBridgeAllowList';
 import { must } from '../test/must';
 import { PANEL_MESSAGE_SAMPLES, PANEL_SERVICE_SAMPLES } from './panelMessageSamples.fixture';
 

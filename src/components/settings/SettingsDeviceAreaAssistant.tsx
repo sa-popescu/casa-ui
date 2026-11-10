@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, m } from 'framer-motion';
 import { ArrowLeft, Check, CircleAlert, Loader2, MapPin, ShieldAlert } from 'lucide-react';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { useI18n } from '../../i18n/I18nProvider';
 import type {
   HaDeviceRegistryEntry,

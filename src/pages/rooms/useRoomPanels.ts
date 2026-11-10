@@ -5,7 +5,7 @@ import React from 'react';
 import { useDeviceDetailEnvironment } from '../../compact/detail/DeviceDetailContext';
 import { roomPanelColumns, type RoomAmbientSensors } from '../../compact/rooms/RoomDevicePanels';
 import type { RoomRegistryEntity } from '../../compact/rooms/roomTileModel';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { HaEntityStateMap } from '../../types/ha';
 import { pickRoomAmbientSensors, selectRoomAppliances, selectRoomPanelEntityIds } from './roomPanelsModel';
 import type { RoomEntityBuckets } from './roomsTypes';

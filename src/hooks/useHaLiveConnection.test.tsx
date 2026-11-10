@@ -4,7 +4,7 @@ import { HA_CONNECTION_OFFLINE_DELAY_MS } from '../services/haConnectionState';
 import { HASS_TOKENS_KEY } from '../services/haLive';
 import { at, must } from '../test/must';
 import { useHaLiveConnection } from './useHaLiveConnection';
-import { MAX_BRIDGE_STATES, REQUEST_TIMEOUT_MS } from './useHaPanelBridgeConnection';
+import { MAX_BRIDGE_STATES, REQUEST_TIMEOUT_MS } from '../services/panelBridgePayloads';
 
 const mocks = vi.hoisted(() => {
   const listeners = new Map<string, Set<(connection: unknown, data?: unknown) => void>>();

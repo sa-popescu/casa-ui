@@ -7,7 +7,7 @@
 // second hand running while a held light reports a remaining time, and lists
 // the entities a lockout picker can offer.
 import React from 'react';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { useLightLockouts } from '../../hooks/useLightLockouts';
 import type { RoomsTranslator } from '../../i18n/roomsTranslations';
 import { LOCKOUT_HOLD_DOMAINS, LOCKOUT_TIMER_DOMAINS } from '../../services/lightLockouts';

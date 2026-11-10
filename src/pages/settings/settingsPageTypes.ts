@@ -3,7 +3,8 @@
 // hooks under ./settings can name these types without importing the entry.
 
 import type React from 'react';
-import type { HaArea, HaConnectionStatus } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
+import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
 import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,

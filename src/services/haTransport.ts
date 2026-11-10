@@ -1,5 +1,5 @@
-import type { HaArea } from '../hooks/useHaLiveConnection';
-import type { HaRestMethod } from '../hooks/useHaPanelBridgeConnection';
+import type { HaArea } from './haAreas';
+import type { HaRestMethod } from './panelBridgePayloads';
 import type { HaConnectionStatus } from './haConnectionState';
 import type { HaEntityStore } from './haEntityStore';
 import type { HaRegistryKind } from './haRegistryService';

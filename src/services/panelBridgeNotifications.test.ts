@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
+import { validatePanelApiMessage } from './panelBridgeAllowList';
 import { must } from '../test/must';
 import { SAMPLE_FINGERPRINT, sampleDocument, sampleRule } from './notificationRulesProtocol.fixture';
 

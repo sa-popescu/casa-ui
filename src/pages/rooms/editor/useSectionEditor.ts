@@ -1,7 +1,7 @@
 // The section editor of the room shown, put together from its state (made
 // earlier by the page, see useSectionEditorState), the rows it lists and what
 // it changes.
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { RoomsTranslator } from '../../../i18n/roomsTranslations';
 import type { HaEntityStateMap } from '../../../types/ha';
 import type { HiddenRoomEntitiesByRoom, RoomsCallApi, RoomsDashboardProps, RoomTab } from '../roomsTypes';

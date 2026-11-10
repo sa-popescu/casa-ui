@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { at, must } from '../../test/must';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
 import { buildHomeView, createHomeTileCache, selectHomeStates } from './homeViewModel';
 import { countPeople, describePerson, listPeople } from './peopleModel';

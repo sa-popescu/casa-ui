@@ -2,7 +2,7 @@ import { useCallback, useEffect, useId, useMemo, useState } from 'react';
 import { ChevronLeft, Send } from 'lucide-react';
 import { Tabs } from '../../components/compact';
 import { useHaStates } from '../../hooks/useHaEntities';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { useI18n } from '../../i18n/I18nProvider';
 import { DEVICE_COMMAND_TYPE, DEVICE_FORGET_TYPE, type DeviceInfo } from '../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';

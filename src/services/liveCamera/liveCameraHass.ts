@@ -1,4 +1,4 @@
-import { HA_PANEL_WEBRTC_SIGNALING_PATH } from '../../hooks/useHaPanelBridgeConnection';
+import { HA_PANEL_WEBRTC_SIGNALING_PATH } from '../panelBridgePayloads';
 
 // The part of the panel bridge the live camera player needs.
 export type LiveCameraBridge = {

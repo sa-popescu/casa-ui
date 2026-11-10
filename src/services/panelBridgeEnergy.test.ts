@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { HA_PANEL_ALLOWED_API_TYPES, validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
+import { HA_PANEL_ALLOWED_API_TYPES, validatePanelApiMessage } from './panelBridgeAllowList';
 import { must } from '../test/must';
 import {
   buildEnergyInfoMessage,

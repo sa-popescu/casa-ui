@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { HA_PANEL_RADIO_STREAM_PATH } from '../../hooks/useHaPanelBridgeConnection';
+import { HA_PANEL_RADIO_STREAM_PATH } from '../../services/panelBridgePayloads';
 import { at } from '../../test/must';
 import {
   arrangeRadioStations,

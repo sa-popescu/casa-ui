@@ -1,4 +1,4 @@
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
 

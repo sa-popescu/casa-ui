@@ -14,7 +14,7 @@
  */
 
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { HaArea } from './useHaLiveConnection';
+import type { HaArea } from '../services/haAreas';
 import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,

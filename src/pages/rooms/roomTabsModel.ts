@@ -1,7 +1,7 @@
 // Which rooms the Rooms page lists: Home Assistant's areas and floors with the
 // edits this session made to them, and the rooms a floor, or a property's
 // "all floors", shows.
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { RoomTab } from './roomsTypes';
 
 /**

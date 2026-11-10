@@ -2,7 +2,7 @@ import { useMemo, useState, type ReactNode } from 'react';
 import { AlertTriangle, ChevronRight, ShieldCheck, Thermometer, Users, type LucideIcon } from 'lucide-react';
 import { DetailSheet } from '../../../components/compact';
 import type { HomeAttentionItem } from '../../../components/homeAttention/homeAttentionEngine';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { HaEntityStateMap } from '../../../types/ha';
 import type { HomeGroup, HomeView } from '../homeViewModel';

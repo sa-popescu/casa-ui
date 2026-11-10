@@ -2,7 +2,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { ChevronRight, Plus, RefreshCw } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import { useHouseModes, type HouseModesCaller, type HouseModesFailure } from '../../../hooks/useHouseModes';
 import {
   HOUSE_MODE_LIMITS,

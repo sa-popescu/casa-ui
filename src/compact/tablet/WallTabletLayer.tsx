@@ -4,7 +4,7 @@ import { useLocation, useNavigate } from 'react-router';
 import type { HomeAttentionItem } from '../../components/homeAttention/homeAttentionEngine';
 import type { HaServiceCaller } from '../../components/dashboard/mainboard/useAdminGuards';
 import { useEntity } from '../../hooks/useHaEntities';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { useLastKnownHomeRecorder, useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
 import { useScreenWakeLock } from '../../hooks/useScreenWakeLock';
 import { BABY_MONITOR_ROUTE, buildDashboardLocation, readStandaloneRoute } from '../../navigation/standaloneRoutes';

@@ -19,7 +19,7 @@ const LIBRARY = 'home-assistant-js-websocket';
 
 const HA_LIVE = 'src/services/haLive.ts';
 const DIRECT_HOOK = 'src/hooks/useHaLiveConnection.ts';
-const BRIDGE_HOOK = 'src/hooks/useHaPanelBridgeConnection.ts';
+const BRIDGE_ALLOW_LIST = 'src/services/panelBridgeAllowList.ts';
 const OAUTH_FLOW = 'src/components/dashboard/mainboard/useOAuthFlow.ts';
 const ONBOARDING = 'src/components/onboarding/experience/useOnboardingSignIn.ts';
 const CONFIG_BACKUP = 'src/services/configBackup.ts';
@@ -111,7 +111,7 @@ export const TOKEN_SURFACE_RULES = [
     what: 'asks Home Assistant to sign a path',
     pattern: /auth\/sign_path/u,
     allowed: [
-      BRIDGE_HOOK, // the allow-list, and the two path shapes that may be signed
+      BRIDGE_ALLOW_LIST, // the allow-list, and the two path shapes that may be signed
       'src/compact/radio/RadioPlayerContext.tsx', // one radio station's stream
       'src/services/liveCamera/liveCameraHass.ts', // the camera's signalling socket
     ],

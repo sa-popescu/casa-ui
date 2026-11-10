@@ -2,7 +2,7 @@ import { cleanup, fireEvent, render as renderTestingLibrary, screen } from '@tes
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type {
   HaDeviceRegistryEntry,
   HaEntityRegistryEntry,

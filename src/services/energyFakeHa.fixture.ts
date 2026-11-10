@@ -5,7 +5,7 @@
  * message is checked against the panel bridge allow-list first, as the real
  * parent would.
  */
-import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
+import { validatePanelApiMessage } from './panelBridgeAllowList';
 import type { DashboardHaApiCaller } from './haDashboardConfigurationRepository';
 import { addLocalDays, addLocalMonths, HOUR_MS, startOfLocalDay, startOfLocalHour, startOfLocalMonth } from './energyCalendar';
 import { createFakeSharedDocumentServer } from './haSharedDocuments.fixture';

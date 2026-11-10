@@ -1,7 +1,7 @@
 // The section editor's "move" pane: the selected devices, the rooms they can
 // move to (not this one), and the button that moves them.
 import { Check, Move } from 'lucide-react';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import { useRoomsTranslations } from '../../../i18n/roomsTranslations';
 import { formatGroupTitle } from '../roomTextModel';
 import { SectionBackButton } from './SectionBackButton';

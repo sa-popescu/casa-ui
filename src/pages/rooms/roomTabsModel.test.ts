@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { RoomTab } from './roomsTypes';
 import { applyLocalRegistryEdits, countAllFloorsRooms, countRoomsByFloor, selectRoomTabsForFloor } from './roomTabsModel';
 

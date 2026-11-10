@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react';
 import { DetailSheet } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { resolveMediaGroupingOptions } from '../../pages/media/surface/mediaGroupingOptions';
 import { buildMediaSurfaceModel } from '../../pages/media/surface/mediaSurfaceModel';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';

@@ -4,7 +4,7 @@ import type { DetailActivity } from '../../../compact/detail/securityActivityMod
 import type { WeatherSettings } from '../../../compact/detail/WeatherSettingsSheet';
 import type { useConsumptionConfig } from '../../../hooks/useConsumptionConfig';
 import type { ConsumptionCardId } from '../../../services/consumptionTypes';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { HaRegistryService, HaRegistrySnapshot } from '../../../services/haRegistryService';
 import { useWeatherForecast } from '../../../hooks/useWeatherForecast';
 import { GENERATED_SECTION_ID_PREFIX } from '../../../services/dashboardGenerator';

@@ -3,7 +3,7 @@
 // report them, and the rooms this browser made before rooms required Home
 // Assistant.
 import React from 'react';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { HaFloorEntry } from './haRegistryModel';
 import { readStoredCustomRooms, writeStoredCustomRooms } from './roomsStorage';
 import type { CustomRoomRecord, RoomTab } from './roomsTypes';

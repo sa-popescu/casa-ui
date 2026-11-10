@@ -2,11 +2,11 @@ import { describe, expect, it } from 'vitest';
 import {
   HASS_TOKENS_KEY,
   loadHaLiveConfig,
-  mapHassEntitiesToMock,
   normalizeHassUrl,
   persistHaOAuthSession,
   validateHassUrl,
 } from './haLive';
+import { mapHassEntities } from './haEntityMapping';
 import type { HassEntities } from 'home-assistant-js-websocket';
 
 describe('Home Assistant URL validation', () => {
@@ -80,6 +80,6 @@ describe('Home Assistant climate mapping', () => {
       },
     } as unknown as HassEntities;
 
-    expect(mapHassEntitiesToMock(entities, 'https://ha.example.test')['climate.test']?.targetValue).toBe(22);
+    expect(mapHassEntities(entities, 'https://ha.example.test')['climate.test']?.targetValue).toBe(22);
   });
 });

@@ -1,4 +1,4 @@
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 
 // Words an area's name or alias uses when it is outside the house, in the four
 // languages of the app. Matched as whole words on text without diacritics.

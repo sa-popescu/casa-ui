@@ -56,6 +56,15 @@
   limit per language (warning 0.35 MB, limit 0.45 MB), since a screen
   downloads one; the total's limits are 5.6 and 6.2 MB (they were 6.2 and
   6.8 MB with the four languages counted).
+- The connection files hold only the connection: the turning of Home
+  Assistant's states into card records left haLive.ts (953 to 429 lines)
+  for haEntityMapping.ts and haAttributeReaders.ts, the bridge's message
+  shapes and its list of allowed messages left the bridge hook (1298 to
+  715 lines) for panelBridgePayloads.ts and panelBridgeAllowList.ts, and
+  the areas, which both transports parsed with a copy each, are in
+  haAreas.ts. Moved as they were; no line that touches a session changed.
+  The token surface contract now names panelBridgeAllowList.ts as the
+  home of the allow-list.
 - The appliance kinds of Dispozitive › Aparate are profiles written as data
   (src/compact/equipment/profiles/builtIn) read by a small engine: weighted
   recognition rules, named slots for the entities each part uses, a status

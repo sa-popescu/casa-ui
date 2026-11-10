@@ -38,6 +38,13 @@ A connection is one of two transports with one contract,
 - `direct`, `useHaLiveConnection`: a websocket the page opens itself, with a
   pasted token or a session from a sign-in.
 
+The hooks hold the connection itself. What is not connection sits beside
+them in `src/services`: the shapes of the bridge's messages
+(`panelBridgePayloads.ts`), the areas (`haAreas.ts`), and the turning of Home
+Assistant's states into the records the cards read (`haEntityMapping.ts`,
+`haAttributeReaders.ts`). `haLive.ts` keeps the stored session, the sign-in,
+the address checks and the connection record, and nothing else.
+
 Each says what it can do (`capabilities`: registry events, the automation REST
 channel, signed paths for the camera and the radio, Home Assistant's shell
 around the app), and the board asks that instead of asking where it runs.
@@ -45,7 +52,8 @@ around the app), and the board asks that instead of asking where it runs.
 What leaves the app is the same in both. The direct transport passes every
 `callApi`, `callService` and `callRest` through the validators the bridge hook
 uses (`validatePanelApiMessage`, `validatePanelServiceRequest`,
-`validatePanelRestRequest`) before anything reaches its socket; its own
+`validatePanelRestRequest`, with the list of allowed messages, in
+`src/services/panelBridgeAllowList.ts`) before anything reaches its socket; its own
 messages (the entity subscription, registry events, the area list, the ping)
 are the written exception. A refused command is an `Error` with Home
 Assistant's message and code on both, a request waits 15 seconds on both, and

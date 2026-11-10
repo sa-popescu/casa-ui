@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HaArea } from '../hooks/useHaLiveConnection';
+import type { HaArea } from './haAreas';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from './haRegistryPresentation';
 import { MAX_ACTION_CARDS_PER_ROOM, generateDashboardPlan, type DashboardGeneratorInput } from './dashboardGenerator';
 

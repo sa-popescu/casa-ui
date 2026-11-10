@@ -2,7 +2,7 @@
 // the plain records the Rooms page works with. Every parser accepts anything
 // and drops what does not have the fields it needs, so a malformed answer
 // shows fewer rooms or devices rather than breaking the page.
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 
 type HaAreaCreateResult = {
   area_id?: unknown;

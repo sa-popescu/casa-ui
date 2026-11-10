@@ -1,6 +1,6 @@
 import React from 'react';
 import { useI18n } from '../i18n/I18nProvider';
-import type { HaArea } from './useHaLiveConnection';
+import type { HaArea } from '../services/haAreas';
 import { useEntityStates } from './useHaEntities';
 import { useHaRegistries } from './useHaRegistries';
 import { useRoomProperties } from './useRoomProperties';

@@ -1,6 +1,6 @@
 import { useId, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { HaEntityStateMap } from '../../../types/ha';
 import type { RunService } from './applianceControls';
 import { profileIcon } from './applianceBlocks';

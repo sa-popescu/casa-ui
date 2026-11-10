@@ -2,7 +2,7 @@ import { useId, useRef, useState, type KeyboardEvent } from 'react';
 import { ChevronLeft, Plus, Trash2 } from 'lucide-react';
 import SettingsConfirmDialog from '../SettingsConfirmDialog';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import {
   HOUSE_MODE_ACTION_KINDS,
   HOUSE_MODE_ICONS,

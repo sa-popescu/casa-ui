@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react';
 import { X } from 'lucide-react';
 import { GlassCombobox } from '../../ui/GlassCombobox';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 
 /**
  * The small controls of the modes editor: a number with its limits, room

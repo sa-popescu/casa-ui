@@ -2,7 +2,7 @@
 // what the board hands the page, the rooms it lists, and the devices of a room
 // sorted by kind. The page re-exports the public ones.
 import type { CameraPtzDirection } from '../../components/camera/CameraPtzJoystick';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 

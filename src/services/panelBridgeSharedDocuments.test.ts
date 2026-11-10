@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { validatePanelApiMessage } from '../hooks/useHaPanelBridgeConnection';
+import { validatePanelApiMessage } from './panelBridgeAllowList';
 import { at } from '../test/must';
 
 // Evaluates the bridge that actually ships (the fenced js block the build

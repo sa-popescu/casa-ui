@@ -1,4 +1,4 @@
-import type { HaArea } from '../hooks/useHaLiveConnection';
+import type { HaArea } from './haAreas';
 import type { HaEntityState, HaEntityStateMap } from '../types/ha';
 import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 

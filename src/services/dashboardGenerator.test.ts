@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HaArea } from '../hooks/useHaLiveConnection';
+import type { HaArea } from './haAreas';
 import { at } from '../test/must';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from './haRegistryPresentation';
 import {

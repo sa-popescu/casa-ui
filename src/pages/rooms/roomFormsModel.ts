@@ -1,7 +1,7 @@
 // The room and floor forms of the Rooms page: their drafts, the drafts made
 // from an existing area or floor, and the registry messages a submitted draft
 // becomes.
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { HaFloorEntry } from './haRegistryModel';
 import { parseDelimitedList, trimToNull, uniqueStrings } from './roomTextModel';
 

@@ -7,7 +7,7 @@
  * page shows as playing, lists in its rooms and names as unreachable.
  */
 import type { AppLocale } from '../../../i18n/I18nProvider';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { OFFLINE_RANK_FROM } from './mediaActivityRank';

@@ -1,7 +1,7 @@
 // Which rooms exist and which one the page shows: the registries as the board
 // hands them, Home Assistant's areas and floors with this session's edits, the
 // property in view, and the floor and room selected.
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { RoomsTranslator } from '../../i18n/roomsTranslations';
 import type { RoomsCallApi, RoomsRegistries } from './roomsTypes';
 import { useRoomCatalog } from './useRoomCatalog';

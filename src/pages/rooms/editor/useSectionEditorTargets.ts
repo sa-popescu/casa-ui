@@ -2,7 +2,7 @@
 // devices its "add devices" pane can offer (filtered by the search), and the
 // ones selected in each.
 import React from 'react';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { RoomsTranslator } from '../../../i18n/roomsTranslations';
 import type { HaEntityStateMap } from '../../../types/ha';
 import type { RoomTab } from '../roomsTypes';

@@ -2,7 +2,7 @@ import { useId } from 'react';
 import { ArrowDown, ArrowUp, Blinds, Lightbulb, Lock, Music, Sparkles, Thermometer, Trash2, type LucideIcon } from 'lucide-react';
 import { SegmentedControl, Switch } from '../../compact';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import {
   HOUSE_MODE_ACTION_DOMAINS,
   HOUSE_MODE_HVAC_MODES,

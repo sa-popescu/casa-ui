@@ -10,7 +10,7 @@ import {
 } from '../services/lastKnownHome';
 import { readWallTabletSettings } from '../services/wallTabletSettings';
 import type { Widget } from '../types/dashboardModels';
-import type { HaArea } from './useHaLiveConnection';
+import type { HaArea } from '../services/haAreas';
 
 /**
  * What the page shows while Home Assistant is not answering.

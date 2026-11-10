@@ -3,7 +3,7 @@
 // Home Assistant areas; the rooms this browser made before that rule can still
 // be renamed and deleted.
 import React from 'react';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import type { RoomsTranslator } from '../../../i18n/roomsTranslations';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { getEntityFriendlyName } from '../entityLabelModel';

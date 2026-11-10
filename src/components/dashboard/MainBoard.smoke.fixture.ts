@@ -1,10 +1,10 @@
 import { useSyncExternalStore } from 'react';
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { createSharedHouseConfiguration } from '../../services/dashboardConfigurationRepository';
 import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../../services/dashboardStorage';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
-import { mapHassEntitiesToMock } from '../../services/haLive';
+import { mapHassEntities } from '../../services/haEntityMapping';
 import { createHaEntityStore, type HaEntityStore } from '../../services/haEntityStore';
 import type { HaRegistryKind } from '../../services/haRegistryService';
 import { DIRECT_TRANSPORT_CAPABILITIES, panelTransportCapabilities } from '../../services/haTransport';
@@ -171,7 +171,7 @@ function createEmptySharedHouse() {
 function syncStore(home: FakeHomeAssistant) {
   // The bridge keeps the last states while Home Assistant is offline.
   if (home.status === 'connected' || home.status === 'offline') {
-    home.store.replace(mapHassEntitiesToMock(home.states, FIXTURE_HASS_URL, home.store.getRawSnapshot()));
+    home.store.replace(mapHassEntities(home.states, FIXTURE_HASS_URL, home.store.getRawSnapshot()));
   } else {
     home.store.clear();
   }

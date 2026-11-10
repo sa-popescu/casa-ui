@@ -3,7 +3,7 @@
 // line, the status chips and whether something needs attention.
 import React from 'react';
 import type { RoomAmbientSensors } from '../../compact/rooms/RoomDevicePanels';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import type { RoomsTranslator } from '../../i18n/roomsTranslations';
 import type { HaEntityStateMap } from '../../types/ha';
 import { isMediaEntityPlaying } from './entityStateModel';

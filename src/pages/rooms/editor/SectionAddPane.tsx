@@ -2,7 +2,7 @@
 // section's kind from other rooms (or hidden in this one) to pick, and the
 // button that adds the picked ones.
 import { Check, Plus, Search } from 'lucide-react';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import { useRoomsTranslations } from '../../../i18n/roomsTranslations';
 import { ROOM_FORM_INPUT_CLASS } from '../roomFormClasses';
 import { SectionBackButton } from './SectionBackButton';

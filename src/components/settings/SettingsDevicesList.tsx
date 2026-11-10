@@ -22,7 +22,7 @@ import {
   WifiOff,
   type LucideIcon,
 } from 'lucide-react';
-import type { HaArea } from '../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../services/haAreas';
 import { useI18n } from '../../i18n/I18nProvider';
 import type {
   HaDeviceRegistryEntry,

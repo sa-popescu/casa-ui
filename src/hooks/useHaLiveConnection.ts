@@ -12,10 +12,11 @@ import type { HassEntities } from 'home-assistant-js-websocket';
 import {
   clearHassAuthTokensStorage,
   loadHassAuthTokensFromStorage,
-  mapHassEntitiesToMock,
   validateHassUrl,
   saveHassAuthTokensToStorage,
 } from '../services/haLive';
+import { parseAreaRegistryPayload, type HaArea } from '../services/haAreas';
+import { mapHassEntities } from '../services/haEntityMapping';
 import { createHaEntityStore } from '../services/haEntityStore';
 import {
   HA_REGISTRY_EVENT_TYPES,
@@ -34,15 +35,8 @@ import { useI18n } from '../i18n/I18nProvider';
 import { DIRECT_TRANSPORT_CAPABILITIES } from '../services/haTransport';
 import { isPanelRuntime } from '../services/runtimeMode';
 import { isRecord } from '../utils/values';
-import {
-  HA_ENTITY_ID_PATTERN,
-  MAX_BRIDGE_STATES,
-  REQUEST_TIMEOUT_MS,
-  validatePanelApiMessage,
-  validatePanelRestRequest,
-  validatePanelServiceRequest,
-  type HaRestMethod,
-} from './useHaPanelBridgeConnection';
+import { HA_ENTITY_ID_PATTERN, MAX_BRIDGE_STATES, REQUEST_TIMEOUT_MS, type HaRestMethod } from '../services/panelBridgePayloads';
+import { validatePanelApiMessage, validatePanelRestRequest, validatePanelServiceRequest } from '../services/panelBridgeAllowList';
 import { useClientLogTransport } from './useClientLogTransport';
 
 type Translate = ReturnType<typeof useI18n>['t'];
@@ -54,17 +48,6 @@ type HaLiveConnectionOptions = {
   token: string;
 };
 
-export type HaArea = {
-  area_id: string;
-  name: string;
-  aliases?: string[];
-  floor_id?: string | null;
-  humidity_entity_id?: string | null;
-  icon?: string | null;
-  picture?: string;
-  temperature_entity_id?: string | null;
-};
-
 // Coalesce noisy sensor streams. A dashboard does not benefit from repainting
 // the whole canvas eight times per second, especially on large HA registries.
 const HA_ENTITY_UPDATE_INTERVAL_MS = 250;
@@ -73,51 +56,6 @@ const HA_ENTITY_UPDATE_INTERVAL_MS = 250;
 // records a request with an expired token as a failed login before anything
 // can be tried again, so the token is renewed ahead of time, not after.
 const ACCESS_TOKEN_RENEWAL_MARGIN_MS = 60_000;
-
-function parseAreaRegistryPayload(payload: unknown): HaArea[] {
-  if (!Array.isArray(payload)) {
-    return [];
-  }
-  return payload
-    .filter((entry): entry is Record<string, unknown> => Boolean(entry) && typeof entry === 'object')
-    .map((entry) => {
-      const areaId = typeof entry.area_id === 'string' ? entry.area_id.trim() : '';
-      const name = typeof entry.name === 'string' ? entry.name.trim() : '';
-      const aliases = Array.isArray(entry.aliases)
-        ? entry.aliases.filter((item): item is string => typeof item === 'string' && item.trim().length > 0)
-        : undefined;
-      const floorId = typeof entry.floor_id === 'string' && entry.floor_id.trim().length > 0 ? entry.floor_id : null;
-      const humidityEntityId =
-        typeof entry.humidity_entity_id === 'string' && entry.humidity_entity_id.trim().length > 0
-          ? entry.humidity_entity_id
-          : null;
-      const icon = typeof entry.icon === 'string' && entry.icon.trim().length > 0 ? entry.icon : null;
-      const picture = typeof entry.picture === 'string' && entry.picture.trim().length > 0 ? entry.picture : undefined;
-      const temperatureEntityId =
-        typeof entry.temperature_entity_id === 'string' && entry.temperature_entity_id.trim().length > 0
-          ? entry.temperature_entity_id
-          : null;
-      if (!areaId || !name) {
-        return null;
-      }
-      const area: HaArea = {
-        area_id: areaId,
-        name,
-      };
-      if (aliases && aliases.length > 0) {
-        area.aliases = aliases;
-      }
-      area.floor_id = floorId;
-      area.humidity_entity_id = humidityEntityId;
-      area.icon = icon;
-      if (picture) {
-        area.picture = picture;
-      }
-      area.temperature_entity_id = temperatureEntityId;
-      return area;
-    })
-    .filter((entry): entry is HaArea => entry !== null);
-}
 
 // One Home Assistant event on this connection; refused where the connection
 // cannot subscribe (an older library, a test double).
@@ -317,7 +255,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       return;
     }
 
-    store.patch(mapHassEntitiesToMock(changedEntities, hassUrl, store.getRawSnapshot()), removedEntityIds);
+    store.patch(mapHassEntities(changedEntities, hassUrl, store.getRawSnapshot()), removedEntityIds);
   }, [store]);
 
   const queueEntitySnapshot = useCallback(

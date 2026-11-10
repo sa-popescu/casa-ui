@@ -3,7 +3,7 @@
 // the buttons that move them or take them out of the room.
 import React from 'react';
 import { ListChecks, Move, Plus, Trash2 } from 'lucide-react';
-import type { HaArea } from '../../../hooks/useHaLiveConnection';
+import type { HaArea } from '../../../services/haAreas';
 import { useRoomsTranslations } from '../../../i18n/roomsTranslations';
 import type { SectionEditorController } from './sectionEditorController';
 import { SectionTargetRow } from './SectionTargetRow';
