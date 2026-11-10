@@ -2,6 +2,7 @@ import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../serv
 import type { HaEntityStateMap } from '../../../types/ha';
 import { BUILT_IN_PROFILES } from '../profiles/builtIn';
 import { compileProfile, resolveSlots, type CompiledProfile, type DeviceFacts } from '../profiles/compileProfile';
+import { applyDeviceEdits, type DeviceEdits } from '../profiles/deviceEdits';
 import { BLOCK_CATALOGUE, isBlockType } from '../profiles/profileCatalogue';
 import { DEFAULT_APPLIANCE_RULES, recognizeDevice, type ApplianceRules } from '../profiles/recognizeDevice';
 
@@ -30,6 +31,11 @@ export type ApplianceEntity = {
   hidden: boolean;
   // The integration behind it (a TV's remote takes that integration's key names).
   platform?: string;
+  // The label and group before the household's changes to this device's
+  // page (profiles/deviceEdits.ts), and whether it was left off the page.
+  defaultLabel: string;
+  defaultCategory: 'config' | 'diagnostic' | null;
+  pageHidden: boolean;
 };
 
 export type Appliance = {
@@ -46,6 +52,8 @@ export type Appliance = {
   // The entities of each part the profile names, in entity id order.
   slots: Record<string, ApplianceEntity[]>;
   entities: ApplianceEntity[];
+  // The entities the household put on top of this device's page, in order.
+  pinned: ApplianceEntity[];
 };
 
 type DiscoverInput = {
@@ -57,6 +65,8 @@ type DiscoverInput = {
   rules?: ApplianceRules;
   // By device id, the profile the household says a device is.
   deviceProfiles?: Readonly<Record<string, string>>;
+  // By device id, the household's changes to that device (its kind, its page).
+  deviceEdits?: Readonly<Record<string, DeviceEdits>>;
 };
 
 let builtInCompiled: CompiledProfile[] | null = null;
@@ -107,7 +117,7 @@ function deviceText(device: HaDeviceRegistryEntry) {
   return [device.name, device.nameByUser, device.model, device.manufacturer].map((part) => part ?? '').join(' ');
 }
 
-type Draft = Omit<Appliance, 'slots' | 'primaryEntityId'>;
+type Draft = Omit<Appliance, 'slots' | 'primaryEntityId' | 'pinned'>;
 
 /** A device that may be an appliance, as the profiles read it. */
 export type CandidateDevice = {
@@ -143,16 +153,23 @@ export function candidateDevices({ entities, devices, states, rules }: Pick<Disc
     if (entries.every((entry) => skipped.has(entry.platform ?? ''))) return;
     const name = deviceDisplayName(device);
     const applianceEntities: ApplianceEntity[] = entries
-      .map((entry) => ({
-        entityId: entry.entityId,
-        domain: domainOf(entry.entityId),
-        label: entityLabel(entry, states, name),
-        originalName: entry.originalName ?? '',
-        category: toCategory(entry.entityCategory),
-        deviceClass: entry.deviceClass,
-        hidden: Boolean(entry.hiddenBy),
-        platform: entry.platform,
-      }))
+      .map((entry) => {
+        const label = entityLabel(entry, states, name);
+        const category = toCategory(entry.entityCategory);
+        return {
+          entityId: entry.entityId,
+          domain: domainOf(entry.entityId),
+          label,
+          originalName: entry.originalName ?? '',
+          category,
+          deviceClass: entry.deviceClass,
+          hidden: Boolean(entry.hiddenBy),
+          platform: entry.platform,
+          defaultLabel: label,
+          defaultCategory: category,
+          pageHidden: false,
+        };
+      })
       .sort((left, right) => left.entityId.localeCompare(right.entityId));
     candidates.push({
       id: device.id,
@@ -193,28 +210,32 @@ function adoptUniversalPlayer(drafts: Draft[], entities: readonly HaEntityRegist
   const [entityId, state] = loosePlayers[0]!;
   const tv = withHiddenPlayer[0]!;
   const friendly = state.rawAttributes?.friendly_name;
+  const label = typeof friendly === 'string' && friendly.trim() ? friendly.trim() : humanizeObjectId(entityId);
   tv.entities = [
     {
       entityId,
       domain: 'media_player',
-      label: typeof friendly === 'string' && friendly.trim() ? friendly.trim() : humanizeObjectId(entityId),
+      label,
       originalName: '',
       category: null,
       deviceClass: 'tv',
       hidden: false,
+      defaultLabel: label,
+      defaultCategory: null,
+      pageHidden: false,
     },
     ...tv.entities,
   ];
 }
 
 /** The appliances of the house, in a steady order: by profile, then by name. */
-export function discoverAppliances({ entities, devices, states, profiles, rules, deviceProfiles }: DiscoverInput): Appliance[] {
+export function discoverAppliances({ entities, devices, states, profiles, rules, deviceProfiles, deviceEdits }: DiscoverInput): Appliance[] {
   const usedProfiles = profiles ?? builtInProfiles();
   const usedRules = rules ?? DEFAULT_APPLIANCE_RULES;
   const drafts: Draft[] = [];
   candidateDevices({ entities, devices, states, rules: usedRules }).forEach(({ facts, ...device }) => {
     // What the household says a device is wins over what it looks like.
-    const forcedId = deviceProfiles?.[device.id];
+    const forcedId = deviceProfiles?.[device.id] ?? deviceEdits?.[device.id]?.profile;
     const forced = forcedId && device.entities.some((entity) => !entity.hidden) ? usedProfiles.find((profile) => profile.id === forcedId) : undefined;
     const profile = forced ?? recognizeDevice(facts, usedProfiles, usedRules);
     if (profile) drafts.push({ ...device, profile });
@@ -222,8 +243,20 @@ export function discoverAppliances({ entities, devices, states, profiles, rules,
 
   adoptUniversalPlayer(drafts, entities, states);
   const appliances = drafts.map((draft): Appliance => {
-    const slots = resolveSlots(draft.profile, draft.entities, states);
-    return { ...draft, slots, primaryEntityId: slots.primary?.[0]?.entityId ?? null };
+    // The parts are found on the entities as Home Assistant has them; the
+    // household's names, groups and omissions are laid over what was found.
+    const found = resolveSlots(draft.profile, draft.entities, states);
+    const { entities: shown, pinned } = applyDeviceEdits(draft.entities, deviceEdits?.[draft.id]);
+    const byId = new Map(shown.map((entity) => [entity.entityId, entity] as const));
+    const slots = Object.fromEntries(
+      Object.entries(found).map(([name, list]) => {
+        const mapped = list.flatMap((entity) => byId.get(entity.entityId) ?? []);
+        // A part that takes several entities loses the ones left off the page;
+        // a part that is one entity (the main control) keeps it.
+        return [name, draft.profile.compiledSlots[name]?.pick === 'all' ? mapped.filter((entity) => !entity.pageHidden) : mapped];
+      }),
+    );
+    return { ...draft, entities: shown, pinned, slots, primaryEntityId: slots.primary?.[0]?.entityId ?? null };
   });
   return appliances.sort((left, right) => left.profile.order - right.profile.order || left.name.localeCompare(right.name));
 }

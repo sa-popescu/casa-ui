@@ -1,5 +1,6 @@
 import { BUILT_IN_PROFILES } from './builtIn';
 import { compileProfile, type CompiledProfile } from './compileProfile';
+import { parseDeviceEdits, type DeviceEdits } from './deviceEdits';
 import { DEFAULT_APPLIANCE_RULES, type ApplianceRules } from './recognizeDevice';
 import { PROFILE_ID, completeProfile, parseProfileFields } from './profileValidation';
 import type { ApplianceProfile } from './profileTypes';
@@ -11,7 +12,10 @@ import type { ApplianceProfile } from './profileTypes';
  * - hidden: the devices left off the list;
  * - profiles: by id, changes to a built-in profile (only the parts given) or
  *   a profile of the household's own (whole), or { disabled: true };
- * - devices: by device id, the profile a device is, whatever it looks like;
+ * - devices: by device id, the profile a device is, whatever it looks like,
+ *   and the changes to its page (deviceEdits.ts);
+ * - known: the devices already seen, so a new appliance can be announced
+ *   (absent until an administrator's session first writes it);
  * - rules: what counts as an appliance at all.
  *
  * Version 1 had only `hidden`, at the same place, so it reads as is. Every
@@ -24,6 +28,7 @@ export const APPLIANCE_SETTINGS_VERSION = 2;
 const MAX_HIDDEN = 200;
 const MAX_PROFILES = 60;
 const MAX_DEVICES = 300;
+const MAX_KNOWN = 1000;
 const DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
 // The parts a profile can do without.
 const REMOVABLE_FIELDS = ['active', 'quick', 'attention', 'layout'] as const;
@@ -33,8 +38,9 @@ export type StoredProfile = Partial<ApplianceProfile> | { disabled: true };
 export type ApplianceSettings = {
   hidden: string[];
   profiles: Record<string, StoredProfile>;
-  devices: Record<string, { profile: string }>;
+  devices: Record<string, DeviceEdits>;
   rules: Partial<ApplianceRules>;
+  known?: string[];
 };
 
 export const EMPTY_APPLIANCE_SETTINGS: ApplianceSettings = { hidden: [], profiles: {}, devices: {}, rules: {} };
@@ -67,14 +73,13 @@ function parseProfiles(value: unknown) {
 }
 
 function parseDevices(value: unknown) {
-  const devices: Record<string, { profile: string }> = {};
+  const devices: Record<string, DeviceEdits> = {};
   if (!isRecord(value)) return devices;
   Object.entries(value)
     .slice(0, MAX_DEVICES)
     .forEach(([id, entry]) => {
-      if (DEVICE_ID.test(id) && isRecord(entry) && typeof entry.profile === 'string' && PROFILE_ID.test(entry.profile)) {
-        devices[id] = { profile: entry.profile };
-      }
+      const edits = DEVICE_ID.test(id) ? parseDeviceEdits(entry) : null;
+      if (edits) devices[id] = edits;
     });
   return devices;
 }
@@ -107,12 +112,16 @@ export function isNewerApplianceDocument(value: unknown) {
 
 export function parseApplianceSettings(value: unknown): ApplianceSettings {
   if (!isRecord(value)) return EMPTY_APPLIANCE_SETTINGS;
-  return {
+  const settings: ApplianceSettings = {
     hidden: parseHidden(value.hidden),
     profiles: parseProfiles(value.profiles),
     devices: parseDevices(value.devices),
     rules: parseRules(value.rules),
   };
+  if (Array.isArray(value.known)) {
+    settings.known = [...new Set(value.known.filter((id): id is string => typeof id === 'string' && DEVICE_ID.test(id)))].slice(-MAX_KNOWN);
+  }
+  return settings;
 }
 
 export function serializeApplianceSettings(settings: ApplianceSettings) {
@@ -149,6 +158,11 @@ export function effectiveProfiles(stored: ApplianceSettings['profiles']): Applia
 
 export function compileProfiles(profiles: readonly ApplianceProfile[]): CompiledProfile[] {
   return profiles.map(compileProfile);
+}
+
+/** By device id, the profile the household says a device is. */
+export function pinnedProfiles(devices: ApplianceSettings['devices']): Record<string, string> {
+  return Object.fromEntries(Object.entries(devices).flatMap(([deviceId, edits]) => (edits.profile ? [[deviceId, edits.profile]] : [])));
 }
 
 export function effectiveRules(stored: Partial<ApplianceRules>): ApplianceRules {

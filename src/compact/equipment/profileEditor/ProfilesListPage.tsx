@@ -7,7 +7,7 @@ import { profileIcon } from '../appliances/applianceBlocks';
 import { discoverAppliances } from '../appliances/applianceModel';
 import type { useApplianceSettings } from '../appliances/useApplianceSettings';
 import { useProfileText } from '../appliances/useProfileText';
-import { compileProfiles, effectiveProfiles, effectiveRules } from '../profiles/applianceSettings';
+import { compileProfiles, effectiveProfiles, effectiveRules, pinnedProfiles } from '../profiles/applianceSettings';
 import { BUILT_IN_PROFILES } from '../profiles/builtIn';
 import type { ApplianceRules } from '../profiles/recognizeDevice';
 import { draftOf, profileKind } from './editorModel';
@@ -39,7 +39,7 @@ export function ProfilesListPage({ house, store, onBack, onOpen, onCopy }: Props
       ...house,
       rules,
       profiles: compileProfiles(effectiveProfiles(stored)),
-      deviceProfiles: Object.fromEntries(Object.entries(storedDevices).map(([deviceId, choice]) => [deviceId, choice.profile])),
+      deviceProfiles: pinnedProfiles(storedDevices),
     });
     const byProfile = new Map<string, number>();
     appliances.forEach((appliance) => byProfile.set(appliance.profile.id, (byProfile.get(appliance.profile.id) ?? 0) + 1));

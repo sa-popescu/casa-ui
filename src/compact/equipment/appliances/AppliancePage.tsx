@@ -1,11 +1,12 @@
 import { useId, useState } from 'react';
-import { ChevronLeft, EyeOff, Power } from 'lucide-react';
+import { ChevronLeft, EyeOff, PencilLine, Power } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { ConfirmBar, RemainingEntities, isOff, type RunService } from './applianceControls';
+import { ConfirmBar, EntityRow, RemainingEntities, isOff, type RunService } from './applianceControls';
 import { APPLIANCE_BLOCKS } from './applianceBlocks';
 import { claimedEntityIds, type Appliance } from './applianceModel';
+import { AppliancePageEditor, type PageEdits } from './AppliancePageEditor';
 import { useApplianceStatus } from './applianceStatus';
 import { useProfileText } from './useProfileText';
 import type { ProfileText } from '../profiles/profileTypes';
@@ -26,6 +27,8 @@ type AppliancePageProps = {
   profileChoices?: ReadonlyArray<{ id: string; name: ProfileText }>;
   pinnedProfile?: string | null;
   onSetProfile?: (profileId: string | null) => void;
+  // For administrators: saves the changes to this device's page; false when not taken.
+  onSavePage?: (page: PageEdits) => Promise<boolean>;
 };
 
 // The domain whose turn_on and turn_off switch the appliance as a whole.
@@ -50,12 +53,14 @@ export function AppliancePage({
   profileChoices,
   pinnedProfile = null,
   onSetProfile,
+  onSavePage,
 }: AppliancePageProps) {
   const { t } = useI18n();
   const profileText = useProfileText();
   const profileSelectId = useId();
   const status = useApplianceStatus()(appliance, states);
   const [confirmHide, setConfirmHide] = useState(false);
+  const [editing, setEditing] = useState(false);
   const primary = appliance.primaryEntityId;
   const primaryDomain = primary?.split('.', 1)[0] ?? '';
   const primaryState = primary ? states[primary] : undefined;
@@ -68,7 +73,9 @@ export function AppliancePage({
     const Block = APPLIANCE_BLOCKS[block.type as keyof typeof APPLIANCE_BLOCKS];
     return Block ? <Block key={`${block.type}-${index}`} {...blockProps} /> : null;
   });
+  // What the blocks draw and what is pinned on top is not listed again below.
   const shown = claimedEntityIds(appliance);
+  appliance.pinned.forEach((entity) => shown.add(entity.entityId));
   // Blocks drawn in two columns of their own (the TV, the litter box) take
   // the page's width; the others sit in the left column.
   const wide = appliance.profile.layout === 'wide';
@@ -104,23 +111,45 @@ export function AppliancePage({
         <p className="cx-eq-muted">{status.line}</p>
       ) : null}
 
-      {wide ? (
+      {editing && onSavePage ? (
+        <AppliancePageEditor appliance={appliance} onSave={onSavePage} onClose={() => setEditing(false)} />
+      ) : (
         <>
-          {panel}
+          {appliance.pinned.length > 0 ? (
+            <section className="cx-eq-panel" aria-label={t('equipment.page.pinned')}>
+              <ul className="cx-eq-rows">
+                {appliance.pinned.map((entity) => (
+                  <EntityRow key={entity.entityId} entity={entity} state={states[entity.entityId]} run={run} />
+                ))}
+              </ul>
+            </section>
+          ) : null}
+        {wide ? (
+          <>
+            {panel}
+            <div className="cx-eq-columns">
+              <div className="cx-eq-column">
+                <RemainingEntities entities={appliance.entities} states={states} run={run} shown={shown} />
+              </div>
+            </div>
+          </>
+        ) : (
           <div className="cx-eq-columns">
+            <div className="cx-eq-column">{panel}</div>
             <div className="cx-eq-column">
               <RemainingEntities entities={appliance.entities} states={states} run={run} shown={shown} />
             </div>
           </div>
+        )}
         </>
-      ) : (
-        <div className="cx-eq-columns">
-          <div className="cx-eq-column">{panel}</div>
-          <div className="cx-eq-column">
-            <RemainingEntities entities={appliance.entities} states={states} run={run} shown={shown} />
-          </div>
-        </div>
       )}
+
+      {isAdmin && onSavePage && !editing ? (
+        <button type="button" className="ui-button cx-eq-start" onClick={() => setEditing(true)}>
+          <PencilLine size={15} aria-hidden="true" />
+          {t('equipment.page.edit')}
+        </button>
+      ) : null}
 
       {isAdmin && profileChoices && onSetProfile ? (
         <div className="cx-eq-kind">

@@ -475,7 +475,7 @@ export function RemainingEntities({
     const friendly = states[option]?.rawAttributes?.friendly_name;
     return typeof friendly === 'string' && friendly.trim() ? friendly.trim() : optionLabel(option, t);
   };
-  const rest = entities.filter((entity) => !shown.has(entity.entityId) && !entity.hidden && states[entity.entityId]);
+  const rest = entities.filter((entity) => !shown.has(entity.entityId) && !entity.hidden && !entity.pageHidden && states[entity.entityId]);
   const controls = rest.filter((entity) => entity.category === null).sort(byDomain);
   const settings = rest.filter((entity) => entity.category === 'config').sort(byDomain);
   const diagnostics = rest.filter((entity) => entity.category === 'diagnostic').sort(byDomain);

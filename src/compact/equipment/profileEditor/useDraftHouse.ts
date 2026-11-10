@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { candidateDevices, discoverAppliances } from '../appliances/applianceModel';
-import { compileProfiles, effectiveProfiles, effectiveRules, type ApplianceSettings } from '../profiles/applianceSettings';
+import { compileProfiles, effectiveProfiles, effectiveRules, pinnedProfiles, type ApplianceSettings } from '../profiles/applianceSettings';
 import { compileProfile } from '../profiles/compileProfile';
 import type { ApplianceProfile } from '../profiles/profileTypes';
 import { houseOptions, profileMoves, profilesWithDraft } from './editorModel';
@@ -23,10 +23,7 @@ export type HouseInput = {
 export function useDraftHouse(house: HouseInput, settings: ApplianceSettings, draft: ApplianceProfile | null, previewChoice: string) {
   const { entities, devices, states } = house;
   const rules = useMemo(() => effectiveRules(settings.rules), [settings.rules]);
-  const deviceProfiles = useMemo(
-    () => Object.fromEntries(Object.entries(settings.devices).map(([deviceId, choice]) => [deviceId, choice.profile])),
-    [settings.devices],
-  );
+  const deviceProfiles = useMemo(() => pinnedProfiles(settings.devices), [settings.devices]);
   const saved = useMemo(() => compileProfiles(effectiveProfiles(settings.profiles)), [settings.profiles]);
   // The draft itself is always among them, even while a part of it would not pass the checks.
   const drafted = useMemo(() => {

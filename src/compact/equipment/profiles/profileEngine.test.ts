@@ -17,7 +17,7 @@ function discoverWith(stored: unknown) {
     ...applianceHouse,
     profiles: compileProfiles(effectiveProfiles(settings.profiles)),
     rules: effectiveRules(settings.rules),
-    deviceProfiles: Object.fromEntries(Object.entries(settings.devices).map(([id, choice]) => [id, choice.profile])),
+    deviceEdits: settings.devices,
   });
 }
 

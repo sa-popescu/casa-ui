@@ -19,6 +19,7 @@ import { useRunService, type ServiceCaller } from './appliances/applianceControl
 import { discoverAppliances } from './appliances/applianceModel';
 import { useApplianceSettings } from './appliances/useApplianceSettings';
 import { compileProfiles, effectiveProfiles, effectiveRules } from './profiles/applianceSettings';
+import type { DeviceEdits } from './profiles/deviceEdits';
 import {
   APPLIANCES_ROUTE,
   EQUIPMENT_ROUTE,
@@ -92,14 +93,17 @@ export default function EquipmentPage(props: EquipmentPageProps) {
   const { profiles: storedProfiles, rules: storedRules, devices: storedDevices } = settings.settings;
   const profiles = useMemo(() => compileProfiles(effectiveProfiles(storedProfiles)), [storedProfiles]);
   const rules = useMemo(() => effectiveRules(storedRules), [storedRules]);
-  const deviceProfiles = useMemo(
-    () => Object.fromEntries(Object.entries(storedDevices).map(([deviceId, choice]) => [deviceId, choice.profile])),
-    [storedDevices],
-  );
   const allAppliances = useMemo(
-    () => discoverAppliances({ entities: entityRegistry, devices: deviceRegistry, states, profiles, rules, deviceProfiles }),
-    [deviceProfiles, deviceRegistry, entityRegistry, profiles, rules, states],
+    () => discoverAppliances({ entities: entityRegistry, devices: deviceRegistry, states, profiles, rules, deviceEdits: storedDevices }),
+    [deviceRegistry, entityRegistry, profiles, rules, states, storedDevices],
   );
+  /** Changes what the household keeps about one device; an empty result forgets the device. */
+  const editDevice = (deviceId: string, change: (edits: DeviceEdits) => DeviceEdits) =>
+    settings.save((current) => {
+      const { [deviceId]: before, ...rest } = current.devices;
+      const next = change(before ?? {});
+      return { ...current, devices: Object.keys(next).length > 0 ? { ...rest, [deviceId]: next } : rest };
+    });
   const house = useMemo(() => ({ entities: entityRegistry, devices: deviceRegistry, states }), [deviceRegistry, entityRegistry, states]);
   const hiddenIds = useMemo(() => new Set(settings.hidden), [settings.hidden]);
   const appliances = allAppliances.filter((appliance) => !hiddenIds.has(appliance.id));
@@ -250,11 +254,9 @@ export default function EquipmentPage(props: EquipmentPageProps) {
         profileChoices={profiles.map((profile) => ({ id: profile.id, name: profile.name }))}
         pinnedProfile={storedDevices[appliance.id]?.profile ?? null}
         onSetProfile={(profileId) =>
-          void settings.save((current) => {
-            const { [appliance.id]: _unpinned, ...rest } = current.devices;
-            return { ...current, devices: profileId ? { ...rest, [appliance.id]: { profile: profileId } } : rest };
-          })
+          void editDevice(appliance.id, ({ profile: _profile, ...page }) => (profileId ? { ...page, profile: profileId } : page))
         }
+        onSavePage={(page) => editDevice(appliance.id, ({ profile }) => ({ ...(profile ? { profile } : {}), ...page })).then((result) => result === 'saved')}
         onBack={() => onNavigate(APPLIANCES_ROUTE)}
         onSetHidden={(hidden) => {
           void settings.setHidden(appliance.id, hidden).then((ok) => {
