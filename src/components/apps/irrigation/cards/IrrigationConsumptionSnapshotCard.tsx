@@ -28,6 +28,8 @@ export function IrrigationConsumptionSnapshotCard({
   onOpen,
 }: ConsumptionSnapshotCardProps) {
   const { t, formatNumber } = useI18n();
+  // The bars are Monday first; today's stands out when the week is whole.
+  const today = bars.length === 7 ? (new Date().getDay() + 6) % 7 : -1;
   return (
     <button
       type="button"
@@ -51,7 +53,7 @@ export function IrrigationConsumptionSnapshotCard({
         <div className="mt-4 flex min-h-[4rem] flex-1 flex-col" aria-hidden="true">
           <div className="flex min-h-0 flex-1 items-end gap-1.5">
             {bars.map((value, index) => (
-              <span key={`${value}-${index}`} className="block min-w-0 flex-1 rounded-full bg-[color:var(--ui-tone-power-icon-bg)]" style={{ height: `${Math.max(14, value)}%`, opacity: index === 3 ? 1 : 0.55 }} />
+              <span key={index} className="block min-w-0 flex-1 rounded-full bg-[color:var(--ui-tone-power-icon-bg)]" style={{ height: `${Math.max(14, value)}%`, opacity: index === today ? 1 : 0.55 }} />
             ))}
           </div>
           <div className="mt-2 hidden grid-cols-7 text-center text-[8px] font-semibold text-[color:var(--ui-text-tertiary)] xl:grid">

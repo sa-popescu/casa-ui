@@ -276,6 +276,45 @@ describe('DeviceAgentProvider', () => {
     pause.mockRestore();
   });
 
+  it('waits for no touch any more once the agent is gone', async () => {
+    const play = vi
+      .spyOn(HTMLMediaElement.prototype, 'play')
+      .mockRejectedValueOnce(new DOMException('The page was not touched yet.', 'NotAllowedError'))
+      .mockResolvedValue(undefined);
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(() => undefined);
+    const home = fakeHome(currentParent, { commands: [{ command: 'play', url: '/api/casaui/device/stream/abc' }] });
+    render(agent(home.callApi));
+    await pass();
+    expect(play).toHaveBeenCalledTimes(1);
+
+    cleanup();
+    act(() => {
+      window.dispatchEvent(new Event('pointerup'));
+    });
+    await pass();
+    expect(play).toHaveBeenCalledTimes(1);
+    play.mockRestore();
+    pause.mockRestore();
+  });
+
+  it('reports nothing after it is gone, not even the pause of its own sound', async () => {
+    const play = vi.spyOn(HTMLMediaElement.prototype, 'play').mockResolvedValue(undefined);
+    // The browser says "paused" a moment after the sound was stopped.
+    const pause = vi.spyOn(HTMLMediaElement.prototype, 'pause').mockImplementation(function (this: HTMLMediaElement) {
+      window.setTimeout(() => this.dispatchEvent(new Event('pause')), 0);
+    });
+    const home = fakeHome(currentParent, { commands: [{ command: 'play', url: '/api/casaui/device/stream/abc' }] });
+    render(agent(home.callApi));
+    await pass(1_000);
+    const before = home.reports().length;
+
+    cleanup();
+    await pass(5_000);
+    expect(home.reports().length).toBe(before);
+    play.mockRestore();
+    pause.mockRestore();
+  });
+
   // A message is drawn over every page, where the baby monitor and the
   // screensaver cannot cover it, and not among the page's toasts.
   it('shows a message over the page and takes it away by itself', async () => {

@@ -1,6 +1,6 @@
 // How this device looks right now (the snapshot) and the telling of it to
 // Home Assistant once a change settles (the report).
-import { useCallback, useRef, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import { DEVICE_BASE_STATE_KEYS, DEVICE_STATE_TYPE, type DeviceState } from '../../../services/deviceProtocol';
 import { isScreensaverShown } from '../../tablet/screenBus';
 import { isBlackScreenShown } from '../blackScreen';
@@ -63,7 +63,19 @@ export function useDeviceReport({ ask, identityRef, pageRef, refs }: DeviceRepor
     return Object.fromEntries(Object.entries(state).filter(([key]) => BASE_STATE_KEYS.includes(key)));
   }, [audioAllowedRef, audioRef, baseModeRef, batteryRef, cameraStateRef, dimRef, hasMediaRef, identityRef, lockedRef, pageRef]);
 
+  // Once the agent is gone nothing is reported any more: its <audio> still
+  // says "paused" a moment after it was stopped, and that would send a state
+  // for a device that has just left.
+  const goneRef = useRef(false);
+  useEffect(() => {
+    goneRef.current = false;
+    return () => {
+      goneRef.current = true;
+    };
+  }, []);
+
   const report = useCallback(() => {
+    if (goneRef.current) return;
     if (reportTimer.current !== null) window.clearTimeout(reportTimer.current);
     reportTimer.current = window.setTimeout(() => {
       reportTimer.current = null;

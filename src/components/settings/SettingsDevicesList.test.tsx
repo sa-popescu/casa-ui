@@ -2,6 +2,7 @@ import { fireEvent, render as renderTestingLibrary, screen } from '@testing-libr
 import type { ReactElement } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
+import { DEFAULT_HOME_ATTENTION_PREFERENCES, setHomeAttentionPreferences } from '../homeAttention/homeAttentionPreferences';
 import { SettingsDeviceDetail } from './SettingsDeviceDetail';
 import { SettingsDevicesList } from './SettingsDevicesList';
 
@@ -93,5 +94,38 @@ describe('SettingsDevicesList', () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Apri Centro Aggiornamenti' }));
     expect(onOpenUpdates).toHaveBeenCalledOnce();
+  });
+
+  it("colours the battery by the household's own warning level", () => {
+    const device = {
+      id: 'sensor',
+      name: 'Senzor',
+      status: 'operational' as const,
+      statusLabel: 'OK',
+      issues: [],
+      entities: [],
+      entityCount: 0,
+      unavailableEntityCount: 0,
+      updateAvailable: false,
+      updateEntityIds: [],
+      dashboardWidgetCount: 0,
+      batteryLevel: 14,
+    };
+    const toneOfBattery = () => {
+      const view = render(<SettingsDeviceDetail device={device} onOpenUpdates={() => undefined} />);
+      const classes = screen.getByText('14%').parentElement?.previousElementSibling?.className ?? '';
+      view.unmount();
+      return classes;
+    };
+    // 14% is a warning at the usual level of 20, fine at 10 and an alarm at 30.
+    const warning = toneOfBattery();
+    setHomeAttentionPreferences({ ...DEFAULT_HOME_ATTENTION_PREFERENCES, batteryWarningThreshold: 10 });
+    const fine = toneOfBattery();
+    setHomeAttentionPreferences({ ...DEFAULT_HOME_ATTENTION_PREFERENCES, batteryWarningThreshold: 30 });
+    const alarm = toneOfBattery();
+    setHomeAttentionPreferences(DEFAULT_HOME_ATTENTION_PREFERENCES);
+    expect(fine).toContain('--ui-success');
+    expect(warning).toContain('--ui-warning');
+    expect(alarm).toContain('--ui-danger');
   });
 });

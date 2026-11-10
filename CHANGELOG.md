@@ -112,6 +112,17 @@
   into experience/useOnboardingSignIn.ts, which the token surface contract
   now names. Nothing looks or behaves differently.
 
+### Fixed
+
+- A screen that stops being a device, or whose page goes away, sends no
+  last state report (its sound pausing used to send one), and no longer
+  leaves a listener on the window waiting for a tap to start the sound.
+- A device's page in Settings colours its battery by the household's own
+  warning level (a warning at it, an alarm at half of it) instead of fixed
+  20 and 10 per cent.
+- The setup wizard's scan no longer stays "busy" when it is cut short.
+- The irrigation card's weekly bars mark today instead of always Thursday.
+
 ## 1.8.0 - 2026-11-08
 
 ### Added

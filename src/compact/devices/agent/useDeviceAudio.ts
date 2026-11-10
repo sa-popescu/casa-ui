@@ -1,6 +1,6 @@
 // The <audio> element this device plays its media player's sound in: made on
 // first use, started (with the tap the browser may ask for) and stopped.
-import { useCallback, type RefObject } from 'react';
+import { useCallback, useEffect, useRef, type RefObject } from 'react';
 import type { useI18n } from '../../../i18n/I18nProvider';
 import { publishToast } from '../../shell/toastBus';
 import type { DeviceStateRefs } from './deviceStateRefs';
@@ -18,6 +18,17 @@ type DeviceAudioSources = {
 
 export function useDeviceAudio({ refs, report, tRef }: DeviceAudioSources) {
   const { audioRef, hasMediaRef, audioAllowedRef } = refs;
+  // The listener waiting for a tap to start the sound, while there is one:
+  // it is taken off the window when the agent goes, tap or no tap.
+  const retryRef = useRef<(() => void) | null>(null);
+  useEffect(
+    () => () => {
+      const retry = retryRef.current;
+      retryRef.current = null;
+      if (retry) RETRY_SOUND_EVENTS.forEach((type) => window.removeEventListener(type, retry, { capture: true }));
+    },
+    [],
+  );
 
   const ensureAudio = useCallback(() => {
     if (audioRef.current) return audioRef.current;
@@ -50,11 +61,15 @@ export function useDeviceAudio({ refs, report, tRef }: DeviceAudioSources) {
           audioAllowedRef.current = false;
           // Any touch or key will do, also the one that wakes the screensaver
           // or closes the baby monitor: both cover the notice below.
+          const waiting = retryRef.current;
+          if (waiting) RETRY_SOUND_EVENTS.forEach((type) => window.removeEventListener(type, waiting, { capture: true }));
           const retry = () => {
             RETRY_SOUND_EVENTS.forEach((type) => window.removeEventListener(type, retry, { capture: true }));
+            if (retryRef.current === retry) retryRef.current = null;
             if (hasMediaRef.current && audio.paused) void audio.play().catch(() => undefined);
           };
           RETRY_SOUND_EVENTS.forEach((type) => window.addEventListener(type, retry, { capture: true }));
+          retryRef.current = retry;
           publishToast({
             tone: 'info',
             title: tRef.current('devices.tapForSound'),

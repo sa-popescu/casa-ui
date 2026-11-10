@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useI18n } from '../../i18n/I18nProvider';
 import { DeviceTelemetryStrip, type DeviceTelemetryStripItem } from './DeviceTelemetryStrip';
+import { useHomeAttentionPreferences } from '../homeAttention/homeAttentionPreferences';
 import type { DeviceHealthSnapshot } from './deviceHealthModel';
 import { formatLastUpdate, translatedIssue, translatedStatusLabel } from './devices/deviceHealthText';
 import { deviceIcon } from './devices/deviceIcon';
@@ -28,6 +29,10 @@ export function SettingsDeviceDetail({
   onOpenUpdates: () => void;
 }) {
   const { locale, t } = useI18n();
+  // The battery is coloured by the household's own warning level, as on the
+  // list and in Activity: a warning at it, an alarm at half of it.
+  const { preferences } = useHomeAttentionPreferences();
+  const batteryWarning = preferences.batteryWarningThreshold;
   const Icon = deviceIcon(device);
   const status = STATUS_META[device.status];
   const statusLabel = translatedStatusLabel(device.status, t);
@@ -41,9 +46,9 @@ export function SettingsDeviceDetail({
         label: t('settings.devices.battery'),
         value: `${device.batteryLevel}%`,
         tone:
-          device.batteryLevel <= 10
+          device.batteryLevel <= batteryWarning / 2
             ? 'danger'
-            : device.batteryLevel <= 20
+            : device.batteryLevel <= batteryWarning
               ? 'warning'
               : 'success',
       });
@@ -75,7 +80,7 @@ export function SettingsDeviceDetail({
       });
     }
     return items;
-  }, [device, locale, t]);
+  }, [batteryWarning, device, locale, t]);
 
   return (
     <div className="space-y-4">
