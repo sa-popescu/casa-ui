@@ -9,7 +9,8 @@ import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedS
 import { at } from '../../test/must';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
-import { CompactHome, type CompactHomeProps } from './CompactHome';
+import { CompactHome } from './CompactHome';
+import type { CompactHomeProps } from './compactHomeTypes';
 import { MAX_SEARCH_RESULTS } from './HomeSearch';
 import { isSearchShortcut } from './searchShortcut';
 

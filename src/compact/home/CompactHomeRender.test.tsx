@@ -7,7 +7,8 @@ import type { TileProps } from '../../components/compact';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
-import { CompactHome, type CompactHomeProps } from './CompactHome';
+import { CompactHome } from './CompactHome';
+import type { CompactHomeProps } from './compactHomeTypes';
 
 // Every tile drawn, by name, to see which ones an update redraws.
 const tileRenders = vi.hoisted(() => [] as string[]);

@@ -2,7 +2,7 @@
 // when it is pressed: its icon goes through the host's command path, its body
 // opens the device's detail, and an unlocked lock locks from its icon.
 import React from 'react';
-import type { TileActions } from '../../../compact/home/CompactHome';
+import type { TileActions } from '../../../compact/home/compactHomeTypes';
 import type { HomeTile } from '../../../compact/home/homeViewModel';
 import { describeTile, type TileConnection } from '../../../compact/home/tileModel';
 import { buildRoomTileWidget, isRoomTileWide, resolveRoomTileKind } from '../../../compact/rooms/roomTileModel';

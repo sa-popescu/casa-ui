@@ -14,7 +14,8 @@ import type { HaEntityStateMap } from '../../../types/ha';
 import { ToastViewport } from '../../shell/CommandToasts';
 import { subscribeToasts } from '../../shell/toastBus';
 import type { ToastDraft } from '../../shell/toastQueue';
-import { CompactHome, type CompactHomeProps } from '../CompactHome';
+import { CompactHome } from '../CompactHome';
+import type { CompactHomeProps } from '../compactHomeTypes';
 
 const kitchen = `${GENERATED_SECTION_ID_PREFIX}kitchen`;
 const hall = `${GENERATED_SECTION_ID_PREFIX}hall`;

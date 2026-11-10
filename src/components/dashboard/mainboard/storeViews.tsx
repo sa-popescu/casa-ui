@@ -1,7 +1,7 @@
 import { MusicMiniPlayer } from '../../../compact/music/MusicMiniPlayer';
 import { Suspense, useCallback, useState, type ReactNode } from 'react';
 import type { ActivityInboxProps } from '../../../compact/activity/ActivityInbox';
-import type { CompactHomeProps } from '../../../compact/home/CompactHome';
+import type { CompactHomeProps } from '../../../compact/home/compactHomeTypes';
 import { selectHomeStates } from '../../../compact/home/homeViewModel';
 import { RadioPlayerProvider } from '../../../compact/radio/RadioPlayerContext';
 import { entityMapEquality, useEntityStates, useHaStates } from '../../../hooks/useHaEntities';

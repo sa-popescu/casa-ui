@@ -10,7 +10,8 @@ import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
 import { CompactTabBar } from '../shell/CompactNavigation';
-import { CompactHome, type CompactHomeProps } from './CompactHome';
+import { CompactHome } from './CompactHome';
+import type { CompactHomeProps } from './compactHomeTypes';
 
 const renderLocalized = (node: ReactElement) => render(node, { wrapper: I18nProvider });
 

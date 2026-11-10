@@ -6,7 +6,8 @@ import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
-import { CompactHome, type CompactHomeProps } from './CompactHome';
+import { CompactHome } from './CompactHome';
+import type { CompactHomeProps } from './compactHomeTypes';
 
 beforeEach(() => window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en'));
 afterEach(() => {
