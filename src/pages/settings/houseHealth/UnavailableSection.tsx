@@ -1,7 +1,7 @@
 import { ChevronRight, Unplug } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
-import type { FailingIntegration, UnavailableDevice, UnavailableReport } from './houseHealthModel';
+import type { FailingIntegration, UnavailableDevice, UnavailableReport } from './model/unavailableTypes';
 import type { HealthSourceStatus } from './houseHealthSources';
 import { HEALTH_SECTION_IDS, HealthCard, HealthNote, HealthTag, useHealthTime } from './HouseHealthParts';
 

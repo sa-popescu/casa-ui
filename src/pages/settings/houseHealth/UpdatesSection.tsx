@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { DownloadCloud } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { UpdateRow } from './houseHealthModel';
+import type { UpdateRow } from './model/availableUpdates';
 import { HEALTH_SECTION_IDS, HealthCard, HealthNote, HealthTag, ShowMoreButton } from './HouseHealthParts';
 
 const COLLAPSED_ROWS = 6;
