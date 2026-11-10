@@ -17,10 +17,16 @@ import {
   setActiveCatalogLocale,
   subscribeToCatalogs,
 } from './catalogStore';
+import { LOCALE_CODES } from 'virtual:casa-locale/index';
 import type { TranslationKey } from './translations';
 
-export const SUPPORTED_LOCALES = ['it', 'en', 'fr', 'ro'] as const;
-export type AppLocale = (typeof SUPPORTED_LOCALES)[number];
+/**
+ * The languages of the interface: one per file in src/i18n/locales, found at
+ * build time, so adding a language needs no change here.
+ */
+export const SUPPORTED_LOCALES: readonly string[] = LOCALE_CODES;
+/** A language code, such as "en" or "ro": one of SUPPORTED_LOCALES. */
+export type AppLocale = string;
 
 /**
  * Locale used when neither the user, Home Assistant nor the browser expresses a
@@ -31,11 +37,11 @@ export const DEFAULT_LOCALE: AppLocale = 'en';
 
 /**
  * Order in which catalogs are consulted when a key is missing from the active
- * locale. English comes first because it is the reference catalog; Italian is
- * kept as a last resort so historical keys never render as a raw identifier.
- * Only catalogs this page has loaded take part (see catalogStore.ts).
+ * locale: English, the reference. (The build already fills a language's
+ * missing keys from English, so this only matters for a catalog registered
+ * by hand.) Only catalogs this page has loaded take part (see catalogStore.ts).
  */
-const FALLBACK_LOCALES: readonly AppLocale[] = ['en', 'it'];
+const FALLBACK_LOCALES: readonly AppLocale[] = ['en'];
 
 export const LANGUAGE_STORAGE_KEY = 'casaui.language.v1';
 
@@ -69,6 +75,24 @@ export function normalizeAppLocale(value: unknown): AppLocale | null {
         : '';
   const language = candidate.trim().toLowerCase().split(/[-_]/, 1)[0];
   return SUPPORTED_LOCALES.includes(language as AppLocale) ? (language as AppLocale) : null;
+}
+
+/**
+ * A language's name for the language picker: the interface's own word for it
+ * when the catalogue has one ("language.name.<code>"), else the name the
+ * language gives itself, from the browser ("Deutsch"), else the code.
+ */
+export function languageDisplayName(code: AppLocale, t: (key: TranslationKey) => string) {
+  const key = `language.name.${code}` as TranslationKey;
+  const named = t(key);
+  if (named !== key) return named;
+  try {
+    const own = new Intl.DisplayNames([code], { type: 'language' }).of(code);
+    if (own && own !== code) return own.charAt(0).toLocaleUpperCase(code) + own.slice(1);
+  } catch {
+    // An engine without display names, or a code it does not know: the code itself.
+  }
+  return code;
 }
 
 export function detectBrowserLocale(): AppLocale {
@@ -231,8 +255,7 @@ function resolvePlurals(locale: AppLocale, message: string, parameters: Translat
 }
 
 /**
- * Fills a catalog message with its parameters. Exported so the catalogs that
- * keep their own lookup (rooms, onboarding) format exactly like t() does.
+ * Fills a catalog message with its parameters, exactly as t() does.
  */
 export function formatMessage(locale: AppLocale, message: string, parameters?: TranslationParameters) {
   if (!parameters) return message;

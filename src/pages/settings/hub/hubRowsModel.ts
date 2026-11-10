@@ -28,7 +28,7 @@ import {
 import { HOUSE_MODE_ICON_COMPONENTS } from '../../../compact/modes/modeIcons';
 import { PROFILES_ROUTE, THIS_DEVICE_ROUTE } from '../../../compact/equipment/equipmentRoute';
 import type { HaConnectionStatus } from '../../../hooks/useHaLiveConnection';
-import type { AppLocale } from '../../../i18n/I18nProvider';
+import { languageDisplayName, type AppLocale } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import type { DashboardAppearanceMode } from '../../../theme/dashboardTheme';
 import type { HouseHealthSummary } from '../houseHealth/houseHealthModel';
@@ -233,7 +233,7 @@ export function describeHubRow(row: SettingsHubRowId, hub: HubRowContext, text: 
       return {
         icon: Languages,
         title: t('language.selector.label'),
-        value: t(`language.name.${locale}` as TranslationKey),
+        value: languageDisplayName(locale, t),
         target: route('/settings/language'),
       };
     case 'thisDevice':

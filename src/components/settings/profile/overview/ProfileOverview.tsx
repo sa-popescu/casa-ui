@@ -13,7 +13,7 @@ import {
   SunMoon,
   UserRound,
 } from 'lucide-react';
-import { useI18n } from '../../../../i18n/I18nProvider';
+import { languageDisplayName, useI18n } from '../../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../../i18n/translations';
 import {
   DASHBOARD_BACKGROUND_PRESETS,
@@ -102,7 +102,7 @@ export function ProfileOverview({
           icon={Languages}
           title={t('language.selector.label')}
           subtitle={t('profile.preferences.inSettings')}
-          value={t(`language.name.${locale}` as TranslationKey)}
+          value={languageDisplayName(locale, t)}
           onClick={() => onNavigate?.('/settings/language')}
         />
 

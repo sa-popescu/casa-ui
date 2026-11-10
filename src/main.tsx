@@ -2,13 +2,13 @@ import {StrictMode} from 'react';
 import {createRoot} from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import bootMessages from 'virtual:casa-locale/boot';
+import { LOCALE_LOADERS } from 'virtual:casa-locale/index';
 import App from './App.tsx';
 import { ErrorBoundary } from './components/common/ErrorBoundary.tsx';
 import { MotionProvider } from './motion/MotionProvider';
 import { NotificationProvider } from './context/NotificationProvider';
 import { loadCatalog, registerFallbackMessages, setCatalogLoader } from './i18n/catalogStore';
-import { I18nProvider, readStartupLocales, type AppLocale } from './i18n/I18nProvider';
-import type { LocaleCatalog } from './i18n/translations';
+import { I18nProvider, readStartupLocales } from './i18n/I18nProvider';
 import { startSafeAreaInsetSync } from './utils/safeAreaInsets';
 import { installClientLogCollector } from './services/clientLog';
 import { migrateLegacyBrowserStorage } from './services/legacyStorageMigration';
@@ -23,15 +23,12 @@ installClientLogCollector();
 // before 1.0 move to their current keys, once per device.
 migrateLegacyBrowserStorage();
 
-// Each language is its own chunk; see localeCatalogsPlugin in vite.config.ts.
-const CATALOG_MODULES: Record<AppLocale, () => Promise<{ default: LocaleCatalog }>> = {
-  it: () => import('virtual:casa-locale/it'),
-  en: () => import('virtual:casa-locale/en'),
-  fr: () => import('virtual:casa-locale/fr'),
-  ro: () => import('virtual:casa-locale/ro'),
-};
-
-setCatalogLoader(async (locale) => (await CATALOG_MODULES[locale]()).default);
+// Each language file is its own chunk; see scripts/localeCatalogsPlugin.ts.
+setCatalogLoader(async (locale) => {
+  const load = LOCALE_LOADERS[locale];
+  if (!load) throw new Error(`There is no "${locale}" language.`);
+  return (await load()).default;
+});
 // The error screen's strings, so it has words even if no catalog arrives.
 registerFallbackMessages(bootMessages);
 

@@ -3,8 +3,7 @@
 
 import { SunMoon } from 'lucide-react';
 import { MenuModulesSettings } from '../../../compact/shell/MenuModulesSettings';
-import { SUPPORTED_LOCALES, useI18n, type AppLocale } from '../../../i18n/I18nProvider';
-import type { TranslationKey } from '../../../i18n/translations';
+import { SUPPORTED_LOCALES, languageDisplayName, useI18n } from '../../../i18n/I18nProvider';
 import type { DashboardAppearanceMode } from '../../../theme/dashboardTheme';
 import { SettingsDetailShell } from '../SettingsDetailShell';
 import type { SettingsNavigate } from '../settingsPageTypes';
@@ -63,9 +62,9 @@ export function AppearanceLanguagePage({
                     {language}
                   </span>
                 }
-                title={t(`language.name.${language}` as TranslationKey)}
+                title={languageDisplayName(language, t)}
                 selected={locale === language}
-                onSelect={() => setLocale(language as AppLocale)}
+                onSelect={() => setLocale(language)}
               />
             ))}
           </SettingsList>

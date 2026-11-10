@@ -34,7 +34,10 @@ it. The pages below go further.
 - [Security checklist](security-checklist.md) and the
   [audit exception register](security-audit-exceptions.md)
 - [Command reliability checklist](command-reliability-checklist.md)
-- [Internationalization handoff](i18n-handoff.md) and the
+- [Translations](translations.md): the language files, adding a language
+  or a text, the checks
+- [Internationalization handoff](i18n-handoff.md) (the state in September
+  2026, kept for its history) and the
   [Romanian glossary](romanian-glossary.md)
 
 ## Licence

@@ -122,13 +122,13 @@ and [CONTRIBUTING.md](../CONTRIBUTING.md) has the commands.
 
 ## Language catalogs
 
-- the catalogs are written one module per feature under `src/i18n/`,
-  with all four languages side by side, and `TranslationKey` comes from them
-  at compile time;
-- the build does not bundle them: `localeCatalogsPlugin` in `vite.config.ts`
-  evaluates `src/i18n/translations.ts` and serves each language as its own
-  lazy chunk (`locale-it`, `locale-en`, `locale-fr`, `locale-ro`); the entry
-  keeps only the error screen strings;
+- the texts are in `src/i18n/locales`, one JSON file per language, `en.json`
+  being the reference; `TranslationKey` is the keys of that file, at compile
+  time. [Translations](translations.md) says how to add a language or a text;
+- the build does not bundle them: `scripts/localeCatalogsPlugin.ts` finds the
+  files and serves each language as its own lazy chunk (`locale-en`,
+  `locale-ro`…), with what it lacks filled from English; the entry keeps
+  only the error screen strings;
 - `main.tsx` loads the starting language (the device choice, else the
   browser's) before the first render, so no key ever shows; if Home Assistant
   chose another language last time, that one is fetched alongside, so the
@@ -139,10 +139,6 @@ and [CONTRIBUTING.md](../CONTRIBUTING.md) has the commands.
   page never loaded;
 - a failed download at start goes to the error boundary, which reloads once
   when the cause is a stale build, as it does for a lazy route.
-
-The onboarding catalog (`onboardingTranslations.ts`) travels with the setup
-wizard, which is lazy (below), and the rooms catalog with the Rooms chunk; both
-keep their own lookup and could move to the same mechanism.
 
 ## What loads when
 

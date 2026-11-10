@@ -1,5 +1,5 @@
-// Reports catalog entries whose value looks like it was never translated: an
-// Italian string sitting inside the en, fr or ro block.
+// Reports texts that look like they were never translated: an Italian string
+// sitting in en.json, fr.json or ro.json (Casa UI's first texts were Italian).
 //
 // scripts/check-locale-parity.mjs proves every locale exposes the same KEYS.
 // This checks the VALUES, which is the gap that lets Italian reach an English
@@ -9,10 +9,9 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { build } from 'esbuild';
 
 const projectRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const i18nDir = path.join(projectRoot, 'src', 'i18n');
+const localesDir = path.join(projectRoot, 'src', 'i18n', 'locales');
 
 // Romanian and Italian share a great deal of vocabulary, so a word list cannot
 // separate them. For Romanian only a value identical to the Italian one counts
@@ -33,79 +32,51 @@ const ITALIAN_ONLY = new RegExp(
 
 const TARGET_LOCALES = ['en', 'fr', 'ro'];
 
-async function loadModule(filePath) {
-  const outFile = path.join(
-    projectRoot, 'node_modules', '.cache', 'locale-values',
-    `${path.basename(filePath, '.ts')}.mjs`,
-  );
-  fs.mkdirSync(path.dirname(outFile), { recursive: true });
-  await build({
-    entryPoints: [filePath],
-    bundle: true,
-    format: 'esm',
-    platform: 'node',
-    outfile: outFile,
-    logLevel: 'silent',
-    external: ['react', 'react-dom', 'react/jsx-runtime'],
-  });
-  return import(`${new URL(`file://${outFile.replace(/\\/g, '/')}`)}?t=${Date.now()}`);
+function readLocale(code) {
+  try {
+    return JSON.parse(fs.readFileSync(path.join(localesDir, `${code}.json`), 'utf8'));
+  } catch {
+    return null;
+  }
 }
 
-const modules = fs
-  .readdirSync(i18nDir)
-  .filter((name) => name.endsWith('.ts') && !name.endsWith('.test.ts'))
-  .map((name) => path.join(i18nDir, name));
-
+const italian = readLocale('it');
+const catalogs = Object.fromEntries(TARGET_LOCALES.map((locale) => [locale, readLocale(locale)]));
 const findings = [];
 let checked = 0;
 
-for (const filePath of modules) {
-  let namespace;
-  try {
-    namespace = await loadModule(filePath);
-  } catch {
-    continue;
-  }
-  const relative = path.relative(projectRoot, filePath);
-  for (const [exportName, value] of Object.entries(namespace)) {
-    if (!value || typeof value !== 'object') continue;
-    for (const locale of TARGET_LOCALES) {
-      const block = value[locale];
-      if (!block || typeof block !== 'object') continue;
-      const italian = value.it && typeof value.it === 'object' ? value.it : null;
-      for (const [key, message] of Object.entries(block)) {
-        if (typeof message !== 'string') continue;
-        checked += 1;
-        const sameAsItalian = italian ? italian[key] === message : false;
-        // A value identical to the Italian is only suspicious when ANOTHER
-        // locale managed to differ. When every locale agrees, the term is
-        // invariant on purpose: a brand, a unit, a weekday initial, "Bypass".
-        // Comparing against the other target locales is what separates
-        // "nobody translated this" from "there is nothing to translate".
-        if (sameAsItalian) {
-          const anotherLocaleDiffers = TARGET_LOCALES.some(
-            (other) => other !== locale && value[other] && value[other][key] !== message,
-          );
-          // Single words and short phrases are usually invariant on purpose:
-          // "Bypass", "App Launcher", and Romanian words that genuinely match
-          // the Italian. A sentence of three words or more that is byte for
-          // byte the Italian is a real miss.
-          const wordCount = message.trim().split(/\s+/).length;
-          if (anotherLocaleDiffers && wordCount >= 3) {
-            findings.push({ relative, exportName, locale, key, message, sameAsItalian });
-          }
-          continue;
-        }
-        // The word list only discriminates for languages far enough from Italian.
-        if (locale === 'ro') continue;
-        if (!ITALIAN_ONLY.test(message)) continue;
-        findings.push({ relative, exportName, locale, key, message, sameAsItalian });
-      }
+for (const locale of TARGET_LOCALES) {
+  const block = catalogs[locale];
+  if (!block) continue;
+  for (const [key, message] of Object.entries(block)) {
+    if (typeof message !== 'string') continue;
+    checked += 1;
+    const sameAsItalian = italian ? italian[key] === message : false;
+    // A value identical to the Italian is only suspicious when ANOTHER
+    // locale managed to differ. When every locale agrees, the term is
+    // invariant on purpose: a brand, a unit, a weekday initial, "Bypass".
+    // Comparing against the other target locales is what separates
+    // "nobody translated this" from "there is nothing to translate".
+    if (sameAsItalian) {
+      const anotherLocaleDiffers = TARGET_LOCALES.some(
+        (other) => other !== locale && catalogs[other] && catalogs[other][key] !== message,
+      );
+      // Single words and short phrases are usually invariant on purpose:
+      // "Bypass", "App Launcher", and Romanian words that genuinely match
+      // the Italian. A sentence of three words or more that is byte for
+      // byte the Italian is a real miss.
+      const wordCount = message.trim().split(/\s+/).length;
+      if (anotherLocaleDiffers && wordCount >= 3) findings.push({ locale, key, message, sameAsItalian });
+      continue;
     }
+    // The word list only discriminates for languages far enough from Italian.
+    if (locale === 'ro') continue;
+    if (!ITALIAN_ONLY.test(message)) continue;
+    findings.push({ locale, key, message, sameAsItalian });
   }
 }
 
-console.log(`Checked ${checked} translated value(s) across ${modules.length} module(s).`);
+console.log(`Checked ${checked} translated value(s) in ${TARGET_LOCALES.map((locale) => `${locale}.json`).join(', ')}.`);
 if (findings.length === 0) {
   console.log('No untranslated Italian found in the en, fr or ro catalogs.');
   process.exitCode = 0;
@@ -117,7 +88,6 @@ if (findings.length === 0) {
   for (const finding of findings) {
     const marker = finding.sameAsItalian ? ' [same as it]' : '';
     console.error(`  ${finding.locale} ${finding.key}${marker}\n    ${finding.message}`);
-    console.error(`    ${finding.relative} · ${finding.exportName}`);
   }
   process.exitCode = 1;
 }

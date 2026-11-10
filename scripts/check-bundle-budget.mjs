@@ -33,7 +33,7 @@ const entryBudget = { warning: 380_000, blocking: 450_000 };
 // statically, JS and CSS, read from Vite's manifest. About 1.45 MB, 1.12 MB
 // of it JavaScript; it was 1.87 MB before the split of 2026-11-08, when the
 // details, the Activity inbox, the setup wizard and every animation feature
-// came with it. One language chunk (about 0.27 MB) comes on top. The
+// came with it. One language chunk (about 0.33 MB) comes on top. The
 // details, the Activity inbox and the
 // animation features follow when the browser is idle; every other page when
 // it is opened. The chunks are found by name among the entry's dynamic
@@ -42,10 +42,17 @@ const entryBudget = { warning: 380_000, blocking: 450_000 };
 const STARTUP_CHUNK_NAMES = ['Home', 'CompactHome'];
 const startupBudget = { warning: 1_550_000, blocking: 1_750_000 };
 
-// Everything: every page, the four language chunks, Shaka Player, MapLibre.
-// A session downloads only the pages it opens and one language. About 5.96 MB
-// (6.26 MB before the Settings trend lines left recharts for plain SVG).
-const totalBudget = { warning: 6_200_000, blocking: 6_800_000 };
+// One language, as a session downloads it: a chunk per file of
+// src/i18n/locales (scripts/localeCatalogsPlugin.ts), about 0.33 MB each.
+// Its own limit, so a language that grows is seen whichever it is.
+const LOCALE_CHUNK = /^locale-[a-z]{2,3}-[\w-]+\.js$/;
+const localeBudget = { warning: 350_000, blocking: 450_000 };
+
+// Everything a session could download: every page, Shaka Player, MapLibre
+// and one language, the largest. The other languages are left out of the
+// sum: no screen fetches them, and counting them made every new language
+// (or every new text, four times) look like growth of the app. About 5.3 MB.
+const totalBudget = { warning: 5_600_000, blocking: 6_200_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
 
@@ -124,7 +131,7 @@ const limits = (budget) => `(warning ${formatBytes(budget.warning)}, limit ${for
 
 console.log('Bundle budget (raw sizes):');
 for (const file of measuredFiles) {
-  const budget = ENTRY_CHUNK.test(file.name) ? entryBudget : budgets[path.extname(file.name)];
+  const budget = ENTRY_CHUNK.test(file.name) ? entryBudget : LOCALE_CHUNK.test(file.name) ? localeBudget : budgets[path.extname(file.name)];
   console.log(`- [${judge(file.size, budget)}] ${file.name}: ${formatBytes(file.size)} ${limits(budget)}`);
 }
 
@@ -147,8 +154,17 @@ console.log(
     `${formatBytes(startupSize)} ${limits(startupBudget)}`,
 );
 
-const totalSize = measuredFiles.reduce((sum, file) => sum + file.size, 0);
-console.log(`- [${judge(totalSize, totalBudget)}] Total JS + CSS: ${formatBytes(totalSize)} ${limits(totalBudget)}`);
+const localeFiles = measuredFiles.filter((file) => LOCALE_CHUNK.test(file.name));
+if (localeFiles.length === 0) {
+  console.error('Bundle budget: the build has no language chunk (locale-<code>-<hash>.js).');
+  process.exit(1);
+}
+const largestLocale = localeFiles.reduce((largest, file) => (file.size > largest.size ? file : largest));
+const totalSize = measuredFiles.filter((file) => !LOCALE_CHUNK.test(file.name)).reduce((sum, file) => sum + file.size, 0) + largestLocale.size;
+console.log(
+  `- [${judge(totalSize, totalBudget)}] Total JS + CSS with one language (the largest of ${localeFiles.length}, ${largestLocale.name}): ` +
+    `${formatBytes(totalSize)} ${limits(totalBudget)}`,
+);
 
 if (hasBlockingFailure) {
   console.error('Bundle budget exceeded: the release is blocked.');

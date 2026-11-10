@@ -32,6 +32,20 @@
 
 ### Changed
 
+- The interface texts are one JSON file per language in src/i18n/locales
+  (en.json, fr.json, it.json, ro.json), a flat sorted list of key and text,
+  instead of 53 TypeScript modules holding the four languages side by side.
+  English is the reference (it was Italian): its keys are the keys, checked
+  at compile time. A new language is a new file there, found by the build
+  with no other change; a key it lacks is shown in English, so a language
+  can ship partly translated. The setup wizard's and the Rooms page's texts,
+  which had catalogues of their own, are in the same files. All 20,348
+  texts were compared with what the app showed before: none changed. See
+  docs/translations.md.
+- The bundle budget counts one language (the largest) in the total, with a
+  limit per language (warning 0.35 MB, limit 0.45 MB), since a screen
+  downloads one; the total's limits are 5.6 and 6.2 MB (they were 6.2 and
+  6.8 MB with the four languages counted).
 - The appliance kinds of Dispozitive › Aparate are profiles written as data
   (src/compact/equipment/profiles/builtIn) read by a small engine: weighted
   recognition rules, named slots for the entities each part uses, a status

@@ -1,6 +1,10 @@
 # Internationalization handoff
 
-Last updated: 8 September 2026.
+Last updated: 8 September 2026. Kept for its history: since November 2026
+the texts are one JSON file per language in `src/i18n/locales`, and
+[Translations](translations.md) describes how they are organised and checked.
+What is said below about catalog modules and `translations.ts` no longer
+holds.
 
 ## Release goal
 
