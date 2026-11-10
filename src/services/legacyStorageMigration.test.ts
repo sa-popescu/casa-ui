@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from 'vitest';
-import { DASHBOARD_CLIENT_ID_SESSION_KEY } from '../hooks/useHaDashboardLayoutPersistence';
+import { DASHBOARD_CLIENT_ID_SESSION_KEY } from '../hooks/dashboardLayoutPersistence/dashboardClientId';
 import { HOME_ASSISTANT_LANGUAGE_HINT_KEY, LANGUAGE_STORAGE_KEY } from '../i18n/I18nProvider';
 import {
   LEGACY_SHARED_HOUSE_CONFIGURATION_SCHEMA,
