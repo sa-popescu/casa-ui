@@ -1,19 +1,17 @@
 import type { GridItem, WidgetKind } from '../../types/dashboardModels';
 import type { GridEngineBreakpoint } from '../dashboard/dashboardBreakpointConfig';
-import {
-  ALARM_CARD_CAPABILITY,
-  CAMERA_CARD_CAPABILITY,
-  CLIMATE_CARD_CAPABILITY,
-  COVER_CARD_CAPABILITY,
-  FAN_CARD_CAPABILITY,
-  LIGHT_CARD_CAPABILITY,
-  LOCK_CARD_CAPABILITY,
-  MEDIA_CARD_CAPABILITY,
-  resolveCardDisplayVariant,
-  SENSOR_CARD_CAPABILITY,
-  SWITCH_CARD_CAPABILITY,
-  VACUUM_CARD_CAPABILITY,
-} from './cardCapabilityRegistry';
+import { ALARM_CARD_CAPABILITY } from './cardCapabilities/alarmCardCapability';
+import { CAMERA_CARD_CAPABILITY } from './cardCapabilities/cameraCardCapability';
+import { CLIMATE_CARD_CAPABILITY } from './cardCapabilities/climateCardCapability';
+import { COVER_CARD_CAPABILITY } from './cardCapabilities/coverCardCapability';
+import { FAN_CARD_CAPABILITY } from './cardCapabilities/fanCardCapability';
+import { LIGHT_CARD_CAPABILITY } from './cardCapabilities/lightCardCapability';
+import { LOCK_CARD_CAPABILITY } from './cardCapabilities/lockCardCapability';
+import { MEDIA_CARD_CAPABILITY } from './cardCapabilities/mediaCardCapability';
+import { resolveCardDisplayVariant } from './cardCapabilityRegistry';
+import { SENSOR_CARD_CAPABILITY } from './cardCapabilities/sensorCardCapability';
+import { SWITCH_CARD_CAPABILITY } from './cardCapabilities/switchCardCapability';
+import { VACUUM_CARD_CAPABILITY } from './cardCapabilities/vacuumCardCapability';
 
 export type WidgetDisplayVariant = 'mini' | 'compact' | 'standard' | 'full';
 
