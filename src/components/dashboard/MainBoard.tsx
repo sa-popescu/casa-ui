@@ -25,7 +25,7 @@ import { useDeviceAuth } from '../../hooks/useDeviceAuth';
 import { useResumeLastPage } from '../../hooks/useResumeLastPage';
 import { BABY_MONITOR_ROUTE, buildDashboardLocation, readStandaloneRoute } from '../../navigation/standaloneRoutes';
 import { useEnergyAttentionWatcher } from '../../hooks/useEnergyInsights';
-import { canPublishDashboardLayout } from '../../hooks/useHaDashboardLayoutPersistence';
+import { canPublishDashboardLayout } from '../../hooks/dashboardLayoutPersistence/layoutLoadStatus';
 import { useHaRegistries } from '../../hooks/useHaRegistries';
 import { useAccountSidebarPreference } from '../../hooks/useHaShellPreferences';
 import { useProfileSettings } from '../../hooks/useProfileSettings';
