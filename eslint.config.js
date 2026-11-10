@@ -79,7 +79,6 @@ export default tseslint.config(
     // Over 400 lines when the rule came (November 2026). The list only gets
     // shorter: a file leaves it when it is split, and nothing is added.
     files: [
-      'src/pages/AppGallery.jsx',
       'src/hooks/useHaLiveConnection.ts',
       'src/compact/radio/RadioPlayerContext.tsx',
       'src/hooks/useHaPanelBridgeConnection.ts',
