@@ -3,16 +3,18 @@ import { m } from 'framer-motion';
 import GlassSlider from '../components/ui/GlassSlider';
 import GlassModal from '../components/ui/GlassModal';
 import AppWorkspaceShell from '../components/apps/AppWorkspaceShell';
+import { IrrigationHero } from '../components/apps/irrigation/cards/IrrigationHero';
 import {
-  IrrigationHero,
   IrrigationConsumptionSnapshotCard,
-  IrrigationMobileOverview,
-  IrrigationMoistureCard,
+} from '../components/apps/irrigation/cards/IrrigationConsumptionSnapshotCard';
+import { IrrigationMobileOverview } from '../components/apps/irrigation/cards/IrrigationMobileOverview';
+import { IrrigationMoistureCard } from '../components/apps/irrigation/cards/IrrigationMoistureCard';
+import {
   IrrigationScheduleSnapshotCard,
-  IrrigationZoneCard,
-  IrrigationZonesEmptyState,
-  IrrigationZonesSnapshotCard,
-} from '../components/apps/irrigation/IrrigationDashboardCards';
+} from '../components/apps/irrigation/cards/IrrigationScheduleSnapshotCard';
+import { IrrigationZoneCard } from '../components/apps/irrigation/cards/IrrigationZoneCard';
+import { IrrigationZonesEmptyState } from '../components/apps/irrigation/cards/IrrigationZonesEmptyState';
+import { IrrigationZonesSnapshotCard } from '../components/apps/irrigation/cards/IrrigationZonesSnapshotCard';
 import IrrigationConfigurationPage from '../components/apps/irrigation/IrrigationConfigurationPage';
 import IrrigationCalendarPage from '../components/apps/irrigation/IrrigationCalendarPage';
 import IrrigationConsumptionPage from '../components/apps/irrigation/IrrigationConsumptionPage';
