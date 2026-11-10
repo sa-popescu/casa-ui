@@ -85,7 +85,6 @@ export default tseslint.config(
       'src/hooks/useHaLiveConnection.ts',
       'src/compact/radio/RadioPlayerContext.tsx',
       'src/hooks/useHaPanelBridgeConnection.ts',
-      'src/pages/automations/utils.js',
       'src/components/dashboard/mainboard/useLightSwitchCommands.ts',
       'src/compact/devices/DeviceSettingsPage.tsx',
       'src/components/dashboard/MainBoard.tsx',

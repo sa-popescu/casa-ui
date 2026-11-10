@@ -2,7 +2,7 @@ import React from 'react';
 import { Search } from 'lucide-react';
 import { IconGlyph } from './IconGlyph';
 import { useI18n } from '../../i18n/I18nProvider';
-import { normalizeName } from './utils';
+import { normalizeName } from './options/entityText';
 import GlassModal from '../../components/ui/GlassModal';
 import { cn } from '../../utils/cn';
 

@@ -15,7 +15,7 @@ import {
   useAutomationRecordsStore,
   type AutomationRecord,
 } from './automationRecordsStore';
-import { STORAGE_KEY } from './utils';
+import { STORAGE_KEY } from './records/savedRecords';
 import { createFakeSharedDocumentServer } from '../../services/haSharedDocuments.fixture';
 
 function record(id: string, updatedAt: number, extra: Partial<AutomationRecord> = {}): AutomationRecord {

@@ -2,7 +2,7 @@ import React from 'react';
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AutomationsBuilder } from './AutomationsBuilder';
-import { STORAGE_KEY } from './automations/utils';
+import { STORAGE_KEY } from './automations/records/savedRecords';
 import { AUTOMATIONS_BUILDER_APP_ID } from './automations/automationRecordsStore';
 import {
   APP_CONFIGURATIONS_SCHEMA,
