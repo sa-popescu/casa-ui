@@ -17,6 +17,8 @@ export default tseslint.config(
       '.i18n-work/',
       '.tmp-*/',
       '.casaui-deploy/',
+      // Worktrees of this very repository, made for work in parallel.
+      '.claude/',
       // A Python virtual environment, should one be made inside the worktree.
       '.venv/',
     ],
