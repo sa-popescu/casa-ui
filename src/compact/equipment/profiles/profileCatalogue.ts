@@ -39,6 +39,8 @@ export const BLOCK_CATALOGUE = {
   feeder: { claims: ['primary', 'amount', 'status', 'last'] },
   fridge: { claims: ['primary'] },
   plug: { claims: ['primary', 'readings'] },
+  // Any appliance's readings, large: what it measures, what it draws.
+  readings: { claims: ['readings'] },
 } as const satisfies Record<string, { claims: readonly string[] }>;
 
 export type BlockType = keyof typeof BLOCK_CATALOGUE;

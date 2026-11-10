@@ -18,6 +18,9 @@ user documentation starts at the [README](../README.md), and the
 - `src/`: the React app inside the iframe. It never holds a Home Assistant
   token: everything goes through the panel bridge with the signed-in user's
   session.
+- `src/compact/equipment/profiles/`: the appliance profiles, data that say how
+  to recognise each kind of appliance and how its page looks, and the engine
+  that reads them ([Appliance profiles](appliance-profiles.md)).
 
 ## The connection to Home Assistant
 

@@ -81,6 +81,10 @@ function parseRules(value: unknown): Partial<ApplianceRules> {
   if (skipped) rules.skippedPlatforms = skipped;
   const excluded = names(value.excludedDomains);
   if (excluded) rules.excludedDomains = excluded;
+  const applianceDomains = names(value.applianceDomains);
+  if (applianceDomains) rules.applianceDomains = applianceDomains;
+  const ownedDomains = names(value.ownedDomains);
+  if (ownedDomains) rules.ownedDomains = ownedDomains;
   if (typeof value.genericDevices === 'boolean') rules.genericDevices = value.genericDevices;
   return rules;
 }

@@ -8,7 +8,15 @@ export const fridgeProfile: ApplianceProfile = {
   name: { key: 'equipment.profile.fridge' },
   icon: 'refrigerator',
   order: 50,
-  match: { require: [[{ text: 'refrigerator|fridge|frigider|freezer|congelator' }]], base: 400 },
+  match: {
+    require: [[{ text: 'refrigerator|fridge|frigider|freezer|congelator' }]],
+    // A plug named after the fridge it feeds has neither of these.
+    base: 100,
+    signals: [
+      { when: { entity: { domain: ['number'], name: 'temperature' } }, weight: 200 },
+      { when: { entity: { domain: ['binary_sensor'], deviceClass: ['door'] } }, weight: 100 },
+    ],
+  },
   slots: {
     primary: { find: [{ domain: ['number'], name: 'temperature' }] },
     door: { find: [{ domain: ['binary_sensor'], deviceClass: ['door'] }], visible: 'any' },
@@ -21,6 +29,8 @@ export const fridgeProfile: ApplianceProfile = {
 
 // Integrations whose devices with a power reading are plugs, whatever their name.
 const PLUG_PLATFORMS = ['tplink', 'tapo', 'shelly', 'sonoff', 'tuya', 'meross', 'kasa'];
+// A switch Home Assistant knows is a socket.
+const outlet = { domain: ['switch'], deviceClass: ['outlet'] };
 
 export const plugProfile: ApplianceProfile = {
   id: 'plug',
@@ -30,9 +40,12 @@ export const plugProfile: ApplianceProfile = {
   match: {
     require: [
       [{ entity: { domain: ['sensor'], deviceClass: ['power'] } }],
-      [{ text: 'plug|socket|priz' }, { platform: PLUG_PLATFORMS }],
+      [{ text: 'plug|socket|priz' }, { platform: PLUG_PLATFORMS }, { entity: outlet }],
     ],
-    base: 100,
+    // Above a litter box, a feeder or a fridge known only by its name: a
+    // plug is often named after what it feeds.
+    base: 150,
+    signals: [{ when: { entity: outlet }, weight: 100 }],
   },
   slots: {
     primary: { find: [{ domain: ['switch'], category: ['none'] }] },

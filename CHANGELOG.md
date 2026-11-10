@@ -4,6 +4,26 @@
 
 ### Changed
 
+- The appliance kinds of Dispozitive › Aparate are profiles written as data
+  (src/compact/equipment/profiles/builtIn) read by a small engine: weighted
+  recognition rules, named slots for the entities each part uses, a status
+  line preset, the card's one action and the page's blocks. The shared
+  'equipment.appliances' document moves to version 2, which can also hold
+  the household's own profiles, changes to the built-in ones, the profile a
+  device is and what counts as an appliance (checked part by part when
+  read; version 1 reads as is). See docs/appliance-profiles.md. Every page
+  looks as before, checked by snapshots of a test house and on the real
+  one, except for the two fixes below.
+- A smart plug named after the litter box (or the feeder, or the fridge) it
+  feeds is a plug again, with its power button and watts, instead of an
+  empty litter box page: what a device has now weighs more than its name.
+- A device no profile knows shows with the generic page when it has a real
+  control (a switch, a valve, a button, a water heater…) and nothing that
+  lives elsewhere (lights, blinds, locks, speakers), whatever its
+  integration; before, only Tuya Local devices did. Its page has the power
+  button of its main control and its readings large. Devices with only
+  sensors stay out, as before.
+
 - The Rooms, Settings and Media pages are put together from small modules
   instead of one large file each (4911, 2816 and 1145 lines before):
   src/pages/rooms/, src/pages/settings/ and src/pages/media/ hold one

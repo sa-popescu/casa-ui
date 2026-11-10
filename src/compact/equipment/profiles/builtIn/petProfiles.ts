@@ -4,6 +4,10 @@ import type { ApplianceProfile, SlotSpec } from '../profileTypes';
  * The self-cleaning litter box and the pet feeder. Their parts are found by
  * the names the integration gives them, which stay in English whatever the
  * language of the house (the Romanian ones are the hand-written definition's).
+ *
+ * A name alone ("Litiera", "Hrănitor") is weak evidence: the smart plug a
+ * litter box is plugged into is often named after it. The entities only a
+ * litter box or a feeder has are what make one.
  */
 
 const one = (domain: string, name: string): SlotSpec => ({ find: [{ domain: [domain], name }], visible: 'any' });
@@ -15,7 +19,11 @@ export const litterProfile: ApplianceProfile = {
   order: 70,
   match: {
     require: [[{ text: 'litter|litier' }, { entity: { name: 'induction.?clean' }, includeHidden: true }]],
-    base: 600,
+    base: 100,
+    signals: [
+      { when: { entity: { name: 'induction.?clean' }, includeHidden: true }, weight: 400 },
+      { when: { entity: { domain: ['button'], name: '^clean$|(^|_)clean$' }, includeHidden: true }, weight: 100 },
+    ],
   },
   slots: {
     weight: one('sensor', 'weight|greutate'),
@@ -50,7 +58,8 @@ export const feederProfile: ApplianceProfile = {
   order: 60,
   match: {
     require: [[{ text: 'feeder|hr[aă]nitor' }, { entity: { name: 'manual.?feed' }, includeHidden: true }]],
-    base: 500,
+    base: 100,
+    signals: [{ when: { entity: { domain: ['number'], name: 'manual.?feed|(^|_)feed$' }, includeHidden: true }, weight: 400 }],
   },
   slots: {
     // Setting it to a number of portions gives a meal.

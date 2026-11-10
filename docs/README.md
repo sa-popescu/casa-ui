@@ -19,6 +19,9 @@ it. The pages below go further.
 - [Contributing](../CONTRIBUTING.md): setting up, checks, pull requests
 - [Architecture notes](architecture.md): the integration, the panel bridge and
   the app; the three test layers; language catalogs; the entity store
+- [Appliance profiles](appliance-profiles.md): how Dispozitive › Aparate
+  recognises an appliance and builds its page from data, and the shape of the
+  household's own profiles
 - [Home Assistant panel bridge](home-assistant-panel-bridge.md): the panel
   script (built from this document) and every message it lets through
 - [Installing from source](deploy-from-source.md): building and installing over

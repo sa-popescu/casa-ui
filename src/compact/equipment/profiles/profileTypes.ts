@@ -81,7 +81,8 @@ export type ApplianceProfile = {
   icon: string;
   // Place on the list: lower comes first, then by name.
   order: number;
-  // How to recognise one; the generic profile has none and takes what no other does.
+  // How to recognise one. The generic profile has none: it takes the
+  // appliances no other profile recognises (recognizeDevice.ts).
   match?: ProfileMatch;
   // The parts of the appliance; "primary" is the main one (the climate
   // entity, the TV's player), the one the power button and the card follow.

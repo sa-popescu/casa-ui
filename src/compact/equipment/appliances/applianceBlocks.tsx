@@ -27,7 +27,7 @@ import type { HaEntityStateMap } from '../../../types/ha';
 import type { BlockType, IconName } from '../profiles/profileCatalogue';
 import type { RunService } from './applianceControls';
 import type { Appliance } from './applianceModel';
-import { ClimatePanel, FanPanel, FeederPanel, FridgePanel, HumidifierPanel, PlugPanel } from './AppliancePanels';
+import { ClimatePanel, FanPanel, FeederPanel, FridgePanel, HumidifierPanel, PlugPanel, ReadingsPanel } from './AppliancePanels';
 import { LitterPanel } from './LitterPanel';
 import { TvPanel } from './TvPanel';
 
@@ -55,6 +55,7 @@ export const APPLIANCE_BLOCKS: Record<BlockType, ComponentType<BlockProps>> = {
   feeder: FeederPanel,
   fridge: FridgePanel,
   plug: PlugPanel,
+  readings: ReadingsPanel,
 };
 
 export const PROFILE_ICONS: Record<IconName, LucideIcon> = {

@@ -401,6 +401,23 @@ export function FridgePanel({ appliance, states, run }: PanelProps) {
 
 // ── Smart plug ─────────────────────────────────────────────────────────────
 
+/** Any appliance's readings, large: the profile's "readings" slot. */
+export function ReadingsPanel({ appliance, states }: PanelProps) {
+  const reading = useReading();
+  const readings = slotEntities(appliance, 'readings');
+  if (readings.length === 0) return null;
+  return (
+    <div className="cx-eq-stats">
+      {readings.map((entity) => (
+        <div key={entity.entityId} className="cx-eq-stat">
+          <span className="cx-eq-stat__label">{entity.label}</span>
+          <span className="cx-eq-stat__value">{reading(entity, states[entity.entityId])}</span>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 export function PlugPanel({ appliance, states }: PanelProps) {
   const { t } = useI18n();
   const reading = useReading();
