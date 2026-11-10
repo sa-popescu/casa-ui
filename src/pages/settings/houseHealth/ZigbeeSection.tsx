@@ -3,7 +3,8 @@ import { RadioTower } from 'lucide-react';
 import { SegmentedControl, type SegmentedOption } from '../../../components/compact';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
-import { sortZigbeeRows, type ZigbeeRecovery, type ZigbeeReport, type ZigbeeRow, type ZigbeeSortKey } from './houseHealthModel';
+import { sortZigbeeRows, type ZigbeeReport, type ZigbeeRow, type ZigbeeSortKey } from './model/zigbeeReport';
+import type { ZigbeeRecovery } from './model/zigbeeRecovery';
 import type { HealthSourceStatus, RecoveryHistoryState } from './houseHealthSources';
 import {
   HEALTH_SECTION_IDS,

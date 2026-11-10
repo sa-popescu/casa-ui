@@ -6,7 +6,8 @@ import type { HaEntityStateMap } from '../../../types/ha';
 import { binaryHealth } from '../systemSensors/binaryHealth';
 import { BatteriesSection } from './BatteriesSection';
 import { HealthSummaryStrip } from './HealthSummaryStrip';
-import { buildHouseHealthReport, type HealthArea } from './houseHealthModel';
+import { buildHouseHealthReport } from './model/houseHealthReport';
+import type { HealthArea } from './model/healthTypes';
 import { HealthNote } from './HouseHealthParts';
 import {
   refreshConfigEntries,

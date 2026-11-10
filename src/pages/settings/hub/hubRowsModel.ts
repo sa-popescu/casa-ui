@@ -31,7 +31,7 @@ import type { HaConnectionStatus } from '../../../hooks/useHaLiveConnection';
 import { languageDisplayName, type AppLocale } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import type { DashboardAppearanceMode } from '../../../theme/dashboardTheme';
-import type { HouseHealthSummary } from '../houseHealth/houseHealthModel';
+import type { HouseHealthSummary } from '../houseHealth/model/healthIssues';
 import { HOUSE_HEALTH_ROUTE } from '../houseHealth/useHouseHealthAttention';
 import type { SettingsHubGroupId, SettingsHubRowId } from '../settingsHub';
 import { APPEARANCE_LABEL_KEYS, type FormatNumber, type Translate } from '../settingsText';

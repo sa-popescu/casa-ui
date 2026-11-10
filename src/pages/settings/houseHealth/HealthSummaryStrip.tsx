@@ -1,7 +1,7 @@
 import { CircleCheck, ShieldAlert, TriangleAlert } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
-import type { HouseHealthReport } from './houseHealthModel';
+import type { HouseHealthReport } from './model/houseHealthReport';
 import { HEALTH_SECTION_IDS, jumpToHealthSection } from './HouseHealthParts';
 
 type Chip = { key: string; label: string; tone: 'critical' | 'warning' | 'neutral'; target: string };

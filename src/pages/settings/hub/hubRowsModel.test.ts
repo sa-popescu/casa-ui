@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import type { HouseHealthSummary } from '../houseHealth/houseHealthModel';
+import type { HouseHealthSummary } from '../houseHealth/model/healthIssues';
 import {
   connectionTone,
   describeHubRow,

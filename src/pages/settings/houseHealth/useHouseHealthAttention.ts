@@ -4,7 +4,9 @@ import { useEntityStates } from '../../../hooks/useHaEntities';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
 import type { HomeAttentionItem } from '../../../components/homeAttention/homeAttentionEngine';
-import { buildHouseHealthSummary, type HealthArea, type HouseHealthSummary } from './houseHealthModel';
+import { buildHouseHealthSummary } from './model/houseHealthReport';
+import type { HealthArea } from './model/healthTypes';
+import type { HouseHealthSummary } from './model/healthIssues';
 import { useConfigEntriesRefresh, useConfigEntriesSnapshot, type HealthApiCaller } from './houseHealthSources';
 
 /** The page's address below the panel. */

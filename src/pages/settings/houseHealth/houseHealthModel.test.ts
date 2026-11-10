@@ -1,20 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
-import {
-  buildBatteryRows,
-  buildHouseHealthReport,
-  buildHouseHealthSummary,
-  buildUnavailableReport,
-  buildZigbeeRecovery,
-  buildZigbeeReport,
-  classifyLqi,
-  collectAvailableUpdates,
-  failingIntegrations,
-  integrationLabel,
-  QUIET_AFTER_MS,
-  sortZigbeeRows,
-} from './houseHealthModel';
+import { buildBatteryRows } from './model/batteryRows';
+import { buildHouseHealthReport, buildHouseHealthSummary } from './model/houseHealthReport';
+import { buildUnavailableReport } from './model/unavailableReport';
+import { buildZigbeeRecovery } from './model/zigbeeRecovery';
+import { buildZigbeeReport, classifyLqi, sortZigbeeRows } from './model/zigbeeReport';
+import { collectAvailableUpdates } from './model/availableUpdates';
+import { failingIntegrations } from './model/failingIntegrations';
+import { integrationLabel } from './model/integrationLabel';
+import { QUIET_AFTER_MS } from './model/healthTypes';
 import type { HaConfigEntry, ZhaDevice } from './houseHealthPayloads';
 import { at } from '../../../test/must';
 

@@ -7,7 +7,7 @@ import type { DeviceHealthSnapshot } from '../../../components/settings/deviceHe
 import { useHomeAttentionPreferences } from '../../../components/homeAttention/homeAttentionPreferences';
 import { useWallTabletSettings } from '../../../services/wallTabletSettings';
 import type { DashboardAppearanceMode } from '../../../theme/dashboardTheme';
-import { buildHouseHealthSummary } from '../houseHealth/houseHealthModel';
+import { buildHouseHealthSummary } from '../houseHealth/model/houseHealthReport';
 import { useConfigEntriesSnapshot } from '../houseHealth/houseHealthSources';
 import type { SettingsHouse, SettingsProfile } from '../settingsPageTypes';
 import { normalizeLower } from '../settingsText';

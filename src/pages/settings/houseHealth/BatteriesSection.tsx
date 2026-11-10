@@ -1,7 +1,7 @@
 import { useId, useState } from 'react';
 import { BatteryMedium } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { BatteryRow } from './houseHealthModel';
+import type { BatteryRow } from './model/batteryRows';
 import {
   HEALTH_SECTION_IDS,
   HealthCard,
