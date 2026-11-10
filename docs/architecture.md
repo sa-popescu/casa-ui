@@ -22,6 +22,17 @@ user documentation starts at the [README](../README.md), and the
   to recognise each kind of appliance and how its page looks, and the engine
   that reads them ([Appliance profiles](appliance-profiles.md)).
 
+## File size
+
+A file is one thing to read in one sitting. ESLint's `max-lines` holds every
+source file to 400 lines of code (blank lines and comments do not count;
+tests and fixtures are exempt). A page or a hook that grows is put together
+from small files beside it: one component per file, state in hooks, logic
+in plain modules with their own tests, the original left as the
+composition. The files that were over the limit when the rule came are
+listed in `eslint.config.js`; a file leaves that list when it is split, and
+nothing is added to it.
+
 ## The connection to Home Assistant
 
 Casa UI runs in one of three ways, and `src/services/runtimeMode.ts` is the one

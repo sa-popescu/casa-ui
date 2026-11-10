@@ -52,6 +52,10 @@ export default tseslint.config(
           ],
         },
       ],
+      // A file is one thing to read in one sitting: 400 lines of code at most
+      // (blank lines and comments do not count). Tests, fixtures and the files
+      // listed further down, which predate the rule, are exempt.
+      'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
       // Unused code is reported as warnings here; TypeScript's noUnused checks
       // are the gate. A leading underscore marks a deliberately unused name.
       '@typescript-eslint/no-unused-vars': [
@@ -65,6 +69,39 @@ export default tseslint.config(
         },
       ],
     },
+  },
+  {
+    // A test or a fixture may be as long as what it covers needs.
+    files: ['src/**/*.test.{ts,tsx,js,jsx}', 'src/**/*.fixture.{ts,tsx}'],
+    rules: { 'max-lines': 'off' },
+  },
+  {
+    // Over 400 lines when the rule came (November 2026). The list only gets
+    // shorter: a file leaves it when it is split, and nothing is added.
+    files: [
+      'src/pages/AppGallery.jsx',
+      'src/pages/SecurityDashboard.jsx',
+      'src/pages/AutomationsBuilder.jsx',
+      'src/hooks/useHaLiveConnection.ts',
+      'src/compact/radio/RadioPlayerContext.tsx',
+      'src/hooks/useHaPanelBridgeConnection.ts',
+      'src/pages/automations/utils.js',
+      'src/components/dashboard/mainboard/useLightSwitchCommands.ts',
+      'src/compact/devices/DeviceSettingsPage.tsx',
+      'src/components/dashboard/MainBoard.tsx',
+      'src/compact/home/tileModel.ts',
+      'src/compact/tablet/WallTabletSettingsPage.tsx',
+      'src/components/settings/GuidedSetupOverlay.tsx',
+      'src/services/haDashboardConfigurationRepository.ts',
+      'src/services/notificationRulesProtocol.ts',
+      'src/components/dashboard/mainboard/useMediaCommands.ts',
+      'src/components/settings/SettingsDataBackupSection.tsx',
+      'src/compact/activity/ActivityInbox.tsx',
+      'src/compact/equipment/appliances/applianceControls.tsx',
+      'src/components/settings/SettingsDeviceAreaAssistant.tsx',
+      'src/components/settings/deviceHealthModel.ts',
+    ],
+    rules: { 'max-lines': 'off' },
   },
   {
     // Node-side files: configs, scripts and the Playwright specs (CommonJS).

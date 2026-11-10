@@ -56,6 +56,16 @@
   limit per language (warning 0.35 MB, limit 0.45 MB), since a screen
   downloads one; the total's limits are 5.6 and 6.2 MB (they were 6.2 and
   6.8 MB with the four languages counted).
+- Ten more large files are put together from small ones, with nothing looking
+  or behaving differently: the dashboard storage and its migrations
+  (src/services/dashboard/), the layout persistence hook
+  (src/hooks/dashboardLayoutPersistence/), the screen agent
+  (src/compact/devices/agent/), the dashboard generator
+  (src/services/generator/), the Home page, the system sensors, the house
+  health model, the card capability registry, the irrigation cards and
+  the Settings devices list. The cold start is 1.46 MB (1.45 before).
+- ESLint holds a file to 400 lines of code. The 21 files over it when the
+  rule came are listed in eslint.config.js, a list that only gets shorter.
 - The connection files hold only the connection: the turning of Home
   Assistant's states into card records left haLive.ts (953 to 429 lines)
   for haEntityMapping.ts and haAttributeReaders.ts, the bridge's message
