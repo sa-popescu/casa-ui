@@ -25,7 +25,8 @@ import type {
   WidgetLayoutOverrides,
 } from '../types/widgetTypeLayout';
 import type { DashboardLayoutConfiguration } from './dashboardConfigurationRepository';
-import { isGeneratedSectionId, type DashboardGeneratorPlan } from './dashboardGenerator';
+import { isGeneratedSectionId } from './generator/generatedSections';
+import type { DashboardGeneratorPlan } from './generator/generatorTypes';
 
 export type GeneratedPlanMode = 'replace' | 'merge';
 

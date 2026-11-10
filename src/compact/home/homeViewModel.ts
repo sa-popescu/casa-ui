@@ -3,7 +3,7 @@ import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../services/haAreas';
 import { isEntityUnavailable } from '../../services/entityAvailability';
 import { pickWeatherEntityId, pickWeatherSection } from '../../services/weatherEntityRanking';
-import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
 import { isOutdoorArea } from './outdoorArea';
 import { isLightLikeEntity } from './showcase/lightLike';
 import { countPeople, listPeople } from './peopleModel';

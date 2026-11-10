@@ -2,14 +2,9 @@ import { describe, expect, it } from 'vitest';
 import type { HaArea } from './haAreas';
 import { at } from '../test/must';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from './haRegistryPresentation';
-import {
-  generateDashboardPlan,
-  isGeneratedSectionId,
-  resolveGeneratedSectionColumns,
-  usesGeneratedSectionSpan,
-  type DashboardGeneratorInput,
-  type DashboardGeneratorPlan,
-} from './dashboardGenerator';
+import { generateDashboardPlan } from './dashboardGenerator';
+import { isGeneratedSectionId, resolveGeneratedSectionColumns, usesGeneratedSectionSpan } from './generator/generatedSections';
+import type { DashboardGeneratorInput, DashboardGeneratorPlan } from './generator/generatorTypes';
 
 /**
  * A small house: the bedroom with the ceiling fan and the nursery camera, the

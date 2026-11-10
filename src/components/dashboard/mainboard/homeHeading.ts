@@ -1,5 +1,5 @@
 import type { useI18n } from '../../../i18n/I18nProvider';
-import { GENERATED_SECTION_ID_PREFIX } from '../../../services/dashboardGenerator';
+import { GENERATED_SECTION_ID_PREFIX } from '../../../services/generator/generatedSections';
 import type { PropertyFloorInput, RoomProperty } from '../../../services/roomProperties';
 import type { DashboardSection } from '../../../types/dashboardModels';
 

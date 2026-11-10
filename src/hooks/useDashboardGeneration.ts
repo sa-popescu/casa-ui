@@ -5,11 +5,8 @@ import { useEntityStates } from './useHaEntities';
 import { useHaRegistries } from './useHaRegistries';
 import { useRoomProperties } from './useRoomProperties';
 import type { DashboardLayoutConfiguration } from '../services/dashboardConfigurationRepository';
-import {
-  generateDashboardPlan,
-  type DashboardGeneratorInput,
-  type DashboardGeneratorPlan,
-} from '../services/dashboardGenerator';
+import { generateDashboardPlan } from '../services/dashboardGenerator';
+import type { DashboardGeneratorInput, DashboardGeneratorPlan } from '../services/generator/generatorTypes';
 import { applyGeneratedPlan, isPlaceholderDashboard } from '../services/dashboardGeneration';
 import type { HaEntityStore } from '../services/haEntityStore';
 import type { DashboardHaApiCaller } from '../services/haDashboardConfigurationRepository';

@@ -5,7 +5,7 @@ import { useState } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DetailSheet } from '../../components/compact';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
-import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
 import { at } from '../../test/must';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';

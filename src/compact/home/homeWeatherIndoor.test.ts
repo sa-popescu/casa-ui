@@ -3,7 +3,7 @@ import { Cloud, CloudMoon, CloudRain, CloudSun, Moon, Sun } from 'lucide-react';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
 import type { HaArea } from '../../services/haAreas';
-import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
 import { pickWeatherSection } from '../../services/weatherEntityRanking';
 import { buildHomeView } from './homeViewModel';
 import { isOutdoorArea } from './outdoorArea';

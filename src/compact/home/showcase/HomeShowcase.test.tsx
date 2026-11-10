@@ -5,7 +5,7 @@ import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HaDataProvider } from '../../../context/HaDataContext';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../../i18n/I18nProvider';
-import { GENERATED_SECTION_ID_PREFIX } from '../../../services/dashboardGenerator';
+import { GENERATED_SECTION_ID_PREFIX } from '../../../services/generator/generatedSections';
 import { createHaEntityStore } from '../../../services/haEntityStore';
 import { createHaRegistryService } from '../../../services/haRegistryService';
 import { at } from '../../../test/must';

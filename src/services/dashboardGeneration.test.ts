@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { must } from '../test/must';
 import type { DashboardSection, Widget } from '../types/dashboardModels';
 import type { DashboardLayoutConfiguration } from './dashboardConfigurationRepository';
-import type { DashboardGeneratorPlan } from './dashboardGenerator';
+import type { DashboardGeneratorPlan } from './generator/generatorTypes';
 import { applyGeneratedPlan, hasGeneratedSections, isPlaceholderDashboard } from './dashboardGeneration';
 
 const section = (id: string, y: number, h = 3): DashboardSection => ({

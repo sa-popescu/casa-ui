@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import type { HaArea } from './haAreas';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from './haRegistryPresentation';
-import { MAX_ACTION_CARDS_PER_ROOM, generateDashboardPlan, type DashboardGeneratorInput } from './dashboardGenerator';
+import { generateDashboardPlan } from './dashboardGenerator';
+import type { DashboardGeneratorInput } from './generator/generatorTypes';
+import { MAX_ACTION_CARDS_PER_ROOM } from './generator/roomLimits';
 
 // The scenes, helpers and appliances that used to reach neither Home nor search.
 

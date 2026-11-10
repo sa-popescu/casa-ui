@@ -6,7 +6,7 @@ import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { TileProps } from '../../components/compact';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityStateMap } from '../../types/ha';
-import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
 import { CompactHome, type CompactHomeProps } from './CompactHome';
 
 // Every tile drawn, by name, to see which ones an update redraws.

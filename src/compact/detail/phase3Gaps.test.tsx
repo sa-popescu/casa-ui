@@ -22,7 +22,7 @@ import { findRelatedEntities } from './relatedEntities';
 import { activityLook, type DetailActivity } from './securityActivityModel';
 import { CompactWeatherSheet } from './WeatherDetail';
 import { forecastLimits, toDisplayTemperature, weatherTemperatureUnit } from './weatherModel';
-import { GENERATED_SECTION_ID_PREFIX } from '../../services/dashboardGenerator';
+import { GENERATED_SECTION_ID_PREFIX } from '../../services/generator/generatedSections';
 
 const renderLocalized = (node: ReactElement) => render(node, { wrapper: I18nProvider });
 
