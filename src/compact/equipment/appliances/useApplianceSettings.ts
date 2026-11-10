@@ -32,6 +32,10 @@ export type ApplianceSaveResult = 'saved' | 'conflict' | 'failed';
 
 type State = { loaded: boolean; settings: ApplianceSettings; revision: number | null; newer: boolean };
 
+// The Dispozitive page and the shell (new appliance notices) each use this
+// hook: what one reads or saves, the others take, so they never disagree.
+const peers = new Set<(state: State) => void>();
+
 function readDocument(document: SharedAppConfigurationsDocument | null) {
   const stored = document?.apps[APPLIANCES_APP_ID];
   return { settings: parseApplianceSettings(stored), newer: isNewerApplianceDocument(stored) };
@@ -54,6 +58,17 @@ export function useApplianceSettings({
   optionsRef.current = { connected, callApi, canConfigure, userId };
   const stateRef = useRef(state);
   stateRef.current = state;
+  /** Takes a state read from Home Assistant, and hands it to the hook's other users. */
+  const take = useCallback((next: State) => {
+    setState(next);
+    peers.forEach((peer) => peer !== setState && peer(next));
+  }, []);
+  useEffect(() => {
+    peers.add(setState);
+    return () => {
+      peers.delete(setState);
+    };
+  }, []);
 
   const repositoryRef = useRef(
     createHaAppConfigurationsRepository({
@@ -69,14 +84,14 @@ export function useApplianceSettings({
   const load = useCallback(async () => {
     const result = await repositoryRef.current.load();
     if (result.status === 'found') {
-      setState({ loaded: true, ...readDocument(result.document), revision: result.document.revision });
+      take({ loaded: true, ...readDocument(result.document), revision: result.document.revision });
     } else if (result.status === 'empty') {
-      setState({ loaded: true, settings: EMPTY_APPLIANCE_SETTINGS, revision: null, newer: false });
+      take({ loaded: true, settings: EMPTY_APPLIANCE_SETTINGS, revision: null, newer: false });
     } else {
       // Offline or refused: what was read before stays; the list shows everything otherwise.
       setState((current) => ({ ...current, loaded: true }));
     }
-  }, []);
+  }, [take]);
 
   useEffect(() => {
     if (!connected || !callApi) return;
@@ -102,20 +117,20 @@ export function useApplianceSettings({
         const revision = result.current ? result.current.revision : null;
         if (latest.newer) break;
         if (unchanged && !unchanged(latest.settings)) {
-          setState({ loaded: true, ...latest, revision });
+          take({ loaded: true, ...latest, revision });
           return 'conflict';
         }
         result = await attempt(latest.settings, revision);
       }
       if (result.status === 'saved') {
-        setState({ loaded: true, ...readDocument(result.document), revision: result.document.revision });
+        take({ loaded: true, ...readDocument(result.document), revision: result.document.revision });
         return 'saved';
       }
       console.warn('[CasaUI:equipment] the appliance settings were not saved', result.status);
       setSaveFailed(true);
       return 'failed';
     },
-    [],
+    [take],
   );
 
   /** Shows or hides one appliance; false when Home Assistant did not take it. */

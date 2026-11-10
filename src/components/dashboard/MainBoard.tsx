@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { Suspense, lazy, useEffect, useMemo } from 'react';
 import type { Widget } from '../../types/dashboardModels';
 import { useI18n } from '../../i18n/I18nProvider';
 import { useNotifications } from '../../context/NotificationProvider';
@@ -71,6 +71,9 @@ const SHELL_REGISTRIES: readonly HaRegistryKind[] = ['entity', 'device'];
  * The board: the connection to Home Assistant, whose states (an external
  * store) and registries the screens below read for themselves.
  */
+// Loaded apart from the shell: see watchesNewAppliances below.
+const NewApplianceWatcher = lazy(() => import('../../compact/equipment/appliances/NewApplianceWatcher'));
+
 export function MainBoard() {
   const profileSettings = useProfileSettings();
   const { addNotification, removeNotification } = useNotifications();
@@ -319,8 +322,24 @@ function MainBoardShell({
     }
   };
 
+  // New appliances are announced to those who may change the household's
+  // configuration; the watch needs the profile engine, so it loads apart.
+  const watchesNewAppliances = isHaConnected && Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner) && dashboardSecurity.can('manage_rooms');
+
   return (
     <DashboardSecurityProvider value={dashboardSecurity}>
+    {watchesNewAppliances ? (
+      <Suspense fallback={null}>
+        <NewApplianceWatcher
+          connected={isHaConnected}
+          callApi={callHaApi ?? undefined}
+          canWrite
+          userId={haCurrentUser?.id ?? ''}
+          entityRegistry={registries.entities}
+          deviceRegistry={registries.devices}
+        />
+      </Suspense>
+    ) : null}
     <SensitiveActionGateProvider user={profile.deviceAuthUser}>
     <StoreRadioPlayerProvider
       connected={isHaConnected}

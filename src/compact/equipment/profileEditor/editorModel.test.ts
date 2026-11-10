@@ -5,11 +5,13 @@ import { effectiveProfiles, parseApplianceSettings, serializeApplianceSettings }
 import type { ApplianceProfile } from '../profiles/profileTypes';
 import {
   builtInProfile,
+  builtInVersion,
   canonical,
   draftOf,
   draftProblems,
   duplicateProfile,
   houseOptions,
+  isStaleOverride,
   isSectionModified,
   modifiedFields,
   newProfileId,
@@ -18,6 +20,7 @@ import {
   profileMoves,
   profilesWithDraft,
   resetSection,
+  sameStored,
   storedOf,
   wordsOfPattern,
 } from './editorModel';
@@ -30,7 +33,7 @@ describe('a built-in profile being edited', () => {
     expect(storedOf(fridge)).toBeUndefined();
     const draft = { ...fridge, icon: 'thermometer', order: 5 };
     expect(modifiedFields(draft)).toEqual(['icon', 'order']);
-    expect(storedOf(draft)).toEqual({ icon: 'thermometer', order: 5 });
+    expect(storedOf(draft)).toEqual({ icon: 'thermometer', order: 5, basedOn: builtInVersion('fridge') });
     expect(isSectionModified(draft, 'identity')).toBe(true);
     expect(isSectionModified(draft, 'recognition')).toBe(false);
     expect(resetSection(draft, 'identity')).toEqual(fridge);
@@ -57,6 +60,31 @@ describe('a built-in profile being edited', () => {
   it('reads back equal whatever order the parts come in', () => {
     const draft: ApplianceProfile = { ...fridge, order: 3, icon: 'zap', match: { base: 10, require: [[{ text: 'frigider' }]] } };
     expect(canonical(roundTrip(profilesWithDraft({}, draft)).fridge)).toBe(canonical(storedOf(draft)));
+  });
+});
+
+describe('a built-in profile Casa UI changed later', () => {
+  it('is noticed by the version the changes were made over, and only then', () => {
+    const version = builtInVersion('fridge')!;
+    expect(version).toMatch(/^[0-9a-f]{8}$/);
+    expect(isStaleOverride('fridge', { icon: 'zap', basedOn: version })).toBe(false);
+    expect(isStaleOverride('fridge', { icon: 'zap', basedOn: '00000000' })).toBe(true);
+    // Changes saved before versions were noted, a profile switched off, one of the household's own: nothing to say.
+    expect(isStaleOverride('fridge', { icon: 'zap' })).toBe(false);
+    expect(isStaleOverride('fridge', { disabled: true })).toBe(false);
+    expect(isStaleOverride('pool_pump', { icon: 'zap', basedOn: '00000000' })).toBe(false);
+  });
+
+  it('does not count as a change to save by itself', () => {
+    expect(sameStored({ icon: 'zap', basedOn: '00000000' }, { basedOn: 'ffffffff', icon: 'zap' })).toBe(true);
+    expect(sameStored({ icon: 'zap' }, { icon: 'fan' })).toBe(false);
+    expect(sameStored(undefined, { icon: 'zap' })).toBe(false);
+  });
+
+  it("leaves no trace in a copy that becomes the household's own", () => {
+    const copy = duplicateProfile({ ...fridge, basedOn: '00000000' }, 'fridge_2', 'Fridge two', 'en', () => '');
+    expect(copy.basedOn).toBeUndefined();
+    expect(storedOf(copy)).not.toHaveProperty('basedOn');
   });
 });
 

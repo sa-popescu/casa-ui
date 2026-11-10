@@ -17,6 +17,7 @@ import { useHomeAttentionPreferencesSync } from './homeAttentionPreferencesSync'
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { buildEnergyAttentionItems, useEnergyAnomalies } from '../../services/energyAttention';
 import { useHouseHealthAttention } from '../../pages/settings/houseHealth/useHouseHealthAttention';
+import { useNewApplianceNotices } from './newApplianceNotices';
 
 export type VisibleHomeAttentionInput = {
   connected: boolean;
@@ -123,6 +124,9 @@ export function useVisibleHomeAttention({
     deviceRegistry,
     areas,
   });
+  // A new appliance, told to administrators; found by a watcher the shell
+  // loads apart (compact/equipment/appliances/NewApplianceWatcher.tsx).
+  const newApplianceItems = useNewApplianceNotices();
   const stateItems = useMemo(() => {
     if (!houseHealthItem || !preferences.enabled || !preferences.categories.availability) return engineItems;
     const firstNonCritical = engineItems.findIndex((item) => item.severity !== 'critical');
@@ -137,15 +141,19 @@ export function useVisibleHomeAttention({
     const energyItems = buildEnergyAttentionItems(energyAnomalies, locale);
     return energyItems.length > 0 ? [...stateItems, ...energyItems] : stateItems;
   }, [connected, energyAnomalies, locale, preferences, stateItems]);
+  const withNewAppliances = useMemo(
+    () => (newApplianceItems.length > 0 && preferences.enabled && preferences.categories.configuration ? [...candidateItems, ...newApplianceItems] : candidateItems),
+    [candidateItems, newApplianceItems, preferences],
+  );
 
   useEffect(() => {
     if (!hasStates) return;
-    pruneSuppressions(candidateItems, new Set(entityIds), now);
-  }, [candidateItems, entityIds, hasStates, now, pruneSuppressions]);
+    pruneSuppressions(withNewAppliances, new Set(entityIds), now);
+  }, [withNewAppliances, entityIds, hasStates, now, pruneSuppressions]);
 
   const items = useMemo(
-    () => candidateItems.filter((item) => !isHomeAttentionItemSuppressed(item, suppressions, now)),
-    [candidateItems, now, suppressions],
+    () => withNewAppliances.filter((item) => !isHomeAttentionItemSuppressed(item, suppressions, now)),
+    [withNewAppliances, now, suppressions],
   );
 
   const snooze = useCallback(

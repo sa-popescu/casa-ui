@@ -1,4 +1,5 @@
 import type { RefObject } from 'react';
+import { Redo2, Undo2 } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import type { DraftProblem, ProfileMove } from './editorModel';
@@ -21,9 +22,12 @@ type Props = {
   profileName: (id: string) => string;
   onSave: () => void;
   onDiscard: () => void;
+  // Undefined when there is no step to take back or to redo.
+  onUndo?: () => void;
+  onRedo?: () => void;
 };
 
-export function SaveBar({ dirty, saving, disabled, failed, problems, problemsRef, moves, profileName, onSave, onDiscard }: Props) {
+export function SaveBar({ dirty, saving, disabled, failed, problems, problemsRef, moves, profileName, onSave, onDiscard, onUndo, onRedo }: Props) {
   const { t } = useI18n();
   const place = (profile: string | null) => (profile ? profileName(profile) : t('equipment.types.moves.none'));
   return (
@@ -51,6 +55,12 @@ export function SaveBar({ dirty, saving, disabled, failed, problems, problemsRef
       {failed ? <p className="cx-eq-error" role="alert">{t('equipment.appliances.saveFailed')}</p> : null}
       <div className="cx-pe-savebar__row">
         <span className="cx-pe-savebar__state" role="status">{t(dirty ? 'equipment.types.unsaved' : 'equipment.types.saved')}</span>
+        <button type="button" className="cx-pe-icon" disabled={!onUndo} aria-label={t('equipment.types.undo')} title={t('equipment.types.undo')} onClick={onUndo}>
+          <Undo2 size={18} aria-hidden="true" />
+        </button>
+        <button type="button" className="cx-pe-icon" disabled={!onRedo} aria-label={t('equipment.types.redo')} title={t('equipment.types.redo')} onClick={onRedo}>
+          <Redo2 size={18} aria-hidden="true" />
+        </button>
         <button type="button" className="ui-button" disabled={!dirty || saving} onClick={onDiscard}>{t('equipment.types.discard')}</button>
         <button type="button" className="cx-eq-primary" disabled={disabled || saving || !dirty} onClick={onSave}>
           {t(saving ? 'equipment.types.saving' : 'equipment.save')}

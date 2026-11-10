@@ -66,6 +66,36 @@ export function draftOf(id: string, stored: ApplianceSettings['profiles']): Appl
   return entry && !('disabled' in entry) ? completeProfile(id, entry) ?? undefined : undefined;
 }
 
+// FNV-1a: a short, stable name for one version of a built-in profile.
+function hash(value: string) {
+  let result = 0x811c9dc5;
+  for (let index = 0; index < value.length; index += 1) result = Math.imul(result ^ value.charCodeAt(index), 0x01000193) >>> 0;
+  return result.toString(16).padStart(8, '0');
+}
+
+/** Which version of the built-in profile this Casa UI ships, as a short name; undefined for a profile that is not built in. */
+export function builtInVersion(id: string): string | undefined {
+  const builtIn = builtInProfile(id);
+  return builtIn ? hash(canonical(Object.fromEntries(STORED_FIELDS.map((field) => [field, builtIn[field]])))) : undefined;
+}
+
+/** Whether Casa UI changed the built-in profile since the household's changes to it were last saved. */
+export function isStaleOverride(id: string, entry: StoredProfile | undefined) {
+  if (!entry || 'disabled' in entry || !entry.basedOn) return false;
+  const version = builtInVersion(id);
+  return version !== undefined && version !== entry.basedOn;
+}
+
+/** Whether two stored profiles say the same, whichever version of the built-in one they were made over. */
+export function sameStored(left: StoredProfile | undefined, right: StoredProfile | undefined) {
+  const bare = (entry: StoredProfile | undefined) => {
+    if (!entry || 'disabled' in entry) return entry;
+    const { basedOn: _basedOn, ...rest } = entry;
+    return rest;
+  };
+  return canonical(bare(left)) === canonical(bare(right));
+}
+
 /** The fields of a built-in profile's draft that differ from what Casa UI ships. */
 export function modifiedFields(draft: ApplianceProfile): Array<keyof ApplianceProfile> {
   const builtIn = builtInProfile(draft.id);
@@ -95,9 +125,9 @@ export function storedOf(draft: ApplianceProfile): StoredProfile | undefined {
     const fields = modifiedFields(draft);
     if (fields.length === 0) return undefined;
     // A part taken away is stored too (as an absent value), or the built-in one would come back.
-    return Object.fromEntries(fields.map((field) => [field, draft[field]])) as StoredProfile;
+    return { ...Object.fromEntries(fields.map((field) => [field, draft[field]])), basedOn: builtInVersion(draft.id) } as StoredProfile;
   }
-  const { id: _id, ...rest } = draft;
+  const { id: _id, basedOn: _basedOn, ...rest } = draft;
   return rest;
 }
 
@@ -137,7 +167,7 @@ export function duplicateProfile(
   // Catalogue words in the language on screen: a household's profile keeps its own words.
   resolveText: (text: ProfileText) => string,
 ): ApplianceProfile {
-  const copy = JSON.parse(JSON.stringify(source)) as ApplianceProfile;
+  const { basedOn: _basedOn, ...copy } = JSON.parse(JSON.stringify(source)) as ApplianceProfile;
   return {
     ...copy,
     id,

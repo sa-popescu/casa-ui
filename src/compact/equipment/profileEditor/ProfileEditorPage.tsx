@@ -15,11 +15,14 @@ import {
   draftProblems,
   duplicateProfile,
   isSectionModified,
+  isStaleOverride,
   newProfileId,
   profileKind,
   profilesWithDraft,
   resetSection,
+  sameStored,
   storedOf,
+  EDITOR_SECTIONS,
   type EditorSection,
 } from './editorModel';
 import { SectionCard } from './editorParts';
@@ -29,6 +32,7 @@ import { PageSection } from './PageSection';
 import { RecognitionSection } from './RecognitionSection';
 import { SaveBar } from './SaveBar';
 import { SlotsSection } from './SlotsSection';
+import { useDraftHistory } from './useDraftHistory';
 import { useDraftHouse, type HouseInput } from './useDraftHouse';
 
 /**
@@ -61,7 +65,8 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
   const text = useProfileText();
   const stored = store.settings.profiles;
   const isNew = profileId === NEW_PROFILE;
-  const [draft, setDraft] = useState<ApplianceProfile | null>(null);
+  // The draft with its steps, for Undo and Redo; `resetDraft` is for what is not an edit.
+  const { draft, reset: resetDraft, edit: editDraft, undo, redo, canUndo, canRedo } = useDraftHistory<ApplianceProfile>();
   const [missing, setMissing] = useState(false);
   const [previewChoice, setPreviewChoice] = useState('');
   const [asking, setAsking] = useState<Asking>(null);
@@ -73,7 +78,8 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
 
   const id = draft?.id ?? profileId;
   const storedJson = json(stored[id]);
-  const dirty = draft !== null && (isNew || json(storedOf(draft)) !== json(stored[id] && !('disabled' in stored[id]) ? stored[id] : undefined));
+  const storedEntry = stored[id] && !('disabled' in stored[id]) ? stored[id] : undefined;
+  const dirty = draft !== null && (isNew || !sameStored(storedOf(draft), storedEntry));
 
   // The draft starts from what is stored, and follows it while untouched.
   useEffect(() => {
@@ -84,14 +90,14 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
       const source = draftOf(copyOf ?? GENERIC_PROFILE_ID, stored) ?? builtInProfile(GENERIC_PROFILE_ID)!;
       const name = t('equipment.types.copyName', { name: text(source.name) });
       const taken = new Set([...Object.keys(stored), ...BUILT_IN_PROFILES.map((profile) => profile.id), NEW_PROFILE]);
-      setDraft(duplicateProfile(source, newProfileId(name, taken), name, locale, text));
+      resetDraft(duplicateProfile(source, newProfileId(name, taken), name, locale, text));
       return;
     }
     const next = draftOf(profileId, stored);
     setMissing(!next);
-    setDraft(next ?? null);
+    resetDraft(next ?? null);
     baseRef.current = storedJson;
-  }, [copyOf, dirty, draft, isNew, locale, profileId, store.loaded, stored, storedJson, t, text]);
+  }, [copyOf, dirty, draft, isNew, locale, profileId, resetDraft, store.loaded, stored, storedJson, t, text]);
 
   const draftHouse = useDraftHouse(house, store.settings, draft, previewChoice);
 
@@ -114,7 +120,7 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
   const change = (patch: Partial<ApplianceProfile>) => {
     const next: Record<string, unknown> = { ...draft, ...patch };
     Object.keys(patch).forEach((field) => next[field] === undefined && delete next[field]);
-    setDraft(next as ApplianceProfile);
+    editDraft(next as ApplianceProfile);
   };
   const profileName = (profile: string) => {
     if (profile === draft.id) return text(draft.name);
@@ -148,7 +154,7 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
     setShowProblems(false);
     if (isNew) return onBack();
     baseRef.current = null;
-    setDraft(null);
+    resetDraft(null);
   };
   const remove = async (entry: { disabled: true } | undefined) => {
     const result = await store.save((current) => {
@@ -159,7 +165,7 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
   };
   const section = (name: EditorSection) => ({
     modified: builtIn && isSectionModified(draft, name),
-    onReset: () => setDraft(resetSection(draft, name)),
+    onReset: () => editDraft(resetSection(draft, name)),
   });
   const readOnly = store.readOnly;
 
@@ -192,6 +198,19 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
 
       {readOnly ? <p className="cx-eq-warning" role="status">{t('equipment.types.newerDocument')}</p> : null}
       {kind === 'disabled' ? <p className="cx-eq-warning" role="status">{t('equipment.types.disabledHint')}</p> : null}
+      {!isNew && isStaleOverride(draft.id, stored[draft.id]) ? (
+        <div className="cx-eq-confirm" role="status">
+          <span>
+            {t('equipment.types.stale', {
+              parts: (Object.keys(EDITOR_SECTIONS) as EditorSection[])
+                .filter((name) => isSectionModified(draft, name))
+                .map((name) => t(`equipment.types.${name}.title` as TranslationKey))
+                .join(', '),
+            })}
+          </span>
+          <button type="button" className="ui-button" disabled={readOnly || saving} onClick={() => void save()}>{t('equipment.types.staleKeep')}</button>
+        </div>
+      ) : null}
       {isNew ? <p className="cx-pe-hint">{t('equipment.types.copyHint')}</p> : null}
       {asking === 'leave' ? (
         <ConfirmBar text={t('equipment.types.leaveConfirm')} confirmLabel={t('equipment.types.discard')} onConfirm={onBack} onCancel={() => setAsking(null)} />
@@ -261,6 +280,8 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
         problems={showProblems ? problems : []}
         problemsRef={problemsRef}
         moves={dirty ? draftHouse.moves : []}
+        onUndo={canUndo ? undo : undefined}
+        onRedo={canRedo ? redo : undefined}
         profileName={profileName}
         onSave={() => void save()}
         onDiscard={discard}

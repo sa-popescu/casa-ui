@@ -101,6 +101,9 @@ export type ApplianceProfile = {
   // A TV reached through several integrations: when all its own players are
   // hidden, the one universal TV player of the house stands in for them.
   universalPlayer?: boolean;
+  // Only on the household's changes to a built-in profile: which version of
+  // the built-in one they were made over, so a later change of it is noticed.
+  basedOn?: string;
 };
 
 /** The id of the profile for appliances no other profile recognises. */

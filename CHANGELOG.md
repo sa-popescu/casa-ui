@@ -19,6 +19,16 @@
   which wins over what it looks like.
 - The rules for devices no kind recognises (show them with a plain page or
   not, which integrations are left out) are on the same page.
+- "Editează pagina" on an appliance, for administrators: another name for a
+  control or a reading, a few pinned on top, entities left off the page or
+  moved to another group. Only that appliance's page in Casa UI changes;
+  "Revino la pagina tipului" drops the changes.
+- A new appliance is announced in Activity to administrators, with the kind
+  it was recognised as; opening it, hiding it or ignoring the notice settles
+  it. Devices already in the house are not announced.
+- Undo and Redo in the editor of a kind, and a notice there when a later
+  Casa UI changed a kind the household had changed, naming what stays the
+  household's.
 
 ### Security
 

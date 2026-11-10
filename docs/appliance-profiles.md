@@ -178,10 +178,44 @@ ones: explain every match, no boolean operators to
 choose, explicit save, sparse overrides with a reset beside what changed,
 no free regular expressions.
 
+## One appliance's page
+
+"Edit page" on an appliance (administrators) changes how Casa UI shows that
+one device, over its profile: a name for a control or a reading, entities
+left off the page, a few pinned on top in a chosen order, an entity moved to
+another group (controls, settings, diagnostics). It is kept per device id
+under `devices` in the shared document, next to the kind the device was said
+to be (`profiles/deviceEdits.ts`), and nothing in Home Assistant changes.
+
+The profile's parts are found on the entities as Home Assistant has them,
+and the household's changes are laid over what was found. So a rename or a
+move never changes what an appliance is; an entity left off the page drops
+out of a part that takes several (the readings) but a part that is one
+entity (the main control) keeps it.
+
+## New appliances
+
+`known` in the shared document lists the devices the household has seen. An
+appliance on a device outside it is announced in the Activity inbox to those
+who may change the configuration ("New appliance: X, recognised as Y"), and
+opening it, hiding it or ignoring the notice settles it. The first such
+session writes every device there is as known, so nothing already in the
+house is announced. The watch needs the profile engine, so the shell loads
+it apart (`appliances/NewApplianceWatcher.tsx`) and reads its notices from a
+small store (`components/homeAttention/newApplianceNotices.ts`).
+
+## Editing safely
+
+- Undo and Redo in the profile editor walk the draft's steps
+  (`useDraftHistory.ts`); changes made in quick succession are one step;
+- the household's changes to a built-in profile carry `basedOn`, a short
+  name of the built-in version they were made over. When a later Casa UI
+  ships another version, the editor says so, names the parts that stay the
+  household's and offers to keep them (which notes the new version). The
+  parts left alone follow the new version by themselves.
+
 ## Next
 
-"Edit page" per device (pinned controls, hidden entities, renames) with a
-notice in Activity when a new appliance shows, then custom actions (any Home
-Assistant service with fixed data checked against its schema), status line
-templates, consumables, undo inside the draft and a notice when a built-in
-profile changed under an override.
+Custom actions (any Home Assistant service with fixed data checked against
+its schema), status line templates, consumables, the domain lists of the
+rules in the interface, and languages added at run time.

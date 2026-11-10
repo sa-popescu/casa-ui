@@ -196,6 +196,7 @@ const FIELD_PARSERS: Record<string, (value: unknown) => unknown> = {
   blocks: parseBlocks,
   layout: (value) => (value === 'columns' || value === 'wide' ? value : null),
   universalPlayer: (value) => (typeof value === 'boolean' ? value : null),
+  basedOn: (value) => (typeof value === 'string' && /^[0-9a-f]{8}$/.test(value) ? value : null),
 };
 
 /** The parts of a stored profile that check out; the rest is left out. */

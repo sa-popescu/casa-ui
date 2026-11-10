@@ -17,6 +17,7 @@ import { AppliancePage } from './appliances/AppliancePage';
 import { AppliancesTab } from './appliances/AppliancesTab';
 import { useRunService, type ServiceCaller } from './appliances/applianceControls';
 import { discoverAppliances } from './appliances/applianceModel';
+import { withKnown } from './appliances/newAppliances';
 import { useApplianceSettings } from './appliances/useApplianceSettings';
 import { compileProfiles, effectiveProfiles, effectiveRules } from './profiles/applianceSettings';
 import type { DeviceEdits } from './profiles/deviceEdits';
@@ -105,6 +106,15 @@ export default function EquipmentPage(props: EquipmentPageProps) {
       return { ...current, devices: Object.keys(next).length > 0 ? { ...rest, [deviceId]: next } : rest };
     });
   const house = useMemo(() => ({ entities: entityRegistry, devices: deviceRegistry, states }), [deviceRegistry, entityRegistry, states]);
+  // An appliance an administrator opens is no longer news (appliances/newAppliances.ts).
+  const openedId = view.kind === 'appliance' ? view.applianceId : null;
+  const openedIsNew = Boolean(
+    openedId && props.canConfigure && settings.loaded && settings.settings.known && !settings.settings.known.includes(openedId) && allAppliances.some((appliance) => appliance.id === openedId),
+  );
+  const saveSettings = settings.save;
+  useEffect(() => {
+    if (openedId && openedIsNew) void saveSettings((current) => withKnown(current, [openedId]));
+  }, [openedId, openedIsNew, saveSettings]);
   const hiddenIds = useMemo(() => new Set(settings.hidden), [settings.hidden]);
   const appliances = allAppliances.filter((appliance) => !hiddenIds.has(appliance.id));
   const hiddenAppliances = allAppliances.filter((appliance) => hiddenIds.has(appliance.id));

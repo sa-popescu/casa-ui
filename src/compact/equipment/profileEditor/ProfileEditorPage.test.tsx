@@ -4,6 +4,7 @@ import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../../i18n/I18nProvider';
 import { applianceHouse } from '../appliances/applianceHouse.fixture';
 import type { ApplianceSaveResult, ApplianceSettingsChange, useApplianceSettings } from '../appliances/useApplianceSettings';
 import { EMPTY_APPLIANCE_SETTINGS, type ApplianceSettings } from '../profiles/applianceSettings';
+import { builtInVersion } from './editorModel';
 import { NEW_PROFILE, ProfileEditorPage } from './ProfileEditorPage';
 import { ProfilesListPage } from './ProfilesListPage';
 
@@ -61,7 +62,7 @@ describe('the profile editor', () => {
     expect(store.save).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saved).toHaveLength(1));
-    expect(saved[0]!.profiles).toEqual({ fridge: { icon: 'thermometer' } });
+    expect(saved[0]!.profiles).toEqual({ fridge: { icon: 'thermometer', basedOn: builtInVersion('fridge') } });
     rerender();
     expect(screen.getByText('Everything is saved')).toBeTruthy();
     // The changed part can go back to the original by itself.
@@ -69,6 +70,30 @@ describe('the profile editor', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(saved).toHaveLength(2));
     expect(saved[1]!.profiles).toEqual({});
+  });
+
+  it('takes a change back and makes it again', () => {
+    renderEditor('fridge');
+    const undo = screen.getByRole('button', { name: 'Undo the last change' }) as HTMLButtonElement;
+    const redo = screen.getByRole('button', { name: 'Redo the change' }) as HTMLButtonElement;
+    expect(undo.disabled).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Thermometer' }));
+    expect(screen.getByRole('button', { name: 'Thermometer' }).getAttribute('aria-pressed')).toBe('true');
+    fireEvent.click(undo);
+    expect(screen.getByRole('button', { name: 'Fridge' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('Everything is saved')).toBeTruthy();
+    fireEvent.click(redo);
+    expect(screen.getByRole('button', { name: 'Thermometer' }).getAttribute('aria-pressed')).toBe('true');
+    expect(redo.disabled).toBe(true);
+  });
+
+  it('says so when Casa UI changed the kind under the household changes, and takes note when told', async () => {
+    const { saved } = renderEditor('fridge', fakeStore({ profiles: { fridge: { icon: 'zap', basedOn: '00000000' } } }));
+    expect(screen.getByText(/Casa UI has updated this kind since you changed it/).textContent).toContain('(Name and icon)');
+    expect(screen.getByText('Everything is saved')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Keep my changes' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.profiles.fridge).toEqual({ icon: 'zap', basedOn: builtInVersion('fridge') });
   });
 
   it('says what a save would move, before saving', () => {
