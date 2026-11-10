@@ -1,6 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import { isEquipmentNavigationTarget as isShellEquipmentTarget, resolveDashboardRouteFlags, isNestedDashboardNavigationTarget } from '../../components/dashboard/mainboard/mainBoardNavigation';
-import { APPLIANCES_ROUTE, EQUIPMENT_ROUTE, THIS_DEVICE_ROUTE, applianceRoute, parseEquipmentRoute, screenRoute } from './equipmentRoute';
+import {
+  APPLIANCES_ROUTE,
+  EQUIPMENT_ROUTE,
+  PROFILES_ROUTE,
+  THIS_DEVICE_ROUTE,
+  applianceRoute,
+  newProfileRoute,
+  parseEquipmentRoute,
+  profileRoute,
+  screenRoute,
+} from './equipmentRoute';
 
 describe('the Dispozitive routes', () => {
   it('opens the screens, the appliances and one of each', () => {
@@ -9,6 +19,9 @@ describe('the Dispozitive routes', () => {
     expect(parseEquipmentRoute(screenRoute('a1b2'))).toEqual({ kind: 'screen', deviceId: 'a1b2' });
     expect(parseEquipmentRoute(applianceRoute('dev 1'))).toEqual({ kind: 'appliance', applianceId: 'dev 1' });
     expect(parseEquipmentRoute(THIS_DEVICE_ROUTE)).toEqual({ kind: 'thisDevice' });
+    expect(parseEquipmentRoute(PROFILES_ROUTE)).toEqual({ kind: 'profiles' });
+    expect(parseEquipmentRoute(profileRoute('pool_pump'))).toEqual({ kind: 'profile', profileId: 'pool_pump' });
+    expect(parseEquipmentRoute(newProfileRoute('plug'))).toEqual({ kind: 'profile', profileId: 'new', copyOf: 'plug' });
   });
 
   it('works for the hash routes of embedded installs and ignores other pages', () => {

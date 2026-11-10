@@ -19,13 +19,14 @@ import {
   Router,
   ShieldCheck,
   SunMoon,
+  Shapes,
   Tablet,
   Users,
   Wrench,
   type LucideIcon,
 } from 'lucide-react';
 import { HOUSE_MODE_ICON_COMPONENTS } from '../../../compact/modes/modeIcons';
-import { THIS_DEVICE_ROUTE } from '../../../compact/equipment/equipmentRoute';
+import { PROFILES_ROUTE, THIS_DEVICE_ROUTE } from '../../../compact/equipment/equipmentRoute';
 import type { HaConnectionStatus } from '../../../hooks/useHaLiveConnection';
 import type { AppLocale } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
@@ -270,6 +271,8 @@ export function describeHubRow(row: SettingsHubRowId, hub: HubRowContext, text: 
         value: formatNumber(hub.entityCount),
         target: route('/settings/entities'),
       };
+    case 'applianceTypes':
+      return { icon: Shapes, title: t('equipment.types.title'), value: t('equipment.types.settingsRow'), target: route(PROFILES_ROUTE) };
     case 'notifications':
       return { icon: BellDot, title: t('settings.notifications.title'), target: route('/settings/notifications') };
     case 'system':

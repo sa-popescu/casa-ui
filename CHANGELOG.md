@@ -2,6 +2,34 @@
 
 ## Unreleased
 
+### Added
+
+- "Tipuri de aparate" (Dispozitive › Aparate, and a row under Settings ›
+  Administration), for administrators: the kinds of appliance Casa UI knows,
+  and an editor for each, with no code. It changes a kind's name and icon,
+  how it recognises its appliances (requirements, hints and exclusions
+  picked from what the house has, with the devices that fit shown as you
+  edit and why), which entity plays which part, what the card says and its
+  one action, and the blocks of the page with a preview on a real device. A
+  copy of any kind starts a new one of the household's own. Nothing changes
+  in the house until Save, which first says which devices would move to
+  another kind; a kind from Casa UI keeps only what was changed and goes
+  back to the original part by part or whole, or can be switched off.
+- On an appliance's page an administrator can say which kind the device is,
+  which wins over what it looks like.
+- The rules for devices no kind recognises (show them with a plain page or
+  not, which integrations are left out) are on the same page.
+
+### Security
+
+- Name patterns in appliance profiles are limited to expressions without
+  repetition, look-around or back-references: they are stored in the shared
+  configuration and run on every screen, where a backtracking expression
+  could hang the page that would fix it. Matching now ignores accents as
+  well as case.
+- A card's one-tap action is never offered on a lock, an alarm or a cover,
+  whatever a profile says.
+
 ### Changed
 
 - The appliance kinds of Dispozitive › Aparate are profiles written as data

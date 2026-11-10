@@ -121,6 +121,7 @@ describe('SettingsDashboard hub', () => {
           'Connessione',
           'Dispositivi',
           'Entità',
+          'Tipi di apparecchio',
           'Notifiche',
           'Sistema',
           'Centro aggiornamenti',

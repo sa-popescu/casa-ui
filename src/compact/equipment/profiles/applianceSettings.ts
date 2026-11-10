@@ -15,7 +15,9 @@ import type { ApplianceProfile } from './profileTypes';
  * - rules: what counts as an appliance at all.
  *
  * Version 1 had only `hidden`, at the same place, so it reads as is. Every
- * part is checked when read; what does not check out is left out.
+ * part is checked when read; what does not check out is left out. A change
+ * may also take an optional part away from a built-in profile (no card
+ * action, say): stored as null, read as the part being absent.
  */
 
 export const APPLIANCE_SETTINGS_VERSION = 2;
@@ -23,6 +25,8 @@ const MAX_HIDDEN = 200;
 const MAX_PROFILES = 60;
 const MAX_DEVICES = 300;
 const DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
+// The parts a profile can do without.
+const REMOVABLE_FIELDS = ['active', 'quick', 'attention', 'layout'] as const;
 
 export type StoredProfile = Partial<ApplianceProfile> | { disabled: true };
 
@@ -54,6 +58,9 @@ function parseProfiles(value: unknown) {
         return;
       }
       const fields = parseProfileFields(entry);
+      REMOVABLE_FIELDS.forEach((field) => {
+        if (field in entry && (entry[field] === null || entry[field] === undefined)) fields[field] = undefined;
+      });
       if (Object.keys(fields).length > 0) profiles[id] = fields;
     });
   return profiles;
@@ -110,7 +117,14 @@ export function parseApplianceSettings(value: unknown): ApplianceSettings {
 
 export function serializeApplianceSettings(settings: ApplianceSettings) {
   const checked = parseApplianceSettings(settings);
-  return { version: APPLIANCE_SETTINGS_VERSION, ...checked };
+  // JSON has no "undefined": a part taken away is written as null.
+  const profiles = Object.fromEntries(
+    Object.entries(checked.profiles).map(([id, entry]) => [
+      id,
+      Object.fromEntries(Object.entries(entry).map(([field, value]) => [field, value === undefined ? null : value])),
+    ]),
+  );
+  return { version: APPLIANCE_SETTINGS_VERSION, ...checked, profiles };
 }
 
 /**

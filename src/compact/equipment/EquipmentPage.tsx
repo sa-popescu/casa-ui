@@ -22,15 +22,21 @@ import { compileProfiles, effectiveProfiles, effectiveRules } from './profiles/a
 import {
   APPLIANCES_ROUTE,
   EQUIPMENT_ROUTE,
+  PROFILES_ROUTE,
   THIS_DEVICE_ROUTE,
   applianceRoute,
+  newProfileRoute,
   parseEquipmentRoute,
+  profileRoute,
   screenRoute,
 } from './equipmentRoute';
+import { ProfileEditorPage } from './profileEditor/ProfileEditorPage';
+import { ProfilesListPage } from './profileEditor/ProfilesListPage';
 import { MessageDialog, type MessageOptions } from './screens/MessageDialog';
 import { ScreensTab, type ScreenFacts } from './screens/ScreensTab';
 import { connectivityEntityOf, screenAreaId } from './screens/screenModel';
 import './equipment.css';
+import './profileEditor/profileEditor.css';
 
 export type EquipmentPageProps = {
   route: string;
@@ -94,6 +100,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
     () => discoverAppliances({ entities: entityRegistry, devices: deviceRegistry, states, profiles, rules, deviceProfiles }),
     [deviceProfiles, deviceRegistry, entityRegistry, profiles, rules, states],
   );
+  const house = useMemo(() => ({ entities: entityRegistry, devices: deviceRegistry, states }), [deviceRegistry, entityRegistry, states]);
   const hiddenIds = useMemo(() => new Set(settings.hidden), [settings.hidden]);
   const appliances = allAppliances.filter((appliance) => !hiddenIds.has(appliance.id));
   const hiddenAppliances = allAppliances.filter((appliance) => hiddenIds.has(appliance.id));
@@ -187,6 +194,40 @@ export default function EquipmentPage(props: EquipmentPageProps) {
     </button>
   );
 
+  // The kinds of appliance: for those who may change the household's configuration.
+  if ((view.kind === 'profiles' || view.kind === 'profile') && !props.canConfigure) {
+    return (
+      <div className="cx-page cx-equipment cx-eq-detail">
+        {back(APPLIANCES_ROUTE, t('equipment.tab.appliances'))}
+        <p className="cx-eq-muted">{t('equipment.types.adminOnly')}</p>
+      </div>
+    );
+  }
+  if (view.kind === 'profiles') {
+    return (
+      <ProfilesListPage
+        house={house}
+        store={settings}
+        onBack={() => onNavigate(APPLIANCES_ROUTE)}
+        onOpen={(profileId) => onNavigate(profileRoute(profileId))}
+        onCopy={(profileId) => onNavigate(newProfileRoute(profileId))}
+      />
+    );
+  }
+  if (view.kind === 'profile') {
+    return (
+      <ProfileEditorPage
+        key={`${view.profileId}:${view.copyOf ?? ''}`}
+        profileId={view.profileId}
+        copyOf={view.copyOf}
+        house={house}
+        store={settings}
+        onBack={() => onNavigate(PROFILES_ROUTE)}
+        onOpen={(profileId) => onNavigate(profileRoute(profileId))}
+      />
+    );
+  }
+
   if (view.kind === 'appliance') {
     const appliance = allAppliances.find((entry) => entry.id === view.applianceId);
     if (!appliance) {
@@ -206,6 +247,14 @@ export default function EquipmentPage(props: EquipmentPageProps) {
         callApi={callApi}
         isAdmin={props.canConfigure}
         hidden={hiddenIds.has(appliance.id)}
+        profileChoices={profiles.map((profile) => ({ id: profile.id, name: profile.name }))}
+        pinnedProfile={storedDevices[appliance.id]?.profile ?? null}
+        onSetProfile={(profileId) =>
+          void settings.save((current) => {
+            const { [appliance.id]: _unpinned, ...rest } = current.devices;
+            return { ...current, devices: profileId ? { ...rest, [appliance.id]: { profile: profileId } } : rest };
+          })
+        }
         onBack={() => onNavigate(APPLIANCES_ROUTE)}
         onSetHidden={(hidden) => {
           void settings.setHidden(appliance.id, hidden).then((ok) => {
@@ -313,6 +362,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
                 isAdmin={props.canConfigure}
                 onOpen={(applianceId) => onNavigate(applianceRoute(applianceId))}
                 onShow={(applianceId) => void settings.setHidden(applianceId, false)}
+                onOpenTypes={() => onNavigate(PROFILES_ROUTE)}
               />
             )}
             {settings.saveFailed ? <p className="cx-eq-error" role="alert">{t('equipment.appliances.saveFailed')}</p> : null}

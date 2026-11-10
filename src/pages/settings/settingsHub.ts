@@ -20,6 +20,7 @@ export type SettingsHubRowId =
   | 'connection'
   | 'devices'
   | 'entities'
+  | 'applianceTypes'
   | 'notifications'
   | 'system'
   | 'updates'
@@ -60,6 +61,7 @@ export type SettingsHubGroup = {
 const ADMINISTRATIVE_ROWS: ReadonlySet<SettingsHubRowId> = new Set([
   'devices',
   'entities',
+  'applianceTypes',
   'notifications',
   'updates',
   'data',
@@ -97,6 +99,8 @@ export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGr
   // and every capability above is then off.
   const installation: SettingsHubRowId[] = ['connection'];
   if (access.maintainSystem) installation.push('devices', 'entities');
+  // The kinds of appliance and how Casa UI recognises them: on the Dispozitive page; the row leads there.
+  if (access.maintainSystem) installation.push('applianceTypes');
   // The push notification rules the integration runs: administrators only.
   if (access.maintainSystem) installation.push('notifications');
   installation.push('system');

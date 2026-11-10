@@ -1,0 +1,437 @@
+/* The kinds of appliance: the list of profiles and the profile editor. */
+
+/* Room for the save bar, and focus never ends under it. */
+.cx-pe {
+  padding-bottom: 1rem;
+  scroll-padding-bottom: 9rem;
+}
+
+.cx-pe-section__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  flex-wrap: wrap;
+}
+
+.cx-pe-reset {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.cx-pe-hint {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.4;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-summary {
+  margin: 0;
+  padding: 0.625rem 0.75rem;
+  border-radius: 12px;
+  background: var(--ui-surface-secondary);
+  font-size: 0.875rem;
+  line-height: 1.45;
+}
+
+.cx-pe-subtitle {
+  margin: 0.5rem 0 0;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 14rem), 1fr));
+  gap: 0.75rem;
+}
+
+.cx-pe-field {
+  display: flex;
+  flex-direction: column;
+  gap: 0.3125rem;
+  min-width: 0;
+}
+
+.cx-pe-field__label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 12px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.9375rem;
+}
+
+.cx-pe-input:focus-visible {
+  outline: none;
+  border-color: var(--ui-accent);
+}
+
+.cx-pe-input[aria-invalid='true'] {
+  border-color: var(--ui-danger);
+}
+
+.cx-pe-input--add {
+  width: auto;
+  min-width: 0;
+  max-width: 100%;
+  flex: 1 1 9rem;
+}
+
+.cx-pe-picks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cx-pe-pick {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-height: 2.75rem;
+  padding: 0 0.25rem 0 0.75rem;
+  border-radius: 999px;
+  background: rgb(var(--ui-accent-rgb) / 0.16);
+  font-size: 0.8125rem;
+}
+
+.cx-pe-pick button,
+.cx-pe-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  flex-shrink: 0;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.cx-pe-pick button {
+  width: 2.25rem;
+  height: 2.25rem;
+}
+
+.cx-pe-icon:hover:not(:disabled),
+.cx-pe-pick button:hover {
+  background: var(--ui-surface-tertiary);
+}
+
+.cx-pe-icon:disabled {
+  color: var(--ui-text-disabled);
+  cursor: default;
+}
+
+.cx-pe-row-actions {
+  display: inline-flex;
+  flex-shrink: 0;
+}
+
+.cx-pe-group {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.cx-pe-group legend {
+  padding: 0 0.375rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.cx-pe-group legend small {
+  margin-left: 0.5rem;
+  font-weight: 400;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-condition {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.625rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface-primary);
+}
+
+.cx-pe-condition__head,
+.cx-pe-inline {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.5rem;
+}
+
+.cx-pe-condition__head {
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.cx-pe-condition__head > .cx-pe-input,
+.cx-pe-condition__head > .cx-pe-field__label,
+.cx-pe-inline > .cx-pe-field {
+  flex: 1 1 9rem;
+  min-width: 0;
+}
+
+.cx-pe-add {
+  align-self: flex-start;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  min-height: 2.75rem;
+}
+
+.cx-pe-check {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+  cursor: pointer;
+}
+
+.cx-pe-check input {
+  width: 1.25rem;
+  height: 1.25rem;
+  flex-shrink: 0;
+  accent-color: var(--ui-accent);
+}
+
+.cx-pe-icons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+}
+
+.cx-pe-icon-choice {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 3rem;
+  height: 3rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.cx-pe-icon-choice[aria-pressed='true'] {
+  border-color: var(--ui-accent);
+  background: rgb(var(--ui-accent-rgb) / 0.16);
+}
+
+.cx-pe-matches {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.cx-pe-status {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.cx-pe-reasons {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+  font-size: 0.75rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-reasons li {
+  display: flex;
+  gap: 0.375rem;
+}
+
+.cx-pe-reasons svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+}
+
+.cx-pe-slot summary {
+  display: flex;
+  align-items: baseline;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+}
+
+.cx-pe-slot > div {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+}
+
+.cx-pe-blocks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.cx-pe-blocks li {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 12px;
+  background: var(--ui-surface-primary);
+}
+
+.cx-pe-blocks__name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: 0.875rem;
+}
+
+.cx-pe-blocks__name small {
+  display: block;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-preview {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem;
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: 16px;
+}
+
+.cx-pe-placeholder {
+  margin: 0;
+  padding: 0.75rem;
+  border: 1px dashed var(--ui-border-strong);
+  border-radius: 12px;
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-types {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(17rem, 1fr));
+  gap: 0.5rem;
+}
+
+.cx-pe-types li {
+  display: flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-right: 0.25rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile, 16px);
+  background: var(--ui-surface-primary);
+}
+
+.cx-pe-types li[data-disabled] {
+  opacity: 0.6;
+}
+
+.cx-pe-type {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 4rem;
+  padding: 0.5rem 0.25rem 0.5rem 0.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cx-pe-savebar {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  max-height: 60vh;
+  overflow-y: auto;
+  margin-top: 0.5rem;
+  padding: 0.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface-primary);
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 0.18);
+}
+
+.cx-pe-savebar__row {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  flex-wrap: wrap;
+}
+
+.cx-pe-savebar__state {
+  flex: 1 1 auto;
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-pe-moves,
+.cx-pe-savebar .cx-eq-error {
+  font-size: 0.8125rem;
+}
+
+.cx-pe-moves ul,
+.cx-pe-savebar .cx-eq-error ul {
+  margin: 0.25rem 0 0;
+  padding-left: 1.125rem;
+}
+
+/* The "kind of appliance" choice at the foot of an appliance's page. */
+.cx-eq-kind {
+  display: flex;
+  align-items: center;
+  gap: 0.625rem;
+  flex-wrap: wrap;
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-kind select {
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 12px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-primary);
+  font: inherit;
+}

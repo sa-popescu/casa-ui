@@ -1,0 +1,139 @@
+import { describe, expect, it } from 'vitest';
+import { applianceHouse } from '../appliances/applianceHouse.fixture';
+import { candidateDevices } from '../appliances/applianceModel';
+import { effectiveProfiles, parseApplianceSettings, serializeApplianceSettings } from '../profiles/applianceSettings';
+import type { ApplianceProfile } from '../profiles/profileTypes';
+import {
+  builtInProfile,
+  canonical,
+  draftOf,
+  draftProblems,
+  duplicateProfile,
+  houseOptions,
+  isSectionModified,
+  modifiedFields,
+  newProfileId,
+  patternOfWords,
+  profileKind,
+  profileMoves,
+  profilesWithDraft,
+  resetSection,
+  storedOf,
+  wordsOfPattern,
+} from './editorModel';
+
+const fridge = builtInProfile('fridge')!;
+const roundTrip = (profiles: Record<string, unknown>) => parseApplianceSettings(JSON.parse(JSON.stringify(serializeApplianceSettings({ hidden: [], devices: {}, rules: {}, profiles: profiles as never })))).profiles;
+
+describe('a built-in profile being edited', () => {
+  it('stores only the parts that differ, and nothing when none does', () => {
+    expect(storedOf(fridge)).toBeUndefined();
+    const draft = { ...fridge, icon: 'thermometer', order: 5 };
+    expect(modifiedFields(draft)).toEqual(['icon', 'order']);
+    expect(storedOf(draft)).toEqual({ icon: 'thermometer', order: 5 });
+    expect(isSectionModified(draft, 'identity')).toBe(true);
+    expect(isSectionModified(draft, 'recognition')).toBe(false);
+    expect(resetSection(draft, 'identity')).toEqual(fridge);
+  });
+
+  it('says what it is to the household', () => {
+    expect(profileKind('fridge', {})).toBe('builtIn');
+    expect(profileKind('fridge', { fridge: { icon: 'zap' } })).toBe('modified');
+    expect(profileKind('fridge', { fridge: { disabled: true } })).toBe('disabled');
+    expect(profileKind('pool_pump', {})).toBe('custom');
+    expect(draftOf('fridge', { fridge: { icon: 'zap' } })).toMatchObject({ icon: 'zap', status: 'fridge' });
+    expect(draftOf('nothing', {})).toBeUndefined();
+  });
+
+  it('can lose a part, and the loss survives being saved and read again', () => {
+    const feeder = builtInProfile('feeder')!;
+    const { quick: _quick, ...withoutQuick } = feeder;
+    const stored = roundTrip(profilesWithDraft({}, withoutQuick));
+    expect(effectiveProfiles(stored).find((profile) => profile.id === 'feeder')!.quick).toBeUndefined();
+    // And what is read back is what the draft would store: nothing left to save.
+    expect(canonical(stored.feeder)).toBe(canonical(storedOf(withoutQuick)));
+  });
+
+  it('reads back equal whatever order the parts come in', () => {
+    const draft: ApplianceProfile = { ...fridge, order: 3, icon: 'zap', match: { base: 10, require: [[{ text: 'frigider' }]] } };
+    expect(canonical(roundTrip(profilesWithDraft({}, draft)).fridge)).toBe(canonical(storedOf(draft)));
+  });
+});
+
+describe("a profile of the household's own", () => {
+  const text = (value: ApplianceProfile['name']) => ('key' in value ? `[${value.key}]` : '');
+
+  it('starts as a whole copy with its own id, name and words', () => {
+    const copy = duplicateProfile(builtInProfile('litter')!, 'litter_2', 'Litieră mare', 'ro', text);
+    expect(copy).toMatchObject({ id: 'litter_2', name: { text: { ro: 'Litieră mare' } }, status: 'litter' });
+    expect(copy.quick!.label).toEqual({ text: { ro: '[equipment.litter.cleanShort]' } });
+    // Whole, valid and its own once saved and read again.
+    const stored = roundTrip(profilesWithDraft({}, copy));
+    expect(effectiveProfiles(stored).some((profile) => profile.id === 'litter_2')).toBe(true);
+    expect(canonical(stored.litter_2)).toBe(canonical(storedOf(copy)));
+  });
+
+  it('gets rules to fill in when copied from the generic profile, which has none', () => {
+    const copy = duplicateProfile(builtInProfile('other')!, 'pump', 'Pompă (copie)', 'ro', text);
+    expect(copy.match).toEqual({ require: [[{ text: 'Pompă \\(copie\\)' }]], base: 300 });
+    expect(draftProblems(copy)).toEqual([]);
+  });
+
+  it('gets an id from its name that is not taken', () => {
+    expect(newProfileId('Pompă piscină', new Set())).toBe('pompa_piscina');
+    expect(newProfileId('Pompă piscină', new Set(['pompa_piscina']))).toBe('pompa_piscina_2');
+    expect(newProfileId('123 !', new Set())).toBe('type');
+  });
+});
+
+describe('names matched by words', () => {
+  it('turns words into a pattern that takes them literally, and back', () => {
+    expect(patternOfWords(['clean', ' a.b ', ''])).toBe('clean|a\\.b');
+    expect(wordsOfPattern('clean|a\\.b')).toEqual(['clean', 'a.b']);
+  });
+
+  it('leaves a pattern that says more than words as it is', () => {
+    expect(wordsOfPattern('^clean$|(^|_)clean$')).toBeNull();
+    expect(wordsOfPattern('induction.?clean')).toBeNull();
+  });
+});
+
+describe('the checks before saving', () => {
+  it('finds what is missing or unsafe', () => {
+    const draft: ApplianceProfile = {
+      ...fridge,
+      name: { text: { ro: ' ' } },
+      match: { base: 1, require: [[{ text: '(a+)+$' }], [], [{ entity: {} }]] },
+      active: { slot: 'gone', is: ['on'] },
+      quick: { slot: 'gone', service: 'press', label: { text: {} } },
+    };
+    expect(draftProblems(draft).sort()).toEqual(
+      ['activeSlotMissing', 'badPattern', 'emptyCondition', 'emptyGroup', 'nameMissing', 'quickLabelMissing', 'quickSlotMissing'].sort(),
+    );
+  });
+
+  it('has nothing against the profiles Casa UI comes with', () => {
+    ['climate', 'tv', 'litter', 'feeder', 'plug', 'other'].forEach((id) => expect(draftProblems(builtInProfile(id)!)).toEqual([]));
+  });
+});
+
+describe('the house, for the editor', () => {
+  const devices = candidateDevices(applianceHouse);
+
+  it('offers the domains, classes and integrations it really has', () => {
+    const options = houseOptions(devices);
+    expect(options.domains).toContain('climate');
+    expect(options.deviceClasses).toContain('power');
+    expect(options.platforms).toEqual(expect.arrayContaining(['gree', 'tplink', 'tuya_local']));
+  });
+
+  it('lists the devices a save would move to another profile', () => {
+    const before = new Map([['fridge', 'fridge'], ['plug', 'plug']]);
+    const after = new Map([['fridge', 'other'], ['pump', 'other']]);
+    expect(profileMoves(devices, before, after).map((move) => [move.deviceId, move.from, move.to]).sort()).toEqual([
+      ['fridge', 'fridge', 'other'],
+      ['plug', 'plug', null],
+      ['pump', null, 'other'],
+    ]);
+  });
+});

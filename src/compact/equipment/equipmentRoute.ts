@@ -10,6 +10,8 @@
  *   /equipment/screen/<device id>   one screen
  *   /equipment/appliance/<id>       one appliance (a Home Assistant device id)
  *   /equipment/this-device          this browser as a screen, and wall tablet mode
+ *   /equipment/types                the kinds of appliance (profiles), for administrators
+ *   /equipment/types/<id>           one profile; /equipment/types/new?from=<id> a copy to start from
  *
  * Works for browser routes and for the hash routes of embedded installs.
  */
@@ -17,6 +19,7 @@
 export const EQUIPMENT_ROUTE = '/equipment';
 export const APPLIANCES_ROUTE = '/equipment?tab=appliances';
 export const THIS_DEVICE_ROUTE = '/equipment/this-device';
+export const PROFILES_ROUTE = '/equipment/types';
 
 export function screenRoute(deviceId: string) {
   return `${EQUIPMENT_ROUTE}/screen/${encodeURIComponent(deviceId)}`;
@@ -26,12 +29,22 @@ export function applianceRoute(applianceId: string) {
   return `${EQUIPMENT_ROUTE}/appliance/${encodeURIComponent(applianceId)}`;
 }
 
+export function profileRoute(profileId: string) {
+  return `${PROFILES_ROUTE}/${encodeURIComponent(profileId)}`;
+}
+
+export function newProfileRoute(copyOf: string) {
+  return `${PROFILES_ROUTE}/new?from=${encodeURIComponent(copyOf)}`;
+}
+
 export type EquipmentView =
   | { kind: 'screens' }
   | { kind: 'appliances' }
   | { kind: 'screen'; deviceId: string }
   | { kind: 'appliance'; applianceId: string }
-  | { kind: 'thisDevice' };
+  | { kind: 'thisDevice' }
+  | { kind: 'profiles' }
+  | { kind: 'profile'; profileId: string; copyOf?: string };
 
 function decode(value: string) {
   try {
@@ -50,6 +63,11 @@ function viewOf(url: URL): EquipmentView | null {
   if (kind === 'screen' && id) return { kind: 'screen', deviceId: decode(id) };
   if (kind === 'appliance' && id) return { kind: 'appliance', applianceId: decode(id) };
   if (kind === 'this-device') return { kind: 'thisDevice' };
+  if (kind === 'types') {
+    if (!id) return { kind: 'profiles' };
+    const copyOf = url.searchParams.get('from');
+    return copyOf ? { kind: 'profile', profileId: decode(id), copyOf } : { kind: 'profile', profileId: decode(id) };
+  }
   return url.searchParams.get('tab')?.toLowerCase() === 'appliances' ? { kind: 'appliances' } : { kind: 'screens' };
 }
 

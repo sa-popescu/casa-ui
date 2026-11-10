@@ -19,6 +19,8 @@ type AppliancesTabProps = {
   isAdmin: boolean;
   onOpen: (applianceId: string) => void;
   onShow: (applianceId: string) => void;
+  // The kinds of appliance and how they are recognised, for administrators.
+  onOpenTypes?: () => void;
 };
 
 /**
@@ -26,7 +28,7 @@ type AppliancesTabProps = {
  * now and, for the two that are used in passing (the feeder, the litter box),
  * the one action that matters. Filters for what runs and what needs someone.
  */
-export function AppliancesTab({ appliances, hiddenAppliances, areas, states, run, isAdmin, onOpen, onShow }: AppliancesTabProps) {
+export function AppliancesTab({ appliances, hiddenAppliances, areas, states, run, isAdmin, onOpen, onShow, onOpenTypes }: AppliancesTabProps) {
   const { t } = useI18n();
   const status = useApplianceStatus();
   const [filter, setFilter] = useState<Filter>('all');
@@ -90,6 +92,12 @@ export function AppliancesTab({ appliances, hiddenAppliances, areas, states, run
           </div>
         </section>
       ))}
+
+      {isAdmin && onOpenTypes ? (
+        <button type="button" className="ui-button cx-eq-start" onClick={onOpenTypes}>
+          {t('equipment.types.open')}
+        </button>
+      ) : null}
 
       {isAdmin && hiddenAppliances.length > 0 ? (
         <section className="cx-eq-section" aria-labelledby={hiddenTitleId}>

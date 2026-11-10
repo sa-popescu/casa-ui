@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { ChevronLeft, EyeOff, Power } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
@@ -7,6 +7,8 @@ import { ConfirmBar, RemainingEntities, isOff, type RunService } from './applian
 import { APPLIANCE_BLOCKS } from './applianceBlocks';
 import { claimedEntityIds, type Appliance } from './applianceModel';
 import { useApplianceStatus } from './applianceStatus';
+import { useProfileText } from './useProfileText';
+import type { ProfileText } from '../profiles/profileTypes';
 
 type AppliancePageProps = {
   appliance: Appliance;
@@ -19,6 +21,11 @@ type AppliancePageProps = {
   onBack: () => void;
   onSetHidden: (hidden: boolean) => void;
   onOpenChannels?: () => void;
+  // For administrators: the kinds an appliance can be said to be, the one
+  // it was said to be (null: recognised by itself), and saying so.
+  profileChoices?: ReadonlyArray<{ id: string; name: ProfileText }>;
+  pinnedProfile?: string | null;
+  onSetProfile?: (profileId: string | null) => void;
 };
 
 // The domain whose turn_on and turn_off switch the appliance as a whole.
@@ -29,8 +36,24 @@ const POWER_DOMAINS = new Set(['climate', 'humidifier', 'fan', 'media_player', '
  * says, on and off), the blocks of its profile, then every other control,
  * setting and reading Home Assistant has for it.
  */
-export function AppliancePage({ appliance, areaName, states, run, callApi, isAdmin, hidden, onBack, onSetHidden, onOpenChannels }: AppliancePageProps) {
+export function AppliancePage({
+  appliance,
+  areaName,
+  states,
+  run,
+  callApi,
+  isAdmin,
+  hidden,
+  onBack,
+  onSetHidden,
+  onOpenChannels,
+  profileChoices,
+  pinnedProfile = null,
+  onSetProfile,
+}: AppliancePageProps) {
   const { t } = useI18n();
+  const profileText = useProfileText();
+  const profileSelectId = useId();
   const status = useApplianceStatus()(appliance, states);
   const [confirmHide, setConfirmHide] = useState(false);
   const primary = appliance.primaryEntityId;
@@ -98,6 +121,18 @@ export function AppliancePage({ appliance, areaName, states, run, callApi, isAdm
           </div>
         </div>
       )}
+
+      {isAdmin && profileChoices && onSetProfile ? (
+        <div className="cx-eq-kind">
+          <label htmlFor={profileSelectId}>{t('equipment.appliance.kind')}</label>
+          <select id={profileSelectId} value={pinnedProfile ?? ''} onChange={(event) => onSetProfile(event.target.value || null)}>
+            <option value="">{t('equipment.appliance.kindAuto', { name: pinnedProfile ? '…' : profileText(appliance.profile.name) })}</option>
+            {profileChoices.map((choice) => (
+              <option key={choice.id} value={choice.id}>{profileText(choice.name)}</option>
+            ))}
+          </select>
+        </div>
+      ) : null}
 
       {isAdmin ? (
         confirmHide ? (

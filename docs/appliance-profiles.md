@@ -121,10 +121,67 @@ Assistant administrator writes it.
 - `profiles/recognizeDevice.test.ts` and `profileValidation.test.ts` cover
   what counts as an appliance and what the checks refuse.
 
+## Patterns
+
+A name pattern (`name` in a selector, `text` in a condition) lives in the
+shared configuration and runs on every screen, where a backtracking
+expression could hang the very page that would fix it. So only a subset is
+compiled (`isSafePattern` in `compileProfile.ts`): literals, classes, groups,
+alternatives, anchors and at most eight optional parts ("?"), with no
+repetition ("*", "+", "{n}"), no look-around and no back-references, 160
+characters at most. Anything else matches nothing. Matching ignores case and
+accents (both sides go through `stripMarks`), so "Hrănitor" and "hranitor"
+are the same, and so are the two encodings of "ș".
+
+## The editor
+
+Dispozitive › Aparate › "Tipuri de aparate" (also a row under Settings ›
+Administration), for those who may change the household's configuration. The
+code is in `src/compact/equipment/profileEditor/`:
+
+- `ProfilesListPage`: every kind with what it is (from Casa UI, changed, the
+  household's own, switched off) and how many devices it has now; a copy of
+  any kind starts a new one; the rules for devices no kind recognises;
+- `ProfileEditorPage`: one page, five sections (name and icon, recognition,
+  parts, card, page). `editorModel.ts` holds the logic without React and is
+  tested by itself;
+- recognition has a fixed shape, so there is no and/or to choose: every
+  requirement must hold, any one condition meets a requirement, and hints and
+  exclusions sit under "More". Values are picked from what the house has;
+  names are typed as words (compiled to escaped literals), and a pattern that
+  says more than words is shown as it is and checked;
+- the match list (`MatchList`, `useDraftHouse`) is redone on every change:
+  which devices the draft recognises and through which condition, which kind
+  each device ends up with, what the others lack, and, in the save bar, which
+  devices a save would move to another kind;
+- nothing reaches the house until Save. A built-in profile stores only the
+  fields that differ from the shipped one (`storedOf`), so the rest keeps
+  following later versions; each section has its own "Original", and the
+  whole profile can go back or be switched off. A part taken away (no card
+  action) is stored as null. The block list is stored whole once changed, so
+  it does not pick up a block a later version adds until it is reset;
+- saving is compare-and-set on the shared document: a change is a function
+  of the settings as they are now (`useApplianceSettings.save`), so edits of
+  different things merge, and an edit of the same profile by someone else
+  asks: keep editing, save mine, or drop mine. A document written by a newer
+  Casa UI is shown and never written back;
+- lists are reordered with up and down buttons, never by dragging, and every
+  repeated control is at least 44 px; the page works at 320 px wide;
+- a card's action is a service of its entity's own domain, on the entity of
+  a slot (never an entity id from the data), and is never offered on a lock,
+  an alarm or a cover (`quickActionOf`);
+- on an appliance's page an administrator can say which kind the device is
+  ("Tipul aparatului"), which wins over recognition.
+
+The choices follow a survey of comparable products and editors; the main
+ones: explain every match, no boolean operators to
+choose, explicit save, sparse overrides with a reset beside what changed,
+no free regular expressions.
+
 ## Next
 
-The profile editor in Settings (duplicate, change, reset a profile, with the
-devices it matches shown live), "Edit page" per device with a notice in
-Activity when a new appliance shows, then custom actions (any Home Assistant
-service with fixed data checked against its schema), status line templates
-and consumables.
+"Edit page" per device (pinned controls, hidden entities, renames) with a
+notice in Activity when a new appliance shows, then custom actions (any Home
+Assistant service with fixed data checked against its schema), status line
+templates, consumables, undo inside the draft and a notice when a built-in
+profile changed under an override.
