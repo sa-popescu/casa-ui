@@ -4,7 +4,7 @@ import { useI18n } from '../../../i18n/I18nProvider';
 import { RangeField } from '../../detail/DetailParts';
 import { ActionButton, isOff, listAttr, numberAttr, stringAttr } from './applianceControls';
 import type { PanelProps } from './AppliancePanels';
-import type { Appliance, ApplianceEntity } from './applianceModel';
+import { slotEntity, type Appliance } from './applianceModel';
 
 /**
  * The TV: its sound, what it shows (an app or an input), a remote, and the
@@ -58,25 +58,11 @@ const KEYBOARD: Record<string, RemoteKey> = {
 };
 
 function tvSlots(appliance: Appliance) {
-  const visible = (entity: ApplianceEntity) => !entity.hidden;
-  const buttons = appliance.entities.filter((entity) => entity.domain === 'button' && visible(entity));
   return {
-    remote: appliance.entities.find((entity) => entity.domain === 'remote' && visible(entity)),
-    restart: buttons.find((entity) => entity.deviceClass === 'restart' || /restart|reboot/i.test(`${entity.originalName} ${entity.entityId}`)),
-    terminate: buttons.find((entity) => /terminate|close.?apps|opre[sș]te.?aplica/i.test(`${entity.originalName} ${entity.entityId}`)),
+    remote: slotEntity(appliance, 'remote'),
+    restart: slotEntity(appliance, 'restart'),
+    terminate: slotEntity(appliance, 'terminate'),
   };
-}
-
-export function tvEntityIds(appliance: Appliance) {
-  const slots = tvSlots(appliance);
-  return new Set([
-    appliance.primaryEntityId ?? '',
-    slots.remote?.entityId ?? '',
-    slots.restart?.entityId ?? '',
-    slots.terminate?.entityId ?? '',
-    // The TV's own players behind the household's one.
-    ...appliance.entities.filter((entity) => entity.domain === 'media_player').map((entity) => entity.entityId),
-  ]);
 }
 
 export function TvPanel({ appliance, states, run, onOpenChannels }: PanelProps & { onOpenChannels?: () => void }) {

@@ -1,0 +1,74 @@
+import { describe, expect, it } from 'vitest';
+import { compilePattern, compileSelector, MAX_PATTERN_LENGTH } from './compileProfile';
+import { completeProfile, parseCondition, parseProfileFields, parseQuick, parseSelector } from './profileValidation';
+
+describe('a profile read from the shared configuration', () => {
+  it('keeps the parts that check out and drops the others', () => {
+    const fields = parseProfileFields({
+      icon: 'fan',
+      order: 5,
+      status: 'no-such-line',
+      blocks: [{ type: 'climate' }, { type: 'no-such-block' }],
+      layout: 'sideways',
+      extra: 'ignored',
+    });
+    expect(fields).toEqual({ icon: 'fan', order: 5 });
+  });
+
+  it('takes the household words, never a catalogue key', () => {
+    expect(parseProfileFields({ name: { text: { ro: ' Pompă ', de: 'Pumpe' } } }).name).toEqual({ text: { ro: 'Pompă' } });
+    expect(parseProfileFields({ name: { key: 'equipment.profile.fan' } }).name).toBeUndefined();
+  });
+
+  it('refuses patterns that do not compile or are too long, and selectors that name nothing', () => {
+    expect(parseSelector({ name: '(unclosed' })).toBeNull();
+    expect(parseSelector({ name: 'a'.repeat(MAX_PATTERN_LENGTH + 1) })).toBeNull();
+    expect(parseSelector({})).toBeNull();
+    expect(parseSelector({ domain: ['Switch'] })).toBeNull();
+    expect(parseCondition({ text: '' })).toBeNull();
+    expect(parseCondition({ entity: { domain: ['switch'] }, includeHidden: true })).toEqual({ entity: { domain: ['switch'] }, includeHidden: true });
+  });
+
+  it("never lets a card's action choose its own entity", () => {
+    const label = { text: { en: 'Go' } };
+    expect(parseQuick({ slot: 'primary', service: 'press', label })).toEqual({ slot: 'primary', service: 'press', label });
+    expect(parseQuick({ slot: 'primary', service: 'press', label, data: { entity_id: 'lock.front_door' } })).toBeNull();
+    expect(parseQuick({ slot: 'primary', service: 'lock.unlock', label })).toBeNull();
+  });
+
+  it('completes a profile of its own only with a name, icon, recognition, slots, status line and blocks', () => {
+    const fields = parseProfileFields({
+      name: { text: { en: 'Pump' } },
+      icon: 'waves',
+      match: { require: [[{ text: 'pump' }]], base: 10 },
+      slots: {},
+      status: 'generic',
+      blocks: [],
+    });
+    expect(completeProfile('pump', fields)).toMatchObject({ id: 'pump', order: 95 });
+    expect(completeProfile('pump', { ...fields, match: undefined })).toBeNull();
+    expect(completeProfile('Bad id', fields)).toBeNull();
+  });
+});
+
+describe('compiled patterns', () => {
+  it('match without regard to case, on the integration name or the id without its domain', () => {
+    const test = compileSelector({ domain: ['button'], name: '^clean$' });
+    const entity = { entityId: 'button.litter_clean', domain: 'button', originalName: 'Clean', category: null, hidden: false };
+    expect(test(entity, {})).toBe(true);
+    expect(test({ ...entity, originalName: 'Deep clean', entityId: 'button.clean' }, {})).toBe(true);
+    expect(test({ ...entity, originalName: 'Deep clean', entityId: 'button.deep_clean' }, {})).toBe(false);
+  });
+
+  it('read the device class from the state when the registry has none', () => {
+    const test = compileSelector({ deviceClass: ['tv'] });
+    const entity = { entityId: 'media_player.tv', domain: 'media_player', originalName: '', category: null, hidden: false };
+    expect(test(entity, { 'media_player.tv': { state: 'on', rawAttributes: { device_class: 'tv' } } })).toBe(true);
+    expect(test(entity, {})).toBe(false);
+  });
+
+  it('give nothing for an invalid source', () => {
+    expect(compilePattern('[')).toBeNull();
+    expect(compilePattern('')).toBeNull();
+  });
+});

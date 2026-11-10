@@ -1,0 +1,79 @@
+/**
+ * What a profile may name, as plain lists: the blocks a page is built from,
+ * the ways a card puts an appliance in one line, the icons. The drawing is
+ * in src/compact/equipment/appliances (applianceBlocks.tsx, statusPresets.ts,
+ * profileIcons.ts); a test keeps those and these lists the same, so the
+ * profile engine and its checks stay free of React.
+ *
+ * A block "claims" the slots whose entities it draws; the page lists every
+ * entity no block claimed under the blocks, so nothing is shown twice and
+ * nothing is out of reach.
+ */
+
+export const BLOCK_CATALOGUE = {
+  climate: { claims: ['primary', 'features'] },
+  humidifier: { claims: ['primary', 'mist'] },
+  fan: { claims: ['primary'] },
+  tv: { claims: ['primary', 'remote', 'restart', 'terminate', 'players'] },
+  litter: {
+    claims: [
+      'weight',
+      'uses',
+      'time',
+      'clean',
+      'empty',
+      'deodorize',
+      'calibrate',
+      'autoClean',
+      'autoDeodorize',
+      'delay',
+      'interval',
+      'sensitivity',
+      'capacity',
+      'sand',
+      'childLock',
+      'presence',
+      'events',
+    ],
+  },
+  feeder: { claims: ['primary', 'amount', 'status', 'last'] },
+  fridge: { claims: ['primary'] },
+  plug: { claims: ['primary', 'readings'] },
+} as const satisfies Record<string, { claims: readonly string[] }>;
+
+export type BlockType = keyof typeof BLOCK_CATALOGUE;
+
+export const BLOCK_TYPES = Object.keys(BLOCK_CATALOGUE) as BlockType[];
+
+export function isBlockType(value: string): value is BlockType {
+  return Object.hasOwn(BLOCK_CATALOGUE, value);
+}
+
+export const STATUS_PRESET_NAMES = ['climate', 'humidifier', 'fan', 'tv', 'fridge', 'feeder', 'litter', 'plug', 'generic'] as const;
+
+export type StatusPresetName = (typeof STATUS_PRESET_NAMES)[number];
+
+export const ICON_NAMES = [
+  'air-vent',
+  'tv',
+  'cat',
+  'droplets',
+  'fan',
+  'paw-print',
+  'plug',
+  'refrigerator',
+  'sparkles',
+  'cpu',
+  'washing-machine',
+  'microwave',
+  'heater',
+  'lamp',
+  'coffee',
+  'bot',
+  'thermometer',
+  'zap',
+  'waves',
+  'wind',
+] as const;
+
+export type IconName = (typeof ICON_NAMES)[number];

@@ -1,27 +1,12 @@
-import { useState, type ReactNode } from 'react';
+import { useState } from 'react';
 import { ChevronLeft, EyeOff, Power } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { ConfirmBar, RemainingEntities, isOff, type RunService } from './applianceControls';
-import type { Appliance } from './applianceModel';
-import {
-  ClimatePanel,
-  FanPanel,
-  FeederPanel,
-  FridgePanel,
-  HumidifierPanel,
-  PlugPanel,
-  climateEntityIds,
-  fanEntityIds,
-  feederEntityIds,
-  fridgeEntityIds,
-  humidifierEntityIds,
-  plugEntityIds,
-} from './AppliancePanels';
+import { APPLIANCE_BLOCKS } from './applianceBlocks';
+import { claimedEntityIds, type Appliance } from './applianceModel';
 import { useApplianceStatus } from './applianceStatus';
-import { LitterPanel, litterEntityIds } from './LitterPanel';
-import { TvPanel, tvEntityIds } from './TvPanel';
 
 type AppliancePageProps = {
   appliance: Appliance;
@@ -39,32 +24,9 @@ type AppliancePageProps = {
 // The domain whose turn_on and turn_off switch the appliance as a whole.
 const POWER_DOMAINS = new Set(['climate', 'humidifier', 'fan', 'media_player', 'switch', 'vacuum']);
 
-function shownBy(appliance: Appliance): Set<string> {
-  switch (appliance.kind) {
-    case 'climate':
-      return climateEntityIds(appliance);
-    case 'humidifier':
-      return humidifierEntityIds(appliance);
-    case 'fan':
-      return fanEntityIds(appliance);
-    case 'tv':
-      return tvEntityIds(appliance);
-    case 'litter':
-      return litterEntityIds(appliance);
-    case 'feeder':
-      return feederEntityIds(appliance);
-    case 'fridge':
-      return fridgeEntityIds(appliance);
-    case 'plug':
-      return plugEntityIds(appliance);
-    default:
-      return new Set();
-  }
-}
-
 /**
  * Dispozitive › Aparate › one appliance: its header (where it is, what it
- * says, on and off), the part drawn for its kind, then every other control,
+ * says, on and off), the blocks of its profile, then every other control,
  * setting and reading Home Assistant has for it.
  */
 export function AppliancePage({ appliance, areaName, states, run, callApi, isAdmin, hidden, onBack, onSetHidden, onOpenChannels }: AppliancePageProps) {
@@ -74,43 +36,19 @@ export function AppliancePage({ appliance, areaName, states, run, callApi, isAdm
   const primary = appliance.primaryEntityId;
   const primaryDomain = primary?.split('.', 1)[0] ?? '';
   const primaryState = primary ? states[primary] : undefined;
-  const canPower = Boolean(primary) && POWER_DOMAINS.has(primaryDomain) && appliance.kind !== 'feeder' && appliance.kind !== 'fridge';
+  const canPower = Boolean(primary) && POWER_DOMAINS.has(primaryDomain);
   const on = !isOff(primaryState?.state);
-  const panelProps = { appliance, states, run };
+  const blockProps = { appliance, states, run, callApi, onOpenChannels };
   const sub = [areaName, [appliance.manufacturer, appliance.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
 
-  let panel: ReactNode = null;
-  switch (appliance.kind) {
-    case 'climate':
-      panel = <ClimatePanel {...panelProps} />;
-      break;
-    case 'humidifier':
-      panel = <HumidifierPanel {...panelProps} />;
-      break;
-    case 'fan':
-      panel = <FanPanel {...panelProps} />;
-      break;
-    case 'tv':
-      panel = <TvPanel {...panelProps} onOpenChannels={onOpenChannels} />;
-      break;
-    case 'litter':
-      panel = <LitterPanel {...panelProps} callApi={callApi} />;
-      break;
-    case 'feeder':
-      panel = <FeederPanel {...panelProps} />;
-      break;
-    case 'fridge':
-      panel = <FridgePanel {...panelProps} />;
-      break;
-    case 'plug':
-      panel = <PlugPanel {...panelProps} />;
-      break;
-    default:
-      panel = null;
-  }
-  // The kinds drawn in two columns of their own (the TV, the litter box)
-  // take the page's width; the others sit in the left column.
-  const wide = appliance.kind === 'tv' || appliance.kind === 'litter';
+  const panel = appliance.profile.blocks.map((block, index) => {
+    const Block = APPLIANCE_BLOCKS[block.type as keyof typeof APPLIANCE_BLOCKS];
+    return Block ? <Block key={`${block.type}-${index}`} {...blockProps} /> : null;
+  });
+  const shown = claimedEntityIds(appliance);
+  // Blocks drawn in two columns of their own (the TV, the litter box) take
+  // the page's width; the others sit in the left column.
+  const wide = appliance.profile.layout === 'wide';
 
   return (
     <div className="cx-page cx-equipment cx-eq-detail" data-testid="appliance-page">
@@ -148,7 +86,7 @@ export function AppliancePage({ appliance, areaName, states, run, callApi, isAdm
           {panel}
           <div className="cx-eq-columns">
             <div className="cx-eq-column">
-              <RemainingEntities entities={appliance.entities} states={states} run={run} shown={shownBy(appliance)} />
+              <RemainingEntities entities={appliance.entities} states={states} run={run} shown={shown} />
             </div>
           </div>
         </>
@@ -156,7 +94,7 @@ export function AppliancePage({ appliance, areaName, states, run, callApi, isAdm
         <div className="cx-eq-columns">
           <div className="cx-eq-column">{panel}</div>
           <div className="cx-eq-column">
-            <RemainingEntities entities={appliance.entities} states={states} run={run} shown={shownBy(appliance)} />
+            <RemainingEntities entities={appliance.entities} states={states} run={run} shown={shown} />
           </div>
         </div>
       )}

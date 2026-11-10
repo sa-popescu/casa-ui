@@ -1,24 +1,12 @@
 import { useId, useState } from 'react';
-import { AirVent, Cat, Cpu, Droplets, Fan, PawPrint, Plug, Refrigerator, Sparkles, Tv, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { HaArea } from '../../../hooks/useHaLiveConnection';
 import type { HaEntityStateMap } from '../../../types/ha';
 import type { RunService } from './applianceControls';
-import { findEntity, type Appliance, type ApplianceKind } from './applianceModel';
+import { profileIcon } from './applianceBlocks';
+import { slotEntity, type Appliance } from './applianceModel';
 import { useApplianceStatus } from './applianceStatus';
-
-export const APPLIANCE_ICONS: Record<ApplianceKind, LucideIcon> = {
-  climate: AirVent,
-  tv: Tv,
-  litter: Cat,
-  humidifier: Droplets,
-  fan: Fan,
-  feeder: PawPrint,
-  fridge: Refrigerator,
-  plug: Plug,
-  vacuum: Sparkles,
-  other: Cpu,
-};
+import { useProfileText } from './useProfileText';
 
 type Filter = 'all' | 'on' | 'attention';
 
@@ -144,23 +132,19 @@ function ApplianceTile({
   run: RunService;
   onOpen: () => void;
 }) {
-  const { t } = useI18n();
-  const Icon = APPLIANCE_ICONS[appliance.kind];
-  // The one action worth a tap from the list.
+  const text = useProfileText();
+  const Icon = profileIcon(appliance.profile.icon);
+  // The one action worth a tap from the list: a service of its entity's own domain.
+  const action = appliance.profile.quick;
+  const target = action ? slotEntity(appliance, action.slot) : undefined;
   const quick =
-    appliance.kind === 'feeder' && appliance.primaryEntityId
-      ? { label: t('equipment.feeder.feedShort'), run: () => void run('number', 'set_value', { entity_id: appliance.primaryEntityId, value: 1 }) }
-      : appliance.kind === 'litter'
-        ? (() => {
-            const clean = findEntity(appliance, 'button', /^clean$|(^|_)clean$/i);
-            return clean ? { label: t('equipment.litter.cleanShort'), run: () => void run('button', 'press', { entity_id: clean.entityId }) } : null;
-          })()
-        : null;
-  const quickUnavailable = (() => {
-    if (!quick) return true;
-    const target = appliance.kind === 'feeder' ? appliance.primaryEntityId : findEntity(appliance, 'button', /^clean$|(^|_)clean$/i)?.entityId;
-    return !target || !states[target] || states[target]?.state === 'unavailable';
-  })();
+    action && target
+      ? {
+          label: text(action.label),
+          run: () => void run(target.domain, action.service, { ...action.data, entity_id: target.entityId }),
+        }
+      : null;
+  const quickUnavailable = !target || !states[target.entityId] || states[target.entityId]?.state === 'unavailable';
   const tile = (
     <button
       type="button"

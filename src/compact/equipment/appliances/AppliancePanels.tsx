@@ -4,12 +4,13 @@ import type { TranslationKey } from '../../../i18n/translations';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { BigStepper, ChoiceRow, OptionGrid, RangeField, optionLabel, type DetailOption } from '../../detail/DetailParts';
 import { ActionButton, ControlRow, EntityRow, NumberControl, isOff, listAttr, numberAttr, stringAttr, useFormatValue, useReading, type RunService } from './applianceControls';
-import { findEntity, type Appliance, type ApplianceEntity } from './applianceModel';
+import { slotEntities, slotEntity, type Appliance, type ApplianceEntity } from './applianceModel';
 
 /**
- * The main part of an appliance's page, by kind. Each panel draws what the
- * appliance is for (the temperature, the humidity, the speed, a meal) and
- * says which entities it drew, so the page lists the others under it.
+ * The blocks of an appliance's page that draw what the appliance is for (the
+ * temperature, the humidity, the speed, a meal). Each reads its parts from
+ * the profile's slots; which slots it draws is in profileCatalogue.ts, so the
+ * page lists the other entities under it.
  */
 
 export type PanelProps = { appliance: Appliance; states: HaEntityStateMap; run: RunService };
@@ -66,13 +67,6 @@ function climateSwitchHint(entity: ApplianceEntity): TranslationKey | undefined 
   return CLIMATE_SWITCH_HINTS.find(([pattern]) => pattern.test(text))?.[1];
 }
 
-export function climateEntityIds(appliance: Appliance) {
-  return new Set([
-    appliance.primaryEntityId ?? '',
-    ...appliance.entities.filter((entity) => entity.domain === 'switch' && entity.category !== 'diagnostic').map((entity) => entity.entityId),
-  ]);
-}
-
 export function ClimatePanel({ appliance, states, run }: PanelProps) {
   const { t } = useI18n();
   const label = useOptionLabel();
@@ -92,7 +86,7 @@ export function ClimatePanel({ appliance, states, run }: PanelProps) {
   const swingModes = listAttr(state, 'swing_modes');
   const fanMode = stringAttr(state, 'fan_mode');
   const swingMode = stringAttr(state, 'swing_mode');
-  const switches = appliance.entities.filter((entity) => entity.domain === 'switch' && !entity.hidden && entity.category !== 'diagnostic');
+  const switches = slotEntities(appliance, 'features');
   const setTarget = (value: number) =>
     void run('climate', 'set_temperature', { ...id, temperature: Number(Math.min(max, Math.max(min, value)).toFixed(1)) });
 
@@ -172,10 +166,6 @@ export function ClimatePanel({ appliance, states, run }: PanelProps) {
 
 // ── Humidifier ─────────────────────────────────────────────────────────────
 
-export function humidifierEntityIds(appliance: Appliance) {
-  return new Set([appliance.primaryEntityId ?? '', findEntity(appliance, 'number', /mist/i)?.entityId ?? '']);
-}
-
 export function HumidifierPanel({ appliance, states, run }: PanelProps) {
   const { t } = useI18n();
   const label = useOptionLabel();
@@ -189,7 +179,7 @@ export function HumidifierPanel({ appliance, states, run }: PanelProps) {
   const current = numberAttr(state, 'current_humidity');
   const modes = listAttr(state, 'available_modes');
   const mode = stringAttr(state, 'mode');
-  const mist = findEntity(appliance, 'number', /mist/i);
+  const mist = slotEntity(appliance, 'mist');
   const setTarget = (value: number) => void run('humidifier', 'set_humidity', { ...id, humidity: Math.min(max, Math.max(min, Math.round(value))) });
   return (
     <>
@@ -235,10 +225,6 @@ export function HumidifierPanel({ appliance, states, run }: PanelProps) {
 
 const FAN_DIRECTION = 4;
 const FAN_OSCILLATE = 2;
-
-export function fanEntityIds(appliance: Appliance) {
-  return new Set([appliance.primaryEntityId ?? '']);
-}
 
 export function FanPanel({ appliance, states, run }: PanelProps) {
   const { t } = useI18n();
@@ -322,15 +308,11 @@ export function FanPanel({ appliance, states, run }: PanelProps) {
 
 function feederSlots(appliance: Appliance) {
   return {
-    feed: appliance.primaryEntityId ? appliance.entities.find((entity) => entity.entityId === appliance.primaryEntityId) : undefined,
-    amount: findEntity(appliance, 'number', /feed.?amount|portion/i),
-    status: findEntity(appliance, 'sensor', /stare|status|state/i),
-    last: findEntity(appliance, 'sensor', /last/i),
+    feed: slotEntity(appliance, 'primary'),
+    amount: slotEntity(appliance, 'amount'),
+    status: slotEntity(appliance, 'status'),
+    last: slotEntity(appliance, 'last'),
   };
-}
-
-export function feederEntityIds(appliance: Appliance) {
-  return new Set(Object.values(feederSlots(appliance)).map((entity) => entity?.entityId ?? ''));
 }
 
 export function FeederPanel({ appliance, states, run }: PanelProps) {
@@ -384,10 +366,6 @@ export function FeederPanel({ appliance, states, run }: PanelProps) {
 
 // ── Fridge ─────────────────────────────────────────────────────────────────
 
-export function fridgeEntityIds(appliance: Appliance) {
-  return new Set([appliance.primaryEntityId ?? '']);
-}
-
 export function FridgePanel({ appliance, states, run }: PanelProps) {
   const { t } = useI18n();
   const format = useFormatValue();
@@ -423,23 +401,10 @@ export function FridgePanel({ appliance, states, run }: PanelProps) {
 
 // ── Smart plug ─────────────────────────────────────────────────────────────
 
-function plugReadings(appliance: Appliance) {
-  return appliance.entities.filter(
-    (entity) =>
-      entity.domain === 'sensor' &&
-      !entity.hidden &&
-      (entity.deviceClass === 'power' || entity.deviceClass === 'energy' || entity.deviceClass === 'voltage' || entity.deviceClass === 'current'),
-  );
-}
-
-export function plugEntityIds(appliance: Appliance) {
-  return new Set([appliance.primaryEntityId ?? '', ...plugReadings(appliance).map((entity) => entity.entityId)]);
-}
-
 export function PlugPanel({ appliance, states }: PanelProps) {
   const { t } = useI18n();
   const reading = useReading();
-  const readings = plugReadings(appliance);
+  const readings = slotEntities(appliance, 'readings');
   return (
     <>
       {!appliance.primaryEntityId ? <p className="cx-eq-warning">{t('equipment.plug.noSwitch')}</p> : null}

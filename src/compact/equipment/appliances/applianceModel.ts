@@ -1,28 +1,21 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
+import { BUILT_IN_PROFILES } from '../profiles/builtIn';
+import { compileProfile, resolveSlots, type CompiledProfile, type DeviceFacts } from '../profiles/compileProfile';
+import { BLOCK_CATALOGUE, isBlockType } from '../profiles/profileCatalogue';
+import { DEFAULT_APPLIANCE_RULES, recognizeDevice, type ApplianceRules } from '../profiles/recognizeDevice';
 
 /**
  * The appliances of the house, read from Home Assistant's registries: the
- * air conditioner, the TV, the litter box and the like. Lights, cameras,
- * sensors and the screens running Casa UI have pages of their own, so a
- * device counts only when it is one of the kinds below.
+ * air conditioner, the TV, the litter box and the like. Which device is which
+ * kind, and which of its entities plays which part, is the profiles' business
+ * (src/compact/equipment/profiles); this file turns the registries into what
+ * they read and puts the result in order.
  *
  * Every entity of an appliance is kept (its controls, its settings, its
  * readings), so its page can offer everything Home Assistant knows about it,
- * the parts it draws specially and the rest in plain rows.
+ * the parts its blocks draw and the rest in plain rows.
  */
-
-export type ApplianceKind =
-  | 'climate'
-  | 'tv'
-  | 'litter'
-  | 'humidifier'
-  | 'fan'
-  | 'feeder'
-  | 'fridge'
-  | 'plug'
-  | 'vacuum'
-  | 'other';
 
 export type ApplianceEntity = {
   entityId: string;
@@ -46,9 +39,12 @@ export type Appliance = {
   manufacturer?: string;
   model?: string;
   platform?: string;
-  kind: ApplianceKind;
+  // What kind of appliance it is, and so how its card and page look.
+  profile: CompiledProfile;
   // What the page and the card are about: the climate entity, the TV's player…
   primaryEntityId: string | null;
+  // The entities of each part the profile names, in entity id order.
+  slots: Record<string, ApplianceEntity[]>;
   entities: ApplianceEntity[];
 };
 
@@ -56,23 +52,21 @@ type DiscoverInput = {
   entities: readonly HaEntityRegistryEntry[];
   devices: readonly HaDeviceRegistryEntry[];
   states: HaEntityStateMap;
+  // The profiles in use, compiled; the built-in ones when left out.
+  profiles?: readonly CompiledProfile[];
+  rules?: ApplianceRules;
+  // By device id, the profile the household says a device is.
+  deviceProfiles?: Readonly<Record<string, string>>;
 };
 
-// Pages of their own elsewhere: the screens (Dispozitive › Ecrane), music
-// players, phones.
-const SKIPPED_PLATFORMS = new Set(['casaui', 'music_assistant', 'spotify', 'mobile_app', 'cast', 'dlna_dmr']);
-// Controls a device may have without being an appliance (a bulb has its
-// start-up settings, a motion sensor its delays): only these count for an
-// integration's otherwise unknown device.
-const CONTROL_DOMAINS = new Set(['switch', 'number', 'select', 'button', 'lock', 'siren', 'valve', 'text']);
-const PLUG_PLATFORMS = new Set(['tplink', 'tapo', 'shelly', 'sonoff', 'tuya', 'meross', 'kasa']);
+let builtInCompiled: CompiledProfile[] | null = null;
+function builtInProfiles() {
+  builtInCompiled ??= BUILT_IN_PROFILES.map(compileProfile);
+  return builtInCompiled;
+}
 
 function domainOf(entityId: string) {
   return entityId.split('.', 1)[0] ?? '';
-}
-
-function textOf(value: string | undefined) {
-  return (value ?? '').toLowerCase();
 }
 
 function stripDeviceName(label: string, deviceName: string) {
@@ -109,76 +103,11 @@ function deviceDisplayName(device: HaDeviceRegistryEntry) {
   return (device.nameByUser ?? device.name ?? '').trim();
 }
 
-function hasOriginal(entities: readonly ApplianceEntity[], pattern: RegExp) {
-  return entities.some((entity) => pattern.test(entity.originalName) || pattern.test(entity.entityId));
+function deviceText(device: HaDeviceRegistryEntry) {
+  return [device.name, device.nameByUser, device.model, device.manufacturer].map((part) => part ?? '').join(' ');
 }
 
-function isTvPlayer(entity: ApplianceEntity, states: HaEntityStateMap) {
-  if (entity.domain !== 'media_player') return false;
-  const deviceClass = entity.deviceClass ?? states[entity.entityId]?.rawAttributes?.device_class;
-  return deviceClass === 'tv';
-}
-
-/** What kind of appliance a device is, or null when it is not one. */
-export function classifyAppliance(
-  device: HaDeviceRegistryEntry,
-  entities: readonly ApplianceEntity[],
-  states: HaEntityStateMap,
-  platform: string | undefined,
-): ApplianceKind | null {
-  const visible = entities.filter((entity) => !entity.hidden);
-  if (visible.length === 0) return null;
-  const domains = new Set(visible.map((entity) => entity.domain));
-  // A camera's settings belong to the camera, on the Security page.
-  if (domains.has('camera')) return null;
-  const text = `${textOf(device.name)} ${textOf(device.nameByUser)} ${textOf(device.model)} ${textOf(device.manufacturer)}`;
-
-  if (domains.has('climate')) return 'climate';
-  if (domains.has('humidifier')) return 'humidifier';
-  if (domains.has('vacuum')) return 'vacuum';
-  if (domains.has('water_heater') || domains.has('lawn_mower')) return 'other';
-  if (/litter|litier/.test(text) || hasOriginal(entities, /induction.?clean/i)) return 'litter';
-  if (/feeder|hr[aă]nitor/.test(text) || hasOriginal(entities, /manual.?feed/i)) return 'feeder';
-  if (/refrigerator|fridge|frigider|freezer|congelator/.test(text)) return 'fridge';
-  if (domains.has('fan')) return 'fan';
-  if (entities.some((entity) => isTvPlayer(entity, states)) || (domains.has('remote') && /\btv\b|bravia|televiz/.test(text))) {
-    return 'tv';
-  }
-  const hasPower = visible.some((entity) => entity.domain === 'sensor' && entity.deviceClass === 'power');
-  if (hasPower && (/plug|socket|priz/.test(text) || PLUG_PLATFORMS.has(platform ?? ''))) return 'plug';
-  if (platform === 'tuya_local') {
-    const controls = visible.filter((entity) => CONTROL_DOMAINS.has(entity.domain) && entity.category !== 'diagnostic');
-    if (controls.length >= 2 && !domains.has('light')) return 'other';
-  }
-  return null;
-}
-
-function primaryOf(kind: ApplianceKind, entities: readonly ApplianceEntity[], states: HaEntityStateMap) {
-  const first = (domain: string, filter: (entity: ApplianceEntity) => boolean = () => true) =>
-    entities.find((entity) => entity.domain === domain && !entity.hidden && filter(entity))?.entityId ??
-    entities.find((entity) => entity.domain === domain && filter(entity))?.entityId ??
-    null;
-  switch (kind) {
-    case 'climate':
-      return first('climate');
-    case 'humidifier':
-      return first('humidifier');
-    case 'fan':
-      return first('fan');
-    case 'vacuum':
-      return first('vacuum');
-    case 'tv':
-      return first('media_player', (entity) => isTvPlayer(entity, states)) ?? first('media_player') ?? first('remote');
-    case 'plug':
-      return first('switch', (entity) => entity.category === null);
-    case 'feeder':
-      return entities.find((entity) => entity.domain === 'number' && /manual.?feed|_feed$/i.test(`${entity.originalName} ${entity.entityId}`))?.entityId ?? null;
-    case 'fridge':
-      return first('number', (entity) => /temperature/i.test(`${entity.originalName} ${entity.entityId}`));
-    default:
-      return null;
-  }
-}
+type Draft = Omit<Appliance, 'slots' | 'primaryEntityId'>;
 
 /**
  * A TV usually reaches Home Assistant through several integrations, and a
@@ -187,14 +116,14 @@ function primaryOf(kind: ApplianceKind, entities: readonly ApplianceEntity[], st
  * one TV's own player is hidden and exactly one such universal TV player
  * exists, it stands in for the TV's.
  */
-function linkUniversalTvPlayer(appliances: Appliance[], entities: readonly HaEntityRegistryEntry[], states: HaEntityStateMap) {
+function adoptUniversalPlayer(drafts: Draft[], entities: readonly HaEntityRegistryEntry[], states: HaEntityStateMap) {
   const registryById = new Map(entities.map((entry) => [entry.entityId, entry] as const));
-  const tvsWithHiddenPlayer = appliances.filter((appliance) => {
-    if (appliance.kind !== 'tv') return false;
-    const players = appliance.entities.filter((entity) => entity.domain === 'media_player');
+  const withHiddenPlayer = drafts.filter((draft) => {
+    if (!draft.profile.universalPlayer) return false;
+    const players = draft.entities.filter((entity) => entity.domain === 'media_player');
     return players.length > 0 && players.every((entity) => entity.hidden);
   });
-  if (tvsWithHiddenPlayer.length !== 1) return;
+  if (withHiddenPlayer.length !== 1) return;
   const loosePlayers = Object.entries(states).filter(([entityId, state]) => {
     if (domainOf(entityId) !== 'media_player') return false;
     const entry = registryById.get(entityId);
@@ -203,7 +132,7 @@ function linkUniversalTvPlayer(appliances: Appliance[], entities: readonly HaEnt
   });
   if (loosePlayers.length !== 1) return;
   const [entityId, state] = loosePlayers[0]!;
-  const tv = tvsWithHiddenPlayer[0]!;
+  const tv = withHiddenPlayer[0]!;
   const friendly = state.rawAttributes?.friendly_name;
   tv.entities = [
     {
@@ -217,13 +146,13 @@ function linkUniversalTvPlayer(appliances: Appliance[], entities: readonly HaEnt
     },
     ...tv.entities,
   ];
-  tv.primaryEntityId = entityId;
 }
 
-const KIND_ORDER: readonly ApplianceKind[] = ['climate', 'tv', 'humidifier', 'fan', 'fridge', 'feeder', 'litter', 'vacuum', 'plug', 'other'];
-
-/** The appliances of the house, in a steady order: by kind, then by name. */
-export function discoverAppliances({ entities, devices, states }: DiscoverInput): Appliance[] {
+/** The appliances of the house, in a steady order: by profile, then by name. */
+export function discoverAppliances({ entities, devices, states, profiles, rules, deviceProfiles }: DiscoverInput): Appliance[] {
+  const usedProfiles = profiles ?? builtInProfiles();
+  const usedRules = rules ?? DEFAULT_APPLIANCE_RULES;
+  const skipped = new Set(usedRules.skippedPlatforms);
   const byDevice = new Map<string, HaEntityRegistryEntry[]>();
   entities.forEach((entry) => {
     if (!entry.deviceId || entry.disabledBy) return;
@@ -232,13 +161,13 @@ export function discoverAppliances({ entities, devices, states }: DiscoverInput)
     byDevice.set(entry.deviceId, list);
   });
 
-  const appliances: Appliance[] = [];
+  const drafts: Draft[] = [];
   devices.forEach((device) => {
     if (device.entryType === 'service' || device.disabledBy) return;
     const entries = (byDevice.get(device.id) ?? []).filter((entry) => states[entry.entityId] !== undefined);
     if (entries.length === 0) return;
     const platform = entries.map((entry) => entry.platform).find(Boolean);
-    if (entries.every((entry) => SKIPPED_PLATFORMS.has(entry.platform ?? ''))) return;
+    if (entries.every((entry) => skipped.has(entry.platform ?? ''))) return;
     const name = deviceDisplayName(device);
     const applianceEntities: ApplianceEntity[] = entries
       .map((entry) => ({
@@ -252,31 +181,52 @@ export function discoverAppliances({ entities, devices, states }: DiscoverInput)
         platform: entry.platform,
       }))
       .sort((left, right) => left.entityId.localeCompare(right.entityId));
-    const kind = classifyAppliance(device, applianceEntities, states, platform);
-    if (!kind) return;
-    appliances.push({
+    const facts: DeviceFacts = { text: deviceText(device), platform, entities: applianceEntities, states };
+    const forcedId = deviceProfiles?.[device.id];
+    const forced = forcedId && applianceEntities.some((entity) => !entity.hidden) ? usedProfiles.find((profile) => profile.id === forcedId) : undefined;
+    const profile = forced ?? recognizeDevice(facts, usedProfiles, usedRules);
+    if (!profile) return;
+    drafts.push({
       id: device.id,
       name: name || humanizeObjectId(applianceEntities[0]!.entityId),
       areaId: device.areaId ?? entries.find((entry) => entry.areaId)?.areaId ?? null,
       manufacturer: device.manufacturer,
       model: device.model,
       platform,
-      kind,
-      primaryEntityId: primaryOf(kind, applianceEntities, states),
+      profile,
       entities: applianceEntities,
     });
   });
 
-  linkUniversalTvPlayer(appliances, entities, states);
-  return appliances.sort(
-    (left, right) =>
-      KIND_ORDER.indexOf(left.kind) - KIND_ORDER.indexOf(right.kind) || left.name.localeCompare(right.name),
-  );
+  adoptUniversalPlayer(drafts, entities, states);
+  const appliances = drafts.map((draft): Appliance => {
+    const slots = resolveSlots(draft.profile, draft.entities, states);
+    return { ...draft, slots, primaryEntityId: slots.primary?.[0]?.entityId ?? null };
+  });
+  return appliances.sort((left, right) => left.profile.order - right.profile.order || left.name.localeCompare(right.name));
 }
 
-// ── What a card says ───────────────────────────────────────────────────────
+// ── Reading an appliance ───────────────────────────────────────────────────
 
-const OFF_STATES = new Set(['off', 'unavailable', 'unknown', 'standby', 'idle', '']);
+/** The first entity of a slot. */
+export function slotEntity(appliance: Appliance, slot: string): ApplianceEntity | undefined {
+  return appliance.slots[slot]?.[0];
+}
+
+/** Every entity of a slot. */
+export function slotEntities(appliance: Appliance, slot: string): ApplianceEntity[] {
+  return appliance.slots[slot] ?? [];
+}
+
+/** The entities the page's blocks draw, so the plain rows under them leave them out. */
+export function claimedEntityIds(appliance: Appliance): Set<string> {
+  const ids = new Set<string>();
+  appliance.profile.blocks.forEach((block) => {
+    if (!isBlockType(block.type)) return;
+    BLOCK_CATALOGUE[block.type].claims.forEach((slot) => slotEntities(appliance, slot).forEach((entity) => ids.add(entity.entityId)));
+  });
+  return ids;
+}
 
 export function isUnavailable(state: string | undefined) {
   return state === undefined || state === 'unavailable';
@@ -284,57 +234,33 @@ export function isUnavailable(state: string | undefined) {
 
 /** Whether the appliance is running now, for the "On" filter. */
 export function isApplianceActive(appliance: Appliance, states: HaEntityStateMap): boolean {
-  const primary = appliance.primaryEntityId ? states[appliance.primaryEntityId] : undefined;
-  switch (appliance.kind) {
-    case 'climate':
-    case 'humidifier':
-    case 'fan':
-    case 'tv':
-    case 'plug':
-      return primary !== undefined && !OFF_STATES.has(primary.state);
-    case 'vacuum':
-      return primary?.state === 'cleaning' || primary?.state === 'returning';
-    case 'feeder':
-      return appliance.entities.some((entity) => entity.domain === 'sensor' && states[entity.entityId]?.state === 'feeding');
-    default:
-      return false;
-  }
+  const rule = appliance.profile.active;
+  if (!rule) return false;
+  return slotEntities(appliance, rule.slot).some((entity) => {
+    const state = states[entity.entityId]?.state;
+    if (state === undefined) return false;
+    return rule.is ? rule.is.includes(state) : !(rule.isNot ?? []).includes(state);
+  });
 }
 
+// Sensors that need someone whatever the appliance.
+const PROBLEM_CLASSES = new Set(['problem', 'safety', 'moisture', 'smoke', 'gas']);
+
 /**
- * What needs someone: a problem the appliance reports, a door left open, an
- * appliance Home Assistant cannot reach. Entity ids, newest problem first.
+ * What needs someone: a problem the appliance reports, a door left open (on
+ * a fridge), an appliance Home Assistant cannot reach. Entity ids, the
+ * unreachable appliance first.
  */
 export function applianceAttention(appliance: Appliance, states: HaEntityStateMap): string[] {
   const problems = appliance.entities.filter((entity) => {
     if (entity.domain !== 'binary_sensor') return false;
-    const state = states[entity.entityId]?.state;
-    if (state !== 'on') return false;
+    if (states[entity.entityId]?.state !== 'on') return false;
     const deviceClass = entity.deviceClass ?? states[entity.entityId]?.rawAttributes?.device_class;
-    if (deviceClass === 'problem' || deviceClass === 'safety' || deviceClass === 'moisture' || deviceClass === 'smoke' || deviceClass === 'gas') {
-      return true;
-    }
-    // An open fridge door, not any door sensor on any device.
-    return appliance.kind === 'fridge' && deviceClass === 'door';
+    if (typeof deviceClass === 'string' && PROBLEM_CLASSES.has(deviceClass)) return true;
+    return appliance.profile.attentionTests.some((test) => test(entity, states));
   });
   const ids = problems.map((entity) => entity.entityId);
   const primary = appliance.primaryEntityId;
   if (primary && isUnavailable(states[primary]?.state)) ids.unshift(primary);
   return ids;
-}
-
-/** The entities of one domain, the visible ones first. */
-export function entitiesOf(appliance: Appliance, domain: string) {
-  return appliance.entities.filter((entity) => entity.domain === domain);
-}
-
-/**
- * Finds an entity by what it is: its integration name or its id, whichever
- * matches. The integrations name things in English whatever the language of
- * the house, so those names are the steady part.
- */
-export function findEntity(appliance: Appliance, domain: string, pattern: RegExp): ApplianceEntity | undefined {
-  return appliance.entities.find(
-    (entity) => entity.domain === domain && (pattern.test(entity.originalName) || pattern.test(entity.entityId.split('.')[1] ?? '')),
-  );
 }

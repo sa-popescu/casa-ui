@@ -31,7 +31,7 @@ describe('the appliances of the test house, as drawn', () => {
     expect(
       appliances.map((appliance) => ({
         id: appliance.id,
-        kind: appliance.kind,
+        kind: appliance.profile.id,
         primary: appliance.primaryEntityId,
         entities: appliance.entities.map((entry) => entry.entityId),
       })),
@@ -67,7 +67,7 @@ describe('the appliances of the test house, as drawn', () => {
         hidden={false}
         onBack={() => undefined}
         onSetHidden={() => undefined}
-        onOpenChannels={appliance.kind === 'tv' ? () => undefined : undefined}
+        onOpenChannels={appliance.profile.id === 'tv' ? () => undefined : undefined}
       />,
       { wrapper: I18nProvider },
     );

@@ -1,0 +1,129 @@
+import { BUILT_IN_PROFILES } from './builtIn';
+import { compileProfile, type CompiledProfile } from './compileProfile';
+import { DEFAULT_APPLIANCE_RULES, type ApplianceRules } from './recognizeDevice';
+import { PROFILE_ID, completeProfile, parseProfileFields } from './profileValidation';
+import type { ApplianceProfile } from './profileTypes';
+
+/**
+ * The household's choices about appliances, kept in Casa UI's shared app
+ * configuration under 'equipment.appliances' (version 2):
+ *
+ * - hidden: the devices left off the list;
+ * - profiles: by id, changes to a built-in profile (only the parts given) or
+ *   a profile of the household's own (whole), or { disabled: true };
+ * - devices: by device id, the profile a device is, whatever it looks like;
+ * - rules: what counts as an appliance at all.
+ *
+ * Version 1 had only `hidden`, at the same place, so it reads as is. Every
+ * part is checked when read; what does not check out is left out.
+ */
+
+export const APPLIANCE_SETTINGS_VERSION = 2;
+const MAX_HIDDEN = 200;
+const MAX_PROFILES = 60;
+const MAX_DEVICES = 300;
+const DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
+
+export type StoredProfile = Partial<ApplianceProfile> | { disabled: true };
+
+export type ApplianceSettings = {
+  hidden: string[];
+  profiles: Record<string, StoredProfile>;
+  devices: Record<string, { profile: string }>;
+  rules: Partial<ApplianceRules>;
+};
+
+export const EMPTY_APPLIANCE_SETTINGS: ApplianceSettings = { hidden: [], profiles: {}, devices: {}, rules: {} };
+
+const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function parseHidden(value: unknown) {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && DEVICE_ID.test(id)))].slice(0, MAX_HIDDEN);
+}
+
+function parseProfiles(value: unknown) {
+  const profiles: Record<string, StoredProfile> = {};
+  if (!isRecord(value)) return profiles;
+  Object.entries(value)
+    .slice(0, MAX_PROFILES)
+    .forEach(([id, entry]) => {
+      if (!PROFILE_ID.test(id) || !isRecord(entry)) return;
+      if (entry.disabled === true) {
+        profiles[id] = { disabled: true };
+        return;
+      }
+      const fields = parseProfileFields(entry);
+      if (Object.keys(fields).length > 0) profiles[id] = fields;
+    });
+  return profiles;
+}
+
+function parseDevices(value: unknown) {
+  const devices: Record<string, { profile: string }> = {};
+  if (!isRecord(value)) return devices;
+  Object.entries(value)
+    .slice(0, MAX_DEVICES)
+    .forEach(([id, entry]) => {
+      if (DEVICE_ID.test(id) && isRecord(entry) && typeof entry.profile === 'string' && PROFILE_ID.test(entry.profile)) {
+        devices[id] = { profile: entry.profile };
+      }
+    });
+  return devices;
+}
+
+function parseRules(value: unknown): Partial<ApplianceRules> {
+  if (!isRecord(value)) return {};
+  const rules: Partial<ApplianceRules> = {};
+  const names = (entry: unknown) =>
+    Array.isArray(entry) && entry.length <= 50 && entry.every((name) => typeof name === 'string' && /^[a-z][a-z0-9_]{0,39}$/.test(name)) ? (entry as string[]) : null;
+  const skipped = names(value.skippedPlatforms);
+  if (skipped) rules.skippedPlatforms = skipped;
+  const excluded = names(value.excludedDomains);
+  if (excluded) rules.excludedDomains = excluded;
+  if (typeof value.genericDevices === 'boolean') rules.genericDevices = value.genericDevices;
+  return rules;
+}
+
+export function parseApplianceSettings(value: unknown): ApplianceSettings {
+  if (!isRecord(value)) return EMPTY_APPLIANCE_SETTINGS;
+  return {
+    hidden: parseHidden(value.hidden),
+    profiles: parseProfiles(value.profiles),
+    devices: parseDevices(value.devices),
+    rules: parseRules(value.rules),
+  };
+}
+
+export function serializeApplianceSettings(settings: ApplianceSettings) {
+  const checked = parseApplianceSettings(settings);
+  return { version: APPLIANCE_SETTINGS_VERSION, ...checked };
+}
+
+/**
+ * The profiles in use: the built-in ones with the household's changes laid
+ * over them, the disabled ones left out, then the household's own.
+ */
+export function effectiveProfiles(stored: ApplianceSettings['profiles']): ApplianceProfile[] {
+  const builtInIds = new Set(BUILT_IN_PROFILES.map((profile) => profile.id));
+  const changed = BUILT_IN_PROFILES.flatMap((profile) => {
+    const change = stored[profile.id];
+    if (!change) return [profile];
+    if ('disabled' in change) return [];
+    return [{ ...profile, ...change, id: profile.id }];
+  });
+  const own = Object.entries(stored).flatMap(([id, entry]) => {
+    if (builtInIds.has(id) || 'disabled' in entry) return [];
+    const profile = completeProfile(id, entry);
+    return profile ? [profile] : [];
+  });
+  return [...changed, ...own];
+}
+
+export function compileProfiles(profiles: readonly ApplianceProfile[]): CompiledProfile[] {
+  return profiles.map(compileProfile);
+}
+
+export function effectiveRules(stored: Partial<ApplianceRules>): ApplianceRules {
+  return { ...DEFAULT_APPLIANCE_RULES, ...stored };
+}

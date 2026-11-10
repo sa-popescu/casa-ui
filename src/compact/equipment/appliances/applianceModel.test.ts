@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { applianceAttention, discoverAppliances, findEntity, isApplianceActive } from './applianceModel';
-import { parseApplianceSettings, serializeApplianceSettings } from './useApplianceSettings';
+import { parseApplianceSettings, serializeApplianceSettings } from '../profiles/applianceSettings';
+import { applianceAttention, discoverAppliances, isApplianceActive, slotEntity } from './applianceModel';
 
 // A house like the one Casa UI was built for, trimmed to what the rules read.
 const devices: HaDeviceRegistryEntry[] = [
@@ -95,7 +95,7 @@ describe('discoverAppliances', () => {
   const byId = new Map(appliances.map((appliance) => [appliance.id, appliance] as const));
 
   it('finds the appliances of the house and nothing else', () => {
-    expect(appliances.map((appliance) => [appliance.id, appliance.kind])).toEqual([
+    expect(appliances.map((appliance) => [appliance.id, appliance.profile.id])).toEqual([
       ['ac', 'climate'],
       ['tv', 'tv'],
       ['humidifier', 'humidifier'],
@@ -140,17 +140,22 @@ describe('discoverAppliances', () => {
     expect(applianceAttention(byId.get('ac')!, offline)).toEqual(['climate.acgree']);
   });
 
-  it('finds an entity by the integration name or by its id', () => {
+  it("finds the profile's parts by the integration name or by the entity id", () => {
     const litter = byId.get('litter')!;
-    expect(findEntity(litter, 'button', /^clean$/i)?.entityId).toBe('button.debara_litiera_akos_clean');
-    expect(findEntity(litter, 'switch', /induction.?clean/i)?.entityId).toBe('switch.debara_litiera_akos_induction_cleaning');
+    expect(slotEntity(litter, 'clean')?.entityId).toBe('button.debara_litiera_akos_clean');
+    expect(slotEntity(litter, 'autoClean')?.entityId).toBe('switch.debara_litiera_akos_induction_cleaning');
   });
 });
 
 describe('the appliance settings', () => {
   it('keeps only well formed device ids, once each', () => {
-    expect(parseApplianceSettings({ hidden: ['abc', 'abc', '../x', 3, 'def_1'] })).toEqual({ hidden: ['abc', 'def_1'] });
-    expect(parseApplianceSettings(null)).toEqual({ hidden: [] });
-    expect(serializeApplianceSettings({ hidden: ['abc'] })).toEqual({ version: 1, hidden: ['abc'] });
+    expect(parseApplianceSettings({ hidden: ['abc', 'abc', '../x', 3, 'def_1'] }).hidden).toEqual(['abc', 'def_1']);
+    expect(parseApplianceSettings(null).hidden).toEqual([]);
+  });
+
+  it('reads the first version as is and writes the second', () => {
+    const settings = parseApplianceSettings({ version: 1, hidden: ['abc'] });
+    expect(settings).toEqual({ hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
+    expect(serializeApplianceSettings(settings)).toEqual({ version: 2, hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
   });
 });

@@ -18,6 +18,7 @@ import { AppliancesTab } from './appliances/AppliancesTab';
 import { useRunService, type ServiceCaller } from './appliances/applianceControls';
 import { discoverAppliances } from './appliances/applianceModel';
 import { useApplianceSettings } from './appliances/useApplianceSettings';
+import { compileProfiles, effectiveProfiles, effectiveRules } from './profiles/applianceSettings';
 import {
   APPLIANCES_ROUTE,
   EQUIPMENT_ROUTE,
@@ -81,9 +82,17 @@ export default function EquipmentPage(props: EquipmentPageProps) {
   const [message, setMessage] = useState<{ to: string | null } | null>(null);
   const titleId = useId();
 
+  // The profiles are compiled when the household's choices change, not on every state change.
+  const { profiles: storedProfiles, rules: storedRules, devices: storedDevices } = settings.settings;
+  const profiles = useMemo(() => compileProfiles(effectiveProfiles(storedProfiles)), [storedProfiles]);
+  const rules = useMemo(() => effectiveRules(storedRules), [storedRules]);
+  const deviceProfiles = useMemo(
+    () => Object.fromEntries(Object.entries(storedDevices).map(([deviceId, choice]) => [deviceId, choice.profile])),
+    [storedDevices],
+  );
   const allAppliances = useMemo(
-    () => discoverAppliances({ entities: entityRegistry, devices: deviceRegistry, states }),
-    [deviceRegistry, entityRegistry, states],
+    () => discoverAppliances({ entities: entityRegistry, devices: deviceRegistry, states, profiles, rules, deviceProfiles }),
+    [deviceProfiles, deviceRegistry, entityRegistry, profiles, rules, states],
   );
   const hiddenIds = useMemo(() => new Set(settings.hidden), [settings.hidden]);
   const appliances = allAppliances.filter((appliance) => !hiddenIds.has(appliance.id));
@@ -203,7 +212,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
             if (ok && hidden) onNavigate(APPLIANCES_ROUTE);
           });
         }}
-        onOpenChannels={appliance.kind === 'tv' ? () => onNavigate(TV_ROUTE) : undefined}
+        onOpenChannels={appliance.profile.blocks.some((block) => block.type === 'tv') ? () => onNavigate(TV_ROUTE) : undefined}
       />
     );
   }

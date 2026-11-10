@@ -1,0 +1,106 @@
+import type { AppLocale } from '../../../i18n/I18nProvider';
+import type { TranslationKey } from '../../../i18n/translations';
+
+/**
+ * An appliance profile says what a kind of appliance is and how its page
+ * looks, as data: how to recognise one among Home Assistant's devices, which
+ * of its entities plays which part (the slots), what its card says, the one
+ * action worth a tap from the list, and the blocks of its page. The built-in
+ * profiles (src/compact/equipment/profiles/builtIn) are written in this shape,
+ * and the household's own profiles and changes, kept in the shared app
+ * configuration, use the same one, so a new kind of appliance needs no code
+ * unless it needs a block nobody has drawn yet.
+ */
+
+/** Words on screen: a key of Casa UI's catalogues, or the household's own words by language. */
+export type ProfileText = { key: TranslationKey } | { text: Partial<Record<AppLocale, string>> };
+
+export type EntityCategoryName = 'none' | 'config' | 'diagnostic';
+
+/** Which entities of a device: every field given must hold. */
+export type EntitySelector = {
+  domain?: string[];
+  // Home Assistant's device class, from the registry or else the state.
+  deviceClass?: string[];
+  category?: EntityCategoryName[];
+  // A pattern (case-insensitive) tested on the integration's own name for the
+  // entity and on its id without the domain. Integrations name things in
+  // English whatever the language of the house, so those are the steady part.
+  name?: string;
+};
+
+/** How a slot picks its entities among the device's, which are in entity id order. */
+export type SlotSpec = {
+  // Tried in order; the first that finds anything wins.
+  find: EntitySelector[];
+  // The first entity found, or all of them.
+  pick?: 'one' | 'all';
+  // 'prefer' (the default) takes a hidden entity only when no visible one
+  // fits, 'only' never takes one, 'any' takes the first whatever it is.
+  visible?: 'any' | 'prefer' | 'only';
+};
+
+/** Something a device has or is. */
+export type DeviceCondition =
+  // One of its entities fits; hidden ones count only when asked.
+  | { entity: EntitySelector; includeHidden?: boolean }
+  // A pattern (case-insensitive) on its name, the name given to it, its model and its maker.
+  | { text: string }
+  // The integration behind it.
+  | { platform: string[] };
+
+export type ProfileMatch = {
+  // Every group needs one of its conditions to hold.
+  require: DeviceCondition[][];
+  // The score of a device that passes; the highest score wins.
+  base: number;
+  // What makes it more likely this kind, each adding its weight.
+  signals?: Array<{ when: DeviceCondition; weight: number }>;
+  // What rules it out.
+  exclude?: DeviceCondition[];
+};
+
+/** When the card counts as running: an entity of the slot is in one of `is`, or in none of `isNot`. */
+export type ActiveRule = { slot: string; is?: string[]; isNot?: string[] };
+
+/** The one action a card offers: a service of the slot entity's own domain. */
+export type QuickAction = {
+  slot: string;
+  // "press", "set_value"…, called on the slot's entity.
+  service: string;
+  data?: Record<string, string | number | boolean>;
+  label: ProfileText;
+};
+
+export type BlockSpec = { type: string };
+
+export type ApplianceProfile = {
+  id: string;
+  name: ProfileText;
+  // A name from the icon catalogue (profileIcons.ts).
+  icon: string;
+  // Place on the list: lower comes first, then by name.
+  order: number;
+  // How to recognise one; the generic profile has none and takes what no other does.
+  match?: ProfileMatch;
+  // The parts of the appliance; "primary" is the main one (the climate
+  // entity, the TV's player), the one the power button and the card follow.
+  slots: Record<string, SlotSpec>;
+  // How the card and the page header put it in one line (statusPresets.ts).
+  status: string;
+  // Never "running" when left out.
+  active?: ActiveRule;
+  // Sensors that need someone when on, besides the problem, safety, leak, smoke and gas ones.
+  attention?: EntitySelector[];
+  quick?: QuickAction;
+  // The page, top to bottom; every entity no block draws is listed under them.
+  blocks: BlockSpec[];
+  // 'wide' for blocks drawn in two columns of their own (the TV, the litter box).
+  layout?: 'columns' | 'wide';
+  // A TV reached through several integrations: when all its own players are
+  // hidden, the one universal TV player of the house stands in for them.
+  universalPlayer?: boolean;
+};
+
+/** The id of the profile for appliances no other profile recognises. */
+export const GENERIC_PROFILE_ID = 'other';

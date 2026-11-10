@@ -1,0 +1,231 @@
+import { SUPPORTED_LOCALES } from '../../../i18n/I18nProvider';
+import { compilePattern } from './compileProfile';
+import { ICON_NAMES, STATUS_PRESET_NAMES, isBlockType } from './profileCatalogue';
+import type {
+  ActiveRule,
+  ApplianceProfile,
+  BlockSpec,
+  DeviceCondition,
+  EntityCategoryName,
+  EntitySelector,
+  ProfileMatch,
+  ProfileText,
+  QuickAction,
+  SlotSpec,
+} from './profileTypes';
+
+/**
+ * Checks for profiles read from the shared configuration, part by part. A
+ * part that does not check out is dropped (and a built-in profile keeps its
+ * own), so a bad edit never breaks a page. Lists and texts are capped, and
+ * patterns must compile and stay short.
+ */
+
+export const PROFILE_ID = /^[a-z][a-z0-9_]{0,39}$/;
+const SLOT_NAME = /^[a-zA-Z][a-zA-Z0-9_]{0,39}$/;
+const DOMAIN = /^[a-z][a-z0-9_]{0,39}$/;
+const SERVICE = /^[a-z][a-z0-9_]{0,63}$/;
+const MAX_LIST = 30;
+const MAX_SLOTS = 40;
+const MAX_TEXT = 80;
+const CATEGORIES: readonly EntityCategoryName[] = ['none', 'config', 'diagnostic'];
+
+type Record_ = Record<string, unknown>;
+
+const isRecord = (value: unknown): value is Record_ => typeof value === 'object' && value !== null && !Array.isArray(value);
+
+function list<T>(value: unknown, item: (entry: unknown) => T | null, max = MAX_LIST): T[] | null {
+  if (!Array.isArray(value) || value.length === 0 || value.length > max) return null;
+  const items = value.map(item);
+  return items.every((entry) => entry !== null) ? (items as T[]) : null;
+}
+
+const word = (pattern: RegExp) => (value: unknown) => (typeof value === 'string' && pattern.test(value) ? value : null);
+
+const pattern = (value: unknown) => (typeof value === 'string' && compilePattern(value) !== null ? value : null);
+
+export function parseProfileText(value: unknown): ProfileText | null {
+  // Keys of Casa UI's catalogues are for the built-in profiles, in code.
+  if (!isRecord(value) || !isRecord(value.text)) return null;
+  const text: Partial<Record<(typeof SUPPORTED_LOCALES)[number], string>> = {};
+  SUPPORTED_LOCALES.forEach((locale) => {
+    const entry = (value.text as Record_)[locale];
+    if (typeof entry === 'string' && entry.trim() && entry.length <= MAX_TEXT) text[locale] = entry.trim();
+  });
+  return Object.keys(text).length > 0 ? { text } : null;
+}
+
+export function parseSelector(value: unknown): EntitySelector | null {
+  if (!isRecord(value)) return null;
+  const selector: EntitySelector = {};
+  if (value.domain !== undefined) {
+    const domains = list(value.domain, word(DOMAIN));
+    if (!domains) return null;
+    selector.domain = domains;
+  }
+  if (value.deviceClass !== undefined) {
+    const classes = list(value.deviceClass, word(DOMAIN));
+    if (!classes) return null;
+    selector.deviceClass = classes;
+  }
+  if (value.category !== undefined) {
+    const categories = list(value.category, (entry) => (CATEGORIES.includes(entry as EntityCategoryName) ? (entry as EntityCategoryName) : null));
+    if (!categories) return null;
+    selector.category = categories;
+  }
+  if (value.name !== undefined) {
+    const name = pattern(value.name);
+    if (name === null) return null;
+    selector.name = name;
+  }
+  // A selector that names nothing would take every entity.
+  return Object.keys(selector).length > 0 ? selector : null;
+}
+
+export function parseCondition(value: unknown): DeviceCondition | null {
+  if (!isRecord(value)) return null;
+  if (value.entity !== undefined) {
+    const entity = parseSelector(value.entity);
+    if (!entity) return null;
+    return value.includeHidden === true ? { entity, includeHidden: true } : { entity };
+  }
+  if (value.text !== undefined) {
+    const text = pattern(value.text);
+    return text === null ? null : { text };
+  }
+  if (value.platform !== undefined) {
+    const platforms = list(value.platform, word(DOMAIN));
+    return platforms ? { platform: platforms } : null;
+  }
+  return null;
+}
+
+const finiteNumber = (value: unknown, min: number, max: number) =>
+  typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max ? value : null;
+
+export function parseMatch(value: unknown): ProfileMatch | null {
+  if (!isRecord(value)) return null;
+  const require = list(value.require, (group) => list(group, parseCondition), 10);
+  const base = finiteNumber(value.base, -10_000, 10_000);
+  if (!require || base === null) return null;
+  const match: ProfileMatch = { require, base };
+  if (value.signals !== undefined) {
+    const signals = list(value.signals, (signal) => {
+      if (!isRecord(signal)) return null;
+      const when = parseCondition(signal.when);
+      const weight = finiteNumber(signal.weight, -10_000, 10_000);
+      return when && weight !== null ? { when, weight } : null;
+    });
+    if (!signals) return null;
+    match.signals = signals;
+  }
+  if (value.exclude !== undefined) {
+    const exclude = list(value.exclude, parseCondition);
+    if (!exclude) return null;
+    match.exclude = exclude;
+  }
+  return match;
+}
+
+export function parseSlot(value: unknown): SlotSpec | null {
+  if (!isRecord(value)) return null;
+  const find = list(value.find, parseSelector, 10);
+  if (!find) return null;
+  const slot: SlotSpec = { find };
+  if (value.pick === 'one' || value.pick === 'all') slot.pick = value.pick;
+  if (value.visible === 'any' || value.visible === 'prefer' || value.visible === 'only') slot.visible = value.visible;
+  return slot;
+}
+
+export function parseSlots(value: unknown): Record<string, SlotSpec> | null {
+  if (!isRecord(value)) return null;
+  const entries = Object.entries(value);
+  if (entries.length > MAX_SLOTS) return null;
+  const slots: Record<string, SlotSpec> = {};
+  for (const [name, spec] of entries) {
+    const slot = SLOT_NAME.test(name) ? parseSlot(spec) : null;
+    if (!slot) return null;
+    slots[name] = slot;
+  }
+  return slots;
+}
+
+export function parseActive(value: unknown): ActiveRule | null {
+  if (!isRecord(value) || typeof value.slot !== 'string' || !SLOT_NAME.test(value.slot)) return null;
+  const state = (entry: unknown) => (typeof entry === 'string' && entry.length <= 64 ? entry : null);
+  const is = value.is === undefined ? undefined : list(value.is, state);
+  const isNot = value.isNot === undefined ? undefined : list(value.isNot, state);
+  if (is === null || isNot === null || (!is && !isNot)) return null;
+  return { slot: value.slot, ...(is ? { is } : {}), ...(isNot ? { isNot } : {}) };
+}
+
+export function parseQuick(value: unknown): QuickAction | null {
+  if (!isRecord(value) || typeof value.slot !== 'string' || !SLOT_NAME.test(value.slot)) return null;
+  if (typeof value.service !== 'string' || !SERVICE.test(value.service)) return null;
+  const label = parseProfileText(value.label);
+  if (!label) return null;
+  const quick: QuickAction = { slot: value.slot, service: value.service, label };
+  if (value.data !== undefined) {
+    if (!isRecord(value.data)) return null;
+    const entries = Object.entries(value.data);
+    const plain = (entry: unknown) => typeof entry === 'boolean' || (typeof entry === 'string' && entry.length <= 200) || finiteNumber(entry, -1e9, 1e9) !== null;
+    // The entity comes from the slot, never from the data.
+    if (entries.length > 10 || !entries.every(([key, entry]) => SLOT_NAME.test(key) && key !== 'entity_id' && plain(entry))) return null;
+    quick.data = value.data as QuickAction['data'];
+  }
+  return quick;
+}
+
+export function parseBlocks(value: unknown): BlockSpec[] | null {
+  if (Array.isArray(value) && value.length === 0) return [];
+  return list(value, (entry) => (isRecord(entry) && typeof entry.type === 'string' && isBlockType(entry.type) ? { type: entry.type } : null), 20);
+}
+
+type Parsed = Partial<ApplianceProfile>;
+
+const FIELD_PARSERS: Record<string, (value: unknown) => unknown> = {
+  name: parseProfileText,
+  icon: (value) => (ICON_NAMES.includes(value as (typeof ICON_NAMES)[number]) ? value : null),
+  order: (value) => finiteNumber(value, 0, 1000),
+  match: parseMatch,
+  slots: parseSlots,
+  status: (value) => (STATUS_PRESET_NAMES.includes(value as (typeof STATUS_PRESET_NAMES)[number]) ? value : null),
+  active: parseActive,
+  attention: (value) => list(value, parseSelector),
+  quick: parseQuick,
+  blocks: parseBlocks,
+  layout: (value) => (value === 'columns' || value === 'wide' ? value : null),
+  universalPlayer: (value) => (typeof value === 'boolean' ? value : null),
+};
+
+/** The parts of a stored profile that check out; the rest is left out. */
+export function parseProfileFields(value: unknown): Parsed {
+  if (!isRecord(value)) return {};
+  const parsed: Record_ = {};
+  Object.entries(FIELD_PARSERS).forEach(([field, parse]) => {
+    if (value[field] === undefined) return;
+    const result = parse(value[field]);
+    if (result !== null) parsed[field] = result;
+  });
+  return parsed as Parsed;
+}
+
+/** A whole profile of the household's own, or null when a part it cannot do without is missing. */
+export function completeProfile(id: string, fields: Parsed): ApplianceProfile | null {
+  if (!PROFILE_ID.test(id) || !fields.name || !fields.icon || !fields.match || !fields.slots || !fields.status || !fields.blocks) return null;
+  return {
+    id,
+    name: fields.name,
+    icon: fields.icon,
+    order: fields.order ?? 95,
+    match: fields.match,
+    slots: fields.slots,
+    status: fields.status,
+    blocks: fields.blocks,
+    ...(fields.active ? { active: fields.active } : {}),
+    ...(fields.attention ? { attention: fields.attention } : {}),
+    ...(fields.quick ? { quick: fields.quick } : {}),
+    ...(fields.layout ? { layout: fields.layout } : {}),
+    ...(fields.universalPlayer !== undefined ? { universalPlayer: fields.universalPlayer } : {}),
+  };
+}

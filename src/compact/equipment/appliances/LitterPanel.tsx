@@ -4,44 +4,41 @@ import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigur
 import type { HaEntityState } from '../../../types/ha';
 import { ActionButton, EntityRow, NumberControl, useFormatValue, type RunService } from './applianceControls';
 import type { PanelProps } from './AppliancePanels';
-import { findEntity, type Appliance, type ApplianceEntity } from './applianceModel';
+import { slotEntities, slotEntity, type Appliance, type ApplianceEntity } from './applianceModel';
 
 /**
  * A self-cleaning litter box: what it measured, cleaning now, how it cleans by
  * itself, the last visits, and its calibration (asked again before a change).
- * Its parts are found by the names the integration gives them, which stay in
- * English whatever the language of the house.
+ * Its parts are the litter profile's slots (profiles/builtIn/petProfiles.ts).
  */
 
 const HISTORY_HOURS = 48;
 const MAX_HISTORY_ROWS = 8;
 
-export function litterSlots(appliance: Appliance) {
-  return {
-    weight: findEntity(appliance, 'sensor', /weight|greutate/i),
-    uses: findEntity(appliance, 'sensor', /daily.?uses|utiliz/i),
-    time: findEntity(appliance, 'sensor', /daily.?time|timp/i),
-    clean: findEntity(appliance, 'button', /^clean$|(^|_)clean$/i),
-    empty: findEntity(appliance, 'button', /empty|gole/i),
-    deodorize: findEntity(appliance, 'button', /^deodori|(^|_)deodorize$/i),
-    calibrate: findEntity(appliance, 'button', /calibrat/i),
-    autoClean: findEntity(appliance, 'switch', /induction.?clean/i),
-    autoDeodorize: findEntity(appliance, 'switch', /auto.?deodori/i),
-    delay: findEntity(appliance, 'number', /clean.?delay/i),
-    interval: findEntity(appliance, 'number', /clean.?interval/i),
-    sensitivity: findEntity(appliance, 'number', /sensitiv/i),
-    capacity: findEntity(appliance, 'number', /capacity/i),
-    sand: findEntity(appliance, 'number', /sand/i),
-    childLock: appliance.entities.find((entity) => entity.domain === 'lock' && !entity.hidden),
-    presence: findEntity(appliance, 'event', /presence/i),
-  };
-}
+const SLOT_NAMES = [
+  'weight',
+  'uses',
+  'time',
+  'clean',
+  'empty',
+  'deodorize',
+  'calibrate',
+  'autoClean',
+  'autoDeodorize',
+  'delay',
+  'interval',
+  'sensitivity',
+  'capacity',
+  'sand',
+  'childLock',
+  'presence',
+] as const;
 
-export function litterEntityIds(appliance: Appliance) {
-  const ids = new Set(Object.values(litterSlots(appliance)).map((entity) => entity?.entityId ?? ''));
-  // The events that never reported are listed apart, at the bottom.
-  appliance.entities.filter((entity) => entity.domain === 'event').forEach((entity) => ids.add(entity.entityId));
-  return ids;
+export function litterSlots(appliance: Appliance) {
+  return Object.fromEntries(SLOT_NAMES.map((name) => [name, slotEntity(appliance, name)])) as Record<
+    (typeof SLOT_NAMES)[number],
+    ApplianceEntity | undefined
+  >;
 }
 
 type HistoryRow = { at: number; kind: 'visit' | 'clean'; weight?: number };
@@ -156,7 +153,8 @@ export function LitterPanel({ appliance, states, run, callApi }: PanelProps & { 
   const seconds = Number(stateOf(slots.time)?.state);
   const refreshKey = `${stateOf(slots.presence)?.state ?? ''}|${stateOf(slots.clean)?.state ?? ''}`;
   const history = useLitterHistory(appliance, callApi, refreshKey);
-  const silent = appliance.entities.filter((entity) => entity.domain === 'event' && !entity.hidden && states[entity.entityId]?.state === 'unknown');
+  // The events that never reported, listed apart at the bottom.
+  const silent = slotEntities(appliance, 'events').filter((entity) => !entity.hidden && states[entity.entityId]?.state === 'unknown');
   const time = (ms: number) => formatDate(ms, { weekday: 'short', hour: '2-digit', minute: '2-digit' });
   const press = (entity?: ApplianceEntity) => () => entity && void run('button', 'press', { entity_id: entity.entityId });
   const unavailable = (entity?: ApplianceEntity) => !entity || !stateOf(entity) || stateOf(entity)?.state === 'unavailable';
