@@ -16,7 +16,7 @@ import type {
   DashboardRevisionHistoryStatus,
   DashboardRevisionRecord,
 } from '../../services/dashboardRevisionHistory';
-import type { DashboardLayoutSaveResult } from '../../services/dashboardStorage';
+import type { DashboardLayoutSaveResult } from '../../services/dashboard/layoutSaveResult';
 import type { DashboardAppearanceMode } from '../../theme/dashboardTheme';
 
 export type SettingsDashboardProps = {

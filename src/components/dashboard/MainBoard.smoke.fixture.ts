@@ -2,7 +2,7 @@ import { useSyncExternalStore } from 'react';
 import type { HassEntities, HassEntity } from 'home-assistant-js-websocket';
 import type { HaArea } from '../../services/haAreas';
 import { createSharedHouseConfiguration } from '../../services/dashboardConfigurationRepository';
-import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../../services/dashboardStorage';
+import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../../services/dashboard/storedLayout';
 import type { HaConnectionStatus } from '../../services/haConnectionState';
 import { mapHassEntities } from '../../services/haEntityMapping';
 import { createHaEntityStore, type HaEntityStore } from '../../services/haEntityStore';
