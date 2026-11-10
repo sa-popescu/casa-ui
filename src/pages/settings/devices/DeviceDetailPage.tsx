@@ -2,7 +2,7 @@
 // that id.
 
 import { Router } from 'lucide-react';
-import { SettingsDeviceDetail } from '../../../components/settings/SettingsDevicesList';
+import { SettingsDeviceDetail } from '../../../components/settings/SettingsDeviceDetail';
 import type { DeviceHealthSnapshot } from '../../../components/settings/deviceHealthModel';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { SettingsDetailShell } from '../SettingsDetailShell';
