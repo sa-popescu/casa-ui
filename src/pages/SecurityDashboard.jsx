@@ -1134,7 +1134,7 @@ function SecurityEventsSection({ status, rows, haConnected, canLoad, headerActio
  * @property {import('../hooks/useDeviceAuth').AuthUserContext | null=} deviceAuthUser
  * @property {import('../components/dashboard/mainboard/useAdminGuards').HaApiCaller=} onCallApi
  * @property {SecurityPresentationConfiguration | null=} sharedSecurityConfiguration
- * @property {((update: (current: SecurityPresentationConfiguration) => SecurityPresentationConfiguration) => Promise<import('../services/dashboardStorage').DashboardLayoutSaveResult>)=} onPublishSecurityConfiguration
+ * @property {((update: (current: SecurityPresentationConfiguration) => SecurityPresentationConfiguration) => Promise<import('../services/dashboard/layoutSaveResult').DashboardLayoutSaveResult>)=} onPublishSecurityConfiguration
  * @property {import('../components/dashboard/mainboard/useAdminGuards').HaServiceCaller=} onCallService
  * @property {((entityId: string, direction: import('../components/camera/CameraPtzJoystick').CameraPtzDirection) => void)=} onCameraPtzMove
  * @property {((entityId: string) => void)=} onCameraPtzStop

@@ -7,7 +7,7 @@ import {
   type DashboardLayoutConfiguration,
   type SharedHouseConfiguration,
 } from '../services/dashboardConfigurationRepository';
-import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../services/dashboardStorage';
+import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../services/dashboard/storedLayout';
 import {
   HA_DASHBOARD_RESET_MARKER_KEY,
   completeDashboardResetMarker,

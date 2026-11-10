@@ -9,7 +9,7 @@ import type {
   DashboardRevisionHistoryStatus,
   DashboardRevisionRecord,
 } from '../../../services/dashboardRevisionHistory';
-import type { DashboardLayoutSaveResult } from '../../../services/dashboardStorage';
+import type { DashboardLayoutSaveResult } from '../../../services/dashboard/layoutSaveResult';
 import { SettingsDetailShell } from '../SettingsDetailShell';
 import type { SettingsNavigate } from '../settingsPageTypes';
 import { AccessDeniedNotice } from './AccessDeniedNotice';

@@ -16,7 +16,7 @@ import {
   type DashboardRevisionRecord,
   type DashboardRevisionSummary,
 } from '../../services/dashboardRevisionHistory';
-import type { DashboardLayoutSaveResult } from '../../services/dashboardStorage';
+import type { DashboardLayoutSaveResult } from '../../services/dashboard/layoutSaveResult';
 import type { ProfileHouseMember } from './settingsHouseAccessModel';
 
 export type SettingsLayoutVersionsSectionProps = {

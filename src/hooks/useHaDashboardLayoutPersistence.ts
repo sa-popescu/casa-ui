@@ -17,13 +17,13 @@ import {
   type DashboardHaApiCaller,
 } from '../services/haDashboardConfigurationRepository';
 import { createLocalDashboardConfigurationCache } from '../services/localDashboardConfigurationCache';
-import {
-  DASHBOARD_LAYOUT_STORAGE_VERSION,
-  saveDashboardLayout,
-  type DashboardLayoutSaveErrorCode,
-  type DashboardLayoutSaveResult,
-  type DashboardLayoutSaveStatus,
-} from '../services/dashboardStorage';
+import { saveDashboardLayout } from '../services/dashboardStorage';
+import type {
+  DashboardLayoutSaveErrorCode,
+  DashboardLayoutSaveResult,
+  DashboardLayoutSaveStatus,
+} from '../services/dashboard/layoutSaveResult';
+import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../services/dashboard/storedLayout';
 import {
   createCanonicalJsonFingerprint,
   createDashboardStructuralFingerprint,

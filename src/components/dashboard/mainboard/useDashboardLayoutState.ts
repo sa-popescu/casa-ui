@@ -6,7 +6,8 @@ import type {
   WidgetLayoutOverrides,
   WidgetTypeLayoutOverrides,
 } from '../../../types/widgetTypeLayout';
-import { DASHBOARD_LAYOUT_STORAGE_VERSION, loadDashboardLayout } from '../../../services/dashboardStorage';
+import { loadDashboardLayout } from '../../../services/dashboardStorage';
+import { DASHBOARD_LAYOUT_STORAGE_VERSION } from '../../../services/dashboard/storedLayout';
 import type { DashboardLayoutConfiguration } from '../../../services/dashboardConfigurationRepository';
 import { createDashboardStructuralFingerprint } from '../../../services/dashboardPersistenceProjection';
 import { mergeWidgetSecretsIntoWidgets } from '../../../services/widgetSecrets';

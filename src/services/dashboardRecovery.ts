@@ -1,7 +1,7 @@
 import {
   classifyDashboardStorageError,
   type DashboardLayoutSaveErrorCode,
-} from './dashboardStorage';
+} from './dashboard/layoutSaveResult';
 import {
   REAL_DASHBOARD_LAYOUT_STORAGE_KEY,
   REAL_DASHBOARD_RECOVERY_STORAGE_KEY,

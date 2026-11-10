@@ -3,7 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { parseSharedHouseConfiguration } from './dashboardConfigurationRepository';
-import { DASHBOARD_LAYOUT_STORAGE_VERSION } from './dashboardStorage';
+import { DASHBOARD_LAYOUT_STORAGE_VERSION } from './dashboard/storedLayout';
 
 // The Playwright suite runs against tests/fixtures/sample-home.json. Its stored
 // layout is plain JSON, so a bump of the layout storage version would make the
