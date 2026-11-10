@@ -68,7 +68,8 @@ describe('semantic theme CSS contract', () => {
   it('uses one compact page-title size across the primary dashboard pages', () => {
     const titleConsumers = [
       'src/pages/rooms/header/RoomsHeader.tsx',
-      'src/pages/SecurityDashboard.jsx',
+      // Security draws its page title in its header module.
+      'src/pages/security/page/SecurityPageHeader.tsx',
       // Settings draws its page title on the hub, which has a module of its own.
       'src/pages/settings/hub/SettingsHubPage.tsx',
       // Consumption draws its page title in its header module.
@@ -162,7 +163,11 @@ describe('semantic theme CSS contract', () => {
       readSource('src/pages/SettingsDashboard.tsx'),
       ...readComponentSources(resolve(process.cwd(), 'src/pages/settings')),
     ].join('\n');
-    const security = readSource('src/pages/SecurityDashboard.jsx');
+    // The Security page entry and the parts it draws from ./security.
+    const security = [
+      readSource('src/pages/SecurityDashboard.tsx'),
+      ...readComponentSources(resolve(process.cwd(), 'src/pages/security')),
+    ].join('\n');
     // The Consumption page entry and the sections and panels it draws from ./consumption.
     const consumptions = [
       readSource('src/pages/Consumi.tsx'),

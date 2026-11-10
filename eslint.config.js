@@ -80,7 +80,6 @@ export default tseslint.config(
     // shorter: a file leaves it when it is split, and nothing is added.
     files: [
       'src/pages/AppGallery.jsx',
-      'src/pages/SecurityDashboard.jsx',
       'src/pages/AutomationsBuilder.jsx',
       'src/hooks/useHaLiveConnection.ts',
       'src/compact/radio/RadioPlayerContext.tsx',
