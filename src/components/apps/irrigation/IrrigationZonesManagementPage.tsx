@@ -15,7 +15,7 @@ import {
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { IrrigationZonesEmptyState } from './IrrigationDashboardCards';
+import { IrrigationZonesEmptyState } from './cards/IrrigationZonesEmptyState';
 import GlassCombobox from '../../ui/GlassCombobox';
 import GlassModal from '../../ui/GlassModal';
 import GlassToggle from '../../ui/GlassToggle';
