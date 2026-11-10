@@ -1,18 +1,13 @@
 // The host readings of the System page, picked from the classified system
-// sensors (systemSensors.ts), and the tones that decide its overall health,
+// sensors (the systemSensors folder), and the tones that decide its overall health,
 // which the hub's System row shows too. No React here, so the thresholds and
 // the unit handling can be tested on their own.
 
-import {
-  binaryHealth,
-  entityUnit,
-  parseNumericState,
-  pickLatencySensor,
-  pickPreferredSensor,
-  type BinaryHealth,
-  type SystemSensorKind,
-  type SystemSensorMatch,
-} from '../systemSensors';
+import { binaryHealth, type BinaryHealth } from '../systemSensors/binaryHealth';
+import { entityUnit, parseNumericState } from '../systemSensors/sensorEntityRead';
+import { pickLatencySensor } from '../systemSensors/sensorLatency';
+import { pickPreferredSensor } from '../systemSensors/pickSystemSensors';
+import type { SystemSensorKind, SystemSensorMatch } from '../systemSensors/systemSensorKinds';
 import { normalizeLower, normalizeText } from '../settingsText';
 import { clamp } from '../../../utils/values';
 

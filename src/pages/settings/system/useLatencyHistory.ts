@@ -7,7 +7,9 @@ import {
   SENSOR_HISTORY_MAX_POINTS,
   SENSOR_HISTORY_WINDOW_HOURS,
 } from '../../../components/dashboard/mainboard/mainBoardSensorModel';
-import { entityUnit, normalizeLatencyMs, type SystemSensorMatch } from '../systemSensors';
+import { entityUnit } from '../systemSensors/sensorEntityRead';
+import { normalizeLatencyMs } from '../systemSensors/sensorLatency';
+import type { SystemSensorMatch } from '../systemSensors/systemSensorKinds';
 import type { SettingsHaApiCaller } from '../settingsPageTypes';
 import { resolveHistoryForEntity } from './systemReadingsModel';
 

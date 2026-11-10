@@ -3,7 +3,7 @@ import { useI18n } from '../../../i18n/I18nProvider';
 import { useHomeAssistantStartup, useNowTick } from '../../../hooks/useStateDuration';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { binaryHealth } from '../systemSensors';
+import { binaryHealth } from '../systemSensors/binaryHealth';
 import { BatteriesSection } from './BatteriesSection';
 import { HealthSummaryStrip } from './HealthSummaryStrip';
 import { buildHouseHealthReport, type HealthArea } from './houseHealthModel';

@@ -1,7 +1,7 @@
 // The four tones a status takes on the Settings pages, the dot that draws
 // one next to a value, and how a sensor's health maps onto them.
 
-import type { BinaryHealth } from './systemSensors';
+import type { BinaryHealth } from './systemSensors/binaryHealth';
 
 export type StatusTone = 'ok' | 'warn' | 'danger' | 'neutral';
 

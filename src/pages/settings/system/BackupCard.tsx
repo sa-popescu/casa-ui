@@ -3,7 +3,8 @@
 
 import { CalendarClock, ShieldCheck } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import { resolveTimestampMs, type BinaryHealth } from '../systemSensors';
+import { resolveTimestampMs } from '../systemSensors/sensorEntityRead';
+import type { BinaryHealth } from '../systemSensors/binaryHealth';
 import { healthTone } from '../statusTone';
 import { formatDateTime, formatEntityValue } from './systemFormat';
 import type { SystemReadings } from './systemReadingsModel';
