@@ -4,7 +4,7 @@
  * they draw, and whether any of it holds a real value.
  */
 import type { HaEntityState, HaEntityStateMap } from '../types/ha';
-import { resolveSensorDisplayPrecision } from '../utils/sensorValue';
+import { WATTS_PER_POWER_UNIT, resolveSensorDisplayPrecision } from '../utils/sensorValue';
 import { toFiniteNumber } from '../utils/values';
 import {
   EBLOC_ATTRIBUTE,
@@ -23,14 +23,6 @@ import type {
   MeasuredApplianceReading,
   Measurement,
 } from './consumptionTypes';
-
-/** Watts per unit, for ranking plugs that report on different scales. */
-const POWER_UNIT_IN_WATTS: Record<string, number> = {
-  mW: 0.001,
-  W: 1,
-  kW: 1_000,
-  MW: 1_000_000,
-};
 
 function findEntity(states: HaEntityStateMap, entityId: string): HaEntityState | undefined {
   const normalizedId = entityId.trim();
@@ -72,7 +64,8 @@ export function measurementInWatts(measurement: Measurement | null): number | nu
   if (measurement === null) {
     return null;
   }
-  const scale = POWER_UNIT_IN_WATTS[measurement.unit];
+  // Plugs report on different scales; ranking them needs one.
+  const scale = WATTS_PER_POWER_UNIT[measurement.unit];
   if (scale === undefined) {
     return null;
   }

@@ -45,7 +45,6 @@ export function ShownPlayerCard({
   return (
     <PlayerCard
       group={group}
-      variant="hero"
       commands={commands}
       disabled={disabled}
       onOpen={onOpen}

@@ -23,9 +23,9 @@ import type { StatisticRowsById } from '../services/energyStatisticsProtocol';
 import type { EnergyTariff } from '../services/energyTariff';
 import { checkEnergyAnomalies, getEnergyAnomaliesSnapshot, setEnergyAnomalies } from '../services/energyAttention';
 import { useHomeAttentionPreferences } from '../components/homeAttention/homeAttentionPreferences';
+import { WATTS_PER_POWER_UNIT } from '../utils/sensorValue';
 
 const ENERGY_UNITS = new Set(['W', 'kW', 'mW', 'Wh', 'kWh', 'MWh']);
-const POWER_IN_WATTS: Record<string, number> = { mW: 0.001, W: 1, kW: 1_000 };
 // A new hour of statistics is compiled a few seconds after the hour.
 const REFRESH_INTERVAL_MS = 5 * 60_000;
 const ANOMALY_CHECK_INTERVAL_MS = 60 * 60_000;
@@ -69,7 +69,7 @@ export function usePowerNow(entityIds: readonly string[]): PowerNow {
       let sensors = 0;
       for (const id of key ? key.split('\u0000') : []) {
         const entity = states[id];
-        const scale = POWER_IN_WATTS[entity?.unit ?? ''];
+        const scale = WATTS_PER_POWER_UNIT[entity?.unit ?? ''];
         const value = entity ? entity.numericValue ?? Number.parseFloat(entity.state) : Number.NaN;
         if (scale === undefined || !Number.isFinite(value)) continue;
         watts += value * scale;

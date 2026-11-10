@@ -115,6 +115,8 @@ const VOLUME_SCALE = {
   MCF: 28_316.846592,
 };
 const POWER_SCALE = { mW: 0.001, W: 1, kW: 1_000, MW: 1_000_000, GW: 1_000_000_000, TW: 1_000_000_000_000 };
+/** Watts per unit of power, for code that compares or adds readings on different scales. */
+export const WATTS_PER_POWER_UNIT: Readonly<Record<string, number>> = POWER_SCALE;
 const PRECIPITATION_SCALE = { mm: 0.001, cm: 0.01, in: 0.0254 };
 const PRECIPITATION_INTENSITY_SCALE = {
   'mm/d': 1 / 24,

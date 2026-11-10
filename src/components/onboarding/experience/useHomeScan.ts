@@ -155,6 +155,9 @@ export function useHomeScan({
     return () => {
       window.clearTimeout(scanId);
       cancelled = true;
+      // A scan cut short (the connection dropped, the step was left) is no
+      // longer running: without this the progress kept counting for nothing.
+      setScanBusy(false);
     };
   }, [
     activeConnection.status,
