@@ -89,6 +89,15 @@ function parseRules(value: unknown): Partial<ApplianceRules> {
   return rules;
 }
 
+/**
+ * Whether the stored document was written by a newer Casa UI than this one
+ * (a tablet still on a cached build): it is read as far as it is understood
+ * and never written back, so nothing newer is lost.
+ */
+export function isNewerApplianceDocument(value: unknown) {
+  return isRecord(value) && typeof value.version === 'number' && value.version > APPLIANCE_SETTINGS_VERSION;
+}
+
 export function parseApplianceSettings(value: unknown): ApplianceSettings {
   if (!isRecord(value)) return EMPTY_APPLIANCE_SETTINGS;
   return {

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compilePattern, compileSelector, MAX_PATTERN_LENGTH } from './compileProfile';
+import { compilePattern, compileSelector, isSafePattern, MAX_PATTERN_LENGTH, stripMarks } from './compileProfile';
 import { completeProfile, parseCondition, parseProfileFields, parseQuick, parseSelector } from './profileValidation';
 
 describe('a profile read from the shared configuration', () => {
@@ -70,5 +70,27 @@ describe('compiled patterns', () => {
   it('give nothing for an invalid source', () => {
     expect(compilePattern('[')).toBeNull();
     expect(compilePattern('')).toBeNull();
+  });
+});
+
+describe('patterns Casa UI agrees to run', () => {
+  it('takes literals, classes, alternatives, anchors and a few optional parts', () => {
+    ['induction.?clean', '^clean$|(^|_)clean$', 'opre[sș]te.?aplica', '\\btv\\b|bravia', 'a\\+b'].forEach((source) =>
+      expect(isSafePattern(source)).toBe(true),
+    );
+  });
+
+  it('refuses repetition, look-around, back-references and many optional parts, which can hang a screen', () => {
+    ['(a+)+$', 'a*a*a*a*$', 'a{2,}', '(?=a)b', '(a)\\1', 'a?a?a?a?a?a?a?a?a?'].forEach((source) => {
+      expect(isSafePattern(source)).toBe(false);
+      expect(compilePattern(source)).toBeNull();
+    });
+  });
+
+  it('ignore accents as well as case, in the pattern and in the name', () => {
+    expect(compilePattern('hrănitor')!.test(stripMarks('Hranitor pisică'))).toBe(true);
+    expect(compilePattern('usa')!.test(stripMarks('Ușă'))).toBe(true);
+    // Both encodings of the Romanian letter read the same.
+    expect(stripMarks('ş')).toBe(stripMarks('ș'));
   });
 });

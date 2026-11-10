@@ -109,6 +109,65 @@ function deviceText(device: HaDeviceRegistryEntry) {
 
 type Draft = Omit<Appliance, 'slots' | 'primaryEntityId'>;
 
+/** A device that may be an appliance, as the profiles read it. */
+export type CandidateDevice = {
+  id: string;
+  name: string;
+  areaId: string | null;
+  manufacturer?: string;
+  model?: string;
+  platform?: string;
+  entities: ApplianceEntity[];
+  facts: DeviceFacts;
+};
+
+/**
+ * The devices the profiles are asked about: every real, enabled device with
+ * live entities that is not of a skipped integration.
+ */
+export function candidateDevices({ entities, devices, states, rules }: Pick<DiscoverInput, 'entities' | 'devices' | 'states' | 'rules'>): CandidateDevice[] {
+  const skipped = new Set((rules ?? DEFAULT_APPLIANCE_RULES).skippedPlatforms);
+  const byDevice = new Map<string, HaEntityRegistryEntry[]>();
+  entities.forEach((entry) => {
+    if (!entry.deviceId || entry.disabledBy) return;
+    const list = byDevice.get(entry.deviceId) ?? [];
+    list.push(entry);
+    byDevice.set(entry.deviceId, list);
+  });
+  const candidates: CandidateDevice[] = [];
+  devices.forEach((device) => {
+    if (device.entryType === 'service' || device.disabledBy) return;
+    const entries = (byDevice.get(device.id) ?? []).filter((entry) => states[entry.entityId] !== undefined);
+    if (entries.length === 0) return;
+    const platform = entries.map((entry) => entry.platform).find(Boolean);
+    if (entries.every((entry) => skipped.has(entry.platform ?? ''))) return;
+    const name = deviceDisplayName(device);
+    const applianceEntities: ApplianceEntity[] = entries
+      .map((entry) => ({
+        entityId: entry.entityId,
+        domain: domainOf(entry.entityId),
+        label: entityLabel(entry, states, name),
+        originalName: entry.originalName ?? '',
+        category: toCategory(entry.entityCategory),
+        deviceClass: entry.deviceClass,
+        hidden: Boolean(entry.hiddenBy),
+        platform: entry.platform,
+      }))
+      .sort((left, right) => left.entityId.localeCompare(right.entityId));
+    candidates.push({
+      id: device.id,
+      name: name || humanizeObjectId(applianceEntities[0]!.entityId),
+      areaId: device.areaId ?? entries.find((entry) => entry.areaId)?.areaId ?? null,
+      manufacturer: device.manufacturer,
+      model: device.model,
+      platform,
+      entities: applianceEntities,
+      facts: { text: deviceText(device), platform, entities: applianceEntities, states },
+    });
+  });
+  return candidates;
+}
+
 /**
  * A TV usually reaches Home Assistant through several integrations, and a
  * universal media player put over them is what the household uses, while
@@ -152,50 +211,13 @@ function adoptUniversalPlayer(drafts: Draft[], entities: readonly HaEntityRegist
 export function discoverAppliances({ entities, devices, states, profiles, rules, deviceProfiles }: DiscoverInput): Appliance[] {
   const usedProfiles = profiles ?? builtInProfiles();
   const usedRules = rules ?? DEFAULT_APPLIANCE_RULES;
-  const skipped = new Set(usedRules.skippedPlatforms);
-  const byDevice = new Map<string, HaEntityRegistryEntry[]>();
-  entities.forEach((entry) => {
-    if (!entry.deviceId || entry.disabledBy) return;
-    const list = byDevice.get(entry.deviceId) ?? [];
-    list.push(entry);
-    byDevice.set(entry.deviceId, list);
-  });
-
   const drafts: Draft[] = [];
-  devices.forEach((device) => {
-    if (device.entryType === 'service' || device.disabledBy) return;
-    const entries = (byDevice.get(device.id) ?? []).filter((entry) => states[entry.entityId] !== undefined);
-    if (entries.length === 0) return;
-    const platform = entries.map((entry) => entry.platform).find(Boolean);
-    if (entries.every((entry) => skipped.has(entry.platform ?? ''))) return;
-    const name = deviceDisplayName(device);
-    const applianceEntities: ApplianceEntity[] = entries
-      .map((entry) => ({
-        entityId: entry.entityId,
-        domain: domainOf(entry.entityId),
-        label: entityLabel(entry, states, name),
-        originalName: entry.originalName ?? '',
-        category: toCategory(entry.entityCategory),
-        deviceClass: entry.deviceClass,
-        hidden: Boolean(entry.hiddenBy),
-        platform: entry.platform,
-      }))
-      .sort((left, right) => left.entityId.localeCompare(right.entityId));
-    const facts: DeviceFacts = { text: deviceText(device), platform, entities: applianceEntities, states };
+  candidateDevices({ entities, devices, states, rules: usedRules }).forEach(({ facts, ...device }) => {
+    // What the household says a device is wins over what it looks like.
     const forcedId = deviceProfiles?.[device.id];
-    const forced = forcedId && applianceEntities.some((entity) => !entity.hidden) ? usedProfiles.find((profile) => profile.id === forcedId) : undefined;
+    const forced = forcedId && device.entities.some((entity) => !entity.hidden) ? usedProfiles.find((profile) => profile.id === forcedId) : undefined;
     const profile = forced ?? recognizeDevice(facts, usedProfiles, usedRules);
-    if (!profile) return;
-    drafts.push({
-      id: device.id,
-      name: name || humanizeObjectId(applianceEntities[0]!.entityId),
-      areaId: device.areaId ?? entries.find((entry) => entry.areaId)?.areaId ?? null,
-      manufacturer: device.manufacturer,
-      model: device.model,
-      platform,
-      profile,
-      entities: applianceEntities,
-    });
+    if (profile) drafts.push({ ...device, profile });
   });
 
   adoptUniversalPlayer(drafts, entities, states);
@@ -226,6 +248,23 @@ export function claimedEntityIds(appliance: Appliance): Set<string> {
     BLOCK_CATALOGUE[block.type].claims.forEach((slot) => slotEntities(appliance, slot).forEach((entity) => ids.add(entity.entityId)));
   });
   return ids;
+}
+
+// A card never offers these with one tap, whatever a profile says.
+const GUARDED_DOMAINS = new Set(['lock', 'alarm_control_panel', 'cover']);
+
+/** The one action the appliance's card offers, on which entity; null when it has none. */
+export function quickActionOf(appliance: Appliance) {
+  const action = appliance.profile.quick;
+  const target = action ? slotEntity(appliance, action.slot) : undefined;
+  if (!action || !target || GUARDED_DOMAINS.has(target.domain)) return null;
+  return { action, target, data: { ...action.data, entity_id: target.entityId } };
+}
+
+/** Whether a block has anything to draw for this appliance. */
+export function blockHasContent(appliance: Appliance, blockType: string) {
+  if (!isBlockType(blockType)) return false;
+  return BLOCK_CATALOGUE[blockType].needsAny.some((slot) => slotEntities(appliance, slot).length > 0);
 }
 
 export function isUnavailable(state: string | undefined) {

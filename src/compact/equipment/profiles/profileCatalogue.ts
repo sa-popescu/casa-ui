@@ -7,14 +7,15 @@
  *
  * A block "claims" the slots whose entities it draws; the page lists every
  * entity no block claimed under the blocks, so nothing is shown twice and
- * nothing is out of reach.
+ * nothing is out of reach. It has something to draw when one of its
+ * "needsAny" slots holds an entity; the editor says so when none does.
  */
 
 export const BLOCK_CATALOGUE = {
-  climate: { claims: ['primary', 'features'] },
-  humidifier: { claims: ['primary', 'mist'] },
-  fan: { claims: ['primary'] },
-  tv: { claims: ['primary', 'remote', 'restart', 'terminate', 'players'] },
+  climate: { claims: ['primary', 'features'], needsAny: ['primary'] },
+  humidifier: { claims: ['primary', 'mist'], needsAny: ['primary'] },
+  fan: { claims: ['primary'], needsAny: ['primary'] },
+  tv: { claims: ['primary', 'remote', 'restart', 'terminate', 'players'], needsAny: ['primary', 'remote'] },
   litter: {
     claims: [
       'weight',
@@ -35,13 +36,14 @@ export const BLOCK_CATALOGUE = {
       'presence',
       'events',
     ],
+    needsAny: ['weight', 'uses', 'clean', 'autoClean', 'presence'],
   },
-  feeder: { claims: ['primary', 'amount', 'status', 'last'] },
-  fridge: { claims: ['primary'] },
-  plug: { claims: ['primary', 'readings'] },
+  feeder: { claims: ['primary', 'amount', 'status', 'last'], needsAny: ['primary', 'amount'] },
+  fridge: { claims: ['primary'], needsAny: ['primary'] },
+  plug: { claims: ['primary', 'readings'], needsAny: ['primary', 'readings'] },
   // Any appliance's readings, large: what it measures, what it draws.
-  readings: { claims: ['readings'] },
-} as const satisfies Record<string, { claims: readonly string[] }>;
+  readings: { claims: ['readings'], needsAny: ['readings'] },
+} as const satisfies Record<string, { claims: readonly string[]; needsAny: readonly string[] }>;
 
 export type BlockType = keyof typeof BLOCK_CATALOGUE;
 

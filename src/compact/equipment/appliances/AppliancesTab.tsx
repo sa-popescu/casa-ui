@@ -4,7 +4,7 @@ import type { HaArea } from '../../../hooks/useHaLiveConnection';
 import type { HaEntityStateMap } from '../../../types/ha';
 import type { RunService } from './applianceControls';
 import { profileIcon } from './applianceBlocks';
-import { slotEntity, type Appliance } from './applianceModel';
+import { quickActionOf, type Appliance } from './applianceModel';
 import { useApplianceStatus } from './applianceStatus';
 import { useProfileText } from './useProfileText';
 
@@ -135,16 +135,15 @@ function ApplianceTile({
   const text = useProfileText();
   const Icon = profileIcon(appliance.profile.icon);
   // The one action worth a tap from the list: a service of its entity's own domain.
-  const action = appliance.profile.quick;
-  const target = action ? slotEntity(appliance, action.slot) : undefined;
-  const quick =
-    action && target
-      ? {
-          label: text(action.label),
-          run: () => void run(target.domain, action.service, { ...action.data, entity_id: target.entityId }),
-        }
-      : null;
-  const quickUnavailable = !target || !states[target.entityId] || states[target.entityId]?.state === 'unavailable';
+  const quickAction = quickActionOf(appliance);
+  const quick = quickAction
+    ? {
+        label: text(quickAction.action.label),
+        run: () => void run(quickAction.target.domain, quickAction.action.service, quickAction.data),
+      }
+    : null;
+  const quickState = quickAction ? states[quickAction.target.entityId] : undefined;
+  const quickUnavailable = !quickState || quickState.state === 'unavailable';
   const tile = (
     <button
       type="button"

@@ -30,22 +30,56 @@ export type EntityTest = (entity: ProfileEntity, states: HaEntityStateMap) => bo
 
 type CompiledSlot = { finders: EntityTest[]; pick: 'one' | 'all'; visible: 'any' | 'prefer' | 'only' };
 
+/** How a device did against a profile's recognition rules, part by part. */
+export type MatchExplanation = {
+  // One per `require` group, and per condition inside it.
+  groups: boolean[][];
+  // One per signal and per exclusion: whether it holds.
+  signals: boolean[];
+  excludes: boolean[];
+  // The score, or null when a group fails or an exclusion holds.
+  score: number | null;
+};
+
 export type CompiledProfile = ApplianceProfile & {
   // The device's score for this profile, or null when it is not one.
   score: ((device: DeviceFacts) => number | null) | null;
+  // The same, part by part, for the profile editor; null without a `match`.
+  explain: ((device: DeviceFacts) => MatchExplanation) | null;
   compiledSlots: Record<string, CompiledSlot>;
   attentionTests: EntityTest[];
 };
 
-// Patterns come from the household's configuration too: kept short, and the
-// names they are tested on are short, so none can stall a screen.
 export const MAX_PATTERN_LENGTH = 160;
+const MAX_OPTIONAL_PARTS = 8;
 
-/** The pattern as a case-insensitive expression, or null when it is not a valid one. */
+/** Without accents, so "Hrănitor", "Hranitor" and both encodings of "ș" read the same. */
+export function stripMarks(value: string) {
+  return value.normalize('NFD').replace(/\p{M}/gu, '');
+}
+
+/**
+ * Whether a pattern is one Casa UI will run. Patterns live in the shared
+ * configuration and run on every screen, where a backtracking expression can
+ * hang the page that would fix it. So only a subset is taken: literals,
+ * classes, groups, alternatives, anchors and a few optional parts ("?"),
+ * with no repetition ("*", "+", "{n}"), no look-around and no
+ * back-references. Without repetition the work is bounded by the number of
+ * optional parts, which is capped.
+ */
+export function isSafePattern(source: string) {
+  if (source.length === 0 || source.length > MAX_PATTERN_LENGTH) return false;
+  if (/\\[1-9k]/.test(source)) return false;
+  const bare = source.replace(/\\./g, '');
+  if (/[*+{]|\(\?/.test(bare)) return false;
+  return (bare.match(/\?/g)?.length ?? 0) <= MAX_OPTIONAL_PARTS;
+}
+
+/** The pattern as an expression that ignores case and accents, or null when it is not a safe, valid one. */
 export function compilePattern(source: string): RegExp | null {
-  if (source.length === 0 || source.length > MAX_PATTERN_LENGTH) return null;
+  if (!isSafePattern(source)) return null;
   try {
-    return new RegExp(source, 'i');
+    return new RegExp(stripMarks(source), 'i');
   } catch {
     return null;
   }
@@ -75,12 +109,12 @@ export function compileSelector(selector: EntitySelector): EntityTest {
     }
     // A pattern that does not compile matches nothing rather than everything.
     if (pattern === null) return false;
-    if (pattern && !pattern.test(entity.originalName) && !pattern.test(objectIdOf(entity.entityId))) return false;
+    if (pattern && !pattern.test(stripMarks(entity.originalName)) && !pattern.test(objectIdOf(entity.entityId))) return false;
     return true;
   };
 }
 
-function compileCondition(condition: DeviceCondition): (device: DeviceFacts) => boolean {
+export function compileCondition(condition: DeviceCondition): (device: DeviceFacts) => boolean {
   if ('entity' in condition) {
     const test = compileSelector(condition.entity);
     const includeHidden = condition.includeHidden === true;
@@ -88,22 +122,29 @@ function compileCondition(condition: DeviceCondition): (device: DeviceFacts) => 
   }
   if ('text' in condition) {
     const pattern = compilePattern(condition.text);
-    return (device) => pattern !== null && pattern.test(device.text);
+    return (device) => pattern !== null && pattern.test(stripMarks(device.text));
   }
   const platforms = new Set(condition.platform);
   return (device) => platforms.has(device.platform ?? '');
 }
 
-function compileScore(profile: ApplianceProfile): CompiledProfile['score'] {
+function compileExplain(profile: ApplianceProfile): CompiledProfile['explain'] {
   const match = profile.match;
   if (!match) return null;
   const groups = match.require.map((group) => group.map(compileCondition));
   const excludes = (match.exclude ?? []).map(compileCondition);
   const signals = (match.signals ?? []).map((signal) => ({ holds: compileCondition(signal.when), weight: signal.weight }));
   return (device) => {
-    if (!groups.every((group) => group.some((holds) => holds(device)))) return null;
-    if (excludes.some((holds) => holds(device))) return null;
-    return signals.reduce((total, signal) => (signal.holds(device) ? total + signal.weight : total), match.base);
+    const groupResults = groups.map((group) => group.map((holds) => holds(device)));
+    const excludeResults = excludes.map((holds) => holds(device));
+    const signalResults = signals.map((signal) => signal.holds(device));
+    const passes = groupResults.every((group) => group.some(Boolean)) && !excludeResults.some(Boolean);
+    return {
+      groups: groupResults,
+      signals: signalResults,
+      excludes: excludeResults,
+      score: passes ? signals.reduce((total, signal, index) => (signalResults[index] ? total + signal.weight : total), match.base) : null,
+    };
   };
 }
 
@@ -112,9 +153,11 @@ function compileSlot(slot: SlotSpec): CompiledSlot {
 }
 
 export function compileProfile(profile: ApplianceProfile): CompiledProfile {
+  const explain = compileExplain(profile);
   return {
     ...profile,
-    score: compileScore(profile),
+    explain,
+    score: explain ? (device) => explain(device).score : null,
     compiledSlots: Object.fromEntries(Object.entries(profile.slots).map(([name, slot]) => [name, compileSlot(slot)])),
     attentionTests: (profile.attention ?? []).map(compileSelector),
   };

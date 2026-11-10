@@ -6,6 +6,7 @@ import {
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import {
   EMPTY_APPLIANCE_SETTINGS,
+  isNewerApplianceDocument,
   parseApplianceSettings,
   serializeApplianceSettings,
   type ApplianceSettings,
@@ -17,14 +18,23 @@ import {
  * which devices are left off the list (the milk maker nobody uses), the
  * profiles' changes, the profile a device is, what counts as an appliance.
  * Everyone reads it; a Home Assistant administrator changes it.
+ *
+ * A change is a function of the settings as they are now, so two people
+ * changing different things at once both keep theirs. A change may say what
+ * it was based on (`unchanged`): when someone else changed that very thing
+ * meanwhile, nothing is written and the answer is 'conflict'.
  */
 
 export const APPLIANCES_APP_ID = 'equipment.appliances';
 
-type State = { loaded: boolean; settings: ApplianceSettings; revision: number | null };
+export type ApplianceSettingsChange = (current: ApplianceSettings) => ApplianceSettings;
+export type ApplianceSaveResult = 'saved' | 'conflict' | 'failed';
 
-function readSettings(document: SharedAppConfigurationsDocument | null) {
-  return parseApplianceSettings(document?.apps[APPLIANCES_APP_ID]);
+type State = { loaded: boolean; settings: ApplianceSettings; revision: number | null; newer: boolean };
+
+function readDocument(document: SharedAppConfigurationsDocument | null) {
+  const stored = document?.apps[APPLIANCES_APP_ID];
+  return { settings: parseApplianceSettings(stored), newer: isNewerApplianceDocument(stored) };
 }
 
 export function useApplianceSettings({
@@ -38,7 +48,7 @@ export function useApplianceSettings({
   canConfigure: boolean;
   userId: string;
 }) {
-  const [state, setState] = useState<State>({ loaded: false, settings: EMPTY_APPLIANCE_SETTINGS, revision: null });
+  const [state, setState] = useState<State>({ loaded: false, settings: EMPTY_APPLIANCE_SETTINGS, revision: null, newer: false });
   const [saveFailed, setSaveFailed] = useState(false);
   const optionsRef = useRef({ connected, callApi, canConfigure, userId });
   optionsRef.current = { connected, callApi, canConfigure, userId };
@@ -59,9 +69,9 @@ export function useApplianceSettings({
   const load = useCallback(async () => {
     const result = await repositoryRef.current.load();
     if (result.status === 'found') {
-      setState({ loaded: true, settings: readSettings(result.document), revision: result.document.revision });
+      setState({ loaded: true, ...readDocument(result.document), revision: result.document.revision });
     } else if (result.status === 'empty') {
-      setState({ loaded: true, settings: EMPTY_APPLIANCE_SETTINGS, revision: null });
+      setState({ loaded: true, settings: EMPTY_APPLIANCE_SETTINGS, revision: null, newer: false });
     } else {
       // Offline or refused: what was read before stays; the list shows everything otherwise.
       setState((current) => ({ ...current, loaded: true }));
@@ -73,30 +83,61 @@ export function useApplianceSettings({
     void load();
   }, [callApi, connected, load]);
 
-  /** Shows or hides one appliance; false when Home Assistant did not take it. */
-  const setHidden = useCallback(async (applianceId: string, hidden: boolean) => {
-    setSaveFailed(false);
-    const change = (current: ApplianceSettings): ApplianceSettings => {
-      const rest = current.hidden.filter((id) => id !== applianceId);
-      // Everything else the household chose stays as it is.
-      return { ...current, hidden: hidden ? [...rest, applianceId] : rest };
-    };
-    const repository = repositoryRef.current;
-    const attempt = (settings: ApplianceSettings, revision: number | null) =>
-      repository.saveAppConfiguration(APPLIANCES_APP_ID, serializeApplianceSettings(change(settings)), revision, optionsRef.current.userId);
-    let result = await attempt(stateRef.current.settings, stateRef.current.revision);
-    if (result.status === 'conflict') {
-      const current = result.current;
-      result = await attempt(readSettings(current), current ? current.revision : null);
-    }
-    if (result.status === 'saved') {
-      setState({ loaded: true, settings: readSettings(result.document), revision: result.document.revision });
-      return true;
-    }
-    console.warn('[CasaUI:equipment] the appliance list was not saved', result.status);
-    setSaveFailed(true);
-    return false;
-  }, []);
+  const save = useCallback(
+    async (change: ApplianceSettingsChange, unchanged?: (latest: ApplianceSettings) => boolean): Promise<ApplianceSaveResult> => {
+      setSaveFailed(false);
+      // A document from a newer Casa UI is never written back by an older one.
+      if (stateRef.current.newer) {
+        setSaveFailed(true);
+        return 'failed';
+      }
+      const repository = repositoryRef.current;
+      const attempt = (settings: ApplianceSettings, revision: number | null) =>
+        repository.saveAppConfiguration(APPLIANCES_APP_ID, serializeApplianceSettings(change(settings)), revision, optionsRef.current.userId);
+      let result = await attempt(stateRef.current.settings, stateRef.current.revision);
+      // The revision counts every app's changes, so most conflicts are about
+      // something else: the change is laid over what is there now.
+      for (let retry = 0; retry < 2 && result.status === 'conflict'; retry += 1) {
+        const latest = readDocument(result.current);
+        const revision = result.current ? result.current.revision : null;
+        if (latest.newer) break;
+        if (unchanged && !unchanged(latest.settings)) {
+          setState({ loaded: true, ...latest, revision });
+          return 'conflict';
+        }
+        result = await attempt(latest.settings, revision);
+      }
+      if (result.status === 'saved') {
+        setState({ loaded: true, ...readDocument(result.document), revision: result.document.revision });
+        return 'saved';
+      }
+      console.warn('[CasaUI:equipment] the appliance settings were not saved', result.status);
+      setSaveFailed(true);
+      return 'failed';
+    },
+    [],
+  );
 
-  return { loaded: state.loaded, settings: state.settings, hidden: state.settings.hidden, setHidden, saveFailed };
+  /** Shows or hides one appliance; false when Home Assistant did not take it. */
+  const setHidden = useCallback(
+    async (applianceId: string, hidden: boolean) => {
+      const result = await save((current) => {
+        const rest = current.hidden.filter((id) => id !== applianceId);
+        return { ...current, hidden: hidden ? [...rest, applianceId] : rest };
+      });
+      return result === 'saved';
+    },
+    [save],
+  );
+
+  return {
+    loaded: state.loaded,
+    settings: state.settings,
+    hidden: state.settings.hidden,
+    // Written by a newer Casa UI: shown, not changed from here.
+    readOnly: state.newer,
+    save,
+    setHidden,
+    saveFailed,
+  };
 }
