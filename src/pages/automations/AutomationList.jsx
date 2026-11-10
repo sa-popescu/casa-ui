@@ -3,7 +3,7 @@ import { Pencil, Play, Trash2 } from 'lucide-react';
 import GlassModal from '../../components/ui/GlassModal';
 import { Switch } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
-import { buildTitle, formatDate } from './utils';
+import { buildTitle, formatDate } from './records/automationTitle';
 
 /**
  * Every automation once: those Home Assistant runs, with the ones the builder

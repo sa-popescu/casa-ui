@@ -4,7 +4,7 @@ import {
   type HaAppConfigurationsRepository,
 } from '../../services/haAppConfigurationsRepository';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
-import { STORAGE_KEY, normalizeSavedRecord, readSavedAutomations } from './utils';
+import { STORAGE_KEY, normalizeSavedRecord, readSavedAutomations } from './records/savedRecords';
 import { isRecord } from '../../utils/values';
 
 /**

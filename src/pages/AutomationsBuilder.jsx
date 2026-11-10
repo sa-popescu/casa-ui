@@ -7,21 +7,22 @@ import SearchControls from './automations/SearchControls';
 import SelectionModal from './automations/SelectionModal';
 import { joinAutomationEntries } from './automations/automationEntries';
 import { useAutomationRecordsStore } from './automations/automationRecordsStore';
+import { createHaAutomations } from './automations/ha/haAutomations';
 import {
-  applySearchStatusAndSort,
-  buildTitle,
-  createActionOptions,
-  createConditionOptions,
-  createEventOptions,
-  createHaAutomations,
   createHaSafeId,
-  createTemplateEvents,
   toHaDurationFromSeconds,
   toHaAction,
   toHaCondition,
   toHaTrigger,
-  withTemplates,
-} from './automations/utils';
+} from './automations/ha/haAutomationPayload';
+import { applySearchStatusAndSort } from './automations/list/searchAndSort';
+import {
+  createActionOptions,
+  createConditionOptions,
+  createEventOptions,
+} from './automations/options/entityOptions';
+import { createTemplateEvents, withTemplates } from './automations/options/templateEvents';
+import { buildTitle } from './automations/records/automationTitle';
 import { useI18n } from '../i18n/I18nProvider';
 import { HaAutomationEditor } from './automations/HaAutomationEditor';
 import './automations/automations.css';

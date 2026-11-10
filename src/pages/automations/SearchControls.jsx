@@ -6,7 +6,7 @@ import {
   createSortOptions,
   createSourceFilterOptions,
   createStatusFilterOptions,
-} from './utils';
+} from './list/filterOptions';
 
 export function SearchControls({
   searchQuery,
