@@ -14,13 +14,9 @@ import {
   type LucideIcon,
 } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import {
-  entityUnit,
-  isUsableState,
-  normalizeLatencyMs,
-  parseNumericState,
-  type BinaryHealth,
-} from '../systemSensors';
+import { entityUnit, isUsableState, parseNumericState } from '../systemSensors/sensorEntityRead';
+import { normalizeLatencyMs } from '../systemSensors/sensorLatency';
+import type { BinaryHealth } from '../systemSensors/binaryHealth';
 import { normalizeText } from '../settingsText';
 import { healthTone } from '../statusTone';
 import { formatDateTime, formatDurationFromMs, formatLatency, rateLabel } from './systemFormat';

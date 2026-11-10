@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { HaEntityState } from '../../../types/ha';
-import type { SystemSensorKind, SystemSensorMatch } from '../systemSensors';
+import type { SystemSensorKind, SystemSensorMatch } from '../systemSensors/systemSensorKinds';
 import {
   derivedUsagePercent,
   metricTone,

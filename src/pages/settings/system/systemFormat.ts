@@ -3,14 +3,9 @@
 // here; the translation and number functions come in as arguments.
 
 import type { HaEntityState } from '../../../types/ha';
-import {
-  entityUnit,
-  formatDataRate,
-  formatDataSize,
-  isUsableState,
-  parseNumericState,
-  type SystemSensorMatch,
-} from '../systemSensors';
+import { entityUnit, isUsableState, parseNumericState } from '../systemSensors/sensorEntityRead';
+import { formatDataRate, formatDataSize } from '../systemSensors/dataFormat';
+import type { SystemSensorMatch } from '../systemSensors/systemSensorKinds';
 import { normalizeText, type FormatNumber, type Translate } from '../settingsText';
 
 // A reading for display; null when the sensor has nothing usable to show, so

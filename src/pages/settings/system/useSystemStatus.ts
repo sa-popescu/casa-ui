@@ -5,12 +5,9 @@
 import { useMemo } from 'react';
 import type { HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
-import {
-  findHomeAssistantVersions,
-  pickSystemSensors,
-  REFRESHABLE_SYSTEM_KINDS,
-  type SystemSensorMatch,
-} from '../systemSensors';
+import { findHomeAssistantVersions } from '../systemSensors/homeAssistantVersions';
+import { pickSystemSensors } from '../systemSensors/pickSystemSensors';
+import { REFRESHABLE_SYSTEM_KINDS, type SystemSensorMatch } from '../systemSensors/systemSensorKinds';
 import {
   pickSystemReadings,
   readSystemVitals,

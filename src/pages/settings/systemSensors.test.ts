@@ -1,18 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
-import {
-  binaryHealth,
-  classifySystemSensor,
-  findHomeAssistantVersions,
-  formatDataRate,
-  formatDataSize,
-  isPrivateIpv4,
-  normalizeLatencyMs,
-  pickLatencySensor,
-  pickPreferredSensor,
-  pickSystemSensors,
-  resolveTimestampMs,
-} from './systemSensors';
+import { binaryHealth } from './systemSensors/binaryHealth';
+import { classifySystemSensor } from './systemSensors/classifySystemSensor';
+import { findHomeAssistantVersions } from './systemSensors/homeAssistantVersions';
+import { formatDataRate, formatDataSize } from './systemSensors/dataFormat';
+import { isPrivateIpv4 } from './systemSensors/ipAddress';
+import { normalizeLatencyMs, pickLatencySensor } from './systemSensors/sensorLatency';
+import { pickPreferredSensor, pickSystemSensors } from './systemSensors/pickSystemSensors';
+import { resolveTimestampMs } from './systemSensors/sensorEntityRead';
 import { must } from '../../test/must';
 
 function entity(

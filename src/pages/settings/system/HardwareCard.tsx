@@ -4,7 +4,8 @@
 
 import { MonitorCog, Radio, Server, Zap } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import { isUsableState, resolveTimestampMs, type BinaryHealth } from '../systemSensors';
+import { isUsableState, resolveTimestampMs } from '../systemSensors/sensorEntityRead';
+import type { BinaryHealth } from '../systemSensors/binaryHealth';
 import { normalizeText } from '../settingsText';
 import { healthTone } from '../statusTone';
 import { formatDateTime, formatPercent } from './systemFormat';

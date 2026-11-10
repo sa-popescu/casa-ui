@@ -1,7 +1,9 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
 import { isRestoredAtStartup, type HomeAssistantStartup } from '../../../utils/haStartup';
-import { binaryHealth, pickPreferredSensor, pickSystemSensors, resolveTimestampMs } from '../systemSensors';
+import { binaryHealth } from '../systemSensors/binaryHealth';
+import { pickPreferredSensor, pickSystemSensors } from '../systemSensors/pickSystemSensors';
+import { resolveTimestampMs } from '../systemSensors/sensorEntityRead';
 import type { HaConfigEntry, ZhaDevice, ZhaDeviceRole, ZhaPowerSource } from './houseHealthPayloads';
 
 /*
