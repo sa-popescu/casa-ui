@@ -1,19 +1,16 @@
 import { describe, expect, it } from 'vitest';
-import {
-  ALARM_CARD_CAPABILITY,
-  CAMERA_CARD_CAPABILITY,
-  CLIMATE_CARD_CAPABILITY,
-  COVER_CARD_CAPABILITY,
-  getCardCapability,
-  LIGHT_CARD_CAPABILITY,
-  LOCK_CARD_CAPABILITY,
-  MEMBERS_CARD_CAPABILITY,
-  MEDIA_CARD_CAPABILITY,
-  resolveCardLayoutVariant,
-  SENSOR_CARD_CAPABILITY,
-  SWITCH_CARD_CAPABILITY,
-  VACUUM_CARD_CAPABILITY,
-} from './cardCapabilityRegistry';
+import { ALARM_CARD_CAPABILITY } from './cardCapabilities/alarmCardCapability';
+import { CAMERA_CARD_CAPABILITY } from './cardCapabilities/cameraCardCapability';
+import { CLIMATE_CARD_CAPABILITY } from './cardCapabilities/climateCardCapability';
+import { COVER_CARD_CAPABILITY } from './cardCapabilities/coverCardCapability';
+import { getCardCapability, resolveCardLayoutVariant } from './cardCapabilityRegistry';
+import { LIGHT_CARD_CAPABILITY } from './cardCapabilities/lightCardCapability';
+import { LOCK_CARD_CAPABILITY } from './cardCapabilities/lockCardCapability';
+import { MEMBERS_CARD_CAPABILITY } from './cardCapabilities/membersCardCapability';
+import { MEDIA_CARD_CAPABILITY } from './cardCapabilities/mediaCardCapability';
+import { SENSOR_CARD_CAPABILITY } from './cardCapabilities/sensorCardCapability';
+import { SWITCH_CARD_CAPABILITY } from './cardCapabilities/switchCardCapability';
+import { VACUUM_CARD_CAPABILITY } from './cardCapabilities/vacuumCardCapability';
 
 const BREAKPOINTS = ['2xl', 'xl', 'lg', 'md', 'sm', 'xs'] as const;
 

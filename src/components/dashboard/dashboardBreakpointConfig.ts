@@ -5,20 +5,18 @@ import {
   type WidgetTypeBreakpointLayoutOverride,
   type WidgetTypeLayoutOverrides,
 } from '../../types/widgetTypeLayout';
-import {
-  ALARM_CARD_CAPABILITY,
-  CAMERA_CARD_CAPABILITY,
-  CLIMATE_CARD_CAPABILITY,
-  COVER_CARD_CAPABILITY,
-  FAN_CARD_CAPABILITY,
-  LIGHT_CARD_CAPABILITY,
-  LOCK_CARD_CAPABILITY,
-  MEMBERS_CARD_CAPABILITY,
-  MEDIA_CARD_CAPABILITY,
-  SENSOR_CARD_CAPABILITY,
-  SWITCH_CARD_CAPABILITY,
-  VACUUM_CARD_CAPABILITY,
-} from '../widgets/cardCapabilityRegistry';
+import { ALARM_CARD_CAPABILITY } from '../widgets/cardCapabilities/alarmCardCapability';
+import { CAMERA_CARD_CAPABILITY } from '../widgets/cardCapabilities/cameraCardCapability';
+import { CLIMATE_CARD_CAPABILITY } from '../widgets/cardCapabilities/climateCardCapability';
+import { COVER_CARD_CAPABILITY } from '../widgets/cardCapabilities/coverCardCapability';
+import { FAN_CARD_CAPABILITY } from '../widgets/cardCapabilities/fanCardCapability';
+import { LIGHT_CARD_CAPABILITY } from '../widgets/cardCapabilities/lightCardCapability';
+import { LOCK_CARD_CAPABILITY } from '../widgets/cardCapabilities/lockCardCapability';
+import { MEMBERS_CARD_CAPABILITY } from '../widgets/cardCapabilities/membersCardCapability';
+import { MEDIA_CARD_CAPABILITY } from '../widgets/cardCapabilities/mediaCardCapability';
+import { SENSOR_CARD_CAPABILITY } from '../widgets/cardCapabilities/sensorCardCapability';
+import { SWITCH_CARD_CAPABILITY } from '../widgets/cardCapabilities/switchCardCapability';
+import { VACUUM_CARD_CAPABILITY } from '../widgets/cardCapabilities/vacuumCardCapability';
 
 export type GridEngineBreakpoint = keyof typeof GRID_ENGINE_BREAKPOINTS;
 export type BreakpointCardDensity = 'tiny' | 'compact' | 'regular';
