@@ -62,6 +62,8 @@ export function NumberControl({
         className="cx-eq-number"
         onSubmit={(event) => {
           event.preventDefault();
+          // An empty field is not a value: Number('') is 0.
+          if (draft.trim() === '') return;
           const value = Number(draft.replace(',', '.'));
           if (Number.isFinite(value)) send(value);
         }}
@@ -78,7 +80,7 @@ export function NumberControl({
           onChange={(event) => setDraft(event.target.value)}
         />
         {unit ? <span className="cx-eq-muted">{unit}</span> : null}
-        <button type="submit" className="ui-button" disabled={unavailable || draft === String(current)}>{t('equipment.save')}</button>
+        <button type="submit" className="ui-button" disabled={unavailable || draft.trim() === '' || draft === String(current)}>{t('equipment.save')}</button>
       </form>
     );
   } else if (mode === 'slider' && steps > 4) {

@@ -122,7 +122,7 @@ function describeEntityTile(
       };
     }
     case 'fan': {
-      const on = state === 'on';
+      const on = onOff(entity);
       const percentage = numberAttribute(entity, 'percentage');
       return {
         ...base,

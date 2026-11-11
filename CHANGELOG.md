@@ -127,6 +127,14 @@
 
 ### Fixed
 
+- An empty number field on an appliance page is no longer saved as the
+  smallest value when the current value is not known.
+- Mute, shuffle and repeat on a media card read what the player reports
+  the way the Media page does, so a player that reports its mute only as
+  an attribute can be unmuted from the card.
+- In the Home Assistant panel a single late state no longer says
+  "connected" while Home Assistant itself is still reconnecting.
+- A fan tile on Home shows a command on its way, as a light or a plug does.
 - A screen that stops being a device, or whose page goes away, sends no
   last state report (its sound pausing used to send one), and no longer
   leaves a listener on the window waiting for a tap to start the sound.

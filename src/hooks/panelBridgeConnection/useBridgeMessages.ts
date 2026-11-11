@@ -213,8 +213,13 @@ export function useBridgeMessages({
         }
         setIsManagedByParent(true);
         applyStateChanged(payload as HaPanelStateChangedPayload);
-        setStatus('connected');
-        setError(null);
+        // For an old parent a state is the only sign that Home Assistant is
+        // back. One that reports the connection itself says so in a context
+        // or a snapshot, and a late state must not say it sooner.
+        if (!capabilitiesRef.current.includes('ha_connection')) {
+          setStatus('connected');
+          setError(null);
+        }
         return;
       }
 

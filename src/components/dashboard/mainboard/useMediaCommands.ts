@@ -157,7 +157,9 @@ export function useMediaCommands({
   const toggleMediaMute = () => {
     const { entityId, liveEntity } = resolveTarget(undefined, true);
     if (!entityId) return;
-    const currentMuted = typeof liveEntity?.mediaMuted === 'boolean' ? liveEntity.mediaMuted : false;
+    const currentMuted = typeof liveEntity?.mediaMuted === 'boolean'
+      ? liveEntity.mediaMuted
+      : toBoolean(liveEntity?.rawAttributes?.is_volume_muted) ?? false;
     const nextMuted = !currentMuted;
     runHaCoordinatedCommand({
       key: 'media-mute',
@@ -179,7 +181,10 @@ export function useMediaCommands({
   const toggleMediaShuffle = (widget?: Widget) => {
     const { entityId, liveEntity } = resolveTarget(widget);
     if (!entityId) return;
-    const nextShuffle = !(toBoolean(liveEntity?.rawAttributes?.shuffle) ?? false);
+    const currentShuffle = typeof liveEntity?.shuffleEnabled === 'boolean'
+      ? liveEntity.shuffleEnabled
+      : toBoolean(liveEntity?.rawAttributes?.shuffle) ?? false;
+    const nextShuffle = !currentShuffle;
     runHaCoordinatedCommand({
       key: 'media-shuffle',
       entityId,
@@ -200,7 +205,7 @@ export function useMediaCommands({
   const cycleMediaRepeatMode = (widget?: Widget) => {
     const { entityId, liveEntity } = resolveTarget(widget);
     if (!entityId) return;
-    const currentRepeatMode = resolveMediaRepeatMode(liveEntity?.rawAttributes?.repeat ?? 'off');
+    const currentRepeatMode = resolveMediaRepeatMode(liveEntity?.rawAttributes?.repeat ?? liveEntity?.repeatMode ?? 'off');
     const nextRepeatMode: MediaRepeatMode =
       currentRepeatMode === 'off'
         ? 'all'

@@ -120,6 +120,36 @@ describe('useMediaCommands', () => {
     );
   });
 
+  it('unmutes a player that only reports the mute as a raw attribute', () => {
+    const context = createHarness({
+      haStatesForUi: {
+        'media_player.test': { state: 'playing', rawAttributes: { is_volume_muted: true } },
+      } as HaEntityStateMap,
+    });
+
+    act(() => {
+      context.result.current.toggleMediaMute();
+    });
+
+    expect(context.runHaCoordinatedCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ service: 'volume_mute', payload: { is_volume_muted: false } }),
+    );
+  });
+
+  it('turns shuffle off for a player whose shuffle is known only as a typed field', () => {
+    const context = createHarness({
+      haStatesForUi: { 'media_player.test': { state: 'playing', shuffleEnabled: true } } as HaEntityStateMap,
+    });
+
+    act(() => {
+      context.result.current.toggleMediaShuffle(mediaWidget);
+    });
+
+    expect(context.runHaCoordinatedCommand).toHaveBeenCalledWith(
+      expect.objectContaining({ service: 'shuffle_set', payload: { shuffle: false } }),
+    );
+  });
+
   it('cycles repeat mode off -> all -> one using the live attribute first', () => {
     const context = createHarness({
       haStatesForUi: {

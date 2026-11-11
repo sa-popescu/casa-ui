@@ -50,3 +50,32 @@ describe('the panel bridge and a parent page that has not answered', () => {
     expect(result.current.status).toBe('error');
   });
 });
+
+// What the parent page sends, as the hook accepts it: from the parent, same origin.
+function fromParent(data: Record<string, unknown>) {
+  window.dispatchEvent(new MessageEvent('message', { data, origin: window.location.origin, source: window.parent }));
+}
+
+const lampOn = { type: 'ha-panel-state-changed', entityId: 'light.lamp', state: { entity_id: 'light.lamp', state: 'on', attributes: {} } };
+
+describe('the panel bridge and a single state while Home Assistant is away', () => {
+  it('stays reconnecting when the parent reports the connection itself', () => {
+    insideSilentFrame();
+    const { result } = renderHook(() => useHaPanelBridgeConnection());
+    act(() => fromParent({ type: 'ha-panel-snapshot', states: {}, connected: false, capabilities: ['ha_connection'] }));
+    expect(result.current.status).toBe('reconnecting');
+
+    act(() => fromParent(lampOn));
+
+    expect(result.current.status).toBe('reconnecting');
+  });
+
+  it('takes the state as the sign of a connection from an old parent', () => {
+    insideSilentFrame();
+    const { result } = renderHook(() => useHaPanelBridgeConnection());
+
+    act(() => fromParent(lampOn));
+
+    expect(result.current.status).toBe('connected');
+  });
+});
