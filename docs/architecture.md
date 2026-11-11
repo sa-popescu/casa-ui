@@ -29,9 +29,9 @@ source file to 400 lines of code (blank lines and comments do not count;
 tests and fixtures are exempt). A page or a hook that grows is put together
 from small files beside it: one component per file, state in hooks, logic
 in plain modules with their own tests, the original left as the
-composition. The files that were over the limit when the rule came are
-listed in `eslint.config.js`; a file leaves that list when it is split, and
-nothing is added to it.
+composition. One file is still exempt in `eslint.config.js`, the direct
+connection hook `useHaLiveConnection.ts`, which holds the sign-in and is
+taken apart one reviewed move at a time. Nothing is added to that list.
 
 ## The connection to Home Assistant
 

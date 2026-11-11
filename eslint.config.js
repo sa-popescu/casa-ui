@@ -76,27 +76,10 @@ export default tseslint.config(
     rules: { 'max-lines': 'off' },
   },
   {
-    // Over 400 lines when the rule came (November 2026). The list only gets
-    // shorter: a file leaves it when it is split, and nothing is added.
-    files: [
-      'src/hooks/useHaLiveConnection.ts',
-      'src/compact/radio/RadioPlayerContext.tsx',
-      'src/hooks/useHaPanelBridgeConnection.ts',
-      'src/components/dashboard/mainboard/useLightSwitchCommands.ts',
-      'src/compact/devices/DeviceSettingsPage.tsx',
-      'src/components/dashboard/MainBoard.tsx',
-      'src/compact/home/tileModel.ts',
-      'src/compact/tablet/WallTabletSettingsPage.tsx',
-      'src/components/settings/GuidedSetupOverlay.tsx',
-      'src/services/haDashboardConfigurationRepository.ts',
-      'src/services/notificationRulesProtocol.ts',
-      'src/components/dashboard/mainboard/useMediaCommands.ts',
-      'src/components/settings/SettingsDataBackupSection.tsx',
-      'src/compact/activity/ActivityInbox.tsx',
-      'src/compact/equipment/appliances/applianceControls.tsx',
-      'src/components/settings/SettingsDeviceAreaAssistant.tsx',
-      'src/components/settings/deviceHealthModel.ts',
-    ],
+    // Over 400 lines when the rule came (November 2026), and the last one
+    // left: it holds the sign-in to Home Assistant, so each move out of it is
+    // reviewed on its own. Nothing is added here.
+    files: ['src/hooks/useHaLiveConnection.ts'],
     rules: { 'max-lines': 'off' },
   },
   {
