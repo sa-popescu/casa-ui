@@ -53,8 +53,8 @@ export default tseslint.config(
         },
       ],
       // A file is one thing to read in one sitting: 400 lines of code at most
-      // (blank lines and comments do not count). Tests, fixtures and the files
-      // listed further down, which predate the rule, are exempt.
+      // (blank lines and comments do not count). Tests and fixtures are exempt,
+      // and no other file is.
       'max-lines': ['error', { max: 400, skipBlankLines: true, skipComments: true }],
       // Unused code is reported as warnings here; TypeScript's noUnused checks
       // are the gate. A leading underscore marks a deliberately unused name.
@@ -73,13 +73,6 @@ export default tseslint.config(
   {
     // A test or a fixture may be as long as what it covers needs.
     files: ['src/**/*.test.{ts,tsx,js,jsx}', 'src/**/*.fixture.{ts,tsx}'],
-    rules: { 'max-lines': 'off' },
-  },
-  {
-    // Over 400 lines when the rule came (November 2026), and the last one
-    // left: it holds the sign-in to Home Assistant, so each move out of it is
-    // reviewed on its own. Nothing is added here.
-    files: ['src/hooks/useHaLiveConnection.ts'],
     rules: { 'max-lines': 'off' },
   },
   {

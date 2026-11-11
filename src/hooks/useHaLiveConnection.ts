@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  callService as callHaService,
   createConnection,
   createLongLivedTokenAuth,
   getAuth,
@@ -16,122 +15,37 @@ import {
   saveHassAuthTokensToStorage,
 } from '../services/haLive';
 import { parseAreaRegistryPayload, type HaArea } from '../services/haAreas';
-import { mapHassEntities } from '../services/haEntityMapping';
 import { createHaEntityStore } from '../services/haEntityStore';
-import {
-  HA_REGISTRY_EVENT_TYPES,
-  HA_REGISTRY_KINDS,
-  type HaRegistryKind,
-} from '../services/haRegistryService';
+import { HA_REGISTRY_EVENT_TYPES, type HaRegistryKind } from '../services/haRegistryService';
 import {
   classifyHaConnectionFailure,
-  HA_CONNECTION_OFFLINE_DELAY_MS,
-  HA_CONNECTION_WATCHDOG_INTERVAL_MS,
-  HA_CONNECTION_WATCHDOG_TIMEOUT_MS,
   isHaAuthenticationFailure,
   type HaConnectionStatus,
 } from '../services/haConnectionState';
 import { useI18n } from '../i18n/I18nProvider';
 import { DIRECT_TRANSPORT_CAPABILITIES } from '../services/haTransport';
 import { isPanelRuntime } from '../services/runtimeMode';
-import { isRecord } from '../utils/values';
-import { HA_ENTITY_ID_PATTERN, MAX_BRIDGE_STATES, REQUEST_TIMEOUT_MS, type HaRestMethod } from '../services/panelBridgePayloads';
-import { validatePanelApiMessage, validatePanelRestRequest, validatePanelServiceRequest } from '../services/panelBridgeAllowList';
+import { REQUEST_TIMEOUT_MS, type HaRestMethod } from '../services/panelBridgePayloads';
+import { validatePanelRestRequest } from '../services/panelBridgeAllowList';
 import { useClientLogTransport } from './useClientLogTransport';
-
-type Translate = ReturnType<typeof useI18n>['t'];
+import { RequestTimeoutError, toHaErrorMessage } from './liveConnection/commandErrors';
+import { useConnectionWatchdog } from './liveConnection/useConnectionWatchdog';
+import { useEntitySnapshots } from './liveConnection/useEntitySnapshots';
+import { useLiveCommands } from './liveConnection/useLiveCommands';
+import { subscribeConnectionEvent, useRegistryEvents } from './liveConnection/useRegistryEvents';
 
 export type { HaConnectionStatus } from '../services/haConnectionState';
+export type { HaCommandError } from './liveConnection/commandErrors';
 
 type HaLiveConnectionOptions = {
   url: string;
   token: string;
 };
 
-// Coalesce noisy sensor streams. A dashboard does not benefit from repainting
-// the whole canvas eight times per second, especially on large HA registries.
-const HA_ENTITY_UPDATE_INTERVAL_MS = 250;
-
 // A REST call renews an access token with less than this left. Home Assistant
 // records a request with an expired token as a failed login before anything
 // can be tried again, so the token is renewed ahead of time, not after.
 const ACCESS_TOKEN_RENEWAL_MARGIN_MS = 60_000;
-
-// One Home Assistant event on this connection; refused where the connection
-// cannot subscribe (an older library, a test double).
-function subscribeConnectionEvent(connection: Connection, eventType: string, onEvent: () => void) {
-  if (typeof connection.subscribeEvents !== 'function') {
-    return Promise.reject(new Error('Event subscriptions are not available on this connection.'));
-  }
-  return connection.subscribeEvents(onEvent, eventType);
-}
-
-function toHaErrorMessage(error: unknown, t: Translate) {
-  if (isHaAuthenticationFailure(error)) {
-    return t('platform.connection.authRevoked');
-  }
-  if (error instanceof Error && error.message.trim().length > 0) {
-    return error.message;
-  }
-  return t('platform.connection.failed');
-}
-
-/** A failed command: Home Assistant's message, and its code where it gave one. */
-export type HaCommandError = Error & { code?: string | number };
-
-// The websocket library does not reject a command with an Error. It hands on
-// Home Assistant's own { code, message }, the same wrapped in a result when
-// the socket closed under the command, or a bare number for a command that
-// was still queued. Everything above reads Error.message, as it does behind
-// the panel bridge, so all three become an Error here. The code stays on it
-// for the callers that tell failures apart by it.
-function toHaCommandError(rejection: unknown, t: Translate): HaCommandError {
-  if (rejection instanceof Error) {
-    return rejection;
-  }
-  const failure = isRecord(rejection) && isRecord(rejection.error) ? rejection.error : rejection;
-  const details: Record<string, unknown> = isRecord(failure) ? failure : { code: failure };
-  if (typeof details.code === 'number') {
-    // The library's own numbers: the connection went before the answer came.
-    return Object.assign(new Error(t('platform.connection.unavailable')), { code: details.code });
-  }
-  const text = typeof details.message === 'string' && details.message.trim() ? details.message : '';
-  const error: HaCommandError = new Error(text || t('platform.connection.requestFailed'));
-  if (isRecord(failure) && typeof failure.code === 'string') {
-    error.code = failure.code;
-  }
-  return error;
-}
-
-// The answer did not come in time. The app stops waiting; Home Assistant may
-// still carry the command out, exactly as behind the panel bridge.
-class RequestTimeoutError extends Error {
-  constructor(message: string) {
-    super(message);
-    this.name = 'RequestTimeoutError';
-  }
-}
-
-// `work`, given up on after the time the panel bridge gives a request. An
-// answer that arrives later is dropped here, so it rejects nothing.
-function withRequestTimeout<TResult>(work: Promise<TResult>, describeTimeout: () => string) {
-  return new Promise<TResult>((resolve, reject) => {
-    const timeoutId = globalThis.setTimeout(
-      () => reject(new RequestTimeoutError(describeTimeout())),
-      REQUEST_TIMEOUT_MS,
-    );
-    work.then(
-      (value) => {
-        globalThis.clearTimeout(timeoutId);
-        resolve(value);
-      },
-      (failure: unknown) => {
-        globalThis.clearTimeout(timeoutId);
-        reject(failure);
-      },
-    );
-  });
-}
 
 // Only a session Home Assistant issued can be renewed. A pasted token comes
 // without a refresh token and is always sent as it is.
@@ -141,22 +55,6 @@ function isRenewableSession(auth: Auth) {
 
 function isAccessTokenDue(auth: Auth) {
   return auth.data.expires - Date.now() < ACCESS_TOKEN_RENEWAL_MARGIN_MS;
-}
-
-// The two rules the panel bridge applies to states before they reach the
-// store: an entity id shaped domain.object_id with an object for a state, and
-// no more of them than the bridge would accept. `null` is a snapshot refused
-// whole. An object that needs no filtering is handed back as it is.
-function acceptedEntities(entities: HassEntities): HassEntities | null {
-  const entityIds = Object.keys(entities);
-  if (entityIds.length > MAX_BRIDGE_STATES) {
-    return null;
-  }
-  const isAccepted = (entityId: string) => HA_ENTITY_ID_PATTERN.test(entityId) && isRecord(entities[entityId]);
-  if (entityIds.every(isAccepted)) {
-    return entities;
-  }
-  return Object.fromEntries(entityIds.filter(isAccepted).map((entityId) => [entityId, entities[entityId]])) as HassEntities;
 }
 
 export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
@@ -199,137 +97,29 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     setStatus(nextStatus);
   }, []);
 
-  const clearOfflineTimeout = useCallback(() => {
-    if (offlineTimeoutRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(offlineTimeoutRef.current);
-    }
-    offlineTimeoutRef.current = null;
-  }, []);
-
-  const clearWatchdog = useCallback(() => {
-    if (watchdogIntervalRef.current !== null && typeof window !== 'undefined') {
-      window.clearInterval(watchdogIntervalRef.current);
-    }
-    watchdogIntervalRef.current = null;
-    watchdogInFlightRef.current = false;
-  }, []);
-
-  const clearPendingEntityUpdate = useCallback(() => {
-    if (entityUpdateTimeoutRef.current !== null && typeof window !== 'undefined') {
-      window.clearTimeout(entityUpdateTimeoutRef.current);
-    }
-    entityUpdateTimeoutRef.current = null;
-    pendingEntitiesRef.current = null;
-  }, []);
-
-  const publishEntitySnapshot = useCallback((received: HassEntities, hassUrl: string) => {
-    const accepted = acceptedEntities(received);
-    if (!accepted && !snapshotRefusedRef.current) {
-      snapshotRefusedRef.current = true;
-      console.warn('[CasaUI:connection] snapshot refused: more entities than Casa UI accepts', {
-        source: 'websocket',
-        received: Object.keys(received).length,
-        limit: MAX_BRIDGE_STATES,
-      });
-    }
-    // A refused snapshot leaves an empty Home, as it does in the panel.
-    const entities = accepted ?? {};
-    const previousRawEntities = rawEntitiesRef.current;
-    const changedEntities: HassEntities = {};
-    let changed = false;
-
-    Object.entries(entities).forEach(([entityId, entity]) => {
-      if (previousRawEntities[entityId] === entity) {
-        return;
-      }
-      changedEntities[entityId] = entity;
-      changed = true;
-    });
-    const removedEntityIds = Object.keys(previousRawEntities).filter((entityId) => !(entityId in entities));
-    if (removedEntityIds.length > 0) {
-      changed = true;
-    }
-
-    rawEntitiesRef.current = entities;
-    if (!changed) {
-      return;
-    }
-
-    store.patch(mapHassEntities(changedEntities, hassUrl, store.getRawSnapshot()), removedEntityIds);
-  }, [store]);
-
-  const queueEntitySnapshot = useCallback(
-    (entities: HassEntities, hassUrl: string) => {
-      pendingEntitiesRef.current = entities;
-      if (entityUpdateTimeoutRef.current !== null) {
-        return;
-      }
-
-      // Publish the initial HA snapshot immediately. Subsequent state_changed
-      // bursts are coalesced so large installations cannot force a complete
-      // dashboard render for every sensor event.
-      if (Object.keys(rawEntitiesRef.current).length === 0) {
-        const initialSnapshot = pendingEntitiesRef.current;
-        pendingEntitiesRef.current = null;
-        if (initialSnapshot) {
-          publishEntitySnapshot(initialSnapshot, hassUrl);
-        }
-        return;
-      }
-
-      entityUpdateTimeoutRef.current = window.setTimeout(() => {
-        entityUpdateTimeoutRef.current = null;
-        const latestSnapshot = pendingEntitiesRef.current;
-        pendingEntitiesRef.current = null;
-        if (latestSnapshot) {
-          publishEntitySnapshot(latestSnapshot, hassUrl);
-        }
-      }, HA_ENTITY_UPDATE_INTERVAL_MS);
-    },
-    [publishEntitySnapshot],
-  );
-
-  const stopRegistryEvents = useCallback(() => {
-    registryUnsubscribesRef.current?.forEach((unsubscribe) => unsubscribe());
-    registryUnsubscribesRef.current = null;
-  }, []);
-
-  // Home Assistant's registry events on this connection, for as long as
-  // someone listens. The library renews them itself after a reconnect.
-  const startRegistryEvents = useCallback((connection: Connection) => {
-    if (registryUnsubscribesRef.current || registryListenersRef.current.size === 0) return;
-    const unsubscribes: Array<() => void> = [];
-    registryUnsubscribesRef.current = unsubscribes;
-    HA_REGISTRY_KINDS.forEach((kind) => {
-      void subscribeConnectionEvent(connection, HA_REGISTRY_EVENT_TYPES[kind], () => {
-        registryListenersRef.current.forEach((listener) => listener(kind));
-      })
-        .then((unsubscribe) => {
-          if (registryUnsubscribesRef.current === unsubscribes) {
-            unsubscribes.push(() => void unsubscribe().catch(() => undefined));
-          } else {
-            void unsubscribe().catch(() => undefined);
-          }
-        })
-        .catch((subscribeError: unknown) => {
-          // A user Home Assistant does not let read this event; the registry
-          // service keeps what it loaded.
-          console.warn('[CasaUI:registry] event subscription refused', HA_REGISTRY_EVENT_TYPES[kind], subscribeError);
-        });
-    });
-  }, []);
-
-  const subscribeRegistryEvents = useCallback(
-    (listener: (kind: HaRegistryKind) => void) => {
-      registryListenersRef.current.add(listener);
-      if (connectionRef.current) startRegistryEvents(connectionRef.current);
-      return () => {
-        registryListenersRef.current.delete(listener);
-        if (registryListenersRef.current.size === 0) stopRegistryEvents();
-      };
-    },
-    [startRegistryEvents, stopRegistryEvents],
-  );
+  const { clearOfflineTimeout, clearWatchdog, markTransientDisconnection, startWatchdog } = useConnectionWatchdog({
+    connectionRef,
+    statusRef,
+    manualDisconnectRef,
+    offlineTimeoutRef,
+    watchdogIntervalRef,
+    watchdogInFlightRef,
+    updateStatus,
+    setError,
+    t,
+  });
+  const { clearPendingEntityUpdate, queueEntitySnapshot } = useEntitySnapshots({
+    store,
+    rawEntitiesRef,
+    pendingEntitiesRef,
+    entityUpdateTimeoutRef,
+    snapshotRefusedRef,
+  });
+  const { startRegistryEvents, stopRegistryEvents, subscribeRegistryEvents } = useRegistryEvents({
+    connectionRef,
+    registryListenersRef,
+    registryUnsubscribesRef,
+  });
 
   const teardownConnection = useCallback((clearSnapshots: boolean) => {
     clearOfflineTimeout();
@@ -349,72 +139,6 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
       rawEntitiesRef.current = {};
     }
   }, [clearOfflineTimeout, clearPendingEntityUpdate, clearWatchdog, stopRegistryEvents, store]);
-
-  const scheduleOfflineState = useCallback(() => {
-    clearOfflineTimeout();
-    if (typeof window === 'undefined') {
-      updateStatus('offline');
-      return;
-    }
-    offlineTimeoutRef.current = window.setTimeout(() => {
-      offlineTimeoutRef.current = null;
-      if (statusRef.current === 'reconnecting') {
-        updateStatus('offline');
-        setError(t('platform.connection.offline'));
-      }
-    }, HA_CONNECTION_OFFLINE_DELAY_MS);
-  }, [clearOfflineTimeout, t, updateStatus]);
-
-  const markTransientDisconnection = useCallback((reason: string) => {
-    if (manualDisconnectRef.current || statusRef.current === 'reauth_required') {
-      return;
-    }
-    console.info('[CasaUI:connection]', {
-      source: 'websocket',
-      event: 'disconnected',
-      reason,
-      previousStatus: statusRef.current,
-      at: new Date().toISOString(),
-    });
-    clearWatchdog();
-    updateStatus('reconnecting');
-    setError(t('platform.connection.reconnecting'));
-    scheduleOfflineState();
-  }, [clearWatchdog, scheduleOfflineState, t, updateStatus]);
-
-  const startWatchdog = useCallback((connection: Connection) => {
-    clearWatchdog();
-    if (typeof window === 'undefined') {
-      return;
-    }
-    watchdogIntervalRef.current = window.setInterval(() => {
-      if (
-        watchdogInFlightRef.current ||
-        connectionRef.current !== connection ||
-        statusRef.current !== 'connected'
-      ) {
-        return;
-      }
-      watchdogInFlightRef.current = true;
-      let timeoutId: number | null = null;
-      const timeout = new Promise<false>((resolve) => {
-        timeoutId = window.setTimeout(() => resolve(false), HA_CONNECTION_WATCHDOG_TIMEOUT_MS);
-      });
-      void Promise.race([
-        connection.ping().then(() => true, () => false),
-        timeout,
-      ]).then((alive) => {
-        if (timeoutId !== null) {
-          window.clearTimeout(timeoutId);
-        }
-        watchdogInFlightRef.current = false;
-        if (!alive && connectionRef.current === connection) {
-          markTransientDisconnection('watchdog-ping-timeout');
-          connection.reconnect(true);
-        }
-      });
-    }, HA_CONNECTION_WATCHDOG_INTERVAL_MS);
-  }, [clearWatchdog, markTransientDisconnection]);
 
   const disconnect = useCallback(() => {
     manualDisconnectRef.current = true;
@@ -586,96 +310,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     }
   }, [clearOfflineTimeout, clearWatchdog, locale, markTransientDisconnection, queueEntitySnapshot, startRegistryEvents, startWatchdog, t, teardownConnection, token, updateStatus, url]);
 
-  // callService and callApi pass the gate the panel bridge applies before a
-  // request leaves the app, so this connection sends nothing the panel would
-  // refuse. The hook's own messages (the entity subscription, registry events,
-  // the area list, the watchdog's ping) are written here and do not pass it.
-  const callService = useCallback(
-    async (domain: string, service: string, serviceData: Record<string, unknown>) => {
-      if (!validatePanelServiceRequest(domain, service, serviceData)) {
-        setError(t('platform.connection.serviceRequestInvalid'));
-        return false;
-      }
-      if (
-        statusRef.current !== 'connected' ||
-        !connectionRef.current ||
-        !connectionRef.current.connected
-      ) {
-        setError(t('platform.connection.unavailable'));
-        return false;
-      }
-
-      try {
-        await withRequestTimeout(
-          callHaService(connectionRef.current, domain, service, serviceData),
-          () => t('platform.bridge.requestTimeout'),
-        );
-        setError(null);
-        return true;
-      } catch (err) {
-        if (err instanceof RequestTimeoutError) {
-          // Sent, not yet answered: the device state will confirm it or not.
-          return true;
-        }
-        setError(toHaCommandError(err, t).message);
-        return false;
-      }
-    },
-    [t],
-  );
-
-  const callApi = useCallback(
-    async <TResponse = unknown>(
-      message: Record<string, unknown>,
-      options?: { reportError?: boolean; throwOnError?: boolean },
-    ) => {
-      if (!validatePanelApiMessage(message)) {
-        const validationError = new Error(t('platform.connection.requestTypeNotAllowed'));
-        if (options?.reportError !== false) {
-          setError(validationError.message);
-        }
-        if (options?.throwOnError) {
-          throw validationError;
-        }
-        return null;
-      }
-      if (
-        statusRef.current !== 'connected' ||
-        !connectionRef.current ||
-        !connectionRef.current.connected
-      ) {
-        const connectionError = new Error(t('platform.connection.unavailable'));
-        if (options?.reportError !== false) {
-          setError(connectionError.message);
-        }
-        if (options?.throwOnError) {
-          throw connectionError;
-        }
-        return null;
-      }
-
-      try {
-        const response = await withRequestTimeout(
-          connectionRef.current.sendMessagePromise<TResponse>(message as never),
-          () => t('platform.bridge.requestTimeout'),
-        );
-        if (options?.reportError !== false) {
-          setError(null);
-        }
-        return response;
-      } catch (err) {
-        const commandError = toHaCommandError(err, t);
-        if (options?.reportError !== false) {
-          setError(commandError.message);
-        }
-        if (options?.throwOnError) {
-          throw commandError;
-        }
-        return null;
-      }
-    },
-    [t],
-  );
+  const { callService, callApi } = useLiveCommands({ connectionRef, statusRef, setError, t });
 
   // A new access token for a session, asked for once however many REST calls
   // find it due together. A session Home Assistant refuses to renew is

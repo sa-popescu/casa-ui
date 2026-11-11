@@ -76,9 +76,13 @@
   (src/services/generator/), the Home page, the system sensors, the house
   health model, the card capability registry, the irrigation cards and
   the Settings devices list. The cold start is 1.46 MB (1.45 before).
-- ESLint holds a file to 400 lines of code. Of the files over it when the
-  rule came one is left, the direct connection hook that holds the sign-in;
-  the others are each put together from small files beside them.
+- ESLint holds a file to 400 lines of code, with no file exempt but tests
+  and fixtures: the ones over it when the rule came are each put together
+  from small files beside them. The direct connection hook keeps the
+  sign-in, the renewal of the token and the REST call; its watchdog, its
+  entity snapshots, its registry events and its socket commands stand in
+  src/hooks/liveConnection/. No line that touches a session moved, and
+  the token surface contract is as it was.
 - The connection files hold only the connection: the turning of Home
   Assistant's states into card records left haLive.ts (953 to 429 lines)
   for haEntityMapping.ts and haAttributeReaders.ts, the bridge's message
