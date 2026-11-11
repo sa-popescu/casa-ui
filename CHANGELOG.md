@@ -131,6 +131,9 @@
 
 ### Fixed
 
+- The appliance type editor offers the usual roles of Home Assistant
+  (temperature, humidity, door and the like) even when no appliance in
+  the house carries one yet; it used to list only those it found.
 - An empty number field on an appliance page is no longer saved as the
   smallest value when the current value is not known.
 - Mute, shuffle and repeat on a media card read what the player reports

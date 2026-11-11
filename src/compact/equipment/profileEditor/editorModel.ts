@@ -4,6 +4,7 @@ import { BUILT_IN_PROFILES } from '../profiles/builtIn';
 import { isSafePattern } from '../profiles/compileProfile';
 import { completeProfile } from '../profiles/profileValidation';
 import { GENERIC_PROFILE_ID, type ApplianceProfile, type DeviceCondition, type EntitySelector, type ProfileText } from '../profiles/profileTypes';
+import { KNOWN_DEVICE_CLASSES } from './knownDeviceClasses';
 
 /**
  * The profile editor's logic, without React: what a profile is to the
@@ -272,7 +273,9 @@ export type HouseOptions = { domains: string[]; deviceClasses: string[]; platfor
 /** The domains, device classes and integrations found among the house's devices, sorted. */
 export function houseOptions(devices: readonly CandidateDevice[]): HouseOptions {
   const domains = new Set<string>();
-  const deviceClasses = new Set<string>();
+  // The usual roles are always offered: the house may not have one yet on a
+  // device that counts as an appliance (a temperature, for one).
+  const deviceClasses = new Set<string>(KNOWN_DEVICE_CLASSES);
   const platforms = new Set<string>();
   devices.forEach((device) => {
     if (device.platform) platforms.add(device.platform);

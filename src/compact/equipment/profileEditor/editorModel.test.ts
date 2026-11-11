@@ -152,6 +152,9 @@ describe('the house, for the editor', () => {
     const options = houseOptions(devices);
     expect(options.domains).toContain('climate');
     expect(options.deviceClasses).toContain('power');
+    // Offered even where no appliance in the house carries it yet.
+    expect(houseOptions([]).deviceClasses).toEqual(expect.arrayContaining(['temperature', 'humidity', 'door']));
+    expect(new Set(options.deviceClasses).size).toBe(options.deviceClasses.length);
     expect(options.platforms).toEqual(expect.arrayContaining(['gree', 'tplink', 'tuya_local']));
   });
 
