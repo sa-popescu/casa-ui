@@ -1,244 +1,40 @@
-import type { HaArea } from '../../services/haAreas';
-import type {
-  HaDeviceRegistryEntry,
-  HaEntityRegistryEntry,
-} from '../../services/haRegistryPresentation';
-import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
-import type { Widget } from '../../types/dashboardModels';
+// Builds the health snapshot of every Home Assistant device and sums them up.
+// The shapes and the entity readers are under ./deviceHealth/.
+
+import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
-import { toFiniteNumber } from '../../utils/values';
+import {
+  entityDomain,
+  isUnavailable,
+  isUpdateAvailable,
+  normalize,
+  resolveEntityName,
+  resolveEntityValue,
+  resolveState,
+  text,
+} from './deviceHealth/deviceHealthEntityRead';
+import {
+  resolveBattery,
+  resolveConnection,
+  resolveLastDataUpdate,
+  resolveSignal,
+} from './deviceHealth/deviceHealthSignals';
+import type {
+  BuildDeviceHealthOptions,
+  DeviceHealthEntity,
+  DeviceHealthIssue,
+  DeviceHealthSnapshot,
+  DeviceHealthStatus,
+} from './deviceHealth/deviceHealthTypes';
 
-export type DeviceHealthStatus = 'operational' | 'warning' | 'offline' | 'unknown';
-
-export type DeviceHealthIssueCode =
-  | 'battery_low'
-  | 'connectivity_off'
-  | 'entities_unavailable'
-  | 'entity_unavailable'
-  | 'update_available'
-  | 'connection_unavailable';
-
-export type DeviceHealthIssue = {
-  code: DeviceHealthIssueCode;
-  label: string;
-  detail: string;
-};
-
-export type DeviceHealthEntity = {
-  id: string;
-  domain: string;
-  name: string;
-  value: string;
-  unavailable: boolean;
-  diagnostic: boolean;
-  config: boolean;
-};
-
-export type DeviceHealthSnapshot = {
-  id: string;
-  name: string;
-  manufacturer?: string;
-  model?: string;
-  swVersion?: string;
-  areaId?: string;
-  areaName?: string;
-  status: DeviceHealthStatus;
-  statusLabel: string;
-  issues: DeviceHealthIssue[];
-  entities: DeviceHealthEntity[];
-  entityCount: number;
-  unavailableEntityCount: number;
-  batteryLevel?: number;
-  batteryEntityId?: string;
-  connectionState?: 'online' | 'offline';
-  connectionEntityId?: string;
-  signalStrength?: number;
-  signalUnit?: string;
-  signalEntityId?: string;
-  updateAvailable: boolean;
-  updateEntityIds: string[];
-  dashboardWidgetCount: number;
-  lastDataUpdate?: number;
-  configurationUrl?: string;
-};
-
-export type BuildDeviceHealthOptions = {
-  locale: AppLocale;
-  connected: boolean;
-  states: HaEntityStateMap;
-  entityRegistry?: HaEntityRegistryEntry[];
-  deviceRegistry?: HaDeviceRegistryEntry[];
-  areas?: HaArea[];
-  widgets?: Widget[];
-  batteryWarningThreshold?: number;
-};
-
-const UNAVAILABLE_STATES = new Set(['', 'unknown', 'unavailable']);
-const CONNECTED_STATES = new Set(['on', 'online', 'connected', 'available', 'true']);
-const DISCONNECTED_STATES = new Set([
-  'off',
-  'offline',
-  'disconnected',
-  'unavailable',
-  'false',
-]);
-
-function normalize(value: unknown) {
-  return typeof value === 'string'
-    ? value.trim().toLowerCase().replace(/[_-]+/g, ' ').replace(/\s+/g, ' ')
-    : '';
-}
-
-function text(value: unknown) {
-  return typeof value === 'string' ? value.trim() : '';
-}
-
-function toTimestamp(value: unknown) {
-  if (typeof value !== 'string' || !value.trim()) return undefined;
-  const parsed = Date.parse(value);
-  return Number.isFinite(parsed) ? parsed : undefined;
-}
-
-function entityDomain(entityId: string) {
-  return entityId.split('.', 1)[0] || 'other';
-}
-
-function fallbackName(value: string) {
-  return value
-    .replace(/^[^.]+\./, '')
-    .replace(/[_-]+/g, ' ')
-    .replace(/\b\w/g, (letter) => letter.toUpperCase());
-}
-
-function resolveEntityName(
-  entityId: string,
-  state: HaEntityState | undefined,
-  registryEntry: HaEntityRegistryEntry,
-) {
-  return (
-    text(state?.rawAttributes?.friendly_name) ||
-    text(registryEntry.name) ||
-    text(registryEntry.originalName) ||
-    fallbackName(entityId)
-  );
-}
-
-function resolveEntityValue(state: HaEntityState | undefined, locale: AppLocale) {
-  if (!state) return translateForLocale(locale, 'settings.common.unavailable');
-  const stateLabel = text(state.stateLabel);
-  if (stateLabel) return stateLabel;
-  const value = text(state.state) || translateForLocale(locale, 'settings.common.unknown');
-  return state.unit ? `${value} ${state.unit}` : value;
-}
-
-function resolveState(
-  states: HaEntityStateMap,
-  entityId: string,
-) {
-  return states[entityId] ?? states[entityId.toLowerCase()];
-}
-
-function isUnavailable(state: HaEntityState | undefined) {
-  return !state || UNAVAILABLE_STATES.has(normalize(state.state));
-}
-
-function deviceClass(
-  entry: HaEntityRegistryEntry,
-  state: HaEntityState | undefined,
-) {
-  return normalize(entry.deviceClass ?? state?.rawAttributes?.device_class);
-}
-
-function resolveBattery(
-  entries: HaEntityRegistryEntry[],
-  states: HaEntityStateMap,
-) {
-  const batteryEntity = entries
-    .map((entry) => ({ entry, state: resolveState(states, entry.entityId) }))
-    .find(({ entry, state }) => deviceClass(entry, state) === 'battery');
-  const directBattery = batteryEntity
-    ? toFiniteNumber(batteryEntity.state?.numericValue ?? batteryEntity.state?.state)
-    : undefined;
-  if (directBattery !== undefined) {
-    return {
-      level: Math.max(0, Math.min(100, Math.round(directBattery))),
-      entityId: batteryEntity?.entry.entityId,
-    };
-  }
-
-  for (const entry of entries) {
-    const state = resolveState(states, entry.entityId);
-    const attributes = state?.rawAttributes;
-    const attributeValue =
-      toFiniteNumber(attributes?.battery_level) ??
-      toFiniteNumber(attributes?.battery_percentage) ??
-      toFiniteNumber(attributes?.battery_percent) ??
-      toFiniteNumber(attributes?.battery);
-    if (attributeValue !== undefined) {
-      return {
-        level: Math.max(0, Math.min(100, Math.round(attributeValue))),
-        entityId: entry.entityId,
-      };
-    }
-  }
-  return undefined;
-}
-
-function resolveConnection(
-  entries: HaEntityRegistryEntry[],
-  states: HaEntityStateMap,
-) {
-  const candidate = entries
-    .map((entry) => ({ entry, state: resolveState(states, entry.entityId) }))
-    .find(({ entry, state }) => deviceClass(entry, state) === 'connectivity');
-  if (!candidate?.state) return undefined;
-  const state = normalize(candidate.state.state);
-  if (CONNECTED_STATES.has(state)) {
-    return { state: 'online' as const, entityId: candidate.entry.entityId };
-  }
-  if (DISCONNECTED_STATES.has(state)) {
-    return { state: 'offline' as const, entityId: candidate.entry.entityId };
-  }
-  return undefined;
-}
-
-function resolveSignal(
-  entries: HaEntityRegistryEntry[],
-  states: HaEntityStateMap,
-) {
-  const candidate = entries
-    .map((entry) => ({ entry, state: resolveState(states, entry.entityId) }))
-    .find(({ entry, state }) => deviceClass(entry, state) === 'signal strength');
-  const value = toFiniteNumber(candidate?.state?.numericValue ?? candidate?.state?.state);
-  return candidate && value !== undefined
-    ? {
-        value: Math.round(value),
-        unit: candidate.state?.unit || text(candidate.state?.rawAttributes?.unit_of_measurement) || 'dBm',
-        entityId: candidate.entry.entityId,
-      }
-    : undefined;
-}
-
-function isUpdateAvailable(state: HaEntityState | undefined) {
-  const normalized = normalize(state?.state);
-  return normalized === 'on' || normalized === 'available' || normalized === 'update available';
-}
-
-function resolveLastDataUpdate(
-  entries: HaEntityRegistryEntry[],
-  states: HaEntityStateMap,
-) {
-  const timestamps = entries.flatMap((entry) => {
-    const attributes = resolveState(states, entry.entityId)?.rawAttributes;
-    const timestamp =
-      toTimestamp(attributes?.__last_updated) ??
-      toTimestamp(attributes?.last_updated) ??
-      toTimestamp(attributes?.__last_changed) ??
-      toTimestamp(attributes?.last_changed);
-    return timestamp === undefined ? [] : [timestamp];
-  });
-  return timestamps.length > 0 ? Math.max(...timestamps) : undefined;
-}
+export type {
+  BuildDeviceHealthOptions,
+  DeviceHealthEntity,
+  DeviceHealthIssue,
+  DeviceHealthIssueCode,
+  DeviceHealthSnapshot,
+  DeviceHealthStatus,
+} from './deviceHealth/deviceHealthTypes';
 
 function statusLabel(status: DeviceHealthStatus, locale: AppLocale) {
   return translateForLocale(locale, `settings.devices.status.${status}`);
