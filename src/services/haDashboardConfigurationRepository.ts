@@ -1,3 +1,6 @@
+// The shared house configuration as Home Assistant keeps it: read, saved with
+// compare-and-set, archived and reset. Its types, helpers and the reset's
+// steps stand under ./haDashboardConfiguration/.
 import {
   parseSharedHouseConfiguration,
   type DashboardConfigurationLoadResult,
@@ -5,11 +8,6 @@ import {
   type DashboardConfigurationSaveResult,
   type SharedHouseConfiguration,
 } from './dashboardConfigurationRepository';
-import { stripWidgetSecretsFromWidgets } from './widgetSecrets';
-import {
-  createCanonicalJsonFingerprint,
-  projectDashboardForPersistence,
-} from './dashboardPersistenceProjection';
 import {
   archiveDashboardRevision,
   parseDashboardRevisionHistory,
@@ -18,54 +16,38 @@ import {
 } from './dashboardRevisionHistory';
 import {
   HA_DASHBOARD_RESET_MARKER_KEY,
-  completeDashboardResetMarker,
-  createDashboardResetMarker,
   parseDashboardResetMarker,
-  type DashboardResetMarker,
   type DashboardResetProgressReporter,
 } from './dashboardReset';
+import { HaSharedDocumentsClient } from './haSharedDocuments';
+import type {
+  HaDashboardAuthoritativeResetResult,
+  HaDashboardConfigurationRepositoryOptions,
+  HaDashboardResetMarkerLoadResult,
+  HaDashboardStorageCapability,
+} from './haDashboardConfiguration/repositoryTypes';
+import { isSameSharedHouseConfiguration } from './haDashboardConfiguration/sharedHouseFingerprint';
 import {
-  HaSharedDocumentsClient,
-  type SharedDocumentFailure,
-  type SharedDocumentId,
-} from './haSharedDocuments';
-import { isRecord } from '../utils/values';
+  classifyFailure,
+  failureMessage,
+  hasStoredValue,
+  logPersistence,
+  sanitizeForTransport,
+  waitForVerification,
+} from './haDashboardConfiguration/repositoryHelpers';
+import { runAuthoritativeReset } from './haDashboardConfiguration/authoritativeReset';
 
-export type DashboardHaApiCaller = (
-  message: Record<string, unknown>,
-  options?: { reportError?: boolean; throwOnError?: boolean },
-) => Promise<unknown | null | undefined>;
-
-export type HaDashboardConfigurationRepositoryOptions = {
-  callApi: DashboardHaApiCaller;
-  isConnected: () => boolean;
-  canManageSharedConfiguration: () => boolean;
-};
-
-export type HaDashboardStorageCapability =
-  | 'available_read_write'
-  | 'available_read_only'
-  | 'offline'
-  | 'unsupported'
-  | 'error';
-
-export type HaDashboardAuthoritativeResetResult =
-  | { status: 'reset'; marker: DashboardResetMarker }
-  | { status: 'unauthorized' }
-  | { status: 'offline' }
-  | { status: 'unsupported' }
-  | { status: 'error'; reason?: string };
-
-export type HaDashboardResetMarkerLoadResult =
-  | { status: 'found'; marker: DashboardResetMarker }
-  | { status: 'empty' }
-  | { status: 'unauthorized' }
-  | { status: 'offline' }
-  | { status: 'unsupported' }
-  | { status: 'error'; reason?: string };
-
-type HaStoredValueResponse = { value: unknown };
-type PersistenceLogLevel = 'info' | 'warn' | 'error';
+export type {
+  DashboardHaApiCaller,
+  HaDashboardAuthoritativeResetResult,
+  HaDashboardConfigurationRepositoryOptions,
+  HaDashboardResetMarkerLoadResult,
+  HaDashboardStorageCapability,
+} from './haDashboardConfiguration/repositoryTypes';
+export {
+  isSameSharedHouseConfiguration,
+  sharedHouseConfigurationFingerprint,
+} from './haDashboardConfiguration/sharedHouseFingerprint';
 
 /**
  * A read of the layout, with the fingerprint a compare-and-set write based on
@@ -75,85 +57,6 @@ type SharedHouseRead = {
   result: DashboardConfigurationLoadResult;
   fingerprint: string | null;
 };
-
-/** Thrown inside the reset to leave it with the failure it met. */
-class ResetStepError extends Error {
-  constructor(readonly result: SharedDocumentFailure) {
-    super(result.status);
-  }
-}
-
-/**
- * The identity of a shared house document: two reads of the same revision
- * with a different fingerprint are two different documents, which is what
- * two devices publishing the same revision would leave behind.
- */
-export function sharedHouseConfigurationFingerprint(document: SharedHouseConfiguration) {
-  return createCanonicalJsonFingerprint(document);
-}
-
-export function isSameSharedHouseConfiguration(
-  left: SharedHouseConfiguration | null,
-  right: SharedHouseConfiguration | null,
-) {
-  if (left === null || right === null) return left === right;
-  return left.revision === right.revision &&
-    sharedHouseConfigurationFingerprint(left) === sharedHouseConfigurationFingerprint(right);
-}
-
-function logPersistence(
-  level: PersistenceLogLevel,
-  event: string,
-  details: Record<string, unknown> = {},
-) {
-  const logger = level === 'error' ? console.error : level === 'warn' ? console.warn : console.info;
-  logger(`[CasaUI:persistence] ${event}`, details);
-}
-
-function hasStoredValue(value: unknown): value is HaStoredValueResponse {
-  return isRecord(value) && Object.prototype.hasOwnProperty.call(value, 'value');
-}
-
-function failureMessage(error: unknown): string {
-  if (error instanceof Error) return error.message;
-  if (typeof error === 'string') return error;
-  if (isRecord(error)) {
-    for (const key of ['message', 'error', 'code']) {
-      const value = error[key];
-      if (typeof value === 'string' && value.trim()) return value;
-    }
-  }
-  return '';
-}
-
-function waitForVerification(delayMs: number) {
-  if (delayMs <= 0) return Promise.resolve();
-  return new Promise<void>((resolve) => globalThis.setTimeout(resolve, delayMs));
-}
-
-function classifyFailure(error: unknown, connected: boolean): Exclude<
-  DashboardConfigurationLoadResult['status'],
-  'found' | 'empty'
-> {
-  if (!connected) return 'offline';
-  const message = failureMessage(error).toLowerCase();
-  if (/unauthor|forbidden|permission|\b401\b|\b403\b/.test(message)) return 'unauthorized';
-  // 'non ammess' matches both the masculine and feminine Italian rejections
-  // the panel bridge can produce, so neither is misreported as a server error.
-  if (/unknown command|not found|unsupported|not supported|non ammess|not allowed/.test(message)) return 'unsupported';
-  return 'error';
-}
-
-function sanitizeForTransport(document: SharedHouseConfiguration): SharedHouseConfiguration {
-  const projectedDashboard = projectDashboardForPersistence(document.dashboard);
-  return {
-    ...document,
-    dashboard: {
-      ...projectedDashboard,
-      widgets: stripWidgetSecretsFromWidgets(projectedDashboard.widgets),
-    },
-  };
-}
 
 export class HaDashboardConfigurationRepository implements DashboardConfigurationRepository {
   readonly kind = 'home_assistant' as const;
@@ -330,138 +233,18 @@ export class HaDashboardConfigurationRepository implements DashboardConfiguratio
     requestedByUserId: string,
     reportProgress?: DashboardResetProgressReporter,
   ): Promise<HaDashboardAuthoritativeResetResult> {
-    const operationId = `reset-${Date.now().toString(36)}`;
-    if (!this.options.isConnected()) {
-      logPersistence('warn', 'reset:blocked', { operationId, reason: 'offline' });
-      return { status: 'offline' };
-    }
-    if (!this.options.canManageSharedConfiguration()) {
-      logPersistence('warn', 'reset:blocked', { operationId, reason: 'unauthorized' });
-      return { status: 'unauthorized' };
-    }
-    if (!requestedByUserId.trim()) {
-      logPersistence('warn', 'reset:blocked', { operationId, reason: 'identity-unavailable' });
-      return { status: 'unauthorized' };
-    }
-
-    // Nothing is published before the integration is known to answer: a
-    // pending marker without the clears behind it would make every device
-    // treat the house as reset once the integration is back.
-    const preflight = await this.documents.read('shared_house');
-    if (preflight.status !== 'ok') {
-      logPersistence(preflight.status === 'error' ? 'error' : 'warn', 'reset:blocked', {
-        operationId,
-        reason: preflight.status === 'error' ? preflight.reason ?? 'unknown' : preflight.status,
-      });
-      return preflight;
-    }
-
-    const pendingMarker = createDashboardResetMarker(requestedByUserId, operationId);
-
-    // In the integration's store. The frontend system data keys these
-    // documents lived under before 0.1.0-beta.28 are left as they are.
-    const clearDocument = async (document: SharedDocumentId) => {
-      const cleared = await this.documents.clear(document);
-      if (cleared.status !== 'cleared') throw new ResetStepError(cleared);
-    };
-
-    // The marker is the one thing still kept in the frontend system data.
-    const writeMarker = async (marker: DashboardResetMarker) => {
-      await this.options.callApi(
-        {
-          type: 'frontend/set_system_data',
-          key: HA_DASHBOARD_RESET_MARKER_KEY,
-          value: marker,
-        },
-        { reportError: false, throwOnError: true },
-      );
-    };
-
-    try {
-      // Publish intent first. If power or transport fails after the shared
-      // document is cleared, another client can still distinguish a reset from
-      // a first migration and cannot upload its stale browser cache.
-      reportProgress?.('publishing_reset');
-      await writeMarker(pendingMarker);
-      reportProgress?.('clearing_history');
-      await clearDocument('dashboard_revisions');
-      await clearDocument('app_configurations');
-      reportProgress?.('clearing_shared_configuration');
-      await clearDocument('shared_house');
-    } catch (error) {
-      if (error instanceof ResetStepError) {
-        logPersistence(error.result.status === 'error' ? 'error' : 'warn', 'reset:clear-failed', {
-          operationId,
-          status: error.result.status,
-          reason: error.result.status === 'error' ? error.result.reason ?? 'unknown' : error.result.status,
-        });
-        return error.result;
-      }
-      const status = classifyFailure(error, this.options.isConnected());
-      logPersistence(status === 'error' ? 'error' : 'warn', 'reset:transport-failed', {
-        operationId,
-        status,
-        reason: failureMessage(error) || 'unknown',
-      });
-      return status === 'error'
-        ? { status, reason: failureMessage(error) || undefined }
-        : { status };
-    }
-
-    reportProgress?.('verifying_server');
-    for (const [attemptIndex, delayMs] of [0, 150, 400, 900].entries()) {
-      await waitForVerification(delayMs);
-      const [configuration, history] = await Promise.all([
-        this.loadSharedHouseConfiguration(),
-        this.loadDashboardRevisionHistory(),
-      ]);
-      logPersistence('info', 'reset:verify', {
-        operationId,
-        attempt: attemptIndex + 1,
-        configurationStatus: configuration.status,
-        historyStatus: history.status,
-      });
-      if (configuration.status === 'empty' && history.status === 'empty') {
-        const completedMarker = completeDashboardResetMarker(pendingMarker);
-        try {
-          reportProgress?.('finalizing_reset');
-          await writeMarker(completedMarker);
-          const verifiedMarker = await this.loadDashboardResetMarker();
-          if (
-            verifiedMarker.status === 'found' &&
-            verifiedMarker.marker.resetId === completedMarker.resetId &&
-            verifiedMarker.marker.status === 'complete'
-          ) {
-            logPersistence('info', 'reset:confirmed', {
-              operationId,
-              attempts: attemptIndex + 1,
-            });
-            return { status: 'reset', marker: verifiedMarker.marker };
-          }
-        } catch (error) {
-          logPersistence('error', 'reset:marker-finalize-failed', {
-            operationId,
-            reason: failureMessage(error) || 'unknown',
-          });
-        }
-        return { status: 'error', reason: 'reset_marker_not_confirmed' };
-      }
-      const terminal = [configuration, history].find((result) =>
-        result.status === 'unauthorized' ||
-        result.status === 'offline' ||
-        result.status === 'unsupported',
-      );
-      if (
-        terminal?.status === 'unauthorized' ||
-        terminal?.status === 'offline' ||
-        terminal?.status === 'unsupported'
-      ) {
-        return { status: terminal.status };
-      }
-    }
-
-    logPersistence('error', 'reset:not-confirmed', { operationId });
-    return { status: 'error', reason: 'reset_not_confirmed' };
+    // The steps stand in ./haDashboardConfiguration/authoritativeReset.ts.
+    return runAuthoritativeReset(
+      {
+        options: this.options,
+        documents: this.documents,
+        loadSharedHouseConfiguration: () => this.loadSharedHouseConfiguration(),
+        loadDashboardRevisionHistory: () => this.loadDashboardRevisionHistory(),
+        loadDashboardResetMarker: () => this.loadDashboardResetMarker(),
+      },
+      requestedByUserId,
+      reportProgress,
+    );
   }
 
   /**
