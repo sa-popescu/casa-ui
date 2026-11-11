@@ -1,6 +1,5 @@
-import { Suspense, lazy, useEffect, useMemo } from 'react';
+import { Suspense, lazy, useEffect } from 'react';
 import type { Widget } from '../../types/dashboardModels';
-import { useI18n } from '../../i18n/I18nProvider';
 import { useNotifications } from '../../context/NotificationProvider';
 import { HaDataProvider } from '../../context/HaDataContext';
 import { CompactSidebar, CompactTabBar } from '../../compact/shell/CompactNavigation';
@@ -13,28 +12,15 @@ import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
 import { HaApiProvider } from '../../compact/shell/HaApiContext';
 import { StaleDataLabel } from '../../compact/tablet/StaleDataMarker';
 import { WallTabletLayer } from '../../compact/tablet/WallTabletLayer';
-import { WallTabletShellProvider, useWallTabletShellValue } from '../../compact/tablet/wallTabletShell';
-import { LastKnownHomeProvider, useLastKnownHomeSource, useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
-import { useWallTabletSettings } from '../../services/wallTabletSettings';
+import { WallTabletShellProvider } from '../../compact/tablet/wallTabletShell';
+import { LastKnownHomeProvider, useLastKnownHomeSource } from '../../hooks/useLastKnownHome';
 import { hasCompactDetail } from '../../compact/detail/compactDetailKinds';
-import { useConsumptionConfig } from '../../hooks/useConsumptionConfig';
-import { useConsumptionCardSelection } from '../../hooks/useConsumptionCardSelection';
-import { useDashboardGeneration } from '../../hooks/useDashboardGeneration';
-import { useLocation, useNavigate } from 'react-router';
-import { useDeviceAuth } from '../../hooks/useDeviceAuth';
-import { useResumeLastPage } from '../../hooks/useResumeLastPage';
-import { BABY_MONITOR_ROUTE, buildDashboardLocation, readStandaloneRoute } from '../../navigation/standaloneRoutes';
-import { useEnergyAttentionWatcher } from '../../hooks/useEnergyInsights';
+import { BABY_MONITOR_ROUTE, buildDashboardLocation } from '../../navigation/standaloneRoutes';
 import { canPublishDashboardLayout } from '../../hooks/dashboardLayoutPersistence/layoutLoadStatus';
-import { useHaRegistries } from '../../hooks/useHaRegistries';
-import { useAccountSidebarPreference } from '../../hooks/useHaShellPreferences';
 import { useProfileSettings } from '../../hooks/useProfileSettings';
 import { DashboardSecurityProvider } from '../../security/dashboardAccess';
 import { SensitiveActionGateProvider } from '../../security/SensitiveActionGate';
 import { isHaConnectionRecoveryStatus } from '../../services/haConnectionState';
-import type { HaRegistryKind } from '../../services/haRegistryService';
-import { useWidgetSecrets } from '../../services/widgetSecrets';
-import { useVisibleHomeAttention } from '../homeAttention/useVisibleHomeAttention';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
 import { CasaUiIntegrationBanner } from './CasaUiIntegrationBanner';
 import { EditSessionDialogs } from './mainboard/EditSessionDialogs';
@@ -45,27 +31,10 @@ import { SecurityQuickAuthLayer } from './mainboard/SecurityQuickAuthLayer';
 import { BoardCommandToasts, EditToolbarLayer, MainGuideLayer } from './mainboard/ShellLayers';
 import { buildCompactDeviceCommands } from './mainboard/compactDeviceCommands';
 import { StoreActivityInbox, StoreMusicMiniPlayer, StoreRadioPlayerProvider } from './mainboard/storeViews';
-import { toTrimmedString } from './mainboard/mainBoardValueUtils';
 import { preloadShellOverlays } from './mainboard/mainBoardWorkspaces';
 import { whenIdle } from '../../utils/whenIdle';
-import { useActivityFeeds } from './mainboard/useActivityFeeds';
-import { useActivityInbox } from './mainboard/useActivityInbox';
-import { useBoardEditing } from './mainboard/useBoardEditing';
-import { useCameraPtzEntityIds } from './mainboard/useCameraPtzCommands';
-import { useCompactNavItems } from './mainboard/useCompactNavItems';
-import { useDetailSelection, useSelectionState } from './mainboard/useDetailSelection';
-import { useDeviceCommands } from './mainboard/useDeviceCommands';
-import { useEditModeState } from './mainboard/useEditorSession';
 import { useHaConnection, type HaConnection } from './mainboard/useHaConnection';
-import { useHaServiceRegistry } from './mainboard/useHaServiceRegistry';
-import { useMainGuides } from './mainboard/useMainGuides';
-import { useOAuthFlow } from './mainboard/useOAuthFlow';
-import { useProfileMembers } from './mainboard/useProfileMembers';
-import { useSecurityQuickAuthState } from './mainboard/useSecurityQuickAuthState';
-import { useSensorHistory } from './mainboard/useSensorHistory';
-import { useShellNavigation, useViewportFlags } from './mainboard/useShellNavigation';
-
-const SHELL_REGISTRIES: readonly HaRegistryKind[] = ['entity', 'device'];
+import { useMainBoardShell } from './mainboard/useMainBoardShell';
 
 /**
  * The board: the connection to Home Assistant, whose states (an external
@@ -110,188 +79,16 @@ function MainBoardShell({
   connection: HaConnection;
   profileSettings: ReturnType<typeof useProfileSettings>;
 }) {
-  const { t } = useI18n();
-  const { addNotification } = useNotifications();
-  const { store, isHaConnected, haStatus, haUrl, haCurrentUser, dashboardSecurity, callHaApi, callHaService } = connection;
-  const registries = useHaRegistries(SHELL_REGISTRIES);
-
-  const selection = useSelectionState();
-  const editMode = useEditModeState();
-  const { isEditMode } = editMode;
-  const navigation = useShellNavigation({
-    onLeaveEditableRoute: () => {
-      editMode.setIsEditMode(false);
-      editMode.setEditConfirm(null);
-    },
-    onRouteSelected: () => {
-      selection.setIsDeviceDetailOpen(false);
-      selection.setSelectedWidgetId(null);
-    },
-  });
-  const { isCompactViewport, isWideViewport } = useViewportFlags();
-
-  // The layout and its edit session.
-  const { layout, persistence, session, sessionActions, mutations } = useBoardEditing({
-    connection,
-    selection,
-    editMode,
-    navigation,
-    addNotification,
-  });
-
-  // The open device, the people and the commands.
-  const { sensorHistoryByEntity, loadSensorHistory } = useSensorHistory({
-    isHaConnected,
-    haUrl,
-    haToken: profileSettings.haToken,
-    callHaApi,
-    widgets: layout.widgets,
-  });
-  const detail = useDetailSelection({ selection, widgets: layout.widgets, store, isHaConnected, isEditMode, loadSensorHistory });
-  const selectedWidget = detail.selectedWidget;
-  const activeWidget = selectedWidget ?? undefined;
-  const activeWidgetSecrets = useWidgetSecrets(activeWidget?.id);
-  const profile = useProfileMembers({ isHaConnected, haCurrentUser, callHaApi, haUrl });
-  const deviceAuth = useDeviceAuth(profile.deviceAuthUser);
-  const activity = useActivityFeeds({
-    activeWidget,
-    isHaConnected,
-    callHaApi,
-    currentUserName: haCurrentUser?.name,
-    userNamesById: profile.haUserNamesById,
-    readEntityName: (entityId) => toTrimmedString(store.getRawEntity(entityId)?.rawAttributes?.friendly_name),
-  });
-  const quickAuth = useSecurityQuickAuthState();
-  const haServiceRegistry = useHaServiceRegistry({ isHaConnected, callHaApi });
-  const commands = useDeviceCommands({
-    store,
-    entityRegistry: registries.entities,
-    deviceRegistry: registries.devices,
-    haUrl,
-    isHaConnected,
-    isEditMode,
-    callHaService,
-    activeWidget,
-    setWidgets: layout.setWidgets,
-    gridLayout: layout.gridLayout,
-    updateWidget: mutations.updateWidget,
-    updateWidgetWithAutoLayout: mutations.updateWidgetWithAutoLayout,
-    resolveAutoWidgetLayoutChanges: mutations.resolveAutoWidgetLayoutChanges,
-    quickAuth,
-    deviceAuth,
-    scheduleLockActivityRefresh: activity.scheduleLockActivityRefresh,
-    scheduleAlarmActivityRefresh: activity.scheduleAlarmActivityRefresh,
-    haServiceRegistry,
-    openWidgetDetail: detail.openWidgetDetail,
-    addNotification,
-  });
-  const registryEntityIds = useMemo(() => registries.entities.map((entry) => entry.entityId), [registries.entities]);
-  const cameraPtzEntityIds = useCameraPtzEntityIds(haServiceRegistry, registryEntityIds);
-
-  const attention = useVisibleHomeAttention({
-    connected: isHaConnected,
-    entityRegistry: registries.entities,
-    deviceRegistry: registries.devices,
-    areas: connection.haAreas,
-    widgets: layout.widgets,
-    sync: {
-      callApi: callHaApi,
-      canWrite: Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner),
-      userId: haCurrentUser?.id ?? '',
-    },
-  });
-  const generation = useDashboardGeneration({
-    canEditDashboard: dashboardSecurity.can('edit_dashboard'),
-    canManageRooms: dashboardSecurity.can('manage_rooms'),
-    isConnected: isHaConnected,
-    callApi: callHaApi,
-    areas: connection.haAreas,
-    store,
-    layout: layout.authoritativeDashboardLayout,
-    persistenceReady: canPublishDashboardLayout(persistence.persistence.loadStatus),
-    isEditMode,
-    onApply: layout.applyGeneratedDashboardLayout,
-    onPublish: persistence.persistence.publishLayout,
-    onBeginEdit: session.beginDashboardEditorMutation,
-    onNotify: addNotification,
-  });
-  // The sidebar choice from Settings lives on the account; this applies it on
-  // whichever device Casa UI is opened on.
-  useAccountSidebarPreference({
-    isBridgeAvailable: connection.capabilities.haShell,
-    isConnected: isHaConnected,
-    callHaApi,
-  });
-  const oauth = useOAuthFlow({
-    canUseBrowserRouteNavigation: navigation.canUseBrowserRouteNavigation,
-    haStatus,
-    haUrl,
-    setHaUrl: profileSettings.setHaUrl,
-    haToken: profileSettings.haToken,
-    setHaToken: profileSettings.setHaToken,
-    setHaRememberToken: profileSettings.setHaRememberToken,
-    connectHa: connection.connectHa,
-    disconnectHa: connection.disconnectHa,
-  });
-  const consumption = useConsumptionConfig();
-  // Unusual energy use for the Activity inbox, from Home Assistant's statistics.
-  useEnergyAttentionWatcher({ connected: isHaConnected, callApi: callHaApi, cards: consumption.config.appliances });
-  const [selectedConsumptionCardId, setSelectedConsumptionCardId] = useConsumptionCardSelection({
-    isConsumptionView: navigation.isConsumptionView,
-    isEditMode,
-    isCompactViewport,
-  });
-  const guides = useMainGuides({
-    isEditMode,
-    isToolPageOpen: navigation.isConsumptionView || navigation.isAutomationView,
-    isDeviceDetailOpen: selection.isDeviceDetailOpen,
-  });
-
-  // ── Compact shell ──────────────────────────────────────────────────────
-  const inbox = useActivityInbox({
-    attentionCount: attention.items.length,
-    isCompactViewport,
-    widgets: layout.widgets,
-    navigation,
-    openWidgetDetail: detail.openWidgetDetail,
-  });
-  // Wall tablet mode, a choice of this device (Settings, For me).
-  const [wallTablet] = useWallTabletSettings();
-  // After a reload (an update, a restart of Home Assistant or of the tablet)
-  // the device comes back to the page it showed, the baby monitor included.
-  // The view drawn over the board (the baby monitor), when one is open.
-  const routerNavigate = useNavigate();
-  const openStandaloneRoute = readStandaloneRoute(useLocation().search);
-  useResumeLastPage({
-    page: navigation.currentNavigationRoute,
-    onNavigate: navigation.navigateWithinDashboard,
-    always: wallTablet.enabled,
-  });
-  const tablet = useWallTabletShellValue({
-    settings: wallTablet,
-    isHomeView: navigation.isHomeView,
-    canToggleEditMode: session.canToggleEditMode,
-    canEditDashboard: session.canEditDashboard,
-    isEditMode,
-    navigateHome: () => navigation.navigateWithinDashboard('/home'),
-    enterEditMode: () => void sessionActions.confirmEditAction('enter'),
-    isBabyMonitorAvailable: inbox.isBabyMonitorAvailable,
-  });
-  const lastKnownStatus = useLastKnownHomeStatus();
-  const nav = useCompactNavItems({
-    navigation,
-    sidebarPaths: profileSettings.sidebarPaths,
-    entityRegistry: registries.entities,
-    isEditMode,
-    canToggleEditMode: session.canToggleEditMode && tablet.allowsNavigationEdit,
-    isDashboardSaveBusy: session.isDashboardSaveBusy,
-    onToggleEdit: sessionActions.toggleEditFromShell,
-    isBabyMonitorAvailable: inbox.isBabyMonitorAvailable,
-    onOpenBabyMonitor: inbox.openBabyMonitor,
-    isActivityInboxOpen: inbox.isOpen,
-    setIsActivityInboxOpen: inbox.setIsOpen,
-    activityBadgeCount: inbox.badgeCount,
-  });
+  // Every hook of the shell, in order, lives in useMainBoardShell.
+  const {
+    t, addNotification, store, isHaConnected, haStatus, haCurrentUser, dashboardSecurity, callHaApi, callHaService,
+    registries, selection, editMode, isEditMode, navigation, isCompactViewport, isWideViewport,
+    layout, persistence, session, sessionActions, mutations,
+    sensorHistoryByEntity, detail, selectedWidget, activeWidgetSecrets, profile, activity, quickAuth,
+    commands, cameraPtzEntityIds, attention, generation, oauth,
+    consumption, selectedConsumptionCardId, setSelectedConsumptionCardId, guides,
+    inbox, wallTablet, routerNavigate, openStandaloneRoute, tablet, lastKnownStatus, nav,
+  } = useMainBoardShell({ connection, profileSettings });
   const shouldShowCompactSidebar = !navigation.isImmersiveView && !isCompactViewport;
   const shouldShowCompactTabBar = !navigation.isImmersiveView && isCompactViewport && !navigation.isNestedDashboardPage;
   const homeHeading = resolveHomeHeading({
