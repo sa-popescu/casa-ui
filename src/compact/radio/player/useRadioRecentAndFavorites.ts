@@ -37,10 +37,11 @@ export function useRadioRecentAndFavorites({
     const next = pushRecentStation(recentUris, stationUri);
     setRecentUris(next);
     safeSetItem(getSafeStorage(), RECENT_STORAGE_KEY, JSON.stringify(next));
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [recentUris, stationUri, status]);
+  }, [
+    recentUris, stationUri, status,
+    // From the provider: they never change, and are listed for the lint rule only.
+    setRecentUris,
+  ]);
   const recent = useMemo(() => recentStationsFrom(recentUris, stations), [recentUris, stations]);
 
   // Shown at once; put back, with a word, if Music Assistant does not take it.
@@ -68,10 +69,11 @@ export function useRadioRecentAndFavorites({
           fetchStationsRef.current(false);
         });
     },
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [showNotice],
+    [
+      showNotice,
+      // From the provider: they never change, and are listed for the lint rule only.
+      callApiRef, fetchStationsRef, setStation, setStations,
+    ],
   );
 
   return { recent, toggleFavorite };

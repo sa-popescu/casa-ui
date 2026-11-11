@@ -70,10 +70,11 @@ export function useRadioStationList({
           }
         });
     },
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [connected],
+    [
+      connected,
+      // From the provider: they never change, and are listed for the lint rule only.
+      callApiRef, setStations, setStationsStatus, stationsStatusRef,
+    ],
   );
   fetchStationsRef.current = fetchStations;
   const loadStations = useCallback(() => fetchStations(true), [fetchStations]);
@@ -81,10 +82,11 @@ export function useRadioStationList({
   // Home Assistant back after the list failed: ask again straight away.
   useEffect(() => {
     if (connected && stationsStatusRef.current === 'error') fetchStations(true);
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [connected, fetchStations]);
+  }, [
+    connected, fetchStations,
+    // From the provider: they never change, and are listed for the lint rule only.
+    stationsStatusRef,
+  ]);
 
   useEffect(
     () => () => {
@@ -92,10 +94,10 @@ export function useRadioStationList({
       clearTimer(listRetryTimerRef);
       clearTimer(noticeTimerRef);
     },
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [
+      // From the provider: they never change, and are listed for the lint rule only.
+      noticeTimerRef,
+    ],
   );
 
   return { fetchStationsRef, loadStations };

@@ -48,10 +48,11 @@ export function useRadioPlayActions({
     setStatus('idle');
     setErrorKind(null);
     endSleep(stopped);
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [endSleep, stopDevice]);
+  }, [
+    endSleep, stopDevice,
+    // From the provider: they never change, and are listed for the lint rule only.
+    activeTargetRef, callServiceRef, playerAttemptRef, setActiveTarget, setErrorKind, setStation, setStatus,
+  ]);
 
   const startOn = useCallback(
     (next: RadioStation, target: RadioTarget) => {
@@ -82,10 +83,11 @@ export function useRadioPlayActions({
       }
       startDevice(next);
     },
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [startDevice, stopDevice],
+    [
+      startDevice, stopDevice,
+      // From the provider: they never change, and are listed for the lint rule only.
+      activeTargetRef, callServiceRef, playerAttemptRef, setActiveTarget, setErrorKind, setStation, setStatus,
+    ],
   );
 
   const play = useCallback(
@@ -102,10 +104,11 @@ export function useRadioPlayActions({
     const current = stationRef.current;
     const target = activeTargetRef.current;
     if (current && target) startOn(current, target);
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startOn]);
+  }, [
+    startOn,
+    // From the provider: they never change, and are listed for the lint rule only.
+    activeTargetRef, stationRef,
+  ]);
 
   return { stop, play, retry };
 }

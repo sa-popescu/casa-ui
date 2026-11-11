@@ -53,8 +53,9 @@ export function useRadioDevicePlayback({
         navigator.mediaSession.playbackState = 'playing';
       }
     },
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
+    // silentUrl is made anew by the provider on every render and only reads a
+    // ref. Listed, it would rebuild startDevice on every render, and with it
+    // resume, play and the context value. sessionRef stays out with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [connectDevice, ensureAudio],
   );
@@ -73,10 +74,11 @@ export function useRadioDevicePlayback({
       navigator.mediaSession.metadata = null;
       navigator.mediaSession.playbackState = 'none';
     }
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clearAllTimers]);
+  }, [
+    clearAllTimers,
+    // From the provider: they never change, and are listed for the lint rule only.
+    audioRef, generationRef, sessionRef,
+  ]);
 
   // A live station cannot really pause: resume takes the stream up afresh
   // (and lets the paused one go). The element keeps its stream meanwhile, so
@@ -90,20 +92,22 @@ export function useRadioDevicePlayback({
     setStatus('paused');
     setErrorKind(null);
     if (hasMediaSession()) navigator.mediaSession.playbackState = 'paused';
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clearAllTimers]);
+  }, [
+    clearAllTimers,
+    // From the provider: they never change, and are listed for the lint rule only.
+    activeTargetRef, audioRef, generationRef, sessionRef, setErrorKind, setStatus, stationRef,
+  ]);
 
   const resume = useCallback(() => {
     const current = stationRef.current;
     if (!current || activeTargetRef.current?.kind !== 'device') return;
     setErrorKind(null);
     startDevice(current);
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [startDevice]);
+  }, [
+    startDevice,
+    // From the provider: they never change, and are listed for the lint rule only.
+    activeTargetRef, setErrorKind, stationRef,
+  ]);
 
   return { startDevice, stopDevice, pause, resume };
 }

@@ -258,9 +258,10 @@ export function RadioPlayerProvider({
     };
     window.addEventListener('online', onOnline);
     return () => window.removeEventListener('online', onOnline);
-    // connectRef is a ref, made in useRadioAudioElement.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [
+    // From useRadioAudioElement: a ref that never changes, listed for the lint rule only.
+    connectRef,
+  ]);
 
   // A Music Assistant player: its own state says whether the station plays.
   const playerState = activeTarget?.kind === 'player' ? states[activeTarget.entityId]?.state : undefined;
