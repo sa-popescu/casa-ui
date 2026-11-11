@@ -59,10 +59,11 @@ export function useRadioAudioElement({
       clearTimer(retryTimerRef);
       retryTimerRef.current = window.setTimeout(() => connectRef.current(true), reconnectDelay(session.attempt - 1));
     },
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [],
+    [
+      // From the provider: they never change, and are listed for the lint rule only.
+      audioRef, failedGenerationRef, generationRef, retryTimerRef, sessionRef, setErrorKind, setStatus,
+      stableTimerRef, stallTimerRef,
+    ],
   );
 
   const ensureAudio = useCallback(() => {
@@ -104,8 +105,10 @@ export function useRadioAudioElement({
     audio.addEventListener('ended', fail);
     audioRef.current = audio;
     return audio;
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
+    // isSilence is made anew by the provider on every render and only reads a
+    // ref. Listed, it would rebuild ensureAudio on every render, and with it
+    // every callback down to the context value. The refs and setters stay out
+    // of the list with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [handleFailure]);
 

@@ -39,8 +39,8 @@ export function useRadioLockScreenButtons({ pause, resume, stopRef }: RadioLockS
         }
       }
     };
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
+  }, [
+    // From the provider: they never change, and are listed for the lint rule only.
+    stopRef,
+  ]);
 }

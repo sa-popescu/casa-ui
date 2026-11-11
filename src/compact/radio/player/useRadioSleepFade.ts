@@ -41,8 +41,10 @@ export function useRadioSleepFade({
         }),
       );
     }
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
+    // applyDeviceVolume is made anew by the provider on every render and only
+    // reads refs. Listed, it would rebuild endSleep on every render, and with it
+    // stop, the sleep timer and the context value. The refs and the setter stay
+    // out of the list with it.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 

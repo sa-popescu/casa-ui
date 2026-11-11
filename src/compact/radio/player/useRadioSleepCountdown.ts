@@ -26,10 +26,11 @@ export function useRadioSleepCountdown({
       endSleep();
       if (minutes !== null && minutes > 0) setSleepTimerState({ minutes, endsAt: Date.now() + minutes * 60_000 });
     },
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [endSleep],
+    [
+      endSleep,
+      // From the provider: they never change, and are listed for the lint rule only.
+      setSleepTimerState,
+    ],
   );
 
   const stopRef = useRef(stop);
@@ -49,10 +50,11 @@ export function useRadioSleepCountdown({
     tick();
     const timer = window.setInterval(tick, SLEEP_TICK_MS);
     return () => window.clearInterval(timer);
-    // What the provider hands over (refs, setters, helpers that only read refs)
-    // stays out of the list, as it did inside the provider.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [sleepEndsAt]);
+  }, [
+    sleepEndsAt,
+    // From the provider: they never change, and are listed for the lint rule only.
+    fadeToRef,
+  ]);
 
   return { setSleepTimer, stopRef };
 }
