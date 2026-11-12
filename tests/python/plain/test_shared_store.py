@@ -1,4 +1,4 @@
-"""The shared documents: fingerprints, the one-time import and compare-and-set.
+"""The shared documents: fingerprints, their shapes, reading and compare-and-set.
 
 Every device of the house reads and writes three documents through
 shared_store.py: the dashboard layout with the security and rooms settings
@@ -24,7 +24,6 @@ from collections.abc import Callable
 from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 import hashlib
-import logging
 import math
 from typing import Any
 
@@ -36,20 +35,17 @@ from casaui_plain.shared_store import (
     DOCUMENT_IDS,
     DOCUMENT_SPECS,
     SHARED_HOUSE,
-    CallbackLegacyLocation,
     DocumentPermissionError,
     DocumentRecord,
     InvalidDocumentError,
-    LegacyUnavailableError,
     SharedDocumentStore,
     canonical_json,
     fingerprint_of,
     is_app_configurations_document,
     is_revision_history_document,
     is_shared_house_document,
-    upgrade_legacy_schema,
 )
-from plain_fakes import ADMIN, MEMBER, START, FakeBackend, FakeClock, FakeLegacyLocation, FakeUser
+from plain_fakes import ADMIN, MEMBER, START, FakeBackend, FakeClock, FakeUser
 
 # When the app last edited a sample document, as a browser writes the time.
 EDITED = "2026-03-01T18:30:00.000Z"
@@ -58,13 +54,14 @@ SAVED = "2026-03-01T18:30:01+00:00"
 # What the store's clock says until a test moves it.
 NOW = START.isoformat()
 
-# The file of a house that had nothing to import: no document, never written.
+# The file a new house's first access saves: no document, never written.
 EMPTY_FILE: dict[str, Any] = {"value": None, "revision": 0, "updated_at": None, "updated_by": None}
-
-NOT_VALID_IN_THE_OLD_LOCATION = (
-    "The shared_house document in the frontend system data is not valid; "
-    "Casa UI's store starts empty and the frontend system data is left as it is"
-)
+# The schema names releases before 1.0 wrote. 1.0 to 1.8 served a stored document
+# under the current name and stored that name only with the document's next write.
+SCHEMAS_BEFORE_1_0 = {
+    SHARED_HOUSE: "premium-home-house-configuration",
+    DASHBOARD_REVISIONS: "premium-home-dashboard-revision-history",
+}
 
 
 # ── The sample documents ─────────────────────────────────────────────────────
@@ -164,11 +161,10 @@ class SlowBackend(FakeBackend):
 
 @dataclass
 class Scene:
-    """One document's store, its file, its old location and its clock."""
+    """One document's store, its file and its clock."""
 
     store: SharedDocumentStore
     backend: FakeBackend
-    old_location: FakeLegacyLocation
     clock: FakeClock
 
 
@@ -176,30 +172,24 @@ def open_store(
     document_id: str = SHARED_HOUSE,
     *,
     file: Any = None,
-    old_location: Any = None,
     backend: FakeBackend | None = None,
 ) -> Scene:
-    """The store of one document.
-
-    `file` is what its storage file holds (None: there is no file yet) and
-    `old_location` what its frontend system data key holds (None: nothing).
-    """
+    """The store of one document; `file` is what its storage file holds (None: there is no file yet)."""
     backend = backend if backend is not None else FakeBackend(file)
-    legacy = FakeLegacyLocation(old_location)
     clock = FakeClock()
-    store = SharedDocumentStore(DOCUMENT_SPECS[document_id], backend, legacy, clock=clock.iso)
-    return Scene(store, backend, legacy, clock)
+    store = SharedDocumentStore(DOCUMENT_SPECS[document_id], backend, clock=clock.iso)
+    return Scene(store, backend, clock)
 
 
 def after_a_restart(scene: Scene) -> SharedDocumentStore:
-    """A new store over the same file and old location, as Home Assistant's next start makes one."""
-    return SharedDocumentStore(scene.store.spec, scene.backend, scene.old_location, clock=scene.clock.iso)
+    """A new store over the same file, as Home Assistant's next start makes one."""
+    return SharedDocumentStore(scene.store.spec, scene.backend, clock=scene.clock.iso)
 
 
 async def opened(scene: Scene) -> DocumentRecord:
     """Reads the document once and forgets the saves made so far.
 
-    The first access of a store without a file saves the import record, so a
+    The first access of a store without a file saves the empty record, so a
     test about what a write saves counts from here.
     """
     record = await scene.store.async_read()
@@ -208,17 +198,8 @@ async def opened(scene: Scene) -> DocumentRecord:
 
 
 def nothing_was_touched(scene: Scene) -> bool:
-    """Whether neither the file nor the old location was read, and nothing was saved."""
-    return (scene.backend.loads, scene.old_location.reads, scene.backend.saves) == (0, 0, [])
-
-
-def warnings(caplog: pytest.LogCaptureFixture) -> list[str]:
-    """The warnings the store logged."""
-    return [
-        record.getMessage()
-        for record in caplog.records
-        if record.levelno == logging.WARNING and record.name.endswith("shared_store")
-    ]
+    """Whether the file was neither read nor saved."""
+    return (scene.backend.loads, scene.backend.saves) == (0, [])
 
 
 # ── The canonical JSON and the fingerprint ───────────────────────────────────
@@ -261,54 +242,20 @@ def test_the_order_of_keys_does_not_change_a_fingerprint_and_the_order_of_a_list
     assert fingerprint_of(list_turned_round) != fingerprint_of(document)
 
 
-# ── The schema names from before 1.0 ─────────────────────────────────────────
-
-
-@pytest.mark.parametrize(
-    ("before", "today"),
-    [
-        ("premium-home-house-configuration", "casaui-house-configuration"),
-        ("premium-home-dashboard-revision-history", "casaui-dashboard-revision-history"),
-    ],
-)
-def test_a_schema_name_from_before_1_0_becomes_today_s_in_a_new_document(before: str, today: str) -> None:
-    old = {"schema": before, "version": 1}
-
-    upgraded = upgrade_legacy_schema(old)
-
-    assert upgraded == {"schema": today, "version": 1}
-    # The document it was given stays as it was.
-    assert old == {"schema": before, "version": 1}
-
-
-@pytest.mark.parametrize(
-    "value",
-    [
-        pytest.param({"schema": "casaui-house-configuration", "version": 1}, id="a document under today's name"),
-        pytest.param({"schema": "casaui-app-configurations"}, id="a document that never had another name"),
-        pytest.param({"version": 1}, id="an object without a schema"),
-        pytest.param("premium-home-house-configuration", id="the old name alone"),
-        pytest.param(None, id="nothing"),
-    ],
-)
-def test_anything_else_is_handed_back_as_the_same_object(value: Any) -> None:
-    assert upgrade_legacy_schema(value) is value
-
-
 # ── Which documents are valid ────────────────────────────────────────────────
 
 
-def test_the_three_documents_keep_their_files_and_the_keys_they_came_from() -> None:
+def test_the_three_documents_keep_their_files() -> None:
     described = {
-        document_id: (spec.storage_key, spec.legacy_key, spec.revisioned, spec.write_requires_admin)
+        document_id: (spec.storage_key, spec.revisioned, spec.write_requires_admin)
         for document_id, spec in DOCUMENT_SPECS.items()
     }
 
-    # document               its file under .storage       its frontend system data key      has a revision, admin only
+    # document               its file under .storage       has a revision, admin only
     assert described == {
-        "shared_house": ("casaui_shared_house", "premium-home.shared-house.v1", True, True),
-        "dashboard_revisions": ("casaui_dashboard_revisions", "premium-home.dashboard-revisions.v1", False, True),
-        "app_configurations": ("casaui_app_configurations", "casaui.app-configurations.v1", True, True),
+        "shared_house": ("casaui_shared_house", True, True),
+        "dashboard_revisions": ("casaui_dashboard_revisions", False, True),
+        "app_configurations": ("casaui_app_configurations", True, True),
     }
     assert DOCUMENT_IDS == ("shared_house", "dashboard_revisions", "app_configurations")
 
@@ -426,7 +373,7 @@ def test_a_time_that_is_not_iso_text_or_is_too_long_is_refused(stamp: Any) -> No
     reason=(
         "Known defect: a time is checked with datetime.fromisoformat, which also reads ISO forms a browser's "
         "Date.parse answers NaN for (no separators, a week date). The panel bridge and the app check with "
-        "Date.parse, so the store can hold a document the dashboard cannot read back (shared_store.py line 163)"
+        "Date.parse, so the store can hold a document the dashboard cannot read back (shared_store.py line 118)"
     ),
 )
 @pytest.mark.parametrize("stamp", ["20260301T183000Z", "2026-W09-7"], ids=["without separators", "a week date"])
@@ -438,7 +385,6 @@ def test_a_time_in_an_iso_form_a_browser_cannot_read_is_refused(stamp: str) -> N
     "change",
     [
         pytest.param({"schema": "casaui-app-configurations"}, id="another document's schema"),
-        # The store upgrades the old name before it checks; the check itself does not know it.
         pytest.param({"schema": "premium-home-house-configuration"}, id="the schema name from before 1.0"),
         pytest.param({"version": 2}, id="a newer version"),
         pytest.param({"version": "1"}, id="the version as text"),
@@ -476,7 +422,7 @@ def test_an_app_configurations_document_is_refused_with(change: dict[str, Any]) 
     reason=(
         "Known defect: the version is compared with ==, and in Python True == 1, so a document whose version is "
         "true passes. The panel bridge (value.version === 1) and the app refuse it, so the store can hold a "
-        "document the dashboard cannot read back (shared_store.py lines 181, 205 and 221)"
+        "document the dashboard cannot read back (shared_store.py lines 136, 160 and 176)"
     ),
 )
 def test_true_is_not_version_1() -> None:
@@ -529,24 +475,50 @@ async def test_the_first_read_of_a_house_with_nothing_stored_answers_no_document
     await scene.store.async_read()
 
     assert record == DocumentRecord(value=None, revision=0, updated_at=None, updated_by=None, fingerprint=None)
-    # The file is created empty, so the old location is never asked again.
+    # The file is created empty, and the second read takes the record the first one kept.
     assert scene.backend.saves == [EMPTY_FILE]
-    assert (scene.backend.loads, scene.old_location.reads) == (1, 1)
+    assert scene.backend.loads == 1
 
 
-async def test_a_store_without_an_old_location_starts_empty_the_same_way() -> None:
-    backend = FakeBackend()
-    store = SharedDocumentStore(DOCUMENT_SPECS[APP_CONFIGURATIONS], backend, clock=FakeClock().iso)
+@pytest.mark.parametrize("document_id", DOCUMENT_IDS)
+async def test_each_of_the_three_documents_starts_empty_the_same_way(document_id: str) -> None:
+    scene = open_store(document_id)
 
-    record = await store.async_read()
+    record = await scene.store.async_read()
 
     assert (record.value, record.revision, record.fingerprint) == (None, 0, None)
-    assert backend.saves == [EMPTY_FILE]
+    assert scene.backend.saves == [EMPTY_FILE]
+
+
+async def test_after_a_restart_an_empty_house_s_file_is_loaded_and_not_saved_again() -> None:
+    scene = open_store()
+    await scene.store.async_read()
+
+    record = await after_a_restart(scene).async_read()
+
+    assert (record.value, record.revision, record.fingerprint) == (None, 0, None)
+    assert scene.backend.loads == 2
+    assert scene.backend.saves == [EMPTY_FILE]
+
+
+async def test_an_empty_file_that_could_not_be_saved_is_saved_at_the_next_access() -> None:
+    scene = open_store()
+    scene.backend.save_error = OSError("the disk is full")
+
+    with pytest.raises(OSError, match="the disk is full"):
+        await scene.store.async_read()
+    scene.backend.save_error = None
+    record = await scene.store.async_read()
+
+    assert (record.value, record.revision) == (None, 0)
+    # The store kept nothing of the failed first access: it looked for the file again.
+    assert scene.backend.loads == 2
+    assert scene.backend.saves == [EMPTY_FILE]
 
 
 async def test_a_stored_document_is_read_with_its_fingerprint_and_nothing_is_saved() -> None:
     document = house(3, rooms={"kitchen": {"icon": "stove"}})
-    scene = open_store(file=file_holding(document, revision=7), old_location=house(9))
+    scene = open_store(file=file_holding(document, revision=7))
 
     record = await scene.store.async_read()
 
@@ -554,8 +526,6 @@ async def test_a_stored_document_is_read_with_its_fingerprint_and_nothing_is_sav
         value=document, revision=7, updated_at=SAVED, updated_by="user-alex", fingerprint=fingerprint_of(document)
     )
     assert scene.backend.saves == []
-    # A house that has its file never looks at the old location.
-    assert scene.old_location.reads == 0
 
 
 async def test_the_file_is_read_once_however_often_the_document_is_asked_for() -> None:
@@ -584,53 +554,33 @@ def test_what_a_command_answers_names_the_document_and_leaves_out_who_wrote_it()
 
 
 async def test_a_file_that_holds_a_cleared_document_reads_as_no_document_and_brings_nothing_back() -> None:
-    scene = open_store(file=file_holding(None, revision=4), old_location=house(9))
+    scene = open_store(file=file_holding(None, revision=4))
 
     record = await scene.store.async_read()
 
     assert (record.value, record.fingerprint, record.revision) == (None, None, 4)
-    # The layout of before the reset stays in the old location, unread.
-    assert scene.old_location.reads == 0
     assert scene.backend.saves == []
 
 
-@pytest.mark.parametrize(
-    ("document_id", "stored", "served"),
-    [
-        (SHARED_HOUSE, house(3, schema="premium-home-house-configuration"), house(3)),
-        (
-            DASHBOARD_REVISIONS,
-            history(archived(2), schema="premium-home-dashboard-revision-history"),
-            history(archived(2)),
-        ),
-    ],
-)
-async def test_a_file_under_a_schema_name_from_before_1_0_is_served_under_today_s_and_left_as_it_is(
-    document_id: str, stored: dict[str, Any], served: dict[str, Any]
+@pytest.mark.parametrize("document_id", sorted(SCHEMAS_BEFORE_1_0))
+async def test_a_file_under_a_schema_name_from_before_1_0_is_reported_as_damaged_and_left_as_it_is(
+    document_id: str,
 ) -> None:
+    stored = {**SAMPLES[document_id], "schema": SCHEMAS_BEFORE_1_0[document_id]}
     scene = open_store(document_id, file=file_holding(stored, revision=3))
 
-    record = await scene.store.async_read()
+    with pytest.raises(InvalidDocumentError) as refusal:
+        await scene.store.async_read()
 
-    assert record.value == served
-    assert record.fingerprint == fingerprint_of(served)
-    # Reading never rewrites the file: a deploy that is rolled back finds it as it was.
+    # Not one this store writes. On the one house that ran releases before 1.0,
+    # every file carried the current names when checked on 2026-11-12.
+    assert str(refusal.value) == f"the stored {document_id} document is damaged"
     assert scene.backend.saves == []
     assert scene.backend.stored == file_holding(stored, revision=3)
 
 
-async def test_the_write_after_such_a_read_puts_today_s_schema_name_in_the_file() -> None:
-    scene = open_store(file=file_holding(house(3, schema="premium-home-house-configuration"), revision=3))
-    read = await scene.store.async_read()
-
-    outcome = await scene.store.async_write(house(4), read.fingerprint, ADMIN)
-
-    assert outcome.status == "saved"
-    assert scene.backend.stored["value"] == house(4)
-
-
-async def test_a_field_an_early_beta_wrote_into_the_file_is_ignored_and_gone_after_the_next_write() -> None:
-    scene = open_store(file={**file_holding(house()), "legacy_fingerprint": "0f" * 32})
+async def test_a_field_the_store_does_not_write_is_ignored_and_gone_after_the_next_write() -> None:
+    scene = open_store(file={**file_holding(house()), "note": "added by hand"})
 
     read = await scene.store.async_read()
     await scene.store.async_write(house(2), read.fingerprint, ADMIN)
@@ -652,7 +602,7 @@ async def test_a_field_an_early_beta_wrote_into_the_file_is_ignored_and_gone_aft
     ],
 )
 async def test_a_damaged_file_is_refused_and_never_replaced(file: Any, problem: str) -> None:
-    scene = open_store(file=file, old_location=house(9))
+    scene = open_store(file=file)
 
     with pytest.raises(InvalidDocumentError) as read_refusal:
         await scene.store.async_read()
@@ -664,18 +614,8 @@ async def test_a_damaged_file_is_refused_and_never_replaced(file: Any, problem: 
     assert str(read_refusal.value) == problem
     assert scene.backend.saves == []
     assert scene.backend.stored == file
-    assert scene.old_location.reads == 0
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason=(
-        "Known defect: upgrade_legacy_schema looks the schema up in a dict, so a stored document whose schema is "
-        "a list or an object raises TypeError (unhashable type) where a damaged file should be reported "
-        "(shared_store.py line 143, reached from line 418)"
-    ),
-)
 @pytest.mark.parametrize("schema", [[], {}], ids=["a list", "an object"])
 async def test_a_file_whose_document_has_a_schema_that_is_not_text_is_reported_as_damaged(schema: Any) -> None:
     scene = open_store(file=file_holding(house(schema=schema)))
@@ -705,7 +645,7 @@ async def test_a_file_that_does_not_say_when_or_by_whom_it_was_written_reads_as_
 
 
 async def test_a_file_that_cannot_be_read_is_not_taken_for_a_missing_one_and_is_tried_again() -> None:
-    scene = open_store(file=file_holding(house()), old_location=house(9))
+    scene = open_store(file=file_holding(house()))
     scene.backend.load_error = OSError("the disk did not answer")
 
     with pytest.raises(OSError, match="the disk did not answer"):
@@ -715,8 +655,8 @@ async def test_a_file_that_cannot_be_read_is_not_taken_for_a_missing_one_and_is_
 
     assert record.value == house()
     assert scene.backend.loads == 2
-    # Nothing was imported over the file meanwhile.
-    assert (scene.old_location.reads, scene.backend.saves) == (0, [])
+    # The empty record was not saved over the file meanwhile.
+    assert scene.backend.saves == []
 
 
 # ── Writing: what is refused before anything is read ─────────────────────────
@@ -727,7 +667,7 @@ async def test_a_file_that_cannot_be_read_is_not_taken_for_a_missing_one_and_is_
 async def test_only_an_administrator_may_write_and_a_refusal_reads_nothing(
     document_id: str, user: FakeUser | None
 ) -> None:
-    scene = open_store(document_id, old_location=SAMPLES[document_id])
+    scene = open_store(document_id)
 
     refusals = []
     # A new document and a clear alike.
@@ -768,12 +708,23 @@ async def test_a_document_whose_spec_lets_members_write_takes_a_member_s_write()
         pytest.param(DASHBOARD_REVISIONS, history(archived(3), archived(3)), id="one revision archived twice"),
         pytest.param(APP_CONFIGURATIONS, apps(True), id="revision true"),
         pytest.param(APP_CONFIGURATIONS, {}, id="an empty object"),
+        # A page left open since before 1.0 would send these; it is refused like any other wrong shape.
+        pytest.param(
+            SHARED_HOUSE,
+            house(1, schema=SCHEMAS_BEFORE_1_0[SHARED_HOUSE]),
+            id="a house under the schema name from before 1.0",
+        ),
+        pytest.param(
+            DASHBOARD_REVISIONS,
+            history(archived(1), schema=SCHEMAS_BEFORE_1_0[DASHBOARD_REVISIONS]),
+            id="an archive under the schema name from before 1.0",
+        ),
     ],
 )
 async def test_a_document_of_the_wrong_shape_is_refused_before_anything_is_read(
     document_id: str, value: dict[str, Any]
 ) -> None:
-    scene = open_store(document_id, old_location=SAMPLES[document_id])
+    scene = open_store(document_id)
 
     with pytest.raises(InvalidDocumentError) as refusal:
         await scene.store.async_write(value, None, ADMIN)
@@ -793,6 +744,20 @@ async def test_a_document_of_exactly_one_mebibyte_is_stored_and_one_byte_more_is
     assert str(refusal.value) == "the document is 1048577 bytes, above the 1048576 byte limit"
     assert untouched
     assert outcome.status == "saved"
+
+
+async def test_the_limit_is_for_writes_so_a_larger_stored_document_is_read_whole_and_not_edited() -> None:
+    # Such a file can exist: the import from the frontend system data before 1.9.0 was not held to the limit.
+    oversized = padded_to(1_048_577)
+    scene = open_store(APP_CONFIGURATIONS, file=file_holding(oversized))
+
+    read = await scene.store.async_read()
+    with pytest.raises(InvalidDocumentError) as refusal:
+        await scene.store.async_write({**oversized, "revision": 2}, read.fingerprint, ADMIN)
+
+    assert read.value == oversized
+    assert str(refusal.value) == "the document is 1048577 bytes, above the 1048576 byte limit"
+    assert scene.backend.saves == []
 
 
 async def test_the_limit_counts_bytes_so_letters_outside_ascii_weigh_more() -> None:
@@ -817,22 +782,14 @@ async def test_a_document_json_cannot_hold_is_refused_before_anything_is_read() 
     assert nothing_was_touched(scene)
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason=(
-        "Known defect: upgrade_legacy_schema looks the schema up in a dict before the shape is checked, so a "
-        "document whose schema is a list or an object raises TypeError (unhashable type) instead of being "
-        "refused as invalid; over the websocket that is unknown_error and a traceback in the log "
-        "(shared_store.py line 143, reached from line 364)"
-    ),
-)
 @pytest.mark.parametrize("schema", [[], {}], ids=["a list", "an object"])
 async def test_a_document_whose_schema_is_not_text_is_refused_as_invalid(schema: Any) -> None:
     scene = open_store()
 
     with pytest.raises(InvalidDocumentError):
         await scene.store.async_write(house(schema=schema), None, ADMIN)
+
+    assert nothing_was_touched(scene)
 
 
 # ── Writing: compare-and-set ─────────────────────────────────────────────────
@@ -849,7 +806,7 @@ async def test_the_first_document_of_a_house_is_written_against_no_fingerprint()
     assert outcome.record == DocumentRecord(
         value=house(1), revision=1, updated_at=written_at, updated_by="user-alex", fingerprint=fingerprint_of(house(1))
     )
-    # The first access saved the empty import record; the write is the one save after it.
+    # The first access saved the empty record; the write is the one save after it.
     assert scene.backend.saves == [
         EMPTY_FILE,
         {"value": house(1), "revision": 1, "updated_at": written_at, "updated_by": "user-alex"},
@@ -892,7 +849,7 @@ async def test_a_write_based_on_what_is_no_longer_stored_is_a_conflict_and_saves
     assert await scene.store.async_read() == current
 
 
-async def test_on_an_empty_store_a_stale_write_adds_no_save_to_the_import_record() -> None:
+async def test_on_an_empty_store_a_stale_write_adds_no_save_to_the_empty_record() -> None:
     scene = open_store()
 
     outcome = await scene.store.async_write(house(1), fingerprint_of(house(5)), ADMIN)
@@ -1026,34 +983,6 @@ async def test_after_a_clear_the_next_document_starts_again_at_revision_1() -> N
     assert outcome.record.revision == 8
 
 
-@pytest.mark.parametrize(
-    ("document_id", "sent", "stored"),
-    [
-        (SHARED_HOUSE, house(1, schema="premium-home-house-configuration"), house(1)),
-        (
-            DASHBOARD_REVISIONS,
-            history(archived(1), schema="premium-home-dashboard-revision-history"),
-            history(archived(1)),
-        ),
-    ],
-)
-async def test_a_write_under_a_schema_name_from_before_1_0_is_stored_under_today_s(
-    document_id: str, sent: dict[str, Any], stored: dict[str, Any]
-) -> None:
-    # A page that was not reloaded since the update still writes the old name.
-    scene = open_store(document_id)
-    as_sent = dict(sent)
-
-    outcome = await scene.store.async_write(sent, None, ADMIN)
-
-    assert outcome.status == "saved"
-    assert outcome.record.value == stored
-    assert outcome.record.fingerprint == fingerprint_of(stored)
-    assert scene.backend.stored["value"] == stored
-    # The sender's own document is not changed under it.
-    assert sent == as_sent
-
-
 async def test_what_is_stored_is_a_copy_so_a_later_change_to_the_sender_s_document_does_not_reach_it() -> None:
     scene = open_store()
     sent = house(1)
@@ -1094,201 +1023,6 @@ async def test_a_store_that_is_given_no_clock_stamps_its_writes_with_the_time_in
     assert abs(datetime.now(timezone.utc) - stamp) < timedelta(minutes=5)
 
 
-# ── The one-time import from the old location ────────────────────────────────
-
-
-async def test_a_document_in_the_old_location_is_taken_over_and_saved_once() -> None:
-    scene = open_store(old_location=house(7))
-
-    record = await scene.store.async_read()
-    await scene.store.async_read()
-
-    # Nobody wrote it through this store, so it has no writer; it is the store's first revision.
-    assert record == DocumentRecord(
-        value=house(7), revision=1, updated_at=NOW, updated_by=None, fingerprint=fingerprint_of(house(7))
-    )
-    assert scene.backend.saves == [{"value": house(7), "revision": 1, "updated_at": NOW, "updated_by": None}]
-    assert scene.old_location.reads == 1
-
-
-@pytest.mark.parametrize("document_id", DOCUMENT_IDS)
-async def test_each_of_the_three_documents_is_imported(document_id: str) -> None:
-    scene = open_store(document_id, old_location=SAMPLES[document_id])
-
-    record = await scene.store.async_read()
-
-    assert record.value == SAMPLES[document_id]
-    assert scene.backend.stored["value"] == SAMPLES[document_id]
-
-
-async def test_after_a_restart_the_old_location_is_not_read_again() -> None:
-    scene = open_store(old_location=house(7))
-    await scene.store.async_read()
-    # Whatever the old key holds later, an older release writing to it for one.
-    scene.old_location.value = house(8, rooms={"hall": {}})
-
-    record = await after_a_restart(scene).async_read()
-
-    assert record.value == house(7)
-    assert scene.old_location.reads == 1
-
-
-async def test_once_a_house_was_seen_empty_a_document_that_turns_up_in_the_old_location_is_not_imported() -> None:
-    scene = open_store()
-    await scene.store.async_read()
-    scene.old_location.value = house(7)
-
-    record = await after_a_restart(scene).async_read()
-
-    assert record.value is None
-    assert scene.old_location.reads == 1
-
-
-@pytest.mark.parametrize(
-    ("document_id", "old", "imported"),
-    [
-        (SHARED_HOUSE, house(7, schema="premium-home-house-configuration"), house(7)),
-        (
-            DASHBOARD_REVISIONS,
-            history(archived(6), schema="premium-home-dashboard-revision-history"),
-            history(archived(6)),
-        ),
-    ],
-)
-async def test_an_imported_document_from_before_1_0_is_saved_under_today_s_schema_name(
-    document_id: str, old: dict[str, Any], imported: dict[str, Any]
-) -> None:
-    scene = open_store(document_id, old_location=old)
-
-    record = await scene.store.async_read()
-
-    assert record.value == imported
-    assert record.fingerprint == fingerprint_of(imported)
-    assert scene.backend.saves == [{"value": imported, "revision": 1, "updated_at": NOW, "updated_by": None}]
-
-
-async def test_the_write_after_an_import_carries_the_imported_revision_plus_one() -> None:
-    scene = open_store(old_location=house(7))
-    imported = await scene.store.async_read()
-
-    with pytest.raises(InvalidDocumentError) as refusal:
-        await scene.store.async_write(house(2), imported.fingerprint, ADMIN)
-    outcome = await scene.store.async_write(house(8), imported.fingerprint, ADMIN)
-
-    assert str(refusal.value) == "the document revision must be 8, the one after the stored document"
-    assert (outcome.status, outcome.record.revision) == ("saved", 2)
-
-
-@pytest.mark.parametrize(
-    "old",
-    [
-        pytest.param({"schema": "casaui-house-configuration", "version": 1}, id="most of a document missing"),
-        pytest.param("the layout", id="text"),
-        pytest.param(apps(), id="another document"),
-        pytest.param(house(revision=True), id="a document whose revision is true"),
-        pytest.param(house(rooms={"hall": {"level": math.nan}}), id="a document JSON cannot hold"),
-        pytest.param(house(schema=["casaui-house-configuration"]), id="a document whose schema is a list"),
-    ],
-)
-async def test_what_the_old_location_holds_is_imported_only_if_it_is_a_valid_document(
-    old: Any, caplog: pytest.LogCaptureFixture
-) -> None:
-    scene = open_store(old_location=old)
-
-    record = await scene.store.async_read()
-
-    assert record == DocumentRecord(value=None, revision=0, updated_at=None, updated_by=None, fingerprint=None)
-    assert scene.backend.saves == [EMPTY_FILE]
-    assert warnings(caplog) == [NOT_VALID_IN_THE_OLD_LOCATION]
-
-
-async def test_the_size_limit_is_for_writes_and_a_larger_document_in_the_old_location_is_imported_whole() -> None:
-    # Nothing limited the frontend system data, and dropping a house's document at
-    # the import would be worse than keeping a large one.
-    oversized = padded_to(1_048_577)
-    scene = open_store(APP_CONFIGURATIONS, old_location=oversized)
-
-    imported = await scene.store.async_read()
-    # What follows from it: no edit of that document is saved until it is back under the limit.
-    with pytest.raises(InvalidDocumentError, match="is 1048577 bytes, above the 1048576 byte limit"):
-        await scene.store.async_write({**oversized, "revision": 2}, imported.fingerprint, ADMIN)
-
-    assert imported.value == oversized
-    assert scene.backend.stored["value"] == oversized
-
-
-async def test_an_empty_old_location_and_a_valid_one_are_imported_without_a_warning(
-    caplog: pytest.LogCaptureFixture,
-) -> None:
-    await open_store().store.async_read()
-    await open_store(old_location=house(7)).store.async_read()
-
-    assert warnings(caplog) == []
-
-
-async def test_while_the_old_location_cannot_be_read_nothing_is_saved_and_the_next_access_tries_again() -> None:
-    scene = open_store(old_location=house(7))
-    scene.old_location.error = OSError("the frontend storage is still loading")
-
-    with pytest.raises(LegacyUnavailableError) as refusal:
-        await scene.store.async_read()
-    saved_meanwhile = list(scene.backend.saves)
-    scene.old_location.error = None
-    record = await scene.store.async_read()
-
-    assert str(refusal.value) == (
-        "The shared_house document could not be read from the frontend system data to import it into "
-        "Casa UI's store: the frontend storage is still loading"
-    )
-    # Starting empty there would have hidden the house's dashboard behind a fresh setup.
-    assert saved_meanwhile == []
-    assert record.value == house(7)
-    assert scene.old_location.reads == 2
-
-
-@pytest.mark.parametrize("value", [house(1), None], ids=["a new document", "a clear"])
-async def test_a_write_is_refused_as_well_while_the_old_location_cannot_be_read(value: dict[str, Any] | None) -> None:
-    scene = open_store(old_location=house(7))
-    scene.old_location.error = OSError("the frontend storage is still loading")
-
-    with pytest.raises(LegacyUnavailableError):
-        await scene.store.async_write(value, None, ADMIN)
-
-    assert scene.backend.saves == []
-
-
-async def test_an_import_that_could_not_be_saved_is_made_again_at_the_next_access() -> None:
-    scene = open_store(old_location=house(7))
-    scene.backend.save_error = OSError("the disk is full")
-
-    with pytest.raises(OSError, match="the disk is full"):
-        await scene.store.async_read()
-    scene.backend.save_error = None
-    record = await scene.store.async_read()
-
-    assert record.value == house(7)
-    assert scene.old_location.reads == 2
-    assert scene.backend.saves == [{"value": house(7), "revision": 1, "updated_at": NOW, "updated_by": None}]
-
-
-async def test_an_old_location_made_of_one_coroutine_function_is_read_through_it() -> None:
-    asked = 0
-
-    async def read() -> Any:
-        nonlocal asked
-        asked += 1
-        return house(7)
-
-    store = SharedDocumentStore(
-        DOCUMENT_SPECS[SHARED_HOUSE], FakeBackend(), CallbackLegacyLocation(read), clock=FakeClock().iso
-    )
-
-    record = await store.async_read()
-
-    assert record.value == house(7)
-    assert asked == 1
-
-
 # ── Two devices at once ──────────────────────────────────────────────────────
 
 
@@ -1312,11 +1046,12 @@ async def test_of_two_devices_that_edited_one_revision_one_is_saved_and_the_othe
     assert [save["value"] for save in scene.backend.saves] == [winner.value]
 
 
-async def test_two_devices_that_open_a_new_house_at_once_import_it_once() -> None:
-    scene = open_store(old_location=house(7), backend=SlowBackend())
+async def test_two_devices_that_open_a_new_house_at_once_save_its_empty_file_once() -> None:
+    scene = open_store(backend=SlowBackend())
 
     first, second = await asyncio.gather(scene.store.async_read(), scene.store.async_read())
 
     assert first == second
-    assert first.value == house(7)
-    assert (scene.backend.loads, scene.old_location.reads, len(scene.backend.saves)) == (1, 1, 1)
+    assert (first.value, first.revision) == (None, 0)
+    assert scene.backend.loads == 1
+    assert scene.backend.saves == [EMPTY_FILE]

@@ -6,10 +6,8 @@ import { stripWidgetRuntimeState } from './dashboardPersistenceProjection';
 import { safeGetItem, safeRemoveItem, safeSetItem } from './safeStorage';
 import { stripWidgetSecretsFromWidgets } from './widgetSecrets';
 
+// A stored draft under any other schema is invalid and removed when read.
 const DRAFT_SCHEMA = 'casaui-dashboard-edit-draft';
-// The schema drafts saved by releases before 1.0 carry; still read, so a draft
-// in progress during the update is not lost. Written drafts use DRAFT_SCHEMA.
-const LEGACY_DRAFT_SCHEMA = 'premium-home-dashboard-edit-draft';
 const DRAFT_VERSION = 1;
 
 type StoredDashboardEditDraft = {
@@ -51,7 +49,7 @@ export function readDashboardEditDraft(storage: Storage): DashboardEditDraft | n
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<Omit<StoredDashboardEditDraft, 'schema'>> & { schema?: unknown };
     if (
-      (parsed.schema !== DRAFT_SCHEMA && parsed.schema !== LEGACY_DRAFT_SCHEMA) ||
+      parsed.schema !== DRAFT_SCHEMA ||
       parsed.version !== DRAFT_VERSION ||
       typeof parsed.createdAt !== 'number' ||
       !Number.isFinite(parsed.createdAt) ||

@@ -86,10 +86,9 @@ describe('panel bridge shared documents', () => {
     expect(write('app_configurations', apps)).toBe(true);
     expect(write('dashboard_revisions', history)).toBe(true);
     expect(write('dashboard_revisions', null)).toBe(true);
-    // The schema names written before 1.0, from a page not reloaded since the
-    // update: passed on, and upgraded by the integration.
-    expect(write('shared_house', { ...house, schema: 'premium-home-house-configuration' })).toBe(true);
-    expect(write('dashboard_revisions', { ...history, schema: 'premium-home-dashboard-revision-history' })).toBe(true);
+    // The schema names written before 1.0 are refused like any other name.
+    expect(write('shared_house', { ...house, schema: 'premium-home-house-configuration' })).toBe(false);
+    expect(write('dashboard_revisions', { ...history, schema: 'premium-home-dashboard-revision-history' })).toBe(false);
     expect(write('shared_house', { ...house, schema: 'some-other-house' })).toBe(false);
 
     expect(write('shared_house', apps)).toBe(false);
@@ -146,7 +145,7 @@ describe('panel bridge shared documents', () => {
 
 describe('panel bridge frontend system data', () => {
   const resetKey = 'casaui.dashboard-reset.v1';
-  // Where releases before 1.0 kept the marker; the integration moves it.
+  // Where releases before 1.0 kept the marker; never read or written now.
   const legacyResetKey = 'premium-home.dashboard-reset.v1';
   const marker = {
     schema: 'casaui-dashboard-reset',

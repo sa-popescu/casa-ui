@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.9.0 - 2026-11-12
 
 ### Added
 
@@ -41,6 +41,15 @@
   browser copy. With it goes the page's own read of Home Assistant with a
   pasted token, so the token surface contract lists one such exception
   less.
+- The one-time imports of what releases before 1.0 saved: the shared
+  documents in Home Assistant's frontend system data, the old schema names
+  of the layout, its archive and an unfinished edit, the old key of the
+  dashboard reset marker, and the browser keys named after the project
+  Casa UI started from. The one house that ran those releases was imported
+  long ago, and a new install has nothing to import. What the old keys
+  still hold in .storage/frontend.system_data stays there, read by nothing;
+  docs/update-and-rollback.md says how to clear it. The integration
+  changed, so this release needs a Home Assistant restart.
 
 ### Security
 

@@ -85,11 +85,6 @@ const REST_MAX_PAYLOAD_CHARS = 65536;
 // The one Casa UI key left in the frontend system data. The layout, its
 // archive and the app configurations are the integration's shared documents.
 const DASHBOARD_RESET_MARKER_KEY = "casaui.dashboard-reset.v1";
-// The schema names the layout and its archive carried before 1.0. A page that
-// has not been reloaded since the update may still send them; the integration
-// upgrades them on arrival.
-const LEGACY_SHARED_HOUSE_SCHEMA = "premium-home-house-configuration";
-const LEGACY_REVISION_HISTORY_SCHEMA = "premium-home-dashboard-revision-history";
 const FRONTEND_CORE_USER_DATA_KEY = "core";
 // Casa UI's own user-data key: the account's sidebar choice, and nothing else.
 const CASA_UI_SHELL_USER_DATA_KEY = "casaui_shell";
@@ -126,7 +121,7 @@ const isValidService = (domain, service, data) =>
   typeof service === "string" && HA_NAME.test(service) && isRecord(data);
 const isValidSharedHouseDocument = (value) =>
   isRecord(value) &&
-  (value.schema === "casaui-house-configuration" || value.schema === LEGACY_SHARED_HOUSE_SCHEMA) &&
+  value.schema === "casaui-house-configuration" &&
   value.version === 1 &&
   Number.isSafeInteger(value.revision) && value.revision > 0 &&
   typeof value.updatedAt === "string" && Number.isFinite(Date.parse(value.updatedAt)) &&
@@ -135,7 +130,7 @@ const isValidSharedHouseDocument = (value) =>
   isRecord(value.security) && isRecord(value.rooms);
 const isValidDashboardRevisionHistory = (value) =>
   isRecord(value) &&
-  (value.schema === "casaui-dashboard-revision-history" || value.schema === LEGACY_REVISION_HISTORY_SCHEMA) &&
+  value.schema === "casaui-dashboard-revision-history" &&
   value.version === 1 &&
   typeof value.updatedAt === "string" && Number.isFinite(Date.parse(value.updatedAt)) &&
   Array.isArray(value.entries) && value.entries.length <= 4 &&
@@ -1353,15 +1348,15 @@ The parent passes `casaui/config/get` only as exactly `{ type, document }` and `
 
 Errors of websocket commands now reach the dashboard with Home Assistant's own message (`Unknown command.`, `Unauthorized`) instead of a generic text, since Home Assistant rejects with `{ code, message }` rather than an `Error`.
 
-The integration is required. From 0.1.0-beta.28 to beta.31 it also mirrored every write back to the frontend system data keys the documents used to live under (named in `shared_store.py` as `LEGACY_SHARED_HOUSE_KEY`, `LEGACY_DASHBOARD_REVISIONS_KEY` and `LEGACY_APP_CONFIGURATIONS_KEY`), took over writes older tabs made there, and the dashboard fell back to those keys when the commands were missing. That transition is over:
+The integration is required. Before 0.1.0-beta.28 the three documents lived in the frontend system data under other keys, and before 1.0 the layout and its archive carried other schema names. From 0.1.0-beta.28 to 1.8 the integration imported each document once from its old key into its own file, and from 1.0 to 1.8 it served a document under an old schema name under the current one, storing the new name only with that document's next write. Since 1.9.0 neither the integration nor the dashboard reads those old keys or schema names:
 
-- the integration reads an old key only once, when the document has no `.storage/casaui_*` file yet (a new install, or a house coming straight from beta.27 or earlier), and imports it if it holds a valid document. The file is saved even when there was nothing to import, so the key is never read again, and nothing is ever written to it. If the frontend system data cannot be read at that moment, the command answers a Home Assistant error (never "not supported"), nothing is written, and the next access tries again. A Home Assistant without the frontend system data module has nothing to import from, and the store starts empty with a warning in the log;
-- the dashboard never reads or writes those keys. When Home Assistant answers `Unknown command.` (the integration is missing, not loaded or too old) or the parent refuses the types, every read and write of the three documents is `unsupported`, and Casa UI says the integration is missing instead of saving anywhere else;
+- a document without its `.storage/casaui_*` file (a new install) starts empty, and nothing is imported from the frontend system data;
+- the dashboard never reads or writes the old keys. When Home Assistant answers `Unknown command.` (the integration is missing, not loaded or too old) or the parent refuses the types, every read and write of the three documents is `unsupported`, and Casa UI says the integration is missing instead of saving anywhere else;
 - the old keys keep what they last held. They are not deleted, since they are the owner's data, and can be removed by hand (see `docs/update-and-rollback.md`).
 
-Since 1.0 the layout and its archive carry the schema names `casaui-house-configuration` and `casaui-dashboard-revision-history`. Earlier releases wrote other names (`LEGACY_SCHEMAS` in `shared_store.py`): the integration serves a stored document under the current names (the file changes with the next write, never on a read), and a write that still carries an old name (a page not reloaded since the update) is upgraded before it is stored. The parent accepts both names in `casaui/config/set` for the same reason, and the dashboard reads both from its own cache.
+The layout and its archive carry the schema names `casaui-house-configuration` and `casaui-dashboard-revision-history`. The parent passes `casaui/config/set` only with these names, the dashboard reads only these, from Home Assistant and from its own cache, and the integration reports a stored file that still carries an old name as damaged. On the one house that ran releases before 1.0, every file carried the current names when this was checked on 2026-11-12.
 
-The parent passes `frontend/get_system_data` and `frontend/set_system_data` for one key only: the dashboard reset marker (`casaui.dashboard-reset.v1`), which stays in the frontend system data. Releases before 1.0 kept the marker under another key; the integration moves it once at start (`async_migrate_reset_marker` in `shared_config.py`) and removes the old key. A read is exactly `{ type, key }`; a write exactly `{ type, key, value }` with `value` a reset marker or null. The dashboard refuses the same messages on its side (`validatePanelApiMessage`), and every other system data key is refused on both sides.
+The parent passes `frontend/get_system_data` and `frontend/set_system_data` for one key only: the dashboard reset marker (`casaui.dashboard-reset.v1`), which stays in the frontend system data. A read is exactly `{ type, key }`; a write exactly `{ type, key, value }` with `value` a reset marker or null. The dashboard refuses the same messages on its side (`validatePanelApiMessage`), and every other system data key is refused on both sides.
 
 ## Client error reports
 

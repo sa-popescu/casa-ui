@@ -13,14 +13,11 @@
 ``document`` is ``shared_house`` (the dashboard layout with the security and
 rooms settings), ``dashboard_revisions`` (the archive of earlier layouts) or
 ``app_configurations``. The logic is in shared_store.py; this module gives it
-Home Assistant Stores under .storage/casaui_* and a read-only view of the
-frontend system data key each document came from, for the one-time import of a
-document that has no storage file yet.
+Home Assistant Stores under .storage/casaui_*.
 """
 
 from __future__ import annotations
 
-import logging
 from typing import Any
 
 import voluptuous as vol
@@ -33,26 +30,15 @@ from .const import DOMAIN
 from .shared_store import (
     DOCUMENT_IDS,
     DOCUMENT_SPECS,
-    CallbackLegacyLocation,
     DocumentNotStoredError,
     DocumentPermissionError,
     InvalidDocumentError,
-    LegacyUnavailableError,
     SharedDocumentStore,
 )
-
-_LOGGER = logging.getLogger(__name__)
 
 STORAGE_VERSION = 1
 DATA_STORES = "shared_documents"
 FINGERPRINT_REGEX = r"^[0-9a-f]{64}$"
-
-# The dashboard reset marker is the one Casa UI key left in the frontend
-# system data (the panel bridge lets the dashboard read and write it, and no
-# other key). Releases before 1.0 kept it under LEGACY_RESET_MARKER_KEY, a name
-# inherited from the project Casa UI started from (NOTICE.md).
-RESET_MARKER_KEY = "casaui.dashboard-reset.v1"
-LEGACY_RESET_MARKER_KEY = "premium-home.dashboard-reset.v1"
 
 
 class _HomeAssistantBackend:
@@ -77,79 +63,6 @@ class _HomeAssistantBackend:
             )
 
 
-async def _async_frontend_system_store(hass: HomeAssistant) -> Any | None:
-    """Home Assistant's frontend system data, where the documents used to live.
-
-    Only read, for the one-time import. It is not a public API: a Home
-    Assistant without it has no old location to import from, and the store
-    starts empty rather than refusing every read. Loading it writes nothing.
-    """
-    try:
-        from homeassistant.components.frontend.storage import (  # noqa: PLC0415
-            async_system_store,
-        )
-    except ImportError:
-        return None
-    return await async_system_store(hass)
-
-
-async def async_migrate_reset_marker(hass: HomeAssistant) -> None:
-    """Move the dashboard reset marker from its pre-1.0 key, once.
-
-    The value moves to RESET_MARKER_KEY unless that key already holds one,
-    and the old key is removed. The frontend system store is not a public API,
-    so a Home Assistant whose store looks different is left untouched, with
-    the reason in the log: the marker only matters while a reset is under way.
-    """
-    system_store = await _async_frontend_system_store(hass)
-    data = getattr(system_store, "data", None)
-    if not isinstance(data, dict) or LEGACY_RESET_MARKER_KEY not in data:
-        return
-    set_item = getattr(system_store, "async_set_item", None)
-    if not callable(set_item):
-        _LOGGER.warning(
-            "Casa UI could not move its dashboard reset marker from %s to %s: this Home Assistant's "
-            "frontend system data has no async_set_item",
-            LEGACY_RESET_MARKER_KEY,
-            RESET_MARKER_KEY,
-        )
-        return
-    legacy_value = data.get(LEGACY_RESET_MARKER_KEY)
-    current_value = data.get(RESET_MARKER_KEY)
-    try:
-        # Removed before the save async_set_item schedules, so the file is
-        # written once, without the old key.
-        data.pop(LEGACY_RESET_MARKER_KEY, None)
-        await set_item(RESET_MARKER_KEY, current_value if current_value is not None else legacy_value)
-    except Exception as error:  # noqa: BLE001
-        data.setdefault(LEGACY_RESET_MARKER_KEY, legacy_value)
-        _LOGGER.warning(
-            "Casa UI could not move its dashboard reset marker from %s to %s: %s",
-            LEGACY_RESET_MARKER_KEY,
-            RESET_MARKER_KEY,
-            error,
-        )
-        return
-    _LOGGER.info("Casa UI moved its dashboard reset marker to %s", RESET_MARKER_KEY)
-
-
-def _legacy_location(hass: HomeAssistant, key: str) -> CallbackLegacyLocation:
-    """The document's old frontend system data key, read-only."""
-
-    async def read() -> Any:
-        system_store = await _async_frontend_system_store(hass)
-        if system_store is None:
-            _LOGGER.warning(
-                "This Home Assistant has no frontend system data module, so nothing is imported from %s "
-                "(.storage/frontend.system_data); Casa UI's store starts empty",
-                key,
-            )
-            return None
-        return system_store.data.get(key)
-
-    return CallbackLegacyLocation(read)
-
-
 def _store(hass: HomeAssistant, document_id: str) -> SharedDocumentStore:
     return hass.data[DOMAIN][DATA_STORES][document_id]
 
@@ -160,7 +73,7 @@ def _send_store_error(
     """The refusals the dashboard tells apart (see haSharedDocuments.ts)."""
     if isinstance(error, DocumentPermissionError):
         connection.send_error(msg_id, websocket_api.ERR_UNAUTHORIZED, str(error))
-    elif isinstance(error, (LegacyUnavailableError, DocumentNotStoredError)):
+    elif isinstance(error, DocumentNotStoredError):
         # A passing failure, tried again on the next access. Deliberately not
         # "not supported", which the dashboard reads as a missing integration.
         connection.send_error(msg_id, websocket_api.ERR_HOME_ASSISTANT_ERROR, str(error))
@@ -183,7 +96,7 @@ async def _ws_config_get(
     document_id = msg["document"]
     try:
         record = await _store(hass, document_id).async_read()
-    except (LegacyUnavailableError, InvalidDocumentError, DocumentNotStoredError) as error:
+    except (InvalidDocumentError, DocumentNotStoredError) as error:
         _send_store_error(connection, msg["id"], document_id, error)
         return
     connection.send_result(msg["id"], record.snapshot(document_id))
@@ -208,7 +121,7 @@ async def _ws_config_set(
         outcome = await _store(hass, document_id).async_write(
             msg["value"], msg["expected_fingerprint"], connection.user
         )
-    except (DocumentPermissionError, InvalidDocumentError, LegacyUnavailableError, DocumentNotStoredError) as error:
+    except (DocumentPermissionError, InvalidDocumentError, DocumentNotStoredError) as error:
         _send_store_error(connection, msg["id"], document_id, error)
         return
     connection.send_result(msg["id"], {"status": outcome.status, **outcome.record.snapshot(document_id)})
@@ -217,11 +130,7 @@ async def _ws_config_set(
 def async_register_shared_config(hass: HomeAssistant) -> None:
     """Create the document stores and register the commands, once per start."""
     hass.data.setdefault(DOMAIN, {})[DATA_STORES] = {
-        document_id: SharedDocumentStore(
-            spec,
-            _HomeAssistantBackend(hass, spec.storage_key),
-            _legacy_location(hass, spec.legacy_key),
-        )
+        document_id: SharedDocumentStore(spec, _HomeAssistantBackend(hass, spec.storage_key))
         for document_id, spec in DOCUMENT_SPECS.items()
     }
     websocket_api.async_register_command(hass, _ws_config_get)

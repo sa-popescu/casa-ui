@@ -14,31 +14,25 @@ nothing"), and it is applied only if that is still what is stored, checked and
 applied under one lock per document. Otherwise nothing is written and the
 caller gets the current document back to merge with.
 
-The old location is only read, once: when a document has no storage file yet
-(a new install, or a house coming from a release before 0.1.0-beta.28), its
-first access imports whatever that document's frontend system data key holds,
-and saves the result, empty or not, as the storage file. From then on the key
-is neither read nor written again, so it keeps whatever it held (see
-docs/update-and-rollback.md for removing it by hand).
+A document that has no storage file yet (a new install) starts empty: its
+first access saves the empty record as the storage file, once, and from the
+next start on the store loads that file. The frontend system data is neither
+read nor written.
 
 This module is plain Python so the local harness can test it. shared_config.py
-wires it into Home Assistant: the storage files, the websocket commands and
-the read of the frontend system data.
+wires it into Home Assistant: the storage files and the websocket commands.
 """
 
 from __future__ import annotations
 
 import asyncio
-from collections.abc import Awaitable, Callable
+from collections.abc import Callable
 import copy
 from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import json
-import logging
 from typing import Any, Protocol
-
-_LOGGER = logging.getLogger(__name__)
 
 SHARED_HOUSE = "shared_house"
 DASHBOARD_REVISIONS = "dashboard_revisions"
@@ -49,25 +43,6 @@ DOCUMENT_IDS = (SHARED_HOUSE, DASHBOARD_REVISIONS, APP_CONFIGURATIONS)
 SHARED_HOUSE_SCHEMA = "casaui-house-configuration"
 REVISION_HISTORY_SCHEMA = "casaui-dashboard-revision-history"
 APP_CONFIGURATIONS_SCHEMA = "casaui-app-configurations"
-
-# Releases before 1.0 wrote the layout and its archive under the schema names
-# on the left, inherited from the project Casa UI started from (NOTICE.md).
-# A stored document that still carries one is served under the current name,
-# and a write from a page that has not been reloaded since the update is
-# upgraded before it is stored, so every client reads the current names. The
-# file itself changes only with the next write: reading never rewrites it, so
-# a deploy that is rolled back after its read-only health check finds the
-# files as the previous release left them.
-LEGACY_SCHEMAS = {
-    "premium-home-house-configuration": SHARED_HOUSE_SCHEMA,
-    "premium-home-dashboard-revision-history": REVISION_HISTORY_SCHEMA,
-}
-
-# The frontend system data keys the documents lived under before
-# 0.1.0-beta.28, read once by a store that has no file yet.
-LEGACY_SHARED_HOUSE_KEY = "premium-home.shared-house.v1"
-LEGACY_DASHBOARD_REVISIONS_KEY = "premium-home.dashboard-revisions.v1"
-LEGACY_APP_CONFIGURATIONS_KEY = "casaui.app-configurations.v1"
 
 # Far above what a house produces (the dashboard is a few tens of KiB), low
 # enough that a runaway client cannot fill the disk through this store.
@@ -90,10 +65,6 @@ class InvalidDocumentError(SharedDocumentError):
     """The value is not a document of the expected kind; the message says why."""
 
 
-class LegacyUnavailableError(SharedDocumentError):
-    """The old location cannot be read, so the one-time import cannot happen yet."""
-
-
 class DocumentNotStoredError(SharedDocumentError):
     """The document did not reach its file; the one stored before stands."""
 
@@ -113,15 +84,6 @@ class DocumentBackend(Protocol):
     async def async_save(self, data: dict[str, Any]) -> None: ...
 
 
-class LegacyLocation(Protocol):
-    """One key of the frontend system data, where the document used to live.
-
-    Read only: the store imports from it once and never writes to it.
-    """
-
-    async def async_read(self) -> Any: ...
-
-
 def canonical_json(value: Any) -> str:
     """The JSON every fingerprint is computed from: sorted keys, no spaces."""
     return json.dumps(value, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
@@ -136,17 +98,6 @@ def fingerprint_of(value: Any) -> str | None:
 
 def utc_now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
-
-
-def upgrade_legacy_schema(value: Any) -> Any:
-    """The document with its pre-1.0 schema name replaced, else ``value`` itself.
-
-    Returns a new dict when it changes something, so callers can tell an
-    upgrade apart with ``is``.
-    """
-    if isinstance(value, dict) and value.get("schema") in LEGACY_SCHEMAS:
-        return {**value, "schema": LEGACY_SCHEMAS[value["schema"]]}
-    return value
 
 
 # ── Shapes ───────────────────────────────────────────────────────────────────
@@ -237,9 +188,6 @@ class DocumentSpec:
     document_id: str
     # The file under .storage/ that holds it.
     storage_key: str
-    # The frontend system data key it lived under before this store, imported
-    # once when the storage file does not exist yet ("" for none).
-    legacy_key: str
     is_valid: Callable[[Any], bool]
     # The document carries its own "revision", raised by one on every write.
     revisioned: bool
@@ -255,21 +203,18 @@ DOCUMENT_SPECS: dict[str, DocumentSpec] = {
     SHARED_HOUSE: DocumentSpec(
         document_id=SHARED_HOUSE,
         storage_key="casaui_shared_house",
-        legacy_key=LEGACY_SHARED_HOUSE_KEY,
         is_valid=is_shared_house_document,
         revisioned=True,
     ),
     DASHBOARD_REVISIONS: DocumentSpec(
         document_id=DASHBOARD_REVISIONS,
         storage_key="casaui_dashboard_revisions",
-        legacy_key=LEGACY_DASHBOARD_REVISIONS_KEY,
         is_valid=is_revision_history_document,
         revisioned=False,
     ),
     APP_CONFIGURATIONS: DocumentSpec(
         document_id=APP_CONFIGURATIONS,
         storage_key="casaui_app_configurations",
-        legacy_key=LEGACY_APP_CONFIGURATIONS_KEY,
         is_valid=is_app_configurations_document,
         revisioned=True,
     ),
@@ -298,9 +243,6 @@ class DocumentRecord:
         }
 
     def to_storage(self) -> dict[str, Any]:
-        # Files written by 0.1.0-beta.28 to beta.31 also carry
-        # "legacy_fingerprint", which this release ignores and drops on the
-        # next write.
         return {
             "value": self.value,
             "revision": self.revision,
@@ -328,13 +270,11 @@ class SharedDocumentStore:
         self,
         spec: DocumentSpec,
         backend: DocumentBackend,
-        legacy: LegacyLocation | None = None,
         *,
         clock: Callable[[], str] = utc_now_iso,
     ) -> None:
         self._spec = spec
         self._backend = backend
-        self._legacy = legacy
         self._clock = clock
         self._lock = asyncio.Lock()
         self._record: DocumentRecord | None = None
@@ -365,7 +305,6 @@ class SharedDocumentStore:
                 "Unauthorized: only a Home Assistant administrator can change this shared document."
             )
         if value is not None:
-            value = upgrade_legacy_schema(value)
             self._check_shape(value)
 
         async with self._lock:
@@ -402,24 +341,24 @@ class SharedDocumentStore:
                 f"the document is {size} bytes, above the {MAX_DOCUMENT_BYTES} byte limit"
             )
 
-    # ── Loading and the one-time import ──────────────────────────────────────
+    # ── Loading ──────────────────────────────────────────────────────────────
 
     async def _async_current(self) -> DocumentRecord:
         """Called with the lock held."""
         if self._record is None:
-            self._record = await self._async_load_or_import()
+            self._record = await self._async_load()
         return self._record
 
-    async def _async_load_or_import(self) -> DocumentRecord:
+    async def _async_load(self) -> DocumentRecord:
         stored = await self._backend.async_load()
         if stored is None:
-            return await self._async_import()
+            return await self._async_start_empty()
         return self._record_from_storage(stored)
 
     def _record_from_storage(self, stored: Any) -> DocumentRecord:
         if not isinstance(stored, dict):
             raise InvalidDocumentError(f"the stored {self._spec.document_id} file is damaged")
-        value = upgrade_legacy_schema(stored.get("value"))
+        value = stored.get("value")
         if value is not None and not self._spec.is_valid(value):
             # Never replaced silently: an administrator has to look at it.
             raise InvalidDocumentError(f"the stored {self._spec.document_id} document is damaged")
@@ -432,57 +371,13 @@ class SharedDocumentStore:
             fingerprint=fingerprint_of(value),
         )
 
-    async def _async_import(self) -> DocumentRecord:
-        """No storage file yet: take the document over from the old location.
+    async def _async_start_empty(self) -> DocumentRecord:
+        """No storage file yet (a new install): save the empty record as the file.
 
-        Read only, and once: the file saved here, empty or not, is what every
-        later access loads, so the old location is never looked at again.
+        Once, with the lock held: later accesses use the record kept in memory,
+        and from the next start on the store loads that file. A save that
+        fails keeps no record, so the next access tries again.
         """
-        legacy_value: Any = None
-        if self._legacy is not None:
-            try:
-                legacy_value = await self._legacy.async_read()
-            except Exception as error:
-                # Starting empty here would hide a house's dashboard behind a
-                # fresh setup. Nothing is written; the next access tries again.
-                raise LegacyUnavailableError(
-                    f"The {self._spec.document_id} document could not be read from the frontend system data "
-                    f"to import it into Casa UI's store: {error}"
-                ) from error
-        try:
-            legacy_value = upgrade_legacy_schema(legacy_value)
-            value = copy.deepcopy(legacy_value) if self._spec.is_valid(legacy_value) else None
-            fingerprint = fingerprint_of(value)
-        except (TypeError, ValueError):
-            value, fingerprint = None, None
-        if legacy_value is not None and value is None:
-            _LOGGER.warning(
-                "The %s document in the frontend system data is not valid; Casa UI's store starts empty "
-                "and the frontend system data is left as it is",
-                self._spec.document_id,
-            )
-        record = DocumentRecord(
-            value=value,
-            revision=1 if value is not None else 0,
-            updated_at=self._clock() if value is not None else None,
-            updated_by=None,
-            fingerprint=fingerprint,
-        )
+        record = DocumentRecord(value=None, revision=0, updated_at=None, updated_by=None, fingerprint=None)
         await self._backend.async_save(record.to_storage())
-        if value is not None:
-            _LOGGER.info(
-                "Imported the %s document from the frontend system data into Casa UI's store; "
-                "the frontend system data is no longer read",
-                self._spec.document_id,
-            )
         return record
-
-
-class CallbackLegacyLocation:
-    """A read-only LegacyLocation made of one coroutine function (shared_config.py)."""
-
-    def __init__(self, read: Callable[[], Awaitable[Any]]) -> None:
-        self._read = read
-
-    async def async_read(self) -> Any:
-        return await self._read()

@@ -102,8 +102,6 @@ SUMMARY_TYPE = "casaui/notifications/summary"
 NOTIFICATIONS_SPEC = DocumentSpec(
     document_id=DOCUMENT_ID,
     storage_key=STORAGE_KEY,
-    # Never lived anywhere else: there is nothing to move.
-    legacy_key="",
     is_valid=is_notifications_document,
     revisioned=False,
 )
@@ -300,7 +298,7 @@ class NotificationsManager:
 
     def __init__(self, hass: HomeAssistant) -> None:
         self.hass = hass
-        self.store = SharedDocumentStore(NOTIFICATIONS_SPEC, _StoreBackend(hass, STORAGE_KEY), None)
+        self.store = SharedDocumentStore(NOTIFICATIONS_SPEC, _StoreBackend(hass, STORAGE_KEY))
         self._runtime_store: Store[dict[str, Any]] = Store(
             hass, STORAGE_VERSION, RUNTIME_STORAGE_KEY, atomic_writes=True
         )

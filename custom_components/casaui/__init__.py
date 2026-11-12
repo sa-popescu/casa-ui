@@ -48,7 +48,7 @@ from .notifications import (
 )
 from .music import async_register_music
 from .radio import async_register_radio
-from .shared_config import async_migrate_reset_marker, async_register_shared_config
+from .shared_config import async_register_shared_config
 from .tv import async_register_tv
 from .wallpaper import async_register_wallpaper
 
@@ -246,10 +246,6 @@ async def async_setup_entry(
     if not domain_data.get("shared_config_registered"):
         async_register_shared_config(hass)
         domain_data["shared_config_registered"] = True
-    if not domain_data.get("reset_marker_migrated"):
-        # Once per start: the dashboard reset marker's pre-1.0 key name.
-        await async_migrate_reset_marker(hass)
-        domain_data["reset_marker_migrated"] = True
     if not domain_data.get("client_log_registered"):
         async_register_client_log(hass)
         domain_data["client_log_registered"] = True

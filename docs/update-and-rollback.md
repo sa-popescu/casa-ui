@@ -43,26 +43,28 @@ HACS rollback and layout restore are separate operations: the first changes appl
 
 ## Data kept by earlier releases
 
-Releases before 1.0 were only ever installed from source. If you ran one, two
-things may still be around, and neither needs anything from you:
+Releases before 1.0 were only ever installed from source. From 1.0 to 1.8
+Casa UI took over, once, what they had saved; since 1.9.0 it reads none of
+it. If you ran one of them, this may still be around:
 
 - before 0.1.0-beta.28 the shared documents lived in Home Assistant's frontend
-  system data (`.storage/frontend.system_data`). The integration imports them
-  once into `.storage/casaui_*` and never reads those keys again. The keys keep
-  the copy they last held; `shared_store.py` names them (`LEGACY_*_KEY`), and an
-  administrator can clear one from the browser console of Home Assistant with
-  `await document.querySelector("home-assistant").hass.callWS({ type: "frontend/set_system_data", key: "<key>", value: null })`.
-  Keep them if you might roll back to beta.27 or earlier, which reads only them;
-- 1.0 renamed a few keys and schema names. The browser keys move on each
-  device the first time 1.0 runs there (`src/services/legacyStorageMigration.ts`),
-  the dashboard reset marker in the frontend system data moves once at start,
-  and the schema names inside the stored layout and its archive change with
-  the first change saved under 1.0 (reading never rewrites the files). A
-  rollback to an earlier release before anything was saved works as before,
-  minus the moved browser preferences (language, an unfinished edit). After
-  a change was saved, an earlier release refuses the stored layout as damaged,
-  so going back then means restoring the Home Assistant backup made before
-  the update.
+  system data (`.storage/frontend.system_data`), under the keys
+  `premium-home.shared-house.v1`, `premium-home.dashboard-revisions.v1` and
+  `casaui.app-configurations.v1`. 1.0 to 1.8 imported them into
+  `.storage/casaui_*`. The keys keep the copy they last held and nothing reads
+  them; an administrator can clear one from the browser console of Home
+  Assistant with
+  `await document.querySelector("home-assistant").hass.callWS({ type: "frontend/set_system_data", key: "<key>", value: null })`;
+- 1.0 renamed a few browser keys, schema names and the key of the dashboard
+  reset marker, and 1.0 to 1.8 moved what was under the old names (the
+  schema names inside a stored document only with its next saved change).
+  An install that goes straight from a release before 1.0 to 1.9.0 or later
+  does not get its dashboard back: from 0.1.0-beta.27 or earlier it starts
+  empty, and from beta.28 on the stored layout and its archive are reported
+  as damaged. Install 1.8.0 first, open Casa UI once on each device and save
+  one change to the dashboard, then update.
+
+A rollback from 1.9.0 to 1.8.0 works as usual: both read the same files.
 
 ## Emergency recovery
 

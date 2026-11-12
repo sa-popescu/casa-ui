@@ -11,17 +11,12 @@ import { loadCatalog, registerFallbackMessages, setCatalogLoader } from './i18n/
 import { I18nProvider, readStartupLocales } from './i18n/I18nProvider';
 import { startSafeAreaInsetSync } from './utils/safeAreaInsets';
 import { installClientLogCollector } from './services/clientLog';
-import { migrateLegacyBrowserStorage } from './services/legacyStorageMigration';
 import 'maplibre-gl/dist/maplibre-gl.css';
 import './assets/index.css';
 
 // First, so even a failure while starting up is reported to Home Assistant
 // once a connection is up (see services/clientLog.ts).
 installClientLogCollector();
-
-// Before anything reads storage: values kept under the key names of releases
-// before 1.0 move to their current keys, once per device.
-migrateLegacyBrowserStorage();
 
 // Each language file is its own chunk; see scripts/localeCatalogsPlugin.ts.
 setCatalogLoader(async (locale) => {

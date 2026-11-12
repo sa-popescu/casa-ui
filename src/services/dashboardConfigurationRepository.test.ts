@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SHARED_HOUSE_CONFIGURATION_SCHEMA,
   createNextSharedHouseConfiguration,
   createSharedHouseConfiguration,
   parseSharedHouseConfiguration,
@@ -79,6 +80,13 @@ describe('shared house configuration contract', () => {
     expect(parseSharedHouseConfiguration({ dashboard })).toBeNull();
     expect(parseSharedHouseConfiguration({ ...buildDocument(), revision: 0 })).toBeNull();
     expect(parseSharedHouseConfiguration({ ...buildDocument(), dashboard: { widgets: [] } })).toBeNull();
+  });
+
+  it('reads a layout under the current schema name only', () => {
+    expect(parseSharedHouseConfiguration(buildDocument())?.schema).toBe(SHARED_HOUSE_CONFIGURATION_SCHEMA);
+    // The name releases before 1.0 wrote, and one it never wrote.
+    expect(parseSharedHouseConfiguration({ ...buildDocument(), schema: 'premium-home-house-configuration' })).toBeNull();
+    expect(parseSharedHouseConfiguration({ ...buildDocument(), schema: 'another-house' })).toBeNull();
   });
 
   it('increments the revision without mutating the previous document', () => {

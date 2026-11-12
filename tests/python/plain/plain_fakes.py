@@ -64,26 +64,6 @@ class FakeBackend:
         self.stored = copy.deepcopy(data)
 
 
-class FakeLegacyLocation:
-    """The frontend system data key a shared document used to live under.
-
-    Fits shared_store.LegacyLocation.
-    """
-
-    def __init__(self, value: Any = None) -> None:
-        self.value: Any = value
-        # How many times it was read, failed reads included.
-        self.reads = 0
-        # Set to make every read fail with it.
-        self.error: Exception | None = None
-
-    async def async_read(self) -> Any:
-        self.reads += 1
-        if self.error is not None:
-            raise self.error
-        return copy.deepcopy(self.value)
-
-
 @dataclass(frozen=True)
 class FakeUser:
     """The part of a Home Assistant user the stores look at."""

@@ -57,4 +57,24 @@ describe('dashboard edit draft', () => {
     discardDashboardEditDraft(window.sessionStorage);
     expect(readDashboardEditDraft(window.sessionStorage)).toBeNull();
   });
+
+  it('reads a draft under the current schema name only, and removes one under another', () => {
+    const stored = {
+      schema: 'casaui-dashboard-edit-draft',
+      version: 1,
+      createdAt: 1,
+      updatedAt: 2,
+      baseRevision: 3,
+      dashboard: { storageVersion: 14, sections: [], widgets: [] },
+    };
+    window.sessionStorage.setItem(DASHBOARD_EDIT_DRAFT_STORAGE_KEY, JSON.stringify(stored));
+    expect(readDashboardEditDraft(window.sessionStorage)).toMatchObject({ baseRevision: 3, createdAt: 1 });
+
+    // The name releases before 1.0 wrote, and one it never wrote.
+    for (const schema of ['premium-home-dashboard-edit-draft', 'another-draft']) {
+      window.sessionStorage.setItem(DASHBOARD_EDIT_DRAFT_STORAGE_KEY, JSON.stringify({ ...stored, schema }));
+      expect(readDashboardEditDraft(window.sessionStorage)).toBeNull();
+      expect(window.sessionStorage.getItem(DASHBOARD_EDIT_DRAFT_STORAGE_KEY)).toBeNull();
+    }
+  });
 });

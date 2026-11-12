@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  DASHBOARD_REVISION_HISTORY_SCHEMA,
   archiveDashboardRevision,
   createDashboardRevisionRecord,
   parseDashboardRevisionHistory,
@@ -80,5 +81,13 @@ describe('dashboard revision history', () => {
       ...valid,
       entries: Array.from({ length: 5 }, (_, index) => createDashboardRevisionRecord(document(index + 1))),
     })).toBeNull();
+  });
+
+  it('reads an archive under the current schema name only', () => {
+    const valid = archiveDashboardRevision(null, document(1), '2026-09-30T08:00:00.000Z');
+    expect(parseDashboardRevisionHistory(valid)?.schema).toBe(DASHBOARD_REVISION_HISTORY_SCHEMA);
+    // The name releases before 1.0 wrote, and one it never wrote.
+    expect(parseDashboardRevisionHistory({ ...valid, schema: 'premium-home-dashboard-revision-history' })).toBeNull();
+    expect(parseDashboardRevisionHistory({ ...valid, schema: 'another-history' })).toBeNull();
   });
 });

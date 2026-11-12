@@ -9,10 +9,8 @@ import { projectDashboardForPersistence } from './dashboardPersistenceProjection
 import { stripWidgetSecretsFromWidgets } from './widgetSecrets';
 import { isRecord } from '../utils/values';
 
+// The only schema an archive may carry; a document under any other name is refused.
 export const DASHBOARD_REVISION_HISTORY_SCHEMA = 'casaui-dashboard-revision-history';
-// The schema archives saved by releases before 1.0 carry. Still read; a parsed
-// archive always carries DASHBOARD_REVISION_HISTORY_SCHEMA.
-export const LEGACY_DASHBOARD_REVISION_HISTORY_SCHEMA = 'premium-home-dashboard-revision-history';
 export const DASHBOARD_REVISION_HISTORY_VERSION = 1;
 
 /** The current revision plus these four snapshots produce five visible versions. */
@@ -134,8 +132,7 @@ export function parseDashboardRevisionHistory(
 ): DashboardRevisionHistoryDocument | null {
   if (
     !isRecord(value) ||
-    (value.schema !== DASHBOARD_REVISION_HISTORY_SCHEMA &&
-      value.schema !== LEGACY_DASHBOARD_REVISION_HISTORY_SCHEMA) ||
+    value.schema !== DASHBOARD_REVISION_HISTORY_SCHEMA ||
     value.version !== DASHBOARD_REVISION_HISTORY_VERSION ||
     typeof value.updatedAt !== 'string' ||
     !Number.isFinite(Date.parse(value.updatedAt)) ||

@@ -87,7 +87,7 @@ describe('Home Assistant panel bridge schema', () => {
       ['premium-home.shared-house.v1', house],
       ['premium-home.dashboard-revisions.v1', history],
       ['casaui.app-configurations.v1', apps],
-      // Where releases before 1.0 kept the reset marker; the integration moves it.
+      // Where releases before 1.0 kept the reset marker; never read or written now.
       ['premium-home.dashboard-reset.v1', marker],
     ] as const) {
       expect(validatePanelApiMessage({ type: 'frontend/get_system_data', key })).toBe(false);
@@ -139,6 +139,9 @@ describe('Home Assistant panel bridge schema', () => {
     expect(set('shared_house', house, null)).toBe(true);
     expect(set('app_configurations', apps)).toBe(true);
     expect(set('dashboard_revisions', history)).toBe(true);
+    // The schema names written before 1.0 are refused like any other name.
+    expect(set('shared_house', { ...house, schema: 'premium-home-house-configuration' })).toBe(false);
+    expect(set('dashboard_revisions', { ...history, schema: 'premium-home-dashboard-revision-history' })).toBe(false);
     // A document of another kind, a malformed one, or one far too large.
     expect(set('shared_house', apps)).toBe(false);
     expect(set('app_configurations', { ...apps, apps: [] })).toBe(false);
