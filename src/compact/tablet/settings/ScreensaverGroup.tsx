@@ -5,9 +5,11 @@ import { SegmentedControl, Switch, type SegmentedOption } from '../../../compone
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import {
+  WALL_TABLET_BACKDROPS,
   WALL_TABLET_IDLE_MINUTES,
   WALL_TABLET_MAX_QUICK_BUTTONS,
   WALL_TABLET_QUICK_DOMAINS,
+  type WallTabletBackdrop,
   type WallTabletIdleMinutes,
 } from '../../../services/wallTabletSettings';
 import type { HaEntityStateMap } from '../../../types/ha';
@@ -15,6 +17,12 @@ import type { WallTabletShell } from '../wallTabletShell';
 import { nameOf } from './entityNames';
 import type { SettingsGroupProps } from './settingsGroupProps';
 import { FIELD_CLASS, Group, Row } from './wallTabletSettingsUi';
+
+const BACKDROP_KEYS: Record<WallTabletBackdrop, TranslationKey> = {
+  photo: 'wallTablet.settings.backdrop.photo',
+  weather: 'wallTablet.settings.backdrop.weather',
+  plain: 'wallTablet.settings.backdrop.plain',
+};
 
 const QUICK_GROUP_KEYS: Record<(typeof WALL_TABLET_QUICK_DOMAINS)[number], TranslationKey> = {
   scene: 'wallTablet.settings.group.scenes',
@@ -80,13 +88,15 @@ export function ScreensaverGroup({
         }
       />
       <Row
-        title={t('wallTablet.settings.showPhoto')}
-        description={t('wallTablet.settings.showPhotoHint')}
+        stacked
+        title={t('wallTablet.settings.backdrop')}
+        description={t('wallTablet.settings.backdropHint')}
         control={
-          <Switch
-            checked={settings.showPhoto}
-            onChange={(showPhoto) => update({ showPhoto })}
-            label={t('wallTablet.settings.showPhoto')}
+          <SegmentedControl
+            label={t('wallTablet.settings.backdrop')}
+            options={WALL_TABLET_BACKDROPS.map((value) => ({ value, label: t(BACKDROP_KEYS[value]) }))}
+            value={settings.backdrop}
+            onChange={(backdrop) => update({ backdrop })}
           />
         }
       />

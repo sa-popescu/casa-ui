@@ -372,6 +372,13 @@
   animation: cx-screensaver-photo-drift 90s ease-in-out infinite alternate;
 }
 
+/* The veil and the clock's shade lie over the picture, the weather's canvas
+   included (which is positioned, so it would otherwise cover them). */
+.cx-screensaver__backdrop::before,
+.cx-screensaver__backdrop::after {
+  z-index: 1;
+}
+
 /* The photo stays clear: only a light veil, a little more where the hint
    sits. What makes the words readable is their own shadow, below. */
 .cx-screensaver__backdrop::after {

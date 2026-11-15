@@ -83,7 +83,7 @@ export function LookGroup({ settings, update }: SettingsGroupProps) {
       <Row
         stacked
         title={t('wallTablet.settings.clockShade')}
-        description={t(settings.showPhoto ? 'wallTablet.settings.clockShadeHint' : 'wallTablet.settings.clockShadeHidden')}
+        description={t(settings.backdrop !== 'plain' ? 'wallTablet.settings.clockShadeHint' : 'wallTablet.settings.clockShadeHidden')}
         control={
           <SegmentedControl
             label={t('wallTablet.settings.clockShade')}

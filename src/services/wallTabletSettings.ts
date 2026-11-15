@@ -29,7 +29,14 @@ export type WallTabletLayout = (typeof WALL_TABLET_LAYOUTS)[number];
 export const WALL_TABLET_SIZES = ['medium', 'large', 'huge'] as const;
 export type WallTabletSize = (typeof WALL_TABLET_SIZES)[number];
 
-/** How much the photo is darkened behind the screensaver's clock. */
+/**
+ * What the screensaver lies on: Bing's photo of the day (where the
+ * integration serves it), a live picture of the weather now, or nothing.
+ */
+export const WALL_TABLET_BACKDROPS = ['photo', 'weather', 'plain'] as const;
+export type WallTabletBackdrop = (typeof WALL_TABLET_BACKDROPS)[number];
+
+/** How much the picture is darkened behind the screensaver's clock. */
 export const WALL_TABLET_CLOCK_SHADES = ['off', 'soft', 'strong'] as const;
 export type WallTabletClockShade = (typeof WALL_TABLET_CLOCK_SHADES)[number];
 
@@ -52,9 +59,8 @@ export type WallTabletSettings = {
   layout: WallTabletLayout;
   clockSize: WallTabletSize;
   weatherSize: WallTabletSize;
-  /** Bing's photo of the day behind the screensaver, where the integration serves it. */
-  showPhoto: boolean;
-  /** The darker corner the photo fades into behind the clock. */
+  backdrop: WallTabletBackdrop;
+  /** The darker corner the picture fades into behind the clock. */
   clockShade: WallTabletClockShade;
   /**
    * The slow walk of the content and the drift of the photo, for screens that
@@ -89,7 +95,7 @@ export const DEFAULT_WALL_TABLET_SETTINGS: Readonly<WallTabletSettings> = {
   layout: 'side',
   clockSize: 'large',
   weatherSize: 'large',
-  showPhoto: true,
+  backdrop: 'photo',
   clockShade: 'soft',
   movement: false,
   screensaverPlayer: 'house',
@@ -129,6 +135,14 @@ function oneOf<T extends string>(options: readonly T[], value: unknown, fallback
   return (options as readonly unknown[]).includes(value) ? (value as T) : fallback;
 }
 
+// Before the weather could be chosen (1.9.0) the screensaver had a switch for
+// the photo, showPhoto; a device that saved one keeps what it chose.
+function parseBackdrop(source: Record<string, unknown>): WallTabletBackdrop {
+  if ((WALL_TABLET_BACKDROPS as readonly unknown[]).includes(source.backdrop)) return source.backdrop as WallTabletBackdrop;
+  if (typeof source.showPhoto === 'boolean') return source.showPhoto ? 'photo' : 'plain';
+  return DEFAULT_WALL_TABLET_SETTINGS.backdrop;
+}
+
 /**
  * Settings from whatever was stored: every field is checked on its own, so an
  * older or hand-edited value keeps what is valid and falls back for the rest.
@@ -157,7 +171,7 @@ export function parseWallTabletSettings(raw: unknown): WallTabletSettings {
     layout: oneOf(WALL_TABLET_LAYOUTS, source.layout, defaults.layout),
     clockSize: oneOf(WALL_TABLET_SIZES, source.clockSize, defaults.clockSize),
     weatherSize: oneOf(WALL_TABLET_SIZES, source.weatherSize, defaults.weatherSize),
-    showPhoto: booleanOr(source.showPhoto, defaults.showPhoto),
+    backdrop: parseBackdrop(source),
     clockShade: oneOf(WALL_TABLET_CLOCK_SHADES, source.clockShade, defaults.clockShade),
     movement: booleanOr(source.movement, defaults.movement),
     screensaverPlayer: oneOf(WALL_TABLET_PLAYER_SCOPES, source.screensaverPlayer, defaults.screensaverPlayer),

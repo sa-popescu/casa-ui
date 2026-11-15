@@ -6,6 +6,7 @@ import type { HaArea } from '../../services/haAreas';
 import { entityMapEquality, useEntity, useEntityStates } from '../../hooks/useHaEntities';
 import { useLastKnownHomeStatus } from '../../hooks/useLastKnownHome';
 import { useI18n } from '../../i18n/I18nProvider';
+import { useLookPreferences } from '../../services/lookPreferences';
 import type { WallTabletSettings } from '../../services/wallTabletSettings';
 import type { DashboardSection, Widget } from '../../types/dashboardModels';
 import type { HaEntityState, HaEntityStateMap } from '../../types/ha';
@@ -14,7 +15,9 @@ import { buildHomeView, selectHomeStates } from '../home/homeViewModel';
 import { describeFamilyLine, FAMILY_ENTITY_ID, readFamilyEvents } from '../home/showcase/familyModel';
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
 import { NowPlayingCard } from '../media/NowPlayingCard';
+import { sceneFor } from '../weatherScene/sceneModel';
 import { burnInOffset } from './idleModel';
+import { ScreensaverBackdrop, useScreensaverPicture } from './ScreensaverBackdrop';
 import { useStaleDataLabel } from './StaleDataMarker';
 import { useMinuteClock } from './useMinuteClock';
 import { useScreensaverPlayer } from './useScreensaverPlayer';
@@ -27,10 +30,6 @@ const BURN_IN_STEP_MS = 60_000;
 // With reduced motion it jumps instead of gliding, so less often.
 const BURN_IN_STEP_REDUCED_MS = 5 * 60_000;
 const ATTENTION_SHOWN = 3;
-// The photo of the day, as the integration serves it (wallpaper.py). Asked
-// again a few times a day, so the new one arrives without a reload.
-const PHOTO_PATH = '/api/casaui/wallpaper/daily.jpg';
-const PHOTO_REFRESH_MS = 6 * 3600_000;
 
 const REDUCED_MOTION_QUERY = '(prefers-reduced-motion: reduce)';
 
@@ -197,11 +196,19 @@ export function Screensaver({
   const step = Math.floor(now / (reducedMotion ? BURN_IN_STEP_REDUCED_MS : BURN_IN_STEP_MS));
   const offset = settings.movement ? burnInOffset(step, BURN_IN_AMPLITUDE) : null;
 
-  // The photo behind it all. Until it has loaded, and wherever it cannot (no
-  // integration, no internet yet), the screensaver is as plain as before.
-  const photoUrl = settings.showPhoto ? `${PHOTO_PATH}?t=${Math.floor(now / PHOTO_REFRESH_MS)}` : null;
-  const [loadedPhotoUrl, setLoadedPhotoUrl] = useState<string | null>(null);
-  const hasPhoto = photoUrl !== null && loadedPhotoUrl === photoUrl;
+  // The picture behind it all: the photo of the day or the weather now.
+  const [look] = useLookPreferences();
+  const sunDown = states['sun.sun']?.state === 'below_horizon';
+  const windSpeed = weather?.rawAttributes?.wind_speed;
+  const windUnit = weather?.rawAttributes?.wind_speed_unit;
+  const sceneSpec = useMemo(
+    () => sceneFor(weather?.state, sunDown, {
+      windSpeed: typeof windSpeed === 'number' ? windSpeed : undefined,
+      windUnit: typeof windUnit === 'string' ? windUnit : undefined,
+    }),
+    [sunDown, weather?.state, windSpeed, windUnit],
+  );
+  const picture = useScreensaverPicture(settings.backdrop, now, sceneSpec);
 
   // Focus comes here while it shows and goes back to where it was.
   const rootRef = useRef<HTMLDivElement | null>(null);
@@ -234,7 +241,7 @@ export function Screensaver({
       data-clock-shade={settings.clockShade}
       data-movement={settings.movement || undefined}
       data-playing={player ? true : undefined}
-      data-photo={hasPhoto || undefined}
+      data-photo={picture.hasPicture || undefined}
       role="dialog"
       aria-modal="true"
       aria-label={t('wallTablet.screensaver.label')}
@@ -243,20 +250,15 @@ export function Screensaver({
       onClick={onWake}
       onContextMenu={(event) => event.preventDefault()}
     >
-      {photoUrl ? (
-        <div className="cx-screensaver__backdrop" aria-hidden="true">
-          <img
-            key={photoUrl}
-            className="cx-screensaver__photo"
-            src={photoUrl}
-            alt=""
-            draggable={false}
-            data-testid="wall-tablet-screensaver-photo"
-            onLoad={() => setLoadedPhotoUrl(photoUrl)}
-            onError={() => setLoadedPhotoUrl(null)}
-          />
-        </div>
-      ) : null}
+      <ScreensaverBackdrop
+        photoUrl={picture.photoUrl}
+        scene={picture.scene}
+        sceneMode={look.weatherScene === 'still' ? 'still' : 'animated'}
+        glass={look.weatherGlass}
+        // Under the night layer the weather holds still.
+        paused={dimmed}
+        onPhotoLoaded={picture.onPhotoLoaded}
+      />
       <div
         className="cx-screensaver__content"
         style={offset ? ({ '--cx-shift-x': `${offset.x}px`, '--cx-shift-y': `${offset.y}px` } as CSSProperties) : undefined}

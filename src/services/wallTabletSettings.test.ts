@@ -51,6 +51,17 @@ describe('parseWallTabletSettings', () => {
     expect(parseWallTabletSettings({ showFamily: 'no' }).showFamily).toBe(true);
   });
 
+  it('reads the background, and a device that saved the old photo switch keeps its choice', () => {
+    expect(parseWallTabletSettings(null).backdrop).toBe('photo');
+    expect(parseWallTabletSettings({ backdrop: 'weather' }).backdrop).toBe('weather');
+    expect(parseWallTabletSettings({ backdrop: 'aquarium' }).backdrop).toBe('photo');
+    expect(parseWallTabletSettings({ showPhoto: false }).backdrop).toBe('plain');
+    expect(parseWallTabletSettings({ showPhoto: true }).backdrop).toBe('photo');
+    // A choice made since wins over the old switch, which is no longer written.
+    expect(parseWallTabletSettings({ showPhoto: false, backdrop: 'weather' })).not.toHaveProperty('showPhoto');
+    expect(parseWallTabletSettings({ showPhoto: false, backdrop: 'weather' }).backdrop).toBe('weather');
+  });
+
   it('keeps each valid field and falls back for the others', () => {
     const parsed = parseWallTabletSettings({
       enabled: true,

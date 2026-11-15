@@ -152,10 +152,21 @@ describe('WallTabletLayer', () => {
     expect(screensaver.hasAttribute('data-photo')).toBe(false);
   });
 
-  it('asks for no photo when the owner turned it off', () => {
-    renderLayer({ settings: settingsWith({ showPhoto: false }) });
+  it('asks for no photo when the owner chose a plain background', () => {
+    renderLayer({ settings: settingsWith({ backdrop: 'plain' }) });
     advance(MINUTE);
     expect(screen.queryByTestId('wall-tablet-screensaver-photo')).toBeNull();
+    expect(screen.queryByTestId('weather-scene')).toBeNull();
+    expect(screen.getByRole('dialog', { name: 'Screensaver' }).hasAttribute('data-photo')).toBe(false);
+  });
+
+  it('lies on the weather now when the owner chose it, at once', () => {
+    renderLayer({ settings: settingsWith({ backdrop: 'weather' }) });
+    advance(MINUTE);
+    const screensaver = screen.getByRole('dialog', { name: 'Screensaver' });
+    expect(screen.queryByTestId('wall-tablet-screensaver-photo')).toBeNull();
+    expect(screen.getByTestId('weather-scene').getAttribute('data-scene')).toBe('clear');
+    expect(screensaver.hasAttribute('data-photo')).toBe(true);
   });
 
   it('shows the family’s day when the house has that sensor, unless the owner turned it off', () => {
