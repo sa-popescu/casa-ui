@@ -1,5 +1,37 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- The weather on Home: the top of the page is a live picture of the weather
+  now, from its top edge down to just under the clock, fading into the page.
+  Clouds drift, rain falls on three planes and slants with the wind, a storm
+  flashes and sometimes shows a bolt, snow sways, fog moves, the moon and the
+  stars come out at night; when it rains, drops sit on the glass, dry and run
+  down. It follows Home Assistant's condition, the hour's precipitation and
+  the wind, by day and by night. The clock, the temperature (larger, thin)
+  and the readings lie on it in white, or dark on a bright snowy or foggy
+  day.
+- A line under the weather says what the next hours bring, from the hourly
+  forecast only: "Rain stops around 17:00", "Rain likely from 21:00 (60%)",
+  snow or a storm on its way, a grey sky clearing, a big drop in temperature.
+- The wall tablet's screensaver can lie on the same weather: its background
+  is now a choice of the photo of the day, the weather or plain. A tablet
+  keeps the photo it had until the weather is chosen in its settings.
+- Settings › Appearance, per device: the weather on Home animated, still or
+  off (off keeps the band as it was), the drops on the glass, and how tiles
+  that are on look.
+
+### Changed
+
+- A tile that is on keeps its plain surface and is outlined in its colour,
+  with a soft light around it, its icon and its status in that colour; the
+  Lights panel's cards on Home too. "Filled", in Settings › Appearance, keeps
+  the look of before.
+- Open blinds and covers have a colour of their own (teal) instead of the
+  green of a running device.
+
 ## 1.9.0 - 2026-11-12
 
 ### Added

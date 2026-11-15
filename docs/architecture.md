@@ -186,9 +186,15 @@ follows when it is needed:
   Settings, Profile, Automations), the setup wizard and the baby monitor:
   when opened. Shaka Player (TV) and MapLibre (maps) when a channel or a map
   is shown;
+- the weather scene's drawing code (`compact/weatherScene/WeatherSceneCanvas.tsx`
+  with its `draw*.ts`, `lightning.ts`, `noise.ts` and `sceneState.ts`): on its
+  first use, on Home or on the screensaver (`loadSceneCanvas` in
+  `WeatherScene.tsx`, once per page). Until then, and where it cannot load,
+  the scene is its sky gradient alone (`sceneDefs.ts`, small and static);
 - kept in the shell on purpose: the wall tablet screensaver, which shows at
   night, often while the network is down for the router's 05:00 restart, so it
-  must not depend on a download.
+  must not depend on a download. Its weather backdrop is the one exception, and
+  it degrades to the sky: Home has usually loaded the drawing code long before.
 
 The bundle budget (`scripts/check-bundle-budget.mjs`) has limits for the entry
 chunk, for each file, for the cold start (the entry, the shell and Home with

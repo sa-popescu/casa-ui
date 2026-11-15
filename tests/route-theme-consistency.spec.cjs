@@ -24,10 +24,13 @@ async function readChrome(page) {
     };
     const appElement = document.querySelector('.cx-app');
     const title = Array.from(document.querySelectorAll('main h1')).find((heading) => heading.getClientRects().length > 0);
+    // Home's title lies on the weather scene, and takes the scene's ink.
+    const scene = document.querySelector('.cx-home-scene-slot .cx-weather-scene');
     return {
       appClass: appElement?.className ?? '',
       canvas: appElement ? luminance(getComputedStyle(appElement).backgroundColor) : null,
       title: title ? luminance(getComputedStyle(title).color) : null,
+      sceneInk: scene?.getAttribute('data-ink') ?? null,
       overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
     };
   });
@@ -36,13 +39,16 @@ async function readChrome(page) {
 function expectAppearance(chrome, appearance, label) {
   expect(chrome.appClass, label).toContain(`dashboard-theme-${appearance}`);
   expect(chrome.overflow, `${label} scrolls sideways`).toBe(false);
+  // A title on the weather scene is light or dark by the scene's ink, not the appearance.
+  const titleInk = chrome.sceneInk ?? (appearance === 'light' ? 'dark' : 'light');
   if (appearance === 'light') {
     expect(chrome.canvas, `${label} canvas`).toBeGreaterThan(0.6);
-    if (chrome.title !== null) expect(chrome.title, `${label} title`).toBeLessThan(0.2);
   } else {
     expect(chrome.canvas, `${label} canvas`).toBeLessThan(0.1);
-    if (chrome.title !== null) expect(chrome.title, `${label} title`).toBeGreaterThan(0.6);
   }
+  if (chrome.title === null) return;
+  if (titleInk === 'dark') expect(chrome.title, `${label} title`).toBeLessThan(0.2);
+  else expect(chrome.title, `${label} title`).toBeGreaterThan(0.6);
 }
 
 // The Settings sections an owner can open, each a nested page.
