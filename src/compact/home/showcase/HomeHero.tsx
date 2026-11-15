@@ -1,14 +1,20 @@
-import { memo, useMemo } from 'react';
+import { memo, useCallback, useMemo, useRef, type CSSProperties } from 'react';
 import { Droplets, Gauge, Sunrise, Sunset, Umbrella, Wind, type LucideIcon } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useWeatherForecast } from '../../../hooks/useWeatherForecast';
 import { isEntityUnavailable } from '../../../services/entityAvailability';
+import { useLookPreferences } from '../../../services/lookPreferences';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { compassKey, uvLevelKey, type TemperatureUnit } from '../../detail/weatherModel';
+import { compassKey, toDisplayTemperature, uvLevelKey, weatherTemperatureUnit, type TemperatureUnit } from '../../detail/weatherModel';
 import { useMinuteClock } from '../../tablet/useMinuteClock';
+import { sceneAccent } from '../../weatherScene/sceneDefs';
+import { sceneFor, sceneInk } from '../../weatherScene/sceneModel';
 import { weatherConditionKey } from '../weatherCondition';
 import { AnimatedWeatherIcon } from './AnimatedWeatherIcon';
+import { precipitationNow } from './forecastInsight';
 import { firstName, greetingKey } from './greetingModel';
+import { HeroInsight } from './HeroInsight';
+import { HeroScene } from './HeroScene';
 import { describeHeroWeather, heroSky, pickWeatherHighlights, type WeatherHighlight } from './heroWeatherModel';
 import { HourlyForecast } from './HourlyForecast';
 
@@ -29,6 +35,9 @@ export type HomeHeroProps = {
   // Phones: the readings and the extras each scroll in one row, which then
   // takes focus so the keyboard can scroll it too.
   compact?: boolean;
+  // The page's layer the weather scene is drawn into (CompactHome); without
+  // one the hero keeps its own sky-tinted surface.
+  sceneSlot?: HTMLElement | null;
 };
 
 function capitalize(text: string) {
@@ -90,9 +99,10 @@ function HighlightChip({ highlight }: { highlight: WeatherHighlight }) {
 /**
  * Home's hero: a large clock with the greeting and the date, and the weather
  * of the chosen service with its condition drawn and moving, the feel, the
- * day's range, a row of readings, the service's extras and the next hours.
- * The weather part opens the weather detail. Its surface takes the colour of
- * the sky outside.
+ * day's range, a line about the next hours, a row of readings, the service's
+ * extras and the next hours. The weather part opens the weather detail. With
+ * the weather scene on (Settings › Appearance), the hero lies on a live
+ * picture of the weather; otherwise its surface takes the colour of the sky.
  */
 export const HomeHero = memo(function HomeHero({
   userName,
@@ -104,8 +114,11 @@ export const HomeHero = memo(function HomeHero({
   callApi,
   onOpenWeather,
   compact = false,
+  sceneSlot = null,
 }: HomeHeroProps) {
   const { t, formatNumber, formatDate } = useI18n();
+  const heroRef = useRef<HTMLElement | null>(null);
+  const [look] = useLookPreferences();
   const forecast = useWeatherForecast({ preferredEntityId: preferredWeatherEntityId, isConnected: connected, callApi });
   const raw = weatherEntityId ? heroStates[weatherEntityId] : undefined;
   // A service that is not answering leaves the hero to the clock.
@@ -121,6 +134,21 @@ export const HomeHero = memo(function HomeHero({
     [entity, forecasts, heroStates, unit],
   );
   const highlights = useMemo(() => pickWeatherHighlights(weatherEntityId, heroStates), [heroStates, weatherEntityId]);
+
+  // The scene for the weather now, with how hard it rains this hour and the wind.
+  const sceneSpec = useMemo(
+    () => (weather
+      ? sceneFor(weather.condition, weather.night, {
+        precipitation: precipitationNow(forecasts?.hourly),
+        windSpeed: weather.wind?.speed,
+        windUnit: weather.wind?.unit,
+      })
+      : null),
+    [forecasts, weather],
+  );
+  const scene = sceneSpec && sceneSlot && look.weatherScene !== 'off' ? sceneSpec : null;
+  const sourceUnit = weatherTemperatureUnit(entity);
+  const toDisplay = useCallback((value: number) => toDisplayTemperature(value, sourceUnit, unit), [sourceUnit, unit]);
 
   const temperature = (value: number) => `${formatNumber(Math.round(value))}°`;
   const time = (date: Date) => formatDate(date, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
@@ -175,7 +203,20 @@ export const HomeHero = memo(function HomeHero({
     : t('detail.weather.title');
 
   return (
-    <section className="cx-hero" data-sky={sky} aria-labelledby="cx-hero-greeting" data-testid="home-hero">
+    <section
+      ref={heroRef}
+      className="cx-hero"
+      data-sky={sky}
+      data-scene={scene?.kind}
+      data-scene-ink={scene ? sceneInk(scene) : undefined}
+      data-scene-night={scene?.night || undefined}
+      style={scene ? ({ '--cx-insight-accent': sceneAccent(scene) } as CSSProperties) : undefined}
+      aria-labelledby="cx-hero-greeting"
+      data-testid="home-hero"
+    >
+      {scene && sceneSlot && look.weatherScene !== 'off' ? (
+        <HeroScene spec={scene} choice={look.weatherScene} glass={look.weatherGlass} slot={sceneSlot} heroRef={heroRef} />
+      ) : null}
       <div className="cx-hero__top">
         <HeroClock userName={userName} />
         {weather ? (
@@ -196,6 +237,10 @@ export const HomeHero = memo(function HomeHero({
           </button>
         ) : null}
       </div>
+
+      {weather ? (
+        <HeroInsight condition={weather.condition} hourly={forecasts?.hourly} temperature={weather.temperature} toDisplay={toDisplay} />
+      ) : null}
 
       {/* The readings and the service's extras: two rows on a phone, one
           line of small pills under the band on a tablet. */}

@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HaDataProvider } from '../../../context/HaDataContext';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../../i18n/I18nProvider';
 import { GENERATED_SECTION_ID_PREFIX } from '../../../services/generator/generatedSections';
+import { writeLookPreferences } from '../../../services/lookPreferences';
 import { createHaEntityStore } from '../../../services/haEntityStore';
 import { createHaRegistryService } from '../../../services/haRegistryService';
 import { at } from '../../../test/must';
@@ -181,6 +182,44 @@ describe('Home hero', () => {
     renderHome({ editing: { ...props().editing, isEditing: true } });
     expect(screen.queryByTestId('home-hero')).toBeNull();
     expect(screen.queryByTestId('home-lights')).toBeNull();
+  });
+});
+
+describe('Home hero on the weather scene', () => {
+  it('draws the weather from the top of the page, and the hero lies on it', () => {
+    renderHome();
+    const scene = screen.getByTestId('weather-scene');
+    expect(scene.closest('.cx-home-scene-slot')).not.toBeNull();
+    expect(scene.getAttribute('data-scene')).toBe('clear');
+    expect(scene.getAttribute('data-night')).toBe('true');
+    const hero = screen.getByTestId('home-hero');
+    expect(hero.getAttribute('data-scene')).toBe('clear');
+    expect(hero.getAttribute('data-scene-ink')).toBe('light');
+  });
+
+  it('keeps the plain band when the weather scene is off on this device', () => {
+    writeLookPreferences({ weatherScene: 'off' });
+    renderHome();
+    expect(screen.queryByTestId('weather-scene')).toBeNull();
+    expect(screen.getByTestId('home-hero').getAttribute('data-scene')).toBeNull();
+  });
+
+  it('says what the next hours bring, from the forecast', async () => {
+    const store = createHaEntityStore(states);
+    const registries = createHaRegistryService();
+    const hourly = Array.from({ length: 12 }, (_, index) => ({ datetime: hourAt(index), condition: 'rainy', temperature: 15, precipitation_probability: 40 }));
+    const callApi = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === 'weather/get_forecasts'
+        ? { 'weather.home': { forecast: message.forecast_type === 'hourly' ? hourly : [] } }
+        : null,
+    );
+    renderHome({ callApi: callApi as never, connection: 'connected' }, (node) => (
+      <HaDataProvider store={store} registries={registries}>
+        {node}
+      </HaDataProvider>
+    ));
+    const insight = await screen.findByTestId('home-hero-insight');
+    expect(insight.textContent).toContain('Rain likely from 21:00 (40%)');
   });
 });
 

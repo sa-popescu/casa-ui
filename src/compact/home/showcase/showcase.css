@@ -696,6 +696,125 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* ── The line about the next hours ─────────────────────────────────────── */
+
+.cx-hero__insight {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  justify-self: start;
+  gap: 0.5rem;
+  max-width: 100%;
+  margin: 0;
+  padding: 0.375rem 0.875rem 0.375rem 0.625rem;
+  border: 1px solid var(--cx-hero-pill-border);
+  border-radius: 999px;
+  background: var(--cx-hero-pill);
+  font-size: var(--ui-type-meta);
+  font-weight: 500;
+  line-height: 1.35;
+  color: var(--ui-text-primary);
+}
+
+.cx-hero__insight svg {
+  flex-shrink: 0;
+  color: var(--cx-insight-accent, var(--ui-accent-text));
+}
+
+@container cx-home (min-width: 52rem) {
+  .cx-home-showcase .cx-hero__insight {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ── Hero on the weather scene ─────────────────────────────────────────── */
+/* With the scene on (HeroScene.tsx), the page draws the weather from its top
+   edge to just under the hero, across its full width and fading into the
+   page, and the hero lies on it with no surface of its own. The text takes
+   the scene's ink, and the pills are see-through, as over a photograph. */
+
+.cx-home-page {
+  position: relative;
+  isolation: isolate;
+}
+
+.cx-home-scene-slot {
+  position: absolute;
+  top: 0;
+  right: 0;
+  left: 0;
+  z-index: -1;
+  height: var(--cx-scene-height, 0);
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.cx-hero[data-scene] {
+  --ui-text-primary: #ffffff;
+  --ui-text-secondary: rgb(255 255 255 / 0.86);
+  --ui-text-tertiary: rgb(255 255 255 / 0.72);
+  --cx-hero-pill: rgb(6 16 32 / 0.28);
+  --cx-hero-pill-border: rgb(255 255 255 / 0.2);
+  border-color: transparent;
+  background: transparent;
+  color: var(--ui-text-primary);
+  /* White text over a bright cloud stays readable. */
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 1px 14px rgb(0 0 0 / 0.26);
+}
+
+.cx-hero[data-scene][data-scene-night] {
+  --cx-hero-pill: rgb(255 255 255 / 0.08);
+}
+
+.cx-hero[data-scene-ink="dark"] {
+  --ui-text-primary: #0f1b2a;
+  --ui-text-secondary: rgb(15 27 42 / 0.78);
+  --ui-text-tertiary: rgb(15 27 42 / 0.66);
+  --cx-hero-pill: rgb(255 255 255 / 0.5);
+  --cx-hero-pill-border: rgb(255 255 255 / 0.7);
+  text-shadow: none;
+}
+
+/* The scene shows the weather: the drawn icon would say it twice. */
+.cx-hero[data-scene] .cx-hero__icon {
+  display: none;
+}
+
+.cx-hero[data-scene] .cx-hero__temperature {
+  font-size: 3rem;
+  font-weight: 250;
+  letter-spacing: -0.05em;
+}
+
+.cx-hero[data-scene] .cx-hourly__rain {
+  color: var(--cx-insight-accent);
+}
+
+@container cx-home (min-width: 52rem) {
+  .cx-home-showcase .cx-hero[data-scene] {
+    padding-top: var(--ui-space-6);
+    padding-bottom: var(--ui-space-6);
+  }
+
+  .cx-home-showcase .cx-hero[data-scene] .cx-hero__temperature {
+    font-size: 4.25rem;
+  }
+}
+
+/* The page's title sits on the scene too. */
+.cx-home-page:has(> .cx-home-scene-slot .cx-weather-scene[data-ink="light"]) > .cx-page__header .cx-page__titles {
+  --ui-text-primary: #ffffff;
+  --ui-text-secondary: rgb(255 255 255 / 0.86);
+  color: #ffffff;
+  text-shadow: 0 1px 2px rgb(0 0 0 / 0.28), 0 1px 14px rgb(0 0 0 / 0.26);
+}
+
+.cx-home-page:has(> .cx-home-scene-slot .cx-weather-scene[data-ink="dark"]) > .cx-page__header .cx-page__titles {
+  --ui-text-primary: #0f1b2a;
+  --ui-text-secondary: rgb(15 27 42 / 0.78);
+  color: #0f1b2a;
+}
+
 /* ── Lights ────────────────────────────────────────────────────────────── */
 
 .cx-lights {

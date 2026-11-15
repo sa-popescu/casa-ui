@@ -14,6 +14,7 @@ export default defineConfig({
     include: ['src/**/*.test.{ts,tsx,js,jsx}'],
     exclude: ['node_modules', 'dist', 'tests/**'],
     // The app downloads one language at a time; tests get every language up front.
-    setupFiles: ['src/test/setupCatalogs.ts'],
+    // jsdom has no 2D canvas: the weather scene gets none, without console noise.
+    setupFiles: ['src/test/setupCatalogs.ts', 'src/test/setupCanvas.ts'],
   },
 });

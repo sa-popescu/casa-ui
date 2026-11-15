@@ -10,6 +10,7 @@ import type { SettingsNavigate } from '../settingsPageTypes';
 import { APPEARANCE_LABEL_KEYS } from '../settingsText';
 import { SettingsChoiceRow } from '../rows/SettingsChoiceRow';
 import { SettingsList } from '../rows/SettingsList';
+import { WeatherSceneSettings } from './WeatherSceneSettings';
 
 export function AppearanceLanguagePage({
   isAppearance,
@@ -72,6 +73,7 @@ export function AppearanceLanguagePage({
         <p className="mt-3 px-1 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
           {t('settings.hub.thisDeviceOnly')}
         </p>
+        {isAppearance ? <WeatherSceneSettings /> : null}
         {isAppearance ? <MenuModulesSettings /> : null}
       </div>
     </SettingsDetailShell>

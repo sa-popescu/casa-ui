@@ -21,7 +21,7 @@
 .cx-weather-scene__scrim {
   position: absolute;
   inset: 0;
-  background: linear-gradient(90deg, rgb(4 12 26 / 0.45) 0%, rgb(4 12 26 / 0.16) 55%, rgb(4 12 26 / 0.06) 100%);
+  background: linear-gradient(90deg, rgb(4 12 26 / 0.45) 0%, rgb(4 12 26 / 0.2) 55%, rgb(4 12 26 / 0.14) 100%);
 }
 
 /* The two bright day skies (snow, fog) carry dark text: a light shade. */

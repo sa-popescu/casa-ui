@@ -57,6 +57,8 @@ export function CompactHome(props: CompactHomeProps) {
   const tileActions = useTileActions(latestPropsRef, connection);
 
   const [isPeopleOpen, setIsPeopleOpen] = useState(false);
+  // The layer at the top of the page the hero draws the weather into.
+  const [sceneSlot, setSceneSlot] = useState<HTMLDivElement | null>(null);
   const { isSearchOpen, setIsSearchOpen, openSearch, pageRef, searchButtonRef } = useHomeSearchSheet(editing.isEditing);
 
   const today = formatDate(Date.now(), { weekday: 'long', day: 'numeric', month: 'long' });
@@ -84,7 +86,8 @@ export function CompactHome(props: CompactHomeProps) {
   const labelFor = (tile: HomeTile) => roomTitleByWidgetId.get(tile.widget.id);
 
   return (
-    <div className="cx-page" data-testid="compact-home" ref={pageRef}>
+    <div className="cx-page cx-home-page" data-testid="compact-home" ref={pageRef}>
+      <div className="cx-home-scene-slot" ref={setSceneSlot} aria-hidden="true" />
       <header className="cx-page__header">
         <div className="cx-page__titles">
           <h1 className="cx-page__title">{t('compact.home.title')}</h1>
@@ -127,6 +130,7 @@ export function CompactHome(props: CompactHomeProps) {
               callApi={props.callApi}
               onOpenWeather={openWeather}
               compact={props.isPhone}
+              sceneSlot={sceneSlot}
             />
             <div className="cx-home-side">
               <LightsPanel model={lights} actions={lightsActions} onSetPower={setLightsPower} />

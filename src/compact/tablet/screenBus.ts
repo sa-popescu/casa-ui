@@ -1,3 +1,5 @@
+import { useSyncExternalStore } from 'react';
+
 /**
  * Whether this device shows its screensaver, and the way to ask for it from
  * outside the wall tablet layer: a device tells Home Assistant what its screen
@@ -26,6 +28,11 @@ export function subscribeScreensaverShown(listener: () => void) {
   return () => {
     shownListeners.delete(listener);
   };
+}
+
+/** Whether the screensaver covers the page now (Home's weather then rests). */
+export function useScreensaverShown() {
+  return useSyncExternalStore(subscribeScreensaverShown, isScreensaverShown, () => false);
 }
 
 export function requestScreensaver(request: ScreensaverRequest) {
