@@ -3,8 +3,9 @@ import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from './safe
 
 /**
  * How this device draws Home (Settings › Appearance): the weather scene
- * behind the hero and its drops on the glass. Stored in this browser only,
- * like the theme: a phone may want it still and the kitchen tablet animated.
+ * behind the hero, its drops on the glass, and how a tile that is on looks.
+ * Stored in this browser only, like the theme: a phone may want the weather
+ * still and the kitchen tablet animated.
  */
 
 export const LOOK_PREFERENCES_STORAGE_KEY = 'casaui.look.v1';
@@ -12,16 +13,22 @@ export const LOOK_PREFERENCES_STORAGE_KEY = 'casaui.look.v1';
 export const WEATHER_SCENE_CHOICES = ['animated', 'still', 'off'] as const;
 export type WeatherSceneChoice = (typeof WEATHER_SCENE_CHOICES)[number];
 
+/** How a tile that is on looks: outlined in its colour with a soft light, or filled with it. */
+export const ACTIVE_TILE_STYLES = ['outline', 'filled'] as const;
+export type ActiveTileStyle = (typeof ACTIVE_TILE_STYLES)[number];
+
 export type LookPreferences = {
   /** The live weather behind Home's hero; off keeps the plain band. */
   weatherScene: WeatherSceneChoice;
   /** Drops on the glass when it rains. */
   weatherGlass: boolean;
+  activeTiles: ActiveTileStyle;
 };
 
 export const DEFAULT_LOOK_PREFERENCES: Readonly<LookPreferences> = {
   weatherScene: 'animated',
   weatherGlass: true,
+  activeTiles: 'outline',
 };
 
 /** Preferences from whatever was stored; each field falls back on its own. */
@@ -34,6 +41,9 @@ export function parseLookPreferences(raw: unknown): LookPreferences {
       ? (source.weatherScene as WeatherSceneChoice)
       : defaults.weatherScene,
     weatherGlass: typeof source.weatherGlass === 'boolean' ? source.weatherGlass : defaults.weatherGlass,
+    activeTiles: (ACTIVE_TILE_STYLES as readonly unknown[]).includes(source.activeTiles)
+      ? (source.activeTiles as ActiveTileStyle)
+      : defaults.activeTiles,
   };
 }
 

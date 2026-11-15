@@ -74,6 +74,15 @@
   --cx-tile-text: var(--ui-tone-media-text);
 }
 
+.cx-tile[data-tone="cover"],
+.cx-tone[data-tone="cover"] {
+  --cx-tile-bg: var(--ui-tone-cover-bg);
+  --cx-tile-border: var(--ui-tone-cover-border);
+  --cx-tile-icon-bg: var(--ui-tone-cover-icon-bg);
+  --cx-tile-icon: var(--ui-tone-cover-icon);
+  --cx-tile-text: var(--ui-tone-cover-text);
+}
+
 .cx-tile[data-tone="warning"],
 .cx-tone[data-tone="warning"] {
   --cx-tile-bg: var(--ui-tone-warning-bg);
@@ -91,6 +100,38 @@
   --cx-tile-icon: var(--ui-tone-unavailable-icon);
   --cx-tile-text: var(--ui-tone-unavailable-text);
   border-style: dashed;
+}
+
+/* Tiles that are on, outlined (Settings › Appearance; the app root carries
+   data-tile-style, see MainBoard): the tile stays neutral and its colour draws
+   only the line, a soft light around it, the icon and the status. The Lights
+   panel's cards on Home follow the same choice. */
+[data-tile-style="outline"] :is(.cx-tile, .cx-light):is(
+  [data-tone="light"], [data-tone="power"], [data-tone="cool"], [data-tone="heat"], [data-tone="media"], [data-tone="cover"]
+) {
+  --cx-tile-line: var(--cx-tile-icon-bg);
+  --cx-tile-glyph: var(--cx-tile-icon-bg);
+  border-color: color-mix(in srgb, var(--cx-tile-line) 65%, transparent);
+  background: var(--ui-tone-off-bg);
+  box-shadow:
+    0 0 0 3px color-mix(in srgb, var(--cx-tile-line) 12%, transparent),
+    0 8px 24px -10px color-mix(in srgb, var(--cx-tile-line) 55%, transparent);
+}
+
+/* On a light page the bright tone colours are too pale for an icon: it takes
+   the tone's deeper text colour. */
+.dashboard-theme-light[data-tile-style="outline"] :is(.cx-tile, .cx-light):is(
+  [data-tone="light"], [data-tone="power"], [data-tone="cool"], [data-tone="heat"], [data-tone="media"], [data-tone="cover"]
+) {
+  --cx-tile-glyph: var(--cx-tile-text);
+}
+
+[data-tile-style="outline"] :is(.cx-tile, .cx-light):is(
+  [data-tone="light"], [data-tone="power"], [data-tone="cool"], [data-tone="heat"], [data-tone="media"], [data-tone="cover"]
+) :is(.cx-tile__icon, .cx-light__icon) {
+  background: var(--ui-tone-off-icon-bg);
+  color: var(--cx-tile-glyph);
+  box-shadow: none;
 }
 
 .cx-tile[data-wide] {

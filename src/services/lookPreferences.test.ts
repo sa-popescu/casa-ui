@@ -14,19 +14,22 @@ afterEach(() => {
 });
 
 describe('lookPreferences', () => {
-  it('animates the weather with drops on the glass by default', () => {
-    expect(readLookPreferences()).toEqual({ weatherScene: 'animated', weatherGlass: true });
+  it('animates the weather with drops on the glass, and outlines tiles that are on, by default', () => {
+    expect(readLookPreferences()).toEqual({ weatherScene: 'animated', weatherGlass: true, activeTiles: 'outline' });
     expect(parseLookPreferences('nonsense')).toEqual(DEFAULT_LOOK_PREFERENCES);
   });
 
   it('keeps what is valid and falls back for the rest', () => {
-    expect(parseLookPreferences({ weatherScene: 'still', weatherGlass: 'yes' })).toEqual({ weatherScene: 'still', weatherGlass: true });
-    expect(parseLookPreferences({ weatherScene: 'sideways', weatherGlass: false })).toEqual({ weatherScene: 'animated', weatherGlass: false });
+    expect(parseLookPreferences({ weatherScene: 'still', weatherGlass: 'yes', activeTiles: 'filled' }))
+      .toEqual({ weatherScene: 'still', weatherGlass: true, activeTiles: 'filled' });
+    expect(parseLookPreferences({ weatherScene: 'sideways', weatherGlass: false, activeTiles: 'glowing' }))
+      .toEqual({ weatherScene: 'animated', weatherGlass: false, activeTiles: 'outline' });
   });
 
   it('stores a change in this browser and reads it back', () => {
     expect(writeLookPreferences({ weatherScene: 'off' })).toBe(true);
-    expect(JSON.parse(window.localStorage.getItem(LOOK_PREFERENCES_STORAGE_KEY) ?? '{}')).toEqual({ weatherScene: 'off', weatherGlass: true });
+    expect(JSON.parse(window.localStorage.getItem(LOOK_PREFERENCES_STORAGE_KEY) ?? '{}'))
+      .toEqual({ weatherScene: 'off', weatherGlass: true, activeTiles: 'outline' });
     expect(readLookPreferences().weatherScene).toBe('off');
   });
 

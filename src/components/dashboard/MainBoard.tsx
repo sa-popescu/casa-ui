@@ -21,6 +21,7 @@ import { useProfileSettings } from '../../hooks/useProfileSettings';
 import { DashboardSecurityProvider } from '../../security/dashboardAccess';
 import { SensitiveActionGateProvider } from '../../security/SensitiveActionGate';
 import { isHaConnectionRecoveryStatus } from '../../services/haConnectionState';
+import { useLookPreferences, type ActiveTileStyle } from '../../services/lookPreferences';
 import { HomeAssistantRecoveryBanner } from './HomeAssistantRecoveryBanner';
 import { CasaUiIntegrationBanner } from './CasaUiIntegrationBanner';
 import { EditSessionDialogs } from './mainboard/EditSessionDialogs';
@@ -45,6 +46,8 @@ const NewApplianceWatcher = lazy(() => import('../../compact/equipment/appliance
 
 export function MainBoard() {
   const profileSettings = useProfileSettings();
+  // How a tile that is on looks on this device (Settings › Appearance).
+  const [look] = useLookPreferences();
   const { addNotification, removeNotification } = useNotifications();
   const connection = useHaConnection({
     profileHaUrl: profileSettings.haUrl,
@@ -60,7 +63,7 @@ export function MainBoard() {
   return (
     <HaDataProvider store={lastKnown.store} registries={connection.registries}>
       <LastKnownHomeProvider value={lastKnown.status}>
-        <MainBoardShell connection={connection} profileSettings={profileSettings} />
+        <MainBoardShell connection={connection} profileSettings={profileSettings} tileStyle={look.activeTiles} />
       </LastKnownHomeProvider>
     </HaDataProvider>
   );
@@ -75,9 +78,11 @@ export function MainBoard() {
 function MainBoardShell({
   connection,
   profileSettings,
+  tileStyle,
 }: {
   connection: HaConnection;
   profileSettings: ReturnType<typeof useProfileSettings>;
+  tileStyle: ActiveTileStyle;
 }) {
   // Every hook of the shell, in order, lives in useMainBoardShell.
   const {
@@ -188,6 +193,7 @@ function MainBoardShell({
     <div
       className={`cx-app ${profileSettings.appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'}`}
       data-tabbar={shouldShowCompactTabBar ? '' : undefined}
+      data-tile-style={tileStyle}
       {...tablet.appAttributes}
     >
       <a href="#dashboard-main-content" className="cx-skip-link">

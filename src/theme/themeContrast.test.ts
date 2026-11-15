@@ -65,8 +65,19 @@ describe('semantic theme contrast', () => {
     ['light power', [30, 107, 50], [234, 247, 238]],
     ['light cool', [31, 95, 209], [232, 241, 255]],
     ['light warning', [143, 74, 0], [255, 244, 229]],
+    ['dark cover', [126, 224, 210], [16, 42, 40]],
+    ['light cover', [13, 98, 88], [230, 247, 245]],
   ] as Array<[string, Rgb, Rgb]>)('the %s tile status text meets WCAG AA', (_label, text, background) => {
     expect(contrast(text, background)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  // An outlined tile that is on keeps the neutral surface: its status (and,
+  // on a light page, its icon) takes the tone's text colour on it.
+  it.each([
+    ['dark', [23, 25, 28], [[226, 192, 122], [143, 217, 163], [156, 199, 255], [255, 182, 144], [201, 184, 255], [126, 224, 210]]],
+    ['light', [255, 255, 255], [[122, 79, 0], [30, 107, 50], [31, 95, 209], [166, 66, 26], [91, 63, 196], [13, 98, 88]]],
+  ] as Array<[string, Rgb, Rgb[]]>)('an outlined %s tile’s status text meets WCAG AA on the plain tile', (_label, surface, texts) => {
+    for (const text of texts) expect(contrast(text, surface)).toBeGreaterThanOrEqual(4.5);
   });
 
   it('keeps the audited semantic colors in the global theme contract', () => {

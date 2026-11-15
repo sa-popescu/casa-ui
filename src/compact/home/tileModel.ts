@@ -197,7 +197,7 @@ function describeEntityTile(
         ...base,
         isOn: open,
         status: position !== undefined && state !== 'closed' ? `${stateLabel} · ${Math.round(position)}%` : stateLabel,
-        tone: open ? 'power' : 'off',
+        tone: open ? 'cover' : 'off',
         icon: Blinds,
         // A garage door, gate or door opens only from its detail, never from
         // a stray tap on the icon; blinds keep the quick toggle.

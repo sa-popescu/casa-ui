@@ -1207,6 +1207,11 @@ body {
   --ui-tone-media-icon-bg: #a78bfa;
   --ui-tone-media-icon: #150f2a;
   --ui-tone-media-text: #c9b8ff;
+  --ui-tone-cover-bg: #102a28;
+  --ui-tone-cover-border: #1d4a45;
+  --ui-tone-cover-icon-bg: #2dd4bf;
+  --ui-tone-cover-icon: #03201c;
+  --ui-tone-cover-text: #7ee0d2;
   --ui-tone-warning-bg: #2a1f10;
   --ui-tone-warning-border: #5a3d14;
   --ui-tone-warning-icon-bg: #3a2a12;
@@ -1291,6 +1296,11 @@ body {
   --ui-tone-media-icon-bg: #7c5ce6;
   --ui-tone-media-icon: #ffffff;
   --ui-tone-media-text: #5b3fc4;
+  --ui-tone-cover-bg: #e6f7f5;
+  --ui-tone-cover-border: #c4ebe6;
+  --ui-tone-cover-icon-bg: #0f9488;
+  --ui-tone-cover-icon: #ffffff;
+  --ui-tone-cover-text: #0d6258;
   --ui-tone-warning-bg: #fff4e5;
   --ui-tone-warning-border: #f5d6a8;
   --ui-tone-warning-icon-bg: #fce6c4;

@@ -4,7 +4,7 @@ import './compact.css';
 
 // What a device is doing, as a colour family. `off` is the neutral default;
 // `unavailable` makes the tile read-only and says so.
-export type TileTone = 'off' | 'light' | 'power' | 'cool' | 'heat' | 'media' | 'warning' | 'unavailable';
+export type TileTone = 'off' | 'light' | 'power' | 'cool' | 'heat' | 'media' | 'cover' | 'warning' | 'unavailable';
 
 export type TileProps = {
   name: string;
