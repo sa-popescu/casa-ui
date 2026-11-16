@@ -63,7 +63,7 @@ export function createAlarmAuthVerification({
       appendSecurityAuditEvent({
         tone: 'warning',
         message: t('security.audit.deviceVerifyFailed', { state: resolveAlarmStateLabel(pendingAlarmState, t) }),
-        context: selectedAlarmEntityId || 'Security Dashboard',
+        context: selectedAlarmEntityId || t('security.page.title'),
       });
       return false;
     }
@@ -74,7 +74,7 @@ export function createAlarmAuthVerification({
       appendSecurityAuditEvent({
         tone: 'success',
         message: t('security.audit.deviceAuthorized'),
-        context: selectedAlarmEntityId || 'Security Dashboard',
+        context: selectedAlarmEntityId || t('security.page.title'),
       });
       return await applyAlarmState(
         pendingAlarmState,
@@ -95,7 +95,7 @@ export function createAlarmAuthVerification({
         appendSecurityAuditEvent({
           tone: 'warning',
           message: t('security.audit.pinLocked'),
-          context: selectedAlarmEntityId || 'Security Dashboard',
+          context: selectedAlarmEntityId || t('security.page.title'),
         });
         return;
       }
@@ -122,7 +122,7 @@ export function createAlarmAuthVerification({
         appendSecurityAuditEvent({
           tone: 'warning',
           message: t('security.audit.localConfirmFailed'),
-          context: selectedAlarmEntityId || 'Security Dashboard',
+          context: selectedAlarmEntityId || t('security.page.title'),
         });
         return;
       }
@@ -130,7 +130,7 @@ export function createAlarmAuthVerification({
       appendSecurityAuditEvent({
         tone: 'success',
         message: t('security.audit.localCodeVerified'),
-        context: selectedAlarmEntityId || 'Security Dashboard',
+        context: selectedAlarmEntityId || t('security.page.title'),
       });
       setIsAuthBusy(true);
       try {

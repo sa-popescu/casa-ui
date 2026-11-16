@@ -145,7 +145,6 @@ export function useHaPanelBridgeConnection() {
     rejectPendingRequest,
     requestRegistryEvents,
     resolvePendingRequest,
-    t,
     tRef,
     statusRef,
     hassUrlRef,

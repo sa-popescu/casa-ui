@@ -37,7 +37,6 @@ export function useBridgeMessages({
   rejectPendingRequest,
   requestRegistryEvents,
   resolvePendingRequest,
-  t,
   tRef,
   statusRef,
   hassUrlRef,
@@ -64,7 +63,9 @@ export function useBridgeMessages({
   rejectPendingRequest: (requestId: string, reason: Error) => void;
   requestRegistryEvents: () => void;
   resolvePendingRequest: (requestId: string, payload: unknown) => void;
-  t: BridgeTranslateRef['current'];
+  // Translations are read through the ref: a catalog that loads after the
+  // first paint must not run this effect again, which would post ready and
+  // request-sync to the parent a second time.
   tRef: BridgeTranslateRef;
   statusRef: BridgeStatusRef;
   hassUrlRef: RefObject<string>;
@@ -295,7 +296,6 @@ export function useBridgeMessages({
     rejectPendingRequest,
     requestRegistryEvents,
     resolvePendingRequest,
-    t,
     // From the connection hook: they never change, and are listed for the lint rule only.
     tRef, statusRef, hassUrlRef, capabilitiesRef, lastBridgeMessageAtRef, pendingRequestsRef, registryListenersRef,
     setStatus, setError, setHaAreas, setIsManagedByParent, setBridgeProtocolVersion, setBridgeCapabilities, setLocale,

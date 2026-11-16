@@ -96,7 +96,7 @@ export function createAlarmStateCommands({
       appendSecurityAuditEvent({
         tone: 'warning',
         message: t('security.audit.commandRejected', { state: resolveAlarmStateLabel(nextState, t) }),
-        context: selectedAlarmEntityId || 'Security Dashboard',
+        context: selectedAlarmEntityId || t('security.page.title'),
       });
       return false;
     }
@@ -109,7 +109,7 @@ export function createAlarmStateCommands({
     appendSecurityAuditEvent({
       tone: 'success',
       message: t('security.audit.commandAuthorized', { state: resolveAlarmStateLabel(nextState, t) }),
-      context: selectedAlarmEntityId || 'Security Dashboard',
+      context: selectedAlarmEntityId || t('security.page.title'),
     });
     setIsAuthModalOpen(false);
     authSessionActiveRef.current = false;

@@ -62,14 +62,14 @@ export function useDeviceConfirmationSetup({
       appendSecurityAuditEvent({
         tone: 'success',
         message: t(wasEnrolled ? 'security.audit.passkeyVerified' : 'security.audit.passkeyCreated'),
-        context: selectedAlarmEntityId || 'Security Dashboard',
+        context: selectedAlarmEntityId || t('security.page.title'),
       });
     } catch {
       setBiometricMessage({ tone: 'warning', text: t('security.biometric.cancelled') });
       appendSecurityAuditEvent({
         tone: 'warning',
         message: t('security.audit.passkeyFailed'),
-        context: selectedAlarmEntityId || 'Security Dashboard',
+        context: selectedAlarmEntityId || t('security.page.title'),
       });
     } finally {
       setIsBiometricBusy(false);

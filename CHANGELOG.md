@@ -32,6 +32,17 @@
 - Open blinds and covers have a colour of their own (teal) instead of the
   green of a running device.
 
+### Fixed
+
+- A device in Settings › Devices with one entity unavailable says "1 entity
+  is unavailable" in English, French and Italian, not "1 entities".
+- The panel no longer greets Home Assistant twice when the language loads
+  before Home Assistant answers, which made it send all the states twice.
+- The Security page names itself in the language chosen: the audit log
+  entries made without an alarm panel say "Security" (Securitate, Sécurité,
+  Sicurezza) instead of "Security Dashboard", and so do the passkey entries
+  and the camera picker's description.
+
 ## 1.9.0 - 2026-11-12
 
 ### Added
