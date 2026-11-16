@@ -49,6 +49,8 @@ export type DeviceHealthSnapshot = {
   issues: DeviceHealthIssue[];
   entities: DeviceHealthEntity[];
   entityCount: number;
+  // Counts the device's own entities only: diagnostic, configuration and
+  // update entities are left out, as in the device's status.
   unavailableEntityCount: number;
   batteryLevel?: number;
   batteryEntityId?: string;

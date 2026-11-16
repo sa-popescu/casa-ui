@@ -17,8 +17,10 @@ import {
   subtleTextClass,
 } from './settingsRowStyles';
 
+// Only that a layout was chosen is reported here: the relink and unlink
+// callbacks return nothing a failure could be read from.
 export type ActionFeedback = {
-  tone: 'idle' | 'success' | 'error';
+  tone: 'idle' | 'success';
   text: string;
 };
 
@@ -134,13 +136,7 @@ export function DeviceLayoutControls({
           </p>
         ) : null}
         {deviceLayoutFeedback.text ? (
-          <p
-            className={`mt-2 px-3.5 pb-3 text-[11px] ${
-              deviceLayoutFeedback.tone === 'error'
-                ? 'text-[color:var(--ui-danger)]'
-                : subduedTextClass
-            }`}
-          >
+          <p className={`mt-2 px-3.5 pb-3 text-[11px] ${subduedTextClass}`}>
             {deviceLayoutFeedback.text}
           </p>
         ) : null}

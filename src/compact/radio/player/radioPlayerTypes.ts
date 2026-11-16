@@ -8,7 +8,7 @@ import type { RadioPlayer, RadioStation, RadioTarget } from '../radioModel';
 
 export type RadioStatus = 'idle' | 'connecting' | 'playing' | 'reconnecting' | 'paused' | 'error';
 // Why playback stopped, shown in words by the UI.
-export type RadioErrorKind = 'station' | 'player' | 'list';
+export type RadioErrorKind = 'station' | 'player';
 // Something that did not work, said for a few seconds.
 export type RadioNotice = 'favoriteFailed';
 export type RadioSleepTimer = { minutes: number; endsAt: number };

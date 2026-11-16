@@ -53,6 +53,19 @@ export function NumberControl({
     else void run('number', 'set_value', { entity_id: entity.entityId, value: rounded });
   };
 
+  // A sensitive value waits here until it is confirmed or cancelled.
+  const confirm = pending !== null ? (
+    <ConfirmBar
+      text={t('equipment.confirm.number', { name: title, value: format(pending) })}
+      confirmLabel={t('equipment.confirm.apply')}
+      onConfirm={() => {
+        void run('number', 'set_value', { entity_id: entity.entityId, value: pending });
+        setPending(null);
+      }}
+      onCancel={() => setPending(null)}
+    />
+  ) : null;
+
   const steps = (max - min) / step;
   const mode = stringAttr(state, 'mode');
   let control: ReactNode;
@@ -101,17 +114,7 @@ export function NumberControl({
       <li className="cx-eq-row cx-eq-row--stacked">
         {description ? <span className="cx-eq-muted">{description}</span> : null}
         <span className="cx-eq-row__control">{control}</span>
-        {pending !== null ? (
-          <ConfirmBar
-            text={t('equipment.confirm.number', { name: title, value: format(pending) })}
-            confirmLabel={t('equipment.confirm.apply')}
-            onConfirm={() => {
-              void run('number', 'set_value', { entity_id: entity.entityId, value: pending });
-              setPending(null);
-            }}
-            onCancel={() => setPending(null)}
-          />
-        ) : null}
+        {confirm}
       </li>
     );
   } else {
@@ -130,19 +133,7 @@ export function NumberControl({
 
   return (
     <ControlRow title={title} description={description ?? t('equipment.number.range', { min: format(min), max: format(max) })}>
-      {pending !== null ? (
-        <ConfirmBar
-          text={t('equipment.confirm.number', { name: title, value: format(pending) })}
-          confirmLabel={t('equipment.confirm.apply')}
-          onConfirm={() => {
-            void run('number', 'set_value', { entity_id: entity.entityId, value: pending });
-            setPending(null);
-          }}
-          onCancel={() => setPending(null)}
-        />
-      ) : (
-        control
-      )}
+      {confirm ?? control}
     </ControlRow>
   );
 }

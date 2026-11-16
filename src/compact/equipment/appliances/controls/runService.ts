@@ -5,7 +5,8 @@ import { useI18n } from '../../../../i18n/I18nProvider';
 import { publishToast } from '../../../shell/toastBus';
 
 export type ServiceCaller = (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>;
-export type RunService = (domain: string, service: string, data: Record<string, unknown>) => Promise<boolean>;
+/** The same shape, named for the call that also reports a failure. */
+export type RunService = ServiceCaller;
 
 /** A service call that says so when Home Assistant did not carry it out. */
 export function useRunService(callService: ServiceCaller): RunService {

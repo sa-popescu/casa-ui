@@ -196,4 +196,31 @@ describe('deviceHealthModel', () => {
     expect(devices[0]?.status).toBe('operational');
     expect(devices[0]?.issues.map((issue) => issue.code)).not.toContain('entity_unavailable');
   });
+
+  it('counts only the device own entities that are unavailable, in the number and the text', () => {
+    const devices = buildDeviceHealthSnapshots({
+      connected: true,
+      states: {
+        'light.hall': { state: 'on' },
+        'light.hall_night': { state: 'unavailable' },
+        'sensor.hall_signal': { state: 'unavailable' },
+        'number.hall_start_level': { state: 'unavailable' },
+      },
+      entityRegistry: [
+        { entityId: 'light.hall', deviceId: 'hall' },
+        { entityId: 'light.hall_night', deviceId: 'hall' },
+        { entityId: 'sensor.hall_signal', deviceId: 'hall', entityCategory: 'diagnostic' },
+        { entityId: 'number.hall_start_level', deviceId: 'hall', entityCategory: 'config' },
+      ],
+      deviceRegistry: [{ id: 'hall', nameByUser: 'Hall light' }],
+      areas: [],
+      widgets: [],
+      locale: 'en',
+    });
+
+    const hall = at(devices, 0);
+    expect(hall.unavailableEntityCount).toBe(1);
+    expect(hall.status).toBe('warning');
+    expect(hall.issues.find((issue) => issue.code === 'entity_unavailable')?.detail).toBe('1 entity is unavailable.');
+  });
 });

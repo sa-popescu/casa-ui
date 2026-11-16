@@ -196,11 +196,11 @@ export function useMainBoardShell({
   });
   // Wall tablet mode, a choice of this device (Settings, For me).
   const [wallTablet] = useWallTabletSettings();
+  const routerNavigate = useNavigate();
+  // The view drawn over the board (the baby monitor), when one is open.
+  const openStandaloneRoute = readStandaloneRoute(useLocation().search);
   // After a reload (an update, a restart of Home Assistant or of the tablet)
   // the device comes back to the page it showed, the baby monitor included.
-  // The view drawn over the board (the baby monitor), when one is open.
-  const routerNavigate = useNavigate();
-  const openStandaloneRoute = readStandaloneRoute(useLocation().search);
   useResumeLastPage({
     page: navigation.currentNavigationRoute,
     onNavigate: navigation.navigateWithinDashboard,

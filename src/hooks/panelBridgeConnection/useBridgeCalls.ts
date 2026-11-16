@@ -108,6 +108,10 @@ export function useBridgeCalls({
       return sendRequest<TResponse>('ha-panel-call-rest', payload);
     },
     [
+      // The capabilities are read from state, not from capabilitiesRef, on
+      // purpose: when the parent reports them after the automation editor
+      // opened, callRest changes and the editor loads the automation again
+      // instead of staying on "channel missing".
       bridgeCapabilities, sendRequest,
       // From the connection hook: it never changes, and is listed for the lint rule only.
       tRef,

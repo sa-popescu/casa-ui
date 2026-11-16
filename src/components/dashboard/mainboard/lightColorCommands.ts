@@ -41,41 +41,39 @@ export function createLightColorCommands({
       capabilities.minColorTempKelvin,
       capabilities.maxColorTempKelvin,
     );
-    if (isHaConnected && entityId) {
-      pending.setLightPowerPendingIfChanged(entityId, true);
-      void commandCoordinator.run({
-        key: `light-color-temperature:${entityId}`,
-        entityId,
-        domain: 'light',
-        service: 'turn_on',
-        timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
-        send: () =>
-          callHaService('light', 'turn_on', {
-            entity_id: entityId,
-            color_temp_kelvin: safeKelvin,
-            ...buildLightCommandOptionsPayload(options),
-          }),
-        confirm: (entity) => {
-          const confirmedKelvin =
-            toFiniteNumber(entity?.colorTempKelvin) ??
-            toFiniteNumber(entity?.color_temp_kelvin) ??
-            toFiniteNumber(entity?.rawAttributes?.color_temp_kelvin);
-          return almostEqual(confirmedKelvin, safeKelvin, 25);
-        },
-        onConfirmed: () =>
-          pending.clearLightCommandPending(entityId, { toggle: true }),
-        onRollback: (reason) => {
-          if (reason !== 'superseded') {
-            pending.clearLightCommandPending(entityId, { toggle: true });
-          }
-          reportUnconfirmedCommand(
-            reason,
-            t('command.light.temperature'),
-          );
-        },
-      });
-      return;
-    }
+    if (!isHaConnected || !entityId) return;
+    pending.setLightPowerPendingIfChanged(entityId, true);
+    void commandCoordinator.run({
+      key: `light-color-temperature:${entityId}`,
+      entityId,
+      domain: 'light',
+      service: 'turn_on',
+      timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
+      send: () =>
+        callHaService('light', 'turn_on', {
+          entity_id: entityId,
+          color_temp_kelvin: safeKelvin,
+          ...buildLightCommandOptionsPayload(options),
+        }),
+      confirm: (entity) => {
+        const confirmedKelvin =
+          toFiniteNumber(entity?.colorTempKelvin) ??
+          toFiniteNumber(entity?.color_temp_kelvin) ??
+          toFiniteNumber(entity?.rawAttributes?.color_temp_kelvin);
+        return almostEqual(confirmedKelvin, safeKelvin, 25);
+      },
+      onConfirmed: () =>
+        pending.clearLightCommandPending(entityId, { toggle: true }),
+      onRollback: (reason) => {
+        if (reason !== 'superseded') {
+          pending.clearLightCommandPending(entityId, { toggle: true });
+        }
+        reportUnconfirmedCommand(
+          reason,
+          t('command.light.temperature'),
+        );
+      },
+    });
   };
 
   const setLightHsColor = (
@@ -87,42 +85,40 @@ export function createLightColorCommands({
     const entityId = targetWidget?.kind === 'light' ? targetWidget.entityId : undefined;
     const safeHue = clamp(Math.round(hs[0]), 0, 360);
     const safeSat = clamp(Math.round(hs[1]), 0, 100);
-    if (isHaConnected && entityId) {
-      const capabilities = resolveLightCapabilities(store.getEntity(entityId));
-      const preferredColorMode = capabilities.preferredColorMode ?? 'hs';
-      pending.setLightPowerPendingIfChanged(entityId, true);
-      pending.setLightColorPending(entityId, [safeHue, safeSat]);
-      void commandCoordinator.run({
-        key: `light-color:${entityId}`,
-        entityId,
-        domain: 'light',
-        service: 'turn_on',
-        timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
-        send: () =>
-          callHaService('light', 'turn_on', {
-            entity_id: entityId,
-            ...buildLightColorServicePayload(preferredColorMode, [safeHue, safeSat]),
-            ...buildLightCommandOptionsPayload(options),
-          }),
-        confirm: (entity) => {
-          const confirmedHs = entity?.hsColor ?? entity?.hs_color;
-          return Boolean(
-            confirmedHs &&
-              hueAlmostEqual(confirmedHs[0], safeHue) &&
-              almostEqual(confirmedHs[1], safeSat, 2),
-          );
-        },
-        onConfirmed: () =>
-          pending.clearLightCommandPending(entityId, { color: true, toggle: true }),
-        onRollback: (reason) => {
-          if (reason !== 'superseded') {
-            pending.clearLightCommandPending(entityId, { color: true, toggle: true });
-          }
-          reportUnconfirmedCommand(reason, t('command.light.color'));
-        },
-      });
-      return;
-    }
+    if (!isHaConnected || !entityId) return;
+    const capabilities = resolveLightCapabilities(store.getEntity(entityId));
+    const preferredColorMode = capabilities.preferredColorMode ?? 'hs';
+    pending.setLightPowerPendingIfChanged(entityId, true);
+    pending.setLightColorPending(entityId, [safeHue, safeSat]);
+    void commandCoordinator.run({
+      key: `light-color:${entityId}`,
+      entityId,
+      domain: 'light',
+      service: 'turn_on',
+      timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
+      send: () =>
+        callHaService('light', 'turn_on', {
+          entity_id: entityId,
+          ...buildLightColorServicePayload(preferredColorMode, [safeHue, safeSat]),
+          ...buildLightCommandOptionsPayload(options),
+        }),
+      confirm: (entity) => {
+        const confirmedHs = entity?.hsColor ?? entity?.hs_color;
+        return Boolean(
+          confirmedHs &&
+            hueAlmostEqual(confirmedHs[0], safeHue) &&
+            almostEqual(confirmedHs[1], safeSat, 2),
+        );
+      },
+      onConfirmed: () =>
+        pending.clearLightCommandPending(entityId, { color: true, toggle: true }),
+      onRollback: (reason) => {
+        if (reason !== 'superseded') {
+          pending.clearLightCommandPending(entityId, { color: true, toggle: true });
+        }
+        reportUnconfirmedCommand(reason, t('command.light.color'));
+      },
+    });
   };
 
   const setLightEffect = (effect: string, options?: LightCommandOptions) => {
@@ -130,36 +126,34 @@ export function createLightColorCommands({
     const entityId = targetWidget?.kind === 'light' ? targetWidget.entityId : undefined;
     const safeEffect = effect.trim();
     if (!safeEffect) return;
-    if (isHaConnected && entityId) {
-      pending.setLightPowerPendingIfChanged(entityId, true);
-      void commandCoordinator.run({
-        key: `light-effect:${entityId}`,
-        entityId,
-        domain: 'light',
-        service: 'turn_on',
-        timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
-        send: () =>
-          callHaService('light', 'turn_on', {
-            entity_id: entityId,
-            effect: safeEffect,
-            ...buildLightCommandOptionsPayload(options),
-          }),
-        confirm: (entity) =>
-          normalizeLower(
-            toTrimmedString(entity?.effect) ??
-              toTrimmedString(entity?.rawAttributes?.effect),
-          ) === normalizeLower(safeEffect),
-        onConfirmed: () =>
-          pending.clearLightCommandPending(entityId, { toggle: true }),
-        onRollback: (reason) => {
-          if (reason !== 'superseded') {
-            pending.clearLightCommandPending(entityId, { toggle: true });
-          }
-          reportUnconfirmedCommand(reason, t('command.light.effect'));
-        },
-      });
-      return;
-    }
+    if (!isHaConnected || !entityId) return;
+    pending.setLightPowerPendingIfChanged(entityId, true);
+    void commandCoordinator.run({
+      key: `light-effect:${entityId}`,
+      entityId,
+      domain: 'light',
+      service: 'turn_on',
+      timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
+      send: () =>
+        callHaService('light', 'turn_on', {
+          entity_id: entityId,
+          effect: safeEffect,
+          ...buildLightCommandOptionsPayload(options),
+        }),
+      confirm: (entity) =>
+        normalizeLower(
+          toTrimmedString(entity?.effect) ??
+            toTrimmedString(entity?.rawAttributes?.effect),
+        ) === normalizeLower(safeEffect),
+      onConfirmed: () =>
+        pending.clearLightCommandPending(entityId, { toggle: true }),
+      onRollback: (reason) => {
+        if (reason !== 'superseded') {
+          pending.clearLightCommandPending(entityId, { toggle: true });
+        }
+        reportUnconfirmedCommand(reason, t('command.light.effect'));
+      },
+    });
   };
 
   const flashLight = (mode: LightFlashMode) => {

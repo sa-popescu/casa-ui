@@ -150,4 +150,28 @@ describe('useLightSwitchCommands', () => {
     expect(harness.commandCoordinator.run).not.toHaveBeenCalled();
     expect(harness.updateWidgetWithAutoLayout).not.toHaveBeenCalled();
   });
+
+  it('sends nothing and marks nothing pending without Home Assistant', () => {
+    const switchWidget = { ...lightWidget, id: 'switch-card', kind: 'switch', entityId: 'switch.test' } as Widget;
+    const harness = createHarness({ isHaConnected: false });
+    const { result } = renderHook(() => useLightSwitchCommands(harness.props));
+
+    act(() => {
+      result.current.toggleLightEntity();
+      result.current.toggleSwitchEntity(switchWidget);
+      result.current.setLightBrightness(60);
+      result.current.handleWidgetBrightnessChange(lightWidget, 60);
+      result.current.setLightWhite(60);
+      result.current.setLightColorTemp(3000);
+      result.current.setLightHsColor([30, 80]);
+      result.current.setLightEffect('candle');
+      vi.advanceTimersByTime(1000);
+    });
+
+    expect(harness.commandCoordinator.run).not.toHaveBeenCalled();
+    expect(harness.callHaService).not.toHaveBeenCalled();
+    expect(harness.updateWidgetWithAutoLayout).not.toHaveBeenCalled();
+    expect(harness.props.setWidgets).not.toHaveBeenCalled();
+    Object.values(harness.pending).forEach((mark) => expect(mark).not.toHaveBeenCalled());
+  });
 });

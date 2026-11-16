@@ -12,7 +12,6 @@ import type {
   DashboardResetProgressReporter,
   DashboardResetStage,
 } from '../../services/dashboardReset';
-import type { DashboardAppearance } from '../../theme/dashboardTheme';
 import { useI18n } from '../../i18n/I18nProvider';
 import { DeviceLayoutControls, type ActionFeedback } from './dataBackup/DeviceLayoutControls';
 import { ResetProgressModal } from './dataBackup/ResetProgressModal';
@@ -34,12 +33,6 @@ import {
 // Home Assistant's own backups are on the System page; developer mode is on
 // Advanced.
 export type SettingsDataBackupSectionProps = {
-  /** @deprecated The colours come from the theme tokens now. */
-  appearance?: DashboardAppearance;
-  /** @deprecated Developer mode is switched on the Advanced page only. */
-  developerMode?: boolean;
-  /** @deprecated See developerMode. */
-  onDeveloperModeChange?: (value: boolean) => void;
   onDownloadBackup: () => void;
   onRestoreBackup: (file: File) => Promise<void>;
   onResetAll: (reportProgress?: DashboardResetProgressReporter) => Promise<void>;

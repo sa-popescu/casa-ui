@@ -95,7 +95,6 @@ export function buildDeviceHealthSnapshots({
       const availableUpdates = updateEntries.filter((entry) =>
         isUpdateAvailable(resolveState(states, entry.entityId)),
       );
-      const unavailableEntityCount = primaryEntities.filter((entity) => entity.unavailable).length;
       const unavailablePrimaryCount = primaryEntities.filter((entity) => entity.unavailable).length;
       const issues: DeviceHealthIssue[] = [];
 
@@ -121,11 +120,11 @@ export function buildDeviceHealthSnapshots({
             label: translateForLocale(locale, 'settings.devices.issue.entitiesUnavailable'),
             detail: translateForLocale(locale, 'settings.devices.issue.entitiesUnavailableDetail'),
           });
-        } else if (unavailableEntityCount > 0) {
+        } else if (unavailablePrimaryCount > 0) {
           issues.push({
             code: 'entity_unavailable',
             label: translateForLocale(locale, 'settings.devices.issue.entityUnavailable'),
-            detail: translateForLocale(locale, 'settings.devices.issue.entityUnavailableDetail', { count: unavailableEntityCount }),
+            detail: translateForLocale(locale, 'settings.devices.issue.entityUnavailableDetail', { count: unavailablePrimaryCount }),
           });
         }
 
@@ -178,7 +177,7 @@ export function buildDeviceHealthSnapshots({
         issues,
         entities,
         entityCount: entities.length,
-        unavailableEntityCount,
+        unavailableEntityCount: unavailablePrimaryCount,
         batteryLevel: battery?.level,
         batteryEntityId: battery?.entityId,
         connectionState: connection?.state,

@@ -50,46 +50,43 @@ export function createLightSwitchToggleCommands({
       }));
     };
 
-    if (isHaConnected && entityId) {
-      const liveEntity = store.getEntity(entityId);
-      const currentIsOn =
-        typeof liveEntity?.toggleOn === 'boolean'
-          ? liveEntity.toggleOn
-          : targetWidget?.isOn ?? false;
-      const nextIsOn = !currentIsOn;
-      void commandCoordinator.run({
-        key: `light-toggle:${entityId}`,
-        entityId,
-        domain: 'light',
-        service: 'toggle',
-        timeoutMs: LIGHT_TOGGLE_PENDING_TTL_MS,
-        onOptimistic: () => {
-          // Record that a command is in flight. The widget is not touched: it
-          // is only ever written from a state the light actually reported, on
-          // confirmation or on rollback below.
-          pending.setLightTogglePending(entityId, nextIsOn);
-        },
-        send: () => callHaService('light', 'toggle', { entity_id: entityId }),
-        confirm: (entity) => {
-          const confirmedOn =
-            typeof entity?.toggleOn === 'boolean'
-              ? entity.toggleOn
-              : normalizeLower(entity?.state) === 'on';
-          return confirmedOn === nextIsOn;
-        },
-        onConfirmed: (entity) => {
-          pending.clearLightTogglePending(entityId);
-          applyLocalToggle(readMeasuredOn(entity, nextIsOn));
-        },
-        onRollback: (reason, entity) => {
-          pending.clearLightTogglePending(entityId);
-          applyLocalToggle(readMeasuredOn(entity, currentIsOn));
-          reportUnconfirmedCommand(reason, t('command.light.state'));
-        },
-      });
-      return;
-    }
-
+    if (!isHaConnected || !entityId) return;
+    const liveEntity = store.getEntity(entityId);
+    const currentIsOn =
+      typeof liveEntity?.toggleOn === 'boolean'
+        ? liveEntity.toggleOn
+        : targetWidget?.isOn ?? false;
+    const nextIsOn = !currentIsOn;
+    void commandCoordinator.run({
+      key: `light-toggle:${entityId}`,
+      entityId,
+      domain: 'light',
+      service: 'toggle',
+      timeoutMs: LIGHT_TOGGLE_PENDING_TTL_MS,
+      onOptimistic: () => {
+        // Record that a command is in flight. The widget is not touched: it
+        // is only ever written from a state the light actually reported, on
+        // confirmation or on rollback below.
+        pending.setLightTogglePending(entityId, nextIsOn);
+      },
+      send: () => callHaService('light', 'toggle', { entity_id: entityId }),
+      confirm: (entity) => {
+        const confirmedOn =
+          typeof entity?.toggleOn === 'boolean'
+            ? entity.toggleOn
+            : normalizeLower(entity?.state) === 'on';
+        return confirmedOn === nextIsOn;
+      },
+      onConfirmed: (entity) => {
+        pending.clearLightTogglePending(entityId);
+        applyLocalToggle(readMeasuredOn(entity, nextIsOn));
+      },
+      onRollback: (reason, entity) => {
+        pending.clearLightTogglePending(entityId);
+        applyLocalToggle(readMeasuredOn(entity, currentIsOn));
+        reportUnconfirmedCommand(reason, t('command.light.state'));
+      },
+    });
   };
 
   const toggleSwitchEntity = (widget?: Widget) => {
@@ -120,46 +117,44 @@ export function createLightSwitchToggleCommands({
             'on' || Boolean(targetWidget.isOn);
     const nextIsOn = !currentIsOn;
 
-    if (isHaConnected && entityId) {
-      const entityDomain = entityId.split('.')[0]?.trim() || 'homeassistant';
-      const serviceDomain = ['switch', 'input_boolean', 'fan'].includes(entityDomain)
-        ? entityDomain
-        : 'homeassistant';
-      const service = nextIsOn ? 'turn_on' : 'turn_off';
-      void commandCoordinator.run({
-        key: `switch-toggle:${entityId}`,
-        entityId,
-        domain: serviceDomain,
-        service,
-        timeoutMs: SWITCH_TOGGLE_PENDING_TTL_MS,
-        onOptimistic: () => {
-          // As with the light: a command in flight is recorded, a state is not
-          // predicted.
-          pending.setSwitchTogglePending(entityId, nextIsOn);
-        },
-        send: () => callHaService(serviceDomain, service, { entity_id: entityId }),
-        confirm: (entity) => {
-          const confirmedOn =
-            typeof entity?.toggleOn === 'boolean'
-              ? entity.toggleOn
-              : normalizeLower(entity?.state) === 'on';
-          return confirmedOn === nextIsOn;
-        },
-        onConfirmed: (entity) => {
-          pending.clearSwitchTogglePending(entityId);
-          applyLocalToggle(readMeasuredOn(entity, nextIsOn));
-        },
-        onRollback: (reason, entity) => {
-          pending.clearSwitchTogglePending(entityId);
-          applyLocalToggle(readMeasuredOn(entity, currentIsOn));
-          reportUnconfirmedCommand(
-            reason,
-            t('command.device.state'),
-          );
-        },
-      });
-      return;
-    }
+    if (!isHaConnected || !entityId) return;
+    const entityDomain = entityId.split('.')[0]?.trim() || 'homeassistant';
+    const serviceDomain = ['switch', 'input_boolean', 'fan'].includes(entityDomain)
+      ? entityDomain
+      : 'homeassistant';
+    const service = nextIsOn ? 'turn_on' : 'turn_off';
+    void commandCoordinator.run({
+      key: `switch-toggle:${entityId}`,
+      entityId,
+      domain: serviceDomain,
+      service,
+      timeoutMs: SWITCH_TOGGLE_PENDING_TTL_MS,
+      onOptimistic: () => {
+        // As with the light: a command in flight is recorded, a state is not
+        // predicted.
+        pending.setSwitchTogglePending(entityId, nextIsOn);
+      },
+      send: () => callHaService(serviceDomain, service, { entity_id: entityId }),
+      confirm: (entity) => {
+        const confirmedOn =
+          typeof entity?.toggleOn === 'boolean'
+            ? entity.toggleOn
+            : normalizeLower(entity?.state) === 'on';
+        return confirmedOn === nextIsOn;
+      },
+      onConfirmed: (entity) => {
+        pending.clearSwitchTogglePending(entityId);
+        applyLocalToggle(readMeasuredOn(entity, nextIsOn));
+      },
+      onRollback: (reason, entity) => {
+        pending.clearSwitchTogglePending(entityId);
+        applyLocalToggle(readMeasuredOn(entity, currentIsOn));
+        reportUnconfirmedCommand(
+          reason,
+          t('command.device.state'),
+        );
+      },
+    });
   };
 
   return { toggleLightEntity, toggleSwitchEntity };

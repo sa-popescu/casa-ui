@@ -46,12 +46,10 @@ export function createLightBrightnessCommands({
     const targetWidget = activeWidget;
     const entityId = targetWidget?.kind === 'light' ? targetWidget.entityId : undefined;
     const safeValue = clamp(Math.round(value), 0, 100);
-    if (isHaConnected && entityId) {
-      pending.setLightBrightnessPending(entityId, safeValue);
-      pending.setLightPowerPendingIfChanged(entityId, safeValue > 0);
-      scheduleHaLightBrightness(entityId, safeValue, options);
-      return;
-    }
+    if (!isHaConnected || !entityId) return;
+    pending.setLightBrightnessPending(entityId, safeValue);
+    pending.setLightPowerPendingIfChanged(entityId, safeValue > 0);
+    scheduleHaLightBrightness(entityId, safeValue, options);
   };
 
   const handleWidgetBrightnessChange = (widget: Widget, value: number) => {
@@ -99,61 +97,57 @@ export function createLightBrightnessCommands({
       });
     };
 
-    if (isHaConnected && widget.entityId) {
-      pending.setLightBrightnessPending(widget.entityId, safeValue);
-      pending.setLightPowerPendingIfChanged(widget.entityId, nextOn);
-      scheduleHaLightBrightness(widget.entityId, safeValue);
-      applyLocal();
-      return;
-    }
+    if (!isHaConnected || !widget.entityId) return;
+    pending.setLightBrightnessPending(widget.entityId, safeValue);
+    pending.setLightPowerPendingIfChanged(widget.entityId, nextOn);
+    scheduleHaLightBrightness(widget.entityId, safeValue);
+    applyLocal();
   };
 
   const setLightWhite = (value: number, options?: LightCommandOptions) => {
     const targetWidget = activeWidget;
     const entityId = targetWidget?.kind === 'light' ? targetWidget.entityId : undefined;
     const safeValue = clamp(Math.round(value), 0, 100);
-    if (isHaConnected && entityId) {
-      pending.setLightBrightnessPending(entityId, safeValue);
-      pending.setLightPowerPendingIfChanged(entityId, safeValue > 0);
-      if (safeValue <= 0) {
-        scheduleHaLightBrightness(entityId, safeValue, options);
-        return;
-      }
-      void commandCoordinator.run({
-        key: `light-white:${entityId}`,
-        entityId,
-        domain: 'light',
-        service: 'turn_on',
-        timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
-        send: () =>
-          callHaService('light', 'turn_on', {
-            entity_id: entityId,
-            white: percentToHaBrightness(safeValue),
-            ...buildLightCommandOptionsPayload(options),
-          }),
-        confirm: (entity) => {
-          const brightness =
-            typeof entity?.brightness === 'number'
-              ? entity.brightness
-              : typeof entity?.numericValue === 'number'
-                ? entity.numericValue
-                : undefined;
-          return almostEqual(brightness, safeValue, 2);
-        },
-        onConfirmed: () =>
-          pending.clearLightCommandPending(entityId, { brightness: true, toggle: true }),
-        onRollback: (reason) => {
-          if (reason !== 'superseded') {
-            pending.clearLightCommandPending(entityId, { brightness: true, toggle: true });
-          }
-          reportUnconfirmedCommand(
-            reason,
-            t('command.light.white'),
-          );
-        },
-      });
+    if (!isHaConnected || !entityId) return;
+    pending.setLightBrightnessPending(entityId, safeValue);
+    pending.setLightPowerPendingIfChanged(entityId, safeValue > 0);
+    if (safeValue <= 0) {
+      scheduleHaLightBrightness(entityId, safeValue, options);
       return;
     }
+    void commandCoordinator.run({
+      key: `light-white:${entityId}`,
+      entityId,
+      domain: 'light',
+      service: 'turn_on',
+      timeoutMs: LIGHT_BRIGHTNESS_PENDING_TTL_MS,
+      send: () =>
+        callHaService('light', 'turn_on', {
+          entity_id: entityId,
+          white: percentToHaBrightness(safeValue),
+          ...buildLightCommandOptionsPayload(options),
+        }),
+      confirm: (entity) => {
+        const brightness =
+          typeof entity?.brightness === 'number'
+            ? entity.brightness
+            : typeof entity?.numericValue === 'number'
+              ? entity.numericValue
+              : undefined;
+        return almostEqual(brightness, safeValue, 2);
+      },
+      onConfirmed: () =>
+        pending.clearLightCommandPending(entityId, { brightness: true, toggle: true }),
+      onRollback: (reason) => {
+        if (reason !== 'superseded') {
+          pending.clearLightCommandPending(entityId, { brightness: true, toggle: true });
+        }
+        reportUnconfirmedCommand(
+          reason,
+          t('command.light.white'),
+        );
+      },
+    });
   };
 
   return { setLightBrightness, handleWidgetBrightnessChange, setLightWhite };

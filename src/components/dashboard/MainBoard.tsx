@@ -37,13 +37,13 @@ import { whenIdle } from '../../utils/whenIdle';
 import { useHaConnection, type HaConnection } from './mainboard/useHaConnection';
 import { useMainBoardShell } from './mainboard/useMainBoardShell';
 
+// Loaded apart from the shell: see watchesNewAppliances below.
+const NewApplianceWatcher = lazy(() => import('../../compact/equipment/appliances/NewApplianceWatcher'));
+
 /**
  * The board: the connection to Home Assistant, whose states (an external
  * store) and registries the screens below read for themselves.
  */
-// Loaded apart from the shell: see watchesNewAppliances below.
-const NewApplianceWatcher = lazy(() => import('../../compact/equipment/appliances/NewApplianceWatcher'));
-
 export function MainBoard() {
   const profileSettings = useProfileSettings();
   // How a tile that is on looks on this device (Settings › Appearance).
