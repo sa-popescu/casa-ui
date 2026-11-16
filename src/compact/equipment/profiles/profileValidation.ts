@@ -2,7 +2,10 @@ import { SUPPORTED_LOCALES } from '../../../i18n/I18nProvider';
 import { compilePattern } from './compileProfile';
 import { ICON_NAMES, STATUS_PRESET_NAMES, isBlockType } from './profileCatalogue';
 import type {
+  ActionData,
+  ActionTarget,
   ActiveRule,
+  ApplianceAction,
   ApplianceProfile,
   BlockSpec,
   DeviceCondition,
@@ -176,6 +179,73 @@ export function parseQuick(value: unknown): QuickAction | null {
   return quick;
 }
 
+const ACTION_ID = /^[a-z0-9_]{1,24}$/;
+const ENTITY_ID = /^[a-z][a-z0-9_]{0,39}\.[a-z0-9_]{1,200}$/;
+const FIELD_NAME = /^[a-z][a-z0-9_]{0,63}$/;
+// Never in an action's data: the target is the action's own, and Home
+// Assistant would read any of these as another one.
+const TARGET_FIELDS = new Set(['entity_id', 'device_id', 'area_id', 'floor_id', 'label_id', 'target', 'variables']);
+const MAX_ACTIONS = 12;
+const MAX_ACTION_DATA = 20;
+
+/** An action's fixed data: plain values only, no target. */
+export function parseActionData(value: unknown): ActionData | null {
+  if (!isRecord(value)) return null;
+  const entries = Object.entries(value);
+  const plain = (entry: unknown) => typeof entry === 'boolean' || (typeof entry === 'string' && entry.length <= 200) || finiteNumber(entry, -1e9, 1e9) !== null;
+  if (entries.length > MAX_ACTION_DATA || !entries.every(([key, entry]) => FIELD_NAME.test(key) && !TARGET_FIELDS.has(key) && plain(entry))) return null;
+  return Object.fromEntries(entries) as ActionData;
+}
+
+function parseActionTarget(value: unknown, targets: 'slot' | 'entity'): ActionTarget | null {
+  if (!isRecord(value) || Object.keys(value).length !== 1) return null;
+  if (targets === 'slot') return typeof value.slot === 'string' && SLOT_NAME.test(value.slot) ? { slot: value.slot } : null;
+  return typeof value.entity === 'string' && ENTITY_ID.test(value.entity) ? { entity: value.entity } : null;
+}
+
+/**
+ * One action as stored, or null. A kind's actions call a part of the
+ * appliance ('slot'); one device's call an entity ('entity'). Which domains
+ * and services may be called is the action model's business, checked when
+ * the page draws it and again when it is pressed.
+ */
+export function parseAction(value: unknown, targets: 'slot' | 'entity'): ApplianceAction | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || !ACTION_ID.test(value.id)) return null;
+  const label = parseProfileText(value.label);
+  const icon = ICON_NAMES.includes(value.icon as (typeof ICON_NAMES)[number]) ? (value.icon as string) : null;
+  const target = parseActionTarget(value.target, targets);
+  if (!label || !icon || !target || typeof value.service !== 'string' || !SERVICE.test(value.service)) return null;
+  const action: ApplianceAction = { id: value.id, label, icon, target, service: value.service };
+  if (value.data !== undefined) {
+    const data = parseActionData(value.data);
+    if (!data) return null;
+    if (Object.keys(data).length > 0) action.data = data;
+  }
+  if (value.who === 'admins') action.who = 'admins';
+  if (value.confirm === true) action.confirm = true;
+  return action;
+}
+
+/** A list of actions: the ones that check out, each id once, in order. */
+export function parseActions(value: unknown, targets: 'slot' | 'entity'): ApplianceAction[] | null {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  return value
+    .slice(0, MAX_ACTIONS)
+    .map((entry) => parseAction(entry, targets))
+    .filter((action): action is ApplianceAction => {
+      if (!action || seen.has(action.id)) return false;
+      seen.add(action.id);
+      return true;
+    });
+}
+
+/** Action ids, each once (a device leaving a kind's actions out). */
+export function parseActionIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && ACTION_ID.test(id)))].slice(0, MAX_ACTIONS);
+}
+
 export function parseBlocks(value: unknown): BlockSpec[] | null {
   if (Array.isArray(value) && value.length === 0) return [];
   return list(value, (entry) => (isRecord(entry) && typeof entry.type === 'string' && isBlockType(entry.type) ? { type: entry.type } : null), 20);
@@ -193,6 +263,7 @@ const FIELD_PARSERS: Record<string, (value: unknown) => unknown> = {
   active: parseActive,
   attention: (value) => list(value, parseSelector),
   quick: parseQuick,
+  actions: (value) => parseActions(value, 'slot'),
   blocks: parseBlocks,
   layout: (value) => (value === 'columns' || value === 'wide' ? value : null),
   universalPlayer: (value) => (typeof value === 'boolean' ? value : null),
@@ -226,6 +297,7 @@ export function completeProfile(id: string, fields: Parsed): ApplianceProfile | 
     ...(fields.active ? { active: fields.active } : {}),
     ...(fields.attention ? { attention: fields.attention } : {}),
     ...(fields.quick ? { quick: fields.quick } : {}),
+    ...(fields.actions && fields.actions.length > 0 ? { actions: fields.actions } : {}),
     ...(fields.layout ? { layout: fields.layout } : {}),
     ...(fields.universalPlayer !== undefined ? { universalPlayer: fields.universalPlayer } : {}),
   };

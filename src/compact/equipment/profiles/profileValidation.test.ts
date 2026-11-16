@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern, compileSelector, isSafePattern, MAX_PATTERN_LENGTH, stripMarks } from './compileProfile';
-import { completeProfile, parseCondition, parseProfileFields, parseQuick, parseSelector } from './profileValidation';
+import { parseDeviceEdits } from './deviceEdits';
+import { completeProfile, parseAction, parseActions, parseCondition, parseProfileFields, parseQuick, parseSelector } from './profileValidation';
 
 describe('a profile read from the shared configuration', () => {
   it('keeps the parts that check out and drops the others', () => {
@@ -92,5 +93,50 @@ describe('patterns Casa UI agrees to run', () => {
     expect(compilePattern('usa')!.test(stripMarks('Ușă'))).toBe(true);
     // Both encodings of the Romanian letter read the same.
     expect(stripMarks('ş')).toBe(stripMarks('ș'));
+  });
+});
+
+describe('actions read from the shared configuration', () => {
+  const action = { id: 'double', label: { text: { en: 'Double portion' } }, icon: 'paw-print', target: { slot: 'amount' }, service: 'set_value', data: { value: 2 } };
+
+  it("takes a kind's action on a part, and one device's on an entity", () => {
+    expect(parseAction(action, 'slot')).toEqual(action);
+    expect(parseAction(action, 'entity')).toBeNull();
+    const own = { ...action, target: { entity: 'script.feed_morning' }, service: 'turn_on', data: undefined, who: 'admins', confirm: true };
+    expect(parseAction(own, 'entity')).toEqual({ ...own, data: undefined });
+    expect(parseAction(own, 'slot')).toBeNull();
+  });
+
+  it('never takes a target, a list or an object from the data', () => {
+    expect(parseAction({ ...action, data: { value: 2, entity_id: 'lock.front_door' } }, 'slot')).toBeNull();
+    expect(parseAction({ ...action, data: { variables: 'x' } }, 'slot')).toBeNull();
+    expect(parseAction({ ...action, data: { value: [1, 2] } }, 'slot')).toBeNull();
+    expect(parseAction({ ...action, data: { value: { nested: 1 } } }, 'slot')).toBeNull();
+  });
+
+  it('refuses a malformed id, target, service or icon', () => {
+    expect(parseAction({ ...action, id: 'Double portion' }, 'slot')).toBeNull();
+    expect(parseAction({ ...action, target: { slot: 'amount', entity: 'number.x' } }, 'slot')).toBeNull();
+    expect(parseAction({ ...action, target: { entity: 'not an entity' } }, 'entity')).toBeNull();
+    expect(parseAction({ ...action, service: 'set value' }, 'slot')).toBeNull();
+    expect(parseAction({ ...action, icon: 'no-such-icon' }, 'slot')).toBeNull();
+    // Only "admins" is stored; everyone is the default.
+    expect(parseAction({ ...action, who: 'everyone' }, 'slot')).toEqual(action);
+  });
+
+  it('keeps the actions that check out, each id once, at most twelve', () => {
+    const many = Array.from({ length: 14 }, (_, index) => ({ ...action, id: `a${index}` }));
+    expect(parseActions([action, { ...action, service: '' }, action], 'slot')).toEqual([action]);
+    expect(parseActions(many, 'slot')).toHaveLength(12);
+    expect(parseActions('nope', 'slot')).toBeNull();
+    expect(parseProfileFields({ actions: [] }).actions).toEqual([]);
+  });
+
+  it("keeps one device's actions and the kind's ones it leaves out", () => {
+    const own = { ...action, id: 'morning', target: { entity: 'script.feed_morning' }, service: 'turn_on', data: undefined };
+    expect(parseDeviceEdits({ hiddenActions: ['double', 'double', 'Bad id'], actions: [own, action] })).toEqual({
+      hiddenActions: ['double'],
+      actions: [{ ...own, data: undefined }],
+    });
   });
 });

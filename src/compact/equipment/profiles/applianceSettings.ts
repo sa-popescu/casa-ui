@@ -18,13 +18,16 @@ import type { ApplianceProfile } from './profileTypes';
  *   (absent until an administrator's session first writes it);
  * - rules: what counts as an appliance at all.
  *
- * Version 1 had only `hidden`, at the same place, so it reads as is. Every
- * part is checked when read; what does not check out is left out. A change
- * may also take an optional part away from a built-in profile (no card
- * action, say): stored as null, read as the part being absent.
+ * Version 1 had only `hidden`, at the same place, and version 2 had no
+ * actions, so both read as they are. Version 3 came with the actions: a Casa
+ * UI from before them would drop them when writing the document back, so it
+ * takes a version 3 document as newer and never writes it. Every part is
+ * checked when read; what does not check out is left out. A change may also
+ * take an optional part away from a built-in profile (no card action, say):
+ * stored as null, read as the part being absent.
  */
 
-export const APPLIANCE_SETTINGS_VERSION = 2;
+export const APPLIANCE_SETTINGS_VERSION = 3;
 const MAX_HIDDEN = 200;
 const MAX_PROFILES = 60;
 const MAX_DEVICES = 300;

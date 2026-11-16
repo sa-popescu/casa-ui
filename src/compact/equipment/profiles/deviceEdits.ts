@@ -1,8 +1,12 @@
+import { parseActionIds, parseActions } from './profileValidation';
+import type { ApplianceAction } from './profileTypes';
+
 /**
  * What the household changed about one appliance, over its profile: the kind
- * it is said to be, and how its page shows its entities (another name, left
- * off the page, pinned on top, moved to another group). Stored per device id
- * in the shared appliance settings; nothing here touches Home Assistant.
+ * it is said to be, how its page shows its entities (another name, left off
+ * the page, pinned on top, moved to another group) and its actions (the
+ * kind's ones it leaves out, and its own). Stored per device id in the shared
+ * appliance settings; nothing here touches Home Assistant.
  */
 
 export type EntityGroup = 'control' | 'config' | 'diagnostic';
@@ -18,6 +22,11 @@ export type DeviceEdits = {
   pinned?: string[];
   // By entity id: the group of plain rows it is listed in.
   groups?: Record<string, EntityGroup>;
+  // The ids of the kind's actions this device leaves out.
+  hiddenActions?: string[];
+  // Actions of this device alone, on one of its entities or on a script,
+  // a scene or a button of the house.
+  actions?: ApplianceAction[];
 };
 
 const PROFILE_ID = /^[a-z][a-z0-9_]{0,39}$/;
@@ -60,12 +69,16 @@ export function parseDeviceEdits(value: unknown): DeviceEdits | null {
   if (pinned.length > 0) edits.pinned = pinned;
   const groups = byEntity(value.groups, (entry) => (GROUPS.includes(entry as EntityGroup) ? (entry as EntityGroup) : undefined));
   if (Object.keys(groups).length > 0) edits.groups = { ...groups };
+  const hiddenActions = parseActionIds(value.hiddenActions);
+  if (hiddenActions.length > 0) edits.hiddenActions = hiddenActions;
+  const actions = parseActions(value.actions, 'entity');
+  if (actions && actions.length > 0) edits.actions = actions;
   return Object.keys(edits).length > 0 ? edits : null;
 }
 
 /** Whether the page of the device was changed (its kind apart). */
 export function hasPageEdits(edits: DeviceEdits | undefined) {
-  return Boolean(edits && (edits.names || edits.hidden || edits.pinned || edits.groups));
+  return Boolean(edits && (edits.names || edits.hidden || edits.pinned || edits.groups || edits.hiddenActions || edits.actions));
 }
 
 type EditableEntity = { entityId: string; label: string; category: 'config' | 'diagnostic' | null };

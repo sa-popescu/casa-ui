@@ -72,6 +72,35 @@ export type QuickAction = {
   label: ProfileText;
 };
 
+/**
+ * What an action calls. On a kind it is a part of the appliance (a slot), so
+ * the kind carries to another house; on one device it is an entity, of that
+ * device or a script, a scene or a button of the house (actions/actionModel.ts).
+ */
+export type ActionTarget = { slot: string } | { entity: string };
+
+export type ActionData = Record<string, string | number | boolean>;
+
+/** A button on the appliance's page that calls one Home Assistant service with fixed data. */
+export type ApplianceAction = {
+  // Steady among the actions of one kind or one device: their order, a device
+  // leaving a kind's action out and the page's keys go by it.
+  id: string;
+  label: ProfileText;
+  // A name from the icon catalogue (profileIcons.ts).
+  icon: string;
+  target: ActionTarget;
+  // A service of the target entity's own domain ("set_value", "press").
+  service: string;
+  // The service's fields, checked against what Home Assistant says it takes.
+  // The entity comes from the target, never from here.
+  data?: ActionData;
+  // Who may press it; everyone when left out.
+  who?: 'everyone' | 'admins';
+  // Asks before it is sent; a cover always asks.
+  confirm?: boolean;
+};
+
 export type BlockSpec = { type: string };
 
 export type ApplianceProfile = {
@@ -94,6 +123,8 @@ export type ApplianceProfile = {
   // Sensors that need someone when on, besides the problem, safety, leak, smoke and gas ones.
   attention?: EntitySelector[];
   quick?: QuickAction;
+  // Buttons on the page of every appliance of this kind, in order.
+  actions?: ApplianceAction[];
   // The page, top to bottom; every entity no block draws is listed under them.
   blocks: BlockSpec[];
   // 'wide' for blocks drawn in two columns of their own (the TV, the litter box).

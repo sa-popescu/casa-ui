@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { parseApplianceSettings, serializeApplianceSettings } from '../profiles/applianceSettings';
+import { isNewerApplianceDocument, parseApplianceSettings, serializeApplianceSettings } from '../profiles/applianceSettings';
 import { applianceAttention, discoverAppliances, isApplianceActive, slotEntity } from './applianceModel';
 
 // A house like the one Casa UI was built for, trimmed to what the rules read.
@@ -153,9 +153,18 @@ describe('the appliance settings', () => {
     expect(parseApplianceSettings(null).hidden).toEqual([]);
   });
 
-  it('reads the first version as is and writes the second', () => {
+  it('reads the earlier versions as they are and writes the third', () => {
     const settings = parseApplianceSettings({ version: 1, hidden: ['abc'] });
     expect(settings).toEqual({ hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
-    expect(serializeApplianceSettings(settings)).toEqual({ version: 2, hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
+    expect(parseApplianceSettings({ version: 2, hidden: ['abc'] })).toEqual(settings);
+    expect(serializeApplianceSettings(settings)).toEqual({ version: 3, hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
+  });
+
+  // The actions came with version 3: a build that knows version 2 at most
+  // takes a version 3 document as newer and leaves it alone, as this one
+  // does with version 4.
+  it('never writes back a document of a later version than its own', () => {
+    expect(isNewerApplianceDocument({ version: 3 })).toBe(false);
+    expect(isNewerApplianceDocument({ version: 4 })).toBe(true);
   });
 });
