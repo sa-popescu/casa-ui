@@ -1,5 +1,23 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Kinds of appliance › "Appliances no kind recognises" edits every rule of
+  what counts as an appliance, not only the plain page and the integrations
+  left out: under Advanced, the Home Assistant domains that keep a device
+  out (cameras), the controls that make an unrecognised device an
+  appliance, and the ones that have pages of their own (lights, blinds,
+  locks, the alarm, players), each with the devices of the house it decides
+  now. Changes stay a draft with the appliances that would come and go
+  listed, until Save; each changed list has its own Original.
+
+### Changed
+
+- The plain page switch and the integrations left out no longer save the
+  moment they are changed: they go through the same draft and Save.
+
 ## 1.10.0 - 2026-11-17
 
 ### Added

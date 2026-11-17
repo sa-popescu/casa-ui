@@ -38,11 +38,14 @@ type PickManyProps = {
   values: readonly string[];
   options: readonly string[];
   optionLabel?: (value: string) => string;
+  // What the empty list's picker says: "any" for a condition, where nothing
+  // picked means anything goes; a list where nothing means none says otherwise.
+  emptyLabel?: string;
   onChange: (values: string[]) => void;
 };
 
 /** Several values picked from what the house has; a value no longer in the house stays until removed. */
-export function PickMany({ label, values, options, optionLabel = (value) => value, onChange }: PickManyProps) {
+export function PickMany({ label, values, options, optionLabel = (value) => value, emptyLabel, onChange }: PickManyProps) {
   const { t } = useI18n();
   const id = useId();
   const free = options.filter((option) => !values.includes(option));
@@ -65,7 +68,7 @@ export function PickMany({ label, values, options, optionLabel = (value) => valu
           disabled={free.length === 0}
           onChange={(event) => event.target.value && onChange([...values, event.target.value])}
         >
-          <option value="">{t(values.length === 0 ? 'equipment.types.pickAny' : 'equipment.types.pickAdd')}</option>
+          <option value="">{values.length === 0 ? emptyLabel ?? t('equipment.types.pickAny') : t('equipment.types.pickAdd')}</option>
           {free.map((option) => (
             <option key={option} value={option}>{optionLabel(option)}</option>
           ))}

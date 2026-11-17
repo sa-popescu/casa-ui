@@ -572,3 +572,41 @@
   font-size: 0.75rem;
   color: var(--ui-text-secondary);
 }
+
+/* The rules for what counts as an appliance (RulesSection): each list with
+   its explanation, its example from the house and, once changed, its
+   own Original; the domain lists folded under "Advanced". */
+.cx-pe-rule {
+  display: flex;
+  flex-direction: column;
+  gap: 0.375rem;
+}
+
+.cx-pe-rule__changed {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cx-pe-advanced {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--ui-separator);
+}
+
+.cx-pe-advanced > summary {
+  min-height: 2.75rem;
+  display: flex;
+  align-items: center;
+  font-size: 0.875rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+/* A details element does not lay out its content as flex everywhere. */
+.cx-pe-advanced > .cx-pe-rule {
+  margin-top: 0.75rem;
+}

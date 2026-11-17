@@ -31,6 +31,17 @@ Assistant's device registry:
 - the household can also say which profile a device is, whatever it looks
   like.
 
+The integrations skipped, the excluded domains, whether the generic profile
+takes anything, and its two domain lists are the household's `rules`
+(`ApplianceRules`, Casa UI's in `DEFAULT_APPLIANCE_RULES`). Kinds of
+appliance edits them all (`profileEditor/RulesSection.tsx`): the plain page
+and the integrations in view, the three domain lists under "Advanced", each
+with its explanation and the devices of the house it decides now. A change
+stays a draft, with the appliances a save would bring in and take out
+(`profileEditor/rulesModel.ts`), until Save; each changed list has its own
+"Original", and leaving with a draft asks first. Only the rules that differ
+from Casa UI's are stored, so the others follow its later versions.
+
 A condition is one of `{ entity: selector, includeHidden? }` (the device has
 such an entity), `{ text: pattern }` (its name, the name given to it, its
 model or its maker) or `{ platform: [...] }` (its integration). Weights carry
@@ -376,5 +387,4 @@ is left out of a built-in profile's version name while it has none.
 
 ## Next
 
-The domain lists of the rules in the interface, and languages added at run
-time.
+Languages added at run time.

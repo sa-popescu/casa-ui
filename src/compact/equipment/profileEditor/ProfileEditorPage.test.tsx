@@ -12,6 +12,9 @@ import { ProfilesListPage } from './ProfilesListPage';
 
 beforeEach(() => window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en'));
 afterEach(cleanup);
+// Every test draws the whole editor (seven sections, a preview of the house):
+// past the default 5 s when the machine is busy with the rest of the suite.
+vi.setConfig({ testTimeout: 15_000 });
 
 const house = { entities: applianceHouse.entities, devices: applianceHouse.devices, states: applianceHouse.states };
 
