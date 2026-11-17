@@ -936,7 +936,7 @@ async def test_the_player_itself_refuses_every_command_while_casa_ui_is_not_open
 async def test_every_entity_has_a_name_in_strings_json_and_in_each_of_the_four_languages(
     hass: HomeAssistant, page: MockHAClientWebSocket, casaui_entry: MockConfigEntry
 ) -> None:
-    # The house mode select and a device's six.
+    # The house mode select, the consumables' sensor and a device's six.
     entries = er.async_entries_for_config_entry(er.async_get(hass), casaui_entry.entry_id)
     keyed = sorted((entry.domain, entry.translation_key) for entry in entries if entry.translation_key)
 

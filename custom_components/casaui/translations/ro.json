@@ -47,6 +47,9 @@
           "black": "Ecran negru",
           "hidden": "În fundal"
         }
+      },
+      "consumables": {
+        "name": "Consumabile Casa UI"
       }
     },
     "binary_sensor": {

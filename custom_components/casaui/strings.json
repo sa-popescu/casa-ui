@@ -47,6 +47,9 @@
           "black": "Black screen",
           "hidden": "In the background"
         }
+      },
+      "consumables": {
+        "name": "Casa UI consumables"
       }
     },
     "binary_sensor": {

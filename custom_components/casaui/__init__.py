@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .client_log import async_register_client_log
+from .consumables import async_register_consumables
 from .devices import async_register_devices
 from .entity_reports import async_register_entity_reports
 from .const import (
@@ -269,6 +270,11 @@ async def async_setup_entry(
         # The notification rules' store and commands; the rules run per entry.
         async_register_notifications(hass)
         domain_data["notifications_registered"] = True
+    if not domain_data.get("consumables_registered"):
+        # When the appliances' consumables were replaced: the store read by
+        # the sensor platform below, and the command anyone may use.
+        await async_register_consumables(hass)
+        domain_data["consumables_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(

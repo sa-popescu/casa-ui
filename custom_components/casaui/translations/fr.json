@@ -47,6 +47,9 @@
           "black": "Écran noir",
           "hidden": "En arrière-plan"
         }
+      },
+      "consumables": {
+        "name": "Consommables Casa UI"
       }
     },
     "binary_sensor": {

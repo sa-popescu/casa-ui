@@ -47,6 +47,9 @@
           "black": "Schermo nero",
           "hidden": "In background"
         }
+      },
+      "consumables": {
+        "name": "Materiali di consumo Casa UI"
       }
     },
     "binary_sensor": {
