@@ -6,10 +6,11 @@ import type { HaEntityStateMap } from '../../../types/ha';
 import { useHaServices } from '../../shell/HaApiContext';
 import { actionProblem, blocksSave } from '../actions/actionModel';
 import type { DeviceEdits, EntityGroup } from '../profiles/deviceEdits';
-import type { ApplianceAction } from '../profiles/profileTypes';
+import type { ApplianceAction, StatusLine } from '../profiles/profileTypes';
 import { RowActions, moved } from '../profileEditor/editorParts';
 import type { Appliance, ApplianceEntity } from './applianceModel';
 import { DeviceActionsEditor } from './DeviceActionsEditor';
+import { DeviceStatusEditor } from './DeviceStatusEditor';
 
 /**
  * "Edit page" on one appliance, for administrators: another name for a
@@ -21,10 +22,11 @@ import { DeviceActionsEditor } from './DeviceActionsEditor';
  * The device's actions are part of its page too (DeviceActionsEditor): the
  * kind's ones it leaves out and its own, written back with the rest. One of
  * its own without a label or a service stops the save (it would not read
- * back); one Home Assistant would not take now says so in its row.
+ * back); one Home Assistant would not take now says so in its row. So is the
+ * line under its name (DeviceStatusEditor): its kind's, or one of its own.
  */
 
-export type PageEdits = Pick<DeviceEdits, 'names' | 'hidden' | 'pinned' | 'groups' | 'hiddenActions' | 'actions'>;
+export type PageEdits = Pick<DeviceEdits, 'names' | 'hidden' | 'pinned' | 'groups' | 'hiddenActions' | 'actions' | 'status'>;
 
 type Draft = {
   names: Record<string, string>;
@@ -33,6 +35,7 @@ type Draft = {
   groups: Record<string, EntityGroup>;
   hiddenActions: string[];
   actions: ApplianceAction[];
+  status?: StatusLine;
 };
 
 const GROUPS: readonly EntityGroup[] = ['control', 'config', 'diagnostic'];
@@ -52,6 +55,7 @@ function draftOf(appliance: Appliance, stored: DeviceEdits | undefined): Draft {
     // As stored: one whose target is away for now is kept, not dropped.
     hiddenActions: stored?.hiddenActions ?? [],
     actions: stored?.actions ?? [],
+    ...(stored?.status ? { status: stored.status } : {}),
   };
   appliance.entities.forEach((entity) => {
     if (entity.label !== entity.defaultLabel) draft.names[entity.entityId] = entity.label;
@@ -86,6 +90,7 @@ export function pageEditsOf(draft: Draft, entities: readonly ApplianceEntity[]):
     ...(Object.keys(groups).length > 0 ? { groups } : {}),
     ...(draft.hiddenActions.length > 0 ? { hiddenActions: draft.hiddenActions } : {}),
     ...(draft.actions.length > 0 ? { actions: draft.actions } : {}),
+    ...(draft.status ? { status: draft.status } : {}),
   };
 }
 
@@ -135,6 +140,18 @@ export function AppliancePageEditor({ appliance, states, stored, onSave, onClose
         <h2 className="cx-eq-panel__title">{t('equipment.page.editing', { name: appliance.name })}</h2>
         <p className="cx-pe-hint">{t('equipment.page.hint')}</p>
       </section>
+
+      <DeviceStatusEditor
+        appliance={appliance}
+        states={states}
+        status={draft.status}
+        onChange={(status) =>
+          setDraft((current) => {
+            const { status: _previous, ...rest } = current;
+            return status ? { ...rest, status } : rest;
+          })
+        }
+      />
 
       {pinned.length > 0 ? (
         <section className="cx-eq-panel">

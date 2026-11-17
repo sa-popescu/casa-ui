@@ -52,9 +52,10 @@ those names are the steady part.
 
 ## What a profile draws
 
-- `status`: one of the presets in `appliances/statusPresets.ts`, which put
-  the appliance in one line from its slots (the AC's mode and room
-  temperature, a plug's watts);
+- `status`: the line under its name on the card and on top of its page,
+  either the name of one of Casa UI's lines (`status/builtInLines.ts`) or a
+  line of the household's own, both made of parts read from its slots (the
+  AC's mode and room temperature, a plug's watts; see Status lines below);
 - `active`: when the card counts as running (an entity of a slot in `is`, or
   in none of `isNot`);
 - `attention`: sensors that need someone when on, besides the problem,
@@ -74,12 +75,12 @@ block written once; after that any profile can use it.
 
 ## The shared document
 
-`equipment.appliances` in the shared app configuration, version 3
+`equipment.appliances` in the shared app configuration, version 4
 (`profiles/applianceSettings.ts`):
 
 ```json
 {
-  "version": 3,
+  "version": 4,
   "hidden": ["<device id>"],
   "profiles": {
     "fridge": { "icon": "thermometer" },
@@ -100,12 +101,14 @@ block written once; after that any profile can use it.
 ```
 
 A built-in id takes only the parts given; a new id needs a name, an icon, a
-match, slots, a status preset and blocks, or it is left out. Version 1 had
+match, slots, a status line and blocks, or it is left out. Version 1 had
 only `hidden`, at the same place, and version 2 had no actions, so both
 read as they are. Version 3 came with the actions: a Casa UI from before
 them keeps only the fields it knows when it writes the document back, so it
 would drop them; it takes a version 3 document as newer and leaves it
-alone (shown, never written). Everything is checked
+alone (shown, never written). Version 4 came with the household's own status
+lines (a profile's `status` as a line, a device's `status`), for the same
+reason. Everything is checked
 when read (`profileValidation.ts`): a part that does not check out is
 dropped, and a built-in profile keeps its own; names are the household's
 words (catalogue keys are for the built-in profiles); patterns must compile
@@ -146,8 +149,8 @@ code is in `src/compact/equipment/profileEditor/`:
 - `ProfilesListPage`: every kind with what it is (from Casa UI, changed, the
   household's own, switched off) and how many devices it has now; a copy of
   any kind starts a new one; the rules for devices no kind recognises;
-- `ProfileEditorPage`: one page, five sections (name and icon, recognition,
-  parts, card, page). `editorModel.ts` holds the logic without React and is
+- `ProfileEditorPage`: one page, six sections (name and icon, recognition,
+  parts, card with its status line, page, actions). `editorModel.ts` holds the logic without React and is
   tested by itself;
 - recognition has a fixed shape, so there is no and/or to choose: every
   requirement must hold, any one condition meets a requirement, and hints and
@@ -271,7 +274,52 @@ kind and on one device.
   household's changes made before actions existed are not taken as made
   over another version.
 
+## Status lines
+
+The line under an appliance's name is data (`status/statusLineModel.ts`):
+parts joined with " · ", and an optional large number. A part reads one
+entity, on a kind a part of the appliance (a slot) and on one device also
+one of that device's own entities, its state or the first of up to three
+attributes that has a value, and says it as:
+
+- `text`: as the household reads it (an option's name made readable), or
+  `raw` exactly as the integration gives it;
+- `onOff`: words for on and for off (Casa UI's On and Off when none); off,
+  unknown, unavailable and empty all count as off;
+- `number`: with its unit and a rounding step (1, 0.5, 0.1, 0.01, or
+  `auto`: tenths under 10, whole from there), as it comes when none;
+- `time`: a time of day.
+
+It may have words around it, "{}" where the value goes (before the value
+when there is none), and words for when it is off; and it may show only
+while its own entity or another part is on. A part with nothing to say is
+left out: its slot holds nothing, its value is missing, empty, unknown,
+unavailable or not a number, or it waits for something that is off. It is
+substitution only: the value goes into the words as text, never as a
+pattern, and React draws the result as text. The attention line (an open
+door, an appliance Home Assistant cannot reach) still takes its place.
+
+Casa UI's nine lines (climate, humidifier, fan, TV, fridge, feeder, litter
+box, plug, plain) are written in this shape in `status/builtInLines.ts`,
+with catalogue keys as words so they keep their plural and their four
+languages; the code that drew them before was compared with them on the test
+house in many states before it was removed, and the few states in which they
+differ on purpose are in that commit. A built-in profile's version is taken
+over the line's name, so a change to one of these lines needs a new name
+(`statusLineModel.test.ts` pins them). A stored line keeps a catalogue key
+only when one of these lines uses it.
+
+On a kind the line is edited in the card section of the profile editor:
+"Start from" one of Casa UI's lines, then each part (where it reads, what of
+it with the entity's present value, how, the words, when), up and down, at
+most six, the large number, and the cards of the kind's devices drawn with
+the draft. Changing a part makes the line the household's; the section's
+Original brings Casa UI's back. A line of the household's that reads or
+waits for a part the kind no longer has stops the save. On one device,
+"Edit page" offers the kind's line or one of its own, started as a copy of
+the kind's; an entity gone from the device only leaves its part silent.
+
 ## Next
 
-Status line templates, consumables, the domain lists of the rules in the
-interface, and languages added at run time.
+Consumables, the domain lists of the rules in the interface, and languages
+added at run time.

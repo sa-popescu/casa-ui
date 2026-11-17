@@ -35,6 +35,16 @@
   again when pressed and says why when it cannot be sent.
 - Eight more icons for kinds and actions: start, on and off, repeat,
   stopwatch, sun, moon, scale, bell.
+- The line under an appliance's name can be changed without code. On a kind
+  of appliance (Kinds of appliance › The card on the list) it starts from one
+  of Casa UI's lines and is changed part by part: which part of the
+  appliance it reads, its state or an attribute, said as text, on or off in
+  its own words, a number with its unit and rounding, or a time; the words
+  around it; and whether it shows always or only while something is on. The
+  large number on the card is chosen the same way, the cards of that kind's
+  appliances show the result as it is typed, and Original brings Casa UI's
+  line back. One appliance can have a line of its own (Edit page), which may
+  also read any entity of that appliance.
 
 ### Changed
 
@@ -44,10 +54,15 @@
   the look of before.
 - Open blinds and covers have a colour of their own (teal) instead of the
   green of a running device.
-- The appliance settings are now version 3 (they hold the actions). A screen
-  still running an older Casa UI shows them but no longer changes them
-  (hiding an appliance, a kind, "Edit page", the new appliance notices)
-  until it reloads, so it cannot drop the actions.
+- The appliance settings are now version 4 (they hold the actions and the
+  household's status lines). A screen still running an older Casa UI shows
+  them but no longer changes them (hiding an appliance, a kind, "Edit page",
+  the new appliance notices) until it reloads, so it cannot drop them.
+- Casa UI's nine status lines are written as data instead of code. They say
+  what they said, except in a few states no real device should be in: an
+  empty value is no longer shown as 0 or as on, "unknown" and "unavailable"
+  are no longer spelled out on the plain line and the feeder's, and auto-off
+  minutes that are not a number are no longer "0 min".
 
 ### Fixed
 
