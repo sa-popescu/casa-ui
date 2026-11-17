@@ -4,6 +4,7 @@ import { Tabs } from '../../components/compact';
 import { useHaStates } from '../../hooks/useHaEntities';
 import type { HaArea } from '../../services/haAreas';
 import { useI18n } from '../../i18n/I18nProvider';
+import type { TranslationKey } from '../../i18n/translations';
 import { DEVICE_COMMAND_TYPE, DEVICE_FORGET_TYPE, type DeviceInfo } from '../../services/deviceProtocol';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
@@ -31,8 +32,10 @@ import {
   newProfileRoute,
   parseEquipmentRoute,
   profileRoute,
+  sceneTestRoute,
   screenRoute,
 } from './equipmentRoute';
+import { SceneTestPage } from '../weatherScene/SceneTestPage';
 import { ProfileEditorPage } from './profileEditor/ProfileEditorPage';
 import { ProfilesListPage } from './profileEditor/ProfilesListPage';
 import { MessageDialog, type MessageOptions } from './screens/MessageDialog';
@@ -307,6 +310,11 @@ export default function EquipmentPage(props: EquipmentPageProps) {
     );
   }
 
+  if (view.kind === 'sceneTest') {
+    // Back to Home when it ends, as a wall tablet would be.
+    return <SceneTestPage weather={view.weather} onDone={() => onNavigate('/home')} />;
+  }
+
   if (view.kind === 'thisDevice') {
     return (
       <div className="cx-page cx-equipment cx-eq-detail" data-testid="this-device-page">
@@ -318,6 +326,19 @@ export default function EquipmentPage(props: EquipmentPageProps) {
           </div>
           <div>
             <WallTabletSettingsPage states={states} />
+            {isAdmin ? (
+              <section className="cx-eq-panel" aria-labelledby="scene-test-title">
+                <h2 id="scene-test-title" className="cx-eq-panel__title">{t('devices.sceneTest.title')}</h2>
+                <p className="cx-pe-hint">{t('devices.sceneTest.hint')}</p>
+                <div className="cx-eq-buttons">
+                  {(['rain', 'storm', 'snow'] as const).map((weather) => (
+                    <button key={weather} type="button" className="ui-button" onClick={() => onNavigate(sceneTestRoute(weather))}>
+                      {t(`devices.sceneTest.weather.${weather}` as TranslationKey)}
+                    </button>
+                  ))}
+                </div>
+              </section>
+            ) : null}
           </div>
         </div>
       </div>

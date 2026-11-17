@@ -1,7 +1,7 @@
 import { useEffect, useState, type ComponentType } from 'react';
 import { sceneDef, skyGradient } from './sceneDefs';
 import { sceneInk, type WeatherSceneSpec } from './sceneModel';
-import type { SceneLoopOptions } from './useSceneLoop';
+import type { SceneLoopOptions, SceneStats } from './useSceneLoop';
 import './weatherScene.css';
 
 type SceneCanvas = ComponentType<SceneLoopOptions>;
@@ -36,6 +36,8 @@ export type WeatherSceneProps = {
   maxFps?: number;
   /** Fades the bottom into the page under it. */
   fade?: boolean;
+  /** What the moving scene measures of itself, every couple of seconds. */
+  onStats?: (stats: SceneStats) => void;
   className?: string;
 };
 
@@ -45,7 +47,7 @@ export type WeatherSceneProps = {
  * where it cannot load), and a shade on the side the text sits on. The text
  * over it takes the colour `data-ink` names.
  */
-export function WeatherScene({ spec, mode, glass, paused = false, maxFps, fade = false, className }: WeatherSceneProps) {
+export function WeatherScene({ spec, mode, glass, paused = false, maxFps, fade = false, onStats, className }: WeatherSceneProps) {
   const [Canvas, setCanvas] = useState<SceneCanvas | null>(() => loadedCanvas);
   useEffect(() => {
     if (Canvas) return undefined;
@@ -71,7 +73,7 @@ export function WeatherScene({ spec, mode, glass, paused = false, maxFps, fade =
       aria-hidden="true"
       data-testid="weather-scene"
     >
-      {Canvas ? <Canvas spec={spec} animated={mode === 'animated'} glass={glass} paused={paused} maxFps={maxFps} /> : null}
+      {Canvas ? <Canvas spec={spec} animated={mode === 'animated'} glass={glass} paused={paused} maxFps={maxFps} onStats={onStats} /> : null}
       <div className="cx-weather-scene__scrim" />
       {fade ? <div className="cx-weather-scene__fade" /> : null}
     </div>

@@ -16,6 +16,23 @@ export type SceneLoopOptions = {
   maxFps?: number;
   /** The most device pixels drawn per CSS pixel. */
   maxScale?: number;
+  /** How the scene is doing, every couple of seconds while it moves. */
+  onStats?: (stats: SceneStats) => void;
+};
+
+/** What a running scene measures of itself (sceneHealth.ts, the scene test). */
+export type SceneStats = {
+  /** Frames drawn per second over the last couple of seconds, and the most it aims for. */
+  fps: number;
+  maxFps: number;
+  /** 1 for every drop and flake, less once the device was found slow. */
+  quality: number;
+  /** The canvas in device pixels, and how many of them per CSS pixel. */
+  width: number;
+  height: number;
+  scale: number;
+  /** How long one frame takes to draw in JavaScript, on average. */
+  drawMs: number;
 };
 
 const DEFAULT_FPS = 30;
@@ -26,6 +43,8 @@ const SLOW_FRAME_MS = 14;
 const SAMPLE_FRAMES = 45;
 const QUALITY_STEP = 0.7;
 const QUALITY_FLOOR = 0.35;
+// How often a moving scene says how it is doing.
+const STATS_EVERY_MS = 2000;
 
 function prefersReducedMotion() {
   return typeof window !== 'undefined' && typeof window.matchMedia === 'function'
@@ -39,7 +58,10 @@ function prefersReducedMotion() {
  * the scene gets fewer drops, flakes and stars (kept for the next scenes).
  */
 export function useSceneLoop(canvasRef: RefObject<HTMLCanvasElement | null>, options: SceneLoopOptions) {
-  const { spec, animated, glass, paused = false, maxFps = DEFAULT_FPS, maxScale = 1.5 } = options;
+  const { spec, animated, glass, paused = false, maxFps = DEFAULT_FPS, maxScale = 1.5, onStats } = options;
+  // Read at each report, so a new callback does not start the scene again.
+  const onStatsRef = useRef(onStats);
+  onStatsRef.current = onStats;
   const key = sceneKey(spec);
   // The scene is rebuilt when its key changes; the latest spec is read here.
   const specRef = useRef(spec);
@@ -59,6 +81,10 @@ export function useSceneLoop(canvasRef: RefObject<HTMLCanvasElement | null>, opt
     let sampled = 0;
     let builtWidth = 0;
     let builtHeight = 0;
+    // Frames really drawn, and their drawing time, since the last report.
+    let windowStart = 0;
+    let windowFrames = 0;
+    let windowDrawMs = 0;
 
     const build = (): SceneState | null => {
       const width = canvas.clientWidth;
@@ -87,8 +113,26 @@ export function useSceneLoop(canvasRef: RefObject<HTMLCanvasElement | null>, opt
       last = now;
       const begin = performance.now();
       renderFrame(context, current, now / 1000, dt, scale);
-      sampled += performance.now() - begin;
+      const took = performance.now() - begin;
+      sampled += took;
       samples += 1;
+      if (!windowStart) windowStart = now;
+      windowFrames += 1;
+      windowDrawMs += took;
+      if (now - windowStart >= STATS_EVERY_MS) {
+        onStatsRef.current?.({
+          fps: (windowFrames * 1000) / (now - windowStart),
+          maxFps,
+          quality: qualityRef.current,
+          width: canvas.width,
+          height: canvas.height,
+          scale,
+          drawMs: windowDrawMs / windowFrames,
+        });
+        windowStart = now;
+        windowFrames = 0;
+        windowDrawMs = 0;
+      }
       if (samples >= SAMPLE_FRAMES) {
         const average = sampled / samples;
         samples = 0;
@@ -102,6 +146,10 @@ export function useSceneLoop(canvasRef: RefObject<HTMLCanvasElement | null>, opt
     const start = () => {
       if (frame) return;
       last = 0;
+      // A hidden page draws nothing: its time is not counted against the scene.
+      windowStart = 0;
+      windowFrames = 0;
+      windowDrawMs = 0;
       frame = requestAnimationFrame(tick);
     };
     const stop = () => {

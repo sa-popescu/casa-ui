@@ -67,6 +67,17 @@ describe('WeatherScene', () => {
     expect(frames.size).toBe(1);
   });
 
+  it('says every couple of seconds how many frames it really drew, and on what', async () => {
+    const onStats = vi.fn();
+    await renderScene({ onStats });
+    act(() => runFrames(70));
+    expect(onStats).toHaveBeenCalled();
+    const [stats] = onStats.mock.calls[0]!;
+    expect(stats).toMatchObject({ maxFps: 30, quality: 1, width: 800, height: 400, scale: 1 });
+    expect(stats.fps).toBeGreaterThan(28);
+    expect(stats.fps).toBeLessThan(31);
+  });
+
   it('draws one still picture and asks for no frames when paused or still', async () => {
     await renderScene({ paused: true });
     expect(frames.size).toBe(0);

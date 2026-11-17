@@ -10,6 +10,7 @@
  *   /equipment/screen/<device id>   one screen
  *   /equipment/appliance/<id>       one appliance (a Home Assistant device id)
  *   /equipment/this-device          this browser as a screen, and wall tablet mode
+ *   /equipment/this-device/scene-test?weather=storm   the weather scene test (rain, storm, snow)
  *   /equipment/types                the kinds of appliance (profiles), for administrators
  *   /equipment/types/<id>           one profile; /equipment/types/new?from=<id> a copy to start from
  *
@@ -20,6 +21,13 @@ export const EQUIPMENT_ROUTE = '/equipment';
 export const APPLIANCES_ROUTE = '/equipment?tab=appliances';
 export const THIS_DEVICE_ROUTE = '/equipment/this-device';
 export const PROFILES_ROUTE = '/equipment/types';
+
+const SCENE_TEST_WEATHERS = ['rain', 'storm', 'snow'] as const;
+export type SceneTestRouteWeather = (typeof SCENE_TEST_WEATHERS)[number];
+
+export function sceneTestRoute(weather: SceneTestRouteWeather) {
+  return `${THIS_DEVICE_ROUTE}/scene-test?weather=${weather}`;
+}
 
 export function screenRoute(deviceId: string) {
   return `${EQUIPMENT_ROUTE}/screen/${encodeURIComponent(deviceId)}`;
@@ -43,6 +51,7 @@ export type EquipmentView =
   | { kind: 'screen'; deviceId: string }
   | { kind: 'appliance'; applianceId: string }
   | { kind: 'thisDevice' }
+  | { kind: 'sceneTest'; weather: SceneTestRouteWeather }
   | { kind: 'profiles' }
   | { kind: 'profile'; profileId: string; copyOf?: string };
 
@@ -62,7 +71,13 @@ function viewOf(url: URL): EquipmentView | null {
   const kind = section?.toLowerCase();
   if (kind === 'screen' && id) return { kind: 'screen', deviceId: decode(id) };
   if (kind === 'appliance' && id) return { kind: 'appliance', applianceId: decode(id) };
-  if (kind === 'this-device') return { kind: 'thisDevice' };
+  if (kind === 'this-device') {
+    const weather = url.searchParams.get('weather');
+    if (id?.toLowerCase() === 'scene-test') {
+      return { kind: 'sceneTest', weather: (SCENE_TEST_WEATHERS as readonly string[]).includes(weather ?? '') ? (weather as SceneTestRouteWeather) : 'storm' };
+    }
+    return { kind: 'thisDevice' };
+  }
   if (kind === 'types') {
     if (!id) return { kind: 'profiles' };
     const copyOf = url.searchParams.get('from');

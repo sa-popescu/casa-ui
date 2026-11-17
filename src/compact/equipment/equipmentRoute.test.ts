@@ -9,6 +9,7 @@ import {
   newProfileRoute,
   parseEquipmentRoute,
   profileRoute,
+  sceneTestRoute,
   screenRoute,
 } from './equipmentRoute';
 
@@ -19,6 +20,8 @@ describe('the Dispozitive routes', () => {
     expect(parseEquipmentRoute(screenRoute('a1b2'))).toEqual({ kind: 'screen', deviceId: 'a1b2' });
     expect(parseEquipmentRoute(applianceRoute('dev 1'))).toEqual({ kind: 'appliance', applianceId: 'dev 1' });
     expect(parseEquipmentRoute(THIS_DEVICE_ROUTE)).toEqual({ kind: 'thisDevice' });
+    expect(parseEquipmentRoute(sceneTestRoute('snow'))).toEqual({ kind: 'sceneTest', weather: 'snow' });
+    expect(parseEquipmentRoute(`${THIS_DEVICE_ROUTE}/scene-test?weather=hail`)).toEqual({ kind: 'sceneTest', weather: 'storm' });
     expect(parseEquipmentRoute(PROFILES_ROUTE)).toEqual({ kind: 'profiles' });
     expect(parseEquipmentRoute(profileRoute('pool_pump'))).toEqual({ kind: 'profile', profileId: 'pool_pump' });
     expect(parseEquipmentRoute(newProfileRoute('plug'))).toEqual({ kind: 'profile', profileId: 'new', copyOf: 'plug' });

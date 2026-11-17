@@ -34,3 +34,30 @@
   inset: 0;
   background: linear-gradient(180deg, transparent 50%, var(--cx-scene-fade-to, var(--ui-bg-canvas)) 100%);
 }
+
+/* The weather scene test (SceneTestPage.tsx): the scene on the whole screen,
+   above everything, with what it measures in a panel at the bottom. */
+.cx-scene-test {
+  position: fixed;
+  inset: 0;
+  z-index: 700;
+  background: #000;
+}
+
+.cx-scene-test__panel {
+  position: absolute;
+  left: 1rem;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 2;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  max-width: 40rem;
+  padding: 0.75rem 1rem;
+  border-radius: 14px;
+  background: rgb(0 0 0 / 0.6);
+  color: #fff;
+  font-size: 0.9375rem;
+}
