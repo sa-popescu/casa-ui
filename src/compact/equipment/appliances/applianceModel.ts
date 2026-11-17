@@ -1,6 +1,7 @@
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../../services/haRegistryPresentation';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { resolveActions, type ResolvedAction } from '../actions/actionModel';
+import { resolveConsumables, type ResolvedConsumable } from '../consumables/consumableModel';
 import { BUILT_IN_PROFILES } from '../profiles/builtIn';
 import { compileProfile, resolveSlots, type CompiledProfile, type DeviceFacts } from '../profiles/compileProfile';
 import { applyDeviceEdits, type DeviceEdits } from '../profiles/deviceEdits';
@@ -61,6 +62,8 @@ export type Appliance = {
   actions: ResolvedAction[];
   // The line under its name: its own, else its kind's (status/statusLineModel.ts).
   statusLine: StatusLine;
+  // What it has to replace or refill: its kind's and its own (consumables/consumableModel.ts).
+  consumables: ResolvedConsumable[];
 };
 
 type DiscoverInput = {
@@ -124,7 +127,7 @@ function deviceText(device: HaDeviceRegistryEntry) {
   return [device.name, device.nameByUser, device.model, device.manufacturer].map((part) => part ?? '').join(' ');
 }
 
-type Draft = Omit<Appliance, 'slots' | 'primaryEntityId' | 'pinned' | 'actions' | 'statusLine'>;
+type Draft = Omit<Appliance, 'slots' | 'primaryEntityId' | 'pinned' | 'actions' | 'statusLine' | 'consumables'>;
 
 /** A device that may be an appliance, as the profiles read it. */
 export type CandidateDevice = {
@@ -272,7 +275,14 @@ export function discoverAppliances({ entities, devices, states, profiles, rules,
       deviceActions: edits?.actions,
     });
     const statusLine = edits?.status ?? statusLineOf(draft.profile.status);
-    return { ...draft, entities: shown, pinned, slots, actions, statusLine, primaryEntityId: slots.primary?.[0]?.entityId ?? null };
+    const consumables = resolveConsumables({
+      kindConsumables: draft.profile.consumables,
+      slots,
+      deviceEntityIds: new Set(draft.entities.map((entity) => entity.entityId)),
+      hidden: edits?.hiddenConsumables,
+      deviceConsumables: edits?.consumables,
+    });
+    return { ...draft, entities: shown, pinned, slots, actions, statusLine, consumables, primaryEntityId: slots.primary?.[0]?.entityId ?? null };
   });
   return appliances.sort((left, right) => left.profile.order - right.profile.order || left.name.localeCompare(right.name));
 }

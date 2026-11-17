@@ -1,5 +1,5 @@
-import { parseActionIds, parseActions, parseStatusLine } from './profileValidation';
-import type { ApplianceAction, StatusLine } from './profileTypes';
+import { parseActionIds, parseActions, parseConsumableIds, parseConsumables, parseStatusLine } from './profileValidation';
+import type { ApplianceAction, Consumable, StatusLine } from './profileTypes';
 
 /**
  * What the household changed about one appliance, over its profile: the kind
@@ -31,6 +31,10 @@ export type DeviceEdits = {
   // Its own line under its name, in place of its kind's: from the kind's
   // parts or from its own entities.
   status?: StatusLine;
+  // The ids of the kind's consumables this device leaves out.
+  hiddenConsumables?: string[];
+  // Consumables of this device alone (by time, or on one of its entities).
+  consumables?: Consumable[];
 };
 
 const PROFILE_ID = /^[a-z][a-z0-9_]{0,39}$/;
@@ -79,12 +83,16 @@ export function parseDeviceEdits(value: unknown): DeviceEdits | null {
   if (actions && actions.length > 0) edits.actions = actions;
   const status = parseStatusLine(value.status, 'device');
   if (status) edits.status = status;
+  const hiddenConsumables = parseConsumableIds(value.hiddenConsumables);
+  if (hiddenConsumables.length > 0) edits.hiddenConsumables = hiddenConsumables;
+  const consumables = parseConsumables(value.consumables, 'device');
+  if (consumables && consumables.length > 0) edits.consumables = consumables;
   return Object.keys(edits).length > 0 ? edits : null;
 }
 
 /** Whether the page of the device was changed (its kind apart). */
 export function hasPageEdits(edits: DeviceEdits | undefined) {
-  return Boolean(edits && (edits.names || edits.hidden || edits.pinned || edits.groups || edits.hiddenActions || edits.actions || edits.status));
+  return Boolean(edits && (edits.names || edits.hidden || edits.pinned || edits.groups || edits.hiddenActions || edits.actions || edits.status || edits.hiddenConsumables || edits.consumables));
 }
 
 type EditableEntity = { entityId: string; label: string; category: 'config' | 'diagnostic' | null };

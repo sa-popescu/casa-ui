@@ -153,19 +153,21 @@ describe('the appliance settings', () => {
     expect(parseApplianceSettings(null).hidden).toEqual([]);
   });
 
-  it('reads the earlier versions as they are and writes the fourth', () => {
+  it('reads the earlier versions as they are and writes the fifth', () => {
     const settings = parseApplianceSettings({ version: 1, hidden: ['abc'] });
     expect(settings).toEqual({ hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
     expect(parseApplianceSettings({ version: 2, hidden: ['abc'] })).toEqual(settings);
     expect(parseApplianceSettings({ version: 3, hidden: ['abc'] })).toEqual(settings);
-    expect(serializeApplianceSettings(settings)).toEqual({ version: 4, hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
+    expect(parseApplianceSettings({ version: 4, hidden: ['abc'] })).toEqual(settings);
+    expect(serializeApplianceSettings(settings)).toEqual({ version: 5, hidden: ['abc'], profiles: {}, devices: {}, rules: {} });
   });
 
-  // The actions came with version 3 and the household's status lines with
-  // version 4: a build that knows version 3 at most takes a version 4
-  // document as newer and leaves it alone, as this one does with version 5.
+  // The actions came with version 3, the household's status lines with
+  // version 4 and the consumables with version 5: a build that knows version
+  // 4 at most takes a version 5 document as newer and leaves it alone, as this
+  // one does with version 6.
   it('never writes back a document of a later version than its own', () => {
-    expect(isNewerApplianceDocument({ version: 4 })).toBe(false);
-    expect(isNewerApplianceDocument({ version: 5 })).toBe(true);
+    expect(isNewerApplianceDocument({ version: 5 })).toBe(false);
+    expect(isNewerApplianceDocument({ version: 6 })).toBe(true);
   });
 });

@@ -50,6 +50,7 @@ import {
 import { DEVICE_MESSAGE_TYPES, isDeviceMessageType, isValidDeviceMessage } from './deviceProtocol';
 import { MUSIC_MESSAGE_TYPES, isMusicMessageType, isValidMusicMessage } from './musicProtocol';
 import { LAST_REPORTED_TYPE, isValidLastReportedMessage } from './entityReports';
+import { CONSUMABLE_MESSAGE_TYPES, isConsumableMessageType, isValidConsumableMessage } from './consumablesProtocol';
 import { isRecord } from '../utils/values';
 
 import {
@@ -124,6 +125,9 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'casaui/tv/session',
   // When up to 50 sensors last reported, read-only (see entityReports.ts).
   LAST_REPORTED_TYPE,
+  // When an appliance's consumable was replaced: anyone who may control the
+  // house says so, administrators forget one (see consumablesProtocol.ts).
+  ...CONSUMABLE_MESSAGE_TYPES,
   // Casa UI's shared documents, read and written with compare-and-set by the
   // integration (see validatePanelApiMessage and haSharedDocuments.ts).
   SHARED_DOCUMENT_GET_TYPE,
@@ -332,6 +336,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === LAST_REPORTED_TYPE) {
     // Exactly { type, entity_ids }: 1 to 50 distinct entity ids.
     return isValidLastReportedMessage(message);
+  }
+  if (isConsumableMessageType(message.type)) {
+    // Exactly { type, device_id, consumable_id } with an optional time or
+    // undo to say it was replaced, or the three alone to forget it.
+    return isValidConsumableMessage(message);
   }
   if (message.type === SHARED_DOCUMENT_GET_TYPE) {
     // Exactly { type, document }, for one of the three shared documents.

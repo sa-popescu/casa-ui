@@ -60,6 +60,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/radio/stations", "casaui/radio/favorite",
   "casaui/tv/session",
   "casaui/entity/last_reported",
+  "casaui/consumables/replaced", "casaui/consumables/forget",
   "casaui/config/get", "casaui/config/set",
   "casaui/client_log/report", "casaui/client_log/list",
   "casaui/modes/get", "casaui/modes/set", "casaui/modes/activate",
@@ -74,6 +75,9 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/device/seen", "casaui/device/note", "casaui/device/log",
 ]);
 const HA_NAME = /^[a-z0-9_]+$/;
+// An appliance's consumable (casaui/consumables/*): Home Assistant's device id and Casa UI's own id.
+const CONSUMABLE_DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
+const CONSUMABLE_ID = /^[a-z0-9_]{1,24}$/;
 const REQUEST_ID = /^ha-panel-call-(?:service|api|rest)-\d{10,}-[a-z0-9]+$/;
 // The REST channel exists because automation CRUD has no websocket equivalent:
 // homeassistant/components/config/automation.py registers an
@@ -708,6 +712,17 @@ const isValidWsMessage = (message) => {
     return hasOnlyKeys(message, ["type", "entity_ids"]) && Array.isArray(ids) &&
       ids.length >= 1 && ids.length <= 50 && new Set(ids).size === ids.length &&
       ids.every((id) => typeof id === "string" && id.length <= 255 && /^[a-z0-9_]+\.[a-z0-9_]+$/.test(id));
+  }
+  if (message.type === "casaui/consumables/replaced" || message.type === "casaui/consumables/forget") {
+    // Exactly { type, device_id, consumable_id }, with an optional time (one
+    // Date.parse reads) or undo when saying it was replaced. The integration
+    // lets anyone who may control the house say so, administrators forget.
+    if (typeof message.device_id !== "string" || !CONSUMABLE_DEVICE_ID.test(message.device_id)) return false;
+    if (typeof message.consumable_id !== "string" || !CONSUMABLE_ID.test(message.consumable_id)) return false;
+    if (message.type === "casaui/consumables/forget") return hasOnlyKeys(message, ["type", "device_id", "consumable_id"]);
+    return hasOnlyKeys(message, ["type", "device_id", "consumable_id", "at", "undo"]) &&
+      (message.at === undefined || (typeof message.at === "string" && message.at.length <= 40 && Number.isFinite(Date.parse(message.at)))) &&
+      (message.undo === undefined || typeof message.undo === "boolean");
   }
   if (message.type === "casaui/config/get") {
     // Exactly { type, document }, for one of the three shared documents.

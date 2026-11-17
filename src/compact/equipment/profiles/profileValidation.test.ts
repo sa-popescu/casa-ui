@@ -6,6 +6,8 @@ import {
   parseAction,
   parseActions,
   parseCondition,
+  parseConsumable,
+  parseConsumables,
   parseProfileFields,
   parseQuick,
   parseSelector,
@@ -186,5 +188,47 @@ describe('status lines read from the shared configuration', () => {
     expect(parseStatusLine({ parts: [voltage] }, 'slot')).toEqual({ parts: [] });
     expect(parseDeviceEdits({ status: { parts: [voltage] } })).toEqual({ status: { parts: [voltage] } });
     expect(parseDeviceEdits({ status: 'climate' })).toBeNull();
+  });
+});
+
+describe('consumables read from the shared configuration', () => {
+  const filter = { id: 'filter', label: { text: { ro: 'Filtru' } }, icon: 'wind', every: { amount: 6, unit: 'months' }, soonDays: 14 };
+  const water = { id: 'water', label: { text: { ro: 'Apă' } }, icon: 'droplets', sensor: { slot: 'lowWater' } };
+  const food = { id: 'food', label: { text: { ro: 'Mâncare' } }, icon: 'paw-print', sensor: { entity: 'sensor.feeder_food' }, below: 20 };
+
+  it('takes one kept by time or one read from a sensor', () => {
+    expect(parseConsumable(filter, 'slot')).toEqual(filter);
+    expect(parseConsumable(water, 'slot')).toEqual(water);
+    expect(parseConsumable(food, 'device')).toEqual(food);
+    expect(parseProfileFields({ consumables: [filter, water] }).consumables).toEqual([filter, water]);
+  });
+
+  it('refuses both at once, half of one, or what is out of bounds', () => {
+    expect(parseConsumable({ ...filter, sensor: { slot: 'primary' } }, 'slot')).toBeNull();
+    expect(parseConsumable({ ...water, soonDays: 3 }, 'slot')).toBeNull();
+    expect(parseConsumable({ ...filter, every: { amount: 0, unit: 'months' } }, 'slot')).toBeNull();
+    expect(parseConsumable({ ...filter, every: { amount: 1.5, unit: 'months' } }, 'slot')).toBeNull();
+    expect(parseConsumable({ ...filter, every: { amount: 6, unit: 'years' } }, 'slot')).toBeNull();
+    expect(parseConsumable({ ...filter, soonDays: 2.5 }, 'slot')).toBeNull();
+    expect(parseConsumable({ ...filter, id: 'Filter' }, 'slot')).toBeNull();
+    expect(parseConsumable({ ...filter, icon: 'nope' }, 'slot')).toBeNull();
+    expect(parseConsumable({ id: 'x', label: filter.label, icon: 'wind' }, 'slot')).toBeNull();
+  });
+
+  it("lets only one device's read one of its own entities", () => {
+    expect(parseConsumable(food, 'slot')).toBeNull();
+  });
+
+  it('keeps the ones that check out, each id once, at most twelve', () => {
+    const many = Array.from({ length: 14 }, (_, index) => ({ ...filter, id: `c${index}` }));
+    expect(parseConsumables([filter, { ...filter, icon: 'nope' }, filter], 'slot')).toEqual([filter]);
+    expect(parseConsumables(many, 'slot')).toHaveLength(12);
+  });
+
+  it("keeps one device's consumables and the kind's ones it leaves out", () => {
+    expect(parseDeviceEdits({ hiddenConsumables: ['water', 'water', 'Bad'], consumables: [food, water] })).toEqual({
+      hiddenConsumables: ['water'],
+      consumables: [food, water],
+    });
   });
 });

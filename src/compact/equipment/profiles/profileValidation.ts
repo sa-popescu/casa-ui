@@ -9,6 +9,8 @@ import type {
   ApplianceAction,
   ApplianceProfile,
   BlockSpec,
+  Consumable,
+  ConsumableUnit,
   DeviceCondition,
   EntityCategoryName,
   EntitySelector,
@@ -335,6 +337,67 @@ export function parseStatusLine(value: unknown, sources: 'slot' | 'device'): Sta
   return line;
 }
 
+// The same ids the integration keeps replacement dates by (consumables.py).
+const CONSUMABLE_ID = /^[a-z0-9_]{1,24}$/;
+const CONSUMABLE_UNITS: readonly ConsumableUnit[] = ['days', 'weeks', 'months'];
+const MAX_CONSUMABLES = 12;
+
+/**
+ * One consumable as stored, or null: by time (`every`, with `soonDays`) or
+ * from a sensor (`sensor`, with `below`), never both. A kind's sensor is a
+ * part of the appliance; one device's may also be one of its entities.
+ */
+export function parseConsumable(value: unknown, sources: 'slot' | 'device'): Consumable | null {
+  if (!isRecord(value) || typeof value.id !== 'string' || !CONSUMABLE_ID.test(value.id)) return null;
+  const label = parseProfileText(value.label);
+  const icon = ICON_NAMES.includes(value.icon as (typeof ICON_NAMES)[number]) ? (value.icon as string) : null;
+  if (!label || !icon) return null;
+  const consumable: Consumable = { id: value.id, label, icon };
+  if (value.every !== undefined) {
+    if (value.sensor !== undefined || value.below !== undefined || !isRecord(value.every)) return null;
+    const amount = finiteNumber(value.every.amount, 1, 365);
+    const unit = CONSUMABLE_UNITS.includes(value.every.unit as ConsumableUnit) ? (value.every.unit as ConsumableUnit) : null;
+    if (amount === null || !Number.isInteger(amount) || !unit) return null;
+    consumable.every = { amount, unit };
+    if (value.soonDays !== undefined) {
+      const soonDays = finiteNumber(value.soonDays, 0, 365);
+      if (soonDays === null || !Number.isInteger(soonDays)) return null;
+      consumable.soonDays = soonDays;
+    }
+    return consumable;
+  }
+  if (value.soonDays !== undefined) return null;
+  const sensor = parseStatusSource(value.sensor, sources);
+  if (!sensor) return null;
+  consumable.sensor = sensor;
+  if (value.below !== undefined) {
+    const below = finiteNumber(value.below, -1e6, 1e6);
+    if (below === null) return null;
+    consumable.below = below;
+  }
+  return consumable;
+}
+
+/** A list of consumables: the ones that check out, each id once, in order. */
+export function parseConsumables(value: unknown, sources: 'slot' | 'device'): Consumable[] | null {
+  if (!Array.isArray(value)) return null;
+  const seen = new Set<string>();
+  return value
+    .slice(0, MAX_CONSUMABLES)
+    .map((entry) => parseConsumable(entry, sources))
+    .filter((consumable): consumable is Consumable => {
+      if (!consumable || seen.has(consumable.id)) return false;
+      seen.add(consumable.id);
+      return true;
+    });
+}
+
+/** Consumable ids, each once (a device leaving a kind's consumables out). */
+export function parseConsumableIds(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  return [...new Set(value.filter((id): id is string => typeof id === 'string' && CONSUMABLE_ID.test(id)))].slice(0, MAX_CONSUMABLES);
+}
+
 /** A profile's `status`: the name of one of Casa UI's lines, or a line of the household's own. */
 function parseProfileStatus(value: unknown): string | StatusLine | null {
   if (typeof value === 'string') return STATUS_PRESET_NAMES.includes(value as (typeof STATUS_PRESET_NAMES)[number]) ? value : null;
@@ -359,6 +422,7 @@ const FIELD_PARSERS: Record<string, (value: unknown) => unknown> = {
   attention: (value) => list(value, parseSelector),
   quick: parseQuick,
   actions: (value) => parseActions(value, 'slot'),
+  consumables: (value) => parseConsumables(value, 'slot'),
   blocks: parseBlocks,
   layout: (value) => (value === 'columns' || value === 'wide' ? value : null),
   universalPlayer: (value) => (typeof value === 'boolean' ? value : null),
@@ -393,6 +457,7 @@ export function completeProfile(id: string, fields: Parsed): ApplianceProfile | 
     ...(fields.attention ? { attention: fields.attention } : {}),
     ...(fields.quick ? { quick: fields.quick } : {}),
     ...(fields.actions && fields.actions.length > 0 ? { actions: fields.actions } : {}),
+    ...(fields.consumables && fields.consumables.length > 0 ? { consumables: fields.consumables } : {}),
     ...(fields.layout ? { layout: fields.layout } : {}),
     ...(fields.universalPlayer !== undefined ? { universalPlayer: fields.universalPlayer } : {}),
   };

@@ -67,6 +67,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   // Changing the house modes; reading and activating them is for everyone
   // (custom_components/casaui/house_modes.py).
   'casaui/modes/set',
+  // Dropping a deleted consumable's dates; saying one was replaced is for
+  // everyone who may control the house (custom_components/casaui/consumables.py).
+  'casaui/consumables/forget',
 ]);
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {

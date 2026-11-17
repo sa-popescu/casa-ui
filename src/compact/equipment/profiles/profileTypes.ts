@@ -143,6 +143,32 @@ export type ApplianceAction = {
   confirm?: boolean;
 };
 
+export type ConsumableUnit = 'days' | 'weeks' | 'months';
+
+/**
+ * Something of an appliance that is replaced or refilled: a filter, the
+ * water, the sand (consumables/consumableModel.ts). It says it needs
+ * replacing either by time since it was last marked replaced (`every`), or
+ * through a sensor of the appliance (`sensor`). When it was replaced is kept
+ * by the integration, per device, by this id.
+ */
+export type Consumable = {
+  // Steady among the consumables of one kind or one device.
+  id: string;
+  label: ProfileText;
+  // A name from the icon catalogue (profileIcons.ts).
+  icon: string;
+  // Replaced at this interval, counted from the last replacement...
+  every?: { amount: number; unit: ConsumableUnit };
+  // ...how many days before that it shows as soon; a week when left out.
+  soonDays?: number;
+  // ...or read from a sensor: a part on a kind, one of its entities on one device.
+  sensor?: StatusSource;
+  // A number from the sensor needs replacing at or below this (percent
+  // left, a level); without it the sensor is a flag, on when it needs it.
+  below?: number;
+};
+
 export type BlockSpec = { type: string };
 
 export type ApplianceProfile = {
@@ -168,6 +194,8 @@ export type ApplianceProfile = {
   quick?: QuickAction;
   // Buttons on the page of every appliance of this kind, in order.
   actions?: ApplianceAction[];
+  // What every appliance of this kind has to replace or refill, in order.
+  consumables?: Consumable[];
   // The page, top to bottom; every entity no block draws is listed under them.
   blocks: BlockSpec[];
   // 'wide' for blocks drawn in two columns of their own (the TV, the litter box).
