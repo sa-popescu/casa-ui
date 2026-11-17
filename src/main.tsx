@@ -11,7 +11,6 @@ import { loadCatalog, registerFallbackMessages, setCatalogLoader } from './i18n/
 import { I18nProvider, readStartupLocales } from './i18n/I18nProvider';
 import { startSafeAreaInsetSync } from './utils/safeAreaInsets';
 import { installClientLogCollector } from './services/clientLog';
-import 'maplibre-gl/dist/maplibre-gl.css';
 import './assets/index.css';
 
 // First, so even a failure while starting up is reported to Home Assistant

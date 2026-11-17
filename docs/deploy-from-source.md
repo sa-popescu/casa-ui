@@ -91,7 +91,7 @@ FAIL for each part:
   Supervisor's proxy) with the right `Content-Type` and the installed bytes.
   That covers every file in the directory, what `index.html` references, every
   chunk listed in Vite's `.vite/manifest.json` (lazy pages and the
-  `locale-xx-*.js` language chunks), MapLibre, the panel bridge, and the two
+  `locale-xx-*.js` language chunks), the panel bridge, and the two
   `?v=` URLs the panels open;
 - the read-only websocket commands the release defines answer:
   `casaui/radio/stations`, `casaui/tv/session`, `casaui/config/get` for each of

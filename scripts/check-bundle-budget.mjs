@@ -12,9 +12,10 @@ const MANIFEST_PATH = path.join(OUT_DIR, '.vite', 'manifest.json');
 const scriptBudget = { warning: 800_000, blocking: 1_000_000 };
 const budgets = {
   '.js': scriptBudget,
-  // MapLibre ships as ES modules kept under their own names (assets/vendor/maplibre).
+  // None today: MapLibre's three files were the last, until 1.10.
   '.mjs': scriptBudget,
-  // The main stylesheet (Tailwind and the shared styles) is about 0.22 MB.
+  // The main stylesheet (Tailwind and the shared styles) is about 0.13 MB
+  // (0.21 MB until MapLibre's stylesheet left it in 1.10).
   '.css': { warning: 300_000, blocking: 400_000 },
 };
 
@@ -30,7 +31,7 @@ const entryBudget = { warning: 380_000, blocking: 450_000 };
 // entry, the shell (the "Home" chunk of src/pages/Home.tsx: menu, routes, the
 // screen agent, the radio) and the Home page ("CompactHome", which the entry
 // starts loading together with the shell), with everything they import
-// statically, JS and CSS, read from Vite's manifest. About 1.45 MB, 1.12 MB
+// statically, JS and CSS, read from Vite's manifest. About 1.39 MB, 1.12 MB
 // of it JavaScript; it was 1.87 MB before the split of 2026-11-08, when the
 // details, the Activity inbox, the setup wizard and every animation feature
 // came with it. One language chunk (about 0.33 MB) comes on top. The
@@ -48,10 +49,11 @@ const startupBudget = { warning: 1_550_000, blocking: 1_750_000 };
 const LOCALE_CHUNK = /^locale-[a-z]{2,3}-[\w-]+\.js$/;
 const localeBudget = { warning: 350_000, blocking: 450_000 };
 
-// Everything a session could download: every page, Shaka Player, MapLibre
-// and one language, the largest. The other languages are left out of the
+// Everything a session could download: every page, Shaka Player and one
+// language, the largest. The other languages are left out of the
 // sum: no screen fetches them, and counting them made every new language
-// (or every new text, four times) look like growth of the app. About 5.3 MB.
+// (or every new text, four times) look like growth of the app. About 4.0 MB
+// since MapLibre left in 1.10 (it was 5.2 MB).
 const totalBudget = { warning: 5_600_000, blocking: 6_200_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;

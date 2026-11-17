@@ -24,6 +24,17 @@
 
 - The plain page switch and the integrations left out no longer save the
   moment they are changed: they go through the same draft and Save.
+- A passkey made from now on shows "Casa UI" as the app's name in the
+  system dialog, instead of "Home Assistant Dashboard". Passkeys made
+  before keep working.
+
+### Removed
+
+- MapLibre and its React wrapper, which no screen has used since the map
+  went away. Its stylesheet was part of every start: the main stylesheet
+  goes from 0.21 MB to 0.13 MB, the cold start from 1.47 MB to 1.39 MB,
+  and the whole build from 5.2 MB to 4.0 MB, with no assets/vendor folder
+  any more.
 
 ## 1.10.0 - 2026-11-17
 

@@ -12,7 +12,7 @@ describe('declared imports', () => {
   it('names the package a specifier belongs to', () => {
     expect(packageNameOf('vite/client')).toBe('vite');
     expect(packageNameOf('@playwright/test')).toBe('@playwright/test');
-    expect(packageNameOf('maplibre-gl/dist/maplibre-gl.css')).toBe('maplibre-gl');
+    expect(packageNameOf('react-dom/client')).toBe('react-dom');
   });
 
   // An undeclared package resolves on one machine and not on the next: npm 11

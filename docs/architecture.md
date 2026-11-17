@@ -184,8 +184,7 @@ follows when it is needed:
   feature back into the first download;
 - each page (Rooms, Devices, Media, TV, Radio, Security, Consumption,
   Settings, Profile, Automations), the setup wizard and the baby monitor:
-  when opened. Shaka Player (TV) and MapLibre (maps) when a channel or a map
-  is shown;
+  when opened. Shaka Player (TV) when a channel plays;
 - the weather scene's drawing code (`compact/weatherScene/WeatherSceneCanvas.tsx`
   with its `draw*.ts`, `lightning.ts`, `noise.ts` and `sceneState.ts`): on its
   first use, on Home or on the screensaver (`loadSceneCanvas` in

@@ -25,7 +25,7 @@
 #     and app URLs carry ?v=<version>-<hash>);
 #   - index.html is served with Cache-Control: no-cache, and every frontend
 #     file (the entry, the lazy and language chunks Vite's manifest lists,
-#     MapLibre, the panel bridge, everything else in the directory) answers
+#     the panel bridge, everything else in the directory) answers
 #     200 from http://homeassistant:8123 with the right Content-Type and the
 #     installed bytes;
 #   - the read-only websocket commands the release defines answer
@@ -1057,7 +1057,7 @@ def check_frontend_files(report, install, cache_key):
     vendor = [name for name in names if name.startswith("assets/vendor/")]
     parts = [
         f"{len(languages)} language chunks",
-        f"{len(vendor)} MapLibre files",
+        *([f"{len(vendor)} files under assets/vendor"] if vendor else []),
         f"every file of Vite's manifest ({len(listed)})" if has_manifest else "no Vite manifest in this build",
         "the panel bridge",
         "index.html no-cache",

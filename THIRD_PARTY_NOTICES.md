@@ -26,11 +26,9 @@ packages that reach the browser, not the tools that only build or test Casa UI.
 
 | Licence | Packages |
 | --- | --- |
-| MIT | react, react-dom, scheduler, react-router, cookie-es, framer-motion, motion-dom, motion-utils, recharts, victory-vendor (MIT and ISC), @reduxjs/toolkit, redux, redux-thunk, react-redux, reselect, immer, es-toolkit, eventemitter3, decimal.js-light, tiny-invariant, use-sync-external-store, @standard-schema/spec, @standard-schema/utils, @headlessui/react, @floating-ui/core, @floating-ui/dom, @floating-ui/react, @floating-ui/react-dom, @floating-ui/utils, @tanstack/react-virtual, @tanstack/virtual-core, aria-hidden, tabbable, clsx, tailwind-merge, Tailwind CSS (its base styles end up in the stylesheet), @vis.gl/react-maplibre, @maplibre/vt-pbf, @mapbox/jsonlint-lines-primitives, bidi-js, gl-matrix, murmurhash-js, protocol-buffers-schema, resolve-protobuf-schema, minimist, require-from-string, json-stringify-pretty-compact, bytewise, bytewise-core, typewise, typewise-core, sort-asc, sort-desc, sort-object, set-value, get-value, union-value, split-string, extend-shallow, is-extendable, is-plain-object, isobject, arr-union, assign-symbols |
-| ISC | lucide-react, d3-array, d3-color, d3-format, d3-interpolate, d3-path, d3-scale, d3-shape, d3-time, d3-time-format, d3-timer, internmap, earcut, kdbush, potpack, quickselect, tinyqueue, @mapbox/point-geometry, @maplibre/geojson-vt, @maplibre/maplibre-gl-style-spec |
-| BSD-3-Clause | maplibre-gl (copyright MapLibre contributors; copied whole into `assets/vendor/maplibre/`), pbf, @mapbox/vector-tile, d3-ease, rw |
-| BSD-2-Clause | @mapbox/tiny-sdf, @mapbox/unitbezier |
-| MIT or Apache-2.0 | @maplibre/mlt |
+| MIT | react, react-dom, scheduler, react-router, cookie-es, framer-motion, motion-dom, motion-utils, recharts, victory-vendor (MIT and ISC), @reduxjs/toolkit, redux, redux-thunk, react-redux, reselect, immer, es-toolkit, eventemitter3, decimal.js-light, tiny-invariant, use-sync-external-store, @standard-schema/spec, @standard-schema/utils, @headlessui/react, @floating-ui/core, @floating-ui/dom, @floating-ui/react, @floating-ui/react-dom, @floating-ui/utils, @tanstack/react-virtual, @tanstack/virtual-core, aria-hidden, tabbable, clsx, tailwind-merge, Tailwind CSS (its base styles end up in the stylesheet) |
+| ISC | lucide-react, d3-array, d3-color, d3-format, d3-interpolate, d3-path, d3-scale, d3-shape, d3-time, d3-time-format, d3-timer, internmap |
+| BSD-3-Clause | d3-ease |
 | Apache-2.0 | home-assistant-js-websocket (Home Assistant), shaka-player (Google), react-aria, react-stately, @react-aria/focus, @react-aria/interactions, @react-types/shared, @internationalized/date, @internationalized/number, @internationalized/string, @swc/helpers |
 | 0BSD | tslib |
 
