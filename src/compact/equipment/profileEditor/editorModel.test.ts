@@ -168,3 +168,38 @@ describe('the house, for the editor', () => {
     ]);
   });
 });
+
+describe('the actions of a kind in the editor', () => {
+  const double = { id: 'a1', label: { text: { en: 'Double portion' } }, icon: 'paw-print', target: { slot: 'primary' }, service: 'set_value', data: { value: 2 } };
+
+  // Households changed built-in profiles before actions existed: a built-in
+  // profile without them must keep the name of its version, or every such
+  // change would read as made over another version.
+  it('names a built-in profile without actions as before they existed', () => {
+    const before = ['name', 'icon', 'order', 'match', 'slots', 'status', 'active', 'quick', 'attention', 'blocks', 'layout'] as const;
+    const fnv = (value: string) => {
+      let result = 0x811c9dc5;
+      for (let index = 0; index < value.length; index += 1) result = Math.imul(result ^ value.charCodeAt(index), 0x01000193) >>> 0;
+      return result.toString(16).padStart(8, '0');
+    };
+    ['fridge', 'feeder', 'climate', 'plug', 'tv', 'other'].forEach((id) => {
+      const profile = builtInProfile(id)!;
+      expect(builtInVersion(id)).toBe(fnv(canonical(Object.fromEntries(before.map((field) => [field, profile[field]])))));
+    });
+  });
+
+  it("stores a built-in kind's actions as a change, and takes them back with Original", () => {
+    const draft = { ...fridge, actions: [double] };
+    expect(isSectionModified(draft, 'actions')).toBe(true);
+    expect(storedOf(draft)).toEqual({ actions: [double], basedOn: builtInVersion('fridge') });
+    expect(roundTrip({ fridge: storedOf(draft) }).fridge).toEqual({ actions: [double], basedOn: builtInVersion('fridge') });
+    expect(resetSection(draft, 'actions')).toEqual(fridge);
+  });
+
+  it('does not save an action without a label, a service or its part', () => {
+    expect(draftProblems({ ...fridge, actions: [double] })).toEqual([]);
+    expect(draftProblems({ ...fridge, actions: [{ ...double, label: { text: { en: ' ' } } }] })).toContain('actionLabelMissing');
+    expect(draftProblems({ ...fridge, actions: [{ ...double, service: '' }] })).toContain('actionServiceMissing');
+    expect(draftProblems({ ...fridge, actions: [{ ...double, target: { slot: 'nothing' } }] })).toContain('actionSlotMissing');
+  });
+});

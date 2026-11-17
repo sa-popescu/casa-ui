@@ -22,6 +22,19 @@
 - Settings › Appearance, per device: the weather on Home animated, still or
   off (off keeps the band as it was), the drops on the glass, and how tiles
   that are on look.
+- Actions on an appliance's page: buttons that call a Home Assistant
+  service with fixed values, made without code. On a kind of appliance
+  (Kinds of appliance › Actions) an action calls a part of the appliance, so
+  every appliance of that kind gets it; on one appliance (Edit page) it can
+  also start a script or a scene or press a button of the house, and the
+  kind's actions can be left off that one. The service's fields come from
+  Home Assistant, each action says who may press it (everyone, or
+  administrators only) and whether it asks first, and the editor shows the
+  exact call before it is saved. Locks, the alarm and the services that
+  change the whole installation are never offered. Each action is checked
+  again when pressed and says why when it cannot be sent.
+- Eight more icons for kinds and actions: start, on and off, repeat,
+  stopwatch, sun, moon, scale, bell.
 
 ### Changed
 
@@ -31,6 +44,10 @@
   the look of before.
 - Open blinds and covers have a colour of their own (teal) instead of the
   green of a running device.
+- The appliance settings are now version 3 (they hold the actions). A screen
+  still running an older Casa UI shows them but no longer changes them
+  (hiding an appliance, a kind, "Edit page", the new appliance notices)
+  until it reloads, so it cannot drop the actions.
 
 ### Fixed
 

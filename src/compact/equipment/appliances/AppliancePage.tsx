@@ -124,7 +124,7 @@ export function AppliancePage({
       ) : null}
 
       {editing && onSavePage ? (
-        <AppliancePageEditor appliance={appliance} stored={deviceEdits} onSave={onSavePage} onClose={() => setEditing(false)} />
+        <AppliancePageEditor appliance={appliance} states={states} stored={deviceEdits} onSave={onSavePage} onClose={() => setEditing(false)} />
       ) : (
         <>
           {appliance.pinned.length > 0 ? (

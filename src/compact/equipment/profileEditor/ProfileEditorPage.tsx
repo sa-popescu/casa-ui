@@ -7,6 +7,7 @@ import type { useApplianceSettings } from '../appliances/useApplianceSettings';
 import { useProfileText } from '../appliances/useProfileText';
 import { BUILT_IN_PROFILES } from '../profiles/builtIn';
 import { GENERIC_PROFILE_ID, type ApplianceProfile } from '../profiles/profileTypes';
+import { ActionsSection } from './ActionsSection';
 import { CardSection } from './CardSection';
 import {
   builtInProfile,
@@ -270,6 +271,10 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
           onPreview={setPreviewChoice}
           onChange={change}
         />
+      </SectionCard>
+
+      <SectionCard title={t('equipment.types.actions.title')} hint={t('equipment.types.actions.hint')} {...section('actions')}>
+        <ActionsSection draft={draft} preview={draftHouse.preview} states={house.states} onChange={change} />
       </SectionCard>
 
       <SaveBar

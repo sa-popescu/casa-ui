@@ -87,6 +87,11 @@ export function hasService(services: HaServices | null | undefined, domain: stri
   return describeService(services, domain, service) !== null;
 }
 
+/** Home Assistant's own name for a service ("Set value"), else its id. */
+export function serviceName(services: HaServices | null | undefined, domain: string, service: string) {
+  return text(describeService(services, domain, service)?.name) ?? service;
+}
+
 /** The services of a domain an action may call, in name order. */
 export function servicesOf(services: HaServices | null | undefined, domain: string): string[] {
   const entries = services && Object.hasOwn(services, domain) ? services[domain] : undefined;
@@ -269,6 +274,40 @@ export function needsConfirmation(resolved: ResolvedAction) {
 
 export function mayPress(action: ApplianceAction, isAdmin: boolean) {
   return action.who !== 'admins' || isAdmin;
+}
+
+/** The scripts, scenes and buttons of the house one device's action may call, by name. */
+export function houseTargets(states: HaEntityStateMap): Array<{ entityId: string; name: string }> {
+  return Object.entries(states)
+    .filter(([entityId]) => HOUSE_TARGET_SERVICES.has(domainOf(entityId)))
+    .map(([entityId, state]) => ({ entityId, name: text(state.rawAttributes?.friendly_name) ?? entityId }))
+    .sort((left, right) => left.name.localeCompare(right.name) || left.entityId.localeCompare(right.entityId));
+}
+
+/**
+ * What is wrong with an action being edited. 'label' and 'service' (none
+ * given) would not read back, so they stop a save; 'serviceGone' and 'data'
+ * say Home Assistant would not take it now, which may pass (an integration
+ * down for a while), so they are shown and do not stop a save: the page
+ * shows the button off with its reason meanwhile.
+ */
+export type ActionProblem = 'label' | 'service' | 'serviceGone' | 'data';
+
+const SERVICE_ID = /^[a-z][a-z0-9_]{0,63}$/;
+
+export const blocksSave = (problem: ActionProblem | null) => problem === 'label' || problem === 'service';
+
+/** What is wrong with an action on this entity (when there is one to check on and the services are listed); null when nothing. */
+export function actionProblem(action: ApplianceAction, entityId: string | null, services: HaServices | null | undefined, states: HaEntityStateMap): ActionProblem | null {
+  const labelled = 'key' in action.label || Object.values(action.label.text).some((value) => value?.trim());
+  if (!labelled) return 'label';
+  if (!SERVICE_ID.test(action.service)) return 'service';
+  if (!entityId || !services) return null;
+  const source = fieldsSourceOf(entityId, action.service);
+  if (!hasService(services, domainOf(entityId), action.service)) return 'serviceGone';
+  const fields = serviceFields(services, source.domain, source.service, states[entityId]);
+  if (!fields) return 'serviceGone';
+  return checkActionData(fields, action.data) ? 'data' : null;
 }
 
 /** An id none of these actions has. */

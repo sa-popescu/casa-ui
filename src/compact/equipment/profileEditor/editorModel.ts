@@ -25,6 +25,7 @@ export const EDITOR_SECTIONS = {
   slots: ['slots'],
   card: ['status', 'active', 'quick', 'attention'],
   page: ['blocks', 'layout'],
+  actions: ['actions'],
 } as const satisfies Record<string, ReadonlyArray<keyof ApplianceProfile>>;
 
 export type EditorSection = keyof typeof EDITOR_SECTIONS;
@@ -74,10 +75,17 @@ function hash(value: string) {
   return result.toString(16).padStart(8, '0');
 }
 
+// Fields that came after households had changed built-in profiles: a
+// built-in profile without one is named as before it existed, or every
+// change made over it would read as made over another version.
+const LATER_FIELDS: ReadonlyArray<keyof ApplianceProfile> = ['actions'];
+
 /** Which version of the built-in profile this Casa UI ships, as a short name; undefined for a profile that is not built in. */
 export function builtInVersion(id: string): string | undefined {
   const builtIn = builtInProfile(id);
-  return builtIn ? hash(canonical(Object.fromEntries(STORED_FIELDS.map((field) => [field, builtIn[field]])))) : undefined;
+  if (!builtIn) return undefined;
+  const fields = STORED_FIELDS.filter((field) => !LATER_FIELDS.includes(field) || builtIn[field] !== undefined);
+  return hash(canonical(Object.fromEntries(fields.map((field) => [field, builtIn[field]]))));
 }
 
 /** Whether Casa UI changed the built-in profile since the household's changes to it were last saved. */
@@ -177,6 +185,9 @@ export function duplicateProfile(
     // The generic profile has no rules of its own: a copy starts with one to fill in.
     match: copy.match ?? { require: [[{ text: patternOfWords([name]) }]], base: 300 },
     ...(copy.quick ? { quick: { ...copy.quick, label: 'key' in copy.quick.label ? { text: { [locale]: resolveText(copy.quick.label) } } : copy.quick.label } } : {}),
+    ...(copy.actions
+      ? { actions: copy.actions.map((action) => ('key' in action.label ? { ...action, label: { text: { [locale]: resolveText(action.label) } } } : action)) }
+      : {}),
   };
 }
 
@@ -210,7 +221,13 @@ export type DraftProblem =
   | 'emptyCondition'
   | 'activeSlotMissing'
   | 'quickSlotMissing'
-  | 'quickLabelMissing';
+  | 'quickLabelMissing'
+  | 'actionLabelMissing'
+  | 'actionServiceMissing'
+  | 'actionSlotMissing';
+
+const SERVICE_ID = /^[a-z][a-z0-9_]{0,63}$/;
+const hasWords = (text: ProfileText) => 'key' in text || Object.values(text.text).some((value) => value?.trim());
 
 function selectorProblems(selector: EntitySelector): DraftProblem[] {
   const problems: DraftProblem[] = [];
@@ -246,6 +263,12 @@ export function draftProblems(draft: ApplianceProfile): DraftProblem[] {
     if (!draft.slots[draft.quick.slot]) problems.add('quickSlotMissing');
     if (!('key' in draft.quick.label) && !Object.values(draft.quick.label.text).some((value) => value?.trim())) problems.add('quickLabelMissing');
   }
+  // An action that would not read back is dropped when stored: it stops the save instead.
+  (draft.actions ?? []).forEach((action) => {
+    if (!hasWords(action.label)) problems.add('actionLabelMissing');
+    if (!SERVICE_ID.test(action.service)) problems.add('actionServiceMissing');
+    if ('slot' in action.target && !draft.slots[action.target.slot]) problems.add('actionSlotMissing');
+  });
   return [...problems];
 }
 

@@ -471,3 +471,77 @@
   background: rgb(var(--ui-accent-rgb) / 0.2);
   color: var(--ui-accent-text);
 }
+
+/* Actions (ActionsSection, DeviceActionsEditor): a row opens into the
+   action's editor below its name. */
+.cx-pe-blocks li.cx-pe-action-row {
+  flex-direction: column;
+  align-items: stretch;
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+}
+
+.cx-pe-action-row__head {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.cx-pe-action {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding: 0.75rem 0.75rem 0.75rem 0;
+  border-top: 1px solid var(--ui-separator);
+}
+
+.cx-pe-fieldset {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 1.25rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.cx-pe-fieldset > legend {
+  width: 100%;
+  padding: 0;
+}
+
+.cx-pe-action__fields {
+  display: flex;
+  flex-direction: column;
+  gap: 0.625rem;
+  padding: 0.75rem;
+  border-radius: 12px;
+  background: var(--ui-surface-secondary);
+}
+
+.cx-pe-call {
+  margin: 0;
+  padding: 0.75rem;
+  overflow-x: auto;
+  border: 1px solid var(--ui-border);
+  border-radius: 10px;
+  background: var(--ui-surface-tertiary);
+  font-family: ui-monospace, 'SFMono-Regular', Menlo, Consolas, monospace;
+  font-size: 0.8125rem;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.cx-pe-ok {
+  display: flex;
+  align-items: center;
+  gap: 0.375rem;
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--ui-success);
+}
+
+.cx-pe-blocks__name small.cx-pe-blocks__warning {
+  color: var(--ui-warning);
+}

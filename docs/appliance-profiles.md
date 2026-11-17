@@ -74,12 +74,12 @@ block written once; after that any profile can use it.
 
 ## The shared document
 
-`equipment.appliances` in the shared app configuration, version 2
+`equipment.appliances` in the shared app configuration, version 3
 (`profiles/applianceSettings.ts`):
 
 ```json
 {
-  "version": 2,
+  "version": 3,
   "hidden": ["<device id>"],
   "profiles": {
     "fridge": { "icon": "thermometer" },
@@ -101,7 +101,11 @@ block written once; after that any profile can use it.
 
 A built-in id takes only the parts given; a new id needs a name, an icon, a
 match, slots, a status preset and blocks, or it is left out. Version 1 had
-only `hidden`, at the same place, so it reads as is. Everything is checked
+only `hidden`, at the same place, and version 2 had no actions, so both
+read as they are. Version 3 came with the actions: a Casa UI from before
+them keeps only the fields it knows when it writes the document back, so it
+would drop them; it takes a version 3 document as newer and leaves it
+alone (shown, never written). Everything is checked
 when read (`profileValidation.ts`): a part that does not check out is
 dropped, and a built-in profile keeps its own; names are the household's
 words (catalogue keys are for the built-in profiles); patterns must compile
@@ -214,8 +218,60 @@ small store (`components/homeAttention/newApplianceNotices.ts`).
   household's and offers to keep them (which notes the new version). The
   parts left alone follow the new version by themselves.
 
+## Actions
+
+An action is a button on an appliance's page that calls one Home Assistant
+service with fixed data. The code is in `src/compact/equipment/actions/`:
+`actionModel.ts` (no React) decides what may be called, reads what a
+service takes and builds the call; `ActionsPanel.tsx` is the block on the
+page; `ActionEditor.tsx` and `ServiceFields.tsx` are the form, the same on a
+kind and on one device.
+
+- on a kind (`actions` of a profile, the section "Actions" of the editor) an
+  action calls a part of the appliance, a slot, on its first entity. It
+  never names an entity, so the kind carries to another house;
+- on one device ("Edit page", `devices[id].actions`) an action calls one of
+  the device's entities, or a script, a scene or a button of the house (the
+  service is then the one each takes: `turn_on`, `turn_on`, `press`). The
+  device may also leave a kind's action off (`hiddenActions`);
+- never called: a lock, the alarm, the camera, `update`, `homeassistant`,
+  `hassio`, `backup`, `recorder`, `logger`, `system_log`, `shell_command`,
+  `python_script` and `pyscript`, nor what `security/dashboardAccess.tsx`
+  already keeps from people without the right (restart, updates, backups).
+  The panel bridge lets any well formed service name through, so this is
+  the one place that says what an action may call; Home Assistant's own
+  permissions stay the authority over who may call what;
+- the data holds plain values only, never a target (`entity_id`,
+  `device_id`, `area_id`, `target`, `variables`...). The form reads the
+  service's fields from `get_services`, sections opened up, and offers a
+  number with its limits, yes or no, a choice from a list or text. There is
+  no free JSON: a field of another kind (a time, a colour) is marked as one
+  Casa UI cannot fill in, and a service that needs one is called through a
+  script. A number entity's limits and a select's options come from the
+  target itself, since Home Assistant describes those fields as free text;
+  a script's data is checked against the script's own fields and sent as
+  its `variables`;
+- "Everyone" (the default) or "Administrators only" (Home Assistant
+  administrators; the others do not see it), and whether it asks before it
+  is sent. A cover always asks: it may be a garage door;
+- the page draws the "actions" block under its other blocks unless the
+  profile puts it elsewhere. Each action is checked when drawn and again
+  when pressed, against the services and states of that moment: a target
+  gone or unavailable, a service gone or values Home Assistant no longer
+  takes leave the button off with the reason under it. While Home Assistant
+  has not listed its services the buttons wait;
+- the editors show the very call ("What is sent") on a real device and
+  whether Home Assistant would take it. Only what would not read back stops
+  a save: an action without a label or a service, or (on a kind) one whose
+  part is gone. A service gone or values Home Assistant no longer takes may
+  pass (an integration down for a while), so they are said in the action's
+  row and do not stop the save of anything else;
+- the built-in profiles ship no actions. The name of a built-in profile's
+  version (`basedOn`) leaves out `actions` while it has none, so the
+  household's changes made before actions existed are not taken as made
+  over another version.
+
 ## Next
 
-Custom actions (any Home Assistant service with fixed data checked against
-its schema), status line templates, consumables, the domain lists of the
-rules in the interface, and languages added at run time.
+Status line templates, consumables, the domain lists of the rules in the
+interface, and languages added at run time.

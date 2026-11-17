@@ -2,10 +2,14 @@ import { useState } from 'react';
 import { EyeOff, Pin } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
+import type { HaEntityStateMap } from '../../../types/ha';
+import { useHaServices } from '../../shell/HaApiContext';
+import { actionProblem, blocksSave } from '../actions/actionModel';
 import type { DeviceEdits, EntityGroup } from '../profiles/deviceEdits';
 import type { ApplianceAction } from '../profiles/profileTypes';
 import { RowActions, moved } from '../profileEditor/editorParts';
 import type { Appliance, ApplianceEntity } from './applianceModel';
+import { DeviceActionsEditor } from './DeviceActionsEditor';
 
 /**
  * "Edit page" on one appliance, for administrators: another name for a
@@ -14,8 +18,10 @@ import type { Appliance, ApplianceEntity } from './applianceModel';
  * shows this one device and nothing in Home Assistant; "Back to the kind's
  * page" drops every change. Nothing is saved until Save.
  *
- * The device's actions (its own, and the kind's ones it leaves out) are part
- * of its page too, so a save writes them back as they were stored.
+ * The device's actions are part of its page too (DeviceActionsEditor): the
+ * kind's ones it leaves out and its own, written back with the rest. One of
+ * its own without a label or a service stops the save (it would not read
+ * back); one Home Assistant would not take now says so in its row.
  */
 
 export type PageEdits = Pick<DeviceEdits, 'names' | 'hidden' | 'pinned' | 'groups' | 'hiddenActions' | 'actions'>;
@@ -85,15 +91,18 @@ export function pageEditsOf(draft: Draft, entities: readonly ApplianceEntity[]):
 
 type Props = {
   appliance: Appliance;
+  states: HaEntityStateMap;
   // What is stored for this device now.
   stored?: DeviceEdits;
   onSave: (page: PageEdits) => Promise<boolean>;
   onClose: () => void;
 };
 
-export function AppliancePageEditor({ appliance, stored, onSave, onClose }: Props) {
+export function AppliancePageEditor({ appliance, states, stored, onSave, onClose }: Props) {
   const { t } = useI18n();
+  const services = useHaServices();
   const [draft, setDraft] = useState(() => draftOf(appliance, stored));
+  const actionsUnfinished = draft.actions.some((action) => blocksSave(actionProblem(action, 'entity' in action.target ? action.target.entity : null, services, states)));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   // What Home Assistant itself hides stays out of reach here too.
@@ -193,13 +202,22 @@ export function AppliancePageEditor({ appliance, stored, onSave, onClose }: Prop
         );
       })}
 
+      <DeviceActionsEditor
+        appliance={appliance}
+        states={states}
+        hiddenActions={draft.hiddenActions}
+        actions={draft.actions}
+        onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+      />
+
       <div className="cx-pe-savebar">
         {failed ? <p className="cx-eq-error" role="alert">{t('equipment.appliances.saveFailed')}</p> : null}
+        {actionsUnfinished ? <p className="cx-eq-warning" role="status">{t('equipment.page.actions.unfinished')}</p> : null}
         <div className="cx-pe-savebar__row">
           <button type="button" className="ui-button" disabled={saving || !changed} onClick={() => void save({})}>{t('equipment.page.reset')}</button>
           <span className="cx-pe-savebar__state" />
           <button type="button" className="ui-button" disabled={saving} onClick={onClose}>{t('equipment.cancel')}</button>
-          <button type="button" className="cx-eq-primary" disabled={saving} onClick={() => void save(pageEditsOf(draft, entities))}>
+          <button type="button" className="cx-eq-primary" disabled={saving || actionsUnfinished} onClick={() => void save(pageEditsOf(draft, entities))}>
             {t(saving ? 'equipment.types.saving' : 'equipment.save')}
           </button>
         </div>

@@ -5,6 +5,8 @@ import { applianceHouse } from '../appliances/applianceHouse.fixture';
 import type { ApplianceSaveResult, ApplianceSettingsChange, useApplianceSettings } from '../appliances/useApplianceSettings';
 import { EMPTY_APPLIANCE_SETTINGS, type ApplianceSettings } from '../profiles/applianceSettings';
 import { builtInVersion } from './editorModel';
+import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
+import { HaApiProvider } from '../../shell/HaApiContext';
 import { NEW_PROFILE, ProfileEditorPage } from './ProfileEditorPage';
 import { ProfilesListPage } from './ProfilesListPage';
 
@@ -147,5 +149,33 @@ describe('the list of kinds', () => {
     expect(row('Fridge').textContent).toContain('Changed · 1 device now');
     expect(row('Fan').textContent).toContain('Switched off · no device now');
     expect(row('Smart plug').textContent).toContain('From Casa UI · 4 devices now');
+  });
+});
+
+describe('the actions of a kind in the editor', () => {
+  // The whole editor is drawn and walked through: more than the default 5 s
+  // when the machine is busy with the rest of the suite.
+  it('adds one on a part of the appliance, checks it with Home Assistant, and saves it', { timeout: 15_000 }, async () => {
+    const fake = fakeStore();
+    const services = { number: { set_value: { fields: { value: { required: true, selector: { text: {} } } } } } };
+    render(
+      <HaApiProvider connected callApi={vi.fn() as unknown as DashboardHaApiCaller} services={services}>
+        <ProfileEditorPage profileId="feeder" house={house} store={fake.store} onBack={vi.fn()} onOpen={vi.fn()} />
+      </HaApiProvider>,
+      { wrapper: I18nProvider },
+    );
+    const section = screen.getByRole('region', { name: 'Actions' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Add an action' }));
+    fireEvent.change(within(section).getByLabelText('Label'), { target: { value: 'Double portion' } });
+    expect(within(section).getByText('“value” needs a value.')).toBeTruthy();
+    fireEvent.change(within(section).getByLabelText('value *'), { target: { value: '2' } });
+    expect(within(section).getByText('Checked with Home Assistant’s services.')).toBeTruthy();
+    expect(within(section).getByText(/number\.set_value\s+value: 2\s+entity_id: number\.cat_feeder_feed/)).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(fake.saved).toHaveLength(1));
+    expect(fake.saved[0]!.profiles.feeder).toMatchObject({
+      actions: [{ id: 'a1', label: { text: { en: 'Double portion' } }, icon: 'zap', target: { slot: 'primary' }, service: 'set_value', data: { value: 2 } }],
+    });
   });
 });
