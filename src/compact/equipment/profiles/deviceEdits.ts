@@ -1,11 +1,12 @@
-import { parseActionIds, parseActions } from './profileValidation';
-import type { ApplianceAction } from './profileTypes';
+import { parseActionIds, parseActions, parseStatusLine } from './profileValidation';
+import type { ApplianceAction, StatusLine } from './profileTypes';
 
 /**
  * What the household changed about one appliance, over its profile: the kind
  * it is said to be, how its page shows its entities (another name, left off
  * the page, pinned on top, moved to another group) and its actions (the
- * kind's ones it leaves out, and its own). Stored per device id in the shared
+ * kind's ones it leaves out, and its own), and the line under its name when it
+ * has one of its own. Stored per device id in the shared
  * appliance settings; nothing here touches Home Assistant.
  */
 
@@ -27,6 +28,9 @@ export type DeviceEdits = {
   // Actions of this device alone, on one of its entities or on a script,
   // a scene or a button of the house.
   actions?: ApplianceAction[];
+  // Its own line under its name, in place of its kind's: from the kind's
+  // parts or from its own entities.
+  status?: StatusLine;
 };
 
 const PROFILE_ID = /^[a-z][a-z0-9_]{0,39}$/;
@@ -73,12 +77,14 @@ export function parseDeviceEdits(value: unknown): DeviceEdits | null {
   if (hiddenActions.length > 0) edits.hiddenActions = hiddenActions;
   const actions = parseActions(value.actions, 'entity');
   if (actions && actions.length > 0) edits.actions = actions;
+  const status = parseStatusLine(value.status, 'device');
+  if (status) edits.status = status;
   return Object.keys(edits).length > 0 ? edits : null;
 }
 
 /** Whether the page of the device was changed (its kind apart). */
 export function hasPageEdits(edits: DeviceEdits | undefined) {
-  return Boolean(edits && (edits.names || edits.hidden || edits.pinned || edits.groups || edits.hiddenActions || edits.actions));
+  return Boolean(edits && (edits.names || edits.hidden || edits.pinned || edits.groups || edits.hiddenActions || edits.actions || edits.status));
 }
 
 type EditableEntity = { entityId: string; label: string; category: 'config' | 'diagnostic' | null };

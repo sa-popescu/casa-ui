@@ -43,7 +43,7 @@ export function CardSection({ draft, onChange }: Props) {
     <>
       <Field label={t('equipment.types.card.status')} hint={t('equipment.types.card.statusHint')}>
         {(id) => (
-          <select id={id} className="cx-pe-input" value={draft.status} onChange={(event) => onChange({ status: event.target.value })}>
+          <select id={id} className="cx-pe-input" value={typeof draft.status === 'string' ? draft.status : 'generic'} onChange={(event) => onChange({ status: event.target.value })}>
             {STATUS_PRESET_NAMES.map((name) => (
               <option key={name} value={name}>{t(`equipment.types.status.${name}` as TranslationKey)}</option>
             ))}

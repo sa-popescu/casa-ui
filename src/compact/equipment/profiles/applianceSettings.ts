@@ -7,7 +7,7 @@ import type { ApplianceProfile } from './profileTypes';
 
 /**
  * The household's choices about appliances, kept in Casa UI's shared app
- * configuration under 'equipment.appliances' (version 2):
+ * configuration under 'equipment.appliances' (version 4):
  *
  * - hidden: the devices left off the list;
  * - profiles: by id, changes to a built-in profile (only the parts given) or
@@ -21,13 +21,15 @@ import type { ApplianceProfile } from './profileTypes';
  * Version 1 had only `hidden`, at the same place, and version 2 had no
  * actions, so both read as they are. Version 3 came with the actions: a Casa
  * UI from before them would drop them when writing the document back, so it
- * takes a version 3 document as newer and never writes it. Every part is
+ * takes a version 3 document as newer and never writes it. Version 4 came
+ * with the household's own status lines (a profile's `status` as a line, a
+ * device's `status`), for the same reason. Every part is
  * checked when read; what does not check out is left out. A change may also
  * take an optional part away from a built-in profile (no card action, say):
  * stored as null, read as the part being absent.
  */
 
-export const APPLIANCE_SETTINGS_VERSION = 3;
+export const APPLIANCE_SETTINGS_VERSION = 4;
 const MAX_HIDDEN = 200;
 const MAX_PROFILES = 60;
 const MAX_DEVICES = 300;

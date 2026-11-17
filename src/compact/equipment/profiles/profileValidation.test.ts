@@ -1,7 +1,17 @@
 import { describe, expect, it } from 'vitest';
 import { compilePattern, compileSelector, isSafePattern, MAX_PATTERN_LENGTH, stripMarks } from './compileProfile';
 import { parseDeviceEdits } from './deviceEdits';
-import { completeProfile, parseAction, parseActions, parseCondition, parseProfileFields, parseQuick, parseSelector } from './profileValidation';
+import {
+  completeProfile,
+  parseAction,
+  parseActions,
+  parseCondition,
+  parseProfileFields,
+  parseQuick,
+  parseSelector,
+  parseStatusLine,
+  parseStatusWords,
+} from './profileValidation';
 
 describe('a profile read from the shared configuration', () => {
   it('keeps the parts that check out and drops the others', () => {
@@ -138,5 +148,43 @@ describe('actions read from the shared configuration', () => {
       hiddenActions: ['double'],
       actions: [{ ...own, data: undefined }],
     });
+  });
+});
+
+describe('status lines read from the shared configuration', () => {
+  const room = { from: { slot: 'primary' }, attributes: ['current_temperature'], show: 'number', unit: '°', step: 0.1, words: { text: { ro: 'Cameră {}' } } };
+
+  it("takes a Casa UI line by name, or the household's own", () => {
+    expect(parseProfileFields({ status: 'climate' }).status).toBe('climate');
+    const line = { parts: [room, { from: { slot: 'primary' }, show: 'onOff', when: 'on' }], value: { from: { slot: 'primary' }, attributes: ['temperature'], unit: '°', step: 'auto' } };
+    expect(parseProfileFields({ status: line }).status).toEqual(line);
+    expect(parseProfileFields({ status: { parts: [] } }).status).toEqual({ parts: [] });
+    expect(parseProfileFields({ status: { value: {} } }).status).toBeUndefined();
+  });
+
+  it('keeps the parts that check out, at most six, and drops a large number that does not', () => {
+    const line = parseStatusLine(
+      {
+        parts: [room, { ...room, show: 'html' }, { ...room, unit: 'much too long' }, { ...room, step: 0 }, { ...room, attributes: ['bad-name'] }, { ...room, when: { slot: '' } }, room],
+        value: { from: { slot: 'primary' }, step: -1 },
+      },
+      'slot',
+    );
+    // Six are read, and of those only the first checks out.
+    expect(line).toEqual({ parts: [room] });
+    expect(parseStatusLine({ parts: Array.from({ length: 9 }, () => room) }, 'slot')!.parts).toHaveLength(6);
+  });
+
+  it("takes Casa UI's catalogue words only when one of its lines uses them", () => {
+    expect(parseStatusWords({ key: 'equipment.status.visits' })).toEqual({ key: 'equipment.status.visits' });
+    expect(parseStatusWords({ key: 'security.page.title' })).toBeNull();
+    expect(parseStatusWords({ text: { ro: ' Ușa {} ' } })).toEqual({ text: { ro: 'Ușa {}' } });
+  });
+
+  it("lets only one device's line read an entity of its own", () => {
+    const voltage = { from: { entity: 'sensor.litiera_akos_voltage' }, show: 'number', unit: 'V' };
+    expect(parseStatusLine({ parts: [voltage] }, 'slot')).toEqual({ parts: [] });
+    expect(parseDeviceEdits({ status: { parts: [voltage] } })).toEqual({ status: { parts: [voltage] } });
+    expect(parseDeviceEdits({ status: 'climate' })).toBeNull();
   });
 });

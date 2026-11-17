@@ -1,4 +1,5 @@
 import { SUPPORTED_LOCALES } from '../../../i18n/I18nProvider';
+import { BUILT_IN_WORD_KEYS } from '../status/builtInLines';
 import { compilePattern } from './compileProfile';
 import { ICON_NAMES, STATUS_PRESET_NAMES, isBlockType } from './profileCatalogue';
 import type {
@@ -15,6 +16,12 @@ import type {
   ProfileText,
   QuickAction,
   SlotSpec,
+  StatusLine,
+  StatusPart,
+  StatusShow,
+  StatusSource,
+  StatusStep,
+  StatusValue,
 } from './profileTypes';
 
 /**
@@ -246,6 +253,94 @@ export function parseActionIds(value: unknown): string[] {
   return [...new Set(value.filter((id): id is string => typeof id === 'string' && ACTION_ID.test(id)))].slice(0, MAX_ACTIONS);
 }
 
+const ATTRIBUTE = /^[a-zA-Z_][a-zA-Z0-9_]{0,63}$/;
+const STATUS_SHOWS: readonly StatusShow[] = ['text', 'raw', 'onOff', 'number', 'time'];
+const MAX_STATUS_PARTS = 6;
+const MAX_UNIT = 8;
+
+/** A status part's words: the household's own, or one of the catalogue words Casa UI's lines use. */
+export function parseStatusWords(value: unknown): ProfileText | null {
+  if (isRecord(value) && typeof value.key === 'string') return BUILT_IN_WORD_KEYS.has(value.key) ? ({ key: value.key } as ProfileText) : null;
+  return parseProfileText(value);
+}
+
+// A kind's line reads its parts; one device's may also read its own entities.
+function parseStatusSource(value: unknown, sources: 'slot' | 'device'): StatusSource | null {
+  if (!isRecord(value) || Object.keys(value).length !== 1) return null;
+  if (typeof value.slot === 'string') return SLOT_NAME.test(value.slot) ? { slot: value.slot } : null;
+  return sources === 'device' && typeof value.entity === 'string' && ENTITY_ID.test(value.entity) ? { entity: value.entity } : null;
+}
+
+function parseStatusStep(value: unknown): StatusStep | null {
+  return value === 'auto' ? 'auto' : finiteNumber(value, 0.001, 1000);
+}
+
+/** What a part and the large number share: where they read, which attributes, the unit and the rounding. */
+function parseStatusReading(value: Record_, sources: 'slot' | 'device'): StatusValue | null {
+  const from = parseStatusSource(value.from, sources);
+  if (!from) return null;
+  const reading: StatusValue = { from };
+  if (value.attributes !== undefined) {
+    const attributes = list(value.attributes, word(ATTRIBUTE), 3);
+    if (!attributes) return null;
+    reading.attributes = attributes;
+  }
+  if (value.unit !== undefined) {
+    if (typeof value.unit !== 'string' || !value.unit.trim() || value.unit.length > MAX_UNIT) return null;
+    reading.unit = value.unit.trim();
+  }
+  if (value.step !== undefined) {
+    const step = parseStatusStep(value.step);
+    if (step === null) return null;
+    reading.step = step;
+  }
+  return reading;
+}
+
+export function parseStatusPart(value: unknown, sources: 'slot' | 'device'): StatusPart | null {
+  if (!isRecord(value) || !STATUS_SHOWS.includes(value.show as StatusShow)) return null;
+  const reading = parseStatusReading(value, sources);
+  if (!reading) return null;
+  const part: StatusPart = { ...reading, show: value.show as StatusShow };
+  for (const field of ['words', 'offWords'] as const) {
+    if (value[field] === undefined) continue;
+    const words = parseStatusWords(value[field]);
+    if (!words) return null;
+    part[field] = words;
+  }
+  if (value.when === 'on') part.when = 'on';
+  else if (value.when !== undefined) {
+    if (!isRecord(value.when) || typeof value.when.slot !== 'string' || !SLOT_NAME.test(value.when.slot)) return null;
+    part.when = { slot: value.when.slot };
+  }
+  return part;
+}
+
+/**
+ * A status line as stored, or null. Its parts that check out are kept, in
+ * order (an empty list is a line that says nothing, on purpose); a large
+ * number that does not check out is left out.
+ */
+export function parseStatusLine(value: unknown, sources: 'slot' | 'device'): StatusLine | null {
+  if (!isRecord(value) || !Array.isArray(value.parts)) return null;
+  const parts = value.parts
+    .slice(0, MAX_STATUS_PARTS)
+    .map((entry) => parseStatusPart(entry, sources))
+    .filter((part): part is StatusPart => part !== null);
+  const line: StatusLine = { parts };
+  if (isRecord(value.value)) {
+    const reading = parseStatusReading(value.value, sources);
+    if (reading) line.value = reading;
+  }
+  return line;
+}
+
+/** A profile's `status`: the name of one of Casa UI's lines, or a line of the household's own. */
+function parseProfileStatus(value: unknown): string | StatusLine | null {
+  if (typeof value === 'string') return STATUS_PRESET_NAMES.includes(value as (typeof STATUS_PRESET_NAMES)[number]) ? value : null;
+  return parseStatusLine(value, 'slot');
+}
+
 export function parseBlocks(value: unknown): BlockSpec[] | null {
   if (Array.isArray(value) && value.length === 0) return [];
   return list(value, (entry) => (isRecord(entry) && typeof entry.type === 'string' && isBlockType(entry.type) ? { type: entry.type } : null), 20);
@@ -259,7 +354,7 @@ const FIELD_PARSERS: Record<string, (value: unknown) => unknown> = {
   order: (value) => finiteNumber(value, 0, 1000),
   match: parseMatch,
   slots: parseSlots,
-  status: (value) => (STATUS_PRESET_NAMES.includes(value as (typeof STATUS_PRESET_NAMES)[number]) ? value : null),
+  status: parseProfileStatus,
   active: parseActive,
   attention: (value) => list(value, parseSelector),
   quick: parseQuick,

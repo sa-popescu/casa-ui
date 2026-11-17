@@ -73,6 +73,48 @@ export type QuickAction = {
 };
 
 /**
+ * Where a part of the status line reads from: a part of the appliance (a
+ * slot), so a kind carries to another house, or on one device one of that
+ * device's own entities.
+ */
+export type StatusSource = { slot: string } | { entity: string };
+
+/**
+ * How a part puts what it reads: 'text' as the household reads it (an
+ * option's name made readable), 'raw' exactly as the integration gives it,
+ * 'onOff' in words for on and for off, 'number' with its unit and rounding,
+ * 'time' as a time of day.
+ */
+export type StatusShow = 'text' | 'raw' | 'onOff' | 'number' | 'time';
+
+/** A rounding step for a number (1, 0.5, 0.1), or 'auto': tenths under 10, whole from there. */
+export type StatusStep = number | 'auto';
+
+/** One part of the line under an appliance's name (status/statusLineModel.ts). */
+export type StatusPart = {
+  from: StatusSource;
+  // Attributes of the entity instead of its state: the first that has a value.
+  attributes?: string[];
+  show: StatusShow;
+  // A number's unit, and its rounding; as it comes when no step is given.
+  unit?: string;
+  step?: StatusStep;
+  // The words around the value, "{}" where it goes (before it when there is
+  // none). On an onOff part, the words when it is on.
+  words?: ProfileText;
+  // The words when it is off (off, unknown, unavailable), on an onOff or a text part.
+  offWords?: ProfileText;
+  // Only while its own entity is on ('on'), or while another part's is.
+  when?: 'on' | { slot: string };
+};
+
+/** The number a card shows large: a temperature, a humidity. */
+export type StatusValue = { from: StatusSource; attributes?: string[]; unit?: string; step?: StatusStep };
+
+/** The line under an appliance's name: its parts joined with " · ", and the number shown large. */
+export type StatusLine = { parts: StatusPart[]; value?: StatusValue };
+
+/**
  * What an action calls. On a kind it is a part of the appliance (a slot), so
  * the kind carries to another house; on one device it is an entity, of that
  * device or a script, a scene or a button of the house (actions/actionModel.ts).
@@ -116,8 +158,9 @@ export type ApplianceProfile = {
   // The parts of the appliance; "primary" is the main one (the climate
   // entity, the TV's player), the one the power button and the card follow.
   slots: Record<string, SlotSpec>;
-  // How the card and the page header put it in one line (statusPresets.ts).
-  status: string;
+  // How the card and the page header put it in one line: the name of one of
+  // Casa UI's lines (status/builtInLines.ts), or the household's own line.
+  status: string | StatusLine;
   // Never "running" when left out.
   active?: ActiveRule;
   // Sensors that need someone when on, besides the problem, safety, leak, smoke and gas ones.
