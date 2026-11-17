@@ -35,15 +35,19 @@ test('Auto follows the device appearance', async ({ page }) => {
   await expect.poll(async () => (await readAppearance(page)).background).toBe('neutral');
 });
 
-test('legacy Total White migrates to Light plus Neutral', async ({ page }) => {
+// Releases before 1.0 kept the background under ha.dashboard.wallpaper and
+// had Total White, which implied Light. Since 1.11 neither is read: the
+// background is Neutral and the appearance stays what the device asks for.
+test('a Total White left by a release before 1.0 shows Neutral in the device appearance', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'dark' });
   await storePreferences(page, { 'ha.dashboard.theme': 'auto', 'ha.dashboard.wallpaper': 'total-white' });
   await openPanel(page, { viewport: VIEWPORTS.desktop });
 
-  await expect.poll(async () => (await readAppearance(page)).appClass).toContain('dashboard-theme-light');
-  await expect.poll(async () => (await readAppearance(page)).theme).toBe('light');
+  await expect.poll(async () => (await readAppearance(page)).appClass).toContain('dashboard-theme-dark');
   await expect.poll(async () => (await readAppearance(page)).background).toBe('neutral');
-  await expect.poll(async () => (await readAppearance(page)).wallpaper).toBeNull();
+  expect((await readAppearance(page)).theme).toBe('auto');
+  // Left where it is, read by nothing.
+  expect((await readAppearance(page)).wallpaper).toBe('total-white');
 });
 
 test('Rooms content surfaces follow the resolved appearance through semantic tokens', async ({ page }) => {

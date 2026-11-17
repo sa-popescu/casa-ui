@@ -116,9 +116,11 @@ def utc_now_iso() -> str:
 
 
 # ── Shapes ───────────────────────────────────────────────────────────────────
-# The same checks the panel bridge makes before it passes a write on
+# The checks the panel bridge makes before it passes a write on
 # (docs/home-assistant-panel-bridge.md), so a document that reaches the store
-# from any client is one the dashboard can read back.
+# from any client is one the dashboard can read back. Stricter than the
+# bridge in three places since 1.11 (the form of a time, version true, how
+# deep it nests); what the app itself writes passes both.
 
 
 def _is_positive_int(value: Any) -> bool:

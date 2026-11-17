@@ -15,9 +15,9 @@ import { readDeviceTvFavourites, writeDeviceTvFavourites } from './tvStorage';
  * their own device.
  *
  * Nothing else is set up here any more: Home Assistant finds the DigiTV
- * add-on and holds its token itself. An entry from before that still carries
- * the add-on's address and token is rewritten without them the first time an
- * administrator opens the page.
+ * add-on and holds its token itself. An entry from before that, with the
+ * add-on's address and token, is read as its favourites alone; since 1.11
+ * nothing rewrites it (the house has none left).
  */
 
 export type TvConfigurationStatus = 'loading' | 'ready' | 'offline' | 'unavailable';

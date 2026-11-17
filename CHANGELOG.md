@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.0 - 2026-11-17
 
 ### Added
 
@@ -45,7 +45,8 @@
   rewrite of TV settings that still held the address and token, the
   menu aliases /example and /automation with the id "dashboard" and the
   old default menu, and the "detected" step of the first panel beta of
-  the setup wizard (such a journey starts again at the welcome screen).
+  the setup wizard (a journey left there is dropped: the wizard starts
+  again, or is skipped in a browser that already holds a layout).
   The single passkey key those releases kept for every user is no longer
   read either: a browser that has not used its passkey since 1.0 adds it
   again, and the PIN works meanwhile. That key, the old alarm PIN and the

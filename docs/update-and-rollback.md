@@ -74,6 +74,11 @@ consumables' replacement dates stay in `.storage/casaui_consumables`, which
 1.9.0 does not read, and the "Casa UI consumables" sensor is reported as no
 longer provided until 1.10.0 is back.
 
+A rollback from 1.11.0 to 1.10.0 works as usual: both read the same files.
+1.11.0 stopped reading what releases before 1.0 left in a browser (the old
+layout versions, background key and passkey key) and deleted none of it, so
+1.10.0 reads it again where a browser still holds it.
+
 ## Emergency recovery
 
 If Casa UI does not open:

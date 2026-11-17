@@ -13,7 +13,7 @@ for (const viewport of viewports) {
       localStorage.clear();
       sessionStorage.clear();
       localStorage.setItem('ha.dashboard.theme', 'dark');
-      localStorage.setItem('ha.dashboard.wallpaper', 'sunset-amber');
+      localStorage.setItem('ha.dashboard.background', 'sunset-amber');
     });
 
     await page.goto('/');
