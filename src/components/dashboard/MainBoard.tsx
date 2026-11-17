@@ -39,6 +39,7 @@ import { useMainBoardShell } from './mainboard/useMainBoardShell';
 
 // Loaded apart from the shell: see watchesNewAppliances below.
 const NewApplianceWatcher = lazy(() => import('../../compact/equipment/appliances/NewApplianceWatcher'));
+const ConsumableWatcher = lazy(() => import('../../compact/equipment/consumables/ConsumableWatcher'));
 
 /**
  * The board: the connection to Home Assistant, whose states (an external
@@ -136,6 +137,18 @@ function MainBoardShell({
           connected={isHaConnected}
           callApi={callHaApi ?? undefined}
           canWrite
+          userId={haCurrentUser?.id ?? ''}
+          entityRegistry={registries.entities}
+          deviceRegistry={registries.devices}
+        />
+      </Suspense>
+    ) : null}
+    {/* Consumables that are due, told to everyone: anyone may say one was replaced. */}
+    {isHaConnected ? (
+      <Suspense fallback={null}>
+        <ConsumableWatcher
+          connected={isHaConnected}
+          callApi={callHaApi ?? undefined}
           userId={haCurrentUser?.id ?? ''}
           entityRegistry={registries.entities}
           deviceRegistry={registries.devices}

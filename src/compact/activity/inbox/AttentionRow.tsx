@@ -6,6 +6,7 @@ import {
   CircleAlert,
   DoorOpen,
   Droplets,
+  Hourglass,
   LockOpen,
   ShieldAlert,
   TriangleAlert,
@@ -31,6 +32,7 @@ const CATEGORY_ICON: Record<HomeAttentionCategory, LucideIcon> = {
   battery: BatteryLow,
   configuration: Wrench,
   energy: Zap,
+  maintenance: Hourglass,
 };
 
 const SEVERITY_ICON: Record<HomeAttentionSeverity, LucideIcon> = {

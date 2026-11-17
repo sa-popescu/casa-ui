@@ -17,6 +17,7 @@ import { useHomeAttentionPreferencesSync } from './homeAttentionPreferencesSync'
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import { buildEnergyAttentionItems, useEnergyAnomalies } from '../../services/energyAttention';
 import { useHouseHealthAttention } from '../../pages/settings/houseHealth/useHouseHealthAttention';
+import { useConsumableNotices } from './consumableNotices';
 import { useNewApplianceNotices } from './newApplianceNotices';
 
 export type VisibleHomeAttentionInput = {
@@ -127,6 +128,9 @@ export function useVisibleHomeAttention({
   // A new appliance, told to administrators; found by a watcher the shell
   // loads apart (compact/equipment/appliances/NewApplianceWatcher.tsx).
   const newApplianceItems = useNewApplianceNotices();
+  // A consumable that is due, told to everyone (anyone may say it was
+  // replaced); found by compact/equipment/consumables/ConsumableWatcher.tsx.
+  const consumableItems = useConsumableNotices();
   const stateItems = useMemo(() => {
     if (!houseHealthItem || !preferences.enabled || !preferences.categories.availability) return engineItems;
     const firstNonCritical = engineItems.findIndex((item) => item.severity !== 'critical');
@@ -141,10 +145,11 @@ export function useVisibleHomeAttention({
     const energyItems = buildEnergyAttentionItems(energyAnomalies, locale);
     return energyItems.length > 0 ? [...stateItems, ...energyItems] : stateItems;
   }, [connected, energyAnomalies, locale, preferences, stateItems]);
-  const withNewAppliances = useMemo(
-    () => (newApplianceItems.length > 0 && preferences.enabled && preferences.categories.configuration ? [...candidateItems, ...newApplianceItems] : candidateItems),
-    [candidateItems, newApplianceItems, preferences],
-  );
+  const withNewAppliances = useMemo(() => {
+    const appliances = newApplianceItems.length > 0 && preferences.enabled && preferences.categories.configuration ? newApplianceItems : [];
+    const consumables = consumableItems.length > 0 && preferences.enabled && preferences.categories.maintenance ? consumableItems : [];
+    return appliances.length + consumables.length > 0 ? [...candidateItems, ...consumables, ...appliances] : candidateItems;
+  }, [candidateItems, consumableItems, newApplianceItems, preferences]);
 
   useEffect(() => {
     if (!hasStates) return;

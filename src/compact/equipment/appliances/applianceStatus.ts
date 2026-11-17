@@ -2,6 +2,8 @@ import { useCallback, useMemo } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import type { HaEntityStateMap } from '../../../types/ha';
+import { consumableState, type ReplacedDates } from '../consumables/consumableModel';
+import { useConsumableTexts } from '../consumables/useConsumableTexts';
 import { statusLineParts, type StatusTools } from '../status/statusLineModel';
 import { stringAttr, useFormatValue } from './applianceControls';
 import { useOptionLabel } from './AppliancePanels';
@@ -10,8 +12,9 @@ import { useProfileText } from './useProfileText';
 
 /**
  * What a card and a page header say about an appliance in one line: what
- * needs someone when something does, else its status line (its own, or its
- * kind's: status/statusLineModel.ts).
+ * needs someone when something does (a problem it reports, then a
+ * consumable that is due), else its status line (its own, or its kind's:
+ * status/statusLineModel.ts).
  */
 
 const ATTENTION_KEYS: Array<[RegExp, TranslationKey]> = [
@@ -44,8 +47,10 @@ export function useStatusTools(): StatusTools {
 export function useApplianceStatus() {
   const { t } = useI18n();
   const tools = useStatusTools();
+  const consumableWords = useConsumableTexts();
   return useCallback(
-    (appliance: Appliance, states: HaEntityStateMap): ApplianceStatus => {
+    // When the consumables were replaced comes from the sensor of the integration (consumables/consumableModel.ts).
+    (appliance: Appliance, states: HaEntityStateMap, consumableDates: ReplacedDates = {}): ApplianceStatus => {
       const attentionIds = applianceAttention(appliance, states);
       const attentionEntity = attentionIds[0] ? appliance.entities.find((entity) => entity.entityId === attentionIds[0]) : undefined;
       let attention: string | null = null;
@@ -56,6 +61,13 @@ export function useApplianceStatus() {
         const description = stringAttr(states[attentionEntity.entityId], 'description');
         attention = key ? t(key) : description && description !== 'ok' ? `${attentionEntity.label}: ${description}` : t('equipment.attention.problem', { name: attentionEntity.label });
       }
+      if (attention === null && appliance.consumables.length > 0) {
+        const now = Date.now();
+        for (const resolved of appliance.consumables) {
+          attention = consumableWords.attention(tools.text(resolved.consumable.label), consumableState(resolved, appliance.id, consumableDates, states, now), now);
+          if (attention) break;
+        }
+      }
       const { parts, value } = statusLineParts(appliance.statusLine, appliance, states, tools);
       return {
         line: attention ?? parts.join(' · '),
@@ -64,6 +76,6 @@ export function useApplianceStatus() {
         attention,
       };
     },
-    [t, tools],
+    [consumableWords, t, tools],
   );
 }

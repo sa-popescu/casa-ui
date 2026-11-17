@@ -1189,3 +1189,120 @@
     max-height: 92dvh;
   }
 }
+
+/* Consumables (consumables/ConsumablesPanel.tsx): one row each, with what
+   is left as a bar, green while fine, amber when soon or due. */
+.cx-eq-consumables {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+}
+
+.cx-eq-consumable {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  border-top: 1px solid var(--ui-separator);
+}
+
+.cx-eq-consumable:first-child {
+  border-top: 0;
+  padding-top: 0.25rem;
+}
+
+.cx-eq-consumable__head {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+
+.cx-eq-consumable__icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  flex-shrink: 0;
+  border-radius: 10px;
+  background: var(--ui-surface-secondary);
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-consumable__text {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cx-eq-consumable__name {
+  font-size: 0.9375rem;
+  font-weight: 500;
+}
+
+.cx-eq-consumable__status {
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-consumable[data-level='soon'] .cx-eq-consumable__status,
+.cx-eq-consumable[data-level='due'] .cx-eq-consumable__status {
+  color: var(--ui-warning);
+}
+
+.cx-eq-consumable__bar {
+  height: 0.5rem;
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--ui-surface-secondary);
+}
+
+.cx-eq-consumable__bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--ui-success);
+}
+
+.cx-eq-consumable[data-level='soon'] .cx-eq-consumable__bar > span,
+.cx-eq-consumable[data-level='due'] .cx-eq-consumable__bar > span {
+  background: var(--ui-warning);
+}
+
+.cx-eq-consumable__detail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  margin: 0;
+  font-size: 0.75rem;
+  color: var(--ui-text-secondary);
+}
+
+.cx-eq-link {
+  min-height: 2.75rem;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ui-accent-text);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.cx-eq-consumable__when {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.8125rem;
+}
+
+.cx-eq-consumable__when .cx-pe-input {
+  width: auto;
+  min-width: 10rem;
+}

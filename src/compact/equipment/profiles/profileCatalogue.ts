@@ -49,6 +49,10 @@ export const BLOCK_CATALOGUE = {
   // draw when the appliance has an action; a page draws it under its other
   // blocks unless the profile puts it somewhere else.
   actions: { claims: [], needsAny: [] },
+  // What the appliance replaces or refills (consumables/consumableModel.ts):
+  // like the actions, drawn under the other blocks unless the profile puts
+  // it elsewhere, when the appliance has any.
+  consumables: { claims: [], needsAny: [] },
 } as const satisfies Record<string, { claims: readonly string[]; needsAny: readonly string[] }>;
 
 export type BlockType = keyof typeof BLOCK_CATALOGUE;

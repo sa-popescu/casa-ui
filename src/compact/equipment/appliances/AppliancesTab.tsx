@@ -2,6 +2,7 @@ import { useId, useState } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { HaArea } from '../../../services/haAreas';
 import type { HaEntityStateMap } from '../../../types/ha';
+import type { ReplacedDates } from '../consumables/consumableModel';
 import type { RunService } from './applianceControls';
 import { profileIcon } from './applianceBlocks';
 import { quickActionOf, type Appliance } from './applianceModel';
@@ -15,6 +16,8 @@ type AppliancesTabProps = {
   hiddenAppliances: readonly Appliance[];
   areas: readonly HaArea[];
   states: HaEntityStateMap;
+  // When the consumables were last replaced, for the cards' warnings.
+  consumableDates?: ReplacedDates;
   run: RunService;
   isAdmin: boolean;
   onOpen: (applianceId: string) => void;
@@ -28,12 +31,12 @@ type AppliancesTabProps = {
  * now and, for the two that are used in passing (the feeder, the litter box),
  * the one action that matters. Filters for what runs and what needs someone.
  */
-export function AppliancesTab({ appliances, hiddenAppliances, areas, states, run, isAdmin, onOpen, onShow, onOpenTypes }: AppliancesTabProps) {
+export function AppliancesTab({ appliances, hiddenAppliances, areas, states, consumableDates, run, isAdmin, onOpen, onShow, onOpenTypes }: AppliancesTabProps) {
   const { t } = useI18n();
   const status = useApplianceStatus();
   const [filter, setFilter] = useState<Filter>('all');
   const hiddenTitleId = useId();
-  const described = appliances.map((appliance) => ({ appliance, status: status(appliance, states) }));
+  const described = appliances.map((appliance) => ({ appliance, status: status(appliance, states, consumableDates) }));
   const activeCount = described.filter((entry) => entry.status.active).length;
   const attentionCount = described.filter((entry) => entry.status.attention).length;
   const shown = described.filter((entry) =>

@@ -16,7 +16,10 @@ export type HomeAttentionCategory =
   | 'configuration'
   // Unusual energy use, found in Home Assistant's statistics
   // (services/energyAttention.ts), not in the states this engine reads.
-  | 'energy';
+  | 'energy'
+  // An appliance's consumable that is due (a filter, the water), found by a
+  // watcher the shell loads apart (compact/equipment/consumables).
+  | 'maintenance';
 
 export type HomeAttentionItem = {
   id: string;
@@ -80,6 +83,7 @@ const CATEGORY_ORDER: Record<HomeAttentionCategory, number> = {
   battery: 4,
   configuration: 5,
   energy: 6,
+  maintenance: 7,
 };
 
 function normalize(value: unknown) {

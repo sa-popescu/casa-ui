@@ -9,6 +9,7 @@ import { claimedEntityIds, type Appliance } from './applianceModel';
 import { AppliancePageEditor, type PageEdits } from './AppliancePageEditor';
 import { useApplianceStatus } from './applianceStatus';
 import { useProfileText } from './useProfileText';
+import type { ReplacedDates } from '../consumables/consumableModel';
 import type { DeviceEdits } from '../profiles/deviceEdits';
 import type { ProfileText } from '../profiles/profileTypes';
 
@@ -35,6 +36,8 @@ type AppliancePageProps = {
   onSavePage?: (page: PageEdits) => Promise<boolean>;
   // What is stored for this device now (its page's changes, its actions).
   deviceEdits?: DeviceEdits;
+  // When its consumables were last replaced, from the integration's sensor.
+  consumableDates?: ReplacedDates;
 };
 
 // The domain whose turn_on and turn_off switch the appliance as a whole.
@@ -62,11 +65,12 @@ export function AppliancePage({
   onSetProfile,
   onSavePage,
   deviceEdits,
+  consumableDates,
 }: AppliancePageProps) {
   const { t } = useI18n();
   const profileText = useProfileText();
   const profileSelectId = useId();
-  const status = useApplianceStatus()(appliance, states);
+  const status = useApplianceStatus()(appliance, states, consumableDates);
   const [confirmHide, setConfirmHide] = useState(false);
   const [editing, setEditing] = useState(false);
   const primary = appliance.primaryEntityId;
@@ -74,13 +78,16 @@ export function AppliancePage({
   const primaryState = primary ? states[primary] : undefined;
   const canPower = Boolean(primary) && POWER_DOMAINS.has(primaryDomain);
   const on = !isOff(primaryState?.state);
-  const blockProps = { appliance, states, run, callApi, onOpenChannels, isHaAdmin };
+  const blockProps = { appliance, states, run, callApi, onOpenChannels, isHaAdmin, consumableDates };
   const sub = [areaName, [appliance.manufacturer, appliance.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
 
-  // The actions sit under the other blocks unless the profile puts them elsewhere.
-  const blocks = appliance.actions.length > 0 && !appliance.profile.blocks.some((block) => block.type === 'actions')
-    ? [...appliance.profile.blocks, { type: 'actions' }]
-    : appliance.profile.blocks;
+  // The consumables, then the actions, sit under the other blocks unless the profile puts them elsewhere.
+  const placed = (type: string) => appliance.profile.blocks.some((block) => block.type === type);
+  const blocks = [
+    ...appliance.profile.blocks,
+    ...(appliance.consumables.length > 0 && !placed('consumables') ? [{ type: 'consumables' }] : []),
+    ...(appliance.actions.length > 0 && !placed('actions') ? [{ type: 'actions' }] : []),
+  ];
   const panel = blocks.map((block, index) => {
     const Block = APPLIANCE_BLOCKS[block.type as keyof typeof APPLIANCE_BLOCKS];
     return Block ? <Block key={`${block.type}-${index}`} {...blockProps} /> : null;

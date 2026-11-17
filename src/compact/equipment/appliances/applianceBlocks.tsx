@@ -2,6 +2,8 @@ import type { ComponentType } from 'react';
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { ActionsPanel } from '../actions/ActionsPanel';
+import type { ReplacedDates } from '../consumables/consumableModel';
+import { ConsumablesPanel } from '../consumables/ConsumablesPanel';
 import type { BlockType } from '../profiles/profileCatalogue';
 import type { RunService } from './applianceControls';
 import type { Appliance } from './applianceModel';
@@ -27,6 +29,8 @@ export type BlockProps = {
   onOpenChannels?: () => void;
   // A Home Assistant administrator: may press the actions kept for administrators.
   isHaAdmin?: boolean;
+  // When the consumables were last replaced, from the integration's sensor.
+  consumableDates?: ReplacedDates;
 };
 
 export const APPLIANCE_BLOCKS: Record<BlockType, ComponentType<BlockProps>> = {
@@ -40,4 +44,5 @@ export const APPLIANCE_BLOCKS: Record<BlockType, ComponentType<BlockProps>> = {
   plug: PlugPanel,
   readings: ReadingsPanel,
   actions: ActionsPanel,
+  consumables: ConsumablesPanel,
 };

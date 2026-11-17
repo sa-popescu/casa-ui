@@ -325,6 +325,7 @@ export function blockHasContent(appliance: Appliance, blockType: string) {
   if (!isBlockType(blockType)) return false;
   // The actions draw no part of the appliance: they need an action.
   if (blockType === 'actions') return appliance.actions.length > 0;
+  if (blockType === 'consumables') return appliance.consumables.length > 0;
   return BLOCK_CATALOGUE[blockType].needsAny.some((slot) => slotEntities(appliance, slot).length > 0);
 }
 

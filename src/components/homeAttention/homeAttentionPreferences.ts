@@ -31,6 +31,7 @@ export const DEFAULT_HOME_ATTENTION_PREFERENCES: HomeAttentionPreferences = {
     battery: true,
     configuration: true,
     energy: true,
+    maintenance: true,
   },
   batteryWarningThreshold: 20,
   openingWarningMinutes: 10,
@@ -46,6 +47,7 @@ const CATEGORY_KEYS: HomeAttentionCategory[] = [
   'battery',
   'configuration',
   'energy',
+  'maintenance',
 ];
 
 // Also used on what Home Assistant returns, which another version of Casa UI

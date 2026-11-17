@@ -17,6 +17,7 @@ import { AppliancePage } from './appliances/AppliancePage';
 import { AppliancesTab } from './appliances/AppliancesTab';
 import { useRunService, type ServiceCaller } from './appliances/applianceControls';
 import { discoverAppliances } from './appliances/applianceModel';
+import { replacedDatesOf } from './consumables/consumableModel';
 import { withKnown } from './appliances/newAppliances';
 import { useApplianceSettings } from './appliances/useApplianceSettings';
 import { compileProfiles, effectiveProfiles, effectiveRules } from './profiles/applianceSettings';
@@ -106,6 +107,8 @@ export default function EquipmentPage(props: EquipmentPageProps) {
       return { ...current, devices: Object.keys(next).length > 0 ? { ...rest, [deviceId]: next } : rest };
     });
   const house = useMemo(() => ({ entities: entityRegistry, devices: deviceRegistry, states }), [deviceRegistry, entityRegistry, states]);
+  // When the consumables were last replaced, as the integration's sensor says now.
+  const consumableDates = useMemo(() => replacedDatesOf(entityRegistry, states), [entityRegistry, states]);
   // An appliance an administrator opens is no longer news (appliances/newAppliances.ts).
   const openedId = view.kind === 'appliance' ? view.applianceId : null;
   const openedIsNew = Boolean(
@@ -269,6 +272,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
         }
         onSavePage={(page) => editDevice(appliance.id, ({ profile }) => ({ ...(profile ? { profile } : {}), ...page })).then((result) => result === 'saved')}
         deviceEdits={storedDevices[appliance.id]}
+        consumableDates={consumableDates}
         onBack={() => onNavigate(APPLIANCES_ROUTE)}
         onSetHidden={(hidden) => {
           void settings.setHidden(appliance.id, hidden).then((ok) => {
@@ -372,6 +376,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
                 hiddenAppliances={hiddenAppliances}
                 areas={areas}
                 states={states}
+                consumableDates={consumableDates}
                 run={run}
                 isAdmin={props.canConfigure}
                 onOpen={(applianceId) => onNavigate(applianceRoute(applianceId))}

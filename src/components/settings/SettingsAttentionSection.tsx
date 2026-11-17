@@ -5,6 +5,7 @@ import {
   BellRing,
   DoorOpen,
   EyeOff,
+  Hourglass,
   LockKeyhole,
   RotateCcw,
   ShieldAlert,
@@ -77,6 +78,10 @@ const CATEGORY_OPTIONS: CategoryOption[] = [
   {
     id: 'energy',
     icon: Zap,
+  },
+  {
+    id: 'maintenance',
+    icon: Hourglass,
   },
 ];
 
