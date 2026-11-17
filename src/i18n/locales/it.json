@@ -3109,6 +3109,7 @@
   "platform.connection.sessionExpired": "La sessione Home Assistant non è più valida. Accedi nuovamente.",
   "platform.connection.unavailable": "Connessione Home Assistant non disponibile.",
   "platform.deviceAuth.authorizeAction": "Autorizza Azione",
+  "platform.deviceAuth.fallbackUser": "Utente Casa UI",
   "platform.deviceAuth.setupAction": "Configura Autenticazione Dispositivo",
   "platform.gate.cancel": "Annulla",
   "platform.gate.eyebrow": "Conferma locale",

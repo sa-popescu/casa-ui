@@ -65,6 +65,22 @@ describe('useDeviceAuth same-document synchronization', () => {
     expect(second.result.current.isEnrolled).toBe(false);
   });
 
+  // The names a passkey dialog shows changed in 1.10; a passkey is kept
+  // under the user id alone, so one made before still opens.
+  it("names a new passkey after Casa UI and keeps it under the user's id", async () => {
+    // Kept under the user id in base64url, as useDeviceAuth stores it.
+    window.localStorage.setItem(`ha.dashboard.deviceAuth.credentialId.${btoa('ha-user-2').replace(/=+$/, '')}`, 'made-before');
+    const { result } = renderHook(() => useDeviceAuth({ id: 'ha-user-2', name: '', displayName: '' }));
+    expect(result.current.credentialId).toBe('made-before');
+    await act(async () => {
+      expect(await result.current.enroll('Test enrollment')).toBe(true);
+    });
+    const [options] = createCredential.mock.calls[0] as unknown as [CredentialCreationOptions];
+    expect(options.publicKey?.rp.name).toBe('Casa UI');
+    expect(options.publicKey?.user.displayName).toBe('Casa UI user');
+    expect(new TextDecoder().decode(options.publicKey?.user.id as ArrayBuffer)).toBe('ha-user-2');
+  });
+
   it('migrates a legacy credential only once instead of exposing it to another user', () => {
     window.localStorage.setItem('ha.dashboard.security.biometricCredentialId', 'legacy-id');
     const first = renderHook(() =>

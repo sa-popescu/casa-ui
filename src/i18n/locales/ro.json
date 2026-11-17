@@ -3109,6 +3109,7 @@
   "platform.connection.sessionExpired": "Sesiunea Home Assistant nu mai este validă. Autentifică-te din nou.",
   "platform.connection.unavailable": "Conexiunea cu Home Assistant este indisponibilă.",
   "platform.deviceAuth.authorizeAction": "Autorizează acțiunea",
+  "platform.deviceAuth.fallbackUser": "Utilizator Casa UI",
   "platform.deviceAuth.setupAction": "Configurează autentificarea pe dispozitiv",
   "platform.gate.cancel": "Anulează",
   "platform.gate.eyebrow": "Confirmare locală",

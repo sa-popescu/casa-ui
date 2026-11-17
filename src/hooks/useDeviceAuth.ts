@@ -9,7 +9,10 @@ export type AuthUserContext = {
 
 const DEVICE_AUTH_CREDENTIAL_STORAGE_PREFIX = 'ha.dashboard.deviceAuth.credentialId.';
 const LEGACY_DEVICE_AUTH_CREDENTIAL_STORAGE_KEY = 'ha.dashboard.security.biometricCredentialId';
-const DEVICE_AUTH_RP_NAME = 'Home Assistant Dashboard';
+// The name a passkey dialog shows for the app. Not part of a passkey's
+// identity (that is the site and the user id), so passkeys made under the
+// old name keep working.
+const DEVICE_AUTH_RP_NAME = 'Casa UI';
 const DEVICE_AUTH_CREDENTIAL_CHANGE_EVENT = 'ha-dashboard-device-auth-credential-change';
 export const DEVICE_AUTH_VERIFICATION_TIMEOUT_MS = 20_000;
 
@@ -98,14 +101,14 @@ export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
     const fallbackId = 'current_user';
     const id = currentUser?.id?.trim() || fallbackId;
     const name = currentUser?.name?.trim() || id;
-    const displayName = currentUser?.displayName?.trim() || currentUser?.name?.trim() || 'Utente Corrente';
+    const displayName = currentUser?.displayName?.trim() || currentUser?.name?.trim() || t('platform.deviceAuth.fallbackUser');
 
     return {
       id: new TextEncoder().encode(id),
       name,
       displayName,
     };
-  }, [currentUser?.displayName, currentUser?.id, currentUser?.name]);
+  }, [currentUser?.displayName, currentUser?.id, currentUser?.name, t]);
 
   useEffect(() => {
     const storedCredentialId = readStoredCredentialId(credentialStorageKey);

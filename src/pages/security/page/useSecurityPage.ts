@@ -80,7 +80,7 @@ export function useSecurityPage({
   const deviceAuth = useDeviceAuth(deviceAuthUser ?? {
     id: selectedAlarmEntityId || 'security_dashboard',
     name: 'security_dashboard',
-    displayName: 'Security Dashboard',
+    displayName: t('security.page.title'),
   });
   const events = useSecurityEventFeed({
     haConnected,
