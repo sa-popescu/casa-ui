@@ -28,7 +28,7 @@ describe('setup journey', () => {
   });
 
   // `detected`, written by the first panel beta, is a phase no release knows
-  // since 1.10: such a journey is dropped and the first run starts again.
+  // since 1.11: such a journey is dropped and the first run starts again.
   it("starts again at the welcome screen from the first beta's detected phase", () => {
     window.localStorage.setItem(
       SETUP_JOURNEY_STORAGE_KEY,

@@ -69,7 +69,7 @@ export function loadDashboardLayout(): {
     return emptyLayout;
   }
   // Only the current version is read. The migrations from versions 1 to 13
-  // went in 1.10: Casa UI 1.0 already wrote version 14, and so did every
+  // went in 1.11: Casa UI 1.0 already wrote version 14, and so did every
   // copy on the server. An older copy in a browser is left for the server's.
   if (parsed.version !== STORAGE_VERSION) {
     return emptyLayout;

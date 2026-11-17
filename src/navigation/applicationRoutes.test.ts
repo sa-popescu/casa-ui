@@ -41,7 +41,7 @@ describe('application route registry', () => {
   });
 
   // The aliases of releases before 1.0 (/example, /automation, the id
-  // "dashboard") are not read since 1.10: such an entry counts as unknown.
+  // "dashboard") are not read since 1.11: such an entry counts as unknown.
   it('drops an entry under a path or id of releases before 1.0', () => {
     expect(
       sanitizeSidebarQuickPaths([

@@ -12,7 +12,7 @@ The visual system has independent axes:
 
 `neutral` is the default background. It resolves to the grouped Apple-style off-white canvas in Light appearance and to the black base canvas in Dark appearance.
 
-The background is kept in `ha.dashboard.background`. An unknown value there is shown as `neutral`, among them the `total-white` and `total-black` of releases before 1.0, which are never rendered or offered by the UI (`src/theme/dashboardTheme.ts`). The older `ha.dashboard.wallpaper` key is no longer read since 1.10.
+The background is kept in `ha.dashboard.background`. An unknown value there is shown as `neutral`, among them the `total-white` and `total-black` of releases before 1.0, which are never rendered or offered by the UI (`src/theme/dashboardTheme.ts`). The older `ha.dashboard.wallpaper` key is no longer read since 1.11.
 
 ## Semantic color layers
 

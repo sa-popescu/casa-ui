@@ -65,7 +65,7 @@ describe('useDeviceAuth same-document synchronization', () => {
     expect(second.result.current.isEnrolled).toBe(false);
   });
 
-  // The names a passkey dialog shows changed in 1.10; a passkey is kept
+  // The names a passkey dialog shows changed in 1.11; a passkey is kept
   // under the user id alone, so one made before still opens.
   it("names a new passkey after Casa UI and keeps it under the user's id", async () => {
     // Kept under the user id in base64url, as useDeviceAuth stores it.

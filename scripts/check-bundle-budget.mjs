@@ -12,10 +12,10 @@ const MANIFEST_PATH = path.join(OUT_DIR, '.vite', 'manifest.json');
 const scriptBudget = { warning: 800_000, blocking: 1_000_000 };
 const budgets = {
   '.js': scriptBudget,
-  // None today: MapLibre's three files were the last, until 1.10.
+  // None today: MapLibre's three files were the last, through 1.10.
   '.mjs': scriptBudget,
   // The main stylesheet (Tailwind and the shared styles) is about 0.13 MB
-  // (0.21 MB until MapLibre's stylesheet left it in 1.10).
+  // (0.21 MB until MapLibre's stylesheet left it in 1.11).
   '.css': { warning: 300_000, blocking: 400_000 },
 };
 
@@ -53,7 +53,7 @@ const localeBudget = { warning: 350_000, blocking: 450_000 };
 // language, the largest. The other languages are left out of the
 // sum: no screen fetches them, and counting them made every new language
 // (or every new text, four times) look like growth of the app. About 4.0 MB
-// since MapLibre left in 1.10 (it was 5.2 MB).
+// since MapLibre left in 1.11 (it was 5.2 MB).
 const totalBudget = { warning: 5_600_000, blocking: 6_200_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;

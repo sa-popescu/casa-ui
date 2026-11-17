@@ -73,7 +73,7 @@ describe('useProfileSettings system defaults', () => {
   });
 
   // Releases before 1.0 kept the background under ha.dashboard.wallpaper and
-  // had Total White and Total Black; since 1.10 neither is read.
+  // had Total White and Total Black; since 1.11 neither is read.
   it.each([
     ['ha.dashboard.wallpaper', 'sunset-amber'],
     ['ha.dashboard.background', 'total-white'],

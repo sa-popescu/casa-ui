@@ -190,7 +190,7 @@ describe('TvPage through the Home Assistant relay', () => {
     expect(await screen.findByText('TV is not answering properly through Home Assistant. Try again in a moment.')).toBeTruthy();
   });
 
-  // Since 1.10 an entry of version 1, with the add-on's address and token,
+  // Since 1.11 an entry of version 1, with the add-on's address and token,
   // is no longer rewritten: the house has none left. It still reads as its
   // favourites, and the token is never shown (see afterEach).
   it('reads an old entry as its favourites and writes nothing', async () => {
