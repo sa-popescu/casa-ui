@@ -662,6 +662,18 @@ async def test_text_to_speech_stays_a_path_on_home_assistant(
     assert command["url"].split("?")[0] == "/api/tts_proxy/sample.mp3"
 
 
+async def test_a_path_a_browser_could_take_for_another_site_is_written_out_as_a_path(
+    hass: HomeAssistant, live_page: MockHAClientWebSocket
+) -> None:
+    # A browser reads "/\host" as "//host", which is another site. Home
+    # Assistant hands back a path with a query as it came, so the player
+    # writes the path out itself before the page gets it.
+    await play(hass, "/\\evil.example/song.mp3?x=1")
+
+    (command,) = queued(hass)
+    assert command["url"] == "/%5Cevil.example/song.mp3?x=1"
+
+
 @pytest.mark.parametrize("setting", ["internal_url", "external_url"])
 async def test_home_assistant_s_own_address_becomes_a_path_and_another_port_there_goes_through_the_relay(
     hass: HomeAssistant, live_page: MockHAClientWebSocket, setting: str
@@ -712,16 +724,8 @@ async def test_what_cannot_be_read_as_an_address_cannot_be_played(
     assert queued(hass) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=(ValueError, IndexError),
-    reason=(
-        "Known defect: an id that is neither an address nor a path on Home Assistant (another player's own id, a "
-        "bare file name, nothing at all) is handed to the signing as if it were a path, and what comes back is "
-        "not the refusal in words the other cases get but a bare ValueError or IndexError "
-        "(media_player.py, _browser_path)"
-    ),
-)
+# Until 1.11 these went to the signing as if they were paths and came back
+# as a bare ValueError or IndexError.
 @pytest.mark.parametrize(
     "media_id",
     ["spotify:track:1", "song.mp3", ""],
@@ -736,16 +740,10 @@ async def test_an_id_that_is_no_address_at_all_is_refused_in_words(
     assert queued(hass) == []
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=HomeAssistantError,
-    reason=(
-        "Known defect: a path on Home Assistant is first made a full address and then cut back to a path "
-        "(media_player.py, _browser_path), so it needs Home Assistant to know its own address. Where Home "
-        "Assistant serves https itself and no URL is set in its settings, text to speech and local media cannot "
-        "be played on a device, though the browser only ever needed the path"
-    ),
-)
+# Until 1.11 a path was first made a full address and then cut back to a
+# path, so it needed Home Assistant to know its own address: where it serves
+# https itself and no URL is set, text to speech and local media could not
+# be played on a device.
 async def test_a_path_on_home_assistant_plays_where_home_assistant_does_not_know_its_own_address(
     hass: HomeAssistant, live_page: MockHAClientWebSocket
 ) -> None:

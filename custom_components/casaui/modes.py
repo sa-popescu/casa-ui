@@ -86,8 +86,9 @@ SET_TYPE = "casaui/modes/set"
 ACTIVATE_TYPE = "casaui/modes/activate"
 SERVICE_ACTIVATE_MODE = "activate_mode"
 ATTR_MODE_ID = "mode_id"
-FINGERPRINT_REGEX = r"^[0-9a-f]{64}$"
-MODE_ID_REGEX = r"^[a-z0-9_]{1,32}$"
+# \Z, not $: in Python $ also matches just before a final line break.
+FINGERPRINT_REGEX = r"^[0-9a-f]{64}\Z"
+MODE_ID_REGEX = r"^[a-z0-9_]{1,32}\Z"
 # The select entity. Its id is asked for on the first start only; Home
 # Assistant keeps it, and a rename by the user, in the entity registry.
 SELECT_UNIQUE_ID = "casaui_house_mode"

@@ -124,7 +124,7 @@ async def test_refuses_a_device_home_assistant_does_not_have(member: MockHAClien
     assert STORAGE_KEY not in hass_storage
 
 
-@pytest.mark.parametrize("consumable_id", ["", "Filter", "filter-1", "a" * 25, "../x"])
+@pytest.mark.parametrize("consumable_id", ["", "Filter", "filter-1", "a" * 25, "../x", "filter\n"])
 async def test_refuses_a_malformed_consumable_id(member: MockHAClientWebSocket, humidifier: str, consumable_id: str) -> None:
     assert (await refused(member, replaced(humidifier, consumable_id)))["code"] == "invalid_format"
 

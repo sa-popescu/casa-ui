@@ -44,7 +44,8 @@ STORAGE_KEY = "casaui_consumables"
 STORAGE_VERSION = 1
 DATA_CONSUMABLES = "consumables"
 
-CONSUMABLE_ID = re.compile(r"^[a-z0-9_]{1,24}$")
+# \Z, not $: in Python $ also matches just before a final line break.
+CONSUMABLE_ID = re.compile(r"^[a-z0-9_]{1,24}\Z")
 MAX_CONSUMABLES_PER_DEVICE = 12
 MAX_DEVICES = 300
 # How far back a replacement may be dated ("I changed it last spring").

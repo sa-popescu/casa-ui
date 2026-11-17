@@ -431,14 +431,8 @@ def test_an_action_of_an_unknown_kind_is_refused(action: Any) -> None:
     assert action_verdict(action) == f"{ACTION}.kind must be one of lights, climate, covers, media, locks, run"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason=(
-        "known defect, house_modes.py:198: the kind is looked up in a dict before it is known to be text, "
-        "so a list or an object as kind raises TypeError where InvalidModesError is expected"
-    ),
-)
+# Until 1.11 these raised TypeError: the kind was looked up in a dict before
+# it was known to be text.
 @pytest.mark.parametrize("kind", [["lights"], {"lights": True}])
 def test_an_action_whose_kind_is_a_list_or_an_object_is_refused(kind: Any) -> None:
     assert action_verdict({"kind": kind}) == f"{ACTION}.kind must be one of lights, climate, covers, media, locks, run"
@@ -526,15 +520,8 @@ def test_a_temperature_takes_at_most_one_decimal(temperature: float) -> None:
     assert action_verdict(climate(temperature=temperature)) == f"{ACTION}.temperature takes at most one decimal"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=OverflowError,
-    reason=(
-        "known defect, house_modes.py:152: math.isfinite() is asked about a whole number before its range is "
-        "checked, so one too large for a float raises OverflowError where InvalidModesError is expected. Not "
-        "reachable through Home Assistant, whose JSON parser refuses such a number before the modes see it"
-    ),
-)
+# Until 1.11 this raised OverflowError from math.isfinite(). Not reachable
+# through Home Assistant, whose JSON parser refuses such a number first.
 def test_a_temperature_too_large_for_a_float_is_refused() -> None:
     assert action_verdict(climate(hvac_mode="heat", temperature=10**400)) == (
         f"{ACTION}.temperature must be a number from 4 to 100"
@@ -773,7 +760,9 @@ def test_a_mode_may_start_at_a_time_of_day(moment: str) -> None:
 
 
 @pytest.mark.parametrize(
-    "moment", ["24:00", "23:60", "7:05", "07:5", "07:05:00", "0705", "07.05", "", "07:05\n", 705, True, ["07:05"]]
+    "moment",
+    # "٣" is the Arabic-Indic digit three: \d would take it, [0-9] does not.
+    ["24:00", "23:60", "7:05", "07:5", "07:05:00", "0705", "07.05", "", "07:05\n", "0٣:00", 705, True, ["07:05"]],
 )
 def test_a_time_that_is_not_hh_mm_is_refused(moment: Any) -> None:
     assert triggers_verdict(time=moment) == f"{TRIGGERS}.time must be HH:MM"
@@ -842,14 +831,8 @@ def test_from_modes_that_is_not_a_list_of_at_most_twelve_is_refused(from_modes: 
     assert triggers_verdict(from_modes=from_modes) == f"{TRIGGERS}.from_modes must be a list of mode ids"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason=(
-        "known defect, house_modes.py:275: from_modes is put in a set before its entries are known to be text, "
-        "so a list or an object among them raises TypeError where InvalidModesError is expected"
-    ),
-)
+# Until 1.11 these raised TypeError: from_modes went into a set before its
+# entries were known to be text.
 @pytest.mark.parametrize("entry", [["away"], {"id": "away"}])
 def test_from_modes_holding_a_list_or_an_object_is_refused(entry: Any) -> None:
     assert triggers_verdict(from_modes=[entry]) == f"{TRIGGERS}.from_modes must name other modes of this document"
@@ -1072,14 +1055,8 @@ async def test_a_damaged_file_is_refused_and_left_as_it_is(file: Any, problem: s
     assert store.cached is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=TypeError,
-    reason=(
-        "known defect, house_modes.py:198: a stored action whose kind is a list raises TypeError, which "
-        "neither the store nor modes.py's async_start catches, so the entry's setup would fail on it"
-    ),
-)
+# Until 1.11 this raised TypeError, which neither the store nor the entry's
+# setup caught, so the setup would have failed on such a file.
 async def test_a_file_whose_action_kind_is_a_list_is_refused_as_damaged() -> None:
     store, _backend, _clock = new_store(saved_file(mode("home", {"kind": ["lights"]})))
 

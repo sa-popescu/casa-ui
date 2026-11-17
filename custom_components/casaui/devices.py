@@ -639,9 +639,15 @@ class DevicesController:
             except TimeoutError:
                 pass
             finally:
-                if runtime.waiter is waiter:
+                # Another request took this one's place while it waited: a
+                # second tab, or the page that came after a reload.
+                taken_over = runtime.waiter is not waiter
+                if not taken_over:
                     runtime.waiter = None
-            if device_id not in self.devices:
+            if taken_over or device_id not in self.devices:
+                # Ends empty. What is queued by now is for the request that
+                # took over: this one may belong to a page that is gone, and
+                # a command answered to it would be lost.
                 return []
             runtime.last_seen = time.monotonic()
         commands, runtime.queue = runtime.queue, []
@@ -780,9 +786,24 @@ class DeviceStreamView(HomeAssistantView):
             response.headers["Cache-Control"] = "no-store"
             response.headers.update(PROTECTIVE_HEADERS)
             await response.prepare(request)
-            async for chunk in upstream.content.iter_chunked(CHUNK_BYTES):
+            source = upstream.content.iter_chunked(CHUNK_BYTES)
+            while True:
+                # Only reading the source is guarded: an error while writing
+                # is the listener leaving, which aiohttp handles by itself.
+                try:
+                    chunk = await anext(source, None)
+                except (aiohttp.ClientError, TimeoutError) as error:
+                    # The source went away after its first bytes: a radio that
+                    # dropped, not an error of Home Assistant's. The answer is
+                    # cut short, its connection closed without the end mark,
+                    # so the player sees a break and not a stream that ended.
+                    _LOGGER.debug("The stream for a Casa UI device broke off: %s", error)
+                    if request.transport is not None:
+                        request.transport.close()
+                    return response
+                if chunk is None:
+                    return response
                 await response.write(chunk)
-            return response
         finally:
             # Also when the listener leaves or the source ends mid-stream.
             upstream.release()

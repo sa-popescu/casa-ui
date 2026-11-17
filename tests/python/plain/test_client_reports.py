@@ -350,17 +350,12 @@ def test_a_level_or_kind_that_is_a_list_or_an_object_is_refused_like_any_other(
     assert verdict(**overrides) == problem
 
 
-# Known defect. VERSION_PATTERN, ROUTE_PATTERN and USER_AGENT_PATTERN
-# (client_reports.py lines 70 to 73) end in `$`, which in Python also matches
-# just before a final line break; the app's same expressions do not. The three
-# fields are written to the log as they come, so one report can break its
-# record into as many as four lines: after a route that ends in a line break
-# the log goes on with a line of its own, ", x2: " and the message.
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason="Known defect: `$` lets one final line break through in these three fields (client_reports.py:70 to 73)",
-)
+# Until 1.11 VERSION_PATTERN, ROUTE_PATTERN and USER_AGENT_PATTERN ended in `$`,
+# which in Python also matches just before a final line break; the app's same
+# expressions do not. The three fields are written to the log as they come, so
+# one report could break its record into as many as four lines: after a route
+# that ends in a line break the log went on with a line of its own, ", x2: "
+# and the message.
 @pytest.mark.parametrize(
     ("field", "value", "problem"),
     [

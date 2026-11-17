@@ -171,7 +171,20 @@ class CasaUiDevicePlayer(MediaPlayerEntity):
             url = URL(media_id)
         except ValueError as error:
             raise HomeAssistantError("This cannot be played: not an address.") from error
-        if not url.is_absolute() or is_own_url(self.hass, url):
+        if not url.is_absolute():
+            # No host: only a path on Home Assistant can be played. Another
+            # player's own id (spotify:track:1), a bare file name or nothing
+            # at all is refused here, in words, before any signing.
+            if url.scheme:
+                raise HomeAssistantError("This cannot be played: only http and https addresses.")
+            if not media_id.startswith("/"):
+                raise HomeAssistantError("This cannot be played: not an address.")
+            # Signed and left a path: the browser only needs the path, so
+            # Home Assistant does not have to know its own address for it.
+            # Through URL once more, so the path is written the way the full
+            # address used to be when it was cut back to one.
+            return str(URL(async_process_play_media_url(self.hass, media_id, allow_relative_url=True)))
+        if is_own_url(self.hass, url):
             signed = URL(async_process_play_media_url(self.hass, media_id))
             return str(signed.relative())
         if url.scheme not in ("http", "https"):

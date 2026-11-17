@@ -33,6 +33,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import dataclass
 from datetime import datetime, time, timedelta
+import math
 import re
 from typing import Any
 
@@ -145,7 +146,8 @@ RESERVED_RULE_IDS = frozenset({"test"})
 ENTITY_ID = re.compile(r"[a-z0-9_]{1,64}\.[a-z0-9_]{1,190}")
 PERSON_RECIPIENT = re.compile(r"person\.[a-z0-9_]{1,64}")
 DEVICE_RECIPIENT = re.compile(r"mobile_app_[a-z0-9_]{1,64}")
-CLOCK_TIME = re.compile(r"([01]\d|2[0-3]):[0-5]\d")
+# [0-9], not \d: in Python \d also matches the digits of other scripts.
+CLOCK_TIME = re.compile(r"([01][0-9]|2[0-3]):[0-5][0-9]")
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 
 UNKNOWN_STATES = frozenset({"unavailable", "unknown"})
@@ -522,7 +524,8 @@ def battery_level(snapshot: Snapshot) -> float | None:
         level = float(snapshot.state)
     except (TypeError, ValueError):
         return None
-    return level if level == level else None  # NaN is not a level
+    # Neither NaN nor an infinity is a level: the engine rounds what this answers.
+    return level if math.isfinite(level) else None
 
 
 def condition(rule: Rule, snapshot: Snapshot | None, presence: Presence) -> bool | None:

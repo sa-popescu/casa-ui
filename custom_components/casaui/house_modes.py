@@ -85,7 +85,8 @@ MAX_ERROR_CHARS = 200
 MODE_ID_PATTERN = re.compile(r"[a-z0-9_]{1,32}")
 AREA_ID_PATTERN = re.compile(r"[A-Za-z0-9_-]{1,64}")
 ENTITY_ID_PATTERN = re.compile(r"[a-z0-9_]{1,64}\.[a-z0-9_]{1,190}")
-TIME_PATTERN = re.compile(r"(?:[01]\d|2[0-3]):[0-5]\d")
+# [0-9], not \d: in Python \d also matches the digits of other scripts.
+TIME_PATTERN = re.compile(r"(?:[01][0-9]|2[0-3]):[0-5][0-9]")
 CONTROL_CHARACTERS = re.compile(r"[\x00-\x1f\x7f]")
 
 MODE_ICONS = ("home", "away", "night", "vacation", "morning", "evening", "movie", "guests", "work", "eco")
@@ -148,8 +149,9 @@ class ModesBackend(Protocol):
 
 
 def _is_number(value: Any) -> bool:
-    # bool is an int subclass; true must not pass for 1.
-    return type(value) in (int, float) and math.isfinite(value)
+    # bool is an int subclass; true must not pass for 1. A whole number is
+    # finite as it is: math.isfinite() fails on one too large for a float.
+    return type(value) is int or (type(value) is float and math.isfinite(value))
 
 
 def _exact_keys(value: Any, keys: Iterable[str], where: str) -> dict[str, Any]:
@@ -195,9 +197,10 @@ def _check_targets(action: dict[str, Any], domain: str, where: str) -> None:
 
 
 def _check_action(action: Any, where: str, *, allow_unlock: bool = False) -> None:
-    if not isinstance(action, dict) or action.get("kind") not in ACTION_KEYS:
+    # Text before the lookup: a list or an object as kind cannot be a key.
+    kind = action.get("kind") if isinstance(action, dict) else None
+    if not isinstance(kind, str) or kind not in ACTION_KEYS:
         raise InvalidModesError(f"{where}.kind must be one of {', '.join(ACTION_KEYS)}")
-    kind = action["kind"]
     _exact_keys(action, ACTION_KEYS[kind], where)
     if kind == "run":
         entity = action["entity"]
@@ -272,6 +275,9 @@ def _check_triggers(triggers: Any, mode_id: str, mode_ids: set[str], where: str)
     from_modes = triggers["from_modes"]
     if not isinstance(from_modes, list) or len(from_modes) > MAX_MODES:
         raise InvalidModesError(f"{where}.from_modes must be a list of mode ids")
+    # Text before the set: a list or an object among them cannot be in one.
+    if not all(isinstance(other, str) for other in from_modes):
+        raise InvalidModesError(f"{where}.from_modes must name other modes of this document")
     if len(set(from_modes)) != len(from_modes):
         raise InvalidModesError(f"{where}.from_modes repeats a mode")
     for other in from_modes:
@@ -518,10 +524,16 @@ class HouseModesStore:
             return ModesWriteOutcome("saved", record)
 
     async def async_set_active(self, mode_id: str | None, activation: dict[str, Any] | None) -> ModesRecord:
-        """Records the mode the house is in now and how it got there."""
+        """Records the mode the house is in now and how it got there.
+
+        A mode that is no longer in the document (an administrator deleted
+        it while it ran) is not put back as the mode the house is in; how
+        its activation went is recorded all the same.
+        """
         async with self._lock:
             current = await self._async_current()
-            record = replace(current, active_mode=mode_id, last_activation=copy.deepcopy(activation))
+            active = mode_id if mode_id is not None and find_mode(current.value, mode_id) else None
+            record = replace(current, active_mode=active, last_activation=copy.deepcopy(activation))
             await self._async_save(record)
             return record
 
@@ -1003,11 +1015,12 @@ class HouseModesRuntime:
             }
             progress = RunProgress(total=plan.call_count)
             self._running, self._progress = base, progress
-            # The house is in the new mode from the moment it was chosen; the
-            # entity and the dashboards show it at once.
-            await self.store.async_set_active(mode_id, self._result(base, progress, finished_at=None))
-            self.notify()
             try:
+                # The house is in the new mode from the moment it was chosen;
+                # the entity and the dashboards show it at once. Inside the
+                # try: a start that cannot be saved must not stay "running".
+                await self.store.async_set_active(mode_id, self._result(base, progress, finished_at=None))
+                self.notify()
                 await async_run_plan(
                     plan,
                     lambda domain, service, data: self._call_service(domain, service, data, context),

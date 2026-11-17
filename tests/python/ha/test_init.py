@@ -221,13 +221,9 @@ async def test_an_entry_made_by_a_newer_release_is_not_set_up(hass: HomeAssistan
     assert panel(hass, PANEL_URL_PATH) is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "Known defect: a setup that fails after the panel was registered leaves the panel in place, so every "
-        "retry stops at 'panel path is already in use' until Home Assistant restarts (__init__.py, async_setup_entry)"
-    ),
-)
+# Until 1.11 a setup that failed after the panel was registered left the
+# panel in place, and every retry stopped at 'panel path is already in use'
+# until Home Assistant restarted.
 async def test_a_setup_that_failed_in_its_last_steps_can_be_tried_again(
     hass: HomeAssistant, setup_casaui: SetupCasaUi, monkeypatch: pytest.MonkeyPatch
 ) -> None:

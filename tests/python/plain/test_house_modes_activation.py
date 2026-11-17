@@ -1426,15 +1426,9 @@ async def test_a_mode_whose_start_cannot_be_saved_does_not_run() -> None:
     assert home.record.active_mode == "home"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "known defect, house_modes.py:993: the running activation is set before the first save and only "
-        "cleared around the calls, so when that save fails progress_result() keeps answering a mode that "
-        "never ran as 'running'"
-    ),
-)
+# Until 1.11 the running activation was set before the first save and only
+# cleared around the calls, so a start that could not be saved went on being
+# answered as running.
 async def test_a_mode_whose_start_could_not_be_saved_is_not_answered_as_running() -> None:
     home = Home(mode("home"), mode("away", lights("off")), house={"light.living": EntityView("on")}, active="home")
     home.backend.save_error = OSError("the disk is full")
@@ -1467,16 +1461,10 @@ async def test_a_mode_whose_end_cannot_be_saved_stays_recorded_as_running() -> N
     assert home.runtime.progress_result() is None
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "known defect, house_modes.py:1009 with :524: the end of an activation saves its mode as the one the "
-        "house is in without looking at the modes again, so a mode an administrator deleted while it ran is "
-        "put back; until the next activation or restart the house is in a mode that does not exist, and a "
-        "trigger limited by from_modes stays off"
-    ),
-)
+# Until 1.11 the end of an activation put its mode back as the one the house
+# is in without looking at the modes again: a mode deleted while it ran left
+# the house in a mode that does not exist, and triggers limited by from_modes
+# off, until the next activation or restart.
 async def test_a_mode_deleted_while_it_runs_is_not_left_as_the_mode_the_house_is_in() -> None:
     home = Home(mode("home"), mode("away", lights("off")), house={"light.living": EntityView("on")})
     let_go = home.services.hold("light.living")

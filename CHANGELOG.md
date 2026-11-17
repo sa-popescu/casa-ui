@@ -52,6 +52,46 @@
   old card codes stay out of backups and of the sync, and the last two
   are still deleted from a browser that holds them.
 
+### Fixed
+
+The 19 defects of the integration that its tests had recorded as known.
+The integration changed, so this release needs a Home Assistant restart.
+
+- Text to speech and local media play on a screen used as a media player
+  also where Home Assistant does not know its own address (it serves https
+  itself and no URL is set): a path on Home Assistant is signed and stays
+  a path. What is no address at all (another player's own id, a bare file
+  name, nothing) is refused in words instead of an error in the log.
+- A command sent to a screen in the moment its page reloads is no longer
+  lost: it goes to the request that took over, not to the one being ended.
+- A radio or another stream that drops after it started is no longer an
+  "Error handling request" with a traceback in Home Assistant's log. The
+  player still sees the stream break off.
+- A setup of Casa UI that fails in its last steps can be tried again from
+  the integrations page without a restart: the sidebar entry it had made
+  is taken back.
+- Shared documents: one nested deeper than 64 levels is refused, where it
+  used to leave the document unreadable on every device until a restart;
+  a time is taken only in the form browsers read; "version": true no
+  longer passes for version 1; a fingerprint followed by a line break is
+  refused.
+- House modes: a mode whose start could not be saved is not shown as
+  running; a mode deleted while it runs is not put back as the mode the
+  house is in; an action kind or a "from" mode that is a list or an
+  object, and a temperature too large to be a number, are refused as
+  invalid, and a stored file with such a kind is reported as damaged
+  instead of failing the setup.
+- Notifications: the buttons of a "stopped answering" notification about a
+  device with several watched entities go on working while it is still on
+  the phone, after the entity that sent it answers again; a battery that
+  reports infinity is not a low battery and no longer stops the rules
+  after it; a time written with the digits of another script is refused,
+  in quiet hours and in a house mode's start time.
+- A version, a page or a browser name that ends in a line break is
+  refused in a report to the Casa UI log, so one report cannot break its
+  record into several lines. The same for the id of a consumable and of a
+  house mode.
+
 ## 1.10.0 - 2026-11-17
 
 ### Added

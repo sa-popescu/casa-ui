@@ -305,17 +305,33 @@ async def async_setup_entry(
         # reason on the integrations page instead of a traceback in the log.
         raise ConfigEntryError(str(error)) from error
 
-    if entry.options.get(CONF_BABY_MONITOR_PANEL, False):
-        title = str(entry.options.get(CONF_BABY_MONITOR_TITLE) or DEFAULT_BABY_MONITOR_TITLE)
-        await _register_baby_panel(hass, build, title)
-    entry.async_on_unload(entry.add_update_listener(_async_options_updated))
-    # The house modes' triggers follow the entry; their store and commands
-    # stay for the whole start (a reload detaches and attaches them again).
-    await async_start_modes(hass)
-    # The notification rules run while the entry is loaded, app open or not.
-    await async_start_notifications(hass)
-    await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    try:
+        if entry.options.get(CONF_BABY_MONITOR_PANEL, False):
+            title = str(entry.options.get(CONF_BABY_MONITOR_TITLE) or DEFAULT_BABY_MONITOR_TITLE)
+            await _register_baby_panel(hass, build, title)
+        entry.async_on_unload(entry.add_update_listener(_async_options_updated))
+        # The house modes' triggers follow the entry; their store and commands
+        # stay for the whole start (a reload detaches and attaches them again).
+        await async_start_modes(hass)
+        # The notification rules run while the entry is loaded, app open or not.
+        await async_start_notifications(hass)
+        await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
+    except BaseException:
+        # The panel is registered by now. Left in place, every retry of the
+        # setup would stop at "the panel path is already in use" until Home
+        # Assistant restarts; so what this setup started is taken back.
+        await _async_stop_and_remove_panels(hass)
+        raise
     return True
+
+
+async def _async_stop_and_remove_panels(hass: HomeAssistant) -> None:
+    """Take back what a setup starts: the modes' triggers, the rules and the sidebar panels."""
+    async_stop_modes(hass)
+    await async_stop_notifications(hass)
+    if hass.data.get(DOMAIN, {}).pop("baby_panel_registered", False):
+        _remove_panel(hass, BABY_PANEL_URL_PATH)
+    _remove_panel(hass, PANEL_URL_PATH)
 
 
 async def async_unload_entry(
@@ -324,9 +340,5 @@ async def async_unload_entry(
     """Unload Casa UI and remove its sidebar panels."""
     if not await hass.config_entries.async_unload_platforms(entry, PLATFORMS):
         return False
-    async_stop_modes(hass)
-    await async_stop_notifications(hass)
-    if hass.data.get(DOMAIN, {}).pop("baby_panel_registered", False):
-        _remove_panel(hass, BABY_PANEL_URL_PATH)
-    _remove_panel(hass, PANEL_URL_PATH)
+    await _async_stop_and_remove_panels(hass)
     return True

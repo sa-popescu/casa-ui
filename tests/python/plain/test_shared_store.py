@@ -367,15 +367,9 @@ def test_a_time_that_is_not_iso_text_or_is_too_long_is_refused(stamp: Any) -> No
     assert timestamp_accepted(stamp) == NOWHERE
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: a time is checked with datetime.fromisoformat, which also reads ISO forms a browser's "
-        "Date.parse answers NaN for (no separators, a week date). The panel bridge and the app check with "
-        "Date.parse, so the store can hold a document the dashboard cannot read back (shared_store.py line 118)"
-    ),
-)
+# Until 1.11 every form datetime.fromisoformat reads passed, also those a
+# browser's Date.parse answers NaN for, so the store could hold a document
+# the dashboard could not read back.
 @pytest.mark.parametrize("stamp", ["20260301T183000Z", "2026-W09-7"], ids=["without separators", "a week date"])
 def test_a_time_in_an_iso_form_a_browser_cannot_read_is_refused(stamp: str) -> None:
     assert timestamp_accepted(stamp) == NOWHERE
@@ -416,15 +410,7 @@ def test_an_app_configurations_document_is_refused_with(change: dict[str, Any]) 
     assert not is_app_configurations_document(apps(**change))
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: the version is compared with ==, and in Python True == 1, so a document whose version is "
-        "true passes. The panel bridge (value.version === 1) and the app refuse it, so the store can hold a "
-        "document the dashboard cannot read back (shared_store.py lines 136, 160 and 176)"
-    ),
-)
+# Until 1.11 the version was compared with ==, and in Python True == 1.
 def test_true_is_not_version_1() -> None:
     accepted = {
         "shared_house": is_shared_house_document(house(version=True)),

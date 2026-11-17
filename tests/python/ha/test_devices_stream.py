@@ -433,8 +433,8 @@ async def test_a_source_that_breaks_mid_stream_ends_the_answer_and_its_connectio
 
     answer = await listener.get(stream_path)
     # The answer had begun as a good one; the listener sees it cut short, not
-    # ended as if it were whole. That is today's way, and it comes from the
-    # error leaving the view (the known defect of the next test): a fix that
+    # ended as if it were whole. The view does that on purpose: it closes the
+    # connection without the end mark (DeviceStreamView.get). A change that
     # ends the answer quietly changes what a player sees, and fails here.
     with pytest.raises(aiohttp.ClientPayloadError):
         await answer.read()
@@ -443,15 +443,9 @@ async def test_a_source_that_breaks_mid_stream_ends_the_answer_and_its_connectio
     assert source.released.is_set()
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: only opening the source is guarded (devices.py, DeviceStreamView.get). A source that fails "
-        "after its first bytes raises out of the view, so every broken stream is an 'Error handling request' with "
-        "a traceback in Home Assistant's log"
-    ),
-)
+# Until 1.11 only opening the source was guarded: a source that failed after
+# its first bytes raised out of the view, an 'Error handling request' with a
+# traceback in Home Assistant's log for every broken stream.
 async def test_a_source_that_breaks_mid_stream_is_not_an_error_in_the_log(
     listener: TestClient, stream_path: str, aioclient_mock: AiohttpClientMocker, caplog: pytest.LogCaptureFixture
 ) -> None:

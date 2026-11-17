@@ -91,7 +91,8 @@ REFRESH_INTERVAL = timedelta(hours=1)
 STARTUP_UNAVAILABLE_HOLD = timedelta(minutes=10)
 ACTION_EVENT = "mobile_app_notification_action"
 DATA_MANAGER = "notifications"
-FINGERPRINT_REGEX = r"^[0-9a-f]{64}$"
+# \Z, not $: in Python $ also matches just before a final line break.
+FINGERPRINT_REGEX = r"^[0-9a-f]{64}\Z"
 
 GET_TYPE = "casaui/notifications/get"
 SET_TYPE = "casaui/notifications/set"

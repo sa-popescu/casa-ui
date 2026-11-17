@@ -30,7 +30,8 @@ PANEL_MODULE_FILE = "ha-dashboard-builder-panel.js"
 CACHE_KEY_FILES = (INDEX_FILE, PANEL_MODULE_FILE)
 CACHE_KEY_HEX_DIGITS = 12
 # Vite puts each file's content hash in its name under assets/, so those can
-# be cached for long. assets/vendor holds MapLibre copied under fixed names.
+# be cached for long. assets/vendor is for files copied under fixed names
+# (MapLibre through 1.10; no build has one since).
 HASHED_ASSETS_DIRECTORY = "assets"
 FIXED_NAME_ASSETS_DIRECTORY = "assets/vendor"
 

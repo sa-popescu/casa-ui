@@ -1396,15 +1396,10 @@ async def test_snoozing_a_device_with_two_watched_entities_brings_its_notificati
     assert sent_times(engine) == [after(minutes=30), after(minutes=90)]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "known defect: the buttons belong to the entity that sent the notification, the notification to the "
-        "device. When that entity answers again its buttons are spent although the notification stays on "
-        "the phone for the device's other entity, so its Snooze button answers 'expired'"
-    ),
-)
+# Until 1.11 the buttons belonged to the entity that sent the notification:
+# once that entity answered again they were spent, though the notification
+# stayed on the phone for the device's other entity, and its Snooze button
+# answered 'expired'.
 async def test_a_devices_notification_keeps_its_buttons_while_it_is_still_shown(host: FakeEngineHost) -> None:
     motion_sensor_stops_answering(host)
     engine = run(host, sample_rule("unavailable", entities=[MOTION_BATTERY, HALL_MOTION]))

@@ -32,7 +32,7 @@ from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
 import copy
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime, timedelta, timezone
 import logging
 import secrets
@@ -922,15 +922,23 @@ class NotificationEngine:
     def _end_episode(self, episode: Episode, rule: Rule | None) -> None:
         self._cancel_timer(episode)
         self._episodes.pop(episode.key, None)
-        self._drop_pending(episode.rule_id, episode.entity_id)
+        # The other entities of the same device that the notification is
+        # still about: it stays on the phones for them.
+        still_told = [
+            other
+            for other in self._episodes.values()
+            if other.rule_id == episode.rule_id and other.subject == episode.subject and other.notified_at
+        ]
+        if still_told:
+            # The buttons belong to the notification, not to the entity that
+            # happened to send it: they go on with the one told most recently.
+            heir = max(still_told, key=lambda other: other.notified_at)  # type: ignore[arg-type, return-value]
+            self._hand_pending_over(episode.rule_id, episode.entity_id, heir.entity_id)
+        else:
+            self._drop_pending(episode.rule_id, episode.entity_id)
         clears = rule.clears_when_resolved if rule is not None else episode.kind in (LEFT_OPEN, LEFT_ON, UNAVAILABLE, CUSTOM)
-        if episode.notified_at is not None and episode.sent_to and clears:
-            still_shown = any(
-                other.rule_id == episode.rule_id and other.subject == episode.subject and other.notified_at
-                for other in self._episodes.values()
-            )
-            if not still_shown:
-                self._host.create_task(self._async_clear(tag_for(episode.rule_id, episode.subject), episode.sent_to))
+        if episode.notified_at is not None and episode.sent_to and clears and not still_told:
+            self._host.create_task(self._async_clear(tag_for(episode.rule_id, episode.subject), episode.sent_to))
         self._changed()
 
     # ── Pending buttons, history and saving ──────────────────────────────────
@@ -945,6 +953,12 @@ class NotificationEngine:
         for action_id, pending in list(self._pending.items()):
             if pending.rule_id == rule_id and pending.entity_id == entity_id:
                 self._spend(action_id, pending)
+
+    def _hand_pending_over(self, rule_id: str, entity_id: str, heir_entity_id: str) -> None:
+        """The buttons of one entity's notification go on under another entity of the same device."""
+        for action_id, pending in list(self._pending.items()):
+            if pending.rule_id == rule_id and pending.entity_id == entity_id:
+                self._pending[action_id] = replace(pending, entity_id=heir_entity_id)
 
     def _prune(self, now: datetime) -> None:
         for action_id, pending in list(self._pending.items()):

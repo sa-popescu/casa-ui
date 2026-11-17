@@ -675,15 +675,10 @@ def test_quiet_hours_of_another_shape_are_refused(quiet_hours: Any) -> None:
     assert verdict(rule) == "rules[0].quiet_hours must be null or exactly {start, end}"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "known defect (low): CLOCK_TIME (notification_rules.py:148) is written with \\d, which in Python also "
-        "matches the digits of other scripts. A time with an Arabic-Indic three is accepted and read as 03, and it "
-        "counts as different from the same time in plain digits, so quiet hours from one to the other pass and "
-        "then last around the clock. The app's pattern refuses it; only a hand-written command can send one"
-    ),
-)
+# Until 1.11 the pattern was written with \d, which in Python also matches the
+# digits of other scripts: such a time passed, was read as 03, and counted as
+# different from the same time in plain digits, so quiet hours from one to the
+# other lasted around the clock.
 def test_quiet_hours_written_with_the_digits_of_another_script_are_refused() -> None:
     # "٣" is the Arabic-Indic digit three.
     rule = sample_rule("left_open", quiet_hours={"start": "0٣:00", "end": "07:00"})
@@ -1238,16 +1233,9 @@ def test_a_battery_level_is_the_state_as_a_number_or_nothing(state: str, level: 
     assert battery_level(snapshot("sensor.motion_battery", state)) == level
 
 
-@pytest.mark.xfail(
-    strict=True,
-    reason=(
-        "known defect (low): battery_level (notification_rules.py:525) leaves out NaN but not infinity. A state "
-        "of '-inf' counts as a low battery, and the engine then fails on round(level) (notification_engine.py:818, "
-        "OverflowError), which also stops the rules after it from being looked at. Home Assistant's own sensors "
-        "refuse a value that is not finite, so it takes a sensor it does not treat as a number (no unit, device "
-        "class or state class) or a state written through the API"
-    ),
-)
+# Until 1.11 only NaN was left out: a state of '-inf' counted as a low battery
+# and the engine then failed on round(level), which also stopped the rules
+# after it from being looked at.
 @pytest.mark.parametrize("state", ["inf", "-inf", "Infinity"])
 def test_an_infinite_reading_is_not_a_battery_level(state: str) -> None:
     assert battery_level(snapshot("sensor.motion_battery", state)) is None

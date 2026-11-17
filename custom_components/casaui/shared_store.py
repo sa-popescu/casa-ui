@@ -32,6 +32,7 @@ from dataclasses import dataclass
 from datetime import datetime, timezone
 import hashlib
 import json
+import re
 from typing import Any, Protocol
 
 SHARED_HOUSE = "shared_house"
@@ -51,6 +52,20 @@ MAX_DOCUMENT_BYTES = 1024 * 1024
 MAX_ARCHIVED_REVISIONS = 4
 MAX_SAFE_INTEGER = 2**53 - 1
 MAX_TIMESTAMP_CHARS = 64
+# How deep objects and lists may nest, the document itself being level 1. A
+# house's documents stay under 20. Home Assistant's JSON encoder gives up at
+# 254 levels, counting what wraps the document in the file and in an answer:
+# past that the file is not written and no answer carrying the document can
+# be sent, for any device, until a restart.
+MAX_DOCUMENT_DEPTH = 64
+# The date and time form every browser's Date.parse reads: a date with its
+# dashes, then T, a time with its colons and Z or an offset as +HH:MM. The
+# dashboard reads a time back with Date.parse, which answers NaN for the other
+# ISO forms datetime.fromisoformat takes (no separators, a week date).
+_BROWSER_TIMESTAMP = re.compile(
+    r"[0-9]{4}-[0-9]{2}-[0-9]{2}"
+    r"(?:T[0-9]{2}:[0-9]{2}(?::[0-9]{2}(?:\.[0-9]+)?)?(?:Z|[+-][0-9]{2}:[0-9]{2})?)?"
+)
 
 
 class SharedDocumentError(Exception):
@@ -111,8 +126,15 @@ def _is_positive_int(value: Any) -> bool:
     return type(value) is int and 0 < value <= MAX_SAFE_INTEGER
 
 
+def _is_version_1(value: Any) -> bool:
+    # bool is an int subclass and True == 1; the dashboard compares with ===.
+    return not isinstance(value, bool) and value == 1
+
+
 def _is_timestamp(value: Any) -> bool:
     if not isinstance(value, str) or not value or len(value) > MAX_TIMESTAMP_CHARS:
+        return False
+    if not _BROWSER_TIMESTAMP.fullmatch(value):
         return False
     try:
         datetime.fromisoformat(value)
@@ -133,7 +155,7 @@ def is_shared_house_document(value: Any) -> bool:
     return (
         isinstance(value, dict)
         and value.get("schema") == SHARED_HOUSE_SCHEMA
-        and value.get("version") == 1
+        and _is_version_1(value.get("version"))
         and _is_positive_int(value.get("revision"))
         and _is_timestamp(value.get("updatedAt"))
         and isinstance(value.get("updatedByUserId"), str)
@@ -157,7 +179,7 @@ def is_revision_history_document(value: Any) -> bool:
     if not (
         isinstance(value, dict)
         and value.get("schema") == REVISION_HISTORY_SCHEMA
-        and value.get("version") == 1
+        and _is_version_1(value.get("version"))
         and _is_timestamp(value.get("updatedAt"))
         and isinstance(value.get("entries"), list)
         and len(value["entries"]) <= MAX_ARCHIVED_REVISIONS
@@ -173,7 +195,7 @@ def is_app_configurations_document(value: Any) -> bool:
     return (
         isinstance(value, dict)
         and value.get("schema") == APP_CONFIGURATIONS_SCHEMA
-        and value.get("version") == 1
+        and _is_version_1(value.get("version"))
         and _is_positive_int(value.get("revision"))
         and _is_timestamp(value.get("updatedAt"))
         and isinstance(value.get("updatedByUserId"), str)
@@ -263,6 +285,27 @@ def _document_bytes(value: Any) -> int:
     return len(canonical_json(value).encode("utf-8"))
 
 
+def _nests_deeper_than(value: Any, limit: int) -> bool:
+    """Whether objects and lists nest more than ``limit`` levels, the value being level 1.
+
+    A loop, not a recursion: the answer has to come for a document nested
+    deeper than Python itself can follow.
+    """
+    waiting: list[tuple[Any, int]] = [(value, 1)]
+    while waiting:
+        item, level = waiting.pop()
+        if isinstance(item, dict):
+            children: Any = item.values()
+        elif isinstance(item, list):
+            children = item
+        else:
+            continue
+        if level > limit:
+            return True
+        waiting.extend((child, level + 1) for child in children)
+    return False
+
+
 class SharedDocumentStore:
     """One shared document: reads, compare-and-set writes, one lock."""
 
@@ -332,6 +375,9 @@ class SharedDocumentStore:
     def _check_shape(self, value: Any) -> None:
         if not self._spec.is_valid(value):
             raise InvalidDocumentError(f"this is not a valid {self._spec.document_id} document")
+        # Before the size: measuring it walks the document level by level.
+        if _nests_deeper_than(value, MAX_DOCUMENT_DEPTH):
+            raise InvalidDocumentError(f"the document nests deeper than {MAX_DOCUMENT_DEPTH} levels")
         try:
             size = _document_bytes(value)
         except (TypeError, ValueError) as error:

@@ -67,10 +67,12 @@ MAX_DEVICE_CHARS = 60
 MAX_TIMESTAMP_CHARS = 40
 MAX_COUNT = 100_000
 
-VERSION_PATTERN = re.compile(r"^[0-9A-Za-z.+_-]{1,40}$")
+# \Z, not $: in Python $ also matches just before a final line break, and
+# these three are written to the log as they come.
+VERSION_PATTERN = re.compile(r"^[0-9A-Za-z.+_-]{1,40}\Z")
 # A path only: the app strips the query and the fragment and replaces ids with ":id".
-ROUTE_PATTERN = re.compile(r"^/[A-Za-z0-9/_:.-]{0,119}$")
-USER_AGENT_PATTERN = re.compile(r"^[A-Za-z0-9 ./_()-]{1,80}$")
+ROUTE_PATTERN = re.compile(r"^/[A-Za-z0-9/_:.-]{0,119}\Z")
+USER_AGENT_PATTERN = re.compile(r"^[A-Za-z0-9 ./_()-]{1,80}\Z")
 
 # Per signed-in user and for the whole house, in reports. A device with a
 # broken build sends a handful every few minutes; these only stop a flood.

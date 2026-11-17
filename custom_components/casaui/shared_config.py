@@ -38,7 +38,8 @@ from .shared_store import (
 
 STORAGE_VERSION = 1
 DATA_STORES = "shared_documents"
-FINGERPRINT_REGEX = r"^[0-9a-f]{64}$"
+# \Z, not $: in Python $ also matches just before a final line break.
+FINGERPRINT_REGEX = r"^[0-9a-f]{64}\Z"
 
 
 class _HomeAssistantBackend:

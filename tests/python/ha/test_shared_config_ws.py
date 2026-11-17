@@ -560,20 +560,10 @@ async def test_a_document_over_one_mebibyte_is_refused(admin: MockHAClientWebSoc
         pytest.param({"expected_fingerprint": "0f" * 32 + "0"}, id="a fingerprint of 65 characters"),
         pytest.param({"expected_fingerprint": "0F" * 32}, id="a fingerprint in capitals"),
         pytest.param({"expected_fingerprint": 42}, id="a fingerprint that is a number"),
-        pytest.param(
-            {"expected_fingerprint": "0f" * 32 + "\n"},
-            id="a fingerprint followed by a line break",
-            marks=pytest.mark.xfail(
-                strict=True,
-                raises=AssertionError,
-                reason=(
-                    "Known defect: FINGERPRINT_REGEX ends in $, which in Python also matches just before a "
-                    "line break at the end, so 64 characters and a line break pass the command's check and reach "
-                    "the store (shared_config.py line 41). No harm follows: nothing stored has that fingerprint, "
-                    "so the write ends as a conflict. The panel bridge's own check refuses it"
-                ),
-            ),
-        ),
+        # Until 1.11 FINGERPRINT_REGEX ended in $, which in Python also matches
+        # just before a line break at the end, so this one reached the store
+        # (and ended there as a conflict: nothing stored has that fingerprint).
+        pytest.param({"expected_fingerprint": "0f" * 32 + "\n"}, id="a fingerprint followed by a line break"),
         pytest.param({"value": [house(1)]}, id="a list as the value"),
         pytest.param({"value": "the layout"}, id="text as the value"),
         pytest.param({"force": True}, id="a field the command does not have"),
@@ -613,18 +603,10 @@ async def test_a_document_whose_schema_is_not_text_is_answered_as_invalid_format
     assert error["code"] == "invalid_format"
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: the store takes a document however deep its objects nest, but Home Assistant's JSON "
-        "encoder (orjson) gives up at 254 levels. The file is not written, which Store only logs "
-        "(helpers/storage.py, _async_handle_write_data), so the store keeps the document in memory as saved "
-        "(shared_store.py lines 328-329), and no answer that carries it can be sent: the write, every read and "
-        "every conflict are answered unknown_error, 'Invalid JSON in response', for every device until Home "
-        "Assistant restarts. Nothing checks the depth where the size is checked (shared_store.py line 339)"
-    ),
-)
+# Until 1.11 nothing checked the depth. Home Assistant's JSON encoder gives
+# up at 254 levels: the file was not written, the store kept the document in
+# memory as saved, and the write, every read and every conflict were answered
+# 'Invalid JSON in response' for every device until a restart.
 async def test_a_document_nested_deeper_than_home_assistant_can_write_is_refused_and_the_stored_one_stays_readable(
     admin: MockHAClientWebSocket, hass_storage: dict[str, Any]
 ) -> None:

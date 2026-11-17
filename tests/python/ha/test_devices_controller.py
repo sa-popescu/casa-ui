@@ -723,16 +723,9 @@ async def test_a_second_poll_ends_the_first_empty_and_is_the_one_that_gets_the_n
     assert await answer_of(second) == [RELOAD]
 
 
-@pytest.mark.xfail(
-    strict=True,
-    raises=AssertionError,
-    reason=(
-        "Known defect: a command sent in the same turn of the event loop in which a second poll takes over is "
-        "answered by the older poll, the one that was just told to end, because that poll empties the queue when "
-        "it runs again (devices.py, async_poll, line 443). Where the older request belongs to a page that is gone, "
-        "which is why a second poll arrives after a reload, the command is lost."
-    ),
-)
+# Until 1.11 the older poll, the one just told to end, emptied the queue when
+# it ran again. Where it belonged to a page that was gone, which is why a
+# second poll arrives after a reload, the command was lost.
 @pytest.mark.usefixtures("patient_polls")
 async def test_a_command_sent_as_a_second_poll_takes_over_goes_to_the_second_poll(
     devices: DevicesController, tablet: str
