@@ -210,6 +210,19 @@ describe('MainBoard smoke', () => {
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
   }, 60_000);
 
+  it("offers an administrator Home Assistant's own settings, out of the panel", async () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    renderBoard();
+    await findRoom('Living room');
+    const order = within(screen.getByTestId('compact-sidebar'))
+      .getAllByRole('button')
+      .map((button) => button.getAttribute('data-nav-id'));
+    expect(order.indexOf('home-assistant')).toBe(order.indexOf('settings') + 1);
+    fireEvent.click(sidebarButton('Home Assistant'));
+    expect(open).toHaveBeenCalledWith('/config', '_top');
+    open.mockRestore();
+  }, 60_000);
+
   it('reaches Radio and the music library from Media, with TV beside it', async () => {
     renderBoard();
     await findRoom('Living room');

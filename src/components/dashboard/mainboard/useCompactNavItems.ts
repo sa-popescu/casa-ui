@@ -1,6 +1,6 @@
 import { useHiddenMenuModules } from '../../../services/menuModules';
 import { useCallback } from 'react';
-import { Activity, PencilLine, Settings2, Tv, UserRound, Video } from 'lucide-react';
+import { Activity, ExternalLink, PencilLine, Settings2, Tv, UserRound, Video } from 'lucide-react';
 import type { CompactNavItem } from '../../../compact/shell/CompactNavigation';
 import { TV_ROUTE } from '../../../compact/tv/tvRoute';
 import { useEntityStates } from '../../../hooks/useHaEntities';
@@ -76,6 +76,7 @@ export function useCompactNavItems({
   isActivityInboxOpen,
   setIsActivityInboxOpen,
   activityBadgeCount,
+  showHomeAssistant = false,
 }: {
   navigation: ShellNavigation;
   sidebarPaths: SidebarQuickPath[];
@@ -89,6 +90,8 @@ export function useCompactNavItems({
   isActivityInboxOpen: boolean;
   setIsActivityInboxOpen: (open: boolean) => void;
   activityBadgeCount: number;
+  // Home Assistant's own settings, for administrators and never on the wall tablet.
+  showHomeAssistant?: boolean;
 }) {
   const { t } = useI18n();
   const homeNavigationCapabilities = useHomeNavigationCapabilities(entityRegistry);
@@ -185,6 +188,13 @@ export function useCompactNavItems({
         onSelect: onToggleEdit,
       }
     : null;
+  // Leaves Casa UI for Home Assistant's settings, in the same window: the
+  // panel's iframe is on Home Assistant's own origin, so `_top` reaches it,
+  // and the root would come back here for an account whose default panel is
+  // Casa UI. The name is Home Assistant's own, the same in every language.
+  const homeAssistantNavItem: CompactNavItem | null = showHomeAssistant
+    ? { id: 'home-assistant', label: 'Home Assistant', icon: ExternalLink, onSelect: () => void window.open('/config', '_top') }
+    : null;
   const profileNavItem: CompactNavItem = {
     id: 'profile',
     label: t('navigation.profile.open'),
@@ -199,7 +209,12 @@ export function useCompactNavItems({
     // The sidebar's second group: the tools.
     sidebarSecondaryItems: compactToolNavItems,
     // Home has its own Edit button on tablets and desktops.
-    sidebarUtilityItems: [activityNavItem, ...(editNavItem && !isHomeView ? [editNavItem] : []), settingsNavItem],
+    sidebarUtilityItems: [
+      activityNavItem,
+      ...(editNavItem && !isHomeView ? [editNavItem] : []),
+      settingsNavItem,
+      ...(homeAssistantNavItem ? [homeAssistantNavItem] : []),
+    ],
     tabItems: compactPrimaryNavItems.slice(0, 4),
     moreItems: [
       ...babyNavItems,
@@ -210,6 +225,7 @@ export function useCompactNavItems({
       ...(editNavItem ? [editNavItem] : []),
       settingsNavItem,
       profileNavItem,
+      ...(homeAssistantNavItem ? [homeAssistantNavItem] : []),
     ],
   };
 }

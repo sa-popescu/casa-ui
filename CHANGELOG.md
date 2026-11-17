@@ -12,6 +12,13 @@
   locks, the alarm, players), each with the devices of the house it decides
   now. Changes stay a draft with the appliances that would come and go
   listed, until Save; each changed list has its own Original.
+- A Home Assistant entry in the menu, for administrators, after Settings:
+  it opens Home Assistant's own settings in the same window (the way back
+  is Back or Home Assistant's sidebar). It is not offered on a wall tablet.
+- Devices › This device › Test the weather scene (administrators): a
+  weather on the whole screen for 20 seconds with how smoothly this screen
+  draws it, the result in the Casa UI log. A weather scene that stays slow
+  on a screen is told to the log once, by itself.
 
 ### Changed
 

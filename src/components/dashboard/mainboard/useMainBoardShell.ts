@@ -230,6 +230,7 @@ export function useMainBoardShell({
     isActivityInboxOpen: inbox.isOpen,
     setIsActivityInboxOpen: inbox.setIsOpen,
     activityBadgeCount: inbox.badgeCount,
+    showHomeAssistant: Boolean(haCurrentUser?.isAdmin || haCurrentUser?.isOwner) && !tablet.value.active,
   });
 
   return {
