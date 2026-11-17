@@ -742,6 +742,12 @@ READ_ONLY_CALLS = (
 # Errors that mean the handler is missing or broke. Any other error code is a
 # condition the handler reported itself (Music Assistant is down, and so on).
 FAILED_CALL_CODES = {"unknown_command", "unknown_error", "home_assistant_error", "timeout"}
+# Codes that are a failure for one command although its handler sent them
+# itself. casaui/config/get answers invalid_format when the document the house
+# has stored does not pass the installed release's check (a house with nothing
+# stored yet answers with success). The app could not read that document on
+# any screen, so such a release must not stay installed.
+FAILED_CALL_CODES_BY_COMMAND = {"casaui/config/get": {"invalid_format"}}
 
 LOG_LINES = 10000
 # Shorter reads, tried in turn when the one above fails. Supervisor's log stream
@@ -1137,7 +1143,7 @@ def check_websocket(report, websocket, install):
         code = error.get("code")
         if code == "unknown_command":
             problems.append(f"{name}: unknown to Core, which has not loaded this release's Python")
-        elif code in FAILED_CALL_CODES:
+        elif code in FAILED_CALL_CODES or code in FAILED_CALL_CODES_BY_COMMAND.get(call["type"], ()):
             problems.append(f"{name}: {code}: {redact(str(error.get('message')))}")
         else:
             answers.append(f"{name}: {code} (reported by Casa UI itself)")

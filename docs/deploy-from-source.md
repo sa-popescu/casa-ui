@@ -96,7 +96,9 @@ FAIL for each part:
 - the read-only websocket commands the release defines answer:
   `casaui/radio/stations`, `casaui/tv/session`, `casaui/config/get` for each of
   the three documents, and `casaui/client_log/list`. A command Core does not know
-  means Core has not loaded this release's Python. Commands that change data are
+  means Core has not loaded this release's Python. A stored document the
+  release refuses (`casaui/config/get` answering `invalid_format`) fails the
+  check too, since no screen could read it. Commands that change data are
   never called, so a new read-only command has to be added to `READ_ONLY_CALLS`
   in the script to be checked;
 - `ha core logs` holds no new ERROR from Casa UI since the deploy started, meaning
@@ -142,8 +144,10 @@ ssh haos 'rm -rf /config/custom_components/casaui && tar -xzf /config/<backup>.t
 ssh haos 'ha core restart'
 ```
 
-The script never deletes old backups or failed versions (about 2.5 MB each), so
-prune them by hand now and then.
+After a deploy that passed its health check the script keeps the ten newest
+backups and removes the older ones; a failed deploy removes none. Failed
+versions (`casaui-failed-*`, about 2.5 MB each) are never removed, so prune
+those by hand now and then.
 
 To try the rollback without touching the install, point the script at a copy.
 Home Assistant does not load it, so the script never reloads Casa UI or restarts

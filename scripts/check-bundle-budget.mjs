@@ -53,8 +53,9 @@ const localeBudget = { warning: 350_000, blocking: 450_000 };
 // language, the largest. The other languages are left out of the
 // sum: no screen fetches them, and counting them made every new language
 // (or every new text, four times) look like growth of the app. About 4.0 MB
-// since MapLibre left in 1.11 (it was 5.2 MB).
-const totalBudget = { warning: 5_600_000, blocking: 6_200_000 };
+// since MapLibre left in 1.11 (it was 5.2 MB). The warning sits half a
+// megabyte above that, so growth is seen long before the limit.
+const totalBudget = { warning: 4_500_000, blocking: 6_200_000 };
 
 const formatBytes = (bytes) => `${(bytes / 1_000_000).toFixed(2)} MB`;
 

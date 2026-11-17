@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Fixed
+
+- Deploying from source: the health check after an install now fails, and
+  the previous version comes back, when the new release refuses a document
+  the house has stored (the shared dashboard, its versions or the app
+  settings). Until now that answer was counted as a healthy one.
+
+### Changed
+
+- The bundle budget warns when everything a session could download passes
+  4.5 MB (it was 5.6 MB; the build is about 4.0 MB since MapLibre left).
+- `THIRD_PARTY_NOTICES.md` lists the 23 packages that are in the build
+  today. The 38 that left it since 1.0.0 (the chart library and what it
+  brought, among others), the Material Design Icons row and the image of
+  the removed Irrigation page are gone from it.
+- `docs/deploy-from-source.md` says what the script does with old backups:
+  it keeps the ten newest after a deploy that passed its check.
+
 ## 1.11.0 - 2026-11-17
 
 ### Added
