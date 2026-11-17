@@ -58,15 +58,6 @@ export const APPLICATION_ROUTE_REGISTRY: readonly ApplicationRouteDefinition[] =
 const ROUTE_BY_ID = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.id, route] as const));
 const ROUTE_BY_PATH = new Map(APPLICATION_ROUTE_REGISTRY.map((route) => [route.path, route] as const));
 
-const LEGACY_ID_ALIASES: Readonly<Record<string, ApplicationRouteId>> = {
-  dashboard: 'home',
-};
-
-const LEGACY_PATH_ALIASES: Readonly<Record<string, string>> = {
-  '/example': '/home',
-  '/automation': '/automations',
-};
-
 function normalizeRoutePath(value: string) {
   const normalized = value.trim().toLowerCase();
   if (!normalized) {
@@ -74,14 +65,13 @@ function normalizeRoutePath(value: string) {
   }
   const withoutTrailingSlash =
     normalized.length > 1 && normalized.endsWith('/') ? normalized.slice(0, -1) : normalized;
-  return LEGACY_PATH_ALIASES[withoutTrailingSlash] ?? withoutTrailingSlash;
+  return withoutTrailingSlash;
 }
 
 function resolveRouteDefinition(idValue: unknown, pathValue: unknown) {
   const normalizedId = typeof idValue === 'string' ? idValue.trim().toLowerCase() : '';
-  const aliasedId = LEGACY_ID_ALIASES[normalizedId] ?? normalizedId;
-  if (APPLICATION_ROUTE_IDS.includes(aliasedId as ApplicationRouteId)) {
-    return ROUTE_BY_ID.get(aliasedId as ApplicationRouteId) ?? null;
+  if (APPLICATION_ROUTE_IDS.includes(normalizedId as ApplicationRouteId)) {
+    return ROUTE_BY_ID.get(normalizedId as ApplicationRouteId) ?? null;
   }
 
   if (typeof pathValue !== 'string') {
@@ -100,42 +90,12 @@ function normalizeSidebarIcon(value: unknown, fallback: SidebarQuickPathIconKey)
   return fallback;
 }
 
-function isLegacyDefaultSidebarPreset(value: unknown[]) {
-  const expected = [
-    ['dashboard', '/home'],
-    ['devices', '/devices'],
-    ['rooms', '/rooms'],
-    ['automation', '/automations'],
-    ['security', '/security'],
-    ['help', '/help'],
-  ] as const;
-
-  return (
-    value.length === expected.length &&
-    expected.every(([id, path], index) => {
-      const entry = value[index];
-      if (!entry || typeof entry !== 'object') {
-        return false;
-      }
-      const candidate = entry as Record<string, unknown>;
-      return (
-        candidate.id === id &&
-        typeof candidate.path === 'string' &&
-        candidate.path.trim().toLowerCase().replace(/\/+$/, '') === path
-      );
-    })
-  );
-}
-
 export function createDefaultSidebarPaths(): SidebarQuickPath[] {
   return APPLICATION_ROUTE_REGISTRY.map((route) => ({ ...route }));
 }
 
 export function sanitizeSidebarQuickPaths(value: unknown): SidebarQuickPath[] {
   if (!Array.isArray(value)) {
-    return createDefaultSidebarPaths();
-  }
-  if (isLegacyDefaultSidebarPreset(value)) {
     return createDefaultSidebarPaths();
   }
 

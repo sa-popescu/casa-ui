@@ -5,7 +5,7 @@ import {
   type SharedAppConfigurationsDocument,
 } from '../../services/haAppConfigurationsRepository';
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
-import { hasLegacyTvServiceFields, parseTvConfig, serializeTvConfig, TV_APP_ID, type TvConfig } from './tvModel';
+import { parseTvConfig, serializeTvConfig, TV_APP_ID, type TvConfig } from './tvModel';
 import { readDeviceTvFavourites, writeDeviceTvFavourites } from './tvStorage';
 
 /**
@@ -54,7 +54,6 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
   const stateRef = useRef(state);
   stateRef.current = state;
   const savingRef = useRef(false);
-  const legacyCleanupRef = useRef(false);
   const favouritesTimerRef = useRef<number | null>(null);
   const flushFavouritesRef = useRef<(() => void) | null>(null);
 
@@ -103,16 +102,6 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
       const next = { status: 'ready' as const, config: readConfig(result.document), revision: result.document.revision };
       stateRef.current = next;
       setState(next);
-      const stored = result.document.apps[TV_APP_ID];
-      if (optionsRef.current.canConfigure && hasLegacyTvServiceFields(stored) && !legacyCleanupRef.current) {
-        legacyCleanupRef.current = true;
-        void saveChange((current) => current ?? { favourites: [] }).then((outcome) => {
-          if (outcome === 'saved') return;
-          // Tried again on the next visit. Only the outcome is logged, never the entry.
-          legacyCleanupRef.current = false;
-          console.warn('[CasaUI:tv] the old TV service settings were not removed', outcome);
-        });
-      }
     } else if (result.status === 'empty') {
       setState({ status: 'ready', config: null, revision: null });
     } else {
@@ -123,7 +112,7 @@ export function useTvConfiguration({ connected, callApi, canConfigure, userId }:
           : { status: result.status === 'offline' ? 'offline' : 'unavailable', config: null, revision: null },
       );
     }
-  }, [saveChange]);
+  }, []);
 
   useEffect(() => {
     if (!connected) {

@@ -20,7 +20,6 @@ import {
 } from './dashboardPersistenceProjection';
 import { normalizeWidgetLayoutOverrides, normalizeWidgetTypeLayoutOverrides } from './dashboard/layoutOverridesModel';
 import { classifyDashboardStorageError, type DashboardLayoutSaveResult } from './dashboard/layoutSaveResult';
-import { migrateStoredLayoutToCurrent } from './dashboard/migrateStoredLayout';
 import { createInitialResponsiveLayouts, normalizeResponsiveLayouts } from './dashboard/responsiveLayoutsModel';
 import { normalizeSection } from './dashboard/sectionNormalization';
 import {
@@ -69,13 +68,15 @@ export function loadDashboardLayout(): {
   if (!parsed) {
     return emptyLayout;
   }
-  const hydrated = migrateStoredLayoutToCurrent(parsed);
-  if (hydrated.version !== STORAGE_VERSION) {
+  // Only the current version is read. The migrations from versions 1 to 13
+  // went in 1.10: Casa UI 1.0 already wrote version 14, and so did every
+  // copy on the server. An older copy in a browser is left for the server's.
+  if (parsed.version !== STORAGE_VERSION) {
     return emptyLayout;
   }
 
-  const rawSections = Array.isArray(hydrated.sections) ? hydrated.sections : [];
-  const rawWidgets = Array.isArray(hydrated.widgets) ? hydrated.widgets : [];
+  const rawSections = Array.isArray(parsed.sections) ? parsed.sections : [];
+  const rawWidgets = Array.isArray(parsed.widgets) ? parsed.widgets : [];
 
   const sections = rawSections
     .filter((section) => section && VALID_SECTION_KINDS.includes(section.kind))
@@ -105,12 +106,12 @@ export function loadDashboardLayout(): {
     return emptyLayout;
   }
 
-  const responsiveLayouts = normalizeResponsiveLayouts(hydrated.responsiveLayouts);
+  const responsiveLayouts = normalizeResponsiveLayouts(parsed.responsiveLayouts);
   return {
     sections,
     widgets,
-    widgetTypeLayoutOverrides: normalizeWidgetTypeLayoutOverrides(hydrated.widgetTypeLayoutOverrides),
-    widgetLayoutOverrides: normalizeWidgetLayoutOverrides(hydrated.widgetLayoutOverrides),
+    widgetTypeLayoutOverrides: normalizeWidgetTypeLayoutOverrides(parsed.widgetTypeLayoutOverrides),
+    widgetLayoutOverrides: normalizeWidgetLayoutOverrides(parsed.widgetLayoutOverrides),
     responsiveLayouts:
       responsiveLayouts.root || responsiveLayouts.stacks
         ? responsiveLayouts

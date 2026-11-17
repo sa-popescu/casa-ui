@@ -60,9 +60,9 @@ describe('useProfileSettings system defaults', () => {
     expect(result.current.background).toBe('neutral');
   });
 
-  it('preserves and migrates an existing explicit theme and wallpaper preference', async () => {
+  it('keeps an explicit theme and background', async () => {
     localStorage.setItem('ha.dashboard.theme', 'dark');
-    localStorage.setItem('ha.dashboard.wallpaper', 'sunset-amber');
+    localStorage.setItem('ha.dashboard.background', 'sunset-amber');
     installSystemAppearance('light');
     const { result } = renderHook(() => useProfileSettings());
 
@@ -70,34 +70,22 @@ describe('useProfileSettings system defaults', () => {
     expect(result.current.appearance).toBe('dark');
     expect(result.current.background).toBe('sunset-amber');
     await waitFor(() => expect(localStorage.getItem('ha.dashboard.background')).toBe('sunset-amber'));
-    expect(localStorage.getItem('ha.dashboard.wallpaper')).toBeNull();
   });
 
+  // Releases before 1.0 kept the background under ha.dashboard.wallpaper and
+  // had Total White and Total Black; since 1.10 neither is read.
   it.each([
-    ['total-white', 'light'],
-    ['total-black', 'dark'],
-  ] as const)('migrates the legacy %s background to neutral with its implied appearance', async (legacyWallpaper, appearance) => {
+    ['ha.dashboard.wallpaper', 'sunset-amber'],
+    ['ha.dashboard.background', 'total-white'],
+  ] as const)('shows the neutral background for %s = %s', async (key, value) => {
     localStorage.setItem('ha.dashboard.theme', 'auto');
-    localStorage.setItem('ha.dashboard.wallpaper', legacyWallpaper);
-    installSystemAppearance(appearance === 'light' ? 'dark' : 'light');
-
-    const { result } = renderHook(() => useProfileSettings());
-
-    expect(result.current.appearanceMode).toBe(appearance);
-    expect(result.current.appearance).toBe(appearance);
-    expect(result.current.background).toBe('neutral');
-    await waitFor(() => expect(localStorage.getItem('ha.dashboard.background')).toBe('neutral'));
-  });
-
-  it('preserves an explicit appearance when migrating a contradictory legacy background', async () => {
-    localStorage.setItem('ha.dashboard.theme', 'dark');
-    localStorage.setItem('ha.dashboard.wallpaper', 'total-white');
+    localStorage.setItem(key, value);
     installSystemAppearance('light');
 
     const { result } = renderHook(() => useProfileSettings());
 
-    expect(result.current.appearanceMode).toBe('dark');
-    expect(result.current.appearance).toBe('dark');
+    expect(result.current.appearanceMode).toBe('auto');
+    expect(result.current.appearance).toBe('light');
     expect(result.current.background).toBe('neutral');
     await waitFor(() => expect(localStorage.getItem('ha.dashboard.background')).toBe('neutral'));
   });

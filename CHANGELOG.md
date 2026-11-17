@@ -35,6 +35,22 @@
   goes from 0.21 MB to 0.13 MB, the cold start from 1.47 MB to 1.39 MB,
   and the whole build from 5.2 MB to 4.0 MB, with no assets/vendor folder
   any more.
+- What the browser still read from releases before 1.0, the rest of what
+  1.9.0 removed on the server side. The house has none of it left: every
+  layout on the server is version 14, which 1.0 already wrote, and the TV
+  settings hold neither the add-on's address nor its token. Gone are the
+  migrations of the browser's layout copy from versions 1 to 13 (an older
+  copy is left for the server's), the old background key and the Total
+  White and Total Black backgrounds (shown as the neutral one), the
+  rewrite of TV settings that still held the address and token, the
+  menu aliases /example and /automation with the id "dashboard" and the
+  old default menu, and the "detected" step of the first panel beta of
+  the setup wizard (such a journey starts again at the welcome screen).
+  The single passkey key those releases kept for every user is no longer
+  read either: a browser that has not used its passkey since 1.0 adds it
+  again, and the PIN works meanwhile. That key, the old alarm PIN and the
+  old card codes stay out of backups and of the sync, and the last two
+  are still deleted from a browser that holds them.
 
 ## 1.10.0 - 2026-11-17
 

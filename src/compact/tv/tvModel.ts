@@ -299,12 +299,6 @@ export function parseTvConfig(value: unknown): TvConfig | null {
   return { favourites: normalizeTvFavourites(value.favourites) };
 }
 
-// Whether an entry still carries the add-on's address or token (version 1),
-// which an administrator's next visit rewrites away.
-export function hasLegacyTvServiceFields(value: unknown) {
-  return isRecord(value) && ('token' in value || 'baseUrl' in value);
-}
-
 export function serializeTvConfig(config: TvConfig) {
   return { version: TV_CONFIG_VERSION, favourites: normalizeTvFavourites(config.favourites) };
 }

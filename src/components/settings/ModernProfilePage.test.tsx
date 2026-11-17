@@ -102,7 +102,8 @@ describe('ModernProfilePage', () => {
   });
 
   it('asks in the app’s own dialog before removing the device confirmation', () => {
-    window.localStorage.setItem('ha.dashboard.security.biometricCredentialId', 'credential-1');
+    // The passkey of user-1 on this browser, under its id in base64url.
+    window.localStorage.setItem(`ha.dashboard.deviceAuth.credentialId.${btoa('user-1').replace(/=+$/, '')}`, 'credential-1');
     const nativeConfirm = vi.spyOn(window, 'confirm');
     // The page's own button, not the one inside a dialog still animating out.
     const pageRemoveButtons = () =>

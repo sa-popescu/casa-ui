@@ -45,7 +45,6 @@ describe('resolveOnboardingStep', () => {
   it('opens one step per phase', () => {
     expect(resolveOnboardingStep('welcome', {})).toBe('welcome');
     expect(resolveOnboardingStep('discover', {})).toBe('discovery');
-    expect(resolveOnboardingStep('detected', {})).toBe('discovery');
     expect(resolveOnboardingStep('server', {})).toBe('connection');
     expect(resolveOnboardingStep('authorize', {})).toBe('connection');
     expect(resolveOnboardingStep('scan', {})).toBe('scan');
@@ -63,9 +62,8 @@ describe('resolveOnboardingStep', () => {
 });
 
 describe('the journey around the scan and the layout', () => {
-  it('knows the two discovery phases', () => {
+  it('knows the discovery phase', () => {
     expect(isDiscoveryPhase('discover')).toBe(true);
-    expect(isDiscoveryPhase('detected')).toBe(true);
     expect(isDiscoveryPhase('server')).toBe(false);
   });
 

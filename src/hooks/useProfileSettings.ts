@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { loadHaLiveConfig, saveHaLiveConfig } from '../services/haLive';
-import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from '../services/safeStorage';
+import { getSafeStorage, safeGetItem, safeSetItem } from '../services/safeStorage';
 import {
   DASHBOARD_BACKGROUND_PRESETS,
   normalizeDashboardBackground,
@@ -44,7 +44,6 @@ export const DASHBOARD_WALLPAPER_PRESETS = DASHBOARD_BACKGROUND_PRESETS;
 export type DashboardWallpaperPreset = DashboardBackgroundPreset;
 const THEME_STORAGE_KEY = 'ha.dashboard.theme';
 const BACKGROUND_STORAGE_KEY = 'ha.dashboard.background';
-const LEGACY_WALLPAPER_STORAGE_KEY = 'ha.dashboard.wallpaper';
 const SIDEBAR_PATHS_STORAGE_KEY = 'ha.dashboard.sidebarPaths';
 const DEVELOPER_MODE_STORAGE_KEY = 'ha.dashboard.developerMode';
 
@@ -63,7 +62,7 @@ function readStoredThemePreferences() {
   const storage = getSafeStorage();
   return resolveDashboardThemePreferences(
     safeGetItem(storage, THEME_STORAGE_KEY),
-    safeGetItem(storage, BACKGROUND_STORAGE_KEY) ?? safeGetItem(storage, LEGACY_WALLPAPER_STORAGE_KEY),
+    safeGetItem(storage, BACKGROUND_STORAGE_KEY),
   );
 }
 
@@ -184,7 +183,6 @@ export function useProfileSettings() {
       return;
     }
     safeSetItem(getSafeStorage(), BACKGROUND_STORAGE_KEY, background);
-    safeRemoveItem(getSafeStorage(), LEGACY_WALLPAPER_STORAGE_KEY);
   }, [background]);
 
   useEffect(() => {

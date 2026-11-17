@@ -7,8 +7,10 @@ export type AuthUserContext = {
   displayName: string;
 };
 
+// One key per user. The single key releases before 1.0 kept for everyone
+// (ha.dashboard.security.biometricCredentialId) is no longer read; it stays
+// on the backup and sync exclusion lists in case a browser still holds it.
 const DEVICE_AUTH_CREDENTIAL_STORAGE_PREFIX = 'ha.dashboard.deviceAuth.credentialId.';
-const LEGACY_DEVICE_AUTH_CREDENTIAL_STORAGE_KEY = 'ha.dashboard.security.biometricCredentialId';
 // The name a passkey dialog shows for the app. Not part of a passkey's
 // identity (that is the site and the user id), so passkeys made under the
 // old name keep working.
@@ -62,11 +64,7 @@ function readStoredCredentialId(storageKey: string) {
   if (typeof window === 'undefined') {
     return '';
   }
-  return (
-    window.localStorage.getItem(storageKey)?.trim() ??
-    window.localStorage.getItem(LEGACY_DEVICE_AUTH_CREDENTIAL_STORAGE_KEY)?.trim() ??
-    ''
-  );
+  return window.localStorage.getItem(storageKey)?.trim() ?? '';
 }
 
 function notifyCredentialChange(storageKey: string, credentialId: string) {
@@ -111,17 +109,7 @@ export function useDeviceAuth(currentUser?: Partial<AuthUserContext>) {
   }, [currentUser?.displayName, currentUser?.id, currentUser?.name, t]);
 
   useEffect(() => {
-    const storedCredentialId = readStoredCredentialId(credentialStorageKey);
-    setCredentialId(storedCredentialId);
-    if (
-      storedCredentialId &&
-      typeof window !== 'undefined' &&
-      !window.localStorage.getItem(credentialStorageKey)
-    ) {
-      window.localStorage.setItem(credentialStorageKey, storedCredentialId);
-      window.localStorage.removeItem(LEGACY_DEVICE_AUTH_CREDENTIAL_STORAGE_KEY);
-      notifyCredentialChange(credentialStorageKey, storedCredentialId);
-    }
+    setCredentialId(readStoredCredentialId(credentialStorageKey));
   }, [credentialStorageKey]);
 
   useEffect(() => {

@@ -72,9 +72,7 @@ export type SceneRunState = {
 };
 
 export const ROOT_CANVAS_COLS = 12;
-export const ROOT_CANVAS_LEGACY_COLS = 6;
 export const ROOT_CANVAS_ROW_UNITS = 2;
-export const ROOT_CANVAS_LEGACY_ROW_UNITS = 1;
 export const GREETING_SECTION_ROWS = 1;
 export const WEATHER_SECTION_BASE_ROWS = 1;
 export const WEATHER_SECTION_CHIP_COLS = 2;

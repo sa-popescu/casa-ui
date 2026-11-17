@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { forgetTvDeviceSupport } from './tvDeviceSupport';
 import TvPage from './TvPage';
@@ -190,29 +190,18 @@ describe('TvPage through the Home Assistant relay', () => {
     expect(await screen.findByText('TV is not answering properly through Home Assistant. Try again in a moment.')).toBeTruthy();
   });
 
-  it('removes the old address and token from the shared settings on an administrator visit', async () => {
+  // Since 1.10 an entry of version 1, with the add-on's address and token,
+  // is no longer rewritten: the house has none left. It still reads as its
+  // favourites, and the token is never shown (see afterEach).
+  it('reads an old entry as its favourites and writes nothing', async () => {
     const ha = homeAssistant(
       documentWith({ version: 1, baseUrl: 'https://digitv.example.test', token: OLD_TOKEN, favourites: ['tvr1'] }),
     );
     channelsAndGuide();
     render(<TvPage connected callApi={ha.callApi} canConfigure userId="admin" />);
 
-    await waitFor(() => {
-      const saved = ha.stored() as { apps: Record<string, unknown>; revision: number };
-      expect(saved.apps['tv.digitv']).toEqual({ version: 2, favourites: ['tvr1'] });
-      expect(saved.revision).toBe(4);
-    });
-    expect(JSON.stringify(ha.stored())).not.toContain(OLD_TOKEN);
     const favourites = await screen.findByRole('region', { name: 'Favourites' });
     expect(favourites.textContent).toContain('TVR 1');
-  });
-
-  it('leaves the old settings alone for a household member, who cannot write them', async () => {
-    const legacy = documentWith({ version: 1, baseUrl: 'https://digitv.example.test', token: OLD_TOKEN, favourites: [] });
-    const ha = homeAssistant(legacy);
-    channelsAndGuide();
-    render(<TvPage connected callApi={ha.callApi} canConfigure={false} userId="member" />);
-    expect(await screen.findByRole('region', { name: 'All channels' })).toBeTruthy();
     expect(ha.callApi.mock.calls.some(([message]) => message.type === 'casaui/config/set')).toBe(false);
   });
 });

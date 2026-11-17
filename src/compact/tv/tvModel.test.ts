@@ -3,7 +3,6 @@ import {
   adjacentTvChannel,
   arrangeTvChannels,
   filterTvChannels,
-  hasLegacyTvServiceFields,
   normalizeTvFavourites,
   parseTvChannels,
   parseTvConfig,
@@ -294,12 +293,7 @@ describe('shared configuration', () => {
     expect(parseTvConfig(JSON.parse(JSON.stringify(stored)))).toEqual({ favourites: ['digi24', 'tvr1'] });
   });
 
-  it('recognises an entry that still holds the old address and token', () => {
-    expect(hasLegacyTvServiceFields({ version: 1, baseUrl: 'https://tv.example.test', token: 'x', favourites: [] })).toBe(true);
-    expect(hasLegacyTvServiceFields({ version: 1, token: 'x' })).toBe(true);
-    expect(hasLegacyTvServiceFields({ version: 2, favourites: [] })).toBe(false);
-    expect(hasLegacyTvServiceFields(null)).toBe(false);
-    // The old entry reads as its favourites only.
+  it('reads an entry that still holds the old address and token as its favourites only', () => {
     expect(parseTvConfig({ version: 1, baseUrl: 'https://tv.example.test', token: 'x', favourites: ['tvr1'] })).toEqual({
       favourites: ['tvr1'],
     });

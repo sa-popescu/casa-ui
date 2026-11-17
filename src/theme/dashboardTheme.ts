@@ -36,7 +36,6 @@ export const DASHBOARD_BACKGROUND_PRESETS = [
 ] as const;
 
 export type DashboardBackgroundPreset = (typeof DASHBOARD_BACKGROUND_PRESETS)[number]['id'];
-export type LegacyDashboardBackgroundPreset = 'total-white' | 'total-black';
 
 const DASHBOARD_BACKGROUND_IDS = new Set<string>(DASHBOARD_BACKGROUND_PRESETS.map((preset) => preset.id));
 
@@ -53,39 +52,19 @@ export function normalizeDashboardAppearanceMode(value: unknown): DashboardAppea
 export type DashboardThemePreferences = {
   appearanceMode: DashboardAppearanceMode;
   background: DashboardBackgroundPreset;
-  migratedLegacyBackground: boolean;
 };
 
 /**
- * Converts the former Total White/Total Black wallpapers into the two-axis
- * model. An explicit Light/Dark selection remains authoritative; Auto adopts
- * the appearance that the removed wallpaper used to imply.
+ * The stored appearance and background, each on its own axis. An unknown
+ * background (the Total White and Total Black of releases before 1.0
+ * among them) is the neutral one.
  */
 export function resolveDashboardThemePreferences(
   storedAppearance: unknown,
   storedBackground: unknown,
 ): DashboardThemePreferences {
-  const normalizedAppearance = normalizeDashboardAppearanceMode(storedAppearance);
-  const legacyBackground = storedBackground === 'total-white' || storedBackground === 'total-black'
-    ? storedBackground
-    : null;
-
-  if (legacyBackground) {
-    return {
-      appearanceMode:
-        normalizedAppearance === 'light' || normalizedAppearance === 'dark'
-          ? normalizedAppearance
-          : legacyBackground === 'total-white'
-            ? 'light'
-            : 'dark',
-      background: 'neutral',
-      migratedLegacyBackground: true,
-    };
-  }
-
   return {
-    appearanceMode: normalizedAppearance,
+    appearanceMode: normalizeDashboardAppearanceMode(storedAppearance),
     background: normalizeDashboardBackground(storedBackground) ?? 'neutral',
-    migratedLegacyBackground: false,
   };
 }

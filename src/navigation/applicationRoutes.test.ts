@@ -40,17 +40,17 @@ describe('application route registry', () => {
     ]);
   });
 
-  it('migrates the complete legacy preset to the current registry', () => {
-    const legacy = [
-      { id: 'dashboard', label: 'Dashboard', path: '/home', icon: 'dashboard' },
-      { id: 'devices', label: 'Dispositivi', path: '/devices', icon: 'devices' },
-      { id: 'rooms', label: 'Stanze', path: '/rooms', icon: 'rooms' },
-      { id: 'automation', label: 'Automazioni', path: '/automations', icon: 'automation' },
-      { id: 'security', label: 'Sicurezza', path: '/security', icon: 'security' },
-      { id: 'help', label: 'Aiuto', path: '/help', icon: 'help' },
-    ];
-
-    expect(sanitizeSidebarQuickPaths(legacy)).toEqual(
+  // The aliases of releases before 1.0 (/example, /automation, the id
+  // "dashboard") are not read since 1.10: such an entry counts as unknown.
+  it('drops an entry under a path or id of releases before 1.0', () => {
+    expect(
+      sanitizeSidebarQuickPaths([
+        { id: 'dashboard', label: 'Dashboard', path: '/example', icon: 'dashboard' },
+        { id: 'custom', label: 'Automazioni', path: '/automation', icon: 'automation' },
+        { id: 'rooms', label: 'Stanze', path: '/rooms', icon: 'rooms' },
+      ]),
+    ).toEqual([{ id: 'rooms', label: 'Stanze', path: '/rooms', icon: 'rooms' }]);
+    expect(sanitizeSidebarQuickPaths([{ id: 'dashboard', label: 'Dashboard', path: '/example', icon: 'home' }])).toEqual(
       APPLICATION_ROUTE_REGISTRY.map((route) => ({ ...route })),
     );
   });

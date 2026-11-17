@@ -8,7 +8,6 @@ export const SETUP_JOURNEY_VERSION = 2;
 export type SetupPhase =
   | 'welcome'
   | 'discover'
-  | 'detected'
   | 'server'
   | 'authorize'
   | 'scan'
@@ -60,7 +59,6 @@ function isSetupPhase(value: unknown): value is SetupPhase {
   return [
     'welcome',
     'discover',
-    'detected',
     'server',
     'authorize',
     'scan',
@@ -150,13 +148,6 @@ export function readSetupJourney(
   if (!storage) return createJourney('welcome');
   const stored = parseStoredJourney(safeGetItem(storage, SETUP_JOURNEY_STORAGE_KEY));
   if (stored) {
-    // `detected` was written by the first panel beta before the welcome step
-    // was made mandatory. Bring that incomplete first run back to the start.
-    if (stored.phase === 'detected') {
-      const migrated = createJourney('welcome');
-      safeSetItem(storage, SETUP_JOURNEY_STORAGE_KEY, JSON.stringify(migrated));
-      return migrated;
-    }
     if (options?.embedded && !stored.connectionMethod) {
       const migrated = {
         ...stored,

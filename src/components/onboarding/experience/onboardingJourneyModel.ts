@@ -44,7 +44,7 @@ export function resolveOnboardingPhase({
 }
 
 export function isDiscoveryPhase(phase: SetupPhase) {
-  return phase === 'discover' || phase === 'detected';
+  return phase === 'discover';
 }
 
 /**

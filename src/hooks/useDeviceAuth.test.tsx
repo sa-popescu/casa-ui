@@ -81,20 +81,17 @@ describe('useDeviceAuth same-document synchronization', () => {
     expect(new TextDecoder().decode(options.publicKey?.user.id as ArrayBuffer)).toBe('ha-user-2');
   });
 
-  it('migrates a legacy credential only once instead of exposing it to another user', () => {
+  // The one key releases before 1.0 kept for every user is no longer read,
+  // so it can never give one user's passkey to another.
+  it('does not read the old key shared by every user', () => {
     window.localStorage.setItem('ha.dashboard.security.biometricCredentialId', 'legacy-id');
-    const first = renderHook(() =>
+    const { result } = renderHook(() =>
       useDeviceAuth({ id: 'ha-user-1', name: 'first', displayName: 'First' }),
     );
 
-    expect(first.result.current.isEnrolled).toBe(true);
-    expect(window.localStorage.getItem('ha.dashboard.security.biometricCredentialId')).toBeNull();
-    first.unmount();
-
-    const second = renderHook(() =>
-      useDeviceAuth({ id: 'ha-user-2', name: 'second', displayName: 'Second' }),
-    );
-    expect(second.result.current.isEnrolled).toBe(false);
+    expect(result.current.isEnrolled).toBe(false);
+    expect(result.current.credentialId).toBe('');
+    expect(window.localStorage.getItem('ha.dashboard.security.biometricCredentialId')).toBe('legacy-id');
   });
 
   it('stops a stalled platform verification and returns the PIN fallback result', async () => {
