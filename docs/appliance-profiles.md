@@ -75,12 +75,12 @@ block written once; after that any profile can use it.
 
 ## The shared document
 
-`equipment.appliances` in the shared app configuration, version 4
+`equipment.appliances` in the shared app configuration, version 5
 (`profiles/applianceSettings.ts`):
 
 ```json
 {
-  "version": 4,
+  "version": 5,
   "hidden": ["<device id>"],
   "profiles": {
     "fridge": { "icon": "thermometer" },
@@ -107,8 +107,9 @@ read as they are. Version 3 came with the actions: a Casa UI from before
 them keeps only the fields it knows when it writes the document back, so it
 would drop them; it takes a version 3 document as newer and leaves it
 alone (shown, never written). Version 4 came with the household's own status
-lines (a profile's `status` as a line, a device's `status`), for the same
-reason. Everything is checked
+lines (a profile's `status` as a line, a device's `status`), and version 5
+with the consumables (a profile's and a device's `consumables`, a device's
+`hiddenConsumables`), for the same reason. Everything is checked
 when read (`profileValidation.ts`): a part that does not check out is
 dropped, and a built-in profile keeps its own; names are the household's
 words (catalogue keys are for the built-in profiles); patterns must compile
@@ -149,8 +150,8 @@ code is in `src/compact/equipment/profileEditor/`:
 - `ProfilesListPage`: every kind with what it is (from Casa UI, changed, the
   household's own, switched off) and how many devices it has now; a copy of
   any kind starts a new one; the rules for devices no kind recognises;
-- `ProfileEditorPage`: one page, six sections (name and icon, recognition,
-  parts, card with its status line, page, actions). `editorModel.ts` holds the logic without React and is
+- `ProfileEditorPage`: one page, seven sections (name and icon, recognition,
+  parts, card with its status line, page, actions, consumables). `editorModel.ts` holds the logic without React and is
   tested by itself;
 - recognition has a fixed shape, so there is no and/or to choose: every
   requirement must hold, any one condition meets a requirement, and hints and
@@ -319,7 +320,61 @@ waits for a part the kind no longer has stops the save. On one device,
 "Edit page" offers the kind's line or one of its own, started as a copy of
 the kind's; an entity gone from the device only leaves its part silent.
 
+## Consumables
+
+What an appliance replaces or refills: a filter, the water, the sand
+(`consumables/consumableModel.ts`). A consumable has an id, a name and an
+icon, and says it needs replacing one of two ways:
+
+- by time: `every` so many days, weeks or months from the last
+  replacement (months by the calendar, the 31st becoming the last day of a
+  shorter month), "soon" `soonDays` before (a week when left out, never
+  more than half the interval). Until someone marks it replaced it is "not
+  known" and never warns;
+- from a sensor (`sensor`, a part on a kind, one of its own entities on one
+  device): a flag, on when it needs replacing, or with `below` a number that
+  needs replacing at or below it (a percentage drawn as a bar).
+
+A kind's consumables reach every appliance of the kind; "Edit page" can
+leave one off one appliance and add consumables of that appliance alone.
+One reading a sensor the device does not have is left out.
+
+When each was replaced is not in the shared document, which only an
+administrator writes, since anyone who replaced a filter must be able to
+say so. The integration keeps it (`custom_components/casaui/consumables.py`,
+`.storage/casaui_consumables`), by device id and consumable id:
+
+- `casaui/consumables/replaced` `{device_id, consumable_id, at?, undo?}`,
+  for anyone signed in who may control the house (an administrator or a
+  member, never a read-only user): replaced now by the server's clock, at
+  `at` (not in the future, at most two years back), or with `undo` back to
+  the date before. The device must be in Home Assistant's device registry;
+  at most 12 consumables per device and 300 devices. Nothing else can be
+  changed through it;
+- `casaui/consumables/forget` `{device_id, consumable_id}`, administrators
+  only: the editors send it after a save that removed a consumable.
+  Consumable ids are made from the time they were created and never
+  reused, so a date left behind is read by nobody;
+- the sensor "Casa UI consumables" holds them all in its `replaced`
+  attribute (left out of the recorder), so every screen sees a change at
+  once; its state is the last replacement. The app finds it as Casa UI's
+  sensor with that attribute, not by its id.
+
+On screen: a "Consumables" block, under the other blocks unless the
+profile places it, with where each stands, a bar, who replaced it and when,
+"Replaced" for anyone (with Undo in the toast) and "Replaced on another
+day…"; once one is due, the card's and the page's warning (after the
+appliance's own problems, so it counts in "Needs attention"); and a notice
+in Activity, category "Consumables due", for everyone. The notice's id
+carries the date it was due, so after a replacement the next time is news
+again. The watcher behind it (`consumables/ConsumableWatcher.tsx`) works
+out which appliances have consumables only when the settings or the
+registries change, and reads where each stands on every state.
+
+The built-in profiles ship no consumables; like `actions`, `consumables`
+is left out of a built-in profile's version name while it has none.
+
 ## Next
 
-Consumables, the domain lists of the rules in the interface, and languages
-added at run time.
+The domain lists of the rules in the interface, and languages added at run
+time.

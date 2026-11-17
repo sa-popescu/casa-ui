@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 - 2026-11-17
 
 ### Added
 
@@ -45,6 +45,16 @@
   appliances show the result as it is typed, and Original brings Casa UI's
   line back. One appliance can have a line of its own (Edit page), which may
   also read any entity of that appliance.
+- Consumables: what an appliance replaces or refills, a filter every six
+  months or the water its sensor reports, defined on a kind of appliance
+  (Kinds of appliance › Consumables) or on one appliance (Edit page). Its
+  page has a Consumables block with what is left, who replaced it and when,
+  and Replaced, which anyone in the house may press (with Undo), or a day of
+  their own. Once one is due the card says so and counts in Needs
+  attention, and Activity has a notice for everyone (a new category,
+  Consumables due, which Settings › Attention can turn off). The dates are
+  kept by the integration and read by every screen at once from a new
+  sensor, Casa UI consumables, which automations can use too.
 
 ### Changed
 
@@ -54,10 +64,11 @@
   the look of before.
 - Open blinds and covers have a colour of their own (teal) instead of the
   green of a running device.
-- The appliance settings are now version 4 (they hold the actions and the
-  household's status lines). A screen still running an older Casa UI shows
-  them but no longer changes them (hiding an appliance, a kind, "Edit page",
-  the new appliance notices) until it reloads, so it cannot drop them.
+- The appliance settings are now version 5 (they hold the actions, the
+  household's status lines and the consumables). A screen still running an
+  older Casa UI shows them but no longer changes them (hiding an appliance,
+  a kind, "Edit page", the new appliance notices) until it reloads, so it
+  cannot drop them.
 - Casa UI's nine status lines are written as data instead of code. They say
   what they said, except in a few states no real device should be in: an
   empty value is no longer shown as 0 or as on, "unknown" and "unavailable"
@@ -74,6 +85,14 @@
   entries made without an alarm panel say "Security" (Securitate, Sécurité,
   Sicurezza) instead of "Security Dashboard", and so do the passkey entries
   and the camera picker's description.
+
+### Security
+
+- One new thing a member of the house (not a read-only user) may change:
+  the date an appliance's consumable was replaced, through
+  casaui/consumables/replaced, for a device Home Assistant has and only
+  that date. Everything else in Casa UI's shared settings stays for
+  administrators, and so does forgetting a consumable's dates.
 
 ## 1.9.0 - 2026-11-12
 

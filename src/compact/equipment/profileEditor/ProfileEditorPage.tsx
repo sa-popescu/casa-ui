@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronLeft } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
@@ -7,7 +7,11 @@ import type { useApplianceSettings } from '../appliances/useApplianceSettings';
 import { useProfileText } from '../appliances/useProfileText';
 import { BUILT_IN_PROFILES } from '../profiles/builtIn';
 import { GENERIC_PROFILE_ID, type ApplianceProfile } from '../profiles/profileTypes';
+import { useHaApi } from '../../shell/HaApiContext';
+import { replacedDatesOf } from '../consumables/consumableModel';
+import { forgetRemovedConsumables } from '../consumables/forgetRemoved';
 import { ActionsSection } from './ActionsSection';
+import { ConsumablesSection } from './ConsumablesSection';
 import { CardSection } from './CardSection';
 import {
   builtInProfile,
@@ -101,6 +105,9 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
   }, [copyOf, dirty, draft, isNew, locale, profileId, resetDraft, store.loaded, stored, storedJson, t, text]);
 
   const draftHouse = useDraftHouse(house, store.settings, draft, previewChoice);
+  const callApi = useHaApi()?.callApi;
+  // When the consumables were last replaced, from the integration's sensor.
+  const consumableDates = useMemo(() => replacedDatesOf(house.entities, house.states), [house.entities, house.states]);
 
   if (!store.loaded) return <p className="cx-eq-muted" role="status">{t('devices.list.loading')}</p>;
   if (missing || !draft) {
@@ -137,6 +144,9 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
     }
     setSaving(true);
     const base = baseRef.current;
+    // Consumables the save removes: their dates are dropped once it is saved.
+    const kept = new Set((draft.consumables ?? []).map((consumable) => consumable.id));
+    const removed = new Set((draftOf(draft.id, stored)?.consumables ?? []).map((consumable) => consumable.id).filter((id) => !kept.has(id)));
     const result = await store.save(
       (current) => ({ ...current, profiles: profilesWithDraft(current.profiles, draft) }),
       force || isNew ? undefined : (latest) => json(latest.profiles[draft.id]) === base,
@@ -147,6 +157,7 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
     else if (result === 'saved') {
       setAsking(null);
       baseRef.current = json(storedOf(draft));
+      void forgetRemovedConsumables(callApi, consumableDates, removed);
       if (isNew) onOpen(draft.id);
     }
   };
@@ -162,7 +173,10 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
       const { [draft.id]: _removed, ...rest } = current.profiles;
       return { ...current, profiles: entry ? { ...rest, [draft.id]: entry } : rest };
     });
-    if (result === 'saved') onBack();
+    if (result !== 'saved') return;
+    // A kind of its own deleted takes its consumables' dates with it.
+    if (!entry && !builtIn) void forgetRemovedConsumables(callApi, consumableDates, new Set((draft.consumables ?? []).map((consumable) => consumable.id)));
+    onBack();
   };
   const section = (name: EditorSection) => ({
     modified: builtIn && isSectionModified(draft, name),
@@ -275,6 +289,10 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
 
       <SectionCard title={t('equipment.types.actions.title')} hint={t('equipment.types.actions.hint')} {...section('actions')}>
         <ActionsSection draft={draft} preview={draftHouse.preview} states={house.states} onChange={change} />
+      </SectionCard>
+
+      <SectionCard title={t('equipment.types.consumables.title')} hint={t('equipment.types.consumables.hint')} {...section('consumables')}>
+        <ConsumablesSection draft={draft} preview={draftHouse.preview} states={house.states} dates={consumableDates} onChange={change} />
       </SectionCard>
 
       <SaveBar

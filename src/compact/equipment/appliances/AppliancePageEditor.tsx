@@ -3,13 +3,16 @@ import { EyeOff, Pin } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { useHaServices } from '../../shell/HaApiContext';
+import { useHaApi, useHaServices } from '../../shell/HaApiContext';
 import { actionProblem, blocksSave } from '../actions/actionModel';
 import type { DeviceEdits, EntityGroup } from '../profiles/deviceEdits';
-import type { ApplianceAction, StatusLine } from '../profiles/profileTypes';
+import type { ReplacedDates } from '../consumables/consumableModel';
+import { forgetRemovedConsumables } from '../consumables/forgetRemoved';
+import type { ApplianceAction, Consumable, StatusLine } from '../profiles/profileTypes';
 import { RowActions, moved } from '../profileEditor/editorParts';
 import type { Appliance, ApplianceEntity } from './applianceModel';
 import { DeviceActionsEditor } from './DeviceActionsEditor';
+import { DeviceConsumablesEditor } from './DeviceConsumablesEditor';
 import { DeviceStatusEditor } from './DeviceStatusEditor';
 
 /**
@@ -23,10 +26,12 @@ import { DeviceStatusEditor } from './DeviceStatusEditor';
  * kind's ones it leaves out and its own, written back with the rest. One of
  * its own without a label or a service stops the save (it would not read
  * back); one Home Assistant would not take now says so in its row. So is the
- * line under its name (DeviceStatusEditor): its kind's, or one of its own.
+ * line under its name (DeviceStatusEditor): its kind's, or one of its own,
+ * and its consumables (DeviceConsumablesEditor), where one of its own without
+ * a name stops the save too.
  */
 
-export type PageEdits = Pick<DeviceEdits, 'names' | 'hidden' | 'pinned' | 'groups' | 'hiddenActions' | 'actions' | 'status'>;
+export type PageEdits = Pick<DeviceEdits, 'names' | 'hidden' | 'pinned' | 'groups' | 'hiddenActions' | 'actions' | 'status' | 'hiddenConsumables' | 'consumables'>;
 
 type Draft = {
   names: Record<string, string>;
@@ -36,6 +41,8 @@ type Draft = {
   hiddenActions: string[];
   actions: ApplianceAction[];
   status?: StatusLine;
+  hiddenConsumables: string[];
+  consumables: Consumable[];
 };
 
 const GROUPS: readonly EntityGroup[] = ['control', 'config', 'diagnostic'];
@@ -56,6 +63,8 @@ function draftOf(appliance: Appliance, stored: DeviceEdits | undefined): Draft {
     hiddenActions: stored?.hiddenActions ?? [],
     actions: stored?.actions ?? [],
     ...(stored?.status ? { status: stored.status } : {}),
+    hiddenConsumables: stored?.hiddenConsumables ?? [],
+    consumables: stored?.consumables ?? [],
   };
   appliance.entities.forEach((entity) => {
     if (entity.label !== entity.defaultLabel) draft.names[entity.entityId] = entity.label;
@@ -91,6 +100,8 @@ export function pageEditsOf(draft: Draft, entities: readonly ApplianceEntity[]):
     ...(draft.hiddenActions.length > 0 ? { hiddenActions: draft.hiddenActions } : {}),
     ...(draft.actions.length > 0 ? { actions: draft.actions } : {}),
     ...(draft.status ? { status: draft.status } : {}),
+    ...(draft.hiddenConsumables.length > 0 ? { hiddenConsumables: draft.hiddenConsumables } : {}),
+    ...(draft.consumables.length > 0 ? { consumables: draft.consumables } : {}),
   };
 }
 
@@ -99,15 +110,19 @@ type Props = {
   states: HaEntityStateMap;
   // What is stored for this device now.
   stored?: DeviceEdits;
+  // When its consumables were last replaced, from the integration's sensor.
+  consumableDates?: ReplacedDates;
   onSave: (page: PageEdits) => Promise<boolean>;
   onClose: () => void;
 };
 
-export function AppliancePageEditor({ appliance, states, stored, onSave, onClose }: Props) {
+export function AppliancePageEditor({ appliance, states, stored, consumableDates = {}, onSave, onClose }: Props) {
   const { t } = useI18n();
   const services = useHaServices();
+  const callApi = useHaApi()?.callApi;
   const [draft, setDraft] = useState(() => draftOf(appliance, stored));
   const actionsUnfinished = draft.actions.some((action) => blocksSave(actionProblem(action, 'entity' in action.target ? action.target.entity : null, services, states)));
+  const consumablesUnfinished = draft.consumables.some((consumable) => !Object.values('text' in consumable.label ? consumable.label.text : {}).some((value) => value?.trim()));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   // What Home Assistant itself hides stays out of reach here too.
@@ -128,7 +143,13 @@ export function AppliancePageEditor({ appliance, states, stored, onSave, onClose
     setFailed(false);
     const ok = await onSave(page);
     setSaving(false);
-    if (ok) onClose();
+    if (ok) {
+      // Its own consumables taken off: their dates are dropped.
+      const kept = new Set((page.consumables ?? []).map((consumable) => consumable.id));
+      const removed = new Set((stored?.consumables ?? []).map((consumable) => consumable.id).filter((id) => !kept.has(id)));
+      void forgetRemovedConsumables(callApi, consumableDates, removed, new Set([appliance.id]));
+      onClose();
+    }
     else setFailed(true);
   };
   const pinned = draft.pinned.flatMap((entityId) => byId.get(entityId) ?? []);
@@ -219,6 +240,15 @@ export function AppliancePageEditor({ appliance, states, stored, onSave, onClose
         );
       })}
 
+      <DeviceConsumablesEditor
+        appliance={appliance}
+        states={states}
+        dates={consumableDates}
+        hidden={draft.hiddenConsumables}
+        consumables={draft.consumables}
+        onChange={(next) => setDraft((current) => ({ ...current, ...next }))}
+      />
+
       <DeviceActionsEditor
         appliance={appliance}
         states={states}
@@ -230,11 +260,12 @@ export function AppliancePageEditor({ appliance, states, stored, onSave, onClose
       <div className="cx-pe-savebar">
         {failed ? <p className="cx-eq-error" role="alert">{t('equipment.appliances.saveFailed')}</p> : null}
         {actionsUnfinished ? <p className="cx-eq-warning" role="status">{t('equipment.page.actions.unfinished')}</p> : null}
+        {consumablesUnfinished ? <p className="cx-eq-warning" role="status">{t('equipment.page.consumables.unfinished')}</p> : null}
         <div className="cx-pe-savebar__row">
           <button type="button" className="ui-button" disabled={saving || !changed} onClick={() => void save({})}>{t('equipment.page.reset')}</button>
           <span className="cx-pe-savebar__state" />
           <button type="button" className="ui-button" disabled={saving} onClick={onClose}>{t('equipment.cancel')}</button>
-          <button type="button" className="cx-eq-primary" disabled={saving || actionsUnfinished} onClick={() => void save(pageEditsOf(draft, entities))}>
+          <button type="button" className="cx-eq-primary" disabled={saving || actionsUnfinished || consumablesUnfinished} onClick={() => void save(pageEditsOf(draft, entities))}>
             {t(saving ? 'equipment.types.saving' : 'equipment.save')}
           </button>
         </div>

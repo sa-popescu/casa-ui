@@ -185,6 +185,31 @@ describe('the line under the name of a kind, in the editor', () => {
   });
 });
 
+describe('the consumables of a kind, in the editor', () => {
+  it('adds one kept by time, says where it stands on a device, and saves it', { timeout: 15_000 }, async () => {
+    const { saved } = renderEditor('humidifier');
+    const section = screen.getByRole('region', { name: 'Consumables' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Add a consumable' }));
+    fireEvent.change(within(section).getByLabelText('Name'), { target: { value: 'Filter' } });
+    fireEvent.change(within(section).getByLabelText('Every'), { target: { value: '6' } });
+    expect(within(section).getByText('On LV600S, now: Not known when it was last replaced')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.profiles.humidifier).toMatchObject({
+      consumables: [{ id: expect.stringMatching(/^c[a-z0-9]+$/), label: { text: { en: 'Filter' } }, icon: 'wind', every: { amount: 6, unit: 'months' } }],
+    });
+  });
+
+  it('does not save one without a name', async () => {
+    const { store } = renderEditor('humidifier');
+    const section = screen.getByRole('region', { name: 'Consumables' });
+    fireEvent.click(within(section).getByRole('button', { name: 'Add a consumable' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('A consumable has no name.')).toBeTruthy();
+    expect(store.save).not.toHaveBeenCalled();
+  });
+});
+
 describe('the actions of a kind in the editor', () => {
   // The whole editor is drawn and walked through: more than the default 5 s
   // when the machine is busy with the rest of the suite.

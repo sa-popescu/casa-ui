@@ -66,6 +66,14 @@ it. If you ran one of them, this may still be around:
 
 A rollback from 1.9.0 to 1.8.0 works as usual: both read the same files.
 
+A rollback from 1.10.0 to 1.9.0 also works, with two things to know. The
+appliance settings are version 5 in 1.10.0 (actions, the household's status
+lines, consumables); 1.9.0 shows them and changes nothing in them, so
+hiding an appliance, a kind or "Edit page" wait until 1.10.0 is back. The
+consumables' replacement dates stay in `.storage/casaui_consumables`, which
+1.9.0 does not read, and the "Casa UI consumables" sensor is reported as no
+longer provided until 1.10.0 is back.
+
 ## Emergency recovery
 
 If Casa UI does not open:

@@ -150,6 +150,13 @@ describe('the checks before saving', () => {
     expect(draftProblems({ ...fridge, status: 'climate' })).toEqual([]);
   });
 
+  it('stops a consumable without a name, or reading a part the kind no longer has', () => {
+    const consumable = { id: 'c1', label: { text: { en: 'Filter' } }, icon: 'wind', every: { amount: 6, unit: 'months' as const } };
+    expect(draftProblems({ ...fridge, consumables: [consumable] })).toEqual([]);
+    expect(draftProblems({ ...fridge, consumables: [{ ...consumable, label: { text: { en: ' ' } } }] })).toEqual(['consumableLabelMissing']);
+    expect(draftProblems({ ...fridge, consumables: [{ id: 'c2', label: consumable.label, icon: 'wind', sensor: { slot: 'gone' } }] })).toEqual(['consumableSlotMissing']);
+  });
+
   it('has nothing against the profiles Casa UI comes with', () => {
     ['climate', 'tv', 'litter', 'feeder', 'plug', 'other'].forEach((id) => expect(draftProblems(builtInProfile(id)!)).toEqual([]));
   });

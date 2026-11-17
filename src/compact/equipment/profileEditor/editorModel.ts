@@ -26,6 +26,7 @@ export const EDITOR_SECTIONS = {
   card: ['status', 'active', 'quick', 'attention'],
   page: ['blocks', 'layout'],
   actions: ['actions'],
+  consumables: ['consumables'],
 } as const satisfies Record<string, ReadonlyArray<keyof ApplianceProfile>>;
 
 export type EditorSection = keyof typeof EDITOR_SECTIONS;
@@ -78,7 +79,7 @@ function hash(value: string) {
 // Fields that came after households had changed built-in profiles: a
 // built-in profile without one is named as before it existed, or every
 // change made over it would read as made over another version.
-const LATER_FIELDS: ReadonlyArray<keyof ApplianceProfile> = ['actions'];
+const LATER_FIELDS: ReadonlyArray<keyof ApplianceProfile> = ['actions', 'consumables'];
 
 /** Which version of the built-in profile this Casa UI ships, as a short name; undefined for a profile that is not built in. */
 export function builtInVersion(id: string): string | undefined {
@@ -225,7 +226,9 @@ export type DraftProblem =
   | 'actionLabelMissing'
   | 'actionServiceMissing'
   | 'actionSlotMissing'
-  | 'statusSlotMissing';
+  | 'statusSlotMissing'
+  | 'consumableLabelMissing'
+  | 'consumableSlotMissing';
 
 const SERVICE_ID = /^[a-z][a-z0-9_]{0,63}$/;
 const hasWords = (text: ProfileText) => 'key' in text || Object.values(text.text).some((value) => value?.trim());
@@ -269,6 +272,11 @@ export function draftProblems(draft: ApplianceProfile): DraftProblem[] {
     if (!hasWords(action.label)) problems.add('actionLabelMissing');
     if (!SERVICE_ID.test(action.service)) problems.add('actionServiceMissing');
     if ('slot' in action.target && !draft.slots[action.target.slot]) problems.add('actionSlotMissing');
+  });
+  // A consumable that would not read back, or reads a part that is gone.
+  (draft.consumables ?? []).forEach((consumable) => {
+    if (!hasWords(consumable.label)) problems.add('consumableLabelMissing');
+    if (consumable.sensor && 'slot' in consumable.sensor && !draft.slots[consumable.sensor.slot]) problems.add('consumableSlotMissing');
   });
   // The household's own line: a part reading a part the kind no longer has would say nothing.
   if (typeof draft.status !== 'string') {
