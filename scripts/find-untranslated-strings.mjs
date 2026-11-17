@@ -108,17 +108,12 @@ const PENDING_REWRITE = [];
 
 /**
  * Italian that must not be changed here, each with its reason. Keep this list
- * short and specific: a file and the exact literal.
+ * short and specific: a file and the exact literal, as
+ * { file: /[\\/]hooks[\\/]useExample\.ts$/, literal: 'Testo' }.
+ * None at the moment: the passkey display name that stood here became a
+ * translated text in 1.11.
  */
-const KNOWN_EXCEPTIONS = [
-  {
-    // The display name stored with a device passkey. Changing it changes what
-    // new credentials carry, which is an authentication decision to take on
-    // its own, not as part of a translation sweep.
-    file: /[\\/]hooks[\\/]useDeviceAuth\.ts$/,
-    literal: 'Utente Corrente',
-  },
-];
+const KNOWN_EXCEPTIONS = [];
 
 const findings = [];
 
