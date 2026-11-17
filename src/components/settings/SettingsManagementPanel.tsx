@@ -2,7 +2,6 @@ import React, { useEffect, useRef, useState } from 'react';
 import type { HaConnectionStatus } from '../../hooks/useHaLiveConnection';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DashboardResetProgressReporter } from '../../services/dashboardReset';
-import type { DashboardAppearance } from '../../theme/dashboardTheme';
 import DeferredGlassLoader from '../ui/DeferredGlassLoader';
 import SettingsManagementShell from './SettingsManagementShell';
 import SettingsSectionNavigation from './SettingsSectionNavigation';
@@ -39,12 +38,6 @@ export type SettingsManagementPanelProps = {
   userEmail?: string;
   userRoleLabel?: string;
   houseMembers?: ProfileHouseMember[];
-  /** @deprecated The sections take their colours from the theme tokens. */
-  appearance?: DashboardAppearance;
-  /** @deprecated Developer mode is switched on Settings › Advanced only. */
-  developerMode?: boolean;
-  /** @deprecated See developerMode. */
-  onDeveloperModeChange?: (value: boolean) => void;
   haUrl: string;
   onUrlChange: (value: string) => void;
   haToken: string;

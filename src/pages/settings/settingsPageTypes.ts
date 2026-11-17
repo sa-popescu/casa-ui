@@ -30,17 +30,8 @@ export type SettingsDashboardProps = {
   sections: DashboardSection[];
   widgets: Widget[];
   houseMembers: ProfileHouseMember[];
-  /** @deprecated Nothing reads it since the Dashboard page was removed. */
-  currentLayoutId?: string;
   sensorHistoryByEntity?: Record<string, number[]>;
   onDeveloperModeChange: (value: boolean) => void;
-  /**
-   * @deprecated Exporting and restoring the Casa UI configuration live on the
-   * Configuration page (SettingsDataBackupSection) alone now.
-   */
-  onDownloadBackup?: () => void;
-  /** @deprecated See onDownloadBackup. */
-  onRestoreBackup?: (file: File) => Promise<void>;
   // This device's theme. The row and its page appear only when both are given.
   appearanceMode?: DashboardAppearanceMode;
   onAppearanceModeChange?: (mode: DashboardAppearanceMode) => void;

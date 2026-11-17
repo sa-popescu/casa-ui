@@ -13,7 +13,6 @@ import type {
   DashboardResetStage,
 } from '../../services/dashboardReset';
 import { useI18n } from '../../i18n/I18nProvider';
-import { DeviceLayoutControls, type ActionFeedback } from './dataBackup/DeviceLayoutControls';
 import { ResetProgressModal } from './dataBackup/ResetProgressModal';
 import {
   buttonMotionClass,
@@ -37,16 +36,6 @@ export type SettingsDataBackupSectionProps = {
   onRestoreBackup: (file: File) => Promise<void>;
   onResetAll: (reportProgress?: DashboardResetProgressReporter) => Promise<void>;
   onOpenLayoutVersions?: () => void;
-  enterpriseControlsEnabled?: boolean;
-  dashboardDeviceId?: string;
-  dashboardCurrentUserId?: string;
-  dashboardCurrentLayoutId?: string;
-  dashboardCurrentLayoutSource?: 'device' | 'default' | 'none';
-  dashboardCurrentUserIsMirror?: boolean;
-  dashboardConfigSyncMode?: 'unknown' | 'shared' | 'user_data';
-  isCurrentDeviceDetached?: boolean;
-  onUnlinkCurrentDevice?: (userId: string, deviceId: string) => void;
-  onRelinkCurrentDevice?: (userId: string, deviceId: string) => void;
 };
 
 function normalizeError(error: unknown, fallback: string) {
@@ -60,16 +49,6 @@ export function SettingsDataBackupSection({
   onRestoreBackup,
   onResetAll,
   onOpenLayoutVersions,
-  enterpriseControlsEnabled = false,
-  dashboardDeviceId,
-  dashboardCurrentUserId,
-  dashboardCurrentLayoutId,
-  dashboardCurrentLayoutSource,
-  dashboardCurrentUserIsMirror = false,
-  dashboardConfigSyncMode = 'unknown',
-  isCurrentDeviceDetached = false,
-  onUnlinkCurrentDevice,
-  onRelinkCurrentDevice,
 }: SettingsDataBackupSectionProps) {
   const { t } = useI18n();
   const dashboardSecurity = useDashboardSecurity();
@@ -78,21 +57,6 @@ export function SettingsDataBackupSection({
   const [actionError, setActionError] = useState<string | null>(null);
   const [isActionBusy, setIsActionBusy] = useState(false);
   const [resetStage, setResetStage] = useState<DashboardResetStage | null>(null);
-  const [deviceLayoutFeedback, setDeviceLayoutFeedback] = useState<ActionFeedback>({
-    tone: 'idle',
-    text: '',
-  });
-
-  const normalizedCurrentUserId =
-    typeof dashboardCurrentUserId === 'string' ? dashboardCurrentUserId.trim() : '';
-  const normalizedDeviceId =
-    typeof dashboardDeviceId === 'string' ? dashboardDeviceId.trim() : '';
-  const canManageCurrentDeviceLayout =
-    enterpriseControlsEnabled &&
-    normalizedCurrentUserId.length > 0 &&
-    normalizedDeviceId.length > 0 &&
-    Boolean(onRelinkCurrentDevice) &&
-    Boolean(onUnlinkCurrentDevice);
 
   const handleDownloadBackup = () => {
     if (!dashboardSecurity.can('download_backup')) {
@@ -165,57 +129,11 @@ export function SettingsDataBackupSection({
     }
   };
 
-  const handleRelinkCurrentDeviceLayout = () => {
-    if (
-      !canManageCurrentDeviceLayout ||
-      !onRelinkCurrentDevice ||
-      !dashboardSecurity.can('edit_dashboard')
-    ) {
-      return;
-    }
-    onRelinkCurrentDevice(normalizedCurrentUserId, normalizedDeviceId);
-    setDeviceLayoutFeedback({
-      tone: 'success',
-      text: t('settings.backup.mainLayoutApplied'),
-    });
-  };
-
-  const handleUnlinkCurrentDeviceLayout = () => {
-    if (
-      !canManageCurrentDeviceLayout ||
-      !onUnlinkCurrentDevice ||
-      !dashboardSecurity.can('edit_dashboard')
-    ) {
-      return;
-    }
-    onUnlinkCurrentDevice(normalizedCurrentUserId, normalizedDeviceId);
-    setDeviceLayoutFeedback({
-      tone: 'success',
-      text: t('settings.backup.dedicatedLayoutCreated'),
-    });
-  };
-
   return (
     <section className={`max-w-2xl ${sectionShellClass}`}>
       <p className={`px-1 text-xs leading-5 ${subduedTextClass}`}>
         {t('settings.config.description')}
       </p>
-
-      {enterpriseControlsEnabled ? (
-        <DeviceLayoutControls
-          normalizedDeviceId={normalizedDeviceId}
-          dashboardConfigSyncMode={dashboardConfigSyncMode}
-          dashboardCurrentLayoutId={dashboardCurrentLayoutId}
-          dashboardCurrentLayoutSource={dashboardCurrentLayoutSource}
-          dashboardCurrentUserIsMirror={dashboardCurrentUserIsMirror}
-          isCurrentDeviceDetached={isCurrentDeviceDetached}
-          canManageCurrentDeviceLayout={canManageCurrentDeviceLayout}
-          isActionBusy={isActionBusy}
-          deviceLayoutFeedback={deviceLayoutFeedback}
-          handleRelinkCurrentDeviceLayout={handleRelinkCurrentDeviceLayout}
-          handleUnlinkCurrentDeviceLayout={handleUnlinkCurrentDeviceLayout}
-        />
-      ) : null}
 
       <div className={`mt-4 ${settingsGroupClass}`}>
         {dashboardSecurity.can('edit_dashboard') && onOpenLayoutVersions ? (
