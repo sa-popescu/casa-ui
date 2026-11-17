@@ -11,10 +11,10 @@
  */
 import { isDashboardRestartService, isDashboardSystemMaintenanceService } from '../../../security/dashboardAccess';
 import type { HaEntityState, HaEntityStateMap } from '../../../types/ha';
+import type { HaServices } from '../../shell/HaApiContext';
 import type { ActionData, ApplianceAction } from '../profiles/profileTypes';
 
-/** Home Assistant's services as get_services answers: by domain, by service, its description. */
-export type HaServices = Record<string, Record<string, unknown>>;
+export type { HaServices };
 
 // Never called from an action: a lock and the alarm have their own codes and
 // confirmations, the rest change the whole installation or write files.

@@ -43,6 +43,11 @@ export const BLOCK_CATALOGUE = {
   plug: { claims: ['primary', 'readings'], needsAny: ['primary', 'readings'] },
   // Any appliance's readings, large: what it measures, what it draws.
   readings: { claims: ['readings'], needsAny: ['readings'] },
+  // The appliance's actions (actions/actionModel.ts): they call entities,
+  // they draw none, so the plain rows still list them. It has something to
+  // draw when the appliance has an action; a page draws it under its other
+  // blocks unless the profile puts it somewhere else.
+  actions: { claims: [], needsAny: [] },
 } as const satisfies Record<string, { claims: readonly string[]; needsAny: readonly string[] }>;
 
 export type BlockType = keyof typeof BLOCK_CATALOGUE;
@@ -78,6 +83,15 @@ export const ICON_NAMES = [
   'zap',
   'waves',
   'wind',
+  // Mostly for actions.
+  'play',
+  'power',
+  'refresh',
+  'timer',
+  'sun',
+  'moon',
+  'scale',
+  'bell',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];

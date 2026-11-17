@@ -263,6 +263,8 @@ export function useMainBoardShell({
     quickAuth,
     commands,
     cameraPtzEntityIds,
+    // The services Home Assistant offers, for the appliance pages' actions.
+    haServiceRegistry,
     attention,
     generation,
     oauth,

@@ -64,6 +64,7 @@ function renderPage(edits?: DeviceEdits) {
       onBack={() => undefined}
       onSetHidden={() => undefined}
       onSavePage={onSavePage}
+      deviceEdits={edits}
     />,
     { wrapper: I18nProvider },
   );
@@ -91,6 +92,20 @@ describe('"Edit page" on an appliance', () => {
       pinned: ['number.socket_dehumidifier_turn_off_in'],
       hidden: ['switch.socket_dehumidifier_auto_off_enabled'],
     });
+  });
+
+  it("keeps the device's actions as they were stored when something else is changed", async () => {
+    const actions = [
+      { id: 'boost', label: { text: { en: 'Boost' } }, icon: 'zap', target: { entity: 'switch.socket_dehumidifier' }, service: 'turn_on' },
+      // Its target is away for now: kept all the same.
+      { id: 'gone', label: { text: { en: 'Gone' } }, icon: 'zap', target: { entity: 'switch.not_here_now' }, service: 'turn_on' },
+    ];
+    const { saved } = renderPage({ hiddenActions: ['double'], actions });
+    fireEvent.click(screen.getByRole('button', { name: 'Edit page' }));
+    fireEvent.change(screen.getByLabelText('Name shown for Voltage'), { target: { value: 'Mains' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toEqual({ names: { 'sensor.socket_dehumidifier_voltage': 'Mains' }, hiddenActions: ['double'], actions });
   });
 
   it('goes back to the page of the kind', async () => {

@@ -90,7 +90,7 @@ function MainBoardShell({
     registries, selection, editMode, isEditMode, navigation, isCompactViewport, isWideViewport,
     layout, persistence, session, sessionActions, mutations,
     sensorHistoryByEntity, detail, selectedWidget, activeWidgetSecrets, profile, activity, quickAuth,
-    commands, cameraPtzEntityIds, attention, generation, oauth,
+    commands, cameraPtzEntityIds, haServiceRegistry, attention, generation, oauth,
     consumption, selectedConsumptionCardId, setSelectedConsumptionCardId, guides,
     inbox, wallTablet, routerNavigate, openStandaloneRoute, tablet, lastKnownStatus, nav,
   } = useMainBoardShell({ connection, profileSettings });
@@ -170,7 +170,7 @@ function MainBoardShell({
         navigation.navigateWithinDashboard(route);
       }}
     >
-    <HaApiProvider connected={isHaConnected} callApi={callHaApi}>
+    <HaApiProvider connected={isHaConnected} callApi={callHaApi} services={haServiceRegistry}>
     {/* A device's controls drawn in place on a page (a room's appliances). */}
     <DeviceDetailProvider
       value={{

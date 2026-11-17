@@ -260,6 +260,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
         run={run}
         callApi={callApi}
         isAdmin={props.canConfigure}
+        isHaAdmin={isAdmin}
         hidden={hiddenIds.has(appliance.id)}
         profileChoices={profiles.map((profile) => ({ id: profile.id, name: profile.name }))}
         pinnedProfile={storedDevices[appliance.id]?.profile ?? null}
@@ -267,6 +268,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
           void editDevice(appliance.id, ({ profile: _profile, ...page }) => (profileId ? { ...page, profile: profileId } : page))
         }
         onSavePage={(page) => editDevice(appliance.id, ({ profile }) => ({ ...(profile ? { profile } : {}), ...page })).then((result) => result === 'saved')}
+        deviceEdits={storedDevices[appliance.id]}
         onBack={() => onNavigate(APPLIANCES_ROUTE)}
         onSetHidden={(hidden) => {
           void settings.setHidden(appliance.id, hidden).then((ok) => {

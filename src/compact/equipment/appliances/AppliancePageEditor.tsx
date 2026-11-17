@@ -3,6 +3,7 @@ import { EyeOff, Pin } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import type { DeviceEdits, EntityGroup } from '../profiles/deviceEdits';
+import type { ApplianceAction } from '../profiles/profileTypes';
 import { RowActions, moved } from '../profileEditor/editorParts';
 import type { Appliance, ApplianceEntity } from './applianceModel';
 
@@ -12,11 +13,21 @@ import type { Appliance, ApplianceEntity } from './applianceModel';
  * a chosen order, an entity moved to another group. It changes how Casa UI
  * shows this one device and nothing in Home Assistant; "Back to the kind's
  * page" drops every change. Nothing is saved until Save.
+ *
+ * The device's actions (its own, and the kind's ones it leaves out) are part
+ * of its page too, so a save writes them back as they were stored.
  */
 
-export type PageEdits = Pick<DeviceEdits, 'names' | 'hidden' | 'pinned' | 'groups'>;
+export type PageEdits = Pick<DeviceEdits, 'names' | 'hidden' | 'pinned' | 'groups' | 'hiddenActions' | 'actions'>;
 
-type Draft = { names: Record<string, string>; hidden: string[]; pinned: string[]; groups: Record<string, EntityGroup> };
+type Draft = {
+  names: Record<string, string>;
+  hidden: string[];
+  pinned: string[];
+  groups: Record<string, EntityGroup>;
+  hiddenActions: string[];
+  actions: ApplianceAction[];
+};
 
 const GROUPS: readonly EntityGroup[] = ['control', 'config', 'diagnostic'];
 const GROUP_TITLES: Record<EntityGroup, TranslationKey> = {
@@ -26,8 +37,16 @@ const GROUP_TITLES: Record<EntityGroup, TranslationKey> = {
 };
 const groupOf = (category: ApplianceEntity['category']): EntityGroup => category ?? 'control';
 
-function draftOf(appliance: Appliance): Draft {
-  const draft: Draft = { names: {}, hidden: [], pinned: appliance.pinned.map((entity) => entity.entityId), groups: {} };
+function draftOf(appliance: Appliance, stored: DeviceEdits | undefined): Draft {
+  const draft: Draft = {
+    names: {},
+    hidden: [],
+    pinned: appliance.pinned.map((entity) => entity.entityId),
+    groups: {},
+    // As stored: one whose target is away for now is kept, not dropped.
+    hiddenActions: stored?.hiddenActions ?? [],
+    actions: stored?.actions ?? [],
+  };
   appliance.entities.forEach((entity) => {
     if (entity.label !== entity.defaultLabel) draft.names[entity.entityId] = entity.label;
     if (entity.pageHidden) draft.hidden.push(entity.entityId);
@@ -59,18 +78,22 @@ export function pageEditsOf(draft: Draft, entities: readonly ApplianceEntity[]):
     ...(hidden.length > 0 ? { hidden } : {}),
     ...(pinned.length > 0 ? { pinned } : {}),
     ...(Object.keys(groups).length > 0 ? { groups } : {}),
+    ...(draft.hiddenActions.length > 0 ? { hiddenActions: draft.hiddenActions } : {}),
+    ...(draft.actions.length > 0 ? { actions: draft.actions } : {}),
   };
 }
 
 type Props = {
   appliance: Appliance;
+  // What is stored for this device now.
+  stored?: DeviceEdits;
   onSave: (page: PageEdits) => Promise<boolean>;
   onClose: () => void;
 };
 
-export function AppliancePageEditor({ appliance, onSave, onClose }: Props) {
+export function AppliancePageEditor({ appliance, stored, onSave, onClose }: Props) {
   const { t } = useI18n();
-  const [draft, setDraft] = useState(() => draftOf(appliance));
+  const [draft, setDraft] = useState(() => draftOf(appliance, stored));
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(false);
   // What Home Assistant itself hides stays out of reach here too.

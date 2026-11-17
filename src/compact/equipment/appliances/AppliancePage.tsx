@@ -9,6 +9,7 @@ import { claimedEntityIds, type Appliance } from './applianceModel';
 import { AppliancePageEditor, type PageEdits } from './AppliancePageEditor';
 import { useApplianceStatus } from './applianceStatus';
 import { useProfileText } from './useProfileText';
+import type { DeviceEdits } from '../profiles/deviceEdits';
 import type { ProfileText } from '../profiles/profileTypes';
 
 type AppliancePageProps = {
@@ -17,7 +18,10 @@ type AppliancePageProps = {
   states: HaEntityStateMap;
   run: RunService;
   callApi?: DashboardHaApiCaller;
+  // May change the household's configuration (hide, edit the page, pick the kind).
   isAdmin: boolean;
+  // A Home Assistant administrator: may press the actions kept for administrators.
+  isHaAdmin?: boolean;
   hidden: boolean;
   onBack: () => void;
   onSetHidden: (hidden: boolean) => void;
@@ -29,6 +33,8 @@ type AppliancePageProps = {
   onSetProfile?: (profileId: string | null) => void;
   // For administrators: saves the changes to this device's page; false when not taken.
   onSavePage?: (page: PageEdits) => Promise<boolean>;
+  // What is stored for this device now (its page's changes, its actions).
+  deviceEdits?: DeviceEdits;
 };
 
 // The domain whose turn_on and turn_off switch the appliance as a whole.
@@ -46,6 +52,7 @@ export function AppliancePage({
   run,
   callApi,
   isAdmin,
+  isHaAdmin = false,
   hidden,
   onBack,
   onSetHidden,
@@ -54,6 +61,7 @@ export function AppliancePage({
   pinnedProfile = null,
   onSetProfile,
   onSavePage,
+  deviceEdits,
 }: AppliancePageProps) {
   const { t } = useI18n();
   const profileText = useProfileText();
@@ -66,10 +74,14 @@ export function AppliancePage({
   const primaryState = primary ? states[primary] : undefined;
   const canPower = Boolean(primary) && POWER_DOMAINS.has(primaryDomain);
   const on = !isOff(primaryState?.state);
-  const blockProps = { appliance, states, run, callApi, onOpenChannels };
+  const blockProps = { appliance, states, run, callApi, onOpenChannels, isHaAdmin };
   const sub = [areaName, [appliance.manufacturer, appliance.model].filter(Boolean).join(' ')].filter(Boolean).join(' · ');
 
-  const panel = appliance.profile.blocks.map((block, index) => {
+  // The actions sit under the other blocks unless the profile puts them elsewhere.
+  const blocks = appliance.actions.length > 0 && !appliance.profile.blocks.some((block) => block.type === 'actions')
+    ? [...appliance.profile.blocks, { type: 'actions' }]
+    : appliance.profile.blocks;
+  const panel = blocks.map((block, index) => {
     const Block = APPLIANCE_BLOCKS[block.type as keyof typeof APPLIANCE_BLOCKS];
     return Block ? <Block key={`${block.type}-${index}`} {...blockProps} /> : null;
   });
@@ -112,7 +124,7 @@ export function AppliancePage({
       ) : null}
 
       {editing && onSavePage ? (
-        <AppliancePageEditor appliance={appliance} onSave={onSavePage} onClose={() => setEditing(false)} />
+        <AppliancePageEditor appliance={appliance} stored={deviceEdits} onSave={onSavePage} onClose={() => setEditing(false)} />
       ) : (
         <>
           {appliance.pinned.length > 0 ? (
