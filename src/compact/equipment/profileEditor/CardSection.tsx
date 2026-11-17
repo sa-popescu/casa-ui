@@ -1,13 +1,19 @@
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
+import type { HaEntityStateMap } from '../../../types/ha';
+import type { Appliance } from '../appliances/applianceModel';
 import { useProfileText } from '../appliances/useProfileText';
 import { STATUS_PRESET_NAMES } from '../profiles/profileCatalogue';
+import { statusLineOf } from '../status/builtInLines';
+import { StatusLineEditor } from '../status/StatusLineEditor';
+import type { SourceOption } from '../status/StatusPartEditor';
 import type { ActiveRule, ApplianceProfile, QuickAction } from '../profiles/profileTypes';
 import { Field } from './editorParts';
 import { useEditedText } from './IdentitySection';
 
 /**
- * What an appliance's card says and does: the line under its name, when it
+ * What an appliance's card says and does: the line under its name (one of
+ * Casa UI's, changed part by part, or the household's own), when it
  * counts as running (two separate things: a feeder's button is not what
  * says it is feeding), and the one action worth a tap from the list.
  */
@@ -16,11 +22,28 @@ import { useEditedText } from './IdentitySection';
 const QUICK_SERVICES = ['press', 'turn_on', 'turn_off', 'toggle', 'set_value', 'start', 'stop'] as const;
 const OFF_STATES = ['off', 'unavailable', 'unknown', 'standby', 'idle', ''];
 
-type Props = { draft: ApplianceProfile; onChange: (patch: Partial<ApplianceProfile>) => void };
+type Props = {
+  draft: ApplianceProfile;
+  // The devices of the kind, drawn with the draft: the line is shown on them.
+  previews: readonly Appliance[];
+  states: HaEntityStateMap;
+  onChange: (patch: Partial<ApplianceProfile>) => void;
+};
+
+// The start-from choice for a line that is no longer one of Casa UI's.
+const OWN_LINE = '';
+
+/** The parts of the draft a line may read, with their entity on the first device shown. */
+function slotSources(draft: ApplianceProfile, preview: Appliance | undefined): SourceOption[] {
+  return Object.keys(draft.slots).map((slot) => {
+    const entity = preview?.slots[slot]?.[0];
+    return { from: { slot }, entityId: entity?.entityId ?? null, label: entity ? `${slot} · ${entity.label} (${entity.domain})` : slot };
+  });
+}
 
 const splitStates = (text: string) => text.split(',').map((state) => state.trim()).filter(Boolean);
 
-export function CardSection({ draft, onChange }: Props) {
+export function CardSection({ draft, previews, states, onChange }: Props) {
   const { t, locale } = useI18n();
   const text = useProfileText();
   const edited = useEditedText();
@@ -41,15 +64,31 @@ export function CardSection({ draft, onChange }: Props) {
 
   return (
     <>
-      <Field label={t('equipment.types.card.status')} hint={t('equipment.types.card.statusHint')}>
+      <h3 className="cx-pe-subtitle">{t('equipment.types.card.status')}</h3>
+      <p className="cx-pe-hint">{t('equipment.status.edit.intro')}</p>
+      <Field label={t('equipment.status.edit.startFrom')} hint={t('equipment.status.edit.startFromHint')}>
         {(id) => (
-          <select id={id} className="cx-pe-input" value={typeof draft.status === 'string' ? draft.status : 'generic'} onChange={(event) => onChange({ status: event.target.value })}>
+          <select
+            id={id}
+            className="cx-pe-input"
+            value={typeof draft.status === 'string' ? draft.status : OWN_LINE}
+            onChange={(event) => event.target.value !== OWN_LINE && onChange({ status: event.target.value })}
+          >
+            {typeof draft.status === 'string' ? null : <option value={OWN_LINE}>{t('equipment.status.edit.ownLine')}</option>}
             {STATUS_PRESET_NAMES.map((name) => (
               <option key={name} value={name}>{t(`equipment.types.status.${name}` as TranslationKey)}</option>
             ))}
           </select>
         )}
       </Field>
+      <StatusLineEditor
+        line={statusLineOf(draft.status)}
+        sources={slotSources(draft, previews[0])}
+        slots={slotNames}
+        states={states}
+        previews={previews}
+        onChange={(status) => onChange({ status })}
+      />
 
       <label className="cx-pe-check">
         <input

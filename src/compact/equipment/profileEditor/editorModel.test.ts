@@ -140,6 +140,16 @@ describe('the checks before saving', () => {
     );
   });
 
+  it("stops the household's own line when it reads or waits for a part the kind no longer has", () => {
+    const line = (from: string, when?: string) => ({ ...fridge, status: { parts: [{ from: { slot: from }, show: 'text' as const, ...(when ? { when: { slot: when } } : {}) }] } });
+    expect(draftProblems(line('door'))).toEqual([]);
+    expect(draftProblems(line('gone'))).toEqual(['statusSlotMissing']);
+    expect(draftProblems(line('door', 'gone'))).toEqual(['statusSlotMissing']);
+    expect(draftProblems({ ...fridge, status: { parts: [], value: { from: { slot: 'gone' } } } })).toEqual(['statusSlotMissing']);
+    // Casa UI's lines by name say nothing for a part that is not there, as always.
+    expect(draftProblems({ ...fridge, status: 'climate' })).toEqual([]);
+  });
+
   it('has nothing against the profiles Casa UI comes with', () => {
     ['climate', 'tv', 'litter', 'feeder', 'plug', 'other'].forEach((id) => expect(draftProblems(builtInProfile(id)!)).toEqual([]));
   });

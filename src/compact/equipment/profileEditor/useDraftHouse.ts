@@ -11,7 +11,8 @@ import { houseOptions, profileMoves, profilesWithDraft } from './editorModel';
  * The house as it is with the saved profiles and as it would be with the
  * draft in place: which devices the draft recognises, which profile each
  * device ends up with, which devices a save would move to another profile,
- * and one device drawn with the draft for the preview.
+ * one device drawn with the draft for the preview, and the devices of the
+ * draft's kind (that one first).
  */
 
 export type HouseInput = {
@@ -51,6 +52,8 @@ export function useDraftHouse(house: HouseInput, settings: ApplianceSettings, dr
       own && previewId
         ? profileOf(drafted.all, { ...deviceProfiles, [previewId]: own.id }).find((appliance) => appliance.id === previewId && appliance.profile.id === own.id) ?? null
         : null;
+    // The devices the draft would be, the preview first; the preview alone when it would be none.
+    const members = afterAppliances.filter((appliance) => appliance.profile.id === own?.id && appliance.id !== preview?.id);
     return {
       candidates,
       options: houseOptions(candidates),
@@ -59,6 +62,7 @@ export function useDraftHouse(house: HouseInput, settings: ApplianceSettings, dr
       moves: profileMoves(candidates, before, after),
       previewId,
       preview,
+      members: preview ? [preview, ...members] : members,
     };
   }, [deviceProfiles, devices, drafted, entities, previewChoice, rules, saved, states]);
 }

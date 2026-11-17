@@ -1,9 +1,10 @@
 /**
  * What a profile may name, as plain lists: the blocks a page is built from,
- * the ways a card puts an appliance in one line, the icons. The drawing is
- * in src/compact/equipment/appliances (applianceBlocks.tsx, statusPresets.ts,
- * profileIcons.ts); a test keeps those and these lists the same, so the
- * profile engine and its checks stay free of React.
+ * the names of Casa UI's status lines, the icons. The drawing is in
+ * src/compact/equipment/appliances (applianceBlocks.tsx, profileIcons.ts)
+ * and the lines in src/compact/equipment/status/builtInLines.ts; a test keeps
+ * those and these lists the same, so the profile engine and its checks stay
+ * free of React.
  *
  * A block "claims" the slots whose entities it draws; the page lists every
  * entity no block claimed under the blocks, so nothing is shown twice and

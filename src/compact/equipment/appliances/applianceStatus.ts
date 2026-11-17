@@ -1,16 +1,17 @@
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import type { HaEntityStateMap } from '../../../types/ha';
+import { statusLineParts, type StatusTools } from '../status/statusLineModel';
 import { stringAttr, useFormatValue } from './applianceControls';
 import { useOptionLabel } from './AppliancePanels';
 import { applianceAttention, isApplianceActive, type Appliance } from './applianceModel';
-import { STATUS_PRESETS, type StatusTools } from './statusPresets';
+import { useProfileText } from './useProfileText';
 
 /**
  * What a card and a page header say about an appliance in one line: what
- * needs someone when something does, else the line of the profile's status
- * preset (statusPresets.ts).
+ * needs someone when something does, else its status line (its own, or its
+ * kind's: status/statusLineModel.ts).
  */
 
 const ATTENTION_KEYS: Array<[RegExp, TranslationKey]> = [
@@ -28,10 +29,21 @@ export type ApplianceStatus = {
   attention: string | null;
 };
 
-export function useApplianceStatus() {
+/** How a status line says things in the language on screen. */
+export function useStatusTools(): StatusTools {
   const { t, formatDate } = useI18n();
   const label = useOptionLabel();
   const format = useFormatValue();
+  const text = useProfileText();
+  return useMemo(
+    () => ({ t, label, format, text, formatTime: (ms: number) => formatDate(ms, { hour: '2-digit', minute: '2-digit' }) }),
+    [format, formatDate, label, t, text],
+  );
+}
+
+export function useApplianceStatus() {
+  const { t } = useI18n();
+  const tools = useStatusTools();
   return useCallback(
     (appliance: Appliance, states: HaEntityStateMap): ApplianceStatus => {
       const attentionIds = applianceAttention(appliance, states);
@@ -44,21 +56,14 @@ export function useApplianceStatus() {
         const description = stringAttr(states[attentionEntity.entityId], 'description');
         attention = key ? t(key) : description && description !== 'ok' ? `${attentionEntity.label}: ${description}` : t('equipment.attention.problem', { name: attentionEntity.label });
       }
-      const tools: StatusTools = {
-        t,
-        label,
-        format,
-        formatTime: (ms) => formatDate(ms, { hour: '2-digit', minute: '2-digit' }),
-      };
-      const preset = STATUS_PRESETS[appliance.profile.status as keyof typeof STATUS_PRESETS] ?? STATUS_PRESETS.generic;
-      const { parts, value } = preset(appliance, states, tools);
+      const { parts, value } = statusLineParts(appliance.statusLine, appliance, states, tools);
       return {
-        line: attention ?? parts.filter(Boolean).join(' · '),
+        line: attention ?? parts.join(' · '),
         value,
         active: isApplianceActive(appliance, states),
         attention,
       };
     },
-    [format, formatDate, label, t],
+    [t, tools],
   );
 }

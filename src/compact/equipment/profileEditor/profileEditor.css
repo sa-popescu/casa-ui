@@ -545,3 +545,24 @@
 .cx-pe-blocks__name small.cx-pe-blocks__warning {
   color: var(--ui-warning);
 }
+
+/* The line under an appliance's name (StatusLineEditor): its parts, the
+   large number and the cards it would make, drawn as the list draws them. */
+.cx-pe-status {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+}
+
+.cx-pe-status__add {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.5rem 0.75rem;
+}
+
+.cx-pe-status__tile,
+.cx-pe-status__tile:hover {
+  border-color: var(--ui-border);
+  cursor: default;
+}

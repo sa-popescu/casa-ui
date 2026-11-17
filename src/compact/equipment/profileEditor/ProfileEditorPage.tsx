@@ -258,7 +258,7 @@ export function ProfileEditorPage({ profileId, copyOf, house, store, onBack, onO
       </SectionCard>
 
       <SectionCard title={t('equipment.types.card.title')} {...section('card')}>
-        <CardSection draft={draft} onChange={change} />
+        <CardSection draft={draft} previews={draftHouse.members} states={house.states} onChange={change} />
       </SectionCard>
 
       <SectionCard title={t('equipment.types.page.title')} hint={t('equipment.types.page.hint')} {...section('page')}>

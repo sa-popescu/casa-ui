@@ -224,7 +224,8 @@ export type DraftProblem =
   | 'quickLabelMissing'
   | 'actionLabelMissing'
   | 'actionServiceMissing'
-  | 'actionSlotMissing';
+  | 'actionSlotMissing'
+  | 'statusSlotMissing';
 
 const SERVICE_ID = /^[a-z][a-z0-9_]{0,63}$/;
 const hasWords = (text: ProfileText) => 'key' in text || Object.values(text.text).some((value) => value?.trim());
@@ -269,6 +270,13 @@ export function draftProblems(draft: ApplianceProfile): DraftProblem[] {
     if (!SERVICE_ID.test(action.service)) problems.add('actionServiceMissing');
     if ('slot' in action.target && !draft.slots[action.target.slot]) problems.add('actionSlotMissing');
   });
+  // The household's own line: a part reading a part the kind no longer has would say nothing.
+  if (typeof draft.status !== 'string') {
+    const line = draft.status;
+    const slotsRead = [...line.parts.map((part) => part.from), ...(line.value ? [line.value.from] : [])].flatMap((from) => ('slot' in from ? [from.slot] : []));
+    const slotsWatched = line.parts.flatMap((part) => (typeof part.when === 'object' ? [part.when.slot] : []));
+    if ([...slotsRead, ...slotsWatched].some((slot) => !draft.slots[slot])) problems.add('statusSlotMissing');
+  }
   return [...problems];
 }
 

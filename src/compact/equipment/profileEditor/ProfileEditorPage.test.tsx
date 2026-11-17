@@ -152,6 +152,39 @@ describe('the list of kinds', () => {
   });
 });
 
+describe('the line under the name of a kind, in the editor', () => {
+  // The section is found before it is changed: its name then gets "Changed".
+  const cardSection = () => screen.getByRole('region', { name: 'The card on the list' });
+  const firstCard = (section: HTMLElement) => within(section).getAllByTestId('status-preview')[0]!.textContent;
+
+  it("starts from Casa UI's line, leaves a part out, shows the cards it makes, and saves it as the household's", { timeout: 15_000 }, async () => {
+    const { saved } = renderEditor('climate');
+    const section = cardSection();
+    expect(firstCard(section)).toMatch(/fan Medium low · in the room 24°/);
+    expect(firstCard(section)).toContain('25°');
+
+    fireEvent.click(within(section).getByRole('button', { name: 'Remove part 2' }));
+    expect(firstCard(section)).not.toMatch(/fan/);
+    expect(within(section).getByRole('option', { name: 'Your own line', selected: true })).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]!.profiles.climate).toMatchObject({
+      status: { parts: [{ show: 'text' }, { attributes: ['current_temperature'], show: 'number' }], value: { attributes: ['temperature'] } },
+    });
+  });
+
+  it("shows Casa UI's words with {} where the value goes, and takes the household's own", () => {
+    renderEditor('climate');
+    const section = cardSection();
+    fireEvent.click(within(section).getByRole('button', { name: 'Edit part 3' }));
+    const words = within(section).getByLabelText('Words around it') as HTMLInputElement;
+    expect(words.value).toBe('in the room {}');
+    fireEvent.change(words, { target: { value: 'Room: {} now' } });
+    expect(firstCard(section)).toMatch(/Room: 24° now/);
+  });
+});
+
 describe('the actions of a kind in the editor', () => {
   // The whole editor is drawn and walked through: more than the default 5 s
   // when the machine is busy with the rest of the suite.

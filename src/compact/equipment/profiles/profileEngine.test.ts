@@ -2,12 +2,12 @@ import { describe, expect, it } from 'vitest';
 import { applianceHouse } from '../appliances/applianceHouse.fixture';
 import { APPLIANCE_BLOCKS, PROFILE_ICONS } from '../appliances/applianceBlocks';
 import { discoverAppliances, type Appliance } from '../appliances/applianceModel';
-import { STATUS_PRESETS } from '../appliances/statusPresets';
 import { compileProfiles, effectiveProfiles, effectiveRules, parseApplianceSettings } from './applianceSettings';
 import { BUILT_IN_PROFILES } from './builtIn';
 import { BLOCK_TYPES, ICON_NAMES, STATUS_PRESET_NAMES } from './profileCatalogue';
 import type { ProfileText } from './profileTypes';
 import { parseProfileFields } from './profileValidation';
+import { BUILT_IN_LINES } from '../status/builtInLines';
 
 const kinds = (appliances: Appliance[]) => Object.fromEntries(appliances.map((appliance) => [appliance.id, appliance.profile.id]));
 
@@ -25,7 +25,7 @@ describe('the profile catalogue', () => {
   it('draws every block, icon and status line it names, and nothing else', () => {
     expect(Object.keys(APPLIANCE_BLOCKS).sort()).toEqual([...BLOCK_TYPES].sort());
     expect(Object.keys(PROFILE_ICONS).sort()).toEqual([...ICON_NAMES].sort());
-    expect(Object.keys(STATUS_PRESETS).sort()).toEqual([...STATUS_PRESET_NAMES].sort());
+    expect(Object.keys(BUILT_IN_LINES).sort()).toEqual([...STATUS_PRESET_NAMES].sort());
   });
 
   it('has one profile per id, each naming only blocks, icons and status lines it has', () => {
