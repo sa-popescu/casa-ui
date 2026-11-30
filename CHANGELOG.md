@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.11.1 - 2026-11-30
 
 ### Fixed
 
@@ -28,6 +28,12 @@
   the removed Irrigation page are gone from it.
 - `docs/deploy-from-source.md` says what the script does with old backups:
   it keeps the ten newest after a deploy that passed its check.
+- The Home Assistant layer of the integration's tests passes again, on the
+  pinned Home Assistant and on the newest one (2026.10): a test whose
+  sign-in had expired once its fixed date was in the past, a device field
+  Home Assistant deprecated, and a route added after the web server
+  started. Nothing changed in the integration itself, so this release
+  needs no Home Assistant restart.
 
 ## 1.11.0 - 2026-11-17
 
