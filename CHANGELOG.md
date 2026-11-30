@@ -1,5 +1,20 @@
 # Changelog
 
+## Unreleased
+
+### Added
+
+- Home has a Today card with the house's calendars and lists: what is left
+  of today (all-day events first, then by time), the next event when today
+  is clear, and how many things are left on the lists. Its sheet shows the
+  next seven days of every calendar and every list, where items are ticked,
+  added, removed, and the done ones folded away. It reads any calendar Home
+  Assistant has, Local Calendar, Google or CalDAV (an iPhone's iCloud
+  calendar, see the README), and any list (Shopping list, Local To-do). It
+  uses Home Assistant's own `calendar.get_events` and `todo.*` actions, so
+  the integration and the panel bridge are unchanged. A house without
+  calendars or lists sees no card.
+
 ## 1.11.1 - 2026-11-30
 
 ### Fixed

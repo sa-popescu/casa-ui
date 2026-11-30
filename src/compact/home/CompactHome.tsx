@@ -141,6 +141,7 @@ export function CompactHome(props: CompactHomeProps) {
                 attentionItems={props.attentionItems}
                 power={props.power}
                 family={props.family}
+                agenda={props.agenda}
                 onOpenPeople={() => setIsPeopleOpen(true)}
                 onOpenActivity={props.onOpenActivity}
                 onOpenRoom={props.onOpenRoom}

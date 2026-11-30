@@ -13,6 +13,7 @@ the same way.
 | --- | --- | --- |
 | Home | Available | Generated from Home Assistant areas: a hero with clock and weather, house modes, lights, what is on, one tile grid per room; editing in place (order, pin, wide, hide, rebuild from Home Assistant), versions, shared layout |
 | Weather scene | Available | The top of Home is a live picture of the weather now (clouds, rain, storm, snow, fog, stars, drops on the glass), from Home Assistant's condition, precipitation and wind; the moon is tonight's moon in its real phase, lit on the side it is lit in the sky; a line on what the next hours bring, from the hourly forecast; animated, still or off per device, and a choice of background for the wall tablet's screensaver. Needs a weather entity; the forecast line needs an hourly forecast |
+| Calendar and lists | Available | A Today card on Home: what is left of today in every calendar Home Assistant has (Local Calendar, Google, CalDAV such as iCloud) and how much is left on the lists; its sheet shows the next 7 days and every list, where items are ticked, added and removed. Calendars are read, not edited. Needs a `calendar.*` or `todo.*` entity; hidden otherwise |
 | Rooms | Available | Room and floor browsing with the controls Home Assistant allows; unavailable entities are hidden |
 | Devices | Available | Screens: the tablets, phones and laptops running Casa UI, what each shows, Wake, Message (with Seen and a sound), Reload, and each screen's connection over 7 days with the cause of each drop. Appliances: grouped by room, with what each is doing, what needs someone, and a page drawn for its kind |
 | Media | Available | One player in large (cover, what plays, controls) and every player of the house beside it, each with its own pause and volume; details and grouping in the player's sheet |
@@ -49,7 +50,6 @@ which first says what changes in the house.
 
 ## Not there yet
 
-- calendar and lists;
 - a floor plan view;
 - voice control from Casa UI.
 

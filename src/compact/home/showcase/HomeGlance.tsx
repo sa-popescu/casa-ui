@@ -120,7 +120,7 @@ function IndoorSheet({
 /**
  * The glance row: the climate indoors (the average, each room in a sheet),
  * who is home, what needs attention and, when the board knows it, the power
- * the house draws right now and the family's day. Each card opens its page
+ * the house draws right now, the family's day and today's calendars and lists. Each card opens its page
  * or sheet.
  */
 export function HomeGlance({
@@ -130,6 +130,7 @@ export function HomeGlance({
   attentionItems,
   power,
   family,
+  agenda,
   onOpenPeople,
   onOpenActivity,
   onOpenRoom,
@@ -141,6 +142,8 @@ export function HomeGlance({
   power?: ReactNode;
   // The family's day (HomeFamilyGlance), when the house has that sensor.
   family?: ReactNode;
+  // Today's calendars and lists (HomeAgendaGlance), when the house has them.
+  agenda?: ReactNode;
   onOpenPeople: () => void;
   onOpenActivity: () => void;
   onOpenRoom: (areaId: string | null) => void;
@@ -194,6 +197,7 @@ export function HomeGlance({
       />
       {power}
       {family}
+      {agenda}
       {rooms.length > 0 ? (
         <IndoorSheet open={indoorOpen} onClose={() => setIndoorOpen(false)} rooms={rooms} onOpenRoom={onOpenRoom} />
       ) : null}

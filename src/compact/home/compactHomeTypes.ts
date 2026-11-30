@@ -63,6 +63,9 @@ export type CompactHomeProps = {
   // The family's day, as a glance card (HomeFamilyGlance); absent when the
   // house has no family sensor.
   family?: ReactNode;
+  // Today from the house's calendars and lists, as a glance card
+  // (HomeAgendaGlance); it draws nothing in a house without them.
+  agenda?: ReactNode;
   // The entity and device registries: the Lights panel lists every light Home
   // Assistant knows by its room, leaving out hidden, disabled, settings and
   // diagnostics. Without them it lists the lights on Home's cards.

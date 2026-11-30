@@ -26,6 +26,8 @@ what a fresh install looks like.
   entities you actually have
 - details for every kind of device (lights, climate, covers, locks, alarm,
   cameras, media players, vacuums, sensors, helpers and more)
+- a Today card on Home with the house's calendars and lists: the week's
+  events, and lists ticked, added to and cleared from the tablet
 - one Activity inbox for what needs attention and what happened
 - house modes (Home, Away, Night, Vacation, or your own), with a
   `select.casaui_mod_casa` entity and a `casaui.activate_mode` action
@@ -131,7 +133,25 @@ something else is installed, and stay out of the way otherwise.
 | Energy on Consumption | Home Assistant's energy statistics or plugs that measure power | only what exists is shown |
 | Zigbee recovery on System and House health | a binary sensor for the Zigbee coordinator and a date helper for its last reset, named with those words | the rows are not shown |
 | Wall tablet dimming | Fully Kiosk Browser | the screensaver still works, without brightness control |
+| Calendar and lists on Home | any `calendar.*` or `todo.*` entity: Local Calendar, Google Calendar, CalDAV (iCloud), Shopping list, Local To-do | the Today card is not shown |
 | Weather extras | sensors named after your weather entity, such as `sensor.<weather>_pollen` | the hero shows the weather entity alone |
+
+### An iPhone calendar (iCloud)
+
+Home Assistant reads iCloud calendars through its CalDAV integration, and
+Casa UI shows every calendar it has:
+
+1. At [account.apple.com](https://account.apple.com), Sign-In and Security,
+   App-Specific Passwords, create a password for Home Assistant.
+2. In Home Assistant, Settings, Devices and services, Add integration,
+   CalDAV: URL `https://caldav.icloud.com`, your Apple Account e-mail as the
+   username and the app-specific password.
+
+Each iCloud calendar becomes a `calendar.*` entity, and its events show in
+the Today card within ten minutes of being added on the phone. If your
+iCloud Reminders do not appear as lists (the newer Reminders are not served
+over CalDAV), use a Home Assistant list such as Local To-do or Shopping
+list, which Casa UI ticks and adds to.
 
 The baby monitor's sidebar entry is set in Settings, Devices and services,
 Casa UI, Configure.
