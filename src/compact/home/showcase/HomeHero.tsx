@@ -9,6 +9,7 @@ import { compassKey, toDisplayTemperature, uvLevelKey, weatherTemperatureUnit, t
 import { useMinuteClock } from '../../tablet/useMinuteClock';
 import { sceneAccent } from '../../weatherScene/sceneDefs';
 import { sceneFor, sceneInk } from '../../weatherScene/sceneModel';
+import { useMoon } from '../../weatherScene/useMoon';
 import { weatherConditionKey } from '../weatherCondition';
 import { AnimatedWeatherIcon } from './AnimatedWeatherIcon';
 import { precipitationNow } from './forecastInsight';
@@ -135,16 +136,19 @@ export const HomeHero = memo(function HomeHero({
   );
   const highlights = useMemo(() => pickWeatherHighlights(weatherEntityId, heroStates), [heroStates, weatherEntityId]);
 
-  // The scene for the weather now, with how hard it rains this hour and the wind.
+  // The scene for the weather now, with how hard it rains this hour, the wind
+  // and tonight's moon.
+  const moon = useMoon(heroStates);
   const sceneSpec = useMemo(
     () => (weather
       ? sceneFor(weather.condition, weather.night, {
         precipitation: precipitationNow(forecasts?.hourly),
         windSpeed: weather.wind?.speed,
         windUnit: weather.wind?.unit,
+        moon,
       })
       : null),
-    [forecasts, weather],
+    [forecasts, moon, weather],
   );
   const scene = sceneSpec && sceneSlot && look.weatherScene !== 'off' ? sceneSpec : null;
   const sourceUnit = weatherTemperatureUnit(entity);
