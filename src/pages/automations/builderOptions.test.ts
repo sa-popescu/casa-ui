@@ -45,6 +45,13 @@ const byId = <T extends { id: string }>(options: T[], id: string) => {
   return found;
 };
 
+// The three schedule templates, in their order: a window, workdays, weekend.
+function scheduleTemplates() {
+  const [window, workdays, weekend] = createScheduleConditionTemplates(t, 'en');
+  if (!window || !workdays || !weekend) throw new Error('missing schedule templates');
+  return { window, workdays, weekend };
+}
+
 describe('the builder triggers', () => {
   const events = createEventOptions(states, t, 'en');
 
@@ -120,7 +127,7 @@ describe('the builder conditions', () => {
   });
 
   it('turns a window of the day into a time condition, across midnight too', () => {
-    const [window] = createScheduleConditionTemplates(t, 'en');
+    const { window } = scheduleTemplates();
     expect(window.label).toBe('The time is between 22:00 and 06:00');
     expect(toHaCondition(window, { persistenceSeconds: 30 })).toEqual({
       condition: 'time',
@@ -131,7 +138,7 @@ describe('the builder conditions', () => {
   });
 
   it('turns days of the week into a weekday condition, in week order', () => {
-    const [, workdays, weekend] = createScheduleConditionTemplates(t, 'en');
+    const { workdays, weekend } = scheduleTemplates();
     expect(workdays.label).toBe('It is a workday');
     expect(weekend.label).toBe('It is the weekend');
     const custom = withScheduleValues(weekend, { weekdays: ['sun', 'mon'] }, t, 'en');
@@ -147,7 +154,7 @@ describe('the builder conditions', () => {
 describe('a whole automation', () => {
   const event = byId(createEventOptions(states, t, 'en'), 'ha-event-binary_sensor.hall_motion-on') as EventOption;
   const action = byId(createActionOptions(states, t, 'en'), 'ha-action-light.hall-on') as ActionOption;
-  const [window, , weekend] = createScheduleConditionTemplates(t, 'en');
+  const { window, weekend } = scheduleTemplates();
   const night = byId(createConditionOptions(states, t, 'en'), 'ha-condition-sun.sun-night') as ConditionOption;
 
   const draft: SavableDraft = {
