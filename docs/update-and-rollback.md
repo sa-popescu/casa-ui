@@ -1,6 +1,6 @@
 # Updates and rollback
 
-Updated: 2026-10-01 (release 1.0.0)
+Updated: 2026-11-30 (release 1.11.1)
 
 ## Before updating
 
@@ -78,6 +78,9 @@ A rollback from 1.11.0 to 1.10.0 works as usual: both read the same files.
 1.11.0 stopped reading what releases before 1.0 left in a browser (the old
 layout versions, background key and passkey key) and deleted none of it, so
 1.10.0 reads it again where a browser still holds it.
+
+A rollback from 1.11.1 to 1.11.0 works as usual: the integration and the
+stored files are the same in both.
 
 ## Emergency recovery
 
