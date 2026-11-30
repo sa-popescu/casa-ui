@@ -11,6 +11,10 @@
 
 ### Changed
 
+- The weather scene's moon is tonight's moon: full, half, a crescent or
+  nothing at all, lit on the side it is lit in the sky (mirrored for a home
+  south of the equator). Its phase is worked out from the date, to about an
+  hour, and kept to Home Assistant's moon sensor where there is one.
 - The bundle budget warns when everything a session could download passes
   4.5 MB (it was 5.6 MB; the build is about 4.0 MB since MapLibre left).
 - `THIRD_PARTY_NOTICES.md` lists the 23 packages that are in the build

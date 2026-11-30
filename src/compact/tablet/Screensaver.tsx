@@ -16,6 +16,7 @@ import { describeFamilyLine, FAMILY_ENTITY_ID, readFamilyEvents } from '../home/
 import { weatherConditionIcon, weatherConditionKey } from '../home/weatherCondition';
 import { NowPlayingCard } from '../media/NowPlayingCard';
 import { sceneFor } from '../weatherScene/sceneModel';
+import { useMoon } from '../weatherScene/useMoon';
 import { burnInOffset } from './idleModel';
 import { ScreensaverBackdrop, useScreensaverPicture } from './ScreensaverBackdrop';
 import { useStaleDataLabel } from './StaleDataMarker';
@@ -201,12 +202,14 @@ export function Screensaver({
   const sunDown = states['sun.sun']?.state === 'below_horizon';
   const windSpeed = weather?.rawAttributes?.wind_speed;
   const windUnit = weather?.rawAttributes?.wind_speed_unit;
+  const moon = useMoon(states);
   const sceneSpec = useMemo(
     () => sceneFor(weather?.state, sunDown, {
       windSpeed: typeof windSpeed === 'number' ? windSpeed : undefined,
       windUnit: typeof windUnit === 'string' ? windUnit : undefined,
+      moon,
     }),
-    [sunDown, weather?.state, windSpeed, windUnit],
+    [moon, sunDown, weather?.state, windSpeed, windUnit],
   );
   const picture = useScreensaverPicture(settings.backdrop, now, sceneSpec);
 

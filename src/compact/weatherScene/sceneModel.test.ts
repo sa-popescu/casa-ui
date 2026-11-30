@@ -88,3 +88,22 @@ describe('sceneKey', () => {
     expect(keys.size).toBe(5);
   });
 });
+
+describe('the moon in a scene', () => {
+  const moon = { phase: 0.2513, south: false };
+
+  it('carries tonight’s moon on a night, rounded to the steps it is drawn again at', () => {
+    expect(sceneFor('clear-night', true, { moon })?.moon).toEqual({ phase: 0.25, south: false });
+  });
+
+  it('leaves it out by day', () => {
+    expect(sceneFor('sunny', false, { moon })?.moon).toBeUndefined();
+  });
+
+  it('starts the scene again when the moon has changed', () => {
+    const tonight = sceneFor('clear-night', true, { moon })!;
+    const later = sceneFor('clear-night', true, { moon: { phase: 0.3, south: false } })!;
+    expect(sceneKey(tonight)).not.toBe(sceneKey(later));
+    expect(sceneKey(tonight)).toBe(sceneKey(sceneFor('clear-night', true, { moon: { phase: 0.2515, south: false } })!));
+  });
+});

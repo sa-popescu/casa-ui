@@ -1,3 +1,4 @@
+import type { MoonView } from './moonPhase';
 import { sceneInk, type SceneKind, type WeatherSceneSpec } from './sceneModel';
 
 /**
@@ -39,6 +40,8 @@ export type SceneDef = {
   sky: readonly [string, string, string];
   sun?: 'full' | 'soft';
   moon?: boolean;
+  /** The moon's phase and side (moonPhase.ts); a full moon without it. */
+  moonView?: MoonView;
   /** How many stars, 1 for a clear night. */
   stars?: number;
   clouds?: CloudLayerDef;
@@ -138,6 +141,7 @@ export function sceneDef(spec: WeatherSceneSpec): SceneDef {
     def.snow = { count: Math.round(def.snow.count * (spec.intensity === 'heavy' ? 1.5 : 0.6)) };
   }
   if (spec.windy) def.wind = Math.max(def.wind ?? 1, 2);
+  if (def.moon && spec.moon) def.moonView = spec.moon;
   return def;
 }
 

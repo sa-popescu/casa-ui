@@ -1,5 +1,6 @@
 import { findWeatherCompanions, type WeatherCompanionReading } from '../../../services/weatherEntityRanking';
 import type { HaEntityState, HaEntityStateMap, WeatherForecastEntry } from '../../../types/ha';
+import { MOON_SENSOR_IDS } from '../../weatherScene/moonPhase';
 import {
   describeWeatherNow,
   sunTimes,
@@ -297,7 +298,10 @@ export function selectHeroStates(
   previous?: HaEntityStateMap,
 ): HaEntityStateMap {
   const selected: HaEntityStateMap = {};
-  if (states['sun.sun']) selected['sun.sun'] = states['sun.sun'];
+  // The sun, and the moon sensor and the home's zone for the scene's moon.
+  for (const entityId of ['sun.sun', ...MOON_SENSOR_IDS, 'zone.home']) {
+    if (states[entityId]) selected[entityId] = states[entityId];
+  }
   const objectId = weatherEntityId?.startsWith('weather.') ? weatherEntityId.slice('weather.'.length) : '';
   if (weatherEntityId && objectId) {
     if (states[weatherEntityId]) selected[weatherEntityId] = states[weatherEntityId];

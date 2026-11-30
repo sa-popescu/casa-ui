@@ -101,3 +101,12 @@ describe('sceneAccent', () => {
     expect(sceneAccent({ kind: 'fog', night: true })).toBe('#d3dbe6');
   });
 });
+
+describe('the moon’s phase in a scene', () => {
+  const moon = { phase: 0.1, south: true };
+
+  it('goes where the moon is drawn, and nowhere else', () => {
+    expect(sceneDef({ kind: 'clear', night: true, intensity: 'normal', windy: false, moon }).moonView).toEqual(moon);
+    expect(sceneDef({ kind: 'cloudy', night: true, intensity: 'normal', windy: false, moon }).moonView).toBeUndefined();
+  });
+});

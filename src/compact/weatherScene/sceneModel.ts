@@ -1,3 +1,5 @@
+import { roundedPhase, type MoonView } from './moonPhase';
+
 /**
  * Which weather scene to draw behind Home's hero and the wall tablet's
  * screensaver: Home Assistant's condition, and whether the sun is down,
@@ -15,6 +17,8 @@ export type WeatherSceneSpec = {
   night: boolean;
   intensity: SceneIntensity;
   windy: boolean;
+  /** The moon of the night (moonPhase.ts); without it a night shows a full moon. */
+  moon?: MoonView;
 };
 
 type ConditionScene = { kind: SceneKind; intensity?: SceneIntensity; windy?: boolean; night?: boolean };
@@ -69,6 +73,8 @@ export type SceneReadings = {
   precipitation?: number;
   windSpeed?: number;
   windUnit?: string;
+  /** The moon tonight, drawn where the sky shows it. */
+  moon?: MoonView;
 };
 
 function finite(value: number | undefined): value is number {
@@ -86,12 +92,15 @@ export function sceneFor(condition: string | undefined, night: boolean, readings
     else if (readings.precipitation < LIGHT_PRECIPITATION_MM && base.intensity !== 'heavy') intensity = 'light';
   }
   const windKmh = finite(readings.windSpeed) ? toKmh(readings.windSpeed, readings.windUnit) : 0;
-  return {
+  const spec: WeatherSceneSpec = {
     kind: base.kind,
     night: base.night ?? night,
     intensity,
     windy: Boolean(base.windy) || windKmh >= WINDY_KMH,
   };
+  // Rounded, so the scene starts again only when the moon has changed to the eye.
+  if (spec.night && readings.moon) spec.moon = { phase: roundedPhase(readings.moon.phase), south: readings.moon.south };
+  return spec;
 }
 
 /** The colour of the text over a scene: white, or dark on the two bright day skies. */
@@ -101,5 +110,6 @@ export function sceneInk(spec: Pick<WeatherSceneSpec, 'kind' | 'night'>): 'light
 
 /** One string per scene that draws differently, to know when to start again. */
 export function sceneKey(spec: WeatherSceneSpec): string {
-  return `${spec.kind}-${spec.night ? 'night' : 'day'}-${spec.intensity}${spec.windy ? '-windy' : ''}`;
+  const moon = spec.moon ? `-moon${Math.round(spec.moon.phase * 1000)}${spec.moon.south ? 's' : ''}` : '';
+  return `${spec.kind}-${spec.night ? 'night' : 'day'}-${spec.intensity}${spec.windy ? '-windy' : ''}${moon}`;
 }
