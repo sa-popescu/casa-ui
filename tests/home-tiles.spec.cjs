@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { VIEWPORTS, openPanel, harnessState } = require('./support/panelHarness.cjs');
+const { VIEWPORTS, openPanel, harnessState, unfoldRoom } = require('./support/panelHarness.cjs');
 
 test('Home groups the generated tiles by room', async ({ page }) => {
   const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
@@ -69,7 +69,7 @@ for (const shell of [
 ]) {
   test(`${shell.name}: the tile body opens the device detail and Escape closes it`, async ({ page }) => {
     const app = await openPanel(page, { viewport: shell.viewport });
-    const opener = app.getByRole('region', { name: 'Living room' }).getByRole('button', { name: /^Reading lamp, Off/ });
+    const opener = (await unfoldRoom(app, 'Living room')).getByRole('button', { name: /^Reading lamp, Off/ });
 
     await opener.click();
     const sheet = app.getByRole('dialog', { name: 'Reading lamp' });

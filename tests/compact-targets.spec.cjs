@@ -6,7 +6,7 @@
 // to its opener.
 
 const { test, expect } = require('@playwright/test');
-const { FIXTURE_PATH, VIEWPORTS, openPanel, appFrame, navigate } = require('./support/panelHarness.cjs');
+const { FIXTURE_PATH, VIEWPORTS, openPanel, appFrame, navigate, unfoldRoom } = require('./support/panelHarness.cjs');
 
 const MIN_TARGET = 44;
 const CONTROLS = [
@@ -142,7 +142,8 @@ for (const shell of [
       expect(await controlsWithoutFocusRing(page, 60), 'Home focus').toEqual([]);
 
       for (const device of ['Air conditioner', 'Ceiling lamp']) {
-        const opener = app.getByRole('region', { name: /^(Bedroom|Living room)$/ }).getByRole('button', { name: new RegExp(`^${device}, `) });
+        const room = await unfoldRoom(app, device === 'Air conditioner' ? 'Bedroom' : 'Living room');
+        const opener = room.getByRole('button', { name: new RegExp(`^${device}, `) });
         await opener.click();
         const sheet = app.getByRole('dialog', { name: device });
         await expect(sheet).toBeVisible();

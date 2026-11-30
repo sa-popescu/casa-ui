@@ -303,3 +303,117 @@
 .cx-people-back {
   align-self: flex-start;
 }
+
+/* ── Phone: rooms folded to one row each ──────────────────────────────── */
+
+.cx-home-page[data-phone] .cx-home-rooms {
+  gap: var(--ui-space-2);
+}
+
+.cx-room-fold {
+  gap: 0;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  overflow: hidden;
+}
+
+.cx-room-fold__heading {
+  margin: 0;
+  font: inherit;
+}
+
+.cx-room-fold__toggle {
+  display: flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  width: 100%;
+  min-height: 3.25rem;
+  padding: var(--ui-space-2) var(--ui-space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-room-fold__toggle:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+.cx-room-fold__title {
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: var(--ui-type-section);
+  font-weight: 650;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.cx-room-fold__meta {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  font-size: 0.8125rem;
+  color: var(--ui-text-secondary);
+  white-space: nowrap;
+  text-overflow: ellipsis;
+  text-align: right;
+}
+
+.cx-room-fold__on {
+  flex-shrink: 0;
+  margin-left: auto;
+  padding: 2px 0.5rem;
+  border-radius: 999px;
+  background: var(--ui-tone-light-bg);
+  color: var(--ui-tone-light-text);
+  font-size: 0.75rem;
+  font-weight: 650;
+}
+
+.cx-room-fold__meta + .cx-room-fold__on {
+  margin-left: 0;
+}
+
+.cx-room-fold__chevron {
+  flex-shrink: 0;
+  margin-left: auto;
+  color: var(--ui-accent-text);
+  transition: transform 160ms ease;
+}
+
+.cx-room-fold__meta ~ .cx-room-fold__chevron,
+.cx-room-fold__on ~ .cx-room-fold__chevron {
+  margin-left: 0;
+}
+
+.cx-room-fold[data-open] .cx-room-fold__chevron {
+  transform: rotate(180deg);
+}
+
+.cx-room-fold__body {
+  /* Two tiles across, as before the fold, inside the card's narrow edge. */
+  --ui-tile-min-width: 9.5rem;
+  display: flex;
+  flex-direction: column;
+  padding: 0 var(--ui-space-1) 0;
+}
+
+.cx-room-fold__footer {
+  display: flex;
+  justify-content: flex-end;
+}
+
+.cx-room-fold__footer .cx-link-button {
+  min-height: 2.75rem;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-room-fold__chevron {
+    transition: none;
+  }
+}

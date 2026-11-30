@@ -778,6 +778,8 @@
   "compact.home.peopleValue": "{home} sur {total}",
   "compact.home.pinned": "Épinglés",
   "compact.home.play": "Lire {name}",
+  "compact.home.roomOn": "{count, plural, one {# allumé} other {# allumés}}",
+  "compact.home.roomPage": "Toute la pièce",
   "compact.home.setpointAnnounce": "{name} réglé sur {value}",
   "compact.home.setpointDown": "Baisser la température de {name}",
   "compact.home.setpointUp": "Monter la température de {name}",

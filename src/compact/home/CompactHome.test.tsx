@@ -106,6 +106,44 @@ describe('CompactHome', () => {
     expect(props.onOpenBaby).toHaveBeenCalledTimes(1);
   });
 
+  it('folds each room to one row on a phone, says what is on and remembers it unfolded', () => {
+    const props = renderHome({ isPhone: true });
+    const room = screen.getByRole('region', { name: 'Kitchen' });
+    const toggle = within(room).getByRole('button', { name: /^Kitchen/ });
+
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(toggle.textContent).toContain('1 on');
+    expect(within(room).queryByRole('button', { name: 'Turn on Kettle' })).toBeNull();
+
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    fireEvent.click(within(room).getByRole('button', { name: 'Turn on Kettle' }));
+    expect(props.onToggleTile).toHaveBeenCalledWith(widgets[1]);
+    fireEvent.click(within(room).getByRole('button', { name: 'Open Kitchen' }));
+    expect(props.onOpenRoom).toHaveBeenCalledWith('kitchen');
+
+    // The next visit finds the room as it was left.
+    cleanup();
+    renderHome({ isPhone: true });
+    expect(within(screen.getByRole('region', { name: 'Kitchen' })).getByRole('button', { name: /^Kitchen/ }).getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('shows only the lights that are on in the Lights panel on a phone, and every light when asked', () => {
+    renderHome({
+      isPhone: true,
+      widgets: [...widgets, widget('Spot', 'light', 2)],
+      states: { ...states, 'light.Spot': { state: 'off' } },
+    });
+    const lights = screen.getByRole('region', { name: 'Lights' });
+
+    expect(within(lights).getByRole('button', { name: 'Turn off Lamp' })).toBeTruthy();
+    expect(within(lights).getByText('Kitchen · On')).toBeTruthy();
+    expect(within(lights).queryByRole('button', { name: 'Turn on Spot' })).toBeNull();
+
+    fireEvent.click(within(lights).getByRole('button', { name: /^Show all/ }));
+    expect(within(lights).getByRole('button', { name: 'Turn on Spot' })).toBeTruthy();
+  });
+
   it('edits in place: order, pin, settings, hide and done', () => {
     const props = renderHome({}, { isEditing: true });
 

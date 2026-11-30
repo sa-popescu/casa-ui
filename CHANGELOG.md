@@ -41,6 +41,17 @@
   rises above or drops below a value chosen in the builder, for at least a
   while if asked, and a condition can check that it is above or below one.
   They are written as Home Assistant's numeric_state trigger and condition.
+- Home on a phone fits in a screen or two. The cards under the weather
+  (indoors, who is home, what needs attention, power, the family's day,
+  today) are one row of pills that scrolls sideways, each opening its sheet
+  as before. The house modes are one row of segments. The Lights panel
+  shows only the lights that are on, each with its room, and every light
+  by room after "Show all". Each room is folded to one row with its
+  readings and how many devices are on; a tap unfolds its tiles, and the
+  phone remembers which rooms were left open. Tablets and desktops are
+  unchanged.
+- The round, outlined icon on a tile is the button that switches the
+  device, apart from the rest of the tile, which opens its detail.
 
 ## 1.11.1 - 2026-11-30
 
