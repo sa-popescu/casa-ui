@@ -13,6 +13,8 @@ import { SettingsList } from '../rows/SettingsList';
 import { buildSettingsHubGroups } from '../settingsHub';
 import type { SettingsHouse, SettingsNavigate, SettingsProfile } from '../settingsPageTypes';
 import type { SystemStatus } from '../system/useSystemStatus';
+import { CasaUiUpdateCard } from '../system/CasaUiUpdateCard';
+import type { CasaUiUpdateState } from '../system/useCasaUiUpdate';
 import { usePluralLabel } from '../usePluralLabel';
 import { HUB_GROUP_TITLE_KEYS, describeHubRow } from './hubRowsModel';
 import { SettingsHubRow, type HubRowActions } from './SettingsHubRow';
@@ -28,6 +30,7 @@ export function SettingsHubPage({
   deviceHealthSnapshots,
   systemStatus,
   areaAssistant,
+  casaUiUpdate,
   onNavigate,
   onOpenUpdates,
 }: {
@@ -40,6 +43,8 @@ export function SettingsHubPage({
   deviceHealthSnapshots: DeviceHealthSnapshot[];
   systemStatus: SystemStatus;
   areaAssistant: DeviceAreaAssistant;
+  /** Casa UI's own update; absent in tests that do not need it. */
+  casaUiUpdate?: CasaUiUpdateState;
   onNavigate: SettingsNavigate;
   onOpenUpdates: () => void;
 }) {
@@ -87,6 +92,13 @@ export function SettingsHubPage({
       </header>
       {/* Two columns from the laptop width up, so the list does not stretch
           across the whole window; a group never splits between columns. */}
+      {casaUiUpdate ? (
+        <CasaUiUpdateCard
+          update={casaUiUpdate}
+          isConnected={house.connected}
+          className="dashboard-page-content-wide mt-5"
+        />
+      ) : null}
       <main className="dashboard-page-content-wide mt-5 pb-10 lg:columns-2 lg:gap-6">
         {hubGroups.map((group) => (
           <SettingsList

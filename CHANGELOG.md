@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.13.0 - 2026-11-30
+
+### Added
+
+- Casa UI updates itself from Settings. When HACS has a newer release, a card
+  at the top of Settings says so, links its notes and installs it with one
+  tap (HACS's own `update.install`). Then it asks to restart Home Assistant,
+  restarts it, and reloads the page onto the new release once Home Assistant
+  is back. A screen that was not the one restarting shows a Reload button
+  when Home Assistant already runs a newer release than the page. Installing
+  and restarting stay with an administrator; the integration is unchanged.
+
 ## 1.12.0 - 2026-11-30
 
 This release also carries 1.11.1, which was never published on its own.

@@ -29,6 +29,7 @@ import { SystemStatusPage } from './settings/system/SystemStatusPage';
 import { useLatencyHistory } from './settings/system/useLatencyHistory';
 import { useSystemActions } from './settings/system/useSystemActions';
 import { useSystemStatus } from './settings/system/useSystemStatus';
+import { useCasaUiUpdate } from './settings/system/useCasaUiUpdate';
 import { useMinuteTick } from './settings/useMinuteTick';
 
 export default function SettingsDashboard({
@@ -88,6 +89,12 @@ export default function SettingsDashboard({
     systemEntityIds: systemStatus.systemEntityIds,
     availableUpdates: systemStatus.availableUpdates,
   });
+  const casaUiUpdate = useCasaUiUpdate({
+    updateEntities: systemStatus.updateEntities,
+    isConnected,
+    onCallService,
+    onCallHaApi,
+  });
   const latencyHistory = useLatencyHistory({
     latency: systemStatus.readings.latency,
     sensorHistoryByEntity,
@@ -116,6 +123,7 @@ export default function SettingsDashboard({
         deviceHealthSnapshots={deviceHealthSnapshots}
         systemStatus={systemStatus}
         areaAssistant={areaAssistant}
+        casaUiUpdate={casaUiUpdate}
         onNavigate={navigateTo}
         onOpenUpdates={openUpdatesPage}
       />
