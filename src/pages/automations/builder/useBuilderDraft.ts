@@ -1,6 +1,6 @@
 /**
  * The automation being composed in the builder sheet: the trigger, the
- * conditions, the action, the timers and the name, which picker is open, and
+ * conditions, the actions with their delays, the timers and the name, which picker is open, and
  * whether the sheet itself is open. Nothing here talks to Home Assistant;
  * saving is `useAutomationSave`.
  */
@@ -14,10 +14,14 @@ import type {
   EventOption,
   PickedOption,
 } from '../automationTypes';
+import { recordActions } from '../automationTypes';
 
 export function useBuilderDraft() {
   const [event, setEvent] = React.useState<EventOption | null>(null);
-  const [action, setAction] = React.useState<ActionOption | null>(null);
+  // The actions in the order they run, each with its own delay.
+  const [actions, setActions] = React.useState<ActionOption[]>([]);
+  // Which action the action picker replaces; null adds one at the end.
+  const [actionMenuIndex, setActionMenuIndex] = React.useState<number | null>(null);
   const [conditions, setConditions] = React.useState<ConditionOption[]>([]);
   const [conditionLogic, setConditionLogic] = React.useState<ConditionLogic>('and');
   const [showCondition, setShowCondition] = React.useState(false);
@@ -27,7 +31,6 @@ export function useBuilderDraft() {
   const [eventTime, setEventTime] = React.useState('19:00');
   const [eventPersistenceSeconds, setEventPersistenceSeconds] = React.useState(0);
   const [conditionPersistenceSeconds, setConditionPersistenceSeconds] = React.useState(0);
-  const [actionDelaySeconds, setActionDelaySeconds] = React.useState(0);
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [builderError, setBuilderError] = React.useState<string | null>(null);
   const [isBuilderOpen, setIsBuilderOpen] = React.useState(false);
@@ -40,6 +43,7 @@ export function useBuilderDraft() {
       if (eventKey.key === 'Escape') {
         setActiveMenu(null);
         setConditionMenuIndex(null);
+        setActionMenuIndex(null);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -48,7 +52,8 @@ export function useBuilderDraft() {
 
   const resetBuilder = React.useCallback(() => {
     setEvent(null);
-    setAction(null);
+    setActions([]);
+    setActionMenuIndex(null);
     setConditions([]);
     setConditionLogic('and');
     setShowCondition(false);
@@ -57,7 +62,6 @@ export function useBuilderDraft() {
     setEventTime('19:00');
     setEventPersistenceSeconds(0);
     setConditionPersistenceSeconds(0);
-    setActionDelaySeconds(0);
     setEditingId(null);
     setBuilderError(null);
     setActiveMenu(null);
@@ -66,12 +70,14 @@ export function useBuilderDraft() {
   const closeBuilder = React.useCallback(() => {
     setActiveMenu(null);
     setConditionMenuIndex(null);
+    setActionMenuIndex(null);
     setIsBuilderOpen(false);
   }, []);
 
   const closeMenu = React.useCallback(() => {
     setActiveMenu(null);
     setConditionMenuIndex(null);
+    setActionMenuIndex(null);
   }, []);
 
   const selectMenuItem = React.useCallback(
@@ -82,7 +88,9 @@ export function useBuilderDraft() {
           setEventTime(item.defaultTime ?? '19:00');
         }
         const supportsPersistence =
-          item?.triggerType === 'state' || item?.triggerConfig?.trigger === 'state';
+          item?.triggerType === 'state' ||
+          item?.triggerType === 'numeric' ||
+          item?.triggerConfig?.trigger === 'state';
         if (!supportsPersistence) {
           setEventPersistenceSeconds(0);
         }
@@ -101,12 +109,21 @@ export function useBuilderDraft() {
         setShowCondition(true);
         setConditionMenuIndex(null);
       } else if (activeMenu === 'action') {
-        setAction(item);
+        // Another action picked in place of one keeps that one's delay.
+        setActions((current) => {
+          if (actionMenuIndex === null || actionMenuIndex < 0 || actionMenuIndex >= current.length) {
+            return [...current, { ...item, delaySeconds: 0 }];
+          }
+          return current.map((existing, index) =>
+            index === actionMenuIndex ? { ...item, delaySeconds: existing.delaySeconds ?? 0 } : existing,
+          );
+        });
+        setActionMenuIndex(null);
       }
       setBuilderError(null);
       setActiveMenu(null);
     },
-    [activeMenu, conditionMenuIndex],
+    [actionMenuIndex, activeMenu, conditionMenuIndex],
   );
 
   const openConditionMenuAt = React.useCallback((index: number) => {
@@ -129,6 +146,42 @@ export function useBuilderDraft() {
       }
       return next;
     });
+  }, []);
+
+  // A condition whose own values were edited in place (a window of the day,
+  // days of the week); picking another one goes through the menu instead.
+  const updateConditionAt = React.useCallback((index: number, option: ConditionOption) => {
+    setConditions((current) =>
+      index >= 0 && index < current.length
+        ? current.map((item, itemIndex) => (itemIndex === index ? option : item))
+        : current,
+    );
+    setBuilderError(null);
+  }, []);
+
+  // An action with a value edited in place (a thermostat's target, its delay).
+  const updateActionAt = React.useCallback((index: number, option: ActionOption) => {
+    setActions((current) =>
+      index >= 0 && index < current.length
+        ? current.map((item, itemIndex) => (itemIndex === index ? option : item))
+        : current,
+    );
+    setBuilderError(null);
+  }, []);
+
+  const openActionMenuAt = React.useCallback((index: number) => {
+    setActionMenuIndex(index);
+    setActiveMenu('action');
+  }, []);
+
+  const addAction = React.useCallback(() => {
+    setActionMenuIndex(null);
+    setActiveMenu('action');
+  }, []);
+
+  const removeActionAt = React.useCallback((index: number) => {
+    setActions((current) => current.filter((_, itemIndex) => itemIndex !== index));
+    setBuilderError(null);
   }, []);
 
   const clearConditions = React.useCallback(() => {
@@ -167,11 +220,14 @@ export function useBuilderDraft() {
     setEventPersistenceSeconds(
       Math.max(0, Number.parseInt(String(record.eventPersistenceSeconds ?? 0), 10) || 0),
     );
-    setActionDelaySeconds(
-      Math.max(0, Number.parseInt(String(record.actionDelaySeconds ?? 0), 10) || 0),
-    );
     setConditionMenuIndex(null);
-    setAction(record.action ?? null);
+    setActions(
+      recordActions(record).map((item) => ({
+        ...item,
+        delaySeconds: Math.max(0, Number.parseInt(String(item.delaySeconds ?? 0), 10) || 0),
+      })),
+    );
+    setActionMenuIndex(null);
     setBuilderError(null);
     setIsBuilderOpen(true);
   }, []);
@@ -185,7 +241,7 @@ export function useBuilderDraft() {
 
   return {
     event,
-    action,
+    actions,
     conditions,
     conditionLogic,
     showCondition,
@@ -194,17 +250,17 @@ export function useBuilderDraft() {
     eventTime,
     eventPersistenceSeconds,
     conditionPersistenceSeconds,
-    actionDelaySeconds,
     editingId,
     builderError,
     isBuilderOpen,
     setActiveMenu,
+    // The trigger with a value edited in place (a threshold).
+    setEvent,
     setAutomationName,
     setEventTime,
     setConditionLogic,
     setEventPersistenceSeconds,
     setConditionPersistenceSeconds,
-    setActionDelaySeconds,
     setBuilderError,
     resetBuilder,
     closeBuilder,
@@ -213,6 +269,11 @@ export function useBuilderDraft() {
     openConditionMenuAt,
     addCondition,
     removeConditionAt,
+    updateConditionAt,
+    updateActionAt,
+    openActionMenuAt,
+    addAction,
+    removeActionAt,
     clearConditions,
     openNewAutomation,
     editAutomation,

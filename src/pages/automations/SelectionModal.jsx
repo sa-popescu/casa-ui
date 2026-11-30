@@ -71,7 +71,8 @@ export function SelectionModal({
       if (sourceFilter === 'all' && first.source !== second.source) {
         return first.source === 'template' ? -1 : 1;
       }
-      return first.label.localeCompare(second.label, locale);
+      // An entity's verbs stay together (turn on, turn off), whatever the verb.
+      return (first.sortKey ?? first.label).localeCompare(second.sortKey ?? second.label, locale);
     });
   }, [locale, normalizedQuery, options, sourceFilter]);
 

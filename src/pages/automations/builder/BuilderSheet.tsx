@@ -8,6 +8,7 @@ import { Sparkles } from 'lucide-react';
 import { DetailSheet } from '../../../components/compact';
 import { useI18n } from '../../../i18n/I18nProvider';
 import BuilderPanel from '../BuilderPanel';
+import type { EventOption } from '../automationTypes';
 import { buildNarrativePreview } from './narrativePreview';
 import type { BuilderDraftState } from './useBuilderDraft';
 
@@ -29,7 +30,7 @@ export function BuilderSheet({
   const { t } = useI18n();
   const {
     event,
-    action,
+    actions,
     conditions,
     conditionLogic,
     showCondition,
@@ -37,7 +38,6 @@ export function BuilderSheet({
     eventTime,
     eventPersistenceSeconds,
     conditionPersistenceSeconds,
-    actionDelaySeconds,
     editingId,
     builderError,
     isBuilderOpen,
@@ -47,13 +47,17 @@ export function BuilderSheet({
     setConditionLogic,
     setEventPersistenceSeconds,
     setConditionPersistenceSeconds,
-    setActionDelaySeconds,
     setBuilderError,
     resetBuilder,
     closeBuilder,
     openConditionMenuAt,
     addCondition,
     removeConditionAt,
+    updateConditionAt,
+    updateActionAt,
+    openActionMenuAt,
+    addAction,
+    removeActionAt,
     clearConditions,
     cancelEdit,
   } = draft;
@@ -69,14 +73,12 @@ export function BuilderSheet({
           conditionLogic,
           conditionPersistenceSeconds,
           showCondition,
-          action,
-          actionDelaySeconds,
+          actions,
         },
         t,
       ),
     [
-      action,
-      actionDelaySeconds,
+      actions,
       conditionLogic,
       conditionPersistenceSeconds,
       conditions,
@@ -115,11 +117,19 @@ export function BuilderSheet({
         onOpenConditionMenuAt={openConditionMenuAt}
         onAddCondition={addCondition}
         onRemoveCondition={removeConditionAt}
+        onConditionChange={updateConditionAt}
+        onEventChange={(value: EventOption) => {
+          draft.setEvent(value);
+          setBuilderError(null);
+        }}
+        actions={actions}
+        onActionChange={updateActionAt}
+        onOpenActionMenuAt={openActionMenuAt}
+        onAddAction={addAction}
+        onRemoveAction={removeActionAt}
         onClearConditions={clearConditions}
-        action={action}
         showCondition={showCondition}
         onOpenEventMenu={() => setActiveMenu('event')}
-        onOpenActionMenu={() => setActiveMenu('action')}
         onShowCondition={addCondition}
         eventPersistenceSeconds={eventPersistenceSeconds}
         onEventPersistenceSecondsChange={(value: number) => {
@@ -129,11 +139,6 @@ export function BuilderSheet({
         conditionPersistenceSeconds={conditionPersistenceSeconds}
         onConditionPersistenceSecondsChange={(value: number) => {
           setConditionPersistenceSeconds(value);
-          setBuilderError(null);
-        }}
-        actionDelaySeconds={actionDelaySeconds}
-        onActionDelaySecondsChange={(value: number) => {
-          setActionDelaySeconds(value);
           setBuilderError(null);
         }}
         canSave={canSave}

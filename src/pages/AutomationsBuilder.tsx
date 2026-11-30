@@ -82,7 +82,7 @@ export function AutomationsBuilder({
   const savedAutomations = records as BuilderRecord[];
 
   const draft = useBuilderDraft();
-  const { event, action, conditions, showCondition, eventTime, editingId, activeMenu } = draft;
+  const { event, actions, conditions, showCondition, eventTime, editingId, activeMenu } = draft;
 
   const { canWriteAutomations, writeBlockedReason } = useAutomationWriteAccess({
     connected,
@@ -130,9 +130,8 @@ export function AutomationsBuilder({
 
   const canSave = Boolean(
     event &&
-      action &&
-      action.serviceDomain &&
-      action.serviceName &&
+      actions.length > 0 &&
+      actions.every((item) => item.serviceDomain && item.serviceName) &&
       canWriteAutomations &&
       !isSaving &&
       (!showCondition || conditions.length > 0) &&
