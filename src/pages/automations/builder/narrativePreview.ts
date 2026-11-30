@@ -10,6 +10,7 @@ import type {
   EventOption,
   Translate,
 } from '../automationTypes';
+import { sentencePart } from '../records/automationTitle';
 import { isValidTimeValue } from './timeValue';
 
 export function buildNarrativePreview(
@@ -52,7 +53,7 @@ export function buildNarrativePreview(
     showCondition && selectedConditions.length > 0
       ? t('automations.preview.condition', {
           conditions: selectedConditions
-            .map((item) => item?.label ?? t('automations.preview.selectCondition'))
+            .map((item) => sentencePart(item) || t('automations.preview.selectCondition'))
             .join(
               t(
                 conditionLogic === 'or'
@@ -69,7 +70,7 @@ export function buildNarrativePreview(
         })
       : '';
 
-  const actionText = action ? action.label : t('automations.preview.selectAction');
+  const actionText = action ? sentencePart(action) : t('automations.preview.selectAction');
   const delayText =
     actionDelaySeconds > 0
       ? t('automations.preview.delay', { seconds: actionDelaySeconds })

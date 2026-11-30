@@ -54,6 +54,8 @@ export function BuilderSheet({
     openConditionMenuAt,
     addCondition,
     removeConditionAt,
+    updateConditionAt,
+    updateAction,
     clearConditions,
     cancelEdit,
   } = draft;
@@ -115,6 +117,8 @@ export function BuilderSheet({
         onOpenConditionMenuAt={openConditionMenuAt}
         onAddCondition={addCondition}
         onRemoveCondition={removeConditionAt}
+        onConditionChange={updateConditionAt}
+        onActionChange={updateAction}
         onClearConditions={clearConditions}
         action={action}
         showCondition={showCondition}

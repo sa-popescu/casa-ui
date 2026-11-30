@@ -21,6 +21,12 @@ export type BuilderOption = {
   source?: string;
   entityId?: string;
   domain?: string;
+  // How the option reads inside a sentence ("when …, then turn on …"), when
+  // that is not its label with a capital: the label starts the pill, the
+  // phrase sits mid-sentence. Options saved before it existed use the label.
+  phrase?: string;
+  // What the picker sorts by, when not the label.
+  sortKey?: string;
 };
 
 // A trigger as Home Assistant takes it, in its own key names.
@@ -32,14 +38,28 @@ export type EventOption = BuilderOption & {
   triggerConfig?: TriggerConfig;
 };
 
+// 'state' checks an entity (the default, and every condition saved before the
+// others existed); 'time' is a window of the day; 'weekday' is days of the week.
+export type ConditionKind = 'state' | 'time' | 'weekday';
+
 export type ConditionOption = BuilderOption & {
   expectedState?: string;
+  conditionType?: ConditionKind;
+  // 'time': HH:MM, a window that may cross midnight.
+  after?: string;
+  before?: string;
+  // 'weekday': Home Assistant's day keys, mon … sun.
+  weekdays?: string[];
 };
 
 export type ActionOption = BuilderOption & {
   serviceDomain?: string;
   serviceName?: string;
   serviceData?: Record<string, unknown>;
+  // An action with a value chosen in the builder (a thermostat's target), and
+  // the entity's name its label is written again from when the value changes.
+  valueKind?: 'temperature';
+  entityName?: string;
 };
 
 // An entry as a picker hands it back. The picker that is open says which of

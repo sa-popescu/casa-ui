@@ -131,6 +131,23 @@ export function useBuilderDraft() {
     });
   }, []);
 
+  // A condition whose own values were edited in place (a window of the day,
+  // days of the week); picking another one goes through the menu instead.
+  const updateConditionAt = React.useCallback((index: number, option: ConditionOption) => {
+    setConditions((current) =>
+      index >= 0 && index < current.length
+        ? current.map((item, itemIndex) => (itemIndex === index ? option : item))
+        : current,
+    );
+    setBuilderError(null);
+  }, []);
+
+  // The action with a value edited in place (a thermostat's target).
+  const updateAction = React.useCallback((option: ActionOption) => {
+    setAction(option);
+    setBuilderError(null);
+  }, []);
+
   const clearConditions = React.useCallback(() => {
     setConditions([]);
     setConditionLogic('and');
@@ -213,6 +230,8 @@ export function useBuilderDraft() {
     openConditionMenuAt,
     addCondition,
     removeConditionAt,
+    updateConditionAt,
+    updateAction,
     clearConditions,
     openNewAutomation,
     editAutomation,

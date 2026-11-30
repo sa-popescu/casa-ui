@@ -10,6 +10,7 @@ import {
   createConditionOptions,
   createEventOptions,
 } from '../options/entityOptions';
+import { createScheduleConditionTemplates } from '../options/scheduleConditions';
 import { createTemplateEvents, withTemplates } from '../options/templateEvents';
 
 export function useBuilderOptions(haStates: HaEntityStateMap) {
@@ -24,10 +25,14 @@ export function useBuilderOptions(haStates: HaEntityStateMap) {
       ),
     [haStates, locale, t],
   );
-  // Conditions and actions have no templates: they can only ever name an entity
+  // Conditions add the clock (a window of the day, days of the week) to the
+  // entities. Actions have no templates: they can only ever name an entity
   // this home actually has, so the live registry is the whole list.
   const conditionOptions = React.useMemo(
-    () => createConditionOptions(haStates, t, locale),
+    () => [
+      ...createConditionOptions(haStates, t, locale),
+      ...createScheduleConditionTemplates(t, locale),
+    ],
     [haStates, locale, t],
   );
   const actionOptions = React.useMemo(

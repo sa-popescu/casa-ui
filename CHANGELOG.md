@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+### Changed
+
+- The automation builder says what it will do and does more of it. An
+  entity is offered once per thing it can do or be: a door opens or closes,
+  a person arrives home or leaves it, a light is turned on or off, a lock
+  is locked or unlocked, a cover opened or closed, a thermostat set to a
+  temperature chosen in the builder or turned off. Triggers on a state fire
+  on that state only, not on any change, and conditions check a chosen
+  state (home or away, day or night, armed or disarmed) instead of the one
+  the entity happened to be in when it was picked.
+- Conditions on the clock: between two times of the day (across midnight
+  too), on workdays, at the weekend, or on days picked one by one. Home
+  Assistant gets them as its own time conditions.
+- Sunrise joins sunset among the suggested triggers, and the sentence of an
+  automation reads as one ("When the hall motion detects motion, but only
+  if it is night, then turn on the hall light"). Automations saved before
+  keep their trigger, conditions and action as they were.
+
 ## 1.11.1 - 2026-11-30
 
 ### Fixed

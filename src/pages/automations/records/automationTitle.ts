@@ -15,6 +15,13 @@ export type TitleSource = {
   showCondition?: boolean;
 };
 
+// How an option reads inside a sentence: its phrase, or, for options saved
+// before phrases existed, its label.
+export function sentencePart(option: { label?: string; phrase?: string } | null | undefined) {
+  const phrase = typeof option?.phrase === 'string' ? option.phrase.trim() : '';
+  return phrase || option?.label || '';
+}
+
 export function buildTitle(record: TitleSource, t: Translate) {
   const eventText =
     record.event?.triggerType === 'time' && record.eventTime
@@ -29,7 +36,7 @@ export function buildTitle(record: TitleSource, t: Translate) {
       ? [record.condition]
       : [];
   const conditionLabels = conditionsList
-    .map((item) => item?.label)
+    .map((item) => sentencePart(item))
     .filter((item) => typeof item === 'string' && item.trim());
 
   // One key per sentence shape, so translators never have to glue fragments.
@@ -43,13 +50,13 @@ export function buildTitle(record: TitleSource, t: Translate) {
             : 'automations.logic.joinAnd',
         ),
       ),
-      action: record.action.label,
+      action: sentencePart(record.action),
     });
   }
 
   return t('automations.summary.withoutCondition', {
     event: eventText,
-    action: record.action.label,
+    action: sentencePart(record.action),
   });
 }
 
