@@ -28,6 +28,7 @@ import { HomeRoute, WithHaStates } from './storeViews';
 import { HouseModeBar } from '../../../compact/modes/HouseModeBar';
 import { HomeFamilyGlance } from '../../../compact/home/showcase/HomeFamilyGlance';
 import { HomePowerGlance } from '../../../compact/home/showcase/HomePowerGlance';
+import { HomeAgendaGlance } from '../../../compact/home/agenda/HomeAgendaGlance';
 import { lightsPowerCommands } from '../../../compact/home/showcase/lightsModel';
 import type { HaConnection } from './useHaConnection';
 import type { ShellNavigation } from './useShellNavigation';
@@ -369,6 +370,7 @@ export function MainBoardRoutes(props: MainBoardRoutesProps) {
               />
             }
             family={<HomeFamilyGlance />}
+            agenda={<HomeAgendaGlance connected={isHaConnected} callApi={connection.callHaApi} />}
           />
         </div>
       )}

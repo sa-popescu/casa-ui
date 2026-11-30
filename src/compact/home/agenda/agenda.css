@@ -1,0 +1,160 @@
+/* The agenda sheet: the week of the house's calendars, and its lists. */
+
+.cx-agenda-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+}
+
+.cx-agenda-day + .cx-agenda-day {
+  margin-top: var(--ui-space-3);
+}
+
+.cx-agenda-day__title {
+  margin: 0;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+/* Events are read, not pressed. */
+.cx-agenda-event {
+  cursor: default;
+}
+
+.cx-agenda-event:hover {
+  background: transparent;
+}
+
+.cx-agenda-event__time {
+  flex-shrink: 0;
+  min-width: 5.5rem;
+  font-size: var(--ui-type-meta);
+  font-variant-numeric: tabular-nums;
+  color: var(--ui-text-secondary);
+}
+
+.cx-agenda-event__title {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.cx-agenda-item {
+  display: flex;
+  align-items: center;
+  min-height: 3rem;
+}
+
+.cx-agenda-item__check {
+  display: flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--ui-space-3);
+  min-width: 0;
+  min-height: 3rem;
+  padding: var(--ui-space-2) 0.875rem;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-primary);
+  font: inherit;
+  font-size: 0.875rem;
+  text-align: left;
+  cursor: pointer;
+}
+
+.cx-agenda-item__check svg {
+  flex-shrink: 0;
+  color: var(--ui-text-tertiary);
+}
+
+.cx-agenda-item[data-done] .cx-agenda-item__check svg {
+  color: var(--ui-tone-power-text);
+}
+
+.cx-agenda-item__text {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cx-agenda-item[data-done] .cx-agenda-item__text {
+  color: var(--ui-text-secondary);
+  text-decoration: line-through;
+}
+
+.cx-agenda-item__remove {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-tertiary);
+  cursor: pointer;
+}
+
+.cx-agenda-item__check:hover,
+.cx-agenda-item__remove:hover {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-agenda-item__check:focus-visible,
+.cx-agenda-item__remove:focus-visible,
+.cx-agenda-add__button:focus-visible,
+.cx-agenda-done-toggle:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: -2px;
+}
+
+.cx-agenda-item button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.cx-agenda-add {
+  display: flex;
+  gap: var(--ui-space-2);
+  margin-top: var(--ui-space-2);
+}
+
+.cx-agenda-add .cx-field__input {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cx-agenda-add__button {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  justify-content: center;
+  width: 2.75rem;
+  border: 1px solid var(--ui-border);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-primary);
+  cursor: pointer;
+}
+
+.cx-agenda-add__button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.cx-agenda-done-toggle {
+  align-self: flex-start;
+  margin-top: var(--ui-space-2);
+  padding: var(--ui-space-1) 0;
+  border: 0;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  cursor: pointer;
+}
+
+.cx-agenda-error {
+  margin: var(--ui-space-2) 0 0;
+  font-size: 0.8125rem;
+  color: var(--ui-danger);
+}
