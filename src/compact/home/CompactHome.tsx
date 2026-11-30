@@ -79,6 +79,10 @@ export function CompactHome(props: CompactHomeProps) {
     latestPropsRef,
   });
 
+  const lightsPanel = (
+    <LightsPanel model={lights} actions={lightsActions} onSetPower={setLightsPower} compact={props.isPhone} />
+  );
+
   const roomTitleByWidgetId = useMemo(
     () => new Map(view.groups.flatMap((group) => group.tiles.map((tile) => [tile.widget.id, group.title] as const))),
     [view.groups],
@@ -86,7 +90,7 @@ export function CompactHome(props: CompactHomeProps) {
   const labelFor = (tile: HomeTile) => roomTitleByWidgetId.get(tile.widget.id);
 
   return (
-    <div className="cx-page cx-home-page" data-testid="compact-home" ref={pageRef}>
+    <div className="cx-page cx-home-page" data-phone={props.isPhone || undefined} data-testid="compact-home" ref={pageRef}>
       <div className="cx-home-scene-slot" ref={setSceneSlot} aria-hidden="true" />
       <header className="cx-page__header">
         <div className="cx-page__titles">
@@ -117,7 +121,8 @@ export function CompactHome(props: CompactHomeProps) {
       ) : (
         // The showcase: the hero as a band across the top, then the lights,
         // what the house is like (the glance row) and its modes. One column
-        // everywhere, so the lights always sit right under the weather.
+        // everywhere. On a phone the glance row is a strip of pills and the
+        // lights come after the modes, folded to the ones that are on.
         <div className="cx-home-showcase">
           <div className="cx-home-showcase__grid">
             <HomeHero
@@ -133,7 +138,7 @@ export function CompactHome(props: CompactHomeProps) {
               sceneSlot={sceneSlot}
             />
             <div className="cx-home-side">
-              <LightsPanel model={lights} actions={lightsActions} onSetPower={setLightsPower} />
+              {props.isPhone ? null : lightsPanel}
               <HomeGlance
                 view={view}
                 states={homeStates}
@@ -147,6 +152,8 @@ export function CompactHome(props: CompactHomeProps) {
                 onOpenRoom={props.onOpenRoom}
               />
               {props.modes}
+              {/* A phone reads the summary and the modes first, then what is lit. */}
+              {props.isPhone ? lightsPanel : null}
             </div>
           </div>
         </div>

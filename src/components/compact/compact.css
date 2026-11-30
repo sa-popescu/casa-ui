@@ -157,6 +157,23 @@ button.cx-tile__body {
   cursor: pointer;
 }
 
+/* The icon that switches the device reads as a button of its own: round,
+   outlined and lifted, apart from the body that opens the detail. A tile
+   that only opens keeps the flat, square well. */
+button.cx-tile__icon {
+  border: 1px solid var(--ui-border);
+  border-radius: 999px;
+  box-shadow: 0 1px 2px rgb(0 0 0 / 0.08);
+}
+
+button.cx-tile__icon[aria-pressed="true"] {
+  border-color: color-mix(in srgb, var(--cx-tile-icon) 45%, transparent);
+}
+
+button.cx-tile__icon:not(:disabled):active {
+  transform: scale(0.94);
+}
+
 .cx-tile__body {
   flex: 1 1 auto;
   /* The tile's full height, so the whole row opens the detail. */

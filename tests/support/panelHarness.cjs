@@ -89,6 +89,21 @@ async function hasNoHorizontalOverflow(page) {
   return frame.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1);
 }
 
+/**
+ * Unfolds a room on a phone's Home, where each room is one row until tapped.
+ * On wider screens the room is never folded and nothing is clicked.
+ * Returns the room's region.
+ */
+async function unfoldRoom(app, name) {
+  const region = app.getByRole('region', { name });
+  const toggle = region.locator('.cx-room-fold__toggle');
+  if ((await toggle.count()) > 0 && (await toggle.getAttribute('aria-expanded')) === 'false') {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+  }
+  return region;
+}
+
 module.exports = {
   FIXTURE_PATH,
   VIEWPORTS,
@@ -98,4 +113,5 @@ module.exports = {
   harnessState,
   navigate,
   hasNoHorizontalOverflow,
+  unfoldRoom,
 };

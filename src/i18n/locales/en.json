@@ -714,6 +714,8 @@
   "compact.home.peopleValue": "{home} of {total}",
   "compact.home.pinned": "Pinned",
   "compact.home.play": "Play {name}",
+  "compact.home.roomOn": "{count} on",
+  "compact.home.roomPage": "Whole room",
   "compact.home.setpointAnnounce": "{name} set to {value}",
   "compact.home.setpointDown": "Lower the temperature of {name}",
   "compact.home.setpointUp": "Raise the temperature of {name}",

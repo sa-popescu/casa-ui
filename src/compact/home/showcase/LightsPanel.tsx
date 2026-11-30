@@ -107,11 +107,14 @@ const LightButton = memo(function LightButton({
   brightness,
   hasCard,
   actions,
+  context,
 }: {
   tile: HomeTile;
   brightness?: number;
   hasCard: boolean;
   actions: LightsActions;
+  // The room, said before the status when the light is shown outside it.
+  context?: string;
 }) {
   const { t } = useI18n();
   const statusId = useId();
@@ -144,7 +147,7 @@ const LightButton = memo(function LightButton({
         <span className="cx-light__text">
           <span className="cx-light__name">{presentation.name}</span>
           <span id={statusId} className="cx-light__status">
-            {presentation.status}
+            {context ? `${context} · ${presentation.status}` : presentation.status}
           </span>
         </span>
       </button>
@@ -174,10 +177,14 @@ export const LightsPanel = memo(function LightsPanel({
   model,
   actions,
   onSetPower,
+  compact = false,
 }: {
   model: LightsPanelModel;
   actions: LightsActions;
   onSetPower: (widgets: Widget[], on: boolean) => void;
+  // A phone: folded, the panel shows only the lights that are on, each with
+  // its room, and every light by room once asked.
+  compact?: boolean;
 }) {
   const { t } = useI18n();
   const [expanded, setExpanded] = useState(false);
@@ -189,7 +196,8 @@ export const LightsPanel = memo(function LightsPanel({
     visible += model.rooms[shownRooms]!.lights.length;
   }
   // Folding has to hide more than a couple of lights to be worth a button.
-  const collapsible = model.total > shownLights + 2 && shownRooms < model.rooms.length;
+  const collapsible = compact ? model.on < model.total : model.total > shownLights + 2 && shownRooms < model.rooms.length;
+  const onlyOn = compact && collapsible && !expanded;
   const rooms = collapsible && !expanded ? model.rooms.slice(0, shownRooms) : model.rooms;
   const hiddenOn = model.rooms.slice(shownRooms).reduce((sum, room) => sum + room.on, 0);
   const offline = actions.connection === 'offline';
@@ -210,7 +218,13 @@ export const LightsPanel = memo(function LightsPanel({
   };
 
   return (
-    <section ref={sectionRef} className="cx-lights" aria-labelledby="cx-home-lights" data-testid="home-lights">
+    <section
+      ref={sectionRef}
+      className="cx-lights"
+      data-compact={compact || undefined}
+      aria-labelledby="cx-home-lights"
+      data-testid="home-lights"
+    >
       <div className="cx-lights__header">
         <h2 id="cx-home-lights" className="cx-lights__title">
           {t('homeLights.title')}
@@ -225,43 +239,59 @@ export const LightsPanel = memo(function LightsPanel({
           </button>
         ) : null}
       </div>
-      <div className="cx-lights__rooms">
-        {rooms.map((room) => {
-          const roomTitleId = `cx-lights-room-${room.id || 'none'}`;
-          return (
-            <div
-              key={room.id || 'none'}
-              className="cx-lights__room"
-              role="group"
-              aria-labelledby={roomTitleId}
-              // Rooms share a row in proportion to their lights (showcase.css).
-              style={{ '--cx-room-lights': room.lights.length } as CSSProperties}
-            >
-              <h3 id={roomTitleId} className="cx-lights__room-title">
-                {room.title}
-              </h3>
-              <ul className="cx-lights__list">
-                {room.lights.map((light) => (
+      {onlyOn ? (
+        model.on > 0 ? (
+          <ul className="cx-lights__list cx-lights__list--on">
+            {model.rooms.flatMap((room) =>
+              room.lights
+                .filter((light) => light.tile.presentation.isOn)
+                .map((light) => (
                   <li key={light.tile.widget.id}>
-                    <LightButton tile={light.tile} brightness={light.brightness} hasCard={light.hasCard} actions={actions} />
+                    <LightButton tile={light.tile} brightness={light.brightness} hasCard={light.hasCard} actions={actions} context={room.title} />
                   </li>
-                ))}
-              </ul>
-            </div>
-          );
-        })}
-      </div>
+                )),
+            )}
+          </ul>
+        ) : null
+      ) : (
+        <div className="cx-lights__rooms">
+          {rooms.map((room) => {
+            const roomTitleId = `cx-lights-room-${room.id || 'none'}`;
+            return (
+              <div
+                key={room.id || 'none'}
+                className="cx-lights__room"
+                role="group"
+                aria-labelledby={roomTitleId}
+                // Rooms share a row in proportion to their lights (showcase.css).
+                style={{ '--cx-room-lights': room.lights.length } as CSSProperties}
+              >
+                <h3 id={roomTitleId} className="cx-lights__room-title">
+                  {room.title}
+                </h3>
+                <ul className="cx-lights__list">
+                  {room.lights.map((light) => (
+                    <li key={light.tile.widget.id}>
+                      <LightButton tile={light.tile} brightness={light.brightness} hasCard={light.hasCard} actions={actions} />
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            );
+          })}
+        </div>
+      )}
       {collapsible ? (
         <button type="button" className="cx-lights__more-rooms" aria-expanded={expanded} onClick={() => setExpanded((value) => !value)}>
           {expanded ? <ChevronUp size={16} aria-hidden="true" /> : <ChevronDown size={16} aria-hidden="true" />}
           {expanded ? t('homeLights.showLess') : t('homeLights.showAll', { count: model.total })}
           {/* A light left on in a folded room is still said. */}
-          {!expanded && hiddenOn > 0 ? (
+          {!expanded && !compact && hiddenOn > 0 ? (
             <span className="cx-lights__more-on">{` · ${t('homeLights.hiddenOn', { count: hiddenOn })}`}</span>
           ) : null}
         </button>
       ) : null}
-      <p className="cx-lights__hint">{t('homeLights.holdHint')}</p>
+      {onlyOn ? null : <p className="cx-lights__hint">{t('homeLights.holdHint')}</p>}
     </section>
   );
 });
