@@ -8,6 +8,11 @@
   the previous version comes back, when the new release refuses a document
   the house has stored (the shared dashboard, its versions or the app
   settings). Until now that answer was counted as a healthy one.
+- Home with the weather scene no longer reports a "ResizeObserver loop"
+  error in the browser each time the window or Home Assistant's panel
+  changes size. The hero now tells the scene its new height in the next
+  frame. This error had made the nightly real Home Assistant run fail
+  since 1.10.0's weather scene.
 
 ### Changed
 

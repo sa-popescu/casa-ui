@@ -39,10 +39,24 @@ export function HeroScene({
       slot.style.setProperty('--cx-scene-height', `${Math.round(bottom + TAIL_PX)}px`);
     };
     update();
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(update);
+    // The new height is written in the next frame, not inside the observer's
+    // callback: it resizes the scene's canvas, which has an observer of its
+    // own, and a size changed while observers are being told is a
+    // "ResizeObserver loop" error in the browser (every resize of the window
+    // or of Home Assistant's panel).
+    let frame = 0;
+    const schedule = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        update();
+      });
+    };
+    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(schedule);
     observer?.observe(hero);
     return () => {
       observer?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
       slot.style.removeProperty('--cx-scene-height');
     };
   }, [heroRef, slot]);

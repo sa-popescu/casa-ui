@@ -100,3 +100,25 @@ test('the detail sheet closes from its button and controls the device', async ({
   await sheet.getByRole('button', { name: 'Close device panel' }).click();
   await expect(sheet).toBeHidden();
 });
+
+test('the weather behind Home follows a resized panel without a ResizeObserver loop', async ({ page }) => {
+  const errors = [];
+  await page.exposeBinding('__reportFrameError', (_source, message) => errors.push(message));
+  await page.addInitScript(() => {
+    window.addEventListener('error', (event) => window.__reportFrameError(event.message));
+  });
+  const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
+  await expect(app.locator('.cx-home-scene-slot .cx-weather-scene')).toBeVisible();
+
+  // Home Assistant's panel changes the frame's width as its sidebar and
+  // layout settle; the hero and the scene's canvas then resize together.
+  const frame = page.locator('#ha-dashboard-frame');
+  for (const width of [1200, 1000, 760, 1350]) {
+    await frame.evaluate((element, value) => {
+      element.style.width = `${value}px`;
+    }, width);
+    await page.waitForTimeout(150);
+  }
+
+  expect(errors.filter((message) => message.includes('ResizeObserver'))).toEqual([]);
+});
