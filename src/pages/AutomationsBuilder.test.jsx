@@ -237,6 +237,27 @@ describe('automations workspace', () => {
     ]);
   });
 
+  it('runs several actions in order, each after its own wait', async () => {
+    const workspace = renderWorkspace();
+    openBuilder();
+    composeAutomation();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add another action' }));
+    fireEvent.click(screen.getByRole('button', { name: /Turn off Sufragerie/i }));
+    // The second action's own "After...": the first one is the first link.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add "After..."' }).at(-1));
+    fireEvent.change(screen.getAllByLabelText('After').at(-1), { target: { value: '120' } });
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(workspace.onCallRest).toHaveBeenCalledTimes(1));
+    const [, , payload] = workspace.onCallRest.mock.calls[0];
+    expect(payload.action).toEqual([
+      { action: 'light.turn_on', target: { entity_id: 'light.sufragerie' } },
+      { delay: '00:02:00' },
+      { action: 'light.turn_off', target: { entity_id: 'light.sufragerie' } },
+    ]);
+  });
+
   it('keeps no record when the write fails, and says why', async () => {
     const onCallRest = vi.fn().mockRejectedValue(new Error('Message malformed: bad trigger'));
     const workspace = renderWorkspace({ onCallRest });

@@ -3,15 +3,9 @@ import { ChevronDown, Clock3, Plus, X } from 'lucide-react';
 import { IconGlyph } from './IconGlyph';
 import { SegmentedControl } from '../../components/compact';
 import { useI18n } from '../../i18n/I18nProvider';
-import { temperatureActionLabel } from './options/entityOptions';
-import { lowerFirst } from './options/entityText';
-import {
-  WEEKDAYS,
-  isScheduleCondition,
-  normalizeWeekdays,
-  weekdayName,
-  withScheduleValues,
-} from './options/scheduleConditions';
+import { ScheduleConditionFields, TemperatureField, ThresholdField } from './builder/BuilderFields';
+import { isThreshold } from './options/numericOptions';
+import { isScheduleCondition } from './options/scheduleConditions';
 
 function NarrativePill({ value, placeholder, onClick }) {
   return (
@@ -55,116 +49,6 @@ function SequenceTimerPill({ label, value, onChange, onClear }) {
   );
 }
 
-/**
- * The values of a condition on the clock, edited under its pill: the two ends
- * of a window of the day, or the days of the week it holds on.
- */
-function ScheduleConditionFields({ condition, onChange }) {
-  const { t, locale } = useI18n();
-  const afterId = React.useId();
-  const beforeId = React.useId();
-  const update = (patch) => onChange(withScheduleValues(condition, patch, t, locale));
-
-  if (condition.conditionType === 'time') {
-    const sameEnds = Boolean(condition.after) && condition.after === condition.before;
-    return (
-      <div className="cx-builder-schedule">
-        <div className="cx-builder-schedule__times">
-          <div className="cx-builder-field">
-            <label htmlFor={afterId} className="cx-builder-label">{t('automations.builder.timeFrom')}</label>
-            <input
-              id={afterId}
-              type="time"
-              value={condition.after ?? ''}
-              onChange={(eventInput) => update({ after: eventInput.target.value })}
-              className="cx-builder-input"
-            />
-          </div>
-          <div className="cx-builder-field">
-            <label htmlFor={beforeId} className="cx-builder-label">{t('automations.builder.timeTo')}</label>
-            <input
-              id={beforeId}
-              type="time"
-              value={condition.before ?? ''}
-              onChange={(eventInput) => update({ before: eventInput.target.value })}
-              className="cx-builder-input"
-            />
-          </div>
-        </div>
-        {sameEnds ? (
-          <p className="cx-builder-hint" role="alert">{t('automations.builder.timeWindowSame')}</p>
-        ) : null}
-      </div>
-    );
-  }
-
-  const days = normalizeWeekdays(condition.weekdays);
-  const toggleDay = (day) =>
-    update({ weekdays: days.includes(day) ? days.filter((item) => item !== day) : [...days, day] });
-  return (
-    <div className="cx-builder-schedule">
-      <div className="cx-builder-days" role="group" aria-label={t('automations.builder.daysLabel')}>
-        {WEEKDAYS.map((day) => (
-          <button
-            key={day}
-            type="button"
-            className="cx-builder-day"
-            aria-pressed={days.includes(day) ? 'true' : 'false'}
-            aria-label={weekdayName(day, locale)}
-            onClick={() => toggleDay(day)}
-          >
-            {weekdayName(day, locale, 'short')}
-          </button>
-        ))}
-      </div>
-      {days.length === 0 ? (
-        <p className="cx-builder-hint" role="alert">{t('automations.builder.daysRequired')}</p>
-      ) : null}
-    </div>
-  );
-}
-
-/** A thermostat's target, edited under the action that sets it. */
-function TemperatureField({ action, onChange }) {
-  const { t, locale } = useI18n();
-  const inputId = React.useId();
-  const value = action.serviceData?.temperature ?? '';
-  const setTemperature = (temperature) => {
-    const label = temperatureActionLabel(action.entityName ?? '', temperature, t);
-    onChange({
-      ...action,
-      label,
-      phrase: lowerFirst(label, locale),
-      serviceData: { ...action.serviceData, temperature },
-    });
-  };
-  return (
-    <div className="cx-builder-timer">
-      <label htmlFor={inputId} className="cx-builder-timer__label">{t('automations.builder.temperatureLabel')}</label>
-      <input
-        id={inputId}
-        type="number"
-        min={5}
-        max={35}
-        step={0.5}
-        value={value}
-        onChange={(eventInput) => {
-          const parsed = Number.parseFloat(eventInput.target.value);
-          if (Number.isFinite(parsed)) setTemperature(parsed);
-        }}
-        // Typed digit by digit, a value passes through numbers out of range
-        // ("2" on the way to "21"), so it is brought into range on leaving.
-        onBlur={() => {
-          const current = Number.parseFloat(String(value));
-          setTemperature(Number.isFinite(current) ? Math.min(35, Math.max(5, current)) : 22);
-        }}
-        className="cx-builder-timer__input"
-      />
-      <span className="cx-builder-timer__unit" aria-hidden="true">°</span>
-    </div>
-  );
-}
-
 function AddLink({ onClick, children }) {
   return (
     <button type="button" onClick={onClick} className="cx-builder-add">
@@ -192,18 +76,19 @@ export function BuilderPanel({
   onRemoveCondition,
   onConditionChange,
   onClearConditions,
-  action,
+  onEventChange,
+  actions,
   onActionChange,
+  onOpenActionMenuAt,
+  onAddAction,
+  onRemoveAction,
   showCondition,
   onOpenEventMenu,
-  onOpenActionMenu,
   onShowCondition,
   eventPersistenceSeconds,
   onEventPersistenceSecondsChange,
   conditionPersistenceSeconds,
   onConditionPersistenceSecondsChange,
-  actionDelaySeconds,
-  onActionDelaySecondsChange,
   narrativePreview,
   canSave,
   onSave,
@@ -221,9 +106,16 @@ export function BuilderPanel({
   const safeConditions = Array.isArray(conditions) ? conditions : [];
   // "Valid for" is how long an entity has been in its state, so it needs a
   // condition on an entity.
-  const hasStateCondition = safeConditions.some((item) => !isScheduleCondition(item));
+  const hasStateCondition = safeConditions.some(
+    (item) => !isScheduleCondition(item) && !isThreshold(item),
+  );
   const eventSupportsPersistence =
-    event?.triggerType === 'state' || event?.triggerConfig?.trigger === 'state';
+    event?.triggerType === 'state' ||
+    event?.triggerType === 'numeric' ||
+    event?.triggerConfig?.trigger === 'state';
+  const safeActions = Array.isArray(actions) ? actions : [];
+  const setDelayAt = (index, seconds) =>
+    onActionChange(index, { ...safeActions[index], delaySeconds: seconds });
 
   return (
     <div className="cx-builder">
@@ -262,6 +154,9 @@ export function BuilderPanel({
               className="cx-builder-input"
             />
           </div>
+        ) : null}
+        {event && isThreshold(event) ? (
+          <ThresholdField option={event} kind="trigger" onChange={onEventChange} />
         ) : null}
         {event?.triggerType === 'manual_event' ? (
           <p className="cx-builder-hint">{t('automations.builder.manualTriggerNote')}</p>
@@ -331,6 +226,13 @@ export function BuilderPanel({
                     onChange={(next) => onConditionChange(index, next)}
                   />
                 ) : null}
+                {isThreshold(conditionItem) ? (
+                  <ThresholdField
+                    option={conditionItem}
+                    kind="condition"
+                    onChange={(next) => onConditionChange(index, next)}
+                  />
+                ) : null}
               </div>
             ))}
             {hasStateCondition && conditionPersistenceSeconds > 0 ? (
@@ -353,24 +255,56 @@ export function BuilderPanel({
 
       <section className="cx-builder-step">
         <h3 className="cx-builder-step__title">{t('automations.builder.then')}</h3>
-        <NarrativePill
-          value={action}
-          placeholder={t('automations.builder.actionPlaceholder')}
-          onClick={onOpenActionMenu}
-        />
-        {action?.valueKind === 'temperature' ? (
-          <TemperatureField action={action} onChange={onActionChange} />
-        ) : null}
-        {actionDelaySeconds > 0 ? (
-          <SequenceTimerPill
-            label={t('automations.builder.timerAfter')}
-            value={actionDelaySeconds}
-            onChange={onActionDelaySecondsChange}
-            onClear={() => onActionDelaySecondsChange(0)}
+        {safeActions.length === 0 ? (
+          <NarrativePill
+            value={null}
+            placeholder={t('automations.builder.actionPlaceholder')}
+            onClick={onAddAction}
           />
-        ) : (
-          <AddLink onClick={() => onActionDelaySecondsChange(10)}>{t('automations.builder.addAfter')}</AddLink>
-        )}
+        ) : null}
+        {safeActions.map((actionItem, index) => {
+          const delay = Math.max(0, Number(actionItem.delaySeconds ?? 0) || 0);
+          return (
+            <div key={`${actionItem.id}-${index}`} className="cx-builder-condition">
+              {index > 0 ? (
+                <span className="cx-builder-condition__joint">{t('automations.builder.thenAlso')}</span>
+              ) : null}
+              {delay > 0 ? (
+                <SequenceTimerPill
+                  label={t('automations.builder.timerAfter')}
+                  value={delay}
+                  onChange={(seconds) => setDelayAt(index, seconds)}
+                  onClear={() => setDelayAt(index, 0)}
+                />
+              ) : (
+                <AddLink onClick={() => setDelayAt(index, 10)}>{t('automations.builder.addAfter')}</AddLink>
+              )}
+              <div className="cx-builder-condition__row">
+                <NarrativePill
+                  value={actionItem}
+                  placeholder={t('automations.builder.actionPlaceholder')}
+                  onClick={() => onOpenActionMenuAt(index)}
+                />
+                {safeActions.length > 1 ? (
+                  <button
+                    type="button"
+                    onClick={() => onRemoveAction(index)}
+                    className="cx-builder-icon-button"
+                    aria-label={t('automations.builder.removeAction')}
+                  >
+                    <X size={16} strokeWidth={2} aria-hidden="true" />
+                  </button>
+                ) : null}
+              </div>
+              {actionItem.valueKind === 'temperature' ? (
+                <TemperatureField action={actionItem} onChange={(next) => onActionChange(index, next)} />
+              ) : null}
+            </div>
+          );
+        })}
+        {safeActions.length > 0 ? (
+          <AddLink onClick={onAddAction}>{t('automations.builder.addAction')}</AddLink>
+        ) : null}
       </section>
 
       <div className="cx-builder-preview">

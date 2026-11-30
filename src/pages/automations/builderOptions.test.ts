@@ -5,7 +5,14 @@ import type { ActionOption, ConditionOption, EventOption, Translate } from './au
 import { planAutomationSave, type SavableDraft } from './builder/automationSavePlan';
 import { buildNarrativePreview } from './builder/narrativePreview';
 import { toHaAction, toHaCondition, toHaTrigger } from './ha/haAutomationPayload';
+import { recordActions } from './automationTypes';
+import { createBuilderRecord } from './builder/automationSavePlan';
 import { createActionOptions, createConditionOptions, createEventOptions } from './options/entityOptions';
+import {
+  createThresholdConditionOptions,
+  createThresholdEventOptions,
+  withThresholdValue,
+} from './options/numericOptions';
 import {
   createScheduleConditionTemplates,
   describeScheduleCondition,
@@ -37,6 +44,11 @@ const states: HaEntityStateMap = {
   'climate.living': entity('climate.living', 'heat', { friendly_name: 'Living room' }),
   'lock.front': entity('lock.front', 'locked', { friendly_name: 'Front lock' }),
   'sun.sun': entity('sun.sun', 'below_horizon', { friendly_name: 'Sun' }),
+  'sensor.living_temperature': entity('sensor.living_temperature', '21.46', {
+    friendly_name: 'Living temperature',
+    unit_of_measurement: '°C',
+  }),
+  'sensor.last_boot': entity('sensor.last_boot', '2026-11-30T08:00:00+00:00', { friendly_name: 'Last boot' }),
 };
 
 const byId = <T extends { id: string }>(options: T[], id: string) => {
@@ -159,7 +171,7 @@ describe('a whole automation', () => {
 
   const draft: SavableDraft = {
     event,
-    action,
+    actions: [action],
     conditions: [night, window],
     conditionLogic: 'or',
     showCondition: true,
@@ -167,7 +179,6 @@ describe('a whole automation', () => {
     eventTime: '19:00',
     eventPersistenceSeconds: 0,
     conditionPersistenceSeconds: 0,
-    actionDelaySeconds: 0,
   };
 
   it('reads as one sentence', () => {
@@ -204,5 +215,83 @@ describe('a whole automation', () => {
       t,
     );
     expect(result).toEqual({ error: t('automations.error.invalidConditions') });
+  });
+});
+
+describe('thresholds on a measurement', () => {
+  const events = createThresholdEventOptions(states, t, 'en');
+  const conditions = createThresholdConditionOptions(states, t, 'en');
+
+  it('offers above and below for a sensor with a number and a unit, starting at its value', () => {
+    expect(events.map((option) => option.id)).toEqual([
+      'ha-event-sensor.living_temperature-above',
+      'ha-event-sensor.living_temperature-below',
+    ]);
+    expect(events[0]).toMatchObject({ label: 'Living temperature rises above 21.5 °C', triggerType: 'numeric' });
+  });
+
+  it('writes a numeric_state trigger with the value chosen, held for a while if asked', () => {
+    const rises = withThresholdValue(byId(events, 'ha-event-sensor.living_temperature-above'), 25, 'trigger', t, 'en');
+    expect(rises.label).toBe('Living temperature rises above 25 °C');
+    expect(toHaTrigger(rises, { persistenceSeconds: 300 })).toEqual({
+      trigger: 'numeric_state',
+      entity_id: 'sensor.living_temperature',
+      above: 25,
+      for: '00:05:00',
+    });
+  });
+
+  it('writes a numeric_state condition, without a duration Home Assistant would refuse', () => {
+    const cold = withThresholdValue(byId(conditions, 'ha-condition-sensor.living_temperature-below'), 19, 'condition', t, 'en');
+    expect(cold.phrase).toBe('Living temperature is below 19 °C');
+    expect(toHaCondition(cold, { persistenceSeconds: 30 })).toEqual({
+      condition: 'numeric_state',
+      entity_id: 'sensor.living_temperature',
+      below: 19,
+    });
+  });
+});
+
+describe('several actions', () => {
+  const actions = createActionOptions(states, t, 'en');
+  const event = byId(createEventOptions(states, t, 'en'), 'ha-event-binary_sensor.front_door-on') as EventOption;
+  const on = { ...byId(actions, 'ha-action-light.hall-on'), delaySeconds: 0 };
+  const off = { ...byId(actions, 'ha-action-light.hall-off'), delaySeconds: 300 };
+  const draft: SavableDraft = {
+    event,
+    actions: [on, off],
+    conditions: [],
+    conditionLogic: 'and',
+    showCondition: false,
+    automationName: '',
+    eventTime: '19:00',
+    eventPersistenceSeconds: 0,
+    conditionPersistenceSeconds: 0,
+  };
+
+  it('runs each action after its own wait', () => {
+    const result = planAutomationSave(draft, null, t);
+    if (!('plan' in result)) throw new Error(result.error);
+    expect(result.plan.payload.action).toEqual([
+      { action: 'light.turn_on', target: { entity_id: 'light.hall' } },
+      { delay: '00:05:00' },
+      { action: 'light.turn_off', target: { entity_id: 'light.hall' } },
+    ]);
+  });
+
+  it('reads every action in the sentence, and keeps the first where older devices look', () => {
+    expect(buildTitle(draft, t)).toBe('When Front door opens, then turn on Hall light and turn off Hall light');
+    expect(buildNarrativePreview(draft, t)).toBe(
+      'When Front door opens, then turn on Hall light, then after 300s turn off Hall light.',
+    );
+    const result = planAutomationSave(draft, null, t);
+    if (!('plan' in result)) throw new Error(result.error);
+    const record = createBuilderRecord(draft, result.plan, { now: 1, editingId: null, currentRecord: null, linked: null });
+    expect(record.action.id).toBe(on.id);
+    expect(record.actions?.map((item) => item.delaySeconds)).toEqual([0, 300]);
+  });
+
+  it('reads a record from before several actions as its one action and delay', () => {
+    expect(recordActions({ action: on, actionDelaySeconds: 10 })).toEqual([{ ...on, delaySeconds: 10 }]);
   });
 });

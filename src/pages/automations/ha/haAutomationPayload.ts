@@ -74,6 +74,19 @@ export function toHaTrigger(
     };
   }
 
+  if (eventOption?.triggerType === 'numeric') {
+    const numeric = eventOption.numeric;
+    if (!eventOption.entityId || !numeric || !Number.isFinite(numeric.value)) {
+      return null;
+    }
+    return {
+      trigger: 'numeric_state',
+      entity_id: eventOption.entityId,
+      [numeric.direction]: numeric.value,
+      ...(triggerPersistence ? { for: triggerPersistence } : {}),
+    };
+  }
+
   if (eventOption?.triggerType === 'manual_event') {
     const eventType = String(context.manualEventType ?? '').trim();
     if (!eventType) {
@@ -121,6 +134,13 @@ type HaStateCondition = {
   for?: string;
 };
 
+type HaNumericCondition = {
+  condition: 'numeric_state';
+  entity_id: string;
+  above?: number;
+  below?: number;
+};
+
 type HaTimeCondition = {
   condition: 'time';
   after?: string;
@@ -136,7 +156,14 @@ type HaTimeCondition = {
 export function toHaCondition(
   conditionOption: ConditionOption | null | undefined,
   context: { persistenceSeconds?: number } = {},
-): HaStateCondition | HaTimeCondition | null {
+): HaStateCondition | HaNumericCondition | HaTimeCondition | null {
+  if (conditionOption?.conditionType === 'numeric') {
+    const numeric = conditionOption.numeric;
+    if (!conditionOption.entityId || !numeric || !Number.isFinite(numeric.value)) {
+      return null;
+    }
+    return { condition: 'numeric_state', entity_id: conditionOption.entityId, [numeric.direction]: numeric.value };
+  }
   if (conditionOption?.conditionType === 'time') {
     const after = toHaTime(conditionOption.after);
     const before = toHaTime(conditionOption.before);
@@ -155,8 +182,8 @@ export function toHaCondition(
   if (!conditionOption?.entityId) {
     return null;
   }
-  // "Valid for" is how long an entity has been in its state; the clock has no
-  // such duration, so it only ever applies here.
+  // "Valid for" is how long an entity has been in its state; Home Assistant's
+  // numeric and time conditions take no duration, so it only ever applies here.
   const conditionPersistence = toHaDurationFromSeconds(context.persistenceSeconds ?? 0);
   const nextCondition: HaStateCondition = {
     condition: 'state',

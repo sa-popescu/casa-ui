@@ -32,6 +32,15 @@
   automation reads as one ("When the hall motion detects motion, but only
   if it is night, then turn on the hall light"). Automations saved before
   keep their trigger, conditions and action as they were.
+- An automation can do several things in order, each after its own wait
+  ("turn on the hall light, then after 300 s turn it off"). Records keep
+  their first action where an older Casa UI looks for it, so a screen not
+  yet updated still lists them.
+- Thresholds on measurements: a sensor with a number and a unit
+  (temperature, humidity, power, light) can start an automation when it
+  rises above or drops below a value chosen in the builder, for at least a
+  while if asked, and a condition can check that it is above or below one.
+  They are written as Home Assistant's numeric_state trigger and condition.
 
 ## 1.11.1 - 2026-11-30
 

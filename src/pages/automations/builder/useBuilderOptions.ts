@@ -10,6 +10,7 @@ import {
   createConditionOptions,
   createEventOptions,
 } from '../options/entityOptions';
+import { createThresholdConditionOptions, createThresholdEventOptions } from '../options/numericOptions';
 import { createScheduleConditionTemplates } from '../options/scheduleConditions';
 import { createTemplateEvents, withTemplates } from '../options/templateEvents';
 
@@ -19,7 +20,10 @@ export function useBuilderOptions(haStates: HaEntityStateMap) {
   const eventOptions = React.useMemo(
     () =>
       withTemplates(
-        createEventOptions(haStates, t, locale),
+        [
+          ...createEventOptions(haStates, t, locale),
+          ...createThresholdEventOptions(haStates, t, locale),
+        ],
         createTemplateEvents(t),
         'tpl-event',
       ),
@@ -31,6 +35,7 @@ export function useBuilderOptions(haStates: HaEntityStateMap) {
   const conditionOptions = React.useMemo(
     () => [
       ...createConditionOptions(haStates, t, locale),
+      ...createThresholdConditionOptions(haStates, t, locale),
       ...createScheduleConditionTemplates(t, locale),
     ],
     [haStates, locale, t],
