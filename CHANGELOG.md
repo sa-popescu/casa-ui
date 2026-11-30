@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.1 - 2026-11-30
+
+### Fixed
+
+- The update card in Settings also finds Casa UI's update when Home
+  Assistant's Marketplace (HACS in Home Assistant from 2026.11) gives its
+  update no release link or title, by the update's name.
+
 ## 1.13.0 - 2026-11-30
 
 ### Added

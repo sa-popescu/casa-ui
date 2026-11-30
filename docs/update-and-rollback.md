@@ -14,20 +14,22 @@ Updated: 2026-11-30 (release 1.13.0)
 
 From 1.13.0, an administrator updates Casa UI from Settings:
 
-1. When HACS has found a newer release, a card at the top of Settings shows
-   it. Tap Update; HACS downloads and installs it.
+1. When a newer release has been found, a card at the top of Settings shows
+   it. Tap Update; it is downloaded and installed.
 2. The card then asks to restart Home Assistant. Tap the button; Casa UI
    reloads itself once Home Assistant is back.
 3. Other screens (wall tablets, phones) show a Reload button in Settings
    until they are reloaded or reopened.
 
-HACS checks GitHub for new releases on its own schedule, so a release can
-take a few hours to appear. To look now, open HACS, then Casa UI, then the
-menu, and choose "Update information".
+From Home Assistant 2026.11, HACS is part of Home Assistant as the
+Marketplace (Settings, Marketplace), and what HACS installed moves there by
+itself, Casa UI included. The Marketplace looks for new releases of a
+repository added from a link every 48 hours, so a release can take up to two
+days to appear. Its update also shows under Settings, Updates.
 
-## Update through HACS
+## Update through HACS or the Marketplace
 
-1. Open HACS and select Casa UI.
+1. Open HACS (from Home Assistant 2026.11: Settings, Updates) and select Casa UI.
 2. Install the offered release.
 3. Restart Home Assistant when requested.
 4. Hard-refresh the browser or fully reopen the Home Assistant app.
