@@ -253,7 +253,9 @@ async def test_the_device_registry_shows_a_casa_ui_browser_under_the_entry(
 
     assert device is not None
     assert (device.name, device.manufacturer, device.model) == ("Casa UI Kitchen tablet", "Casa UI", "Browser")
-    assert device.config_entries == {casaui_entry.entry_id}
+    # config_entry_id, not config_entries: a device belongs to one entry, and
+    # Home Assistant 2026.10 refuses the old set outright.
+    assert device.config_entry_id == casaui_entry.entry_id
 
 
 async def test_each_entity_is_named_after_the_device_and_the_english_text_for_what_it_shows(
@@ -688,15 +690,24 @@ async def test_home_assistant_s_own_address_becomes_a_path_and_another_port_ther
     assert another_port.startswith(f"{STREAM_URL_PREFIX}/")
 
 
-async def test_a_media_source_id_is_resolved_to_a_signed_path_and_stays_the_content_id(
-    hass: HomeAssistant, tmp_path: Path, live_page: MockHAClientWebSocket
-) -> None:
+@pytest.fixture
+async def local_media(hass: HomeAssistant, tmp_path: Path) -> None:
+    """A media folder with one song, and media_source set up to serve it.
+
+    A fixture, so a test can ask for it before the page: media_source adds its
+    own web routes, and from Home Assistant 2026.10 it can do that only before
+    the first client starts the web server.
+    """
     media = tmp_path / "media"
     media.mkdir()
     (media / "song.mp3").write_bytes(b"ID3")
     hass.config.media_dirs = {"local": str(media)}
     assert await async_setup_component(hass, "media_source", {})
 
+
+async def test_a_media_source_id_is_resolved_to_a_signed_path_and_stays_the_content_id(
+    hass: HomeAssistant, local_media: None, live_page: MockHAClientWebSocket
+) -> None:
     await play(hass, "media-source://media_source/local/song.mp3")
     await report(live_page, playback="playing")
 

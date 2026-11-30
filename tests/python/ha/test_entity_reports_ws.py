@@ -9,7 +9,7 @@ and a refusal for a call outside 1 to 50 distinct entity ids.
 
 from __future__ import annotations
 
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any
 
 from freezegun.api import FrozenDateTimeFactory
@@ -17,6 +17,7 @@ from pytest_homeassistant_custom_component.typing import MockHAClientWebSocket, 
 
 from homeassistant.core import HomeAssistant
 from homeassistant.setup import async_setup_component
+from homeassistant.util import dt as dt_util
 
 from custom_components.casaui.entity_reports import (
     LAST_REPORTED_TYPE,
@@ -42,12 +43,18 @@ async def ask(client: MockHAClientWebSocket, entity_ids: Any) -> dict[str, Any]:
 async def test_answers_the_last_report_a_repeated_value_included(
     hass: HomeAssistant, hass_ws_client: WebSocketGenerator, freezer: FrozenDateTimeFactory
 ) -> None:
-    freezer.move_to("2026-10-19 10:00:00+00:00")
+    # The client connects first, at the real now. Its access token is issued
+    # at the real now and lives 30 minutes, so a clock moved before or two
+    # hours past it turns the login away (auth_invalid). Once in, the
+    # connection stays in, and the clock can move.
+    client = await client_for(hass, hass_ws_client)
+    changed = dt_util.utcnow().replace(microsecond=0)
+    reported_at = changed + timedelta(hours=2)
+    freezer.move_to(changed)
     hass.states.async_set(SENSOR, "22.5", {"unit_of_measurement": "°C"})
     # Two hours on, the sensor wakes and finds the room as it was.
-    freezer.move_to("2026-10-19 12:00:00+00:00")
+    freezer.move_to(reported_at)
     hass.states.async_set(SENSOR, "22.5", {"unit_of_measurement": "°C"})
-    client = await client_for(hass, hass_ws_client)
 
     reply = await ask(client, [SENSOR, "sensor.not_there"])
 
@@ -55,10 +62,10 @@ async def test_answers_the_last_report_a_repeated_value_included(
     reported = reply["result"]["last_reported"]
     # Only the entity that exists, at the second report, not at the change.
     assert list(reported) == [SENSOR]
-    assert datetime.fromisoformat(reported[SENSOR]) == datetime.fromisoformat("2026-10-19T12:00:00+00:00")
+    assert datetime.fromisoformat(reported[SENSOR]) == reported_at
     state = hass.states.get(SENSOR)
     assert state is not None
-    assert state.last_changed == datetime.fromisoformat("2026-10-19T10:00:00+00:00")
+    assert state.last_changed == changed
 
 
 async def test_refuses_a_call_outside_one_to_fifty_distinct_entities(
