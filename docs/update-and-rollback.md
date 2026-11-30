@@ -1,6 +1,6 @@
 # Updates and rollback
 
-Updated: 2026-11-30 (release 1.11.1)
+Updated: 2026-11-30 (release 1.13.0)
 
 ## Before updating
 
@@ -9,6 +9,21 @@ Updated: 2026-11-30 (release 1.11.1)
 3. Read the new release notes in `CHANGELOG.md`.
 4. Confirm that the GitHub Release contains `casaui.zip` and `SHA256SUMS`.
 5. Remember that backups and synchronization exclude tokens, PINs, codes, and passkeys.
+
+## Update from Casa UI
+
+From 1.13.0, an administrator updates Casa UI from Settings:
+
+1. When HACS has found a newer release, a card at the top of Settings shows
+   it. Tap Update; HACS downloads and installs it.
+2. The card then asks to restart Home Assistant. Tap the button; Casa UI
+   reloads itself once Home Assistant is back.
+3. Other screens (wall tablets, phones) show a Reload button in Settings
+   until they are reloaded or reopened.
+
+HACS checks GitHub for new releases on its own schedule, so a release can
+take a few hours to appear. To look now, open HACS, then Casa UI, then the
+menu, and choose "Update information".
 
 ## Update through HACS
 

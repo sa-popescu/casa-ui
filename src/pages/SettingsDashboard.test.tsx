@@ -259,6 +259,89 @@ describe('SettingsDashboard hub', () => {
     expect(within(screen.getByRole('dialog', { name: 'Centro aggiornamenti' })).getByText('Zigbee2MQTT')).toBeTruthy();
   });
 
+  describe('Casa UI update', () => {
+    const casaUi = (state: string, installed: string, latest: string) => ({
+      'update.casa_ui_update': {
+        state,
+        rawAttributes: {
+          title: 'Casa UI',
+          installed_version: installed,
+          latest_version: latest,
+          release_url: 'https://github.com/sa-popescu/casa-ui/releases/v1.13.0',
+        },
+      },
+    });
+    const panels = (version: string) => vi.fn(async () => ({ casaui: { config: { version } } }));
+
+    beforeEach(() => {
+      vi.stubGlobal('__APP_VERSION__', '1.12.0');
+      window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'ro');
+    });
+
+    it('installs the release HACS offers from the top of Settings', () => {
+      const onCallService = vi.fn(async () => true);
+      render(
+        <DashboardSecurityProvider value={security}>
+          <SettingsDashboard
+            {...baseProps}
+            haStates={casaUi('on', 'v1.12.0', 'v1.13.0')}
+            onCallService={onCallService}
+            onCallHaApi={panels('1.12.0')}
+            navigationRoute="/settings"
+          />
+        </DashboardSecurityProvider>,
+      );
+      const card = screen.getByTestId('casaui-update-card');
+      expect(within(card).getByText('Casa UI 1.13.0 este disponibil')).toBeTruthy();
+      expect(within(card).getByRole('link', { name: /Ce e nou/ }).getAttribute('href')).toContain('/releases/v1.13.0');
+      fireEvent.click(within(card).getByRole('button', { name: /Actualizează/ }));
+      expect(onCallService).toHaveBeenCalledWith('update', 'install', { entity_id: 'update.casa_ui_update' });
+    });
+
+    it('asks to restart Home Assistant after the install', async () => {
+      const onCallService = vi.fn(async () => true);
+      render(
+        <DashboardSecurityProvider value={security}>
+          <SettingsDashboard
+            {...baseProps}
+            haStates={casaUi('off', 'v1.13.0', 'v1.13.0')}
+            onCallService={onCallService}
+            onCallHaApi={panels('1.12.0')}
+            navigationRoute="/settings"
+          />
+        </DashboardSecurityProvider>,
+      );
+      const card = await screen.findByTestId('casaui-update-card');
+      expect(within(card).getByText('Casa UI 1.13.0 este instalat')).toBeTruthy();
+      fireEvent.click(within(card).getByRole('button', { name: /Repornește Home Assistant/ }));
+      expect(onCallService).toHaveBeenCalledWith('homeassistant', 'restart', {});
+    });
+
+    it('asks to reload once Home Assistant runs the new release', async () => {
+      render(
+        <DashboardSecurityProvider value={householdMember}>
+          <SettingsDashboard
+            {...baseProps}
+            haStates={casaUi('off', 'v1.13.0', 'v1.13.0')}
+            onCallHaApi={panels('1.13.0')}
+            navigationRoute="/settings"
+          />
+        </DashboardSecurityProvider>,
+      );
+      expect(await screen.findByText('Rulează Casa UI 1.13.0')).toBeTruthy();
+      expect(screen.getByRole('button', { name: /Reîncarcă/ })).toBeTruthy();
+    });
+
+    it('offers a household member no install', () => {
+      render(
+        <DashboardSecurityProvider value={householdMember}>
+          <SettingsDashboard {...baseProps} haStates={casaUi('on', 'v1.12.0', 'v1.13.0')} navigationRoute="/settings" />
+        </DashboardSecurityProvider>,
+      );
+      expect(screen.queryByTestId('casaui-update-card')).toBeNull();
+    });
+  });
+
   it('opens House health from its row, with the count on it', () => {
     const onNavigate = vi.fn();
     const lowBattery = {
