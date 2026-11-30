@@ -1,6 +1,6 @@
 /**
  * The suggested triggers of the builder (start by hand, at a time, at
- * sunset) and how they are listed beside the live Home Assistant entities.
+ * sunset or sunrise) and how they are listed beside the live Home Assistant entities.
  */
 import type { EventOption, Translate } from '../automationTypes';
 
@@ -38,6 +38,15 @@ export function createTemplateEvents(t: Translate): EventOption[] {
       keywords: t('automations.template.sunset.keywords'),
       group: t('automations.group.schedule'),
       triggerConfig: { trigger: 'sun', event: 'sunset' },
+    },
+    {
+      id: 'e5',
+      label: t('automations.template.sunrise.label'),
+      icon: 'Sunset',
+      description: t('automations.template.sunrise.description'),
+      keywords: t('automations.template.sunrise.keywords'),
+      group: t('automations.group.schedule'),
+      triggerConfig: { trigger: 'sun', event: 'sunrise' },
     },
   ];
 }

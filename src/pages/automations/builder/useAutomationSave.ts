@@ -33,7 +33,7 @@ export function useAutomationSave({
   const [isSaving, setIsSaving] = React.useState(false);
   const {
     event,
-    action,
+    actions,
     conditions,
     conditionLogic,
     showCondition,
@@ -41,14 +41,13 @@ export function useAutomationSave({
     eventTime,
     eventPersistenceSeconds,
     conditionPersistenceSeconds,
-    actionDelaySeconds,
     editingId,
     setBuilderError,
     cancelEdit,
   } = draft;
 
   const saveAutomation = React.useCallback(async () => {
-    if (!event || !action || isSaving) {
+    if (!event || actions.length === 0 || isSaving) {
       return;
     }
     if (!canWriteAutomations) {
@@ -64,7 +63,7 @@ export function useAutomationSave({
 
     const savableDraft = {
       event,
-      action,
+      actions,
       conditions,
       conditionLogic,
       showCondition,
@@ -72,7 +71,6 @@ export function useAutomationSave({
       eventTime,
       eventPersistenceSeconds,
       conditionPersistenceSeconds,
-      actionDelaySeconds,
     };
     const planned = planAutomationSave(savableDraft, currentRecord, t);
     if ('error' in planned) {
@@ -118,8 +116,7 @@ export function useAutomationSave({
       setIsSaving(false);
     }
   }, [
-    action,
-    actionDelaySeconds,
+    actions,
     automationName,
     canWriteAutomations,
     cancelEdit,

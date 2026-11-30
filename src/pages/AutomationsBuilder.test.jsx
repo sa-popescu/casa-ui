@@ -93,9 +93,9 @@ function renderWorkspace(overrides = {}) {
 
 function composeAutomation() {
   fireEvent.click(screen.getByRole('button', { name: '[ Select trigger ]' }));
-  fireEvent.click(screen.getByRole('button', { name: /Hol intrare miscare/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Hol intrare miscare turns on/i }));
   fireEvent.click(screen.getByRole('button', { name: '[ Select action ]' }));
-  fireEvent.click(screen.getByRole('button', { name: /Sufragerie/i }));
+  fireEvent.click(screen.getByRole('button', { name: /Turn on Sufragerie/i }));
 }
 
 const openBuilder = () => fireEvent.click(screen.getByRole('button', { name: 'New automation' }));
@@ -132,7 +132,9 @@ describe('automations workspace', () => {
     // Actions come only from entities this home has; there are no invented
     // suggestions left to fill an empty "suggested" tab with.
     fireEvent.click(within(sheet).getByRole('button', { name: '[ Select action ]' }));
-    expect(screen.getByText('Sufragerie')).toBeTruthy();
+    // An entity is offered once per thing it can do.
+    expect(screen.getByText('Turn on Sufragerie')).toBeTruthy();
+    expect(screen.getByText('Turn off Sufragerie')).toBeTruthy();
     expect(screen.queryByText(/Suggested \(action\)/)).toBeNull();
   });
 
@@ -149,7 +151,7 @@ describe('automations workspace', () => {
     const configId = path.slice(CONFIG_PREFIX.length);
     expect(configId).toMatch(/^[A-Za-z0-9_-]{1,128}$/);
     expect(payload.trigger).toEqual([
-      { trigger: 'state', entity_id: 'binary_sensor.hol_intrare_miscare' },
+      { trigger: 'state', entity_id: 'binary_sensor.hol_intrare_miscare', to: 'on' },
     ]);
     expect(payload.action).toEqual([
       { action: 'light.turn_on', target: { entity_id: 'light.sufragerie' } },
@@ -208,6 +210,52 @@ describe('automations workspace', () => {
     const sheet = screen.getByRole('dialog', { name: 'Edit automation' });
     expect(within(sheet).getByDisplayValue('Hall light')).toBeTruthy();
     expect(within(sheet).getByRole('button', { name: 'Update on Home Assistant' })).toBeTruthy();
+  });
+
+  it('writes days of the week and a window of the day as Home Assistant time conditions', async () => {
+    const workspace = renderWorkspace();
+    openBuilder();
+    composeAutomation();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add "But only if..."' }));
+    fireEvent.click(screen.getByRole('button', { name: /It is the weekend/ }));
+    // Friday joins Saturday and Sunday; the label follows the days.
+    fireEvent.click(screen.getByRole('button', { name: 'Friday' }));
+    expect(screen.getByRole('button', { name: 'Friday' }).getAttribute('aria-pressed')).toBe('true');
+    expect(screen.getByText('The day is Friday, Saturday, Sunday')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add "But only if..."' }).at(-1));
+    fireEvent.click(screen.getByRole('button', { name: /The time is between 22:00 and 06:00/ }));
+    fireEvent.change(screen.getByLabelText('From'), { target: { value: '21:30' } });
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(workspace.onCallRest).toHaveBeenCalledTimes(1));
+    const [, , payload] = workspace.onCallRest.mock.calls[0];
+    expect(payload.condition).toEqual([
+      { condition: 'time', weekday: ['fri', 'sat', 'sun'] },
+      { condition: 'time', after: '21:30:00', before: '06:00:00' },
+    ]);
+  });
+
+  it('runs several actions in order, each after its own wait', async () => {
+    const workspace = renderWorkspace();
+    openBuilder();
+    composeAutomation();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add another action' }));
+    fireEvent.click(screen.getByRole('button', { name: /Turn off Sufragerie/i }));
+    // The second action's own "After...": the first one is the first link.
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add "After..."' }).at(-1));
+    fireEvent.change(screen.getAllByLabelText('After').at(-1), { target: { value: '120' } });
+
+    fireEvent.click(saveButton());
+    await waitFor(() => expect(workspace.onCallRest).toHaveBeenCalledTimes(1));
+    const [, , payload] = workspace.onCallRest.mock.calls[0];
+    expect(payload.action).toEqual([
+      { action: 'light.turn_on', target: { entity_id: 'light.sufragerie' } },
+      { delay: '00:02:00' },
+      { action: 'light.turn_off', target: { entity_id: 'light.sufragerie' } },
+    ]);
   });
 
   it('keeps no record when the write fails, and says why', async () => {

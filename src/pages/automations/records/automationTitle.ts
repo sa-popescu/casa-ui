@@ -2,6 +2,7 @@
  * How a builder record reads in the list: its sentence ("when X, if Y, do
  * Z"), used as its name when the author gave none, and a date for "last run".
  */
+import { recordActions } from '../automationTypes';
 import type { ActionOption, ConditionOption, EventOption, Translate } from '../automationTypes';
 
 // What a sentence is made of: a saved record, or the draft being composed.
@@ -11,9 +12,29 @@ export type TitleSource = {
   conditions?: (ConditionOption | null | undefined)[];
   condition?: ConditionOption | null;
   conditionLogic?: string;
-  action: ActionOption;
+  // The first action (on its own, a record from before there could be
+  // several), or every action in `actions`.
+  action?: ActionOption;
+  actions?: ActionOption[];
+  actionDelaySeconds?: number;
   showCondition?: boolean;
 };
+
+// How an option reads inside a sentence: its phrase, or, for options saved
+// before phrases existed, its label.
+export function sentencePart(option: { label?: string; phrase?: string } | null | undefined) {
+  const phrase = typeof option?.phrase === 'string' ? option.phrase.trim() : '';
+  return phrase || option?.label || '';
+}
+
+// Every action of a record in one phrase: "turn on the light and close the
+// blinds". Delays are left to the builder's own sentence; a title stays short.
+function actionsText(record: TitleSource, t: Translate) {
+  return recordActions(record)
+    .map((item) => sentencePart(item))
+    .filter(Boolean)
+    .join(t('automations.logic.joinAnd'));
+}
 
 export function buildTitle(record: TitleSource, t: Translate) {
   const eventText =
@@ -29,7 +50,7 @@ export function buildTitle(record: TitleSource, t: Translate) {
       ? [record.condition]
       : [];
   const conditionLabels = conditionsList
-    .map((item) => item?.label)
+    .map((item) => sentencePart(item))
     .filter((item) => typeof item === 'string' && item.trim());
 
   // One key per sentence shape, so translators never have to glue fragments.
@@ -43,13 +64,13 @@ export function buildTitle(record: TitleSource, t: Translate) {
             : 'automations.logic.joinAnd',
         ),
       ),
-      action: record.action.label,
+      action: actionsText(record, t),
     });
   }
 
   return t('automations.summary.withoutCondition', {
     event: eventText,
-    action: record.action.label,
+    action: actionsText(record, t),
   });
 }
 

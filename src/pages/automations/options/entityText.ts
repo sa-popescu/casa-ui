@@ -1,10 +1,9 @@
 /**
  * Small text helpers over Home Assistant entities: the domain of an entity
- * id, the name an entity is shown by, a state made readable, and the
- * normalized form the search boxes compare.
+ * id, the name an entity is shown by, the normalized form the search boxes
+ * compare, and a label made to sit inside a sentence.
  */
 import type { HaEntityState } from '../../../types/ha';
-import type { Translate } from '../automationTypes';
 
 export function toDomain(entityId: string) {
   return entityId.split('.')[0] ?? '';
@@ -26,9 +25,11 @@ export function entityLabel(entityId: string, state: HaEntityState | undefined) 
   return objectId.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
 }
 
-export function stateLabel(value: unknown, t: Translate) {
-  if (typeof value !== 'string') {
-    return t('automations.stateUpdated');
-  }
-  return value.replace(/_/g, ' ');
+// A label that starts a pill ("Turn on the hall light") made to sit inside a
+// sentence ("…, then turn on the hall light"). Only the first letter changes,
+// so the entity's own name keeps its capitals.
+export function lowerFirst(value: string, locale: string) {
+  if (!value) return value;
+  const first = value.charAt(0);
+  return first.toLocaleLowerCase(locale) + value.slice(1);
 }

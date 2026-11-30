@@ -6,6 +6,7 @@
  */
 import type { ActionOption, ConditionOption, EventOption } from '../automationTypes';
 import { normalizeName } from '../options/entityText';
+import { normalizeWeekdays } from '../options/scheduleConditions';
 
 // The id has to survive the panel bridge allow-list, which accepts at most 128
 // characters of [A-Za-z0-9_-]. The suffix keeps two automations with the same
@@ -73,6 +74,19 @@ export function toHaTrigger(
     };
   }
 
+  if (eventOption?.triggerType === 'numeric') {
+    const numeric = eventOption.numeric;
+    if (!eventOption.entityId || !numeric || !Number.isFinite(numeric.value)) {
+      return null;
+    }
+    return {
+      trigger: 'numeric_state',
+      entity_id: eventOption.entityId,
+      [numeric.direction]: numeric.value,
+      ...(triggerPersistence ? { for: triggerPersistence } : {}),
+    };
+  }
+
   if (eventOption?.triggerType === 'manual_event') {
     const eventType = String(context.manualEventType ?? '').trim();
     if (!eventType) {
@@ -120,13 +134,56 @@ type HaStateCondition = {
   for?: string;
 };
 
+type HaNumericCondition = {
+  condition: 'numeric_state';
+  entity_id: string;
+  above?: number;
+  below?: number;
+};
+
+type HaTimeCondition = {
+  condition: 'time';
+  after?: string;
+  before?: string;
+  weekday?: string[];
+};
+
+/**
+ * One condition as Home Assistant takes it, or null when it cannot be one: a
+ * state with no entity, a window whose ends are missing or equal (it would
+ * hold never or always), days of the week with no day.
+ */
 export function toHaCondition(
   conditionOption: ConditionOption | null | undefined,
   context: { persistenceSeconds?: number } = {},
-) {
+): HaStateCondition | HaNumericCondition | HaTimeCondition | null {
+  if (conditionOption?.conditionType === 'numeric') {
+    const numeric = conditionOption.numeric;
+    if (!conditionOption.entityId || !numeric || !Number.isFinite(numeric.value)) {
+      return null;
+    }
+    return { condition: 'numeric_state', entity_id: conditionOption.entityId, [numeric.direction]: numeric.value };
+  }
+  if (conditionOption?.conditionType === 'time') {
+    const after = toHaTime(conditionOption.after);
+    const before = toHaTime(conditionOption.before);
+    if (!after || !before || after === before) {
+      return null;
+    }
+    return { condition: 'time', after, before };
+  }
+  if (conditionOption?.conditionType === 'weekday') {
+    const weekday = normalizeWeekdays(conditionOption.weekdays);
+    if (weekday.length === 0) {
+      return null;
+    }
+    return { condition: 'time', weekday };
+  }
   if (!conditionOption?.entityId) {
     return null;
   }
+  // "Valid for" is how long an entity has been in its state; Home Assistant's
+  // numeric and time conditions take no duration, so it only ever applies here.
   const conditionPersistence = toHaDurationFromSeconds(context.persistenceSeconds ?? 0);
   const nextCondition: HaStateCondition = {
     condition: 'state',

@@ -1,6 +1,6 @@
 /**
  * The sentence the builder shows while an automation is being composed
- * ("when X, for N seconds, if Y, after N seconds do Z"), with a prompt in
+ * ("when X, for N seconds, if Y, after N seconds do Z, then W"), with a prompt in
  * place of each part not picked yet.
  */
 import type {
@@ -10,6 +10,7 @@ import type {
   EventOption,
   Translate,
 } from '../automationTypes';
+import { sentencePart } from '../records/automationTitle';
 import { isValidTimeValue } from './timeValue';
 
 export function buildNarrativePreview(
@@ -21,8 +22,7 @@ export function buildNarrativePreview(
     conditionLogic,
     conditionPersistenceSeconds,
     showCondition,
-    action,
-    actionDelaySeconds,
+    actions,
   }: {
     event: EventOption | null;
     eventTime: string;
@@ -31,8 +31,7 @@ export function buildNarrativePreview(
     conditionLogic: ConditionLogic;
     conditionPersistenceSeconds: number;
     showCondition: boolean;
-    action: ActionOption | null;
-    actionDelaySeconds: number;
+    actions: ActionOption[];
   },
   t: Translate,
 ) {
@@ -52,7 +51,7 @@ export function buildNarrativePreview(
     showCondition && selectedConditions.length > 0
       ? t('automations.preview.condition', {
           conditions: selectedConditions
-            .map((item) => item?.label ?? t('automations.preview.selectCondition'))
+            .map((item) => sentencePart(item) || t('automations.preview.selectCondition'))
             .join(
               t(
                 conditionLogic === 'or'
@@ -69,11 +68,22 @@ export function buildNarrativePreview(
         })
       : '';
 
-  const actionText = action ? action.label : t('automations.preview.selectAction');
-  const delayText =
-    actionDelaySeconds > 0
-      ? t('automations.preview.delay', { seconds: actionDelaySeconds })
-      : '';
+  const delayOf = (item: ActionOption | undefined) => {
+    const seconds = Math.max(0, Number(item?.delaySeconds ?? 0) || 0);
+    return seconds > 0 ? t('automations.preview.delay', { seconds }) : '';
+  };
+  const [first, ...rest] = actions;
+  // The first action takes the sentence's own "then"; each next one is added
+  // with "then" again, after its own wait.
+  const actionText = first
+    ? sentencePart(first) +
+      rest
+        .map((item) =>
+          t('automations.preview.nextAction', { delay: delayOf(item), action: sentencePart(item) }),
+        )
+        .join('')
+    : t('automations.preview.selectAction');
+  const delayText = delayOf(first);
 
   return t('automations.preview.sentence', {
     event: eventText,

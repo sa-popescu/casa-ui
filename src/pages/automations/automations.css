@@ -437,6 +437,51 @@
   gap: var(--ui-space-2);
 }
 
+/* The values of a condition on the clock, under its pill. */
+.cx-builder-schedule {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+}
+
+.cx-builder-schedule__times {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--ui-space-2);
+}
+
+.cx-builder-days {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-1);
+}
+
+.cx-builder-day {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  padding: 0 var(--ui-space-2);
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-control);
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  text-transform: capitalize;
+  cursor: pointer;
+}
+
+.cx-builder-day[aria-pressed='true'] {
+  border-color: var(--ui-accent-strong);
+  background: var(--ui-accent-strong);
+  color: var(--ui-accent-contrast);
+  font-weight: 600;
+}
+
+.cx-builder-day:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
 .cx-builder-timer {
   display: flex;
   flex-wrap: wrap;

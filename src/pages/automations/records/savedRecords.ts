@@ -46,6 +46,10 @@ export function normalizeSavedRecord(entry: unknown) {
     condition: normalizedConditions[0] ?? null,
     conditionLogic: record.conditionLogic === 'or' ? 'or' : 'and',
     action: record.action,
+    // Every action in order, on records written since there could be several.
+    ...(Array.isArray(record.actions)
+      ? { actions: record.actions.filter((item) => item && typeof item === 'object') }
+      : {}),
     showCondition:
       typeof record.showCondition === 'boolean'
         ? record.showCondition
