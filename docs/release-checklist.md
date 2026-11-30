@@ -1,6 +1,6 @@
 # Release checklist
 
-Updated: 2026-10-08
+Updated: 2026-11-30
 
 How a Casa UI release is made. HACS installs the `casaui.zip` attached to a
 GitHub release; the repository itself does not hold the built app.
@@ -41,6 +41,22 @@ GitHub release; the repository itself does not hold the built app.
 - [ ] Phone, tablet and desktop layouts, light and dark.
 
 ## Making the release
+
+The usual way, from anywhere (the GitHub app is enough):
+
+1. In a pull request, set the new version in the places listed above and turn
+   `## Unreleased` in `CHANGELOG.md` into `## <version> - <date>`.
+2. Merge it. The Publish release workflow (`publish-release.yml`) sees a
+   version on `main` without a release, writes a draft with that CHANGELOG
+   section as its notes, builds and attaches `casaui.zip` and `SHA256SUMS`
+   through `release.yml`, then publishes the release, which creates the tag.
+   If a step fails, the release stays a draft and HACS sees nothing.
+3. Check that both files are on the release, then install it once through HACS.
+
+The Publish release workflow can also be run by hand (Actions tab, or the
+GitHub app) to publish the version `main` carries now.
+
+By hand, from a computer:
 
 1. Merge into `main` and wait for its checks.
 2. Tag the merge: `git tag v1.2.3 && git push origin v1.2.3`. The Release

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "casaui"
-VERSION = "1.11.1"
+VERSION = "1.12.0"
 PANEL_TITLE = "Casa UI"
 PANEL_ICON = "mdi:home-assistant"
 PANEL_URL_PATH = "casaui"

@@ -8,6 +8,8 @@ name: Release
 #   release for the tag already exists; otherwise the zip stays a workflow
 #   artifact, so a tag can be tried before the release is written.
 # - Run by hand with a tag to rebuild the assets of an existing release.
+# - Called by publish-release.yml, which drafts a release when main carries a
+#   new version and publishes it once the zip is attached.
 #
 # The zip holds exactly what scripts/stage-integration.sh stages, which is
 # what scripts/deploy-to-homeassistant.sh installs: the integration's files at
@@ -25,6 +27,18 @@ on:
       tag:
         description: The release tag to build and attach (for example v1.0.0)
         required: true
+  # Called by publish-release.yml for a draft release, whose tag does not
+  # exist until it is published: `ref` is the commit to build.
+  workflow_call:
+    inputs:
+      tag:
+        description: The release tag to build and attach (for example v1.0.0)
+        required: true
+        type: string
+      ref:
+        description: The commit to build, when the tag does not exist yet
+        required: false
+        type: string
 
 permissions:
   contents: read
@@ -54,7 +68,7 @@ jobs:
       - name: Checkout
         uses: actions/checkout@v7
         with:
-          ref: ${{ env.TAG }}
+          ref: ${{ inputs.ref || env.TAG }}
           persist-credentials: false
 
       # .nvmrc holds the Node version the project builds with.

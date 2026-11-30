@@ -1,0 +1,124 @@
+name: Publish release
+
+# Publishes a release by itself when main carries a version that has none yet,
+# so a release needs no tag pushed from a computer: bump the version (the four
+# places release.yml checks) and add its CHANGELOG section in a pull request,
+# and merging it is the release.
+#
+# 1. A draft release for v<version> is written on the merge commit, with the
+#    version's CHANGELOG section as its notes.
+# 2. release.yml builds and checks casaui.zip from that commit (npm run
+#    verify included) and attaches it with SHA256SUMS to the draft.
+# 3. Only then is the draft published, which creates the tag. HACS never sees
+#    a release without its zip: when a step fails the draft stays a draft, to
+#    fix or delete.
+#
+# A release made with the workflow's own token starts no other workflow, which
+# is why this one calls release.yml itself. Run it by hand (also from the
+# GitHub app) to publish the version main carries now.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - package.json
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-release
+  cancel-in-progress: false
+
+jobs:
+  draft:
+    name: Draft the release
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.version.outputs.tag }}
+      create: ${{ steps.version.outputs.create }}
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Read the version
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          version="$(node -p "require('./package.json').version")"
+          tag="v$version"
+          echo "tag=$tag" >> "$GITHUB_OUTPUT"
+          if gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag" > /dev/null 2>&1; then
+            echo "$tag is already released; nothing to do."
+            echo "create=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "create=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Write the draft
+        if: steps.version.outputs.create == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ steps.version.outputs.tag }}
+        run: |
+          version="${TAG#v}"
+          # The CHANGELOG section of this version, its heading left out.
+          awk -v v="$version" '
+            $0 ~ "^## " v "( |$)" { found = 1; next }
+            found && /^## / { exit }
+            found { print }
+          ' CHANGELOG.md > "$RUNNER_TEMP/notes.md"
+          if ! grep -q '[^[:space:]]' "$RUNNER_TEMP/notes.md"; then
+            echo "::error::CHANGELOG.md has no section \"## $version\"."
+            exit 1
+          fi
+          # A draft left by an earlier failed run is replaced.
+          if gh release view "$TAG" --repo "$GITHUB_REPOSITORY" > /dev/null 2>&1; then
+            gh release delete "$TAG" --yes --repo "$GITHUB_REPOSITORY"
+          fi
+          gh release create "$TAG" --draft --target "$GITHUB_SHA" \
+            --title "Casa UI $version" --notes-file "$RUNNER_TEMP/notes.md" \
+            --repo "$GITHUB_REPOSITORY"
+
+  package:
+    name: Build and attach casaui.zip
+    needs: draft
+    if: needs.draft.outputs.create == 'true'
+    permissions:
+      contents: write
+    uses: ./.github/workflows/release.yml
+    with:
+      tag: ${{ needs.draft.outputs.tag }}
+      ref: ${{ github.sha }}
+
+  publish:
+    name: Publish the release
+    needs: [draft, package]
+    if: needs.draft.outputs.create == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ needs.draft.outputs.tag }}
+    steps:
+      - name: Check the files are attached
+        run: |
+          assets="$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')"
+          for name in casaui.zip SHA256SUMS; do
+            if ! grep -qx "$name" <<<"$assets"; then
+              echo "::error::The draft $TAG has no $name."
+              exit 1
+            fi
+          done
+
+      - name: Publish
+        run: gh release edit "$TAG" --draft=false --latest --repo "$GITHUB_REPOSITORY"

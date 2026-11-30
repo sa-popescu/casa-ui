@@ -1,6 +1,8 @@
 # Changelog
 
-## Unreleased
+## 1.12.0 - 2026-11-30
+
+This release also carries 1.11.1, which was never published on its own.
 
 ### Added
 
@@ -52,6 +54,14 @@
   unchanged.
 - The round, outlined icon on a tile is the button that switches the
   device, apart from the rest of the tile, which opens its detail.
+
+### Releases
+
+- A release no longer needs a tag pushed from a computer. When `main`
+  carries a version that has no release yet, the Publish release workflow
+  drafts it with the version's CHANGELOG section, builds and attaches
+  `casaui.zip`, and publishes it only once the zip is there. It can also be
+  run by hand from the Actions tab or the GitHub app.
 
 ## 1.11.1 - 2026-11-30
 
