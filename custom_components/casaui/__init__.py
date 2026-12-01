@@ -18,6 +18,7 @@ from homeassistant.helpers.typing import ConfigType
 from .client_log import async_register_client_log
 from .ha_addons import async_register_ha_addons
 from .ha_admin import async_register_ha_admin
+from .llm_tools import async_register_llm_api
 from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
 from .ebloc import async_register_ebloc, async_setup_ebloc, async_unload_ebloc
@@ -258,6 +259,8 @@ async def async_setup_entry(
         # Home Assistant's integrations, repairs, bell, log and backups, for administrators.
         async_register_ha_admin(hass)
         async_register_automation_move(hass)
+        # The same health readings for an assistant connected over Model Context Protocol.
+        async_register_llm_api(hass)
         domain_data["ha_admin_registered"] = True
     if not domain_data.get("ha_addons_registered"):
         # Home Assistant's add-ons and their store, for administrators.

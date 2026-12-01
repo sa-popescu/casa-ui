@@ -34,6 +34,10 @@ type UpdatesCenterModalProps = {
   /** update.skip — marks the currently available update as skipped (the Skip action). */
   onSkip: (entityId: string) => Promise<boolean>;
   onUpdateAll: () => void;
+  /** The outcome of Update all, shown here since the page behind is covered. */
+  feedback?: string;
+  /** Home Assistant's own words for the last refused call, such as why an install failed. */
+  haError?: string | null;
 };
 
 type Pending = { id: string; action: 'install' | 'skip' } | null;
@@ -56,6 +60,8 @@ export function UpdatesCenterModal({
   onInstall,
   onSkip,
   onUpdateAll,
+  feedback,
+  haError,
 }: UpdatesCenterModalProps) {
   const { t } = useI18n();
   const [expandedId, setExpandedId] = useState<string | null>(null);
@@ -106,10 +112,8 @@ export function UpdatesCenterModal({
     const ok = await (action === 'install' ? onInstall(id) : onSkip(id));
     if (!ok) {
       setPending(null);
-      setItemError({
-        id,
-        message: action === 'install' ? t('settings.updates.installFailed') : t('settings.updates.skipFailed'),
-      });
+      const failed = action === 'install' ? t('settings.updates.installFailed') : t('settings.updates.skipFailed');
+      setItemError({ id, message: failed });
       return;
     }
     setExpandedId(null);
@@ -187,7 +191,11 @@ export function UpdatesCenterModal({
                   const isSkipping = pending?.id === update.entityId && pending.action === 'skip';
                   const anyPending = pending !== null;
                   const isExpanded = canManage && expandedId === update.entityId && !installing;
-                  const err = itemError?.id === update.entityId ? itemError.message : null;
+                  // Home Assistant's reason after Casa UI's line, so the reader sees why.
+                  const err =
+                    itemError?.id === update.entityId
+                      ? [itemError.message, haError].filter(Boolean).join(' ')
+                      : null;
                   const pct =
                     typeof update.percentage === 'number' ? Math.max(0, Math.min(100, update.percentage)) : null;
                   const summary = (
@@ -311,6 +319,7 @@ export function UpdatesCenterModal({
             {count > 0 ? (
               <div className="shrink-0 border-t border-[color:var(--ui-border)] px-5 pb-[calc(var(--app-safe-bottom)+1.25rem)] pt-4 sm:px-6 md:pb-6">
                 {canManage ? (
+                  <>
                   <button
                     type="button"
                     onClick={onUpdateAll}
@@ -320,6 +329,17 @@ export function UpdatesCenterModal({
                     <DownloadCloud size={16} />
                     {t('settings.updates.installAll', { count })}
                   </button>
+                  {feedback ? (
+                    <p role="status" className="mt-2 text-center text-xs font-medium text-[color:var(--ui-text-secondary)]">
+                      {feedback}
+                    </p>
+                  ) : null}
+                  {haError && !itemError ? (
+                    <p role="alert" className="mt-1 text-center text-xs font-medium text-[color:var(--ui-danger)]">
+                      {haError}
+                    </p>
+                  ) : null}
+                  </>
                 ) : (
                   <p className="text-center text-xs font-medium text-[color:var(--ui-text-secondary)]">
                     {t('settings.updates.adminOnly')}
