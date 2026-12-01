@@ -9,13 +9,13 @@ from typing import Any
 
 from homeassistant.components import frontend, panel_custom
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STARTED, Platform
+from homeassistant.core import Event, HomeAssistant, callback
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
-from .app_host import async_register_app_host, set_app_hostnames
+from .app_host import async_register_app_host, guard_frontend_pages, set_app_hostnames
 from .client_log import async_register_client_log
 from .ha_addons import async_register_ha_addons
 from .ha_admin import async_register_ha_admin
@@ -248,6 +248,18 @@ async def async_setup_entry(
     set_app_hostnames(hass, entry.options.get(CONF_APP_HOSTNAMES))
     if not domain_data.get("app_host_registered"):
         domain_data["app_host_registered"] = async_register_app_host(hass)
+    # Home Assistant's server is usually running by now, too late for the
+    # middleware: its page routes are guarded instead, now and once it has
+    # finished starting (the frontend may add its index after us).
+    # Guarding twice leaves a route as it is, so the listener needs no removal.
+    guard_frontend_pages(hass)
+    if not hass.is_running:
+
+        @callback
+        def _guard_after_start(_event: Event) -> None:
+            guard_frontend_pages(hass)
+
+        hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STARTED, _guard_after_start)
 
     # Views and websocket commands cannot be unregistered, so they are added
     # once per Home Assistant start, not on every reload of the entry.

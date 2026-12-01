@@ -8,6 +8,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import pytest
+from aiohttp import web
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 from pytest_homeassistant_custom_component.typing import ClientSessionGenerator
 
@@ -15,6 +16,7 @@ from homeassistant.components import frontend
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.core import HomeAssistant
 from homeassistant.helpers import entity_registry as er
+from homeassistant.setup import async_setup_component
 
 import custom_components.casaui as casaui
 from custom_components.casaui.const import (
@@ -192,6 +194,36 @@ async def test_casa_ui_own_address_opens_the_app_instead_of_home_assistant(
     assert login.status == 302
     assert app.status == 200
     assert other.headers.get("Location") != "/casaui_app/"
+
+
+async def test_casa_ui_own_address_works_when_the_server_already_runs(
+    hass: HomeAssistant, setup_casaui: SetupCasaUi, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    # As in a real start: Home Assistant's server runs before Casa UI loads,
+    # so no middleware can be added and the page routes are guarded instead.
+    # The frontend is mocked here, so its two pages stand in for it.
+    assert await async_setup_component(hass, "http", {})
+
+    async def home_assistant_page(_request: web.Request) -> web.Response:
+        return web.Response(text="home assistant")
+
+    hass.http.app.router.add_get("/", home_assistant_page)
+    hass.http.app.router.add_get("/auth/authorize", home_assistant_page)
+    client = await hass_client_no_auth()
+    await setup_casaui(options={CONF_APP_HOSTNAMES: "casaui.example.com"})
+    page = {"Sec-Fetch-Dest": "document"}
+
+    own = await client.get("/", headers={"Host": "casaui.example.com", **page}, allow_redirects=False)
+    login = await client.get("/auth/authorize", headers={"Host": "casaui.example.com", **page}, allow_redirects=False)
+    app = await client.get("/casaui_app/", headers={"Host": "casaui.example.com", **page}, allow_redirects=False)
+    other = await client.get("/auth/authorize", headers={"Host": "ha.example.com", **page}, allow_redirects=False)
+
+    assert own.status == 302
+    assert own.headers["Location"] == "/casaui_app/"
+    assert login.status == 302
+    assert login.headers["Location"] == "/casaui_app/"
+    assert app.status == 200
+    assert other.status == 200
 
 
 async def test_a_reload_after_a_frontend_deploy_gives_the_panel_a_new_cache_key(

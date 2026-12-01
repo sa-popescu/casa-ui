@@ -10,14 +10,20 @@ page never show on that address. Everything else passes untouched: the API,
 the websocket, the sign-in endpoints the app calls, files, and Home
 Assistant's pages loaded inside a frame (Casa UI's fallback pages).
 
-aiohttp only takes a middleware before the server starts, so it is added
-once at Home Assistant's start; the hostnames are read at every request, so
+aiohttp only takes a middleware before the server starts, and Home
+Assistant usually starts its server before custom integrations are set up.
+So the redirect is also put in front of the handlers of the pages Home
+Assistant answers with its frontend: its index ("/" and every panel) and its
+login page (/auth/authorize). Home Assistant keeps its router open after the
+start, and those routes are looked up again on every setup, so this works
+whenever the integration loads. The hostnames are read at every request, so
 changing them applies at once.
 """
 
 from __future__ import annotations
 
 from collections.abc import Awaitable, Callable, Iterable
+import functools
 import logging
 import re
 from typing import Any
@@ -113,6 +119,51 @@ def async_register_app_host(hass: Any) -> bool:
         _LOGGER.info("Casa UI's own address applies after Home Assistant's next start (%s)", err)
         return False
     return True
+
+
+# The pages Home Assistant answers with its own frontend, login or onboarding.
+FRONTEND_PAGE_PATHS = ("/", "/auth/authorize", "/onboarding.html")
+_WRAPPED = "_casaui_app_host"
+
+
+def _guard(hass: Any, handler: Callable[..., Awaitable[web.StreamResponse]]) -> Callable[..., Awaitable[web.StreamResponse]]:
+    @functools.wraps(handler)
+    async def guarded(request: web.Request) -> web.StreamResponse:
+        hostnames = hass.data.get(DOMAIN, {}).get(DATA_APP_HOSTNAMES) or ()
+        if hostnames:
+            target = app_redirect_for(request, hostnames)
+            if target is not None:
+                raise web.HTTPFound(target)
+        return await handler(request)
+
+    setattr(guarded, _WRAPPED, True)
+    return guarded
+
+
+def guard_frontend_pages(hass: Any) -> int:
+    """Puts the redirect in front of Home Assistant's own page routes; how many it guarded now.
+
+    Safe to call again: a route already guarded is left as it is.
+    """
+    guarded = 0
+    try:
+        resources = list(hass.http.app.router.resources())
+    except AttributeError:
+        return 0
+    for resource in resources:
+        if getattr(resource, "canonical", None) not in FRONTEND_PAGE_PATHS:
+            continue
+        try:
+            routes = list(resource)
+        except TypeError:
+            continue
+        for route in routes:
+            handler = getattr(route, "_handler", None)
+            if handler is None or getattr(handler, _WRAPPED, False):
+                continue
+            route._handler = _guard(hass, handler)  # noqa: SLF001 - aiohttp has no public way
+            guarded += 1
+    return guarded
 
 
 def set_app_hostnames(hass: Any, value: Any) -> None:
