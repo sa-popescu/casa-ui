@@ -142,6 +142,8 @@ export type HaAdminSummary = {
   backups: number | null;
   newestBackup: string | null;
   addonsAvailable: boolean;
+  /** Where this Home Assistant lists its add-ons: /hassio before, /config/apps since they became apps. */
+  addonsPath: string;
 };
 
 export function parseHaAdminSummary(value: unknown): HaAdminSummary | null {
@@ -157,6 +159,7 @@ export function parseHaAdminSummary(value: unknown): HaAdminSummary | null {
     backups: num(value.backups),
     newestBackup: str(value.newest_backup),
     addonsAvailable: value.addons_available === true,
+    addonsPath: value.addons_path === '/hassio/dashboard' ? '/hassio/dashboard' : '/config/apps',
   };
 }
 

@@ -1,6 +1,6 @@
 # Feature status
 
-Updated: 2026-12-01, for release 1.15.0
+Updated: 2026-12-01, for release 1.15.1
 
 What works today, what depends on something else being installed, and what is
 partial. Available means the main path is implemented and covered by the

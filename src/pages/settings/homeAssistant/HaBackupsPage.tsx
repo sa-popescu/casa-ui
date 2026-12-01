@@ -17,7 +17,7 @@ import {
 } from '../../../services/haAdminProtocol';
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton, useHaDateTime } from './HaAdminParts';
-import { haEmbeddedPageRoute } from './haSettingsRoutes';
+import { openHaEmbeddedPage } from './haEmbeddedOpen';
 import { useHaAdminAction, useHaAdminResource } from './useHaAdmin';
 
 const BACKUPS_MESSAGE = { type: HA_ADMIN_BACKUPS_TYPE };
@@ -108,7 +108,7 @@ export function HaBackupsPage({ house, onNavigate }: { house: SettingsHouse; onN
         </button>
         <button
           type="button"
-          onClick={() => onNavigate(haEmbeddedPageRoute('backups'))}
+          onClick={() => openHaEmbeddedPage('backups', onNavigate)}
           className="ui-control inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold"
         >
           {t('haSettings.backups.restoreInHa')}

@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.15.1 - 2026-12-01
+
+### Fixed
+
+- Settings > Home Assistant > Repairs opens again after a restart. A repair
+  Home Assistant reads back from its storage carries its severity as plain
+  text, which the integration did not expect: the page failed and the log
+  showed "Error handling message: Unknown error" from `ha_admin.py`.
+- Settings > Home Assistant > Add-ons no longer shows "404: Not Found". Home
+  Assistant moved the add-ons (now called apps) from its own `/hassio` panel
+  into Settings at `/config/apps`; Casa UI opens whichever address the
+  installed Home Assistant has.
+- In the Home Assistant phone app, the Home Assistant pages listed in
+  Settings (Add integration, Add-ons, the full log and the rest) no longer
+  stay on "Loading..." forever. Inside a frame the page asks the app for a
+  sign-in that the app only gives the page at the top, so in the app Casa UI
+  opens them in the app's own window instead. In a browser they still open
+  inside Casa UI.
+- The Home Assistant log no longer warns that the Casa UI integration "uses
+  `device_registry.devices` as a mapping": the integrations list counts the
+  devices the way newer Home Assistant expects, and reads a device's single
+  config entry instead of the deprecated `config_entries`.
+- Opening the repairs no longer logs "Failed to load integration for
+  translation" for a repair left behind by an integration that was removed.
+
 ## 1.15.0 - 2026-12-01
 
 ### Added

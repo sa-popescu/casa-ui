@@ -29,6 +29,7 @@ bridge and the app check the shapes too, Home Assistant stays the authority).
 
 from __future__ import annotations
 
+from collections.abc import Iterable, Mapping
 from datetime import UTC, datetime, timedelta
 import logging
 import re
@@ -111,6 +112,29 @@ def _iso(value: Any) -> str | None:
 # ---------------------------------------------------------------- integrations
 
 
+def _registry_devices(registry: dr.DeviceRegistry) -> Iterable[dr.DeviceEntry]:
+    """Every device in the registry, on old and new Home Assistant alike.
+
+    `registry.devices` used to be a mapping of id to entry; newer Home
+    Assistant iterates it straight to the entries and logs a deprecation for
+    any mapping use, `.values()` included.
+    """
+    devices = registry.devices
+    return devices.values() if isinstance(devices, Mapping) else devices
+
+
+def _device_entry_ids(device: dr.DeviceEntry) -> set[str]:
+    """The config entries a device belongs to.
+
+    Newer Home Assistant gives a device one config entry, `config_entry_id`,
+    and logs a deprecation for reading the old `config_entries` set.
+    """
+    entry_id = getattr(device, "config_entry_id", None)
+    if isinstance(entry_id, str):
+        return {entry_id}
+    return set(getattr(device, "config_entries", ()) or ())
+
+
 async def _integration_rows(hass: HomeAssistant) -> list[dict[str, Any]]:
     entries = hass.config_entries.async_entries()
     domains = {entry.domain for entry in entries}
@@ -119,8 +143,8 @@ async def _integration_rows(hass: HomeAssistant) -> list[dict[str, Any]]:
         names[domain] = integration.name if not isinstance(integration, Exception) else domain
 
     device_counts: dict[str, int] = {}
-    for device in dr.async_get(hass).devices.values():
-        for entry_id in device.config_entries:
+    for device in _registry_devices(dr.async_get(hass)):
+        for entry_id in _device_entry_ids(device):
             device_counts[entry_id] = device_counts.get(entry_id, 0) + 1
     entity_counts: dict[str, int] = {}
     for entity in er.async_get(hass).entities.values():
@@ -230,7 +254,14 @@ def _fill(text: str | None, placeholders: dict[str, str] | None) -> str | None:
 
 async def _repair_rows(hass: HomeAssistant, language: str) -> list[dict[str, Any]]:
     issues = [issue for issue in ir.async_get(hass).issues.values() if issue.active]
-    domains = {issue.domain for issue in issues}
+    # Only domains Home Assistant can still load: asking translations for an
+    # integration that was removed (a custom one uninstalled while its repair
+    # stayed) logs a warning on every visit and finds no words anyway.
+    domains = {
+        domain
+        for domain, integration in (await async_get_integrations(hass, {issue.domain for issue in issues})).items()
+        if not isinstance(integration, Exception)
+    }
     words: dict[str, str] = {}
     if domains:
         words = await translation.async_get_translations(hass, language, "issues", domains)
@@ -245,7 +276,9 @@ async def _repair_rows(hass: HomeAssistant, language: str) -> list[dict[str, Any
             {
                 "domain": issue.domain,
                 "issue_id": issue.issue_id,
-                "severity": issue.severity.value if issue.severity else None,
+                # An enum on a repair raised since the start, a plain string on
+                # one Home Assistant read back from its storage.
+                "severity": str(getattr(issue.severity, "value", issue.severity)) if issue.severity else None,
                 "title": _fill(words.get(f"{base}.title"), placeholders),
                 "description": _fill(
                     words.get(f"{base}.description") or words.get(f"{base}.fix_flow.step.confirm.description"),
@@ -527,6 +560,17 @@ async def _ws_backup_download(
 # --------------------------------------------------------------------- summary
 
 
+def _addons_path(hass: HomeAssistant) -> str:
+    """Where Home Assistant lists the add-ons (now called apps).
+
+    Older Home Assistant had them in its own "hassio" panel; newer releases
+    moved them into Settings at /config/apps, and /hassio answers 404.
+    """
+    from . import _panel_exists
+
+    return "/hassio/dashboard" if _panel_exists(hass, "hassio") else "/config/apps"
+
+
 @websocket_api.websocket_command({vol.Required("type"): SUMMARY_TYPE})
 @websocket_api.async_response
 async def _ws_summary(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
@@ -554,6 +598,7 @@ async def _ws_summary(hass: HomeAssistant, connection: websocket_api.ActiveConne
             "backups": len(backups.get("backups", [])) if backups.get("available") else None,
             "newest_backup": newest,
             "addons_available": "hassio" in hass.config.components,
+            "addons_path": _addons_path(hass),
         },
     )
 

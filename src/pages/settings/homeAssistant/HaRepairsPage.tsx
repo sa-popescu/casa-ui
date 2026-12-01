@@ -15,7 +15,7 @@ import {
 import { STATUS_DOT } from '../statusTone';
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton, useHaDateTime } from './HaAdminParts';
-import { haEmbeddedPageRoute } from './haSettingsRoutes';
+import { openHaEmbeddedPage } from './haEmbeddedOpen';
 import { useHaAdminAction, useHaAdminResource } from './useHaAdmin';
 
 // Markdown links and emphasis as plain words: the text is shown as it reads.
@@ -85,7 +85,7 @@ export function HaRepairsPage({ house, onNavigate }: { house: SettingsHouse; onN
               </div>
               <div className="flex flex-wrap gap-2 pl-[1.375rem]">
                 {repair.isFixable && !repair.ignored ? (
-                  <HaSmallButton onClick={() => onNavigate(haEmbeddedPageRoute('repairs'))}>
+                  <HaSmallButton onClick={() => openHaEmbeddedPage('repairs', onNavigate)}>
                     {t('haSettings.repairs.fix')}
                   </HaSmallButton>
                 ) : null}
