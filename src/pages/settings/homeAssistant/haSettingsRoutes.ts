@@ -30,7 +30,7 @@ export type HaEmbeddedPage = {
 
 export const HA_EMBEDDED_PAGES: readonly HaEmbeddedPage[] = [
   { key: 'add-integration', path: '/config/integrations/dashboard', titleKey: 'haSettings.embed.addIntegration' },
-  { key: 'addons', path: '/hassio/dashboard', titleKey: 'haSettings.embed.addons', needsSupervisor: true },
+  { key: 'addons', path: '/config/apps', titleKey: 'haSettings.embed.addons', needsSupervisor: true },
   { key: 'automations', path: '/config/automation/dashboard', titleKey: 'haSettings.embed.automations' },
   { key: 'scenes', path: '/config/scene/dashboard', titleKey: 'haSettings.embed.scenes' },
   { key: 'scripts', path: '/config/script/dashboard', titleKey: 'haSettings.embed.scripts' },

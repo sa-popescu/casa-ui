@@ -10,7 +10,7 @@ import { HA_ADMIN_LOG_CLEAR_TYPE, HA_ADMIN_LOG_TYPE, parseHaLog, type HaLogEntry
 import { STATUS_DOT } from '../statusTone';
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton, useHaDateTime } from './HaAdminParts';
-import { haEmbeddedPageRoute } from './haSettingsRoutes';
+import { openHaEmbeddedPage } from './haEmbeddedOpen';
 import { useHaAdminAction, useHaAdminResource } from './useHaAdmin';
 
 const LOG_MESSAGE = { type: HA_ADMIN_LOG_TYPE };
@@ -79,7 +79,7 @@ export function HaLogPage({ house, onNavigate }: { house: SettingsHouse; onNavig
             {onlyErrors ? t('haSettings.log.showAll') : t('haSettings.log.onlyErrors')}
           </HaSmallButton>
         ) : null}
-        <HaSmallButton onClick={() => onNavigate(haEmbeddedPageRoute('full-log'))}>{t('haSettings.log.full')}</HaSmallButton>
+        <HaSmallButton onClick={() => openHaEmbeddedPage('full-log', onNavigate)}>{t('haSettings.log.full')}</HaSmallButton>
       </div>
       <HaAdminFeedbackLine feedback={action.feedback} />
       {entries.length > 0 ? (

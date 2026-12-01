@@ -17,7 +17,7 @@ from pytest_homeassistant_custom_component.typing import MockHAClientWebSocket, 
 
 from homeassistant.components import persistent_notification
 from homeassistant.core import HomeAssistant
-from homeassistant.helpers import issue_registry as ir
+from homeassistant.helpers import device_registry as dr, issue_registry as ir
 from homeassistant.setup import async_setup_component
 
 from custom_components.casaui.const import DOMAIN
@@ -78,12 +78,15 @@ async def test_a_member_is_refused_everything(
 
 
 async def test_lists_the_integrations_and_keeps_casa_ui_switched_on(
-    hass: HomeAssistant, commands: None, hass_ws_client: WebSocketGenerator
+    hass: HomeAssistant, commands: None, hass_ws_client: WebSocketGenerator, caplog: pytest.LogCaptureFixture
 ) -> None:
     casa = MockConfigEntry(domain=DOMAIN, title="Casa UI")
     casa.add_to_hass(hass)
     other = MockConfigEntry(domain="demo", title="Demo house")
     other.add_to_hass(hass)
+    counted = MockConfigEntry(domain="demo", title="Demo shed")
+    counted.add_to_hass(hass)
+    dr.async_get(hass).async_get_or_create(config_entry_id=counted.entry_id, identifiers={("demo", "shed-lamp")})
     client = await hass_ws_client(hass)
 
     entries = (await answered(client, {"type": "casaui/ha/integrations"}))["entries"]
@@ -92,6 +95,10 @@ async def test_lists_the_integrations_and_keeps_casa_ui_switched_on(
     assert by_id[other.entry_id]["title"] == "Demo house"
     assert by_id[other.entry_id]["state"] == "not_loaded"
     assert by_id[other.entry_id]["devices"] == 0
+    assert by_id[counted.entry_id]["devices"] == 1
+    # Counted without the device registry uses newer Home Assistant deprecates.
+    assert "device_registry.devices" not in caplog.text
+    assert "config_entries`" not in caplog.text
 
     for action in ("disable", "delete"):
         error = await refused(
@@ -138,6 +145,48 @@ async def test_reads_and_ignores_a_repair(
 
     error = await refused(client, {"type": "casaui/ha/repairs", "language": "../etc"})
     assert error["code"] == "invalid_format"
+
+
+async def test_a_repair_of_a_removed_integration_is_listed_without_its_words(
+    hass: HomeAssistant, commands: None, hass_ws_client: WebSocketGenerator, caplog: pytest.LogCaptureFixture
+) -> None:
+    # A custom integration uninstalled while its repair stayed behind: asking
+    # its translations would log "Failed to load integration for translation".
+    ir.async_create_issue(
+        hass,
+        "uninstalled_utility",
+        "token_expired",
+        is_fixable=False,
+        severity=ir.IssueSeverity.ERROR,
+        translation_key="token_expired",
+    )
+    client = await hass_ws_client(hass)
+    issues = (await answered(client, {"type": "casaui/ha/repairs", "language": "ro"}))["issues"]
+    assert [(issue["domain"], issue["title"]) for issue in issues] == [("uninstalled_utility", None)]
+    assert "Failed to load integration for translation" not in caplog.text
+
+
+async def test_a_repair_read_back_from_storage_has_its_severity_as_text(
+    hass: HomeAssistant, commands: None, hass_ws_client: WebSocketGenerator
+) -> None:
+    # Home Assistant restores a repair from its storage with the severity as a
+    # plain string, not an IssueSeverity: reading .value on it failed the page.
+    ir.async_create_issue(
+        hass, "demo", "restored", is_fixable=False, severity=ir.IssueSeverity.ERROR, translation_key="restored"
+    )
+    issue = ir.async_get(hass).async_get_issue("demo", "restored")
+    object.__setattr__(issue, "severity", "error")
+    client = await hass_ws_client(hass)
+    issues = (await answered(client, {"type": "casaui/ha/repairs", "language": "ro"}))["issues"]
+    assert [(entry["issue_id"], entry["severity"]) for entry in issues] == [("restored", "error")]
+
+
+async def test_the_summary_points_at_the_add_ons_where_this_home_assistant_has_them(
+    hass: HomeAssistant, commands: None, hass_ws_client: WebSocketGenerator
+) -> None:
+    client = await hass_ws_client(hass)
+    # No Supervisor panel here, as on a Home Assistant that moved them to Settings.
+    assert (await answered(client, {"type": "casaui/ha/summary"}))["addons_path"] == "/config/apps"
 
 
 async def test_reads_and_dismisses_the_bell(

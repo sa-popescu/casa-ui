@@ -19,6 +19,7 @@ import { AccessDeniedNotice } from '../subpages/AccessDeniedNotice';
 import { HaAdminStatusNotice } from './HaAdminParts';
 import { HaBackupsPage } from './HaBackupsPage';
 import { HaBellPage } from './HaBellPage';
+import { openHaEmbeddedPage } from './haEmbeddedOpen';
 import { HaEmbeddedPageView } from './HaEmbeddedPage';
 import { HaIntegrationsPage } from './HaIntegrationsPage';
 import { HaLogPage } from './HaLogPage';
@@ -26,9 +27,9 @@ import { HaRepairsPage } from './HaRepairsPage';
 import {
   HA_EMBEDDED_PAGES,
   HA_SETTINGS_ROUTE,
-  haEmbeddedPageRoute,
   haSettingsPageRoute,
   resolveHaSettingsLocation,
+  type HaEmbeddedPage,
   type HaSettingsPage,
 } from './haSettingsRoutes';
 import { useHaAdminResource } from './useHaAdmin';
@@ -139,7 +140,11 @@ function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate
               key={page.key}
               icon={ExternalLink}
               title={t(page.titleKey)}
-              onClick={() => onNavigate(haEmbeddedPageRoute(page.key))}
+              onClick={() =>
+                openHaEmbeddedPage(page.key, onNavigate, {
+                  path: page.key === 'addons' ? summary?.addonsPath : undefined,
+                })
+              }
             />
           ))}
         </SettingsList>
@@ -147,6 +152,29 @@ function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate
       </div>
     </div>
   );
+}
+
+/**
+ * The add-ons, at the address this Home Assistant has them: its own /hassio
+ * panel before, Settings at /config/apps since they became apps.
+ */
+function HaAddonsPageView({
+  house,
+  page,
+  onNavigate,
+  backTo,
+}: {
+  house: SettingsHouse;
+  page: HaEmbeddedPage;
+  onNavigate: SettingsNavigate;
+  backTo: string;
+}) {
+  const { state } = useHaAdminResource(house, SUMMARY_MESSAGE, parseHaAdminSummary);
+  if (state.status === 'loading') {
+    return <HaEmbeddedPageView page={page} onNavigate={onNavigate} backTo={backTo} pending />;
+  }
+  const path = state.status === 'ready' ? state.value.addonsPath : page.path;
+  return <HaEmbeddedPageView page={{ ...page, path }} onNavigate={onNavigate} backTo={backTo} />;
 }
 
 export default function HomeAssistantSettings({
@@ -175,6 +203,9 @@ export default function HomeAssistantSettings({
             : location.page.key === 'add-integration'
               ? haSettingsPageRoute('integrations')
               : HA_SETTINGS_ROUTE;
+    if (location.page.key === 'addons') {
+      return <HaAddonsPageView house={house} page={location.page} onNavigate={onNavigate} backTo={backTo} />;
+    }
     return <HaEmbeddedPageView page={location.page} onNavigate={onNavigate} backTo={backTo} />;
   }
 
