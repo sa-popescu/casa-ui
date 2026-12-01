@@ -54,6 +54,7 @@ import { LAST_REPORTED_TYPE, isValidLastReportedMessage } from './entityReports'
 import { CONSUMABLE_MESSAGE_TYPES, isConsumableMessageType, isValidConsumableMessage } from './consumablesProtocol';
 import { HA_ADMIN_MESSAGE_TYPES, isHaAdminMessageType, isValidHaAdminMessage } from './haAdminProtocol';
 import { EBLOC_MESSAGE_TYPES, isEblocMessageType, isValidEblocMessage } from './eblocProtocol';
+import { CALENDAR_MESSAGE_TYPES, isCalendarMessageType, isValidCalendarMessage } from './calendarProtocol';
 import { HA_COLLECTION_MESSAGE_TYPES, isHaCollectionMessageType, isValidHaCollectionMessage } from './haCollectionsProtocol';
 import { isRecord } from '../utils/values';
 
@@ -169,6 +170,9 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // The e-bloc.ro apartments, for administrators: listed, added, given a new
   // password, removed (see validatePanelApiMessage and eblocProtocol.ts).
   ...EBLOC_MESSAGE_TYPES,
+  // The calendars' events with their ids, and adding, changing, deleting one
+  // (see validatePanelApiMessage and calendarProtocol.ts).
+  ...CALENDAR_MESSAGE_TYPES,
   // Home Assistant's own commands for the helpers, zones, people and general
   // settings; it answers the writes to administrators only (see
   // validatePanelApiMessage and haCollectionsProtocol.ts).
@@ -410,6 +414,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // Exactly the documented shape of each device command: a 32-character
     // device id, a flat state record, a Casa UI route, one line of text.
     return isValidDeviceMessage(message);
+  }
+  if (isCalendarMessageType(message.type)) {
+    // Exactly the documented shape of each command: calendar entity ids, an
+    // event's uid and its fields within their limits.
+    return isValidCalendarMessage(message);
   }
   if (isEblocMessageType(message.type)) {
     // Exactly the documented shape of each command: an e-mail address and a

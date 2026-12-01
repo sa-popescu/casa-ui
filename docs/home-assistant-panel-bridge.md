@@ -164,6 +164,8 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/template", "casaui/ha/action", "casaui/ha/server",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
+  "casaui/calendar/events", "casaui/calendar/event/create", "casaui/calendar/event/update",
+  "casaui/calendar/event/delete",
   ...HA_COLLECTION_WS_TYPES,
 ]);
 // Home Assistant's own settings (casaui/ha/*, custom_components/casaui/ha_admin.py),
@@ -996,10 +998,50 @@ const isValidEblocMessage = (message) => {
       return false;
   }
 };
+// The calendars' events, and adding, changing, deleting one (casaui/calendar/*,
+// custom_components/casaui/calendar_ws.py). The integration checks who may read
+// or change each calendar.
+const CALENDAR_ENTITY_ID = /^calendar\.[a-z0-9_]{1,200}$/;
+const isValidCalendarMessage = (message) => {
+  const only = (value, required, optional = []) =>
+    Object.keys(value).every((key) => required.includes(key) || optional.includes(key)) && required.every((key) => key in value);
+  const text = (value, min, max) => typeof value === "string" && value.length >= min && value.length <= max;
+  const entity = (value) => typeof value === "string" && CALENDAR_ENTITY_ID.test(value);
+  const when = (value) => text(value, 10, 40);
+  const event = (value) => isRecord(value) && only(value, ["summary", "start", "end", "all_day"], ["location", "description"]) &&
+    typeof value.summary === "string" && value.summary.trim().length >= 1 && value.summary.length <= 255 &&
+    when(value.start) && when(value.end) && typeof value.all_day === "boolean" &&
+    (value.location === undefined || text(value.location, 0, 255)) &&
+    (value.description === undefined || text(value.description, 0, 4000));
+  const ref = () => entity(message.entity_id) && text(message.uid, 1, 512) &&
+    (message.recurrence_id === undefined || text(message.recurrence_id, 1, 64)) &&
+    (message.scope === "this" || message.scope === "series") &&
+    (message.original_start === undefined || when(message.original_start));
+  switch (message.type) {
+    case "casaui/calendar/events":
+      // Exactly { type, entity_ids, start, end }: up to 30 calendars.
+      return only(message, ["type", "entity_ids", "start", "end"]) && Array.isArray(message.entity_ids) &&
+        message.entity_ids.length >= 1 && message.entity_ids.length <= 30 && message.entity_ids.every(entity) &&
+        when(message.start) && when(message.end);
+    case "casaui/calendar/event/create":
+      // Exactly { type, entity_id, event }.
+      return only(message, ["type", "entity_id", "event"]) && entity(message.entity_id) && event(message.event);
+    case "casaui/calendar/event/update":
+      // Exactly { type, entity_id, uid, scope, event }, with recurrence_id and original_start when known.
+      return only(message, ["type", "entity_id", "uid", "scope", "event"], ["recurrence_id", "original_start"]) && ref() &&
+        event(message.event);
+    case "casaui/calendar/event/delete":
+      // Exactly { type, entity_id, uid, scope }, with recurrence_id and original_start when known.
+      return only(message, ["type", "entity_id", "uid", "scope"], ["recurrence_id", "original_start"]) && ref();
+    default:
+      return false;
+  }
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type.startsWith("casaui/ha/")) return isValidHaAdminMessage(message);
   if (message.type.startsWith("casaui/ebloc/")) return isValidEblocMessage(message);
+  if (message.type.startsWith("casaui/calendar/")) return isValidCalendarMessage(message);
   if (HA_COLLECTION_WS_TYPES.includes(message.type)) return isValidHaCollectionMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type.startsWith("casaui/device/")) return isValidDeviceMessage(message);
@@ -1876,4 +1918,15 @@ The e-bloc.ro apartments are managed the same way, administrators only (`custom_
 
 A refusal's message is its code (`invalid_auth`, `cannot_connect`, `no_apartments`, `already_configured`, `apartment_missing`, `not_found`, `not_loaded`), which the app words in the reader's language (`src/services/eblocProtocol.ts`).
 
-The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. A setup step with a field Casa UI does not draw (a map, a duration, an area) opens Home Assistant's own dialog for that integration, in a frame below Casa UI's header (same origin, the reader's own session).
+The house's calendars (`custom_components/casaui/calendar_ws.py`, the Calendar sheet and Home's calendar card). Reading needs the right to read a calendar, changing it the right to control it:
+
+| Command | Shape | Answer |
+| --- | --- | --- |
+| `casaui/calendar/events` | `{ type, entity_ids, start, end }` | `{ calendars, events }`: each calendar's name, colour, `can_create`, `can_update`, `can_delete` and what `series` means (`all` or `future`); each event with its `uid`, `recurrence_id` and `rrule` |
+| `casaui/calendar/event/create` | `{ type, entity_id, event }` | `{ done }` |
+| `casaui/calendar/event/update` | `{ type, entity_id, uid, scope, event, recurrence_id?, original_start? }` | `{ done }` |
+| `casaui/calendar/event/delete` | `{ type, entity_id, uid, scope, recurrence_id?, original_start? }` | `{ done }` |
+
+`event` is `{ summary, start, end, all_day, location?, description? }`, and `scope` is `this` or `series`. A CalDAV calendar (iCloud) only supports adding in Home Assistant, so the integration changes and deletes its events itself, over the CalDAV connection Home Assistant holds (`calendar_caldav.py`). A refusal's message is its code (`not_found`, `read_only`, `invalid`, `event_missing`, `series_all_day`, `cannot_connect`, `unauthorized`), worded by the app (`src/services/calendarProtocol.ts`).
+
+The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`, `isValidCalendarMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. A setup step with a field Casa UI does not draw (a map, a duration, an area) opens Home Assistant's own dialog for that integration, in a frame below Casa UI's header (same origin, the reader's own session).

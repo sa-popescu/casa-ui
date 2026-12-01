@@ -81,9 +81,15 @@ describe('groupEventsByDay', () => {
     calendarName: 'Familie',
     summary,
     location: '',
+    description: '',
     start,
     end,
     allDay,
+    color: '',
+    uid: '',
+    recurrenceId: '',
+    rrule: '',
+    rawStart: '',
   });
 
   it('lists an event on every day it covers and leaves empty days out', () => {

@@ -62,6 +62,7 @@
   // The Casa UI integration's client error reports (custom_components/casaui/
   // client_log.py), kept here so the Casa UI log on Advanced has something to show.
   const clientReports = [];
+  const harnessCalendar = {};
   const user = snapshot.user ?? { id: 'dev-user', name: 'Sam', is_owner: true, is_admin: true, credentials: [], mfa_modules: [] };
 
   // The Casa UI integration's shared documents (custom_components/casaui/
@@ -586,6 +587,32 @@
           { uri: 'library://radio/15', name: 'SomaFM: Groove Salad', logo: null, favorite: false },
         ],
       };
+      // The calendars, kept in memory from the snapshot's answer (casaui/calendar/events).
+      case 'casaui/calendar/events': {
+        // A snapshot without it stands for an older integration: the app reads calendar.get_events instead.
+        const seeded = snapshot['casaui/calendar/events'];
+        if (!seeded) throw new Error(`dev harness: no answer for ${message.type}`);
+        harnessCalendar.events ??= seeded.events.map((event) => ({ ...event }));
+        const from = Date.parse(message.start);
+        const to = Date.parse(message.end);
+        const time = (value) => Date.parse(value.length === 10 ? `${value}T00:00:00` : value);
+        return {
+          calendars: seeded.calendars.filter((calendar) => message.entity_ids.includes(calendar.entity_id)),
+          events: harnessCalendar.events.filter((event) => message.entity_ids.includes(event.entity_id) && time(event.end) > from && time(event.start) < to),
+        };
+      }
+      case 'casaui/calendar/event/create':
+        harnessCalendar.events = [...(harnessCalendar.events ?? []), { ...message.event, entity_id: message.entity_id, uid: `dev-${Date.now()}`, recurrence_id: null, rrule: null }];
+        log('calendar', message.type, message.event);
+        return { done: true };
+      case 'casaui/calendar/event/update':
+        harnessCalendar.events = (harnessCalendar.events ?? []).map((event) => (event.uid === message.uid && (message.scope === 'series' || (event.recurrence_id ?? undefined) === message.recurrence_id) ? { ...event, ...message.event } : event));
+        log('calendar', message.type, message.event);
+        return { done: true };
+      case 'casaui/calendar/event/delete':
+        harnessCalendar.events = (harnessCalendar.events ?? []).filter((event) => !(event.uid === message.uid && (message.scope === 'series' || (event.recurrence_id ?? undefined) === message.recurrence_id)));
+        log('calendar', message.type, message.uid);
+        return { done: true };
       // The music library, from the invented one above.
       case 'casaui/music/browse':
       case 'casaui/music/search':

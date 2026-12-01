@@ -2,6 +2,7 @@ import { CalendarDays, ChevronRight, ListChecks } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { GlanceButton } from '../showcase/HomeGlance';
 import { useAgendaContext } from './AgendaProvider';
+import { CalendarDot } from './EventEditorSheet';
 import { eventDay, summarizeAgenda, upcomingEvents, type AgendaEvent } from './agendaModel';
 import './agenda.css';
 
@@ -32,7 +33,7 @@ export function HomeAgendaCard() {
 
   const empty = agenda.events === null ? t('agenda.reading') : t('agenda.nothingThisWeek');
   const spoken = upcoming.length > 0
-    ? upcoming.map((event) => `${dayOf(event)} ${timeOf(event)}, ${event.summary}`).join('; ')
+    ? upcoming.map((event) => `${dayOf(event)} ${timeOf(event)}, ${event.summary} (${event.calendarName})`).join('; ')
     : empty;
 
   return (
@@ -61,7 +62,10 @@ export function HomeAgendaCard() {
                 <span className="cx-agenda-card__day">{dayOf(event)}</span>
                 <span className="cx-agenda-card__time">{timeOf(event)}</span>
               </span>
-              <span className="cx-agenda-card__summary">{event.summary}</span>
+              <span className="cx-agenda-card__summary">
+                <CalendarDot color={event.color} />
+                {event.summary}
+              </span>
             </span>
           ))}
         </span>
