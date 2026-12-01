@@ -24,6 +24,7 @@ refused (an answer is one result, not a stream).
 from __future__ import annotations
 
 import asyncio
+import inspect
 from collections.abc import Callable
 from datetime import UTC, datetime
 import json
@@ -198,7 +199,11 @@ async def run_command(hass: HomeAssistant, user: Any, command: str, payload: dic
         if decoded and decoded.get("id") == 1 and decoded.get("type") == "result" and not answer.done():
             answer.set_result(decoded)
 
-    connection = ActiveConnection(logging.LoggerAdapter(_LOGGER, {}), hass, send, user, token)
+    # Newer Home Assistant also wants the remote address the command came from.
+    extra: dict[str, Any] = {}
+    if "remote" in inspect.signature(ActiveConnection).parameters:
+        extra["remote"] = "casaui-assistant"
+    connection = ActiveConnection(logging.LoggerAdapter(_LOGGER, {}), hass, send, user, token, **extra)
     try:
         connection.async_handle({"id": 1, "type": command, **payload})
         message = await asyncio.wait_for(answer, COMMAND_TIMEOUT_S)

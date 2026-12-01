@@ -163,7 +163,7 @@ async def test_an_administrator_changes_a_yaml_file_with_a_backup(
         hass,
         hass_admin_user.id,
         "casaui_config_file_write",
-        {"path": "configuration.yaml", "content": "homeassistant:\nlogger:\n  default: not_a_level\n"},
+        {"path": "configuration.yaml", "content": "homeassistant:\n  name: [unclosed\n"},
     )
     assert broken.error
     assert (tmp_path / "configuration.yaml").read_text(encoding="utf-8") == new
