@@ -14,6 +14,7 @@
   Home Assistant's own reason instead of a generic "try again".
 - Contract, meter and invoice numbers in a device's readings are shown as
   written ("8001316650"), no longer grouped like a quantity.
+
 ## 1.23.2 - 2026-12-01
 
 ### Fixed
