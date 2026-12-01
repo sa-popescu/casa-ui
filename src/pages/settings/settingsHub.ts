@@ -22,7 +22,7 @@ export type SettingsHubRowId =
   | 'entities'
   | 'applianceTypes'
   | 'notifications'
-  | 'ebloc'
+  | 'services'
   | 'homeAssistant'
   | 'system'
   | 'updates'
@@ -66,7 +66,7 @@ const ADMINISTRATIVE_ROWS: ReadonlySet<SettingsHubRowId> = new Set([
   'entities',
   'applianceTypes',
   'notifications',
-  'ebloc',
+  'services',
   'updates',
   'data',
   'advanced',
@@ -109,8 +109,9 @@ export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGr
   if (access.maintainSystem) installation.push('applianceTypes');
   // The push notification rules the integration runs: administrators only.
   if (access.maintainSystem) installation.push('notifications');
-  // The e-bloc.ro accounts the integration reads (Consumption's building card).
-  if (access.maintainSystem) installation.push('ebloc');
+  // Accounts and services: the outside accounts the integration reads for the
+  // house (e-bloc.ro, later utilities), each provider in its own page there.
+  if (access.maintainSystem) installation.push('services');
   installation.push('system');
   if (access.maintainSystem && access.hasUpdates) installation.push('updates');
   if (access.manageData) installation.push('data');
