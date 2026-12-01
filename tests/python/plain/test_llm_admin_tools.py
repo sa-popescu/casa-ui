@@ -17,7 +17,9 @@ from casaui_plain.llm_admin_tools import (
     _decode,
     _refused,
     backup_and_write,
+    prune_backups,
     read_config_file,
+    redact,
     resolve_config_path,
     restore,
 )
@@ -96,3 +98,29 @@ def test_answers_are_read_in_every_form_home_assistant_sends() -> None:
     assert _decode(json.dumps(message)) == message
     assert _decode(json.dumps(message).encode()) == message
     assert _decode(lambda: json.dumps(message)) == message
+
+
+def test_password_commands_are_refused() -> None:
+    assert _refused("config/auth_provider/homeassistant/admin_change_password")
+    assert _refused("config/auth_provider/homeassistant/create")
+
+
+def test_a_link_to_secrets_is_refused(tmp_path: Path) -> None:
+    (tmp_path / "secrets.yaml").write_text("x: 1\n", encoding="utf-8")
+    (tmp_path / "harmless.yaml").symlink_to(tmp_path / "secrets.yaml")
+    with pytest.raises(AdminToolError):
+        resolve_config_path(str(tmp_path), "harmless.yaml")
+
+
+def test_the_audit_never_keeps_a_secret() -> None:
+    payload = {"entry_id": "abc", "user_input": {"username": "a", "password": "p", "api_key": "k", "code": "1"}}
+    assert redact(payload) == {"entry_id": "abc", "user_input": {"username": "a", "password": "***", "api_key": "***", "code": "***"}}
+    assert redact({"country_code": "RO"}) == {"country_code": "RO"}
+
+
+def test_only_the_newest_backups_are_kept(tmp_path: Path) -> None:
+    for index in range(5):
+        backup_and_write(str(tmp_path), "a.yaml", f"v{index}\n", f"2026120{index}T000000Z")
+    prune_backups(str(tmp_path), keep=2)
+    left = sorted(path.name for path in (tmp_path / ".casaui" / "backups").iterdir())
+    assert left == ["20261203T000000Z", "20261204T000000Z"]
