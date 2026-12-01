@@ -94,6 +94,7 @@ export function buildCompactDeviceCommands({
     action: {
       onRun: () => deviceCommands.runAction(entityId),
       onStop: () => void deviceCommands.stopScript(entityId),
+      onSetValue: (valueEntityId, value) => deviceCommands.setNumber(valueEntityId, value),
     },
     number: { onValue: (value) => void deviceCommands.setNumber(entityId, value) },
     select: { onOption: (option) => void deviceCommands.selectOption(entityId, option) },

@@ -231,12 +231,15 @@ export function useWeatherForecast({
 
   // Forecast kinds the entity serves (WeatherEntityFeature bits). Asking for
   // one it does not serve fails in Home Assistant and fills its log with
-  // errors every ten minutes.
+  // errors every ten minutes. An unavailable entity (a template weather
+  // while Home Assistant starts or reloads it) serves none yet: its features
+  // come back with it, and the forecast is asked for then.
   const featuresSelector = useCallback(
-    (states: HaEntityStateMap) =>
-      resolvedEntityId
-        ? Number(states[resolvedEntityId]?.rawAttributes?.supported_features ?? 0) || 0
-        : 0,
+    (states: HaEntityStateMap) => {
+      const entity = resolvedEntityId ? states[resolvedEntityId] : undefined;
+      if (!entity || entity.state === 'unavailable') return 0;
+      return Number(entity.rawAttributes?.supported_features ?? 0) || 0;
+    },
     [resolvedEntityId],
   );
   const resolvedFeatures = useEntityStates(featuresSelector);

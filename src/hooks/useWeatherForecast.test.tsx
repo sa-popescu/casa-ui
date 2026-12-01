@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, renderHook, waitFor } from '@testing-library/react';
+import { act, cleanup, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { HaDataProvider } from '../context/HaDataContext';
@@ -74,5 +74,25 @@ describe('useWeatherForecast', () => {
     const askedTypes = callApi.mock.calls.map(([message]) => message.forecast_type);
     expect(askedTypes).not.toContain('hourly');
     expect(askedTypes).not.toContain('twice_daily');
+  });
+  it('waits for an unavailable weather entity to come back before asking for its forecast', async () => {
+    const callApi = vi.fn(async (message: Record<string, unknown>) =>
+      message.type === 'weather/get_forecasts'
+        ? { 'weather.home': { forecast: [{ datetime: '2026-09-30T00:00:00Z', condition: 'sunny', temperature: 22 }] } }
+        : null,
+    );
+    // Home Assistant keeps a template weather's features in the registry
+    // while it starts, so the unavailable entity still lists them.
+    const store = createHaEntityStore({
+      'weather.home': { state: 'unavailable', rawAttributes: { friendly_name: 'Home', supported_features: 1 } },
+    });
+    const { result } = renderHook(
+      () => useWeatherForecast({ preferredEntityId: 'weather.home', isConnected: true, callApi: callApi as never }),
+      { wrapper: wrapperFor(store) },
+    );
+    expect(callApi).not.toHaveBeenCalled();
+
+    act(() => store.replace(DAILY_ONLY_WEATHER));
+    await waitFor(() => expect(result.current.forecastsByType.daily).toHaveLength(1));
   });
 });

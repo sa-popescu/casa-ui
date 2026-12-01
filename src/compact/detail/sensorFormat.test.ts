@@ -24,6 +24,15 @@ describe('describeSensorReading', () => {
     expect(earlier.value).toMatch(/08:40/);
   });
 
+  it('shows a contract or meter number as written, never grouped', () => {
+    expect(describeSensorReading('sensor.contract', { state: '8001316650', rawAttributes: {} }, context)).toEqual({ value: '8001316650' });
+    expect(describeSensorReading('sensor.code', { state: '0042', rawAttributes: {} }, context)).toEqual({ value: '0042' });
+    // A quantity keeps its grouping: it has a unit, or it is short.
+    expect(describeSensorReading('sensor.index', { state: '6528', rawAttributes: { unit_of_measurement: 'kWh' } }, context).value).toBe('6,528');
+    expect(describeSensorReading('sensor.total', { state: '2128', rawAttributes: {} }, context).value).toBe('2,128');
+    expect(describeSensorReading('sensor.energy', { state: '12345678', rawAttributes: { state_class: 'total_increasing' } }, context).value).toBe('12,345,678');
+  });
+
   it('turns an enum into words and never shows the raw key', () => {
     expect(describeSensorReading('sensor.washer', { state: 'rinse_cycle', rawAttributes: { device_class: 'enum' } }, context).value).toBe('Rinse cycle');
   });
