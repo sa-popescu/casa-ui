@@ -6,7 +6,7 @@ import type { TranslationKey } from '../../../i18n/translations';
 
 export const HA_SETTINGS_ROUTE = '/settings/ha';
 
-export const HA_SETTINGS_PAGES = ['integrations', 'repairs', 'notifications', 'log', 'backups', 'addons', 'addon-store'] as const;
+export const HA_SETTINGS_PAGES = ['integrations', 'repairs', 'notifications', 'log', 'backups', 'ebloc', 'addons', 'addon-store'] as const;
 export type HaSettingsPage = (typeof HA_SETTINGS_PAGES)[number];
 
 export function haSettingsPageRoute(page: HaSettingsPage) {

@@ -96,6 +96,8 @@ class EblocCoordinator(DataUpdateCoordinator[EblocApartmentData]):
         self.subentry = subentry
         self.apartment = apartment_of(subentry)
         self.client = new_client(hass, subentry.data[CONF_USERNAME], subentry.data[CONF_PASSWORD])
+        # The last read failed because the portal refused the password (Settings shows it).
+        self.auth_failed = False
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -112,6 +114,7 @@ class EblocCoordinator(DataUpdateCoordinator[EblocApartmentData]):
         try:
             data = await self.client.apartment_data(self.apartment)
         except EblocAuthError as error:
+            self.auth_failed = True
             # Not ConfigEntryAuthFailed: that would stop all of Casa UI over one account.
             ir.async_create_issue(
                 self.hass,
@@ -125,6 +128,7 @@ class EblocCoordinator(DataUpdateCoordinator[EblocApartmentData]):
             raise UpdateFailed(f"e-bloc.ro refused the sign-in for {self.subentry.title}") from error
         except EblocError as error:
             raise UpdateFailed(str(error)) from error
+        self.auth_failed = False
         ir.async_delete_issue(self.hass, DOMAIN, _auth_issue_id(self.subentry.subentry_id))
         return data
 

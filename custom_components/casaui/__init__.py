@@ -22,6 +22,7 @@ from .llm_tools import async_register_llm_api
 from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
 from .ebloc import async_register_ebloc, async_setup_ebloc, async_unload_ebloc
+from .ebloc_ws import async_register_ebloc_ws
 from .devices import async_register_devices
 from .entity_reports import async_register_entity_reports
 from .const import (
@@ -294,6 +295,8 @@ async def async_setup_entry(
     if not domain_data.get("ebloc_registered"):
         # The action that sends a meter's index to e-bloc.ro.
         async_register_ebloc(hass)
+        # Settings > e-bloc.ro in the app: list, add, new password, remove.
+        async_register_ebloc_ws(hass)
         domain_data["ebloc_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):

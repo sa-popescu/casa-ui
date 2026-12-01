@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.17.0 - 2026-12-01
+## 1.18.0 - 2026-12-01
 
 ### Added
 
@@ -16,6 +16,19 @@
   addon_set, addon_options, addon_logs, addon_ingress, store and
   store_install; administrators only, through the Supervisor client Home
   Assistant itself uses.
+
+## 1.17.0 - 2026-12-01
+
+### Added
+
+- Settings > e-bloc.ro (administrators): the building maintenance accounts
+  are managed from Casa UI, without Home Assistant's integration page. Each
+  apartment shows whether its sign-in works, what it owes and until when, its
+  meters and whether the meter reading is open; Change password and Remove
+  (with its sensors) are next to it. Add e-bloc.ro account asks for the
+  portal's e-mail address and password and, when the account sees several
+  apartments, which one to add. The same page is listed under Settings >
+  Home Assistant.
 
 ## 1.16.3 - 2026-12-01
 

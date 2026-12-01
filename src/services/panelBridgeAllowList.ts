@@ -52,6 +52,7 @@ import { MUSIC_MESSAGE_TYPES, isMusicMessageType, isValidMusicMessage } from './
 import { LAST_REPORTED_TYPE, isValidLastReportedMessage } from './entityReports';
 import { CONSUMABLE_MESSAGE_TYPES, isConsumableMessageType, isValidConsumableMessage } from './consumablesProtocol';
 import { HA_ADMIN_MESSAGE_TYPES, isHaAdminMessageType, isValidHaAdminMessage } from './haAdminProtocol';
+import { EBLOC_MESSAGE_TYPES, isEblocMessageType, isValidEblocMessage } from './eblocProtocol';
 import { isRecord } from '../utils/values';
 
 import {
@@ -163,6 +164,9 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // repairs, the bell, the log and the backups (see validatePanelApiMessage
   // and haAdminProtocol.ts).
   ...HA_ADMIN_MESSAGE_TYPES,
+  // The e-bloc.ro apartments, for administrators: listed, added, given a new
+  // password, removed (see validatePanelApiMessage and eblocProtocol.ts).
+  ...EBLOC_MESSAGE_TYPES,
 ]);
 
 // The shape each shared document must have to be written, like the parent's
@@ -399,6 +403,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // Exactly the documented shape of each device command: a 32-character
     // device id, a flat state record, a Casa UI route, one line of text.
     return isValidDeviceMessage(message);
+  }
+  if (isEblocMessageType(message.type)) {
+    // Exactly the documented shape of each command: an e-mail address and a
+    // password within their limits, an apartment key, a subentry id.
+    return isValidEblocMessage(message);
   }
   if (isHaAdminMessageType(message.type)) {
     // Exactly the documented shape of each command: an entry id and one of
