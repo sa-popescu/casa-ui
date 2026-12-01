@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSettingsPagePath } from '../settingsRoutes';
-import { HA_EMBEDDED_PAGES, haAddonRoute, haEmbeddedPageRoute, haSettingsPageRoute, resolveHaSettingsLocation } from './haSettingsRoutes';
+import { HA_EMBEDDED_PAGES, haAddonRoute, haEditorRoute, haEmbeddedPageRoute, haSettingsPageRoute, resolveHaSettingsLocation } from './haSettingsRoutes';
 
 describe('Home Assistant settings addresses', () => {
   it('opens the hub, each page and each listed Home Assistant page', () => {
@@ -30,6 +30,17 @@ describe('Home Assistant settings addresses', () => {
     expect(resolveHaSettingsLocation(haAddonRoute('a0d7b954_vscode', true))).toEqual({ kind: 'addon', slug: 'a0d7b954_vscode', open: true });
     expect(resolveSettingsPagePath(haAddonRoute('core_mosquitto', true))).toBe(haAddonRoute('core_mosquitto', true));
     for (const path of ['/settings/ha/addons/', '/settings/ha/addons/Core', '/settings/ha/addons/x/logs', '/settings/ha/addons/x/open/y', '/settings/ha/addons/..']) {
+      expect(resolveHaSettingsLocation(path)).toBeNull();
+    }
+  });
+
+  it("opens Home Assistant's editor for one scene or script, by a plain id only", () => {
+    const scene = resolveHaSettingsLocation(haEditorRoute('scene', '1700000000001'));
+    expect(scene?.kind === 'embed' ? scene.page.path : null).toBe('/config/scene/edit/1700000000001');
+    const script = resolveHaSettingsLocation(haEditorRoute('script', null));
+    expect(script?.kind === 'embed' ? script.page.path : null).toBe('/config/script/edit/new');
+    expect(resolveSettingsPagePath(haEditorRoute('script', 'morning'))).toBe(haEditorRoute('script', 'morning'));
+    for (const path of ['/settings/ha/edit/automation/x', '/settings/ha/edit/scene/../x', '/settings/ha/edit/scene/a/b', '/settings/ha/edit/script/a%2F']) {
       expect(resolveHaSettingsLocation(path)).toBeNull();
     }
   });

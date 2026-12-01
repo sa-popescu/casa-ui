@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { HaConnectionStatus } from '../hooks/useHaLiveConnection';
 import { EBLOC_MESSAGE_TYPES } from '../services/eblocProtocol';
 import { HA_ADMIN_MESSAGE_TYPES } from '../services/haAdminProtocol';
+import { HA_COLLECTION_WRITE_TYPES } from '../services/haCollectionsProtocol';
 
 export type DashboardIdentityStatus = 'resolving' | 'authenticated' | 'unavailable';
 
@@ -78,6 +79,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   // The e-bloc.ro apartments: administrators only on the integration's side
   // too (custom_components/casaui/ebloc_ws.py).
   ...EBLOC_MESSAGE_TYPES,
+  // Creating, changing and deleting helpers, zones and people, and the
+  // general settings: Home Assistant refuses them to non-administrators too.
+  ...HA_COLLECTION_WRITE_TYPES,
 ]);
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {

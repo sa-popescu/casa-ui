@@ -4,7 +4,22 @@
 // one of its addresses opens.
 
 import { useMemo } from 'react';
-import { Bell, Building2, ExternalLink, HardDrive, Package, Puzzle, ScrollText, Wrench } from 'lucide-react';
+import {
+  Bell,
+  Building2,
+  Clapperboard,
+  ExternalLink,
+  FileCode2,
+  HardDrive,
+  MapPin,
+  Package,
+  Puzzle,
+  ScrollText,
+  SlidersHorizontal,
+  ToggleLeft,
+  Users,
+  Wrench,
+} from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import { HA_ADMIN_SUMMARY_TYPE, parseHaAdminSummary, type HaAdminSummary } from '../../../services/haAdminProtocol';
@@ -24,6 +39,12 @@ import { HaAddonWebUi } from './HaAddonWebUi';
 import { HaAddonsPage } from './HaAddonsPage';
 import { HaBackupsPage } from './HaBackupsPage';
 import { HaBellPage } from './HaBellPage';
+import { HaCollectionPage, type HaCollectionKind } from './HaCollectionPage';
+import { HaGeneralPage } from './HaGeneralPage';
+import { HaPeoplePage } from './HaPeoplePage';
+import { HaScenesScriptsPage } from './HaScenesScriptsPage';
+import { HELPER_KIND_LABELS, collectionFields } from './haCollectionForms';
+import { HA_HELPER_COLLECTIONS } from '../../../services/haCollectionsProtocol';
 import { openHaEmbeddedPage } from './haEmbeddedOpen';
 import { HaEmbeddedPageView } from './HaEmbeddedPage';
 import { HaIntegrationsPage } from './HaIntegrationsPage';
@@ -48,6 +69,12 @@ const PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; subtitle: Tra
   addons: { title: 'haSettings.addons.title', subtitle: 'haSettings.addons.subtitle' },
   'addon-store': { title: 'haSettings.addonStore.title', subtitle: 'haSettings.addonStore.subtitle' },
   ebloc: { title: 'ebloc.title', subtitle: 'ebloc.subtitle' },
+  scenes: { title: 'haSettings.scenes.title', subtitle: 'haSettings.scenes.subtitle' },
+  scripts: { title: 'haSettings.scripts.title', subtitle: 'haSettings.scripts.subtitle' },
+  helpers: { title: 'haSettings.helpers.title', subtitle: 'haSettings.helpers.subtitle' },
+  zones: { title: 'haSettings.zones.title', subtitle: 'haSettings.zones.subtitle' },
+  people: { title: 'haSettings.people.title', subtitle: 'haSettings.people.subtitle' },
+  general: { title: 'haSettings.general.title', subtitle: 'haSettings.general.subtitle' },
 };
 
 type HubRow = {
@@ -115,6 +142,16 @@ export function haHubRows(
   ];
 }
 
+// The house Home Assistant keeps: drawn by Casa UI, nothing to count.
+const HOUSE_ROWS: ReadonlyArray<{ page: HaSettingsPage; icon: typeof Puzzle }> = [
+  { page: 'scenes', icon: Clapperboard },
+  { page: 'scripts', icon: FileCode2 },
+  { page: 'helpers', icon: ToggleLeft },
+  { page: 'zones', icon: MapPin },
+  { page: 'people', icon: Users },
+  { page: 'general', icon: SlidersHorizontal },
+];
+
 const SUMMARY_MESSAGE = { type: HA_ADMIN_SUMMARY_TYPE };
 
 function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
@@ -141,6 +178,16 @@ function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate
             title={t(PAGE_TITLES[row.page].title)}
             value={row.value}
             tone={row.tone}
+            onClick={() => onNavigate(haSettingsPageRoute(row.page))}
+          />
+        ))}
+      </SettingsList>
+      <SettingsList title={t('haSettings.hub.house')}>
+        {HOUSE_ROWS.map((row) => (
+          <SettingsListRow
+            key={row.page}
+            icon={row.icon}
+            title={t(PAGE_TITLES[row.page].title)}
             onClick={() => onNavigate(haSettingsPageRoute(row.page))}
           />
         ))}
@@ -189,6 +236,42 @@ function HaAddonsPageView({
   return <HaEmbeddedPageView page={{ ...page, path }} onNavigate={onNavigate} backTo={backTo} />;
 }
 
+function HaHelpersPage({ house }: { house: SettingsHouse }) {
+  const { t } = useI18n();
+  const kinds = useMemo<HaCollectionKind[]>(
+    () => HA_HELPER_COLLECTIONS.map((collection) => ({ collection, label: HELPER_KIND_LABELS[collection], fields: collectionFields(collection, t) })),
+    [t],
+  );
+  return (
+    <HaCollectionPage
+      house={house}
+      kinds={kinds}
+      summary={(count) => t('haSettings.helpers.summary', { count })}
+      emptyText={t('haSettings.helpers.none')}
+      addLabel={t('haSettings.helpers.add')}
+      hint={t('haSettings.helpers.hint')}
+    />
+  );
+}
+
+function HaZonesPage({ house }: { house: SettingsHouse }) {
+  const { t } = useI18n();
+  const kinds = useMemo<HaCollectionKind[]>(
+    () => [{ collection: 'zone', label: 'haSettings.zones.kind', fields: collectionFields('zone', t) }],
+    [t],
+  );
+  return (
+    <HaCollectionPage
+      house={house}
+      kinds={kinds}
+      summary={(count) => t('haSettings.zones.summary', { count })}
+      emptyText={t('haSettings.zones.none')}
+      addLabel={t('haSettings.zones.add')}
+      hint={t('haSettings.zones.hint')}
+    />
+  );
+}
+
 export default function HomeAssistantSettings({
   path,
   house,
@@ -222,7 +305,11 @@ export default function HomeAssistantSettings({
             ? haSettingsPageRoute('log')
             : location.page.key === 'add-integration'
               ? haSettingsPageRoute('integrations')
-              : HA_SETTINGS_ROUTE;
+              : location.page.key === 'scene-editor'
+                ? haSettingsPageRoute('scenes')
+                : location.page.key === 'script-editor'
+                  ? haSettingsPageRoute('scripts')
+                  : HA_SETTINGS_ROUTE;
     if (location.page.key === 'addons') {
       return <HaAddonsPageView house={house} page={location.page} onNavigate={onNavigate} backTo={backTo} />;
     }
@@ -253,6 +340,16 @@ export default function HomeAssistantSettings({
         <HaAddonsPage house={house} onNavigate={onNavigate} />
       ) : page === 'addon-store' ? (
         <HaAddonStorePage house={house} onNavigate={onNavigate} />
+      ) : page === 'scenes' || page === 'scripts' ? (
+        <HaScenesScriptsPage key={page} house={house} domain={page === 'scenes' ? 'scene' : 'script'} onNavigate={onNavigate} />
+      ) : page === 'helpers' ? (
+        <HaHelpersPage house={house} />
+      ) : page === 'zones' ? (
+        <HaZonesPage house={house} />
+      ) : page === 'people' ? (
+        <HaPeoplePage house={house} />
+      ) : page === 'general' ? (
+        <HaGeneralPage house={house} />
       ) : page === 'ebloc' ? (
         <EblocSettingsPage house={house} />
       ) : (
