@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.23.4 - 2026-12-01
+## 1.23.5 - 2026-12-01
 
 ### Changed
 
@@ -13,10 +13,6 @@
 
 ### Fixed
 
-- The baby monitor (Bebe) and the devices' own cameras play in the installed
-  app too, not only inside Home Assistant's panel, so Bebe is back on Home
-  there. The installed app signs the camera socket with its own session; the
-  player files are the same ones the panel uses.
 - The history sheet no longer slides half off the screen on a phone, and it
   reads in your language: automation triggers, remote buttons and Home
   Assistant starting or stopping are worded, Zigbee's raw reports are left
@@ -24,6 +20,15 @@
   available.
 - Settings > Screens > a device: the name and status take the whole width on
   a phone, with the Message and Reload buttons under them.
+
+## 1.23.4 - 2026-12-01
+
+### Fixed
+
+- The baby monitor (Bebe) and the devices' own cameras play in the installed
+  app too, not only inside Home Assistant's panel, so Bebe is back on Home
+  there. The installed app signs the camera socket with its own session; the
+  player files are the same ones the panel uses.
 
 ## 1.23.3 - 2026-12-01
 
