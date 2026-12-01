@@ -11,7 +11,16 @@ import pytest
 pytest.importorskip("aiohttp")
 from aiohttp.test_utils import make_mocked_request  # noqa: E402
 
-from casaui_plain.app_host import app_redirect_for, invalid_hostnames, parse_hostnames  # noqa: E402
+from aiohttp import web  # noqa: E402
+
+from casaui_plain.app_host import (  # noqa: E402
+    DATA_APP_HOSTNAMES,
+    app_redirect_for,
+    guard_frontend_pages,
+    invalid_hostnames,
+    parse_hostnames,
+)
+from casaui_plain.const import DOMAIN  # noqa: E402
 
 HOSTS = frozenset({"casaui.bluemouse.cc"})
 PAGE = {"Sec-Fetch-Dest": "document", "Accept": "text/html"}
@@ -64,3 +73,42 @@ def test_frames_scripts_and_writes_pass_through() -> None:
     # A client that names no destination: a page asks for HTML.
     assert app_redirect_for(request("/", headers={"Accept": "text/html"}), HOSTS) == "/casaui_app/"
     assert app_redirect_for(request("/", headers={"Accept": "application/json"}), HOSTS) is None
+
+
+class _Http:
+    def __init__(self, app: web.Application) -> None:
+        self.app = app
+
+
+class _Hass:
+    def __init__(self, app: web.Application, hostnames: frozenset[str]) -> None:
+        self.http = _Http(app)
+        self.data = {DOMAIN: {DATA_APP_HOSTNAMES: hostnames}}
+
+
+async def _page(_request: web.Request) -> web.Response:
+    return web.Response(text="home assistant")
+
+
+async def test_home_assistant_pages_are_guarded_on_a_running_server() -> None:
+    app = web.Application()
+    app.router.add_get("/", _page)
+    app.router.add_get("/auth/authorize", _page)
+    app.router.add_get("/api/states", _page)
+    hass = _Hass(app, HOSTS)
+
+    assert guard_frontend_pages(hass) == 4  # GET and HEAD of each page
+    assert guard_frontend_pages(hass) == 0  # already guarded: left as it is
+
+    handlers = {resource.canonical: next(iter(resource)).handler for resource in app.router.resources()}
+    with pytest.raises(web.HTTPFound) as redirect:
+        await handlers["/"](request("/"))
+    assert redirect.value.location == "/casaui_app/"
+    with pytest.raises(web.HTTPFound):
+        await handlers["/auth/authorize"](request("/auth/authorize"))
+
+    # Home Assistant's own address and its API still get Home Assistant.
+    assert (await handlers["/"](request("/", host="ha.bluemouse.cc"))).text == "home assistant"
+    assert (await handlers["/api/states"](request("/api/states"))).text == "home assistant"
+    hass.data[DOMAIN][DATA_APP_HOSTNAMES] = frozenset()
+    assert (await handlers["/"](request("/"))).text == "home assistant"

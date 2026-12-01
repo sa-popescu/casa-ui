@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.23.1 - 2026-12-01
+
+### Fixed
+
+- Casa UI's own address showed Home Assistant's login page instead of the
+  app. Home Assistant starts its web server before custom integrations load,
+  so the redirect from 1.23.0 never took effect outside tests. Home
+  Assistant's own pages (its interface, its login page and its onboarding)
+  now carry the redirect themselves, from the moment the integration loads,
+  with no restart needed.
+
 ## 1.23.0 - 2026-12-01
 
 ### Added
