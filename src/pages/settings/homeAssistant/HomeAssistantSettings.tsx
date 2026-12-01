@@ -6,7 +6,6 @@
 import { useMemo } from 'react';
 import {
   Bell,
-  Building2,
   Clapperboard,
   ExternalLink,
   FileCode2,
@@ -33,7 +32,6 @@ import type { Translate } from '../settingsText';
 import type { StatusTone } from '../statusTone';
 import { AccessDeniedNotice } from '../subpages/AccessDeniedNotice';
 import { HaAdminStatusNotice } from './HaAdminParts';
-import { EblocSettingsPage } from './EblocSettingsPage';
 import { HaAddIntegrationPage } from './HaAddIntegrationPage';
 import { HaAddonPage } from './HaAddonPage';
 import { HaAddonStorePage } from './HaAddonStorePage';
@@ -71,7 +69,6 @@ const PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; subtitle: Tra
   backups: { title: 'haSettings.backups.title', subtitle: 'haSettings.backups.subtitle' },
   addons: { title: 'haSettings.addons.title', subtitle: 'haSettings.addons.subtitle' },
   'addon-store': { title: 'haSettings.addonStore.title', subtitle: 'haSettings.addonStore.subtitle' },
-  ebloc: { title: 'ebloc.title', subtitle: 'ebloc.subtitle' },
   scenes: { title: 'haSettings.scenes.title', subtitle: 'haSettings.scenes.subtitle' },
   scripts: { title: 'haSettings.scripts.title', subtitle: 'haSettings.scripts.subtitle' },
   helpers: { title: 'haSettings.helpers.title', subtitle: 'haSettings.helpers.subtitle' },
@@ -140,8 +137,6 @@ export function haHubRows(
             : t('haSettings.hub.noBackups'),
       tone: summary && summary.backups === 0 ? 'warn' : undefined,
     },
-    // The building's maintenance portal, read by the Casa UI integration.
-    { page: 'ebloc', icon: Building2, value: null },
     // Only where the Supervisor runs (Home Assistant OS or Supervised).
     ...(summary?.addonsAvailable ? [{ page: 'addons' as const, icon: Package, value: null }] : []),
   ];
@@ -378,8 +373,6 @@ export default function HomeAssistantSettings({
         <HaAddIntegrationPage house={house} onNavigate={onNavigate} />
       ) : page === 'users' ? (
         <HaUsersPage house={house} />
-      ) : page === 'ebloc' ? (
-        <EblocSettingsPage house={house} />
       ) : (
         <HaSettingsHub house={house} onNavigate={onNavigate} />
       )}

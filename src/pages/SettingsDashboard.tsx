@@ -10,6 +10,7 @@ import { DevicesPage } from './settings/devices/DevicesPage';
 import { useDeviceAreaAssistant } from './settings/devices/useDeviceAreaAssistant';
 import { useDeviceHealthSnapshots } from './settings/devices/useDeviceHealthSnapshots';
 import { isHaSettingsPath } from './settings/homeAssistant/haSettingsRoutes';
+import { isServicesPath } from './settings/services/servicesRoutes';
 import { HOUSE_HEALTH_ROUTE } from './settings/houseHealth/useHouseHealthAttention';
 import { SettingsHubPage } from './settings/hub/SettingsHubPage';
 import { MovedOutOfSettings } from './settings/MovedOutOfSettings';
@@ -36,6 +37,7 @@ import { useMinuteTick } from './settings/useMinuteTick';
 // Home Assistant's own settings are for administrators and opened now and
 // then: their own chunk.
 const HomeAssistantSettings = React.lazy(() => import('./settings/homeAssistant/HomeAssistantSettings'));
+const ServicesSettings = React.lazy(() => import('./settings/services/ServicesSettings'));
 
 export default function SettingsDashboard({
   developerMode,
@@ -150,6 +152,13 @@ export default function SettingsDashboard({
   }
   if (movedTo !== null) {
     return <MovedOutOfSettings to={movedTo} onNavigate={onNavigate} />;
+  }
+  if (isServicesPath(settingsPath)) {
+    return (
+      <React.Suspense fallback={null}>
+        <ServicesSettings key={settingsPath} path={settingsPath} house={house} onNavigate={navigateTo} />
+      </React.Suspense>
+    );
   }
   if (isHaSettingsPath(settingsPath)) {
     return (

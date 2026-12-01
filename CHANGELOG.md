@@ -23,6 +23,17 @@
   casaui/ha/backup_restore), administrators only; the panel bridge passes
   each only in its documented shape.
 
+## 1.19.1 - 2026-12-01
+
+### Changed
+
+- e-bloc.ro moved out of the Settings list into a section of its own,
+  Settings > Accounts and services, where the outside accounts of the house
+  are gathered: each provider is one row with how it is doing (how many
+  apartments, or how many need a new password) and opens its own page. More
+  providers will join it there. e-bloc.ro is no longer listed under
+  Settings > Home Assistant; its old address leads to the new page.
+
 ## 1.19.0 - 2026-12-01
 
 ### Added

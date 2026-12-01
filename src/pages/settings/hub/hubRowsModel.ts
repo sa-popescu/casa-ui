@@ -34,7 +34,8 @@ import { languageDisplayName, type AppLocale } from '../../../i18n/I18nProvider'
 import type { TranslationKey } from '../../../i18n/translations';
 import type { DashboardAppearanceMode } from '../../../theme/dashboardTheme';
 import type { HouseHealthSummary } from '../houseHealth/model/healthIssues';
-import { HA_SETTINGS_ROUTE, haSettingsPageRoute } from '../homeAssistant/haSettingsRoutes';
+import { HA_SETTINGS_ROUTE } from '../homeAssistant/haSettingsRoutes';
+import { SERVICES_ROUTE } from '../services/servicesRoutes';
 import { HOUSE_HEALTH_ROUTE } from '../houseHealth/useHouseHealthAttention';
 import type { SettingsHubGroupId, SettingsHubRowId } from '../settingsHub';
 import { APPEARANCE_LABEL_KEYS, type FormatNumber, type Translate } from '../settingsText';
@@ -286,13 +287,13 @@ export function describeHubRow(row: SettingsHubRowId, hub: HubRowContext, text: 
       return { icon: Shapes, title: t('equipment.types.title'), value: t('equipment.types.settingsRow'), target: route(PROFILES_ROUTE) };
     case 'notifications':
       return { icon: BellDot, title: t('settings.notifications.title'), target: route('/settings/notifications') };
-    case 'ebloc':
-      // The portal's name, the same in every language.
+    case 'services':
+      // e-bloc.ro now; the other outside accounts of the house as they come.
       return {
         icon: Building2,
-        title: 'e-bloc.ro',
-        subtitle: t('ebloc.rowSubtitle'),
-        target: route(haSettingsPageRoute('ebloc')),
+        title: t('services.title'),
+        subtitle: t('services.rowSubtitle'),
+        target: route(SERVICES_ROUTE),
       };
     case 'system':
       return {

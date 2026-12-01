@@ -132,8 +132,9 @@ something else is installed, and stay out of the way otherwise.
   `bebe` and the `bebe-live-card` card in `/config/www`. Without it, the
   monitor is hidden; its own sidebar entry is an option of the integration,
   off by default.
-- **Building account on Consumption** needs an e-bloc.ro account added to the
-  Casa UI integration (Settings > Devices & services > Casa UI > Add e-bloc.ro
+- **Building account on Consumption** needs an e-bloc.ro account, added in
+  Casa UI under Settings > Accounts and services > e-bloc.ro (or in Home
+  Assistant under Settings > Devices & services > Casa UI > Add e-bloc.ro
   account). Without it, the section is not shown.
 - **Energy on Consumption** needs Home Assistant's energy statistics or plugs
   that measure power. Without it, only what exists is shown.
