@@ -3518,7 +3518,7 @@
   "media.transfer.failed": "La lecture n’a pas été déplacée. Réessaie.",
   "media.transfer.here": "Amener ici ce qui joue sur {name}",
   "media.unreachable.description": "Home Assistant ne parvient pas à joindre ces lecteurs pour le moment. Chacun revient dans sa pièce dès qu’il répond à nouveau.",
-  "menuModules.hint": "Sur cet appareil. Une partie désactivée reste accessible par son adresse et garde ses données.",
+  "menuModules.hint": "Sur tous les appareils de votre compte. Une partie désactivée reste accessible par son adresse et garde ses données.",
   "menuModules.show": "Afficher {name} dans le menu",
   "menuModules.title": "Menu",
   "music.action.addToLibrary": "Ajouter à la bibliothèque",

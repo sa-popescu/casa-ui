@@ -4,8 +4,8 @@ import { getSafeStorage, safeGetItem, safeRemoveItem, safeSetItem } from './safe
 /**
  * How this device draws Home (Settings › Appearance): the weather scene
  * behind the hero, its drops on the glass, and how a tile that is on looks.
- * Stored in this browser only, like the theme: a phone may want the weather
- * still and the kitchen tablet animated.
+ * Kept in this browser and with the account (accountPreferences.ts), so it
+ * is the same on every device the user signs in to.
  */
 
 export const LOOK_PREFERENCES_STORAGE_KEY = 'casaui.look.v1';

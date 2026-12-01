@@ -3518,7 +3518,7 @@
   "media.transfer.failed": "Redarea nu a fost mutată. Mai încearcă o dată.",
   "media.transfer.here": "Mută aici ce se aude pe {name}",
   "media.unreachable.description": "Home Assistant nu poate ajunge acum la aceste playere. Fiecare revine în camera lui imediat ce răspunde din nou.",
-  "menuModules.hint": "Pe acest dispozitiv. O secțiune dezactivată rămâne accesibilă prin adresa ei și își păstrează datele.",
+  "menuModules.hint": "Pe toate dispozitivele contului tău. O secțiune dezactivată rămâne accesibilă prin adresa ei și își păstrează datele.",
   "menuModules.show": "Arată {name} în meniu",
   "menuModules.title": "Meniu",
   "music.action.addToLibrary": "Adaugă în bibliotecă",

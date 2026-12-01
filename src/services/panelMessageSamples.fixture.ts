@@ -83,6 +83,11 @@ export const PANEL_MESSAGE_SAMPLES: PanelMessageSample[] = [
     ['another key read', { type: 'frontend/get_user_data', key: 'sidebar' }, false],
     ['the theme written', { type: 'frontend/set_user_data', key: 'theme', value: { theme: 'dark' } }, false],
     ['the sidebar choice with something added', { type: 'frontend/set_user_data', key: 'casaui_shell', value: { hide_sidebar: true, extra: 1 } }, false],
+    ['the account look read', { type: 'frontend/get_user_data', key: 'casaui_preferences' }, true],
+    ['the account look written', { type: 'frontend/set_user_data', key: 'casaui_preferences', value: { theme: 'dark', background: 'ocean-mist', look: { weatherScene: 'still', weatherGlass: false, activeTiles: 'filled' }, hidden_menu: ['tv'] } }, true],
+    ['the account look with an unknown theme', { type: 'frontend/set_user_data', key: 'casaui_preferences', value: { theme: 'neon', background: 'ocean-mist', look: { weatherScene: 'still', weatherGlass: false, activeTiles: 'filled' }, hidden_menu: [] } }, false],
+    ['the account look with something added', { type: 'frontend/set_user_data', key: 'casaui_preferences', value: { theme: 'dark', background: 'ocean-mist', look: { weatherScene: 'still', weatherGlass: false, activeTiles: 'filled' }, hidden_menu: [], extra: 1 } }, false],
+    ['the account look hiding an unknown entry', { type: 'frontend/set_user_data', key: 'casaui_preferences', value: { theme: 'dark', background: 'ocean-mist', look: { weatherScene: 'still', weatherGlass: false, activeTiles: 'filled' }, hidden_menu: ['settings'] } }, false],
   ]),
   ...samples('client log', [
     ['one report', { type: 'casaui/client_log/report', reports: [sampleClientLogReport()] }, true],

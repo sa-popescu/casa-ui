@@ -3518,7 +3518,7 @@
   "media.transfer.failed": "The playback was not moved. Try again.",
   "media.transfer.here": "Move here what plays on {name}",
   "media.unreachable.description": "Home Assistant cannot reach these players right now. Each one returns to its room as soon as it answers again.",
-  "menuModules.hint": "On this device. A part that is switched off stays reachable by its address and keeps its data.",
+  "menuModules.hint": "On every device you sign in to. A part that is switched off stays reachable by its address and keeps its data.",
   "menuModules.show": "Show {name} in the menu",
   "menuModules.title": "Menu",
   "music.action.addToLibrary": "Add to library",

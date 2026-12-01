@@ -3518,7 +3518,7 @@
   "media.transfer.failed": "La riproduzione non è stata spostata. Riprova.",
   "media.transfer.here": "Sposta qui quello che suona su {name}",
   "media.unreachable.description": "Home Assistant non riesce a raggiungere questi lettori in questo momento. Ognuno torna nella sua stanza appena risponde di nuovo.",
-  "menuModules.hint": "Su questo dispositivo. Una sezione disattivata resta raggiungibile dal suo indirizzo e conserva i suoi dati.",
+  "menuModules.hint": "Su tutti i dispositivi del tuo account. Una sezione disattivata resta raggiungibile dal suo indirizzo e conserva i suoi dati.",
   "menuModules.show": "Mostra {name} nel menu",
   "menuModules.title": "Menu",
   "music.action.addToLibrary": "Aggiungi alla libreria",

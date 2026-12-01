@@ -2,6 +2,7 @@
 // layout and its edit session, the open device, the people, the commands and
 // the compact shell. MainBoard.tsx draws what they return.
 import { useMemo } from 'react';
+import { useAccountPreferencesSync } from '../../../hooks/useAccountPreferencesSync';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { useNotifications } from '../../../context/NotificationProvider';
 import { useWallTabletShellValue } from '../../../compact/tablet/wallTabletShell';
@@ -91,6 +92,15 @@ export function useMainBoardShell({
   const activeWidget = selectedWidget ?? undefined;
   const activeWidgetSecrets = useWidgetSecrets(activeWidget?.id);
   const profile = useProfileMembers({ isHaConnected, haCurrentUser, callHaApi, haUrl });
+  // The theme, background, look and menu follow the account to every device.
+  useAccountPreferencesSync({
+    connected: isHaConnected,
+    callApi: callHaApi,
+    appearanceMode: profileSettings.appearanceMode,
+    setAppearanceMode: profileSettings.setAppearanceMode,
+    background: profileSettings.background,
+    setBackground: profileSettings.setBackground,
+  });
   const deviceAuth = useDeviceAuth(profile.deviceAuthUser);
   const activity = useActivityFeeds({
     activeWidget,
