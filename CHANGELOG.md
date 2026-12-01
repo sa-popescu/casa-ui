@@ -7,6 +7,9 @@
 - The update card in Settings also finds Casa UI's update when Home
   Assistant's Marketplace (HACS in Home Assistant from 2026.11) gives its
   update no release link or title, by the update's name.
+- React Router 8.5.3, past the advisories published for 8.0 to 8.5.0
+  (GHSA-2rq8-3rm6-2w8f, GHSA-qhgm-jj2j-75wj). Both are about server-side
+  rendering, which Casa UI does not use, but the release audit blocks them.
 
 ## 1.13.0 - 2026-11-30
 
