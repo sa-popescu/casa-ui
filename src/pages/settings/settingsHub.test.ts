@@ -33,7 +33,7 @@ describe('buildSettingsHubGroups', () => {
       { id: 'personal', rows: ['profile', 'appearance', 'language', 'thisDevice', 'panel'] },
       {
         id: 'admin',
-        rows: ['connection', 'homeAssistant', 'devices', 'entities', 'applianceTypes', 'notifications', 'system', 'updates', 'data', 'advanced'],
+        rows: ['connection', 'homeAssistant', 'devices', 'entities', 'applianceTypes', 'notifications', 'ebloc', 'system', 'updates', 'data', 'advanced'],
       },
     ]);
   });

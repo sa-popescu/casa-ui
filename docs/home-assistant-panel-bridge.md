@@ -78,6 +78,8 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/notification_dismiss", "casaui/ha/log", "casaui/ha/log_clear",
   "casaui/ha/backups", "casaui/ha/backup_create", "casaui/ha/backup_delete",
   "casaui/ha/backup_download", "casaui/ha/automation_source", "casaui/ha/automation_move",
+  "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
+  "casaui/ebloc/remove",
 ]);
 // Home Assistant's own settings (casaui/ha/*, custom_components/casaui/ha_admin.py),
 // administrators only on the integration's side. These take nothing but { type }.
@@ -705,9 +707,41 @@ const isValidHaAdminMessage = (message) => {
       return false;
   }
 };
+// The e-bloc.ro apartments (casaui/ebloc/*, custom_components/casaui/ebloc_ws.py),
+// administrators only on the integration's side.
+const EBLOC_APARTMENT_KEY = /^\d{1,12}_\d{1,12}$/;
+const EBLOC_SUBENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const isValidEblocMessage = (message) => {
+  const exactly = (keys) => Object.keys(message).every((key) => keys.includes(key)) && keys.every((key) => key in message);
+  const username = (value) => typeof value === "string" && value.trim().length >= 3 && value.length <= 254 &&
+    !/[\u0000-\u001f\u007f]/.test(value);
+  const password = (value) => typeof value === "string" && value.length >= 1 && value.length <= 256;
+  switch (message.type) {
+    case "casaui/ebloc/list":
+      return exactly(["type"]);
+    case "casaui/ebloc/apartments":
+      // Exactly { type, username, password }: the portal's e-mail address and password.
+      return exactly(["type", "username", "password"]) && username(message.username) && password(message.password);
+    case "casaui/ebloc/add":
+      // Exactly { type, username, password, apartment }: one apartment key, such as "1024_12".
+      return exactly(["type", "username", "password", "apartment"]) && username(message.username) &&
+        password(message.password) && typeof message.apartment === "string" && EBLOC_APARTMENT_KEY.test(message.apartment);
+    case "casaui/ebloc/update":
+      // Exactly { type, subentry_id, username, password }.
+      return exactly(["type", "subentry_id", "username", "password"]) && typeof message.subentry_id === "string" &&
+        EBLOC_SUBENTRY_ID.test(message.subentry_id) && username(message.username) && password(message.password);
+    case "casaui/ebloc/remove":
+      // Exactly { type, subentry_id }.
+      return exactly(["type", "subentry_id"]) && typeof message.subentry_id === "string" &&
+        EBLOC_SUBENTRY_ID.test(message.subentry_id);
+    default:
+      return false;
+  }
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type.startsWith("casaui/ha/")) return isValidHaAdminMessage(message);
+  if (message.type.startsWith("casaui/ebloc/")) return isValidEblocMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type.startsWith("casaui/device/")) return isValidDeviceMessage(message);
   if (message.type === "frontend/get_system_data") {
@@ -1535,4 +1569,16 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/automation_source` | `{ type, entity_id }`, an `automation.*` entity | `{ movable, reason, file, line }`: where the automation is kept and whether it can be moved into automations.yaml |
 | `casaui/ha/automation_move` | `{ type, entity_id }` | `{ id, entity_id, file, backup }`; refused (`not_allowed`) with the reason: `uses_tags`, `layout`, `rolled_back`... (`custom_components/casaui/automation_move.py`) |
 
-The parent passes each only in exactly that shape (`isValidHaAdminMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. Restoring a backup, adding an integration and the add-ons stay Home Assistant's own pages, which Casa UI opens in a frame below its header (same origin, the reader's own session).
+The e-bloc.ro apartments are managed the same way, administrators only (`custom_components/casaui/ebloc_ws.py`, Settings › e-bloc.ro):
+
+| Command | Shape | Answer |
+| --- | --- | --- |
+| `casaui/ebloc/list` | `{ type }` | `{ accounts }`: each apartment with its title, e-mail address, status (`ok`, `auth_failed`, `error`, `loading`), amount due, last day of payment, meters and entity ids; never the password |
+| `casaui/ebloc/apartments` | `{ type, username, password }` | `{ apartments }` the account sees, each with `added` |
+| `casaui/ebloc/add` | `{ type, username, password, apartment }` | `{ subentry_id }`; the password is checked with the portal again |
+| `casaui/ebloc/update` | `{ type, subentry_id, username, password }` | `{ subentry_id }`, once the portal accepts the new sign-in |
+| `casaui/ebloc/remove` | `{ type, subentry_id }` | `{ removed }`; the apartment's device and entities go with it |
+
+A refusal's message is its code (`invalid_auth`, `cannot_connect`, `no_apartments`, `already_configured`, `apartment_missing`, `not_found`, `not_loaded`), which the app words in the reader's language (`src/services/eblocProtocol.ts`).
+
+The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. Restoring a backup, adding an integration and the add-ons stay Home Assistant's own pages, which Casa UI opens in a frame below its header (same origin, the reader's own session).

@@ -238,3 +238,75 @@ async def test_a_refused_password_raises_an_issue_and_leaves_casa_ui_running(
     await hass.async_block_till_done()
     assert hass.states.get("sensor.date_client").state == "420.41"
     assert ir.async_get(hass).async_get_issue(DOMAIN, f"ebloc_auth_{subentry_id}") is None
+
+
+async def test_settings_add_change_and_remove_an_apartment(
+    hass: HomeAssistant, setup_casaui: SetupCasaUi, hass_ws_client
+) -> None:
+    entry = await setup_casaui()
+    client = await hass_ws_client(hass)
+
+    await client.send_json_auto_id({"type": "casaui/ebloc/list"})
+    assert (await client.receive_json())["result"] == {"accounts": []}
+
+    await client.send_json_auto_id(
+        {"type": "casaui/ebloc/apartments", "username": "andrei@example.com", "password": "wrong"}
+    )
+    answer = await client.receive_json()
+    assert answer["success"] is False and answer["error"]["message"] == "invalid_auth"
+
+    await client.send_json_auto_id(
+        {"type": "casaui/ebloc/apartments", "username": "andrei@example.com", "password": "secret"}
+    )
+    assert (await client.receive_json())["result"]["apartments"] == [
+        {"key": "1024_12", "title": "Ap. 12", "added": False},
+        {"key": "2048_7", "title": "Ap. 7", "added": False},
+    ]
+
+    await client.send_json_auto_id(
+        {"type": "casaui/ebloc/add", "username": "andrei@example.com", "password": "secret", "apartment": "1024_12"}
+    )
+    subentry_id = (await client.receive_json())["result"]["subentry_id"]
+    await hass.async_block_till_done()
+    assert hass.states.get("sensor.date_client").state == "420.41"
+
+    await client.send_json_auto_id(
+        {"type": "casaui/ebloc/add", "username": "andrei@example.com", "password": "secret", "apartment": "1024_12"}
+    )
+    assert (await client.receive_json())["error"]["message"] == "already_configured"
+
+    await client.send_json_auto_id({"type": "casaui/ebloc/list"})
+    (account,) = (await client.receive_json())["result"]["accounts"]
+    assert account["subentry_id"] == subentry_id
+    assert account["status"] == "ok" and account["amount_due"] == 420.41 and account["meters"] == 1
+    assert "sensor.date_client" in account["entity_ids"]
+
+    await client.send_json_auto_id(
+        {"type": "casaui/ebloc/update", "subentry_id": subentry_id, "username": "andrei@example.com", "password": "nope"}
+    )
+    assert (await client.receive_json())["error"]["message"] == "invalid_auth"
+    FakeClient.password = "new"
+    try:
+        await client.send_json_auto_id(
+            {"type": "casaui/ebloc/update", "subentry_id": subentry_id, "username": "andrei@example.com", "password": "new"}
+        )
+        assert (await client.receive_json())["success"] is True
+        await hass.async_block_till_done()
+        assert entry.subentries[subentry_id].data["password"] == "new"
+    finally:
+        FakeClient.password = "secret"
+
+    await client.send_json_auto_id({"type": "casaui/ebloc/remove", "subentry_id": subentry_id})
+    assert (await client.receive_json())["success"] is True
+    await hass.async_block_till_done()
+    assert entry.subentries == {}
+    assert hass.states.get("sensor.date_client") is None
+
+
+async def test_a_member_cannot_manage_e_bloc(
+    hass: HomeAssistant, setup_casaui: SetupCasaUi, hass_ws_client, member_token: str
+) -> None:
+    await setup_casaui()
+    client = await hass_ws_client(hass, member_token)
+    await client.send_json_auto_id({"type": "casaui/ebloc/list"})
+    assert (await client.receive_json())["error"]["code"] == "unauthorized"
