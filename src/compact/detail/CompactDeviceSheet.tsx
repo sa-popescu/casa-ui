@@ -204,7 +204,7 @@ export function DeviceDetailContent({
         return <SensorDetail entityId={widget.entityId} entity={entity} history={history} />;
       case 'action':
         return commands.action ? (
-          <ActionDetail entityId={widget.entityId} entity={entity} name={presentation.name} commands={commands.action} />
+          <ActionDetail entityId={widget.entityId} entity={entity} name={presentation.name} commands={commands.action} states={states} />
         ) : null;
       case 'number':
         return commands.number ? <NumberDetail entity={entity} commands={commands.number} /> : null;

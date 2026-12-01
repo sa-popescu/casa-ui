@@ -98,6 +98,18 @@ function numericValue(entity: HaEntityState): number | undefined {
 
 // A sensor's state as a person reads it: a number with its unit, a time for a
 // timestamp, a word for an enum, and "Open" or "Detected" for a binary sensor.
+// A contract, meter or invoice number is digits, not a quantity: no unit, no
+// device or state class, and long enough that no count looks like it (or it
+// starts with a zero). It is shown as written, "8001316650", never grouped
+// into "8.001.316.650".
+const IDENTIFIER_MIN_DIGITS = 7;
+export function isIdentifierState(entity: HaEntityState, deviceClass: string | undefined, unit: string | undefined): boolean {
+  if (unit || deviceClass || stringAttribute(entity, 'state_class')) return false;
+  const state = typeof entity.state === 'string' ? entity.state.trim() : '';
+  if (!/^\d+$/.test(state)) return false;
+  return state.length >= IDENTIFIER_MIN_DIGITS || (state.length > 1 && state.startsWith('0'));
+}
+
 export function describeSensorReading(
   entityId: string,
   entity: HaEntityState,
@@ -122,6 +134,7 @@ export function describeSensorReading(
   if (deviceClass === 'enum') return { value: humanizeOption(entity.state) };
 
   const unit = entity.unit ?? stringAttribute(entity, 'unit_of_measurement');
+  if (isIdentifierState(entity, deviceClass, unit)) return { value: entity.state.trim() };
   const numeric = numericValue(entity);
   if (numeric !== undefined) {
     return {

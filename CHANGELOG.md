@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.23.3 - 2026-12-01
+
+### Fixed
+
+- A supplier's "send the meter index" button (Hidroelectrica România's
+  "Trimite index energie electrică") now has the index field next to it.
+  The typed index is stored in the helper the button sends, then sent. While
+  the supplier's reading window is closed the button waits and the sheet says
+  when the window opens; an index lower than the last accepted one is not
+  sent, and a missing helper is named.
+- When Home Assistant refuses a scene, script or button, the sheet shows
+  Home Assistant's own reason instead of a generic "try again".
+- Contract, meter and invoice numbers in a device's readings are shown as
+  written ("8001316650"), no longer grouped like a quantity.
+
 ## 1.23.1 - 2026-12-01
 
 ### Fixed
