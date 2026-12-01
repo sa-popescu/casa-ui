@@ -171,6 +171,8 @@ export function SystemStatusPage({
         onInstall={actions.handleInstallUpdate}
         onSkip={actions.handleSkipUpdate}
         onUpdateAll={actions.handleUpdateAll}
+        feedback={actionFeedback}
+        haError={haError}
       />
     </SettingsDetailShell>
   );
