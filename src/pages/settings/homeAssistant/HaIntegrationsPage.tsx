@@ -17,7 +17,7 @@ import {
 import { STATUS_DOT, type StatusTone } from '../statusTone';
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton } from './HaAdminParts';
-import { openHaEmbeddedPage } from './haEmbeddedOpen';
+import { haSettingsPageRoute } from './haSettingsRoutes';
 import { useHaAdminAction, useHaAdminResource } from './useHaAdmin';
 
 const STATE_KEYS: Record<string, TranslationKey> = {
@@ -91,7 +91,7 @@ export function HaIntegrationsPage({ house, onNavigate }: { house: SettingsHouse
     <div className="space-y-3">
       <button
         type="button"
-        onClick={() => openHaEmbeddedPage('add-integration', onNavigate)}
+        onClick={() => onNavigate(haSettingsPageRoute('add-integration'))}
         className="ui-control inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold"
       >
         <Plus size={16} aria-hidden="true" />

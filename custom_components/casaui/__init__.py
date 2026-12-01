@@ -18,6 +18,8 @@ from homeassistant.helpers.typing import ConfigType
 from .client_log import async_register_client_log
 from .ha_addons import async_register_ha_addons
 from .ha_admin import async_register_ha_admin
+from .ha_flows import async_register_ha_flows
+from .ha_users import async_register_ha_users
 from .llm_tools import async_register_llm_api
 from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
@@ -267,6 +269,11 @@ async def async_setup_entry(
         # Home Assistant's add-ons and their store, for administrators.
         async_register_ha_addons(hass)
         domain_data["ha_addons_registered"] = True
+    if not domain_data.get("ha_setup_registered"):
+        # Adding integrations and found devices, and the accounts, for administrators.
+        async_register_ha_flows(hass)
+        async_register_ha_users(hass)
+        domain_data["ha_setup_registered"] = True
     if not domain_data.get("modes_registered"):
         # The house modes' commands and the casaui.activate_mode action.
         async_register_modes(hass)

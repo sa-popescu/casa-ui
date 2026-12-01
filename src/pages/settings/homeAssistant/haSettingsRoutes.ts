@@ -21,6 +21,8 @@ export const HA_SETTINGS_PAGES = [
   'zones',
   'people',
   'general',
+  'add-integration',
+  'users',
 ] as const;
 export type HaSettingsPage = (typeof HA_SETTINGS_PAGES)[number];
 
@@ -52,7 +54,7 @@ export type HaEmbeddedPage = {
 };
 
 export const HA_EMBEDDED_PAGES: readonly HaEmbeddedPage[] = [
-  { key: 'add-integration', path: '/config/integrations/dashboard', titleKey: 'haSettings.embed.addIntegration' },
+  { key: 'add-integration', path: '/config/integrations/dashboard', titleKey: 'haSettings.embed.addIntegration', unlisted: true },
   { key: 'addons', path: '/config/apps', titleKey: 'haSettings.embed.addons', needsSupervisor: true, unlisted: true },
   { key: 'automations', path: '/config/automation/dashboard', titleKey: 'haSettings.embed.automations' },
   { key: 'scenes', path: '/config/scene/dashboard', titleKey: 'haSettings.embed.scenes', unlisted: true },
@@ -93,6 +95,24 @@ function editorPage(rest: string): HaEmbeddedPage | null {
   };
 }
 
+const INTEGRATION_DOMAIN = /^[a-z0-9_]{1,64}$/;
+const ADD_INTEGRATION_KEY = 'add-integration';
+
+/** Home Assistant's own dialog for adding one integration, inside Casa UI. */
+export function haAddIntegrationInHaRoute(domain: string) {
+  return `${EMBED_PREFIX}${ADD_INTEGRATION_KEY}/${domain}`;
+}
+
+/** The Home Assistant address that dialog opens at. */
+export function haAddIntegrationInHaPath(domain: string) {
+  return `/config/integrations/dashboard/add?domain=${domain}`;
+}
+
+function addIntegrationPage(domain: string): HaEmbeddedPage | null {
+  if (!INTEGRATION_DOMAIN.test(domain)) return null;
+  return { key: ADD_INTEGRATION_KEY, path: haAddIntegrationInHaPath(domain), titleKey: 'haSettings.embed.addIntegration', unlisted: true };
+}
+
 export function haEmbeddedPageRoute(key: string) {
   return `${EMBED_PREFIX}${key}`;
 }
@@ -109,6 +129,10 @@ export function resolveHaSettingsLocation(path: string): HaSettingsLocation {
   if (path === HA_SETTINGS_ROUTE) return { kind: 'hub' };
   if (path.startsWith(EDITOR_PREFIX)) {
     const page = editorPage(path.slice(EDITOR_PREFIX.length));
+    return page ? { kind: 'embed', page } : null;
+  }
+  if (path.startsWith(`${EMBED_PREFIX}${ADD_INTEGRATION_KEY}/`)) {
+    const page = addIntegrationPage(path.slice(`${EMBED_PREFIX}${ADD_INTEGRATION_KEY}/`.length));
     return page ? { kind: 'embed', page } : null;
   }
   if (path.startsWith(EMBED_PREFIX)) {

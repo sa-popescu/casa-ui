@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.20.0 - 2026-12-01
+
+### Added
+
+- Settings › Home Assistant › Integrations › Add an integration is drawn by
+  Casa UI: every integration that sets up from the interface, found by brand
+  or name, and its setup step by step (Home Assistant's own steps and words,
+  in the reader's language: forms, choices, a page to sign in outside, a
+  wait). A step with a field Casa UI does not draw yet, such as a map or an
+  area, opens Home Assistant's own dialog for that integration inside Casa UI.
+- The devices Home Assistant found on its own are listed on the same page,
+  to set up or to ignore.
+- Settings › Home Assistant › Users: the accounts that sign in, added,
+  renamed, made administrator or not, allowed only from home, switched off,
+  given a new password (by the owner) and deleted. The owner and one's own
+  account stay active administrators, as in Home Assistant.
+- Settings › Home Assistant › Backups restores a backup here: everything it
+  holds, or Home Assistant's settings and history only, with the backup's
+  password when it has one.
+- Through the Casa UI integration (casaui/ha/flow_*, casaui/ha/user*,
+  casaui/ha/backup_restore), administrators only; the panel bridge passes
+  each only in its documented shape.
+
 ## 1.19.0 - 2026-12-01
 
 ### Added

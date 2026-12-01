@@ -17,6 +17,7 @@ import {
   ScrollText,
   SlidersHorizontal,
   ToggleLeft,
+  UserCog,
   Users,
   Wrench,
 } from 'lucide-react';
@@ -33,6 +34,7 @@ import type { StatusTone } from '../statusTone';
 import { AccessDeniedNotice } from '../subpages/AccessDeniedNotice';
 import { HaAdminStatusNotice } from './HaAdminParts';
 import { EblocSettingsPage } from './EblocSettingsPage';
+import { HaAddIntegrationPage } from './HaAddIntegrationPage';
 import { HaAddonPage } from './HaAddonPage';
 import { HaAddonStorePage } from './HaAddonStorePage';
 import { HaAddonWebUi } from './HaAddonWebUi';
@@ -43,6 +45,7 @@ import { HaCollectionPage, type HaCollectionKind } from './HaCollectionPage';
 import { HaGeneralPage } from './HaGeneralPage';
 import { HaPeoplePage } from './HaPeoplePage';
 import { HaScenesScriptsPage } from './HaScenesScriptsPage';
+import { HaUsersPage } from './HaUsersPage';
 import { HELPER_KIND_LABELS, collectionFields } from './haCollectionForms';
 import { HA_HELPER_COLLECTIONS } from '../../../services/haCollectionsProtocol';
 import { openHaEmbeddedPage } from './haEmbeddedOpen';
@@ -75,6 +78,8 @@ const PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; subtitle: Tra
   zones: { title: 'haSettings.zones.title', subtitle: 'haSettings.zones.subtitle' },
   people: { title: 'haSettings.people.title', subtitle: 'haSettings.people.subtitle' },
   general: { title: 'haSettings.general.title', subtitle: 'haSettings.general.subtitle' },
+  'add-integration': { title: 'haSettings.addIntegration.title', subtitle: 'haSettings.addIntegration.subtitle' },
+  users: { title: 'haSettings.users.title', subtitle: 'haSettings.users.subtitle' },
 };
 
 type HubRow = {
@@ -149,6 +154,7 @@ const HOUSE_ROWS: ReadonlyArray<{ page: HaSettingsPage; icon: typeof Puzzle }> =
   { page: 'helpers', icon: ToggleLeft },
   { page: 'zones', icon: MapPin },
   { page: 'people', icon: Users },
+  { page: 'users', icon: UserCog },
   { page: 'general', icon: SlidersHorizontal },
 ];
 
@@ -304,7 +310,7 @@ export default function HomeAssistantSettings({
           : location.page.key === 'full-log'
             ? haSettingsPageRoute('log')
             : location.page.key === 'add-integration'
-              ? haSettingsPageRoute('integrations')
+              ? haSettingsPageRoute('add-integration')
               : location.page.key === 'scene-editor'
                 ? haSettingsPageRoute('scenes')
                 : location.page.key === 'script-editor'
@@ -321,8 +327,26 @@ export default function HomeAssistantSettings({
     <SettingsDetailShell
       title={page ? t(PAGE_TITLES[page].title) : t('haSettings.title')}
       subtitle={page ? t(PAGE_TITLES[page].subtitle) : t('haSettings.subtitle')}
-      backLabel={page === 'addon-store' ? t('haSettings.addons.title') : page ? t('haSettings.title') : undefined}
-      onBack={() => onNavigate(page === 'addon-store' ? haSettingsPageRoute('addons') : page ? HA_SETTINGS_ROUTE : '/settings')}
+      backLabel={
+        page === 'addon-store'
+          ? t('haSettings.addons.title')
+          : page === 'add-integration'
+            ? t('haSettings.integrations.title')
+            : page
+              ? t('haSettings.title')
+              : undefined
+      }
+      onBack={() =>
+        onNavigate(
+          page === 'addon-store'
+            ? haSettingsPageRoute('addons')
+            : page === 'add-integration'
+              ? haSettingsPageRoute('integrations')
+              : page
+                ? HA_SETTINGS_ROUTE
+                : '/settings',
+        )
+      }
     >
       {!allowed ? (
         <AccessDeniedNotice message={t('haSettings.adminOnly')} />
@@ -350,6 +374,10 @@ export default function HomeAssistantSettings({
         <HaPeoplePage house={house} />
       ) : page === 'general' ? (
         <HaGeneralPage house={house} />
+      ) : page === 'add-integration' ? (
+        <HaAddIntegrationPage house={house} onNavigate={onNavigate} />
+      ) : page === 'users' ? (
+        <HaUsersPage house={house} />
       ) : page === 'ebloc' ? (
         <EblocSettingsPage house={house} />
       ) : (
