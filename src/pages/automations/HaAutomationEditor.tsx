@@ -17,7 +17,9 @@ import {
 
 const CONFIG_PATH = 'config/automation/config';
 
-export type EditedHaAutomation = { configId: string; name: string };
+// entityId is optional so a caller that only knows the config id still works;
+// it is what opens a YAML automation read-only in Home Assistant.
+export type EditedHaAutomation = { configId: string; name: string; entityId?: string };
 
 type HaAutomationEditorProps = {
   // The automation being edited; null while the editor is closed.
@@ -33,6 +35,10 @@ type HaAutomationEditorProps = {
 type Loaded =
   | { status: 'loading' }
   | { status: 'failed'; message: string }
+  // Home Assistant knows the automation but not in automations.yaml (a
+  // package, !include or another YAML file): its config route answers 404
+  // and only the file can change it.
+  | { status: 'yaml-only' }
   | { status: 'ready'; config: HaAutomationConfig };
 
 const ERROR_KEYS: Record<'json' | 'shape' | 'alias', TranslationKey> = {
@@ -40,6 +46,14 @@ const ERROR_KEYS: Record<'json' | 'shape' | 'alias', TranslationKey> = {
   shape: 'automations.haEdit.error.shape',
   alias: 'automations.haEdit.error.alias',
 };
+
+// Home Assistant's EditIdBasedConfigView answers a missing id with 404
+// "Resource not found". The direct transport passes on that message; the panel
+// bridge passes on the message, or "HTTP 404" when the body had none.
+export function isMissingConfigError(error: unknown) {
+  const text = error instanceof Error ? error.message : typeof error === 'string' ? error : '';
+  return /resource not found|\bHTTP 404\b/i.test(text);
+}
 
 function errorText(error: unknown) {
   return error instanceof Error && error.message.trim() ? error.message.trim() : String(error);
@@ -88,7 +102,12 @@ export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, o
         setLoaded({ status: 'ready', config });
       },
       (error: unknown) => {
-        if (!cancelled) setLoaded({ status: 'failed', message: `${t('automations.haEdit.loadFailed')} ${errorText(error)}` });
+        if (cancelled) return;
+        if (isMissingConfigError(error)) {
+          setLoaded({ status: 'yaml-only' });
+          return;
+        }
+        setLoaded({ status: 'failed', message: `${t('automations.haEdit.loadFailed')} ${errorText(error)}` });
       },
     );
     return () => {
@@ -116,6 +135,16 @@ export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, o
     }
   };
 
+  // Home Assistant's editor cannot open a YAML-only automation by its id
+  // either; its read-only view takes the entity id instead.
+  const entityId = automation?.entityId ?? null;
+  const haEditorHref =
+    loaded.status === 'yaml-only' && entityId
+      ? `/config/automation/show/${encodeURIComponent(entityId)}`
+      : configId
+        ? `/config/automation/edit/${encodeURIComponent(configId)}`
+        : null;
+
   const summary = loaded.status === 'ready' ? summarizeAutomation(loaded.config) : null;
   const overview: Array<{ title: TranslationKey; lines: string[] }> = summary
     ? [
@@ -140,6 +169,11 @@ export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, o
         {loaded.status === 'failed' ? (
           <p className="cx-automations-notice" data-tone="danger" role="alert">
             {loaded.message}
+          </p>
+        ) : null}
+        {loaded.status === 'yaml-only' ? (
+          <p className="cx-automations-notice" data-testid="ha-automation-yaml-only">
+            {t('automations.haEdit.yamlOnly')}
           </p>
         ) : null}
         {loaded.status === 'ready' ? (
@@ -206,10 +240,10 @@ export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, o
             </div>
           </>
         ) : null}
-        {configId ? (
-          <a className="cx-ha-automation__link" href={`/config/automation/edit/${encodeURIComponent(configId)}`} target="_blank" rel="noopener noreferrer">
+        {haEditorHref ? (
+          <a className="cx-ha-automation__link" href={haEditorHref} target="_blank" rel="noopener noreferrer">
             <ExternalLink size={16} aria-hidden="true" />
-            {t('automations.haEdit.openInHa')}
+            {t(loaded.status === 'yaml-only' ? 'automations.haEdit.showInHa' : 'automations.haEdit.openInHa')}
           </a>
         ) : null}
       </div>
