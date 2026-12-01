@@ -38,11 +38,12 @@ from plain_fakes import (
 INTEGRATION_DIRECTORY = Path(casaui_plain.__path__[0])
 
 # Every plain module, with the packages outside the standard library it may
-# import. Two of them need aiohttp, which the Windows Python may not have.
+# import. Three of them need aiohttp, which the Windows Python may not have.
 PLAIN_MODULES: dict[str, frozenset[str]] = {
     "automation_yaml_text": frozenset(),
     "client_reports": frozenset(),
     "const": frozenset(),
+    "ebloc_api": frozenset({"aiohttp"}),
     "house_modes": frozenset(),
     "music_images": frozenset({"aiohttp"}),
     "notification_engine": frozenset(),

@@ -74,6 +74,98 @@
           "description": "The id of the house mode (for example away), or its name as the House mode entity shows it."
         }
       }
+    },
+    "ebloc_submit_index": {
+      "name": "Send e-bloc.ro meter index",
+      "description": "Sends a meter's new index to e-bloc.ro while the association collects the readings.",
+      "fields": {
+        "entity_id": {
+          "name": "Meter",
+          "description": "The meter's index sensor (sensor.index_...)."
+        },
+        "index": {
+          "name": "Index",
+          "description": "The new index, as the meter shows it (for example 123.456)."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "ebloc": {
+      "initiate_flow": {
+        "user": "Add e-bloc.ro account"
+      },
+      "entry_type": "e-bloc.ro apartment",
+      "step": {
+        "user": {
+          "title": "e-bloc.ro account",
+          "description": "Sign in with the e-mail address and password you use on www.e-bloc.ro. Casa UI reads the amount due, the payments and the meters every three hours.",
+          "data": {
+            "username": "E-mail address",
+            "password": "Password"
+          }
+        },
+        "apartment": {
+          "title": "Choose the apartment",
+          "description": "The account sees more than one apartment. Each one is added separately.",
+          "data": {
+            "apartment": "Apartment"
+          }
+        },
+        "reconfigure": {
+          "title": "e-bloc.ro sign-in",
+          "description": "Change the e-mail address or the password this apartment signs in with.",
+          "data": {
+            "username": "E-mail address",
+            "password": "Password"
+          }
+        }
+      },
+      "error": {
+        "invalid_auth": "e-bloc.ro refused the e-mail address or the password.",
+        "cannot_connect": "e-bloc.ro could not be reached or answered something unexpected. Try again in a few minutes.",
+        "no_apartments": "The account signed in but sees no apartment.",
+        "apartment_missing": "This account no longer sees this apartment."
+      },
+      "abort": {
+        "already_configured": "Every apartment of this account is already added.",
+        "reconfigure_successful": "The new sign-in is saved."
+      }
+    }
+  },
+  "issues": {
+    "ebloc_auth": {
+      "title": "e-bloc.ro refused the sign-in",
+      "description": "e-bloc.ro no longer accepts the e-mail address or the password of {apartment}. Open Settings > Devices & services > Casa UI and reconfigure that e-bloc.ro apartment with the current password."
+    }
+  },
+  "exceptions": {
+    "ebloc_not_a_meter": {
+      "message": "{entity_id} is not an e-bloc.ro meter."
+    },
+    "ebloc_meter_unknown": {
+      "message": "e-bloc.ro does not show this meter for the current month."
+    },
+    "ebloc_index_below_previous": {
+      "message": "The index cannot be lower than the previous one ({previous})."
+    },
+    "ebloc_save_signed_out": {
+      "message": "e-bloc.ro ended the session. Try again."
+    },
+    "ebloc_save_busy": {
+      "message": "e-bloc.ro is updating its data. Try again in a few seconds."
+    },
+    "ebloc_save_read_only": {
+      "message": "This e-bloc.ro account may not enter indexes."
+    },
+    "ebloc_save_reading_closed": {
+      "message": "The period for entering indexes has ended."
+    },
+    "ebloc_save_negative_consumption": {
+      "message": "A negative consumption must be entered by the building administrator."
+    },
+    "ebloc_save_portal_error": {
+      "message": "e-bloc.ro could not save the index."
     }
   }
 }
