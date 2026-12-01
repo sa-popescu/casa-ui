@@ -1,13 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { ChevronLeft } from 'lucide-react';
 import { LiveCameraSurface } from '../components/camera/LiveCameraSurface';
 import { CameraBar } from '../compact/camera/CameraBar';
-import { useHaPanelBridgeConnection } from '../hooks/useHaPanelBridgeConnection';
+import { useCameraConnection } from '../hooks/useCameraConnection';
 import { useScreenWakeLock } from '../hooks/useScreenWakeLock';
 import { useI18n } from '../i18n/I18nProvider';
 import { BABY_MONITOR_STREAM_NAME } from '../services/liveCamera/babyMonitorConfig';
-import type { LiveCameraBridge } from '../services/liveCamera/liveCameraHass';
 import { leaveStandaloneRoute } from '../navigation/standaloneRoutes';
 
 // The baby monitor, full screen. It is opened from the navigation or straight
@@ -18,9 +17,9 @@ export default function BabyMonitorPage() {
   const { t } = useI18n();
   const navigate = useNavigate();
   const location = useLocation();
-  const connection = useHaPanelBridgeConnection();
-  const inPanel = typeof window !== 'undefined' && window.parent !== window;
-  const bridgeConnected = connection.status === 'connected';
+  const connection = useCameraConnection();
+  const inPanel = connection.canPlay;
+  const bridgeConnected = connection.connected;
   const titleRef = useRef<HTMLHeadingElement | null>(null);
 
   // A monitor left on for the night must not let the screen go dark.
@@ -32,16 +31,7 @@ export default function BabyMonitorPage() {
     titleRef.current?.focus({ preventScroll: true });
   }, []);
 
-  const { hassUrl, callApi, callService } = connection;
-  const bridge = useMemo<LiveCameraBridge>(
-    () => ({
-      hassUrl,
-      isConnected: () => bridgeConnected,
-      callApi,
-      callService,
-    }),
-    [bridgeConnected, callApi, callService, hassUrl],
-  );
+  const { bridge, callApi, callService } = connection;
 
   return (
     <div className="fixed inset-0 z-1000 flex flex-col bg-black" data-testid="baby-monitor-page">

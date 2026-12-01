@@ -5,6 +5,7 @@ import { usePlayerSheetOpen } from './compact/media/playerSheet';
 import { ExperienceGate } from './components/onboarding/ExperienceGate';
 import { usePanelDeepLink } from './hooks/usePanelDeepLink';
 import { BABY_MONITOR_ROUTE, readStandaloneRoute } from './navigation/standaloneRoutes';
+import { resolveRuntimeMode } from './services/runtimeMode';
 
 const CompactPreview = import.meta.env.DEV ? React.lazy(() => import('./pages/CompactPreview')) : null;
 const BabyMonitorPage = React.lazy(() => import('./pages/BabyMonitorPage'));
@@ -25,7 +26,9 @@ export default function App() {
   // The player sheet asked for from the monitor lives in the app (where the
   // radio is), so it mounts the app too.
   const isPlayerSheetOpen = usePlayerSheetOpen();
-  const [isShellMounted, setIsShellMounted] = useState(!isBabyMonitorOpen);
+  // The installed app's monitor plays through the app's own connection, so
+  // there the app is always mounted.
+  const [isShellMounted, setIsShellMounted] = useState(!isBabyMonitorOpen || resolveRuntimeMode() === 'standalone');
   if ((!isBabyMonitorOpen || isPlayerSheetOpen) && !isShellMounted) {
     setIsShellMounted(true);
   }
