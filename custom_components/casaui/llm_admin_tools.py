@@ -234,6 +234,8 @@ def build_tools(llm: Any, result: Callable[..., Any], is_admin: Callable[..., An
         }
 
     class _AdminTool(llm.Tool):
+        # Home Assistant wants every tool to name the integration it comes from.
+        integration = "casaui"
         kind = "write"
 
         def __init__(self) -> None:

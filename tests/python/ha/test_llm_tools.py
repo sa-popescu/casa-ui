@@ -107,6 +107,12 @@ async def test_a_member_or_an_unknown_caller_reads_nothing(hass: HomeAssistant, 
             assert "administrator" in result.data["error"]
 
 
+async def test_every_tool_names_the_integration(hass: HomeAssistant, hass_admin_user: MockUser) -> None:
+    async_register_llm_api(hass)
+    api = await llm.async_get_api(hass, API_ID, _context(hass_admin_user.id))
+    assert {tool.integration for tool in api.tools} == {"casaui"}
+
+
 async def test_registering_twice_keeps_one_api(hass: HomeAssistant) -> None:
     async_register_llm_api(hass)
     async_register_llm_api(hass)
