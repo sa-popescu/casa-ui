@@ -32,7 +32,8 @@ function EventRow({ event, day }: { event: AgendaEvent; day: AgendaDay }) {
 function dayTitle(day: AgendaDay, from: Date, t: ReturnType<typeof useI18n>['t'], formatDate: ReturnType<typeof useI18n>['formatDate']) {
   if (day.key === dayKey(from)) return t('agenda.today');
   if (day.key === dayKey(addDays(from, 1))) return t('agenda.tomorrow');
-  return formatDate(day.date, { weekday: 'long', day: 'numeric', month: 'long' });
+  const label = formatDate(day.date, { weekday: 'long', day: 'numeric', month: 'long' });
+  return label.charAt(0).toUpperCase() + label.slice(1);
 }
 
 function EventsSection({ agenda }: { agenda: Agenda }) {

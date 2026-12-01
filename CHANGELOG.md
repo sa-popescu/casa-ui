@@ -25,6 +25,18 @@
 - The integration answers these through `casaui/ha/*` websocket commands,
   administrators only; the panel bridge passes them in their exact shapes.
 
+## 1.13.3 - 2026-12-01
+
+### Changed
+
+- The calendar has a card of its own on Home, under the summary: the next
+  three events of the week with their day (Today, Tomorrow, or the weekday)
+  and time, and how many things are left on the lists. A tap opens the week
+  and the lists. It replaces the calendar's small pill.
+- Calendar is also an entry in More on a phone, and in the sidebar's tools on
+  a tablet or a computer, so the week and the lists open from any page.
+- A house with lists and no calendar keeps a "Lists" pill in the summary.
+
 ## 1.13.2 - 2026-12-01
 
 ### Fixed

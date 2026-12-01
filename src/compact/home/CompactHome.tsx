@@ -151,6 +151,7 @@ export function CompactHome(props: CompactHomeProps) {
                 onOpenActivity={props.onOpenActivity}
                 onOpenRoom={props.onOpenRoom}
               />
+              {props.calendar}
               {props.modes}
               {/* A phone reads the summary and the modes first, then what is lit. */}
               {props.isPhone ? lightsPanel : null}
