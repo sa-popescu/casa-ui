@@ -161,7 +161,8 @@ if llm is not None:
     class ProblemsTool(_ReadTool):
         name = "casaui_ha_problems"
         description = (
-            "Open repairs, integration entries that failed to load or are not loaded, "
+            "Open repairs (raised since the start and not ignored; repairs_hidden counts the others), "
+            "integration entries that failed to load or are not loaded, "
             "and update entities with an update available or installing."
         )
 
@@ -171,8 +172,14 @@ if llm is not None:
                 for row in await _integration_rows(hass)
                 if row["state"] in _FAILED_STATES or (row["state"] == "not_loaded" and not row["disabled_by"])
             ]
+            # Open means raised since the start and not ignored: Home Assistant
+            # keeps every repair it ever stored, and the rest only buries the
+            # ones that need doing (they stay countable).
+            repairs = _repair_rows(hass)
+            open_repairs = [row for row in repairs if row["active"] and not row["ignored"]]
             return {
-                "repairs": _repair_rows(hass),
+                "repairs": open_repairs,
+                "repairs_hidden": len(repairs) - len(open_repairs),
                 "integrations": integrations,
                 "updates": _update_rows(hass),
             }

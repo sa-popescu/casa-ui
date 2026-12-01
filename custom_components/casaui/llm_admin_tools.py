@@ -46,8 +46,19 @@ YAML_SUFFIXES = (".yaml", ".yml")
 # Never handed to an assistant, never overwritten by one.
 FORBIDDEN_NAMES = {"secrets.yaml", "secrets.yml"}
 FORBIDDEN_PARTS = {".storage", STATE_DIR, ".git", "deps", "tts", ".cloud"}
-# Commands that answer with a stream, or that would hand out credentials.
-REFUSED_COMMAND_WORDS = ("subscribe", "auth/", "long_lived_access_token", "refresh_token")
+# Commands that answer with a stream, or that would hand out or change
+# credentials (auth_provider/... sets and changes passwords).
+REFUSED_COMMAND_WORDS = ("subscribe", "auth/", "auth_provider", "long_lived_access_token", "refresh_token")
+# Payload fields never written to the audit file or the log.
+SECRET_KEY_WORDS = ("password", "token", "secret", "api_key", "apikey", "credential")
+SECRET_KEYS = {"pin", "code", "otp", "key"}
+# Write sessions kept under .casaui/backups; older ones are removed.
+MAX_BACKUP_SESSIONS = 50
+
+
+# One file write at a time: the configuration check before and after a write
+# must not see another write half done.
+_WRITE_LOCK = asyncio.Lock()
 
 
 class AdminToolError(Exception):
@@ -79,6 +90,10 @@ def resolve_config_path(config_dir: str, relative: str) -> Path:
     target = (base / Path(*pure.parts)).resolve()
     if base not in target.parents:
         raise AdminToolError("The path must stay inside the configuration folder.")
+    # A link with an innocent name must not lead to a forbidden file either.
+    inside = target.relative_to(base)
+    if target.name.lower() in FORBIDDEN_NAMES or any(part in FORBIDDEN_PARTS for part in inside.parts):
+        raise AdminToolError("That file is off limits: it holds secrets or Home Assistant's own storage.")
     return target
 
 
@@ -115,6 +130,36 @@ def backup_and_write(config_dir: str, relative: str, content: str, stamp: str) -
     }
 
 
+def prune_backups(config_dir: str, keep: int = MAX_BACKUP_SESSIONS) -> None:
+    """Removes the oldest write sessions under .casaui/backups beyond `keep`.
+
+    The folder names are UTC stamps, so their order is their age.
+    """
+    root = Path(config_dir) / BACKUP_DIR
+    if not root.is_dir():
+        return
+    sessions = sorted(child for child in root.iterdir() if child.is_dir() and not child.is_symlink())
+    for old in sessions[: max(0, len(sessions) - keep)]:
+        shutil.rmtree(old, ignore_errors=True)
+
+
+def _secret_key(key: str) -> bool:
+    lowered = key.lower()
+    return lowered in SECRET_KEYS or any(word in lowered for word in SECRET_KEY_WORDS)
+
+
+def redact(value: Any) -> Any:
+    """`value` with every field that may hold a secret replaced, for the audit."""
+    if isinstance(value, dict):
+        return {
+            key: "***" if _secret_key(str(key)) else redact(item)
+            for key, item in value.items()
+        }
+    if isinstance(value, list):
+        return [redact(item) for item in value]
+    return value
+
+
 def restore(written: dict[str, Any]) -> None:
     target = Path(written["target"])
     if written["backup"]:
@@ -131,6 +176,7 @@ def append_audit(config_dir: str, row: dict[str, Any]) -> None:
 
 
 async def audit(hass: HomeAssistant, user_name: str | None, action: str, detail: dict[str, Any]) -> None:
+    detail = redact(detail)
     row = {"at": datetime.now(UTC).isoformat(), "user": user_name, "action": action, **detail}
     _LOGGER.info("Assistant administration by %s: %s %s", user_name, action, detail)
     try:
@@ -320,18 +366,22 @@ def build_tools(llm: Any, result: Callable[..., Any], is_admin: Callable[..., An
             if not isinstance(content, str):
                 raise AdminToolError("content must be the whole file as text.")
             await hass.async_add_executor_job(resolve_config_path, hass.config.config_dir, path)
-            # Only what this write breaks counts: a problem already there
-            # before it must not block the fix of another one.
-            before = set(await check_configuration(hass))
-            stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%SZ")
-            written = await hass.async_add_executor_job(
-                backup_and_write, hass.config.config_dir, path, content, stamp
-            )
-            errors = [error for error in await check_configuration(hass) if error not in before]
-            if errors:
-                await hass.async_add_executor_job(restore, written)
-                await audit(hass, user.name, "file_write_reverted", {"path": path, "errors": errors})
-                raise AdminToolError("Home Assistant's configuration check failed; the old file is back: " + "; ".join(errors))
+            async with _WRITE_LOCK:
+                # Only what this write breaks counts: a problem already there
+                # before it must not block the fix of another one.
+                before = set(await check_configuration(hass))
+                stamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
+                written = await hass.async_add_executor_job(
+                    backup_and_write, hass.config.config_dir, path, content, stamp
+                )
+                errors = [error for error in await check_configuration(hass) if error not in before]
+                if errors:
+                    await hass.async_add_executor_job(restore, written)
+                    await audit(hass, user.name, "file_write_reverted", {"path": path, "errors": errors})
+                    raise AdminToolError(
+                        "Home Assistant's configuration check failed; the old file is back: " + "; ".join(errors)
+                    )
+                await hass.async_add_executor_job(prune_backups, hass.config.config_dir)
             await audit(hass, user.name, "file_write", {"path": path, "backup": written["backup_relative"]})
             return {"path": path, "backup": written["backup_relative"], "check": "passed"}
 

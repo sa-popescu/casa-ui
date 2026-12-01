@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.21.2 - 2026-12-01
+
+### Security
+
+- The assistant's administration tools refuse Home Assistant's password
+  commands (config/auth_provider/...), like the other credential commands.
+- A YAML file that is a link to secrets.yaml or into .storage is refused like
+  the file itself.
+- Passwords, tokens, keys and codes in a command's payload are written as
+  "***" to the administration audit and the log.
+- Two file writes from the assistant no longer overlap; each waits for the
+  other's configuration check.
+
+### Fixed
+
+- The assistant's backups of changed YAML files keep the latest 50 writes
+  instead of growing forever.
+- casaui_ha_problems lists only the open repairs (raised since the start and
+  not ignored); the others are counted in repairs_hidden instead of burying
+  the ones that need doing.
+
 ## 1.21.1 - 2026-12-01
 
 ### Fixed

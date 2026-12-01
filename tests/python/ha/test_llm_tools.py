@@ -77,6 +77,10 @@ async def test_an_administrator_reads_the_problems(hass: HomeAssistant, hass_adm
     ir.async_create_issue(
         hass, "demo", "old_firmware", is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="old_firmware"
     )
+    ir.async_create_issue(
+        hass, "demo", "ignored_one", is_fixable=False, severity=ir.IssueSeverity.WARNING, translation_key="x"
+    )
+    ir.async_ignore_issue(hass, "demo", "ignored_one", True)
     MockConfigEntry(domain="erovinieta", title="Rovinieta").add_to_hass(hass)
     hass.states.async_set(
         "update.gree_update",
@@ -87,6 +91,7 @@ async def test_an_administrator_reads_the_problems(hass: HomeAssistant, hass_adm
 
     data = (await _call(hass, hass_admin_user.id, "casaui_ha_problems")).data
     assert [(row["domain"], row["issue_id"]) for row in data["repairs"]] == [("demo", "old_firmware")]
+    assert data["repairs_hidden"] == 1
     assert [row["domain"] for row in data["integrations"]] == ["erovinieta"]
     assert [(row["entity_id"], row["latest_version"]) for row in data["updates"]] == [("update.gree_update", "5.0.0")]
 
