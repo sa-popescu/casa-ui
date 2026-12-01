@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.15.0 - 2026-12-01
+
+### Added
+
+- Every automation can be edited from Casa UI. One that Home Assistant keeps
+  in a package or another YAML file (which Home Assistant's interface cannot
+  change) now shows Edit too: the sheet says which file and line it is in and
+  offers Move to automations.yaml, for administrators. The Casa UI
+  integration then:
+  - copies both files into `.casaui/automation_backups/` in the configuration
+    folder (the newest 20 moves are kept);
+  - takes only that automation's lines out of its file, keeping every other
+    line and comment, and checks that the file loads as before without it;
+  - writes it into automations.yaml the way Home Assistant's editor does,
+    keeping its id or giving it one;
+  - reloads the automations and checks that it runs from automations.yaml,
+    and otherwise puts both files back and reloads again.
+  An automation that uses `!secret`, `!include` or `!env_var` stays where it
+  is, since a move would write the secret out in clear; the sheet says why.
+- `casaui/ha/automation_source` and `casaui/ha/automation_move` websocket
+  commands, administrators only.
+
 ## 1.14.1 - 2026-12-01
 
 ### Fixed

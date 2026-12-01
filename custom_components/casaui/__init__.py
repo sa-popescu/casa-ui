@@ -17,6 +17,7 @@ from homeassistant.helpers.typing import ConfigType
 
 from .client_log import async_register_client_log
 from .ha_admin import async_register_ha_admin
+from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
 from .devices import async_register_devices
 from .entity_reports import async_register_entity_reports
@@ -254,6 +255,7 @@ async def async_setup_entry(
     if not domain_data.get("ha_admin_registered"):
         # Home Assistant's integrations, repairs, bell, log and backups, for administrators.
         async_register_ha_admin(hass)
+        async_register_automation_move(hass)
         domain_data["ha_admin_registered"] = True
     if not domain_data.get("modes_registered"):
         # The house modes' commands and the casaui.activate_mode action.

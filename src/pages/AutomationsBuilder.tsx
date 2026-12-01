@@ -198,6 +198,7 @@ export function AutomationsBuilder({
         canWrite={canWriteAutomations}
         writeBlockedReason={writeBlockedReason}
         onCallRest={onCallRest}
+        onCallApi={onCallApi}
         onClose={() => setHaEditing(null)}
         onSaved={() => setListError(null)}
       />

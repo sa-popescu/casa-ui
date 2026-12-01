@@ -54,6 +54,11 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['a backup downloaded', { type: 'casaui/ha/backup_download', backup_id: 'a1b2c3d4' }, true],
   ['a backup id with a slash', { type: 'casaui/ha/backup_download', backup_id: 'a/../b' }, false],
   ['a backup restored', { type: 'casaui/ha/backup_restore', backup_id: 'a1b2c3d4' }, false],
+  ['where an automation is kept', { type: 'casaui/ha/automation_source', entity_id: 'automation.tv_off' }, true],
+  ['an automation moved', { type: 'casaui/ha/automation_move', entity_id: 'automation.tv_off' }, true],
+  ['a light moved', { type: 'casaui/ha/automation_move', entity_id: 'light.kitchen' }, false],
+  ['an automation moved to a file', { type: 'casaui/ha/automation_move', entity_id: 'automation.tv_off', file: 'x.yaml' }, false],
+  ['an automation with a path', { type: 'casaui/ha/automation_source', entity_id: 'automation.../x' }, false],
 ];
 
 describe('panel bridge: Home Assistant settings', () => {

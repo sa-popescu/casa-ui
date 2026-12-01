@@ -683,6 +683,19 @@
   white-space: pre;
 }
 
+.cx-ha-automation__move {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--ui-space-2);
+}
+
+.cx-ha-automation__move .ui-button {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+}
+
 .cx-ha-automation__actions {
   display: flex;
   flex-wrap: wrap;
