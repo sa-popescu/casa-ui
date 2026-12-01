@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { useState } from 'react';
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { HaDataProvider } from '../../../context/HaDataContext';
@@ -8,7 +9,8 @@ import { createHaEntityStore } from '../../../services/haEntityStore';
 import { createHaRegistryService } from '../../../services/haRegistryService';
 import { validatePanelApiMessage } from '../../../services/panelBridgeAllowList';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { HomeAgendaGlance } from './HomeAgendaGlance';
+import { AgendaProvider } from './AgendaProvider';
+import { HomeAgendaCard, HomeAgendaGlance } from './HomeAgendaGlance';
 
 const NOW = new Date(2026, 11, 1, 12, 0);
 const local = (day: number, hour: number, minute = 0) => new Date(2026, 11, day, hour, minute).toISOString();
@@ -55,11 +57,21 @@ const STATES: HaEntityStateMap = {
   'todo.cumparaturi': { state: '2', rawAttributes: { friendly_name: 'Cumpărături' } },
 };
 
+function Board({ callApi }: { callApi: ReturnType<typeof fakeHa>['callApi'] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <AgendaProvider connected callApi={callApi} isOpen={open} onOpenChange={setOpen}>
+      <HomeAgendaCard />
+      <HomeAgendaGlance />
+    </AgendaProvider>
+  );
+}
+
 function renderGlance(states: HaEntityStateMap, callApi: ReturnType<typeof fakeHa>['callApi']) {
   return render(
     <I18nProvider>
       <HaDataProvider store={createHaEntityStore(states)} registries={createHaRegistryService()}>
-        <HomeAgendaGlance connected callApi={callApi} />
+        <Board callApi={callApi} />
       </HaDataProvider>
     </I18nProvider>,
   );
@@ -86,25 +98,40 @@ describe('HomeAgendaGlance', () => {
     expect(callApi).not.toHaveBeenCalled();
   });
 
-  it('says it is reading the calendar until it answers, then that today is empty', async () => {
+  it('says it is reading the calendar until it answers, then that the week is empty', async () => {
     let answer: (value: unknown) => void = () => {};
     const callApi = vi.fn(() => new Promise((resolve) => (answer = resolve)));
     renderGlance({ 'calendar.familie': STATES['calendar.familie']! }, callApi as never);
-    expect((await screen.findByRole('button', { name: /^Today:/ })).textContent).toContain('Reading the calendar…');
+    expect((await screen.findByRole('button', { name: /^Calendar:/ })).textContent).toContain('Reading the calendar…');
     await act(async () => answer({ response: { 'calendar.familie': { events: [] } } }));
-    expect(screen.getByRole('button', { name: /^Today:/ }).textContent).toContain('Nothing on the calendar today');
+    expect(screen.getByRole('button', { name: /^Calendar:/ }).textContent).toContain('Nothing in the calendars this week');
   });
 
-  it('shows today’s next event and the open items, and the week in its sheet', async () => {
+  it('shows the lists as a glance card in a house without a calendar', async () => {
+    const { callApi } = fakeHa([{ uid: 'u1', summary: 'Lapte', status: 'needs_action' }]);
+    renderGlance({ 'todo.cumparaturi': STATES['todo.cumparaturi']! }, callApi);
+    expect(screen.queryByRole('button', { name: /^Calendar:/ })).toBeNull();
+    fireEvent.click(await screen.findByRole('button', { name: 'Lists: 1 thing on the lists. Open the lists' }));
+    const sheet = await screen.findByRole('dialog');
+    expect(await within(sheet).findByRole('checkbox', { name: 'Lapte' })).toBeTruthy();
+  });
+
+  it('shows the next events with their day and the open items, and the week in its sheet', async () => {
     const { callApi, calls } = fakeHa([
       { uid: 'u1', summary: 'Lapte', status: 'needs_action' },
       { uid: 'u2', summary: 'Pâine', status: 'needs_action' },
       { uid: 'u3', summary: 'Ouă', status: 'completed' },
     ]);
     renderGlance(STATES, callApi);
-    const card = await screen.findByRole('button', { name: /Today: .*Ședință/ });
-    expect(card.textContent).toContain('and 1 more today');
+    const card = await screen.findByRole('button', { name: /^Calendar: Today .*Ședință/ });
+    const rows = Array.from(card.querySelectorAll('.cx-agenda-card__event')).map((row) => row.textContent);
+    expect(rows).toEqual([
+      expect.stringMatching(/^Today.*Ședință$/),
+      expect.stringMatching(/^Today.*Film$/),
+      expect.stringMatching(/Thu.*All dayZiua lui Dan$/),
+    ]);
     expect(card.textContent).toContain('2 things on the lists');
+    expect(screen.queryByRole('button', { name: /^Lists:/ })).toBeNull();
     const events = calls.find((call) => call.domain === 'calendar');
     expect(events).toMatchObject({ return_response: true, target: { entity_id: ['calendar.familie'] } });
 
@@ -122,7 +149,7 @@ describe('HomeAgendaGlance', () => {
     const items = [{ uid: 'u1', summary: 'Lapte', status: 'needs_action' }];
     const { callApi, calls } = fakeHa(items);
     renderGlance(STATES, callApi);
-    fireEvent.click(await screen.findByRole('button', { name: /Today:/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Calendar:/ }));
     const sheet = await screen.findByRole('dialog');
     await within(sheet).findByRole('checkbox', { name: 'Lapte' });
 
@@ -153,7 +180,7 @@ describe('HomeAgendaGlance', () => {
   it('says so when Home Assistant refuses a change, and shows the list as it is', async () => {
     const { callApi } = fakeHa([{ uid: 'u1', summary: 'Lapte', status: 'needs_action' }], { refuse: true });
     renderGlance(STATES, callApi);
-    fireEvent.click(await screen.findByRole('button', { name: /Today:/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Calendar:/ }));
     const sheet = await screen.findByRole('dialog');
     await act(async () => {
       fireEvent.click(await within(sheet).findByRole('button', { name: 'Remove Lapte' }));
