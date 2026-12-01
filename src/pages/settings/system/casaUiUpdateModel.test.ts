@@ -49,6 +49,14 @@ describe('findCasaUiUpdateEntity', () => {
     expect(findCasaUiUpdateEntity(collectUpdateEntities(states))?.entityId).toBe('update.x');
     expect(findCasaUiUpdateEntity([])).toBeNull();
   });
+
+  it('finds the Marketplace entity by its name when it carries no release link or title', () => {
+    const states: HaEntityStateMap = {
+      'update.card_mod': { state: 'off', rawAttributes: { friendly_name: 'card-mod' } },
+      'update.casaui_2': { state: 'on', rawAttributes: { friendly_name: 'Casa UI update' } },
+    };
+    expect(findCasaUiUpdateEntity(collectUpdateEntities(states))?.entityId).toBe('update.casaui_2');
+  });
 });
 
 describe('resolveCasaUiUpdate', () => {

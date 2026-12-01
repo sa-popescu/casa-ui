@@ -1,5 +1,5 @@
-// Casa UI's own update, as HACS offers it: the `update` entity HACS keeps for
-// the Casa UI repository, and the step the house is at between "a release is
+// Casa UI's own update, as HACS (Home Assistant's Marketplace from 2026.11)
+// offers it: the `update` entity it keeps for the Casa UI repository, and the step the house is at between "a release is
 // out" and "this page runs it". No React here.
 //
 // HACS installs a release by writing the new files; the Python half starts
@@ -63,9 +63,9 @@ export function compareVersions(a: string, b: string): number {
 }
 
 /**
- * The update entity HACS keeps for Casa UI: its release link points at this
- * repository, or, on a HACS that gives none, its title or entity id names
- * Casa UI.
+ * The update entity HACS or the Marketplace keeps for Casa UI: its release
+ * link points at this repository, or, where it gives none, its title, name or
+ * entity id names Casa UI. The Marketplace kept HACS's entity ids.
  */
 export function findCasaUiUpdateEntity(updateEntities: UpdateEntityMatch[]): UpdateEntityMatch | null {
   const byRelease = updateEntities.find((entry) => {
@@ -78,7 +78,9 @@ export function findCasaUiUpdateEntity(updateEntities: UpdateEntityMatch[]): Upd
       const title = entry.entity.rawAttributes?.title;
       return (
         (typeof title === 'string' && title.trim().toLowerCase() === 'casa ui') ||
-        entry.entityId === 'update.casa_ui_update'
+        /^casa ui( update)?$/i.test(entry.title.trim()) ||
+        entry.entityId === 'update.casa_ui_update' ||
+        entry.entityId === 'update.casa_ui'
       );
     }) ?? null
   );
