@@ -2,6 +2,18 @@
 
 ## 1.20.1 - 2026-12-01
 
+### Added
+
+- An assistant connected through Home Assistant's Model Context Protocol
+  Server can now administer Home Assistant for an administrator, so nobody
+  has to open Home Assistant for it: casaui_ha_commands and casaui_ha_command
+  run Home Assistant's own commands (integration entries, the Marketplace,
+  the registries), and casaui_config_file_read and casaui_config_file_write
+  change YAML configuration. Every write keeps the old file under
+  .casaui/backups, and is undone when Home Assistant's configuration check
+  finds a new error. Every change is written to .casaui/admin_audit.jsonl.
+  secrets.yaml and .storage stay off limits; subscriptions are refused.
+
 ### Fixed
 
 - e-bloc.ro: signing in from Settings no longer leaves an "Unclosed client

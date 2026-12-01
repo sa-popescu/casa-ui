@@ -12,7 +12,8 @@ anyone sending screenshots:
   or are not loaded, and every update entity with an update or one installing.
 
 Both only read, and answer an administrator only: the server can be set to let
-any user in, and a traceback can name paths and hosts of the house.
+any user in, and a traceback can name paths and hosts of the house. The
+administration tools of llm_admin_tools.py join them in the same API.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from homeassistant.helpers import issue_registry as ir
 
 from .const import DOMAIN
 from .ha_admin import _FAILED_STATES, _integration_rows, _iso, _log_rows
+from .llm_admin_tools import build_tools
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -35,7 +37,10 @@ API_PROMPT = (
     "Casa UI diagnostics reads this Home Assistant's health: casaui_ha_log for the "
     "errors and warnings logged since it started, with tracebacks, and "
     "casaui_ha_problems for open repairs, integrations that failed and pending updates. "
-    "They only read; nothing here changes the house."
+    "For an administrator it also administers Home Assistant: casaui_ha_commands and "
+    "casaui_ha_command run Home Assistant's own websocket commands (integration entries, "
+    "Marketplace, registries), casaui_config_file_read and casaui_config_file_write change "
+    "YAML configuration with a backup and a configuration check. Every change is audited."
 )
 
 try:  # Home Assistant before LLM APIs has nothing to register with.
@@ -44,13 +49,18 @@ except ImportError:  # pragma: no cover - every supported release has it
     llm = None  # type: ignore[assignment]
 
 
-async def _is_admin_context(hass: HomeAssistant, llm_context: Any) -> bool:
+async def _admin_user(hass: HomeAssistant, llm_context: Any) -> Any:
+    """The calling user when an active administrator, else None."""
     context = getattr(llm_context, "context", None)
     user_id = getattr(context, "user_id", None)
     if not user_id:
-        return False
+        return None
     user = await hass.auth.async_get_user(user_id)
-    return bool(user and user.is_active and user.is_admin)
+    return user if user and user.is_active and user.is_admin else None
+
+
+async def _is_admin_context(hass: HomeAssistant, llm_context: Any) -> bool:
+    return await _admin_user(hass, llm_context) is not None
 
 
 def _result(data: dict[str, Any], *, error: bool = False) -> Any:
@@ -175,7 +185,7 @@ if llm is not None:
                 api=self,
                 api_prompt=API_PROMPT,
                 llm_context=llm_context,
-                tools=[LogTool(), ProblemsTool()],
+                tools=[LogTool(), ProblemsTool(), *build_tools(llm, _result, _admin_user)],
             )
 
 
