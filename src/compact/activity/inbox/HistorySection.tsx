@@ -6,8 +6,10 @@ import { ACTIVITY_FILTER_ALL, useActivityFeed } from '../../../hooks/useActivity
 import type { ActivityEvent } from '../../../services/haLogbook';
 import {
   groupEventsByDay,
+  isRawDeviceReport,
   resolveEntityLabel,
-  resolveStateLabelKey,
+  wordActivityMessage,
+  wordActivityState,
 } from '../../../components/activity/activityPresentation';
 import type { ActivityInboxProps } from './inboxTypes';
 
@@ -16,17 +18,28 @@ export function HistorySection({ feed, isOpen }: { feed: ActivityInboxProps['fee
   const nowMs = useNowTick(isOpen);
   const activity = useActivityFeed({ ...feed, isOpen });
   const dayFormatter = useMemo(() => new Intl.RelativeTimeFormat(locale, { numeric: 'auto' }), [locale]);
-  const groups = useMemo(() => groupEventsByDay(activity.visibleEvents, nowMs), [activity.visibleEvents, nowMs]);
+  // Zigbee's raw reports are left out before the days are grouped, so no day
+  // is left with only those (see wordActivityMessage).
+  const groups = useMemo(
+    () => groupEventsByDay(activity.visibleEvents.filter((event) => !isRawDeviceReport(event)), nowMs),
+    [activity.visibleEvents, nowMs],
+  );
 
-  const describeEvent = (event: ActivityEvent) => {
+  // null: a row with nothing to say to a person (see wordActivityMessage).
+  const describeEvent = (event: ActivityEvent): string | null => {
     if (event.message) {
+      const wording = wordActivityMessage(event, (entityId) => resolveEntityLabel(entityId, activity.entityIndex));
+      if (!wording) return null;
+      const text = 'key' in wording ? t(wording.key, wording.params) : wording.text;
       const name = event.sourceName ?? resolveEntityLabel(event.entityId, activity.entityIndex);
-      return name ? `${name} ${event.message}` : event.message;
+      return name ? t('activity.event.state', { name, state: text }) : text;
     }
     const name = resolveEntityLabel(event.entityId, activity.entityIndex);
     if (!event.state) return t('activity.event.fallback', { name });
-    const stateKey = resolveStateLabelKey(event.state);
-    return t('activity.event.state', { name, state: stateKey ? t(stateKey) : event.state });
+    const wording = wordActivityState(event, (ms) =>
+      formatDate(ms, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }),
+    );
+    return t('activity.event.state', { name, state: 'key' in wording ? t(wording.key) : wording.text });
   };
 
   const describeDay = (daysAgo: number, dayStartMs: number) =>
@@ -76,6 +89,8 @@ export function HistorySection({ feed, isOpen }: { feed: ActivityInboxProps['fee
             <h3 className="cx-inbox-day">{describeDay(group.daysAgo, group.dayStartMs)}</h3>
             <ul className="cx-inbox-list">
               {group.events.map((event) => {
+                const text = describeEvent(event);
+                if (text === null) return null;
                 const areaName = event.entityId ? activity.entityIndex[event.entityId]?.areaName : undefined;
                 return (
                   <li key={event.id} className="cx-history-row">
@@ -83,7 +98,7 @@ export function HistorySection({ feed, isOpen }: { feed: ActivityInboxProps['fee
                       {formatDate(event.timestampMs, { hour: '2-digit', minute: '2-digit' })}
                     </time>
                     <div className="min-w-0">
-                      <p className="cx-history-row__text">{describeEvent(event)}</p>
+                      <p className="cx-history-row__text">{text}</p>
                       {areaName ? <p className="cx-inbox-item__meta">{areaName}</p> : null}
                     </div>
                   </li>
