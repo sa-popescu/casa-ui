@@ -12,7 +12,6 @@ export const HA_SETTINGS_PAGES = [
   'notifications',
   'log',
   'backups',
-  'ebloc',
   'addons',
   'addon-store',
   'scenes',

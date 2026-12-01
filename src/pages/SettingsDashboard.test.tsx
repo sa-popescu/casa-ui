@@ -124,7 +124,7 @@ describe('SettingsDashboard hub', () => {
           'Entità',
           'Tipi di apparecchio',
           'Notifiche',
-          'e-bloc.ro',
+          'Account e servizi',
           'Sistema',
           'Centro aggiornamenti',
           'Configurazione di Casa UI',
