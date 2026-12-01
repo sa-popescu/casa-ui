@@ -159,6 +159,9 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/flow_handlers", "casaui/ha/flow_progress", "casaui/ha/flow_start", "casaui/ha/flow_step",
   "casaui/ha/flow_abort", "casaui/ha/flow_ignore", "casaui/ha/users", "casaui/ha/user_create",
   "casaui/ha/user_update", "casaui/ha/user_password", "casaui/ha/user_delete", "casaui/ha/backup_restore",
+  "casaui/ha/energy", "casaui/ha/energy_device", "casaui/ha/network", "casaui/ha/network_urls",
+  "casaui/ha/network_adapters", "casaui/ha/voice", "casaui/ha/voice_preferred", "casaui/ha/voice_expose",
+  "casaui/ha/template", "casaui/ha/action", "casaui/ha/server",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
   ...HA_COLLECTION_WS_TYPES,
@@ -169,6 +172,7 @@ const HA_ADMIN_BARE_TYPES = new Set([
   "casaui/ha/summary", "casaui/ha/integrations", "casaui/ha/notifications", "casaui/ha/log",
   "casaui/ha/log_clear", "casaui/ha/backups", "casaui/ha/backup_create",
   "casaui/ha/addons", "casaui/ha/store", "casaui/ha/flow_handlers", "casaui/ha/users",
+  "casaui/ha/energy", "casaui/ha/network", "casaui/ha/voice",
 ]);
 // Home Assistant's add-ons (custom_components/casaui/ha_addons.py): these take { type, slug }.
 const HA_ADMIN_SLUG_TYPES = new Set([
@@ -187,6 +191,13 @@ const HA_ADMIN_FLOW_ID = /^[A-Za-z0-9]{1,64}$/;
 const HA_ADMIN_FIELD_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
 const HA_ADMIN_USER_ID = /^[A-Za-z0-9]{1,64}$/;
 const HA_ADMIN_USERNAME = /^[A-Za-z0-9._@-]{1,64}$/;
+// Energy, network, voice and the developer tools (custom_components/casaui/ha_system.py).
+const HA_ADMIN_ENTITY_ID = /^[a-z0-9_]{1,64}\.[a-z0-9_]{1,255}$/;
+const HA_ADMIN_STATISTIC_ID = /^[a-z0-9_]{1,64}[.:][a-z0-9_]{1,255}$/;
+const HA_ADMIN_ADAPTER_NAME = /^[A-Za-z0-9_.:@-]{1,64}$/;
+const HA_ADMIN_PIPELINE_ID = /^[A-Za-z0-9_.-]{1,128}$/;
+const HA_ADMIN_URL = /^https?:\/\/[A-Za-z0-9.-]+(?::\d{1,5})?\/?$|^https?:\/\/\[[0-9A-Fa-f:.]+\](?::\d{1,5})?\/?$/;
+const HA_ADMIN_SERVER_ACTIONS = new Set(["check_config", "reload_all", "restart"]);
 // A step's answer: named fields of plain values (or a list of texts), a section one level deep.
 const isValidFlowInput = (value) => {
   const scalarOk = (item) => item === null || typeof item === "string" || typeof item === "boolean" ||
@@ -881,6 +892,52 @@ const isValidHaAdminMessage = (message) => {
     case "casaui/ha/user_delete":
       // Exactly { type, user_id }.
       return exactly(["type", "user_id"]) && userIdOk();
+    case "casaui/ha/energy_device":
+      // { type, statistic_id, add, name? }: one energy sensor followed, or no longer.
+      return within(["type", "statistic_id", "add"], ["name"]) && typeof message.statistic_id === "string" &&
+        HA_ADMIN_STATISTIC_ID.test(message.statistic_id) && typeof message.add === "boolean" &&
+        (!("name" in message) || (typeof message.name === "string" && message.name.length <= 100));
+    case "casaui/ha/network_urls": {
+      // { type } and internal_url, external_url or both: "" or http(s), a host and maybe a port.
+      const urlOk = (value) => typeof value === "string" && (value === "" || (value.length <= 255 && HA_ADMIN_URL.test(value)));
+      return within(["type"], ["internal_url", "external_url"]) && ("internal_url" in message || "external_url" in message) &&
+        (!("internal_url" in message) || urlOk(message.internal_url)) &&
+        (!("external_url" in message) || urlOk(message.external_url));
+    }
+    case "casaui/ha/network_adapters":
+      // Exactly { type, adapters }: up to 32 adapter names; none means automatic.
+      return exactly(["type", "adapters"]) && Array.isArray(message.adapters) && message.adapters.length <= 32 &&
+        message.adapters.every((name) => typeof name === "string" && HA_ADMIN_ADAPTER_NAME.test(name));
+    case "casaui/ha/voice_preferred":
+      // Exactly { type, pipeline_id }.
+      return exactly(["type", "pipeline_id"]) && typeof message.pipeline_id === "string" &&
+        HA_ADMIN_PIPELINE_ID.test(message.pipeline_id);
+    case "casaui/ha/voice_expose":
+      // Exactly { type, entity_ids, expose }: 1 to 500 entities.
+      return exactly(["type", "entity_ids", "expose"]) && Array.isArray(message.entity_ids) &&
+        message.entity_ids.length >= 1 && message.entity_ids.length <= 500 &&
+        message.entity_ids.every((id) => typeof id === "string" && HA_ADMIN_ENTITY_ID.test(id)) &&
+        typeof message.expose === "boolean";
+    case "casaui/ha/template":
+      // Exactly { type, template }: at most 20000 characters.
+      return exactly(["type", "template"]) && typeof message.template === "string" && message.template.length >= 1 &&
+        message.template.length <= 20000;
+    case "casaui/ha/action": {
+      // { type, domain, service, data? }: data a plain object, at most 32000 characters as JSON.
+      if (!within(["type", "domain", "service"], ["data"])) return false;
+      if (typeof message.domain !== "string" || !/^[a-z0-9_]{1,64}$/.test(message.domain)) return false;
+      if (typeof message.service !== "string" || !/^[a-z0-9_]{1,64}$/.test(message.service)) return false;
+      if (!("data" in message)) return true;
+      if (!isRecord(message.data) || Array.isArray(message.data)) return false;
+      try {
+        return JSON.stringify(message.data).length <= 32000;
+      } catch {
+        return false;
+      }
+    }
+    case "casaui/ha/server":
+      // Exactly { type, action }: check_config, reload_all or restart.
+      return exactly(["type", "action"]) && HA_ADMIN_SERVER_ACTIONS.has(message.action);
     case "casaui/ha/backup_restore":
       // { type, backup_id, everything?, password? }.
       return within(["type", "backup_id"], ["everything", "password"]) && typeof message.backup_id === "string" &&
@@ -1771,6 +1828,17 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/user_password` | `{ type, user_id, password }` | `{ ok }`; the owner only, as in Home Assistant |
 | `casaui/ha/user_delete` | `{ type, user_id }` | `{ ok }`; never the owner or oneself |
 | `casaui/ha/backup_restore` | `{ type, backup_id, everything?, password? }` | `{ ok }`, and Home Assistant restarts into the backup: everything it holds, or (`everything: false`) Home Assistant's settings and history only; `password_incorrect` for a wrong password |
+| `casaui/ha/energy` | `{ type }` | `{ available, sources, devices, candidates }`: the Energy dashboard's sources with their sensors, the devices it follows, and the energy sensors that could be added (`custom_components/casaui/ha_system.py`) |
+| `casaui/ha/energy_device` | `{ type, statistic_id, add, name? }` | the same answer, with that device followed or not |
+| `casaui/ha/network` | `{ type }` | `{ available, internal_url, external_url, adapters, configured_adapters }` |
+| `casaui/ha/network_urls` | `{ type }` and `internal_url`, `external_url` or both: `""` (none) or `http(s)://host[:port]`, nothing more | the same answer; `invalid_url` otherwise |
+| `casaui/ha/network_adapters` | `{ type, adapters }`, up to 32 names Home Assistant knows; none means automatic | the same answer |
+| `casaui/ha/voice` | `{ type }` | `{ available, pipelines, preferred, entities }`: the voice assistants and what the voice may control |
+| `casaui/ha/voice_preferred` | `{ type, pipeline_id }` | the same answer |
+| `casaui/ha/voice_expose` | `{ type, entity_ids, expose }`, 1 to 500 entities | `{ ok }` |
+| `casaui/ha/template` | `{ type, template }`, at most 20000 characters | `{ ok, result, truncated }`, or `{ ok: false, error }` (a render that would take over 5 seconds is `timeout`) |
+| `casaui/ha/action` | `{ type, domain, service, data? }`, data at most 32000 characters as JSON | `{ ok, response, truncated }`: what the action returned, run as this user |
+| `casaui/ha/server` | `{ type, action }`, one of `check_config`, `reload_all`, `restart` | `{ valid, errors, warnings }`; `{ ok }`; `{ ok, valid, errors, warnings }`, a restart only when the configuration checks out |
 
 The helpers, zones, people and general settings use Home Assistant's own commands, which it answers to administrators for every write: `<kind>/list`, `<kind>/create`, `<kind>/update` and `<kind>/delete` for `input_boolean`, `input_button`, `input_number`, `input_select`, `input_text`, `input_datetime`, `counter`, `timer`, `zone` and `person`, and `get_config` and `config/core/update`. The parent passes each only with the fields that kind takes, each of the right type (`HA_COLLECTIONS` and `isValidHaCollectionMessage`; the same table in `src/services/haCollectionsProtocol.ts`): an update names its item (`<kind>_id`) and changes at least one field, a delete names only its item, and the general settings take only the location, units, time zone, currency, country and language, never the addresses.
 

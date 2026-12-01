@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.21.0 - 2026-12-01
+
+### Added
+
+- Settings › Home Assistant › Energy: the sources the Energy dashboard counts
+  and the devices it follows one by one, added from the energy sensors not
+  counted yet and removed here. Sources themselves are still edited in Home
+  Assistant's own page, opened inside Casa UI.
+- Settings › Home Assistant › Network: the address Home Assistant is reached
+  at from home and from outside, and the network adapters it listens on
+  (automatic, or chosen one by one).
+- Settings › Home Assistant › Voice: the voice assistants, which one answers
+  by default, and what the voice may read and control, entity by entity or
+  all those found by a search at once.
+- Settings › Home Assistant › Developer tools: every state with its
+  attributes, running any action with its data (JSON or "key: value" lines)
+  and its answer, rendering a template, checking the configuration,
+  reloading YAML and restarting (only once the configuration is valid).
+- Through the Casa UI integration (casaui/ha/energy*, casaui/ha/network*,
+  casaui/ha/voice*, casaui/ha/template, casaui/ha/action, casaui/ha/server),
+  administrators only; the panel bridge passes each only in its documented
+  shape.
+
 ## 1.20.1 - 2026-12-01
 
 ### Added
