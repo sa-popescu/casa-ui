@@ -22,6 +22,7 @@
   casaui/ha/voice*, casaui/ha/template, casaui/ha/action, casaui/ha/server),
   administrators only; the panel bridge passes each only in its documented
   shape.
+
 ## 1.20.1 - 2026-12-01
 
 ### Added
