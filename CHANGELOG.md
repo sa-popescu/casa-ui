@@ -1,5 +1,35 @@
 # Changelog
 
+## 1.16.0 - 2026-12-01
+
+### Added
+
+- e-bloc.ro is built into the Casa UI integration, in place of the community
+  integration. Settings > Devices & services > Casa UI > Add e-bloc.ro
+  account signs in with the e-mail address and password of www.e-bloc.ro and
+  adds one apartment (an account with several asks which; each is added on
+  its own). Every three hours it reads, per apartment:
+  - `sensor.date_client`: the amount due in RON, with the account card as
+    attributes (client code, people declared, last day of payment, the month
+    shown, the oldest unpaid month, the meter reading window, whether the
+    indexes were sent, the debts by month). These are the attributes the
+    Consumption page already reads, so its building card works unchanged.
+  - `sensor.ultima_zi_de_plata`: the last day of payment, as a date.
+  - `sensor.plati_si_chitante`: the date of the last payment, with the
+    latest 12 receipts as attributes.
+  - one `sensor.index_<meter>` per meter (cold and hot water and gas in m³,
+    electricity in kWh), with the previous and the new index and the
+    consumption. Water and gas can go in the Energy dashboard.
+  - `binary_sensor.citire_contoare`: on while the association collects the
+    indexes, for a reminder automation.
+- The action `casaui.ebloc_submit_index` sends a meter's new index while the
+  reading is open. It refuses an index below the previous one and says why
+  when e-bloc.ro refuses one (period over, account without the right, data
+  being updated).
+- A refused password does not stop Casa UI: that apartment's entities turn
+  unavailable, a repair says so, and the apartment's Reconfigure takes the
+  new password.
+
 ## 1.15.1 - 2026-12-01
 
 ### Fixed

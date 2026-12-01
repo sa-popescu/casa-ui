@@ -129,7 +129,7 @@ something else is installed, and stay out of the way otherwise.
 | Radio and the music library | the Music Assistant integration | the Radio page and library say Music Assistant is missing |
 | TV page | a DigiTV add-on on the Home Assistant host (slug ending in `digitv_m3u`) | the page says the add-on is not installed |
 | Baby monitor | the WebRTC Camera integration, a go2rtc stream named `bebe` and the `bebe-live-card` card in `/config/www` | the monitor is hidden; its own sidebar entry is an option of the integration, off by default |
-| Building account on Consumption | the e-bloc.ro integration (Romanian building associations) | the section is not shown |
+| Building account on Consumption | an e-bloc.ro account added to the Casa UI integration (Settings > Devices & services > Casa UI > Add e-bloc.ro account) | the section is not shown |
 | Energy on Consumption | Home Assistant's energy statistics or plugs that measure power | only what exists is shown |
 | Zigbee recovery on System and House health | a binary sensor for the Zigbee coordinator and a date helper for its last reset, named with those words | the rows are not shown |
 | Wall tablet dimming | Fully Kiosk Browser | the screensaver still works, without brightness control |

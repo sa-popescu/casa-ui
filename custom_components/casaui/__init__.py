@@ -19,6 +19,7 @@ from .client_log import async_register_client_log
 from .ha_admin import async_register_ha_admin
 from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
+from .ebloc import async_register_ebloc, async_setup_ebloc, async_unload_ebloc
 from .devices import async_register_devices
 from .entity_reports import async_register_entity_reports
 from .const import (
@@ -282,6 +283,10 @@ async def async_setup_entry(
         # the sensor platform below, and the command anyone may use.
         await async_register_consumables(hass)
         domain_data["consumables_registered"] = True
+    if not domain_data.get("ebloc_registered"):
+        # The action that sends a meter's index to e-bloc.ro.
+        async_register_ebloc(hass)
+        domain_data["ebloc_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(
@@ -322,6 +327,9 @@ async def async_setup_entry(
         await async_start_modes(hass)
         # The notification rules run while the entry is loaded, app open or not.
         await async_start_notifications(hass)
+        # The e-bloc.ro apartments (subentries): read once before their
+        # entities are added, so each meter gets its sensor.
+        await async_setup_ebloc(hass, entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
         # The panel is registered by now. Left in place, every retry of the
@@ -336,6 +344,7 @@ async def _async_stop_and_remove_panels(hass: HomeAssistant) -> None:
     """Take back what a setup starts: the modes' triggers, the rules and the sidebar panels."""
     async_stop_modes(hass)
     await async_stop_notifications(hass)
+    await async_unload_ebloc(hass)
     if hass.data.get(DOMAIN, {}).pop("baby_panel_registered", False):
         _remove_panel(hass, BABY_PANEL_URL_PATH)
     _remove_panel(hass, PANEL_URL_PATH)

@@ -74,6 +74,98 @@
           "description": "L'identificativo della modalità (per esempio away) oppure il suo nome come appare nell'entità Modalità casa."
         }
       }
+    },
+    "ebloc_submit_index": {
+      "name": "Invia indice contatore e-bloc.ro",
+      "description": "Invia il nuovo indice di un contatore a e-bloc.ro mentre l'associazione raccoglie le letture.",
+      "fields": {
+        "entity_id": {
+          "name": "Contatore",
+          "description": "Il sensore dell'indice del contatore (sensor.index_...)."
+        },
+        "index": {
+          "name": "Indice",
+          "description": "Il nuovo indice, come lo mostra il contatore (per esempio 123,456)."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "ebloc": {
+      "initiate_flow": {
+        "user": "Aggiungi account e-bloc.ro"
+      },
+      "entry_type": "Appartamento e-bloc.ro",
+      "step": {
+        "user": {
+          "title": "Account e-bloc.ro",
+          "description": "Accedi con l'indirizzo e-mail e la password che usi su e-bloc.ro. Casa UI legge l'importo dovuto, i pagamenti e i contatori ogni tre ore.",
+          "data": {
+            "username": "Indirizzo e-mail",
+            "password": "Password"
+          }
+        },
+        "apartment": {
+          "title": "Scegli l'appartamento",
+          "description": "L'account vede più appartamenti. Ognuno si aggiunge separatamente.",
+          "data": {
+            "apartment": "Appartamento"
+          }
+        },
+        "reconfigure": {
+          "title": "Accesso e-bloc.ro",
+          "description": "Cambia l'indirizzo e-mail o la password con cui accede questo appartamento.",
+          "data": {
+            "username": "Indirizzo e-mail",
+            "password": "Password"
+          }
+        }
+      },
+      "error": {
+        "invalid_auth": "e-bloc.ro ha rifiutato l'indirizzo e-mail o la password.",
+        "cannot_connect": "e-bloc.ro non è raggiungibile o ha risposto in modo inatteso. Riprova tra qualche minuto.",
+        "no_apartments": "L'account ha effettuato l'accesso ma non vede nessun appartamento.",
+        "apartment_missing": "Questo account non vede più l'appartamento."
+      },
+      "abort": {
+        "already_configured": "Tutti gli appartamenti di questo account sono già aggiunti.",
+        "reconfigure_successful": "Il nuovo accesso è salvato."
+      }
+    }
+  },
+  "issues": {
+    "ebloc_auth": {
+      "title": "e-bloc.ro ha rifiutato l'accesso",
+      "description": "e-bloc.ro non accetta più l'indirizzo e-mail o la password di {apartment}. Apri Impostazioni > Dispositivi e servizi > Casa UI e riconfigura l'appartamento e-bloc.ro con la password attuale."
+    }
+  },
+  "exceptions": {
+    "ebloc_not_a_meter": {
+      "message": "{entity_id} non è un contatore e-bloc.ro."
+    },
+    "ebloc_meter_unknown": {
+      "message": "e-bloc.ro non mostra questo contatore per il mese corrente."
+    },
+    "ebloc_index_below_previous": {
+      "message": "L'indice non può essere inferiore al precedente ({previous})."
+    },
+    "ebloc_save_signed_out": {
+      "message": "e-bloc.ro ha chiuso la sessione. Riprova."
+    },
+    "ebloc_save_busy": {
+      "message": "e-bloc.ro sta aggiornando i dati. Riprova tra qualche secondo."
+    },
+    "ebloc_save_read_only": {
+      "message": "Questo account e-bloc.ro non può inserire indici."
+    },
+    "ebloc_save_reading_closed": {
+      "message": "Il periodo per inserire gli indici è terminato."
+    },
+    "ebloc_save_negative_consumption": {
+      "message": "Un consumo negativo deve essere inserito dall'amministratore del condominio."
+    },
+    "ebloc_save_portal_error": {
+      "message": "e-bloc.ro non è riuscito a salvare l'indice."
     }
   }
 }

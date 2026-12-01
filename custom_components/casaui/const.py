@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "casaui"
-VERSION = "1.15.1"
+VERSION = "1.16.0"
 PANEL_TITLE = "Casa UI"
 PANEL_ICON = "mdi:home-assistant"
 PANEL_URL_PATH = "casaui"
@@ -32,3 +32,10 @@ DEFAULT_BABY_MONITOR_TITLE = "Baby monitor"
 # Before entry version 2 the baby monitor's entry was always registered, under
 # this title; the migration keeps it that way for those installs.
 LEGACY_BABY_MONITOR_TITLE = "Bebe"
+
+# e-bloc.ro accounts are subentries of Casa UI's entry (one per apartment),
+# added from the integration's page with "Add e-bloc.ro account".
+SUBENTRY_EBLOC = "ebloc"
+CONF_EBLOC_ASSOCIATION_ID = "association_id"
+CONF_EBLOC_APARTMENT_ID = "apartment_id"
+CONF_EBLOC_APARTMENT_TITLE = "apartment_title"

@@ -74,6 +74,98 @@
           "description": "Identificatorul modului (de exemplu away) sau numele lui, așa cum apare în entitatea Mod casă."
         }
       }
+    },
+    "ebloc_submit_index": {
+      "name": "Trimite index contor e-bloc.ro",
+      "description": "Trimite noul index al unui contor la e-bloc.ro cât timp asociația adună citirile.",
+      "fields": {
+        "entity_id": {
+          "name": "Contor",
+          "description": "Senzorul de index al contorului (sensor.index_...)."
+        },
+        "index": {
+          "name": "Index",
+          "description": "Noul index, cum îl arată contorul (de exemplu 123,456)."
+        }
+      }
+    }
+  },
+  "config_subentries": {
+    "ebloc": {
+      "initiate_flow": {
+        "user": "Adaugă cont e-bloc.ro"
+      },
+      "entry_type": "Apartament e-bloc.ro",
+      "step": {
+        "user": {
+          "title": "Cont e-bloc.ro",
+          "description": "Conectați-vă cu adresa de e-mail și parola de pe e-bloc.ro. Casa UI citește suma de plată, plățile și contoarele la fiecare trei ore.",
+          "data": {
+            "username": "Adresă de e-mail",
+            "password": "Parolă"
+          }
+        },
+        "apartment": {
+          "title": "Alegeți apartamentul",
+          "description": "Contul vede mai multe apartamente. Fiecare se adaugă separat.",
+          "data": {
+            "apartment": "Apartament"
+          }
+        },
+        "reconfigure": {
+          "title": "Conectare e-bloc.ro",
+          "description": "Schimbați adresa de e-mail sau parola cu care se conectează acest apartament.",
+          "data": {
+            "username": "Adresă de e-mail",
+            "password": "Parolă"
+          }
+        }
+      },
+      "error": {
+        "invalid_auth": "e-bloc.ro nu a acceptat adresa de e-mail sau parola.",
+        "cannot_connect": "e-bloc.ro nu răspunde sau a răspuns ceva neașteptat. Încercați din nou peste câteva minute.",
+        "no_apartments": "Contul s-a conectat, dar nu vede niciun apartament.",
+        "apartment_missing": "Contul acesta nu mai vede apartamentul."
+      },
+      "abort": {
+        "already_configured": "Toate apartamentele acestui cont sunt deja adăugate.",
+        "reconfigure_successful": "Noua conectare a fost salvată."
+      }
+    }
+  },
+  "issues": {
+    "ebloc_auth": {
+      "title": "e-bloc.ro a refuzat conectarea",
+      "description": "e-bloc.ro nu mai acceptă adresa de e-mail sau parola pentru {apartment}. Deschideți Setări > Dispozitive și servicii > Casa UI și reconfigurați apartamentul e-bloc.ro cu parola actuală."
+    }
+  },
+  "exceptions": {
+    "ebloc_not_a_meter": {
+      "message": "{entity_id} nu este un contor e-bloc.ro."
+    },
+    "ebloc_meter_unknown": {
+      "message": "e-bloc.ro nu arată acest contor pentru luna curentă."
+    },
+    "ebloc_index_below_previous": {
+      "message": "Indexul nu poate fi mai mic decât cel anterior ({previous})."
+    },
+    "ebloc_save_signed_out": {
+      "message": "e-bloc.ro a închis sesiunea. Încercați din nou."
+    },
+    "ebloc_save_busy": {
+      "message": "e-bloc.ro își actualizează datele. Încercați din nou peste câteva secunde."
+    },
+    "ebloc_save_read_only": {
+      "message": "Acest cont e-bloc.ro nu are dreptul să introducă indecși."
+    },
+    "ebloc_save_reading_closed": {
+      "message": "Perioada de introducere a indecșilor s-a încheiat."
+    },
+    "ebloc_save_negative_consumption": {
+      "message": "Un consum negativ se introduce doar de administratorul blocului."
+    },
+    "ebloc_save_portal_error": {
+      "message": "e-bloc.ro nu a putut salva indexul."
     }
   }
 }
