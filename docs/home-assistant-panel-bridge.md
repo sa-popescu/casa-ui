@@ -233,6 +233,14 @@ const DASHBOARD_RESET_MARKER_KEY = "casaui.dashboard-reset.v1";
 const FRONTEND_CORE_USER_DATA_KEY = "core";
 // Casa UI's own user-data key: the account's sidebar choice, and nothing else.
 const CASA_UI_SHELL_USER_DATA_KEY = "casaui_shell";
+// The account's look: theme, background, Home's look and the menu entries left
+// out, in exactly the shape of src/services/accountPreferences.ts.
+const CASA_UI_PREFERENCES_USER_DATA_KEY = "casaui_preferences";
+const ACCOUNT_THEMES = new Set(["auto", "light", "dark"]);
+const ACCOUNT_BACKGROUNDS = new Set(["neutral", "home-hub", "ocean-mist", "sunset-amber", "forest-glass"]);
+const ACCOUNT_WEATHER_SCENES = new Set(["animated", "still", "off"]);
+const ACCOUNT_TILE_STYLES = new Set(["outline", "filled"]);
+const ACCOUNT_MENU_MODULES = new Set(["tv", "security", "consumi", "automation"]);
 const PANEL_URL_PATH = /^[a-z0-9_-]{1,64}$/i;
 const CORE_FIELD_NAME = /^[A-Za-z0-9_]{1,64}$/;
 // The only path the dashboard may have signed: the signaling socket of the
@@ -580,6 +588,15 @@ const isValidCoreUserData = (value) => {
 };
 const isValidCasaUiShellUserData = (value) =>
   isRecord(value) && hasOnlyKeys(value, ["hide_sidebar"]) && typeof value.hide_sidebar === "boolean";
+const isValidAccountPreferences = (value) =>
+  isRecord(value) && hasOnlyKeys(value, ["theme", "background", "look", "hidden_menu"]) &&
+  ACCOUNT_THEMES.has(value.theme) && ACCOUNT_BACKGROUNDS.has(value.background) &&
+  isRecord(value.look) && hasOnlyKeys(value.look, ["weatherScene", "weatherGlass", "activeTiles"]) &&
+  ACCOUNT_WEATHER_SCENES.has(value.look.weatherScene) && typeof value.look.weatherGlass === "boolean" &&
+  ACCOUNT_TILE_STYLES.has(value.look.activeTiles) &&
+  Array.isArray(value.hidden_menu) && value.hidden_menu.length <= ACCOUNT_MENU_MODULES.size &&
+  new Set(value.hidden_menu).size === value.hidden_menu.length &&
+  value.hidden_menu.every((id) => ACCOUNT_MENU_MODULES.has(id));
 // Home Assistant's energy settings and long-term statistics, read-only, in the
 // shapes of src/services/energyStatisticsProtocol.ts.
 const ENERGY_WS_TYPES = new Set([
@@ -1008,12 +1025,16 @@ const isValidWsMessage = (message) => {
   if (message.type === "frontend/get_user_data") {
     // Exactly { type, key } for Casa UI's own key.
     if (message.key === CASA_UI_SHELL_USER_DATA_KEY) return hasOnlyKeys(message, ["type", "key"]);
+    if (message.key === CASA_UI_PREFERENCES_USER_DATA_KEY) return hasOnlyKeys(message, ["type", "key"]);
     return message.key === FRONTEND_CORE_USER_DATA_KEY;
   }
   if (message.type === "frontend/set_user_data") {
     // Exactly { type, key, value } with value exactly { hide_sidebar: boolean }.
     if (message.key === CASA_UI_SHELL_USER_DATA_KEY) {
       return hasOnlyKeys(message, ["type", "key", "value"]) && isValidCasaUiShellUserData(message.value);
+    }
+    if (message.key === CASA_UI_PREFERENCES_USER_DATA_KEY) {
+      return hasOnlyKeys(message, ["type", "key", "value"]) && isValidAccountPreferences(message.value);
     }
     return message.key === FRONTEND_CORE_USER_DATA_KEY && isValidCoreUserData(message.value);
   }
@@ -1661,10 +1682,11 @@ The parent passes each command only in exactly the shape above: the known keys, 
 
 ## Frontend user data
 
-`frontend/get_user_data` and `frontend/set_user_data` reach two keys of the signed-in user's frontend data and nothing else:
+`frontend/get_user_data` and `frontend/set_user_data` reach three keys of the signed-in user's frontend data and nothing else:
 
 - `core`, the object Home Assistant keeps `default_panel` in, for the setting that opens Casa UI when Home Assistant opens. A write must keep `default_panel` to a panel `url_path` (or leave it out), with field names that look like field names, at most 32 of them and 8 KB of JSON. The object's other fields are read first and written back unchanged;
-- `casaui_shell`, Casa UI's own key: the account's choice to hide Home Assistant's sidebar, which every device applies the next time Casa UI opens there (Home Assistant itself keeps the sidebar mode per browser). A read is exactly `{ type, key }`, a write exactly `{ type, key, value }` with `value` exactly `{ hide_sidebar: true }` or `{ hide_sidebar: false }`.
+- `casaui_shell`, Casa UI's own key: the account's choice to hide Home Assistant's sidebar, which every device applies the next time Casa UI opens there (Home Assistant itself keeps the sidebar mode per browser). A read is exactly `{ type, key }`, a write exactly `{ type, key, value }` with `value` exactly `{ hide_sidebar: true }` or `{ hide_sidebar: false }`;
+- `casaui_preferences`, Casa UI's own key: the account's look, so every device and address shows Casa UI the same way. A read is exactly `{ type, key }`, a write exactly `{ type, key, value }` with `value` exactly `{ theme, background, look: { weatherScene, weatherGlass, activeTiles }, hidden_menu }`, each one of the values Casa UI offers (`src/services/accountPreferences.ts`).
 
 `theme`, `sidebar`, `language` and every other key stay unreachable, and the dashboard refuses the same messages on its side. No capability is advertised: with an older parent the account preference is neither read nor stored, and the switch still changes the sidebar of the device it is used on.
 

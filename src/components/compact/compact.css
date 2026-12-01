@@ -468,6 +468,9 @@ button.cx-chip {
   flex-direction: column;
   gap: var(--ui-space-4);
   overflow-y: auto;
+  /* Never sideways: a row too wide for the sheet must not let a swipe (or
+     the browser) shift the whole sheet left, half of it off the screen. */
+  overflow-x: hidden;
   overscroll-behavior: contain;
   background: var(--ui-surface-primary);
   color: var(--ui-text-primary);

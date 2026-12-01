@@ -145,6 +145,8 @@
 
 .cx-history-row__text {
   margin: 0;
+  /* Entity ids and long names have no spaces to wrap at. */
+  overflow-wrap: anywhere;
   font-size: var(--ui-type-body);
   line-height: 1.4;
 }
