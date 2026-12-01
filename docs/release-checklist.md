@@ -53,6 +53,11 @@ The usual way, from anywhere (the GitHub app is enough):
    If a step fails, the release stays a draft and HACS sees nothing.
 3. Check that both files are on the release, then install it once through HACS.
 
+A pull request from a cloud session (a `claude/` branch) is merged by the
+Auto-merge workflow (`auto-merge.yml`) as soon as it is ready for review and
+all its checks are green; that workflow then starts Publish release itself.
+Add the label `nu-face-merge` to a pull request to keep it from merging.
+
 The Publish release workflow can also be run by hand (Actions tab, or the
 GitHub app) to publish the version `main` carries now.
 

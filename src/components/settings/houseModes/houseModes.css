@@ -425,24 +425,50 @@ button.hm-chip[aria-pressed="true"] {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--ui-space-2, 0.5rem);
+  gap: var(--ui-space-2, 0.5rem) var(--ui-space-3, 0.75rem);
   padding: var(--ui-space-2, 0.5rem) var(--ui-space-3, 0.75rem);
+  /* Opaque and lifted, so it reads as a bar over the page and never as part of the card under it. */
+  border: 1px solid var(--ui-border);
+  border-radius: 16px;
+  background: var(--ui-surface-primary);
+  box-shadow: 0 -6px 18px rgb(0 0 0 / 0.18);
 }
 
+/* The status takes a line of its own when it has something to say; empty, it takes no room. */
 .hm-savebar__status {
-  flex: 1 1 12rem;
+  flex: 1 1 100%;
   margin: 0;
   font-size: 0.8125rem;
   color: var(--ui-text-secondary);
+}
+
+.hm-savebar__status:empty {
+  flex: 0 0 0;
 }
 
 .hm-savebar__status[data-tone="error"] {
   color: var(--ui-danger);
 }
 
-/* Phones: the save bar clears the tab bar. */
-@media (max-width: 767px) {
-  .hm-savebar {
-    bottom: calc(var(--app-safe-bottom, 0px) + 5rem);
+/* Cancel and Save stay together on one line, at the end of the bar. */
+.hm-savebar__actions {
+  display: flex;
+  flex: 1 0 auto;
+  justify-content: flex-end;
+  gap: var(--ui-space-2, 0.5rem);
+}
+
+@media (min-width: 768px) {
+  .hm-savebar__status {
+    flex: 1 1 12rem;
   }
+
+  .hm-savebar__actions {
+    flex: 0 0 auto;
+  }
+}
+
+/* Phones with the tab bar showing: the save bar clears it. */
+.cx-app[data-tabbar] .hm-savebar {
+  bottom: calc(var(--app-safe-bottom, 0px) + var(--cx-tabbar-height, 4rem) + var(--ui-space-2, 0.5rem));
 }

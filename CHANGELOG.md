@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.16.1 - 2026-12-01
+## 1.16.2 - 2026-12-01
 
 ### Fixed
 
@@ -8,6 +8,18 @@
   on a phone. The README had a long file path and a three column table that
   were wider than a phone screen; the path is shorter now and the optional
   integrations are a list.
+
+## 1.16.1 - 2026-12-01
+
+### Fixed
+
+- The mode editor's Cancel and Save sit in a proper bar on the phone. The bar
+  floated 5rem above the bottom of the screen on Settings pages, where there
+  is no tab bar, so it landed over the "Starts by itself" card; it looked
+  like the cards around it, so it read as part of that card, and Cancel and
+  Save wrapped onto separate lines. Now it is opaque and lifted, sits at the bottom edge (above
+  the tab bar only where one shows), and keeps both buttons on one line at its
+  end, with "Unsaved changes" on a line above them.
 
 ## 1.16.0 - 2026-12-01
 
