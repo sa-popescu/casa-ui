@@ -1,0 +1,132 @@
+name: Auto-merge
+
+# Merges Claude's pull requests by itself once every check on them is green,
+# so a cloud session only has to open the pull request and mark it ready.
+#
+# A pull request is merged (squash) only when all of these hold:
+# - it targets main and its branch is in this repository (never a fork),
+# - the branch starts with claude/ and the pull request was opened by
+#   sa-popescu (pull requests Andrei opens on other branches are left alone),
+# - it is not a draft and has no "nu-face-merge" label,
+# - every required check below passed on its last commit, and no other check
+#   on that commit is still running or failed.
+#
+# The merge names the commit it checked, so a push that lands meanwhile stops
+# it. A red check stops it too: then the pull request waits for a fix or for
+# Andrei. When something blocks a merge that should have happened, a comment
+# on the pull request says why.
+#
+# A merge made with the workflow's own token starts no push workflow on main,
+# so when the pull request changes package.json this workflow starts
+# publish-release.yml itself (a version bump is the release). GitHub also
+# refuses this token a merge that changes .github/workflows; such pull
+# requests get a comment and stay for Andrei to merge.
+
+on:
+  workflow_run:
+    workflows: [Verify, Python tests, Real Home Assistant e2e, HACS, Hassfest]
+    types: [completed]
+  pull_request:
+    types: [ready_for_review, unlabeled]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: auto-merge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    name: Merge green Claude pull requests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      checks: read
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      REPO: ${{ github.repository }}
+      SELF_CHECK: Merge green Claude pull requests
+      # Checks that must have passed, so a pull request is not merged while a
+      # workflow has not started yet.
+      REQUIRED_CHECKS: |
+        Type-check, i18n, unit tests, build, budget, audit
+        Playwright
+        Home Assistant layer
+        Casa UI in Home Assistant
+        HACS validation
+        Home Assistant integration validation
+    steps:
+      - name: Merge the pull requests that are ready
+        run: |
+          set -euo pipefail
+          prs="$(gh api "repos/$REPO/pulls?state=open&base=main&per_page=100" --jq '
+            .[] | select(
+              .draft == false
+              and (.head.ref | startswith("claude/"))
+              and .head.repo.full_name == env.REPO
+              and .user.login == "sa-popescu"
+              and ([.labels[].name] | index("nu-face-merge") | not)
+            ) | "\(.number) \(.head.sha)"')"
+          if [ -z "$prs" ]; then
+            echo "No pull request to look at."
+            exit 0
+          fi
+
+          while read -r number sha; do
+            echo "::group::#$number at $sha"
+            runs="$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" \
+              --jq '.check_runs[] | select(.name != env.SELF_CHECK) | [.name, .status, (.conclusion // "")] | @tsv')"
+            pending="$(awk -F'\t' '$2 != "completed"' <<<"$runs")"
+            failed="$(awk -F'\t' '$2 == "completed" && $3 != "success" && $3 != "skipped" && $3 != "neutral"' <<<"$runs")"
+            missing=""
+            while IFS= read -r check; do
+              [ -z "$check" ] && continue
+              if ! awk -F'\t' -v n="$check" '$1 == n && $3 == "success" { ok = 1 } END { exit !ok }' <<<"$runs"; then
+                missing+="$check"$'\n'
+              fi
+            done <<<"$REQUIRED_CHECKS"
+
+            if [ -n "$failed" ]; then
+              echo "Failed checks, not merging:"; echo "$failed"
+              echo "::endgroup::"; continue
+            fi
+            if [ -n "$pending" ] || [ -n "$missing" ]; then
+              echo "Still waiting for checks:"; echo "$pending"; echo "$missing"
+              echo "::endgroup::"; continue
+            fi
+
+            changes_version=false
+            if gh api "repos/$REPO/pulls/$number/files?per_page=100" --jq '.[].filename' | grep -qx package.json; then
+              changes_version=true
+            fi
+
+            if gh api -X PUT "repos/$REPO/pulls/$number/merge" \
+                -f merge_method=squash -f sha="$sha" > "$RUNNER_TEMP/merge.json" 2> "$RUNNER_TEMP/merge.err"; then
+              echo "Merged #$number."
+              if [ "$changes_version" = true ]; then
+                gh workflow run publish-release.yml --ref main --repo "$REPO"
+                echo "Started Publish release for the version on main."
+              fi
+            else
+              reason="$(cat "$RUNNER_TEMP/merge.err")"
+              echo "::warning::#$number could not be merged: $reason"
+              # Comment once per commit, not on every run.
+              marker="<!-- auto-merge: $sha -->"
+              if ! gh api "repos/$REPO/issues/$number/comments?per_page=100" --jq '.[].body' | grep -qF "$marker"; then
+                gh api "repos/$REPO/issues/$number/comments" -f body="$marker
+          All checks are green, but the automatic merge was refused:
+
+          \`\`\`
+          $reason
+          \`\`\`
+
+          This pull request needs to be merged by hand (a change to \`.github/workflows\` always does)."
+              fi
+            fi
+            echo "::endgroup::"
+          done <<<"$prs"
