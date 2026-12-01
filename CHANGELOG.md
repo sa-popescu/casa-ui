@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.21.1 - 2026-12-01
+
+### Fixed
+
+- The assistant's administration tools name the Casa UI integration, so Home
+  Assistant no longer warns at start that they provide an LLM tool "without
+  an integration".
+
 ## 1.21.0 - 2026-12-01
 
 ### Added
