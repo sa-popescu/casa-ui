@@ -111,7 +111,7 @@ export function AutomationList({
                     type="button"
                     className="cx-automation__button"
                     disabled={!connected}
-                    onClick={() => onEditHa({ configId: ha.configId, name: entry.name })}
+                    onClick={() => onEditHa({ configId: ha.configId, name: entry.name, entityId: ha.entityId })}
                   >
                     <Pencil size={16} strokeWidth={2} aria-hidden="true" />
                     {t('automations.saved.edit')}

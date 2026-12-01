@@ -2,7 +2,7 @@
 
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { HaAutomationEditor } from './HaAutomationEditor';
+import { HaAutomationEditor, isMissingConfigError } from './HaAutomationEditor';
 
 afterEach(cleanup);
 
@@ -65,5 +65,55 @@ describe('HaAutomationEditor', () => {
     expect((screen.getByRole('button', { name: 'Save' }) as HTMLButtonElement).disabled).toBe(true);
     expect(screen.getByText('Administrators only')).toBeTruthy();
     expect(screen.getByRole('link', { name: /Home Assistant/ }).getAttribute('href')).toBe('/config/automation/edit/1752855524795');
+  });
+
+  it('explains an automation kept outside automations.yaml instead of showing an error', async () => {
+    // Home Assistant has the automation (it has an id) but its config route
+    // only reads automations.yaml, so a package automation answers 404.
+    const onCallRest = vi.fn(async () => {
+      throw new Error('Resource not found');
+    });
+    render(
+      <HaAutomationEditor
+        automation={{ configId: 'tv_tivimate_off', name: 'TV off', entityId: 'automation.tv_tivimate_off' }}
+        canWrite
+        writeBlockedReason={null}
+        onCallRest={onCallRest as never}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    expect(await screen.findByTestId('ha-automation-yaml-only')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'View in Home Assistant' }).getAttribute('href')).toBe(
+      '/config/automation/show/automation.tv_tivimate_off',
+    );
+  });
+
+  it('still reports other failures as errors', async () => {
+    const onCallRest = vi.fn(async () => {
+      throw new Error('Unauthorized');
+    });
+    render(
+      <HaAutomationEditor
+        automation={{ configId: '1752855524795', name: 'Kitchen light' }}
+        canWrite
+        writeBlockedReason={null}
+        onCallRest={onCallRest as never}
+        onClose={vi.fn()}
+        onSaved={vi.fn()}
+      />,
+    );
+    expect((await screen.findByRole('alert')).textContent).toContain('Unauthorized');
+  });
+});
+
+describe('isMissingConfigError', () => {
+  it('recognises Home Assistant’s 404 on either transport', () => {
+    expect(isMissingConfigError(new Error('Resource not found'))).toBe(true);
+    expect(isMissingConfigError(new Error('HTTP 404'))).toBe(true);
+    expect(isMissingConfigError(new Error('HTTP 401'))).toBe(false);
+    expect(isMissingConfigError(new Error('Message malformed: extra keys'))).toBe(false);
   });
 });

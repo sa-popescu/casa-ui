@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.14.1 - 2026-12-01
+
+### Fixed
+
+- Edit on an automation that Home Assistant keeps outside automations.yaml
+  (a package, an `!include` or another YAML file) no longer shows "Resource
+  not found". Home Assistant lets only automations.yaml be changed from the
+  interface, so the sheet says so and links to Home Assistant's read-only view
+  of that automation.
+
 ## 1.14.0 - 2026-12-01
 
 ### Added
