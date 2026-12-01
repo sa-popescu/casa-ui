@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.19.0 - 2026-12-01
+
+### Added
+
+- Settings › Home Assistant has a new group, The house in Home Assistant,
+  drawn by Casa UI for administrators:
+  - Scenes and Scripts: every one, run with one tap; Edit and New open Home
+    Assistant's own editor for it inside Casa UI, with the way back.
+  - Helpers: switches, buttons, numbers, lists of options, texts, dates and
+    times, counters and timers, created, changed and deleted from a form.
+  - Zones: created, moved, resized and deleted by their coordinates.
+  - People: created, linked to their Home Assistant account and to the
+    phones or trackers that say where they are, deleted.
+  - General: the home's name, location, elevation, Home radius, units, time
+    zone, currency, country and language.
+- Through Home Assistant's own commands (input_*/*, counter/*, timer/*,
+  zone/*, person/*, get_config, config/core/update), which the panel bridge
+  passes only with the fields each kind takes; the writes are for
+  administrators, on Home Assistant's side too.
+
 ## 1.18.0 - 2026-12-01
 
 ### Added

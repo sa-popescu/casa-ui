@@ -278,6 +278,45 @@
       { slug: 'a0d7b954_adguard', name: 'AdGuard Home', description: 'Network-wide ads and trackers blocking DNS server', repository: 'a0d7b954', installed: false, available: false, icon: false },
     ],
   };
+  // Home Assistant's own lists of helpers, zones and people, and its general settings.
+  const haCollections = {
+    input_boolean: [{ id: 'guests', name: 'Guests over', icon: 'mdi:account-multiple' }],
+    input_number: [{ id: 'target_temp', name: 'Target temperature', min: 16, max: 28, step: 0.5, mode: 'slider', unit_of_measurement: '°C' }],
+    input_select: [{ id: 'house_mode', name: 'House mode', options: ['Home', 'Away', 'Night'] }],
+    input_button: [], input_text: [], input_datetime: [{ id: 'wake_up', name: 'Wake up', has_date: false, has_time: true }],
+    counter: [], timer: [{ id: 'laundry', name: 'Laundry', duration: '1:30:00', restore: false }],
+    zone: [{ id: 'work', name: 'Work', latitude: 44.4268, longitude: 26.1025, radius: 150, passive: false, icon: 'mdi:briefcase' }],
+    person: [{ id: 'sam', name: 'Sam', user_id: null, device_trackers: [], picture: null }],
+  };
+  const haCoreConfig = { location_name: 'Acasă', latitude: 44.43, longitude: 26.1, elevation: 80, radius: 100, unit_system: { temperature: '°C', length: 'km' }, time_zone: 'Europe/Bucharest', currency: 'RON', country: 'RO', language: 'ro', version: '2026.11.5' };
+  function haCollectionAnswer(message) {
+    if (message.type === 'get_config') return haCoreConfig;
+    if (message.type === 'config/core/update') {
+      if (!user.is_admin) throw new Error('Unauthorized');
+      const { type, unit_system, ...rest } = message;
+      Object.assign(haCoreConfig, rest);
+      if (unit_system) haCoreConfig.unit_system = unit_system === 'metric' ? { temperature: '°C', length: 'km' } : { temperature: '°F', length: 'mi' };
+      return null;
+    }
+    const [collection, verb] = message.type.split('/');
+    const list = haCollections[collection];
+    if (!list) return undefined;
+    if (verb === 'list') return collection === 'person' ? { storage: list, config: [] } : list;
+    if (!user.is_admin) throw new Error('Unauthorized');
+    const idKey = `${collection}_id`;
+    const { type, [idKey]: itemId, ...fields } = message;
+    if (verb === 'create') {
+      const item = { id: String(fields.name).toLowerCase().replace(/[^a-z0-9]+/g, '_'), ...fields };
+      if (list.some((existing) => existing.id === item.id)) throw new Error(`An item with the id ${item.id} already exists.`);
+      list.push(item);
+      return item;
+    }
+    const index = list.findIndex((existing) => existing.id === itemId);
+    if (index < 0) throw new Error('Unable to find ' + itemId);
+    if (verb === 'update') return Object.assign(list[index], fields);
+    if (verb === 'delete') { list.splice(index, 1); return null; }
+    return undefined;
+  }
   function haAdminAnswer(message) {
     switch (message.type) {
       case 'casaui/ha/summary': return {
@@ -404,6 +443,10 @@
         log('music', message.type);
         return musicAnswer(message);
       default:
+        if (message.type === 'get_config' || message.type === 'config/core/update' || /^(input_[a-z]+|counter|timer|zone|person)\/(list|create|update|delete)$/.test(message.type)) {
+          const answer = haCollectionAnswer(message);
+          if (answer !== undefined) return answer;
+        }
         if (message.type.startsWith('casaui/ha/')) {
           if (!user.is_admin && !user.is_owner) throw new Error('Unauthorized');
           log('home assistant settings', message.type);

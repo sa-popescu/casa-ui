@@ -6,7 +6,22 @@ import type { TranslationKey } from '../../../i18n/translations';
 
 export const HA_SETTINGS_ROUTE = '/settings/ha';
 
-export const HA_SETTINGS_PAGES = ['integrations', 'repairs', 'notifications', 'log', 'backups', 'ebloc', 'addons', 'addon-store'] as const;
+export const HA_SETTINGS_PAGES = [
+  'integrations',
+  'repairs',
+  'notifications',
+  'log',
+  'backups',
+  'ebloc',
+  'addons',
+  'addon-store',
+  'scenes',
+  'scripts',
+  'helpers',
+  'zones',
+  'people',
+  'general',
+] as const;
 export type HaSettingsPage = (typeof HA_SETTINGS_PAGES)[number];
 
 export function haSettingsPageRoute(page: HaSettingsPage) {
@@ -40,15 +55,15 @@ export const HA_EMBEDDED_PAGES: readonly HaEmbeddedPage[] = [
   { key: 'add-integration', path: '/config/integrations/dashboard', titleKey: 'haSettings.embed.addIntegration' },
   { key: 'addons', path: '/config/apps', titleKey: 'haSettings.embed.addons', needsSupervisor: true, unlisted: true },
   { key: 'automations', path: '/config/automation/dashboard', titleKey: 'haSettings.embed.automations' },
-  { key: 'scenes', path: '/config/scene/dashboard', titleKey: 'haSettings.embed.scenes' },
-  { key: 'scripts', path: '/config/script/dashboard', titleKey: 'haSettings.embed.scripts' },
-  { key: 'helpers', path: '/config/helpers', titleKey: 'haSettings.embed.helpers' },
-  { key: 'people', path: '/config/person', titleKey: 'haSettings.embed.people' },
-  { key: 'zones', path: '/config/zone', titleKey: 'haSettings.embed.zones' },
+  { key: 'scenes', path: '/config/scene/dashboard', titleKey: 'haSettings.embed.scenes', unlisted: true },
+  { key: 'scripts', path: '/config/script/dashboard', titleKey: 'haSettings.embed.scripts', unlisted: true },
+  { key: 'helpers', path: '/config/helpers', titleKey: 'haSettings.embed.helpers', unlisted: true },
+  { key: 'people', path: '/config/person', titleKey: 'haSettings.embed.people', unlisted: true },
+  { key: 'zones', path: '/config/zone', titleKey: 'haSettings.embed.zones', unlisted: true },
   { key: 'energy', path: '/config/energy', titleKey: 'haSettings.embed.energy' },
   { key: 'voice', path: '/config/voice-assistants', titleKey: 'haSettings.embed.voice' },
   { key: 'dashboards', path: '/config/lovelace/dashboards', titleKey: 'haSettings.embed.dashboards' },
-  { key: 'general', path: '/config/general', titleKey: 'haSettings.embed.general' },
+  { key: 'general', path: '/config/general', titleKey: 'haSettings.embed.general', unlisted: true },
   { key: 'network', path: '/config/network', titleKey: 'haSettings.embed.network' },
   { key: 'full-log', path: '/config/logs', titleKey: 'haSettings.embed.fullLog' },
   { key: 'developer-tools', path: '/developer-tools/state', titleKey: 'haSettings.embed.developerTools' },
@@ -58,6 +73,25 @@ export const HA_EMBEDDED_PAGES: readonly HaEmbeddedPage[] = [
 ];
 
 const EMBED_PREFIX = `${HA_SETTINGS_ROUTE}/open/`;
+const EDITOR_PREFIX = `${HA_SETTINGS_ROUTE}/edit/`;
+const EDITOR_ID = /^[A-Za-z0-9_-]{1,128}$/;
+
+/** Home Assistant's editor for one scene or script (or a new one, id null), inside Casa UI. */
+export function haEditorRoute(domain: 'scene' | 'script', id: string | null) {
+  return `${EDITOR_PREFIX}${domain}${id ? `/${id}` : ''}`;
+}
+
+function editorPage(rest: string): HaEmbeddedPage | null {
+  const [domain, id, ...extra] = rest.split('/');
+  if ((domain !== 'scene' && domain !== 'script') || extra.length > 0) return null;
+  if (id !== undefined && !EDITOR_ID.test(id)) return null;
+  return {
+    key: `${domain}-editor`,
+    path: `/config/${domain}/edit/${id ?? 'new'}`,
+    titleKey: domain === 'scene' ? 'haSettings.embed.sceneEditor' : 'haSettings.embed.scriptEditor',
+    unlisted: true,
+  };
+}
 
 export function haEmbeddedPageRoute(key: string) {
   return `${EMBED_PREFIX}${key}`;
@@ -73,6 +107,10 @@ export type HaSettingsLocation =
 /** What a /settings/ha address shows, or null for an address that is not one. */
 export function resolveHaSettingsLocation(path: string): HaSettingsLocation {
   if (path === HA_SETTINGS_ROUTE) return { kind: 'hub' };
+  if (path.startsWith(EDITOR_PREFIX)) {
+    const page = editorPage(path.slice(EDITOR_PREFIX.length));
+    return page ? { kind: 'embed', page } : null;
+  }
   if (path.startsWith(EMBED_PREFIX)) {
     const page = HA_EMBEDDED_PAGES.find((candidate) => candidate.key === path.slice(EMBED_PREFIX.length));
     return page ? { kind: 'embed', page } : null;

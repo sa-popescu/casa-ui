@@ -38,6 +38,81 @@ const REGISTRY_EVENT_TYPES = Object.freeze([
 ]);
 // Home Assistant sends one event per changed row; they are forwarded together.
 const REGISTRY_EVENT_BATCH_MS = 500;
+// Home Assistant's own commands for the helpers, zones, people and general
+// settings (Settings › Home Assistant). Home Assistant answers the writes to
+// administrators only; these pass only with the fields each kind takes, of the
+// right type (the same table as src/services/haCollectionsProtocol.ts).
+const HA_COLLECTIONS = {
+  input_boolean: { required: ["name"], fields: { name: "name", icon: "icon", initial: "bool" } },
+  input_button: { required: ["name"], fields: { name: "name", icon: "icon" } },
+  input_number: { required: ["name", "min", "max"], fields: { name: "name", icon: "icon", min: "number", max: "number", step: "number", initial: "number", unit_of_measurement: "text", mode: "numberMode" } },
+  input_select: { required: ["name", "options"], fields: { name: "name", icon: "icon", options: "options", initial: "text" } },
+  input_text: { required: ["name"], fields: { name: "name", icon: "icon", min: "int", max: "int", initial: "text", pattern: "text", unit_of_measurement: "text", mode: "textMode" } },
+  input_datetime: { required: ["name"], fields: { name: "name", icon: "icon", has_date: "bool", has_time: "bool", initial: "text" } },
+  counter: { required: ["name"], fields: { name: "name", icon: "icon", initial: "int", minimum: "intOrNull", maximum: "intOrNull", step: "int", restore: "bool" } },
+  timer: { required: ["name"], fields: { name: "name", icon: "icon", duration: "duration", restore: "bool" } },
+  zone: { required: ["name", "latitude", "longitude"], fields: { name: "name", icon: "icon", latitude: "latitude", longitude: "longitude", radius: "number", passive: "bool" } },
+  person: { required: ["name"], fields: { name: "name", user_id: "userId", device_trackers: "trackers", picture: "picture" } },
+};
+const HA_COLLECTION_WS_TYPES = [
+  ...Object.keys(HA_COLLECTIONS).flatMap((collection) => ["list", "create", "update", "delete"].map((verb) => `${collection}/${verb}`)),
+  "get_config", "config/core/update",
+];
+const haText = (value, required = false) => typeof value === "string" && value.length <= 255 &&
+  (!required || value.trim().length > 0) && !/[\u0000-\u001f\u007f]/.test(value);
+const haNumberIn = (value, min, max) => typeof value === "number" && Number.isFinite(value) && value >= min && value <= max;
+const HA_FIELD_CHECKS = {
+  name: (value) => haText(value, true),
+  text: (value) => haText(value),
+  icon: (value) => typeof value === "string" && /^[a-z0-9_-]{1,32}:[a-z0-9-]{1,64}$/.test(value),
+  number: (value) => haNumberIn(value, -1e12, 1e12),
+  int: (value) => Number.isInteger(value) && Math.abs(value) <= 1e12,
+  intOrNull: (value) => value === null || (Number.isInteger(value) && Math.abs(value) <= 1e12),
+  bool: (value) => typeof value === "boolean",
+  options: (value) => Array.isArray(value) && value.length >= 1 && value.length <= 100 &&
+    value.every((option) => haText(option, true)) && new Set(value).size === value.length,
+  numberMode: (value) => value === "box" || value === "slider",
+  textMode: (value) => value === "text" || value === "password",
+  duration: (value) => typeof value === "string" && /^\d{1,3}:[0-5]\d:[0-5]\d$/.test(value),
+  latitude: (value) => haNumberIn(value, -90, 90),
+  longitude: (value) => haNumberIn(value, -180, 180),
+  trackers: (value) => Array.isArray(value) && value.length <= 20 && new Set(value).size === value.length &&
+    value.every((tracker) => typeof tracker === "string" && /^device_tracker\.[a-z0-9_]{1,250}$/.test(tracker)),
+  userId: (value) => value === null || (typeof value === "string" && /^[a-f0-9]{32}$/.test(value)),
+  picture: (value) => value === null || (typeof value === "string" && /^\/api\/image\/serve\/[a-f0-9]{32}\/512x512$/.test(value)),
+};
+const HA_CORE_FIELDS = {
+  location_name: (value) => haText(value, true),
+  latitude: (value) => haNumberIn(value, -90, 90),
+  longitude: (value) => haNumberIn(value, -180, 180),
+  elevation: (value) => Number.isInteger(value) && Math.abs(value) <= 10000,
+  radius: (value) => Number.isInteger(value) && value >= 0 && value <= 1000000,
+  unit_system: (value) => value === "metric" || value === "us_customary",
+  time_zone: (value) => typeof value === "string" && /^[A-Za-z_]+(?:\/[A-Za-z0-9_+-]+){0,2}$/.test(value),
+  currency: (value) => typeof value === "string" && /^[A-Z]{3}$/.test(value),
+  country: (value) => typeof value === "string" && /^[A-Z]{2}$/.test(value),
+  language: (value) => typeof value === "string" && /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/.test(value),
+};
+const isValidHaCollectionMessage = (message) => {
+  const keys = Object.keys(message);
+  if (message.type === "get_config") return keys.length === 1;
+  if (message.type === "config/core/update") {
+    const fields = keys.filter((key) => key !== "type");
+    return fields.length > 0 && fields.every((key) => Object.hasOwn(HA_CORE_FIELDS, key) && HA_CORE_FIELDS[key](message[key]));
+  }
+  const [collection, verb, ...rest] = message.type.split("/");
+  const spec = Object.hasOwn(HA_COLLECTIONS, collection) ? HA_COLLECTIONS[collection] : null;
+  if (!spec || rest.length > 0) return false;
+  const idKey = `${collection}_id`;
+  const idOk = typeof message[idKey] === "string" && /^[a-z0-9_]{1,128}$/.test(message[idKey]);
+  const fields = keys.filter((key) => key !== "type" && key !== idKey);
+  const fieldsOk = fields.every((key) => Object.hasOwn(spec.fields, key) && HA_FIELD_CHECKS[spec.fields[key]](message[key]));
+  if (verb === "list") return keys.length === 1;
+  if (verb === "create") return !(idKey in message) && fieldsOk && spec.required.every((key) => key in message);
+  if (verb === "update") return idOk && fieldsOk && fields.length > 0;
+  if (verb === "delete") return idOk && fields.length === 0;
+  return false;
+};
 const ALLOWED_WS_TYPES = new Set([
   "auth/current_user", "auth/list", "auth/sign_path", "config/auth/list", "get_services",
   "weather/get_forecasts", "call_service", "history/history_during_period",
@@ -83,6 +158,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/store", "casaui/ha/store_install",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
+  ...HA_COLLECTION_WS_TYPES,
 ]);
 // Home Assistant's own settings (casaui/ha/*, custom_components/casaui/ha_admin.py),
 // administrators only on the integration's side. These take nothing but { type }.
@@ -778,6 +854,7 @@ const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type.startsWith("casaui/ha/")) return isValidHaAdminMessage(message);
   if (message.type.startsWith("casaui/ebloc/")) return isValidEblocMessage(message);
+  if (HA_COLLECTION_WS_TYPES.includes(message.type)) return isValidHaCollectionMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type.startsWith("casaui/device/")) return isValidDeviceMessage(message);
   if (message.type === "frontend/get_system_data") {
@@ -1611,6 +1688,8 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/addon_options` | `{ type, slug, options }`, an object of at most 64000 characters as JSON | `{ ok }` after the Supervisor accepts it; refused (`invalid_format`) with the Supervisor's reason |
 | `casaui/ha/addon_ingress` | `{ type, slug }` | `{ session, url }`: an ingress session for this user; the app sets the `ingress_session` cookie on `/api/hassio_ingress/` and opens `url` in a frame |
 | `casaui/ha/store_install` | `{ type, slug }` | `{ ok }`; installs in the background |
+
+The helpers, zones, people and general settings use Home Assistant's own commands, which it answers to administrators for every write: `<kind>/list`, `<kind>/create`, `<kind>/update` and `<kind>/delete` for `input_boolean`, `input_button`, `input_number`, `input_select`, `input_text`, `input_datetime`, `counter`, `timer`, `zone` and `person`, and `get_config` and `config/core/update`. The parent passes each only with the fields that kind takes, each of the right type (`HA_COLLECTIONS` and `isValidHaCollectionMessage`; the same table in `src/services/haCollectionsProtocol.ts`): an update names its item (`<kind>_id`) and changes at least one field, a delete names only its item, and the general settings take only the location, units, time zone, currency, country and language, never the addresses.
 
 The e-bloc.ro apartments are managed the same way, administrators only (`custom_components/casaui/ebloc_ws.py`, Settings › e-bloc.ro):
 

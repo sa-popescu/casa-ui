@@ -37,7 +37,12 @@ export const PANEL_MESSAGE_SAMPLES: PanelMessageSample[] = [
     ['the signed-in user', { type: 'auth/current_user' }, true],
     ['an entity removed', { type: 'config/entity_registry/remove', entity_id: 'light.kitchen' }, false],
     ['a device removed', { type: 'config/device_registry/remove_config_entry', device_id: 'abc', config_entry_id: 'def' }, false],
-    ['the core configuration', { type: 'config/core/update', location_name: 'Elsewhere' }, false],
+    // The general settings, for administrators (Settings › Home Assistant ›
+    // General): the home's name and place, never its addresses.
+    ['the home renamed', { type: 'config/core/update', location_name: 'Elsewhere' }, true],
+    ['the core addresses', { type: 'config/core/update', external_url: 'https://elsewhere.example' }, false],
+    ['a helper deleted', { type: 'input_boolean/delete', input_boolean_id: 'guests' }, true],
+    ['a helper given a field it does not take', { type: 'input_boolean/create', name: 'Guests', script: 'x' }, false],
   ]),
   ...samples('shared documents', [
     ['a read', { type: 'casaui/config/get', document: 'shared_house' }, true],

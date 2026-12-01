@@ -124,6 +124,81 @@ for (const shell of [
   });
 }
 
+test("the house's scenes, scripts, helpers, zones, people and general settings are managed inside Casa UI", async ({ page }) => {
+  // A scene, a script and a phone, on top of the fixture.
+  await page.route('**/tests/fixtures/sample-home.json', async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    const extra = [
+      { entity_id: 'scene.movie_night', state: '2026-11-30T20:00:00+00:00', attributes: { friendly_name: 'Movie night', id: '1700000000001' } },
+      { entity_id: 'script.good_morning', state: 'off', attributes: { friendly_name: 'Good morning', id: 'good_morning', last_triggered: null } },
+      { entity_id: 'device_tracker.sam_phone', state: 'home', attributes: { friendly_name: "Sam's phone" } },
+    ].map((state) => ({ ...state, last_changed: '2026-12-01T08:00:00+00:00', last_updated: '2026-12-01T08:00:00+00:00', context: { id: 'x' } }));
+    await route.fulfill({ response, json: { ...snapshot, get_states: [...snapshot.get_states, ...extra] } });
+  });
+  const app = await openPanel(page);
+  await navigate(app, 'Settings');
+  const main = app.getByRole('main');
+  const header = app.getByTestId('nested-page-header');
+  const back = () => header.getByRole('button').first().click();
+  await main.getByRole('button', { name: /^Home Assistant/ }).click();
+  await shot(page, 'desktop-9-hub-house');
+
+  await main.getByRole('button', { name: /^Scenes/ }).click();
+  await expect(main.getByText('Movie night')).toBeVisible();
+  await main.getByRole('button', { name: 'Run' }).click();
+  await expect(main.getByText('Movie night is on.')).toBeVisible();
+  await main.getByRole('button', { name: 'Edit' }).click();
+  await expect(app.locator('iframe[src="/config/scene/edit/1700000000001"]')).toHaveCount(1);
+  await back();
+  await expect(app.getByRole('heading', { level: 1, name: 'Scenes' })).toBeVisible();
+  await back();
+
+  await main.getByRole('button', { name: /^Helpers/ }).click();
+  await expect(main.getByText('Guests over')).toBeVisible();
+  await main.getByRole('button', { name: 'New helper' }).click();
+  await main.getByRole('button', { name: 'Switch', exact: true }).click();
+  await main.getByLabel('Name *').fill('Night light');
+  await main.getByRole('button', { name: 'Create' }).click();
+  await expect(main.getByText('Night light was created.')).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Night light/ })).toBeVisible();
+  await main.getByRole('button', { name: /^Laundry/ }).click();
+  await main.getByLabel('Duration').fill('0:45:00');
+  await main.getByRole('button', { name: 'Save' }).click();
+  await expect(main.getByText('Laundry was saved.')).toBeVisible();
+  expect(await hasNoHorizontalOverflow(page)).toBe(true);
+  await shot(page, 'desktop-10-helpers');
+  await back();
+
+  await main.getByRole('button', { name: /^Zones/ }).click();
+  await main.getByRole('button', { name: 'New zone' }).click();
+  await main.getByLabel('Name *').fill('Gym');
+  await main.getByLabel('Latitude *').fill('44.45');
+  await main.getByRole('button', { name: 'Create' }).click();
+  await expect(main.getByText('Check “Longitude”.')).toBeVisible();
+  await main.getByLabel('Longitude *').fill('26.08');
+  await main.getByRole('button', { name: 'Create' }).click();
+  await expect(main.getByText('Gym was created.')).toBeVisible();
+  await back();
+
+  await main.getByRole('button', { name: /^People/ }).click();
+  await main.getByRole('button', { name: /^Sam/ }).click();
+  await main.getByRole('button', { name: "Sam's phone" }).click();
+  await main.getByRole('button', { name: 'Save' }).click();
+  await expect(main.getByText('Sam was saved.')).toBeVisible();
+  await expect(main.getByText(/1 tracker/)).toBeVisible();
+  await shot(page, 'desktop-11-people');
+  await back();
+
+  await main.getByRole('button', { name: /^General/ }).click();
+  await expect(main.getByLabel('Name of the home *')).toHaveValue('Acasă');
+  await main.getByLabel('Name of the home *').fill('Casa Popescu');
+  await main.getByRole('button', { name: 'Save' }).click();
+  await expect(main.getByText('The general settings were saved.')).toBeVisible();
+  expect(await hasNoHorizontalOverflow(page)).toBe(true);
+  await shot(page, 'desktop-12-general');
+});
+
 test("a member is not offered Home Assistant's settings", async ({ page }) => {
   const app = await openPanel(page, { user: { is_admin: false, is_owner: false } });
   await navigate(app, 'Settings');
