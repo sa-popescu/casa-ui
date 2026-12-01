@@ -315,6 +315,26 @@
     if (flow.step === 'abort') return { ...base, type: 'abort', step_id: '', reason: 'not_supported', description: 'Not supported through the cloud.' };
     return { ...base, type: 'create_entry', step_id: '', entry_title: flow.title, description: null };
   }
+  // Energy, network, voice and the developer tools, as Home Assistant answers them.
+  const haSystem = {
+    energy: {
+      available: true,
+      sources: [{ type: 'grid', name: null, stats: [{ role: 'from', statistic_id: 'sensor.grid_import', name: 'Grid import' }] }, { type: 'solar', name: null, stats: [{ role: 'production', statistic_id: 'sensor.solar_energy', name: 'Solar energy' }] }],
+      devices: [{ statistic_id: 'sensor.kettle_energy', name: 'Kettle' }],
+      candidates: [{ statistic_id: 'sensor.washer_energy', name: 'Washing machine' }, { statistic_id: 'sensor.oven_energy', name: 'Oven' }],
+    },
+    network: {
+      available: true, internal_url: 'http://192.168.1.10:8123', external_url: '',
+      adapters: [{ name: 'eth0', enabled: true, default: true, auto: true, ipv4: ['192.168.1.10/24'], ipv6: ['fe80::1/64'] }, { name: 'wlan0', enabled: false, default: false, auto: false, ipv4: [], ipv6: [] }],
+      configured_adapters: [],
+    },
+    voice: {
+      available: true, preferred: 'home',
+      pipelines: [{ id: 'home', name: 'Home Assistant', language: 'ro', conversation_engine: 'conversation.home_assistant', stt_engine: 'stt.faster_whisper', tts_engine: 'tts.piper' }, { id: 'cloud', name: 'Cloud', language: 'en', conversation_engine: 'conversation.claude', stt_engine: null, tts_engine: null }],
+      entities: [{ entity_id: 'light.kitchen', name: 'Kitchen', exposed: true }, { entity_id: 'light.bedroom', name: 'Bedroom', exposed: false }, { entity_id: 'climate.living', name: 'Living room', exposed: true }],
+    },
+    actions: [],
+  };
   function haSetupAnswer(message) {
     switch (message.type) {
       case 'casaui/ha/flow_handlers': return { handlers: haSetup.handlers };
@@ -372,6 +392,44 @@
         if (message.password !== 'right') throw new Error('password_incorrect');
         haSetup.restored = message;
         return { ok: true };
+      case 'casaui/ha/energy': return haSystem.energy;
+      case 'casaui/ha/energy_device': {
+        const energy = haSystem.energy;
+        if (message.add) {
+          const candidate = energy.candidates.find((entry) => entry.statistic_id === message.statistic_id);
+          if (!candidate) throw new Error('unknown_statistic');
+          energy.devices.push(candidate);
+          energy.candidates = energy.candidates.filter((entry) => entry !== candidate);
+        } else {
+          const device = energy.devices.find((entry) => entry.statistic_id === message.statistic_id);
+          energy.devices = energy.devices.filter((entry) => entry !== device);
+          if (device) energy.candidates.push(device);
+        }
+        return energy;
+      }
+      case 'casaui/ha/network': return haSystem.network;
+      case 'casaui/ha/network_urls': {
+        const ok = (url) => url === undefined || url === '' || /^https?:\/\/[A-Za-z0-9.-]+(:\d{1,5})?$/.test(url);
+        if (!ok(message.internal_url) || !ok(message.external_url)) throw new Error('invalid_url');
+        if (message.internal_url !== undefined) haSystem.network.internal_url = message.internal_url;
+        if (message.external_url !== undefined) haSystem.network.external_url = message.external_url;
+        return haSystem.network;
+      }
+      case 'casaui/ha/network_adapters': haSystem.network.configured_adapters = message.adapters; return haSystem.network;
+      case 'casaui/ha/voice': return haSystem.voice;
+      case 'casaui/ha/voice_preferred': haSystem.voice.preferred = message.pipeline_id; return haSystem.voice;
+      case 'casaui/ha/voice_expose':
+        for (const entity of haSystem.voice.entities) if (message.entity_ids.includes(entity.entity_id)) entity.exposed = message.expose;
+        return { ok: true };
+      case 'casaui/ha/template':
+        if (message.template.includes('{{ broken')) return { ok: false, error: "TemplateSyntaxError: unexpected '}'" };
+        return { ok: true, result: message.template.replace(/\{\{\s*states\('sun\.sun'\)\s*\}\}/g, 'above_horizon'), truncated: false };
+      case 'casaui/ha/action':
+        haSystem.actions.push(message);
+        return { ok: true, response: message.domain === 'weather' ? { forecast: [] } : null, truncated: false };
+      case 'casaui/ha/server':
+        if (message.action === 'reload_all') return { ok: true };
+        return { ok: message.action === 'restart', valid: true, errors: [], warnings: ['Integration "old" is deprecated'] };
       default: return undefined;
     }
   }

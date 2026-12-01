@@ -276,6 +276,88 @@ for (const shell of [
   });
 }
 
+for (const shell of [
+  { name: 'desktop', viewport: VIEWPORTS.desktop, phone: false },
+  { name: 'phone', viewport: VIEWPORTS.phone, phone: true },
+]) {
+  test(`${shell.name}: energy, network, voice and the developer tools are inside Casa UI`, async ({ page }) => {
+    const app = await openPanel(page, { viewport: shell.viewport });
+    await navigate(app, 'Settings', { phone: shell.phone });
+    const main = app.getByRole('main');
+    const header = app.getByTestId('nested-page-header');
+    const back = () => header.getByRole('button').first().click();
+    await main.getByRole('button', { name: /^Home Assistant/ }).click();
+
+    // Energy: a device followed, another added, then removed.
+    await main.getByRole('button', { name: /^Energy/ }).click();
+    await expect(main.getByText('2 sources, 1 device followed.')).toBeVisible();
+    await expect(main.getByText('Grid', { exact: true })).toBeVisible();
+    await main.getByLabel('Add').selectOption({ label: 'Washing machine' });
+    await main.getByRole('button', { name: 'Add', exact: true }).click();
+    await expect(main.getByText('Washing machine is now followed.')).toBeVisible();
+    await expect(main.getByText('2 sources, 2 devices followed.')).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-17-energy`);
+    await main.getByRole('listitem').filter({ hasText: 'Kettle' }).getByRole('button', { name: 'Remove' }).click();
+    await expect(main.getByText('Kettle is no longer followed.')).toBeVisible();
+    await back();
+
+    // Network: a wrong address is refused, a right one saved.
+    await main.getByRole('button', { name: /^Network/ }).click();
+    await expect(main.getByLabel('At home')).toHaveValue('http://192.168.1.10:8123');
+    await main.getByLabel('From outside').fill('casa.example.org/path');
+    await main.getByRole('button', { name: 'Save' }).click();
+    await expect(main.getByText('An address starts with http:// or https://', { exact: false })).toBeVisible();
+    await main.getByLabel('From outside').fill('https://casa.example.org/');
+    await main.getByRole('button', { name: 'Save' }).click();
+    await expect(main.getByText('Saved.')).toBeVisible();
+    await expect(main.getByLabel('From outside')).toHaveValue('https://casa.example.org');
+    await expect(main.getByText('192.168.1.10/24 · fe80::1/64')).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-18-network`);
+    await back();
+
+    // Voice: another default assistant, and the bedroom reachable by voice.
+    await main.getByRole('button', { name: /^Voice/ }).click();
+    await expect(main.getByText('2 assistants, 2 entities reachable by voice.')).toBeVisible();
+    await main.getByRole('button', { name: 'Make default' }).click();
+    await expect(main.getByText('Cloud answers by default now.')).toBeVisible();
+    await main.getByRole('switch', { name: 'Bedroom' }).click();
+    await expect(main.getByText('2 assistants, 3 entities reachable by voice.')).toBeVisible();
+    await main.getByPlaceholder('Search entities').fill('light');
+    await main.getByRole('button', { name: 'Turn off all 2' }).click();
+    await expect(main.getByText('2 assistants, 1 entity reachable by voice.')).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-19-voice`);
+    await back();
+
+    // The developer tools.
+    await main.getByRole('button', { name: /^Developer tools/ }).click();
+    await expect(main.getByRole('tab', { name: 'States', selected: true })).toBeVisible();
+    await expect(main.getByText(/^\d+ of \d+$/)).toBeVisible();
+    await main.getByRole('tab', { name: 'Template' }).click();
+    await main.getByRole('button', { name: 'Render' }).click();
+    await expect(main.getByText('above_horizon')).toBeVisible();
+    await main.getByRole('tab', { name: 'Actions' }).click();
+    await main.getByLabel('Action (domain.action)').fill('lighton');
+    await main.getByRole('button', { name: 'Run' }).click();
+    await expect(main.getByText('Write the action as domain.action', { exact: false })).toBeVisible();
+    await main.getByLabel('Action (domain.action)').fill('weather.get_forecasts');
+    await main.getByLabel('Data').fill('entity_id: weather.home\ntype: daily');
+    await main.getByRole('button', { name: 'Run' }).click();
+    await expect(main.getByText('weather.get_forecasts ran.')).toBeVisible();
+    await expect(main.getByText('"forecast": []')).toBeVisible();
+    await main.getByRole('tab', { name: 'Server' }).click();
+    await main.getByRole('button', { name: 'Check configuration' }).click();
+    await expect(main.getByText('The configuration is valid.')).toBeVisible();
+    await main.getByRole('button', { name: 'Restart' }).click();
+    await app.getByRole('dialog').getByRole('button', { name: 'Restart' }).click();
+    await expect(main.getByText('Home Assistant is restarting.')).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-20-devtools`);
+  });
+}
+
 test("a member is not offered Home Assistant's settings", async ({ page }) => {
   const app = await openPanel(page, { user: { is_admin: false, is_owner: false } });
   await navigate(app, 'Settings');

@@ -22,6 +22,10 @@ export const HA_SETTINGS_PAGES = [
   'general',
   'add-integration',
   'users',
+  'energy',
+  'network',
+  'voice',
+  'developer-tools',
 ] as const;
 export type HaSettingsPage = (typeof HA_SETTINGS_PAGES)[number];
 
@@ -61,13 +65,13 @@ export const HA_EMBEDDED_PAGES: readonly HaEmbeddedPage[] = [
   { key: 'helpers', path: '/config/helpers', titleKey: 'haSettings.embed.helpers', unlisted: true },
   { key: 'people', path: '/config/person', titleKey: 'haSettings.embed.people', unlisted: true },
   { key: 'zones', path: '/config/zone', titleKey: 'haSettings.embed.zones', unlisted: true },
-  { key: 'energy', path: '/config/energy', titleKey: 'haSettings.embed.energy' },
-  { key: 'voice', path: '/config/voice-assistants', titleKey: 'haSettings.embed.voice' },
+  { key: 'energy', path: '/config/energy', titleKey: 'haSettings.embed.energy', unlisted: true },
+  { key: 'voice', path: '/config/voice-assistants', titleKey: 'haSettings.embed.voice', unlisted: true },
   { key: 'dashboards', path: '/config/lovelace/dashboards', titleKey: 'haSettings.embed.dashboards' },
   { key: 'general', path: '/config/general', titleKey: 'haSettings.embed.general', unlisted: true },
-  { key: 'network', path: '/config/network', titleKey: 'haSettings.embed.network' },
+  { key: 'network', path: '/config/network', titleKey: 'haSettings.embed.network', unlisted: true },
   { key: 'full-log', path: '/config/logs', titleKey: 'haSettings.embed.fullLog' },
-  { key: 'developer-tools', path: '/developer-tools/state', titleKey: 'haSettings.embed.developerTools' },
+  { key: 'developer-tools', path: '/developer-tools/state', titleKey: 'haSettings.embed.developerTools', unlisted: true },
   { key: 'repairs', path: '/config/repairs', titleKey: 'haSettings.embed.repairs', unlisted: true },
   { key: 'backups', path: '/config/backup/backups', titleKey: 'haSettings.embed.backups', unlisted: true },
   { key: 'all', path: '/config/dashboard', titleKey: 'haSettings.embed.all' },

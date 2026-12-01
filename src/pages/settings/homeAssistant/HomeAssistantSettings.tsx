@@ -7,10 +7,13 @@ import { useMemo } from 'react';
 import {
   Bell,
   Clapperboard,
+  Code2,
   ExternalLink,
   FileCode2,
   HardDrive,
   MapPin,
+  Mic,
+  Network,
   Package,
   Puzzle,
   ScrollText,
@@ -19,6 +22,7 @@ import {
   UserCog,
   Users,
   Wrench,
+  Zap,
 } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
@@ -39,11 +43,15 @@ import { HaAddonWebUi } from './HaAddonWebUi';
 import { HaAddonsPage } from './HaAddonsPage';
 import { HaBackupsPage } from './HaBackupsPage';
 import { HaBellPage } from './HaBellPage';
+import { HaDevToolsPage } from './HaDevToolsPage';
+import { HaEnergyPage } from './HaEnergyPage';
 import { HaCollectionPage, type HaCollectionKind } from './HaCollectionPage';
 import { HaGeneralPage } from './HaGeneralPage';
+import { HaNetworkPage } from './HaNetworkPage';
 import { HaPeoplePage } from './HaPeoplePage';
 import { HaScenesScriptsPage } from './HaScenesScriptsPage';
 import { HaUsersPage } from './HaUsersPage';
+import { HaVoicePage } from './HaVoicePage';
 import { HELPER_KIND_LABELS, collectionFields } from './haCollectionForms';
 import { HA_HELPER_COLLECTIONS } from '../../../services/haCollectionsProtocol';
 import { openHaEmbeddedPage } from './haEmbeddedOpen';
@@ -77,6 +85,10 @@ const PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; subtitle: Tra
   general: { title: 'haSettings.general.title', subtitle: 'haSettings.general.subtitle' },
   'add-integration': { title: 'haSettings.addIntegration.title', subtitle: 'haSettings.addIntegration.subtitle' },
   users: { title: 'haSettings.users.title', subtitle: 'haSettings.users.subtitle' },
+  energy: { title: 'haSettings.energy.title', subtitle: 'haSettings.energy.subtitle' },
+  network: { title: 'haSettings.network.title', subtitle: 'haSettings.network.subtitle' },
+  voice: { title: 'haSettings.voice.title', subtitle: 'haSettings.voice.subtitle' },
+  'developer-tools': { title: 'haSettings.devTools.title', subtitle: 'haSettings.devTools.subtitle' },
 };
 
 type HubRow = {
@@ -153,6 +165,14 @@ const HOUSE_ROWS: ReadonlyArray<{ page: HaSettingsPage; icon: typeof Puzzle }> =
   { page: 'general', icon: SlidersHorizontal },
 ];
 
+// How Home Assistant itself runs: energy, network, voice and its tools.
+const SYSTEM_ROWS: ReadonlyArray<{ page: HaSettingsPage; icon: typeof Puzzle }> = [
+  { page: 'energy', icon: Zap },
+  { page: 'network', icon: Network },
+  { page: 'voice', icon: Mic },
+  { page: 'developer-tools', icon: Code2 },
+];
+
 const SUMMARY_MESSAGE = { type: HA_ADMIN_SUMMARY_TYPE };
 
 function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
@@ -185,6 +205,16 @@ function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate
       </SettingsList>
       <SettingsList title={t('haSettings.hub.house')}>
         {HOUSE_ROWS.map((row) => (
+          <SettingsListRow
+            key={row.page}
+            icon={row.icon}
+            title={t(PAGE_TITLES[row.page].title)}
+            onClick={() => onNavigate(haSettingsPageRoute(row.page))}
+          />
+        ))}
+      </SettingsList>
+      <SettingsList title={t('haSettings.hub.system')}>
+        {SYSTEM_ROWS.map((row) => (
           <SettingsListRow
             key={row.page}
             icon={row.icon}
@@ -310,7 +340,9 @@ export default function HomeAssistantSettings({
                 ? haSettingsPageRoute('scenes')
                 : location.page.key === 'script-editor'
                   ? haSettingsPageRoute('scripts')
-                  : HA_SETTINGS_ROUTE;
+                  : location.page.key === 'energy' || location.page.key === 'network' || location.page.key === 'voice' || location.page.key === 'developer-tools'
+                    ? haSettingsPageRoute(location.page.key)
+                    : HA_SETTINGS_ROUTE;
     if (location.page.key === 'addons') {
       return <HaAddonsPageView house={house} page={location.page} onNavigate={onNavigate} backTo={backTo} />;
     }
@@ -373,6 +405,14 @@ export default function HomeAssistantSettings({
         <HaAddIntegrationPage house={house} onNavigate={onNavigate} />
       ) : page === 'users' ? (
         <HaUsersPage house={house} />
+      ) : page === 'energy' ? (
+        <HaEnergyPage house={house} onNavigate={onNavigate} />
+      ) : page === 'network' ? (
+        <HaNetworkPage house={house} />
+      ) : page === 'voice' ? (
+        <HaVoicePage house={house} onNavigate={onNavigate} />
+      ) : page === 'developer-tools' ? (
+        <HaDevToolsPage house={house} />
       ) : (
         <HaSettingsHub house={house} onNavigate={onNavigate} />
       )}

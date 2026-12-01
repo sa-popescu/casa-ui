@@ -19,6 +19,7 @@ from .client_log import async_register_client_log
 from .ha_addons import async_register_ha_addons
 from .ha_admin import async_register_ha_admin
 from .ha_flows import async_register_ha_flows
+from .ha_system import async_register_ha_system
 from .ha_users import async_register_ha_users
 from .llm_tools import async_register_llm_api
 from .automation_move import async_register_automation_move
@@ -274,6 +275,10 @@ async def async_setup_entry(
         async_register_ha_flows(hass)
         async_register_ha_users(hass)
         domain_data["ha_setup_registered"] = True
+    if not domain_data.get("ha_system_registered"):
+        # Energy, network, voice and the developer tools, for administrators.
+        async_register_ha_system(hass)
+        domain_data["ha_system_registered"] = True
     if not domain_data.get("modes_registered"):
         # The house modes' commands and the casaui.activate_mode action.
         async_register_modes(hass)

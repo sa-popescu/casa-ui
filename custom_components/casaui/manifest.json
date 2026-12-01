@@ -1,7 +1,7 @@
 {
   "domain": "casaui",
   "name": "Casa UI",
-  "after_dependencies": ["backup", "hassio", "media_source"],
+  "after_dependencies": ["assist_pipeline", "backup", "energy", "hassio", "media_source", "network"],
   "codeowners": ["@sa-popescu"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
@@ -10,5 +10,5 @@
   "iot_class": "local_push",
   "issue_tracker": "https://github.com/sa-popescu/casa-ui/issues",
   "single_config_entry": true,
-  "version": "1.20.2"
+  "version": "1.21.1"
 }
