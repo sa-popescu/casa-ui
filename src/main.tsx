@@ -11,11 +11,16 @@ import { loadCatalog, registerFallbackMessages, setCatalogLoader } from './i18n/
 import { I18nProvider, readStartupLocales } from './i18n/I18nProvider';
 import { startSafeAreaInsetSync } from './utils/safeAreaInsets';
 import { installClientLogCollector } from './services/clientLog';
+import { routerBasename } from './services/runtimeMode';
+import { installAppShell } from './standalone/appShell';
+import { StandaloneGate } from './standalone/StandaloneGate';
 import './assets/index.css';
 
 // First, so even a failure while starting up is reported to Home Assistant
 // once a connection is up (see services/clientLog.ts).
 installClientLogCollector();
+// The installed app's manifest and offline copy; nothing in the panel.
+installAppShell();
 
 // Each language file is its own chunk; see scripts/localeCatalogsPlugin.ts.
 setCatalogLoader(async (locale) => {
@@ -56,12 +61,14 @@ initialCatalog.then(
   () => {
     root.render(
       <StrictMode>
-        <BrowserRouter>
+        <BrowserRouter basename={routerBasename() === '/' ? undefined : routerBasename()}>
           <MotionProvider>
             <ErrorBoundary>
               <I18nProvider>
                 <NotificationProvider>
-                  <App />
+                  <StandaloneGate>
+                    <App />
+                  </StandaloneGate>
                 </NotificationProvider>
               </I18nProvider>
             </ErrorBoundary>

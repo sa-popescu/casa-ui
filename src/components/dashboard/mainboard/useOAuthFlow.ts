@@ -15,7 +15,7 @@ import {
   type HaOAuthStatePayload,
 } from '../../../security/oauthState';
 import type { HaConnectionStatus } from '../../../services/haConnectionState';
-import { isPanelRuntime } from '../../../services/runtimeMode';
+import { isPanelRuntime, resolveRuntimeMode } from '../../../services/runtimeMode';
 import { createOAuthNonce } from './mainBoardNavigation';
 
 const HA_OAUTH_CALLBACK_PARAM = 'ha_oauth_callback';
@@ -226,6 +226,14 @@ export function useOAuthFlow({
       return;
     }
 
+    if (resolveRuntimeMode() === 'standalone') {
+      // The installed app signs in on its own screen, never on Home
+      // Assistant's: forgetting the session brings that screen back.
+      disconnectHa();
+      clearHassAuthTokensStorage();
+      return;
+    }
+
     const normalizedUrl = normalizeHassUrl(haUrl);
     if (!normalizedUrl) {
       throw new Error(t('surface.oauth.missingUrl'));
@@ -272,7 +280,11 @@ export function useOAuthFlow({
     setOAuthFlowError(null);
     setHaToken('');
     setHaRememberToken(false);
-    navigate('/setup?reconnect=1');
+    // The installed app has one server, its own address: its sign-in screen
+    // is already back, and the setup's address step has nothing to ask.
+    if (resolveRuntimeMode() !== 'standalone') {
+      navigate('/setup?reconnect=1');
+    }
   };
 
   return {

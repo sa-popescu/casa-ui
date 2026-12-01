@@ -81,6 +81,11 @@ export default tseslint.config(
     languageOptions: { globals: { ...globals.node } },
   },
   {
+    // The installed app's service worker.
+    files: ['public/sw.js'],
+    languageOptions: { sourceType: 'script', globals: { ...globals.serviceworker } },
+  },
+  {
     // Specs also run callbacks inside the page (page.evaluate), with browser globals.
     files: ['tests/**/*.cjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },

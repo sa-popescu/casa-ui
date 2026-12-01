@@ -160,15 +160,25 @@ class FrontendAppView(HomeAssistantView):
         self._root = frontend_directory
 
     def _file(self, path: str) -> Path | None:
-        """The file `path` names inside the frontend directory, or None. Blocks: run in the executor."""
+        """The file `path` names inside the frontend directory, or None. Blocks: run in the executor.
+
+        A path with no file extension that names no file is one of the app's
+        own pages (an address kept from an older release, or typed): it gets
+        index.html, so a reload never lands on a 404.
+        """
         parts = [part for part in path.split("/") if part]
         if any(part.startswith(".") or "\\" in part for part in parts):
             return None
         root = self._root.resolve()
         target = (root.joinpath(*parts) if parts else root / INDEX_FILE).resolve()
-        if not target.is_relative_to(root) or not target.is_file():
+        if not target.is_relative_to(root):
             return None
-        return target
+        if target.is_file():
+            return target
+        if parts and "." not in parts[-1] and parts[0] != HASHED_ASSETS_DIRECTORY:
+            index = root / INDEX_FILE
+            return index if index.is_file() else None
+        return None
 
     async def get(self, request: web.Request, path: str = "") -> web.FileResponse:
         if request.path == APP_URL_PATH:
@@ -180,4 +190,8 @@ class FrontendAppView(HomeAssistantView):
             raise web.HTTPNotFound
         hashed = path.startswith(f"{HASHED_ASSETS_DIRECTORY}/") and not path.startswith(f"{FIXED_NAME_ASSETS_DIRECTORY}/")
         cache = "public, max-age=31536000, immutable" if hashed else "no-cache"
-        return web.FileResponse(target, headers={hdrs.CACHE_CONTROL: cache})
+        headers = {hdrs.CACHE_CONTROL: cache}
+        if target.suffix == ".webmanifest":
+            # Python's mimetypes may not know the extension.
+            headers[hdrs.CONTENT_TYPE] = "application/manifest+json"
+        return web.FileResponse(target, headers=headers)

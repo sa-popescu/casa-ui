@@ -24,6 +24,7 @@ const OAUTH_FLOW = 'src/components/dashboard/mainboard/useOAuthFlow.ts';
 const ONBOARDING = 'src/components/onboarding/experience/useOnboardingSignIn.ts';
 const CONFIG_BACKUP = 'src/services/configBackup.ts';
 const SETUP_JOURNEY = 'src/services/setupJourney.ts';
+const APP_SIGN_IN = 'src/services/haLoginFlow.ts';
 
 /**
  * Each rule: what it guards, the text that gives it away, and the only files
@@ -43,6 +44,7 @@ export const TOKEN_SURFACE_RULES = [
       ONBOARDING, // stores the session of the first sign-in
       CONFIG_BACKUP, // names the key to keep it out of backups and to clear it on a reset
       SETUP_JOURNEY, // asks only whether a session is there
+      APP_SIGN_IN, // the installed app's own sign-in: stores its session, asks whether there is one
     ],
   },
   {
@@ -66,7 +68,7 @@ export const TOKEN_SURFACE_RULES = [
     id: 'sign-in',
     what: 'starts or finishes a sign-in, or names one of Home Assistant\'s /auth/ endpoints',
     pattern: /\bexchangeHaOAuthCode\b|\bbuildHaOAuthAuthorizeUrl\b|\/auth\/(?:token|authorize|revoke|login_flow|providers)\b/u,
-    allowed: [HA_LIVE, OAUTH_FLOW, ONBOARDING],
+    allowed: [HA_LIVE, OAUTH_FLOW, ONBOARDING, APP_SIGN_IN],
   },
   {
     id: 'library-session',

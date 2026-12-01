@@ -1,3 +1,4 @@
+import { resolveRuntimeMode } from '../../../services/runtimeMode';
 export function createOAuthNonce() {
   if (typeof window !== 'undefined' && window.crypto?.getRandomValues) {
     const bytes = new Uint8Array(16);
@@ -27,6 +28,10 @@ function isEmbeddedDashboardRuntime() {
 
 export function shouldUseBrowserRouteNavigation() {
   if (typeof window === 'undefined' || isEmbeddedDashboardRuntime()) return false;
+  // The installed app moves between pages the way the panel does, without
+  // changing the address: it has no address bar, and every page must reload
+  // onto /casaui_app/ itself, not onto a path Home Assistant answers.
+  if (resolveRuntimeMode() === 'standalone') return false;
   const pathname = window.location.pathname.toLowerCase();
   const lastSegment = pathname.split('/').filter(Boolean).at(-1) ?? '';
   if (/\.[a-z0-9]+$/i.test(lastSegment)) return false;
