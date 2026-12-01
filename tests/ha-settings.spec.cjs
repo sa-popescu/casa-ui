@@ -199,6 +199,83 @@ test("the house's scenes, scripts, helpers, zones, people and general settings a
   await shot(page, 'desktop-12-general');
 });
 
+for (const shell of [
+  { name: 'desktop', viewport: VIEWPORTS.desktop, phone: false },
+  { name: 'phone', viewport: VIEWPORTS.phone, phone: true },
+]) {
+  test(`${shell.name}: integrations are added, accounts managed and backups restored inside Casa UI`, async ({ page }) => {
+    const app = await openPanel(page, { viewport: shell.viewport });
+    await navigate(app, 'Settings', { phone: shell.phone });
+    const main = app.getByRole('main');
+    const header = app.getByTestId('nested-page-header');
+    const back = () => header.getByRole('button').first().click();
+    await main.getByRole('button', { name: /^Home Assistant/ }).click();
+
+    // Adding an integration: the device Home Assistant found, then Hue step by step.
+    await main.getByRole('button', { name: /^Integrations/ }).click();
+    await main.getByRole('button', { name: 'Add an integration' }).click();
+    await expect(app.getByRole('heading', { level: 1, name: 'Add an integration' })).toBeVisible();
+    await expect(main.getByText('Home Assistant found 1 device to set up')).toBeVisible();
+    await expect(main.getByText('Shelly Plus 1PM (hallway)')).toBeVisible();
+    await main.getByPlaceholder('Search by brand or name').fill('hue');
+    await expect(main.getByRole('button', { name: 'Zigbee Home Automation' })).toHaveCount(0);
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-13-add-integration`);
+    await main.getByRole('button', { name: 'Philips Hue' }).click();
+    await main.getByRole('button', { name: 'Type the bridge address' }).click();
+    await expect(main.getByLabel('Host *')).toHaveValue('192.168.1.40');
+    await main.getByLabel('Host *').fill('bad');
+    await main.getByRole('button', { name: 'Next' }).click();
+    await expect(main.getByText('Failed to connect')).toBeVisible();
+    await main.getByLabel('Host *').fill('192.168.1.41');
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-14-flow-form`);
+    await main.getByRole('button', { name: 'Next' }).click();
+    await expect(main.getByText('Philips Hue (192.168.1.41) was added.')).toBeVisible();
+    await main.getByRole('button', { name: 'Done' }).click();
+    await expect(app.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible();
+    await expect(main.getByText('Philips Hue (192.168.1.41)')).toBeVisible();
+    await main.getByRole('button', { name: 'Add an integration' }).click();
+    await main.getByRole('button', { name: 'Ignore' }).click();
+    await expect(main.getByText('Shelly Plus 1PM (hallway) will no longer be offered.')).toBeVisible();
+    await back();
+    await back();
+
+    // The accounts.
+    await main.getByRole('button', { name: /^Users/ }).click();
+    await expect(main.getByText('2 accounts.')).toBeVisible();
+    await main.getByRole('button', { name: 'New user' }).click();
+    await main.getByLabel('Name *', { exact: true }).fill('Ana Maria');
+    await expect(main.getByLabel('Username *')).toHaveValue('anamaria');
+    await main.getByLabel('Password *').fill('secret-1');
+    await main.getByRole('button', { name: 'Create' }).click();
+    await expect(main.getByText('Ana Maria can sign in now.')).toBeVisible();
+    await main.getByRole('button', { name: /^Sam/ }).click();
+    await main.getByRole('switch', { name: 'Can sign in' }).click();
+    await expect(main.getByText('Sam was saved.')).toBeVisible();
+    await expect(main.getByRole('button', { name: /^Sam.*switched off/ })).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-15-users`);
+    await back();
+
+    // Restoring a backup, with its password.
+    await main.getByRole('button', { name: /^Backups/ }).click();
+    const newest = main.getByRole('listitem').first();
+    await newest.getByRole('button', { name: 'Restore' }).click();
+    await newest.getByText('Home Assistant only').click();
+    await newest.getByLabel("The backup’s password").fill('wrong');
+    await newest.getByRole('button', { name: 'Restore now' }).click();
+    await app.getByRole('dialog').getByRole('button', { name: 'Restore now' }).click();
+    await expect(main.getByText("The backup’s password is not right.")).toBeVisible();
+    await newest.getByLabel("The backup’s password").fill('right');
+    await newest.getByRole('button', { name: 'Restore now' }).click();
+    await app.getByRole('dialog').getByRole('button', { name: 'Restore now' }).click();
+    await expect(main.getByText('Restoring. Home Assistant restarts; Casa UI reconnects by itself.')).toBeVisible();
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-16-restore`);
+  });
+}
+
 test("a member is not offered Home Assistant's settings", async ({ page }) => {
   const app = await openPanel(page, { user: { is_admin: false, is_owner: false } });
   await navigate(app, 'Settings');

@@ -156,6 +156,9 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/addons", "casaui/ha/addon", "casaui/ha/addon_action", "casaui/ha/addon_set",
   "casaui/ha/addon_options", "casaui/ha/addon_logs", "casaui/ha/addon_ingress",
   "casaui/ha/store", "casaui/ha/store_install",
+  "casaui/ha/flow_handlers", "casaui/ha/flow_progress", "casaui/ha/flow_start", "casaui/ha/flow_step",
+  "casaui/ha/flow_abort", "casaui/ha/flow_ignore", "casaui/ha/users", "casaui/ha/user_create",
+  "casaui/ha/user_update", "casaui/ha/user_password", "casaui/ha/user_delete", "casaui/ha/backup_restore",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
   ...HA_COLLECTION_WS_TYPES,
@@ -165,7 +168,7 @@ const ALLOWED_WS_TYPES = new Set([
 const HA_ADMIN_BARE_TYPES = new Set([
   "casaui/ha/summary", "casaui/ha/integrations", "casaui/ha/notifications", "casaui/ha/log",
   "casaui/ha/log_clear", "casaui/ha/backups", "casaui/ha/backup_create",
-  "casaui/ha/addons", "casaui/ha/store",
+  "casaui/ha/addons", "casaui/ha/store", "casaui/ha/flow_handlers", "casaui/ha/users",
 ]);
 // Home Assistant's add-ons (custom_components/casaui/ha_addons.py): these take { type, slug }.
 const HA_ADMIN_SLUG_TYPES = new Set([
@@ -178,6 +181,28 @@ const HA_ADMIN_ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const HA_ADMIN_ISSUE_ID = /^[A-Za-z0-9_.:-]{1,255}$/;
 const HA_ADMIN_LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 const HA_ADMIN_BACKUP_ID = /^[A-Za-z0-9_.-]{1,128}$/;
+// Adding integrations and the accounts (custom_components/casaui/ha_flows.py, ha_users.py).
+const HA_ADMIN_FLOW_HANDLER = /^[a-z0-9_]{1,64}$/;
+const HA_ADMIN_FLOW_ID = /^[A-Za-z0-9]{1,64}$/;
+const HA_ADMIN_FIELD_NAME = /^[A-Za-z0-9_.-]{1,64}$/;
+const HA_ADMIN_USER_ID = /^[A-Za-z0-9]{1,64}$/;
+const HA_ADMIN_USERNAME = /^[A-Za-z0-9._@-]{1,64}$/;
+// A step's answer: named fields of plain values (or a list of texts), a section one level deep.
+const isValidFlowInput = (value) => {
+  const scalarOk = (item) => item === null || typeof item === "string" || typeof item === "boolean" ||
+    (typeof item === "number" && Number.isFinite(item)) ||
+    (Array.isArray(item) && item.length <= 200 && item.every((entry) => typeof entry === "string"));
+  if (!isRecord(value) || Array.isArray(value)) return false;
+  const ok = Object.entries(value).every(([key, item]) => HA_ADMIN_FIELD_NAME.test(key) && (scalarOk(item) ||
+    (isRecord(item) && !Array.isArray(item) &&
+      Object.entries(item).every(([inner, innerItem]) => HA_ADMIN_FIELD_NAME.test(inner) && scalarOk(innerItem)))));
+  if (!ok) return false;
+  try {
+    return JSON.stringify(value).length <= 32000;
+  } catch {
+    return false;
+  }
+};
 const HA_ADMIN_AUTOMATION_ENTITY_ID = /^automation\.[a-z0-9_]{1,250}$/;
 const HA_NAME = /^[a-z0-9_]+$/;
 // An appliance's consumable (casaui/consumables/*): Home Assistant's device id and Casa UI's own id.
@@ -764,6 +789,13 @@ const isValidHaAdminMessage = (message) => {
   const within = (required, optional) => Object.keys(message).every((key) => required.includes(key) || optional.includes(key)) &&
     required.every((key) => key in message);
   const slugOk = () => typeof message.slug === "string" && HA_ADMIN_ADDON_SLUG.test(message.slug);
+  const languageOk = () => !("language" in message) ||
+    (typeof message.language === "string" && HA_ADMIN_LANGUAGE.test(message.language));
+  const flowIdOk = () => typeof message.flow_id === "string" && HA_ADMIN_FLOW_ID.test(message.flow_id);
+  const userIdOk = () => typeof message.user_id === "string" && HA_ADMIN_USER_ID.test(message.user_id);
+  const nameOk = (value) => typeof value === "string" && value.trim().length > 0 && value.length <= 100 &&
+    !/[\u0000-\u001f\u007f]/.test(value);
+  const passwordOk = (value) => typeof value === "string" && value.length >= 1 && value.length <= 256;
   if (HA_ADMIN_BARE_TYPES.has(message.type)) return exactly(["type"]);
   if (HA_ADMIN_SLUG_TYPES.has(message.type)) return exactly(["type", "slug"]) && slugOk();
   switch (message.type) {
@@ -815,6 +847,46 @@ const isValidHaAdminMessage = (message) => {
       // Exactly { type, entity_id }: one automation entity.
       return exactly(["type", "entity_id"]) && typeof message.entity_id === "string" &&
         HA_ADMIN_AUTOMATION_ENTITY_ID.test(message.entity_id);
+    case "casaui/ha/flow_progress":
+      // { type, language? }.
+      return within(["type"], ["language"]) && languageOk();
+    case "casaui/ha/flow_start":
+      // { type, handler, language? }: one integration's domain.
+      return within(["type", "handler"], ["language"]) && typeof message.handler === "string" &&
+        HA_ADMIN_FLOW_HANDLER.test(message.handler) && languageOk();
+    case "casaui/ha/flow_step":
+      // { type, flow_id, user_input?, language? }.
+      return within(["type", "flow_id"], ["user_input", "language"]) && flowIdOk() && languageOk() &&
+        (!("user_input" in message) || isValidFlowInput(message.user_input));
+    case "casaui/ha/flow_abort":
+    case "casaui/ha/flow_ignore":
+      // Exactly { type, flow_id }.
+      return exactly(["type", "flow_id"]) && flowIdOk();
+    case "casaui/ha/user_create":
+      // { type, name, username, password, admin?, local_only? }.
+      return within(["type", "name", "username", "password"], ["admin", "local_only"]) && nameOk(message.name) &&
+        typeof message.username === "string" && HA_ADMIN_USERNAME.test(message.username) && passwordOk(message.password) &&
+        (!("admin" in message) || typeof message.admin === "boolean") &&
+        (!("local_only" in message) || typeof message.local_only === "boolean");
+    case "casaui/ha/user_update": {
+      // { type, user_id } and one or more of name, admin, active, local_only.
+      const changes = ["name", "admin", "active", "local_only"].filter((key) => key in message);
+      return within(["type", "user_id"], ["name", "admin", "active", "local_only"]) && userIdOk() && changes.length > 0 &&
+        (!("name" in message) || nameOk(message.name)) &&
+        ["admin", "active", "local_only"].every((key) => !(key in message) || typeof message[key] === "boolean");
+    }
+    case "casaui/ha/user_password":
+      // Exactly { type, user_id, password }.
+      return exactly(["type", "user_id", "password"]) && userIdOk() && passwordOk(message.password);
+    case "casaui/ha/user_delete":
+      // Exactly { type, user_id }.
+      return exactly(["type", "user_id"]) && userIdOk();
+    case "casaui/ha/backup_restore":
+      // { type, backup_id, everything?, password? }.
+      return within(["type", "backup_id"], ["everything", "password"]) && typeof message.backup_id === "string" &&
+        HA_ADMIN_BACKUP_ID.test(message.backup_id) &&
+        (!("everything" in message) || typeof message.everything === "boolean") &&
+        (!("password" in message) || passwordOk(message.password));
     default:
       return false;
   }
@@ -1688,6 +1760,17 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/addon_options` | `{ type, slug, options }`, an object of at most 64000 characters as JSON | `{ ok }` after the Supervisor accepts it; refused (`invalid_format`) with the Supervisor's reason |
 | `casaui/ha/addon_ingress` | `{ type, slug }` | `{ session, url }`: an ingress session for this user; the app sets the `ingress_session` cookie on `/api/hassio_ingress/` and opens `url` in a frame |
 | `casaui/ha/store_install` | `{ type, slug }` | `{ ok }`; installs in the background |
+| `casaui/ha/flow_handlers` | `{ type }` | `{ handlers }`: each integration that sets up from the interface, `{ domain, handler, name, kind }` (`custom_components/casaui/ha_flows.py`) |
+| `casaui/ha/flow_progress` | `{ type, language? }` | `{ flows }`: what Home Assistant found on its own, `{ flow_id, handler, name, title, source, can_ignore }` |
+| `casaui/ha/flow_start` | `{ type, handler, language? }` | the first step, put into words: `{ flow_id, handler, name, type, step_id, title, description, fields, errors, menu, reason, entry_title, url }`; each field `{ name, label, help, required, kind, default, options, ... }`, `kind` `unsupported` for one Casa UI does not draw |
+| `casaui/ha/flow_step` | `{ type, flow_id, user_input?, language? }`, `user_input` named plain values (a section one level deep), at most 32000 characters as JSON | the next step, in the same shape; without `user_input` the current one again |
+| `casaui/ha/flow_abort`, `casaui/ha/flow_ignore` | `{ type, flow_id }` | `{ ok }`; ignore as Home Assistant's Ignore does, for a found device with a unique id |
+| `casaui/ha/users` | `{ type }` | `{ users, i_am_owner }`: each account `{ id, name, username, admin, owner, active, local_only, me }`, never the ones Home Assistant made for itself (`custom_components/casaui/ha_users.py`) |
+| `casaui/ha/user_create` | `{ type, name, username, password, admin?, local_only? }` | `{ user }`; `username_exists` when taken |
+| `casaui/ha/user_update` | `{ type, user_id }` and one or more of `name`, `admin`, `active`, `local_only` | `{ user }`; the owner and oneself stay active administrators (`cannot_change_owner`, `cannot_change_self`) |
+| `casaui/ha/user_password` | `{ type, user_id, password }` | `{ ok }`; the owner only, as in Home Assistant |
+| `casaui/ha/user_delete` | `{ type, user_id }` | `{ ok }`; never the owner or oneself |
+| `casaui/ha/backup_restore` | `{ type, backup_id, everything?, password? }` | `{ ok }`, and Home Assistant restarts into the backup: everything it holds, or (`everything: false`) Home Assistant's settings and history only; `password_incorrect` for a wrong password |
 
 The helpers, zones, people and general settings use Home Assistant's own commands, which it answers to administrators for every write: `<kind>/list`, `<kind>/create`, `<kind>/update` and `<kind>/delete` for `input_boolean`, `input_button`, `input_number`, `input_select`, `input_text`, `input_datetime`, `counter`, `timer`, `zone` and `person`, and `get_config` and `config/core/update`. The parent passes each only with the fields that kind takes, each of the right type (`HA_COLLECTIONS` and `isValidHaCollectionMessage`; the same table in `src/services/haCollectionsProtocol.ts`): an update names its item (`<kind>_id`) and changes at least one field, a delete names only its item, and the general settings take only the location, units, time zone, currency, country and language, never the addresses.
 
@@ -1703,4 +1786,4 @@ The e-bloc.ro apartments are managed the same way, administrators only (`custom_
 
 A refusal's message is its code (`invalid_auth`, `cannot_connect`, `no_apartments`, `already_configured`, `apartment_missing`, `not_found`, `not_loaded`), which the app words in the reader's language (`src/services/eblocProtocol.ts`).
 
-The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. Restoring a backup and adding an integration stay Home Assistant's own pages, which Casa UI opens in a frame below its header (same origin, the reader's own session).
+The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. A setup step with a field Casa UI does not draw (a map, a duration, an area) opens Home Assistant's own dialog for that integration, in a frame below Casa UI's header (same origin, the reader's own session).
