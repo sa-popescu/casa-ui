@@ -24,7 +24,6 @@ refused (an answer is one result, not a stream).
 from __future__ import annotations
 
 import asyncio
-import inspect
 from collections.abc import Callable
 from datetime import UTC, datetime
 import json
@@ -201,7 +200,10 @@ async def run_command(hass: HomeAssistant, user: Any, command: str, payload: dic
 
     # Newer Home Assistant also wants the remote address the command came from.
     extra: dict[str, Any] = {}
-    if "remote" in inspect.signature(ActiveConnection).parameters:
+    # The argument names, not inspect.signature: that one evaluates the
+    # annotations, some of which Home Assistant only imports for type checking.
+    code = ActiveConnection.__init__.__code__
+    if "remote" in code.co_varnames[: code.co_argcount + code.co_kwonlyargcount]:
         extra["remote"] = "casaui-assistant"
     connection = ActiveConnection(logging.LoggerAdapter(_LOGGER, {}), hass, send, user, token, **extra)
     try:
