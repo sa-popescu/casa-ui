@@ -1,56 +1,101 @@
-import { useState } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ChevronRight, ListChecks } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import { GlanceButton } from '../showcase/HomeGlance';
-import { AgendaSheet } from './AgendaSheet';
-import { summarizeAgenda, type AgendaEvent } from './agendaModel';
-import { useAgenda } from './useAgenda';
+import { useAgendaContext } from './AgendaProvider';
+import { eventDay, summarizeAgenda, upcomingEvents, type AgendaEvent } from './agendaModel';
 import './agenda.css';
 
 /**
- * Today from the house's calendars and lists, as a glance card: the next
- * event of today (or the first one coming), and how many things are left on
- * the lists. A tap opens the week and the lists, where items are ticked,
- * added and removed. Nothing is drawn while Home Assistant has no calendar
- * and no list, so a house without them sees no card.
+ * The house's calendar on Home, as a card of its own under the summary: the
+ * next few events of the week with their day and time, and what is left on
+ * the lists. A tap opens the week and the lists. Nothing is drawn while
+ * Home Assistant has no calendar.
  */
-export function HomeAgendaGlance({ connected, callApi }: { connected: boolean; callApi: DashboardHaApiCaller | null | undefined }) {
+export function HomeAgendaCard() {
   const { t, formatDate } = useI18n();
-  const agenda = useAgenda({ connected, callApi });
-  const [open, setOpen] = useState(false);
-  if (agenda.calendars.length === 0 && agenda.lists.length === 0) return null;
+  const context = useAgendaContext();
+  if (!context || context.agenda.calendars.length === 0) return null;
+  const { agenda, open } = context;
 
-  const summary = summarizeAgenda(agenda.events, agenda.todo, new Date());
+  const now = new Date();
+  const upcoming = upcomingEvents(agenda.events, now);
+  const summary = summarizeAgenda(agenda.events, agenda.todo, now);
+  const dayOf = (event: AgendaEvent) => {
+    const day = eventDay(event, now);
+    if (day === 'today') return t('agenda.today');
+    if (day === 'tomorrow') return t('agenda.tomorrow');
+    const label = formatDate(event.start, { weekday: 'short', day: 'numeric' });
+    return label.charAt(0).toUpperCase() + label.slice(1);
+  };
   const timeOf = (event: AgendaEvent) =>
     event.allDay ? t('agenda.allDay') : formatDate(event.start, { hour: '2-digit', minute: '2-digit' });
-  const first = summary.today[0];
-  let value: string;
-  if (first) value = `${timeOf(first)} · ${first.summary}`;
-  // Until the calendars answer, say so: "nothing today" would be a guess.
-  else if (agenda.calendars.length > 0) value = agenda.events === null ? t('agenda.reading') : t('agenda.nothingToday');
-  else value = t('agenda.openItems', { count: summary.open });
 
-  const details: string[] = [];
-  if (summary.today.length > 1) details.push(t('agenda.moreToday', { count: summary.today.length - 1 }));
-  else if (!first && summary.next) {
-    details.push(`${formatDate(summary.next.start, { weekday: 'short' })} · ${summary.next.summary}`);
-  }
-  if (agenda.calendars.length > 0 && agenda.lists.length > 0) details.push(t('agenda.openItems', { count: summary.open }));
-  const detail = details.join(' · ');
+  const empty = agenda.events === null ? t('agenda.reading') : t('agenda.nothingThisWeek');
+  const spoken = upcoming.length > 0
+    ? upcoming.map((event) => `${dayOf(event)} ${timeOf(event)}, ${event.summary}`).join('; ')
+    : empty;
 
   return (
-    <>
-      <GlanceButton
-        icon={CalendarDays}
-        title={t('agenda.title')}
-        value={value}
-        detail={detail || undefined}
-        multiline
-        label={t('agenda.open', { value: [value, detail].filter(Boolean).join(', ') })}
-        onClick={() => setOpen(true)}
-      />
-      <AgendaSheet open={open} onClose={() => setOpen(false)} agenda={agenda} />
-    </>
+    <button
+      type="button"
+      className="cx-agenda-card"
+      onClick={open}
+      aria-label={t('agenda.openCard', { value: spoken })}
+      data-testid="home-agenda-card"
+    >
+      <span className="cx-agenda-card__head">
+        <span className="cx-agenda-card__icon" aria-hidden="true">
+          <CalendarDays size={18} strokeWidth={2} />
+        </span>
+        <span className="cx-agenda-card__title">{t('agenda.cardTitle')}</span>
+        <span className="cx-agenda-card__more">
+          {t('agenda.seeAll')}
+          <ChevronRight size={16} aria-hidden="true" />
+        </span>
+      </span>
+      {upcoming.length > 0 ? (
+        <span className="cx-agenda-card__list">
+          {upcoming.map((event, index) => (
+            <span key={`${event.calendarId}-${event.start.getTime()}-${index}`} className="cx-agenda-card__event">
+              <span className="cx-agenda-card__when" data-today={eventDay(event, now) === 'today' || undefined}>
+                <span className="cx-agenda-card__day">{dayOf(event)}</span>
+                <span className="cx-agenda-card__time">{timeOf(event)}</span>
+              </span>
+              <span className="cx-agenda-card__summary">{event.summary}</span>
+            </span>
+          ))}
+        </span>
+      ) : (
+        <span className="cx-agenda-card__empty">{empty}</span>
+      )}
+      {agenda.lists.length > 0 ? (
+        <span className="cx-agenda-card__lists">
+          <ListChecks size={16} aria-hidden="true" />
+          {t('agenda.openItems', { count: summary.open })}
+        </span>
+      ) : null}
+    </button>
+  );
+}
+
+/**
+ * The lists of a house without a calendar, as a glance card: how many things
+ * are left on them. A tap opens the lists. A house with a calendar has the
+ * calendar card instead, which counts the lists too.
+ */
+export function HomeAgendaGlance() {
+  const { t } = useI18n();
+  const context = useAgendaContext();
+  if (!context || context.agenda.calendars.length > 0 || context.agenda.lists.length === 0) return null;
+  const { agenda, open } = context;
+  const value = t('agenda.openItems', { count: summarizeAgenda(null, agenda.todo, new Date()).open });
+  return (
+    <GlanceButton
+      icon={ListChecks}
+      title={t('agenda.listsTitle')}
+      value={value}
+      label={t('agenda.openLists', { value })}
+      onClick={open}
+    />
   );
 }

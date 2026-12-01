@@ -10,6 +10,8 @@ import { MEDIA_ROUTE, mediaTabOf } from '../../compact/media/mediaTabRoute';
 import { CameraPlayerSheet } from '../../compact/media/CameraPlayerSheet';
 import { RadioMiniPlayer } from '../../compact/radio/RadioMiniPlayer';
 import { HaApiProvider } from '../../compact/shell/HaApiContext';
+import { AgendaProvider } from '../../compact/home/agenda/AgendaProvider';
+import { useAgendaNav } from '../../compact/home/agenda/useAgendaNav';
 import { StaleDataLabel } from '../../compact/tablet/StaleDataMarker';
 import { WallTabletLayer } from '../../compact/tablet/WallTabletLayer';
 import { WallTabletShellProvider } from '../../compact/tablet/wallTabletShell';
@@ -95,6 +97,9 @@ function MainBoardShell({
     consumption, selectedConsumptionCardId, setSelectedConsumptionCardId, guides,
     inbox, wallTablet, routerNavigate, openStandaloneRoute, tablet, lastKnownStatus, nav,
   } = useMainBoardShell({ connection, profileSettings });
+  // The house's calendars and lists: a card on Home, an entry in More.
+  const agendaNav = useAgendaNav();
+  const withCalendar = (items: typeof nav.moreItems) => (agendaNav.item ? [agendaNav.item, ...items] : items);
   const shouldShowCompactSidebar = !navigation.isImmersiveView && !isCompactViewport;
   const shouldShowCompactTabBar = !navigation.isImmersiveView && isCompactViewport && !navigation.isNestedDashboardPage;
   const homeHeading = resolveHomeHeading({
@@ -202,6 +207,7 @@ function MainBoardShell({
       }}
     >
     <ShellActivityProvider value={inbox.shellActivity}>
+    <AgendaProvider connected={isHaConnected} callApi={callHaApi} isOpen={agendaNav.isOpen} onOpenChange={agendaNav.setIsOpen}>
     <WallTabletShellProvider value={tablet.value}>
     <div
       className={`cx-app ${profileSettings.appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'}`}
@@ -240,7 +246,7 @@ function MainBoardShell({
           navLabel={t('compact.nav.main')}
           brand={{ title: homeHeading.title, subtitle: homeHeading.subtitle || undefined }}
           primary={nav.sidebarPrimaryItems}
-          secondary={nav.sidebarSecondaryItems}
+          secondary={withCalendar(nav.sidebarSecondaryItems)}
           utility={nav.sidebarUtilityItems}
           user={{
             name: profile.userName,
@@ -330,7 +336,7 @@ function MainBoardShell({
             label: t('compact.nav.more'),
             sheetTitle: t('compact.nav.moreTitle'),
             closeLabel: t('compact.nav.close'),
-            items: nav.moreItems,
+            items: withCalendar(nav.moreItems),
           }}
         />
       ) : null}
@@ -397,6 +403,7 @@ function MainBoardShell({
       />
     </div>
     </WallTabletShellProvider>
+    </AgendaProvider>
     </ShellActivityProvider>
     </DeviceDetailProvider>
     </HaApiProvider>

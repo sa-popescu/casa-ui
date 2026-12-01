@@ -290,6 +290,10 @@
         if (message.domain === 'weather' && message.service === 'get_forecasts') {
           return forecastSnapshot(message.service_data?.type);
         }
+        // An action that answers (calendar.get_events, todo.get_items), from the snapshot when it has one.
+        if (message.return_response && `${message.domain}.${message.service}` in snapshot) {
+          return snapshot[`${message.domain}.${message.service}`];
+        }
         applyService(message.domain, message.service, { ...(message.service_data ?? {}), target: message.target });
         panel.hass = buildHass();
         return { context: { id: 'dev' } };

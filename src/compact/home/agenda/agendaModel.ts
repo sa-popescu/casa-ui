@@ -224,3 +224,17 @@ export function summarizeAgenda(events: readonly AgendaEvent[] | null, todo: rea
   const open = (todo ?? []).reduce((count, entry) => count + openItems(entry).length, 0);
   return { today, next, open };
 }
+
+/** The first `limit` events that have not ended at `now`, in the order they start. */
+export function upcomingEvents(events: readonly AgendaEvent[] | null, now: Date, limit = 3): AgendaEvent[] {
+  return (events ?? []).filter((event) => isUpcoming(event, now)).slice(0, limit);
+}
+
+export type EventDay = 'today' | 'tomorrow' | 'later';
+
+/** Whether an event falls today (or began before and goes on), tomorrow, or later. */
+export function eventDay(event: AgendaEvent, now: Date): EventDay {
+  const tomorrow = addDays(startOfDay(now), 1);
+  if (event.start.getTime() < tomorrow.getTime()) return 'today';
+  return event.start.getTime() < addDays(tomorrow, 1).getTime() ? 'tomorrow' : 'later';
+}

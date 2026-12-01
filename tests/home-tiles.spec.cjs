@@ -124,21 +124,18 @@ test('the weather behind Home follows a resized panel without a ResizeObserver l
 });
 
 test('phone: Home never pans sideways, its strips scroll inside themselves', async ({ page }) => {
-  // A calendar and a list add a pill, so the strip is wider than the screen.
+  // A list adds a pill, so the strip is wider than the screen.
   await page.route('**/tests/fixtures/sample-home.json', async (route) => {
     const response = await route.fetch();
     const snapshot = await response.json();
     const entity = (entity_id, state, attributes) => ({
       entity_id, state, attributes, last_changed: '2026-01-15T08:00:00.000Z', last_updated: '2026-01-15T08:00:00.000Z',
     });
-    snapshot.get_states.push(
-      entity('calendar.family', 'off', { friendly_name: 'Family' }),
-      entity('todo.shopping', '2', { friendly_name: 'Shopping' }),
-    );
+    snapshot.get_states.push(entity('todo.shopping', '2', { friendly_name: 'Shopping' }));
     await route.fulfill({ response, json: snapshot });
   });
   await openPanel(page, { viewport: VIEWPORTS.phone });
-  await expect(page.frameLocator('#ha-dashboard-frame').getByRole('button', { name: /^Today:/ })).toBeVisible();
+  await expect(page.frameLocator('#ha-dashboard-frame').getByRole('button', { name: /^Lists:/ })).toBeAttached();
   const frame = await appFrame(page);
   // The page itself is the scroller on a phone, not the document.
   const widths = await frame.evaluate(() => {
@@ -146,4 +143,45 @@ test('phone: Home never pans sideways, its strips scroll inside themselves', asy
     return { scroll: home.scrollWidth, client: home.clientWidth };
   });
   expect(widths.scroll).toBeLessThanOrEqual(widths.client + 1);
+  // A pill's hidden title and detail are placed by the pill itself: placed
+  // by the page, the strip no longer clips them, and those of a pill out of
+  // sight widen the page.
+  const escaped = await frame.evaluate(() =>
+    Array.from(document.querySelectorAll('.cx-glance__item .cx-glance__title, .cx-glance__item .cx-glance__detail'))
+      .filter((part) => !part.closest('.cx-glance__item').contains(part.offsetParent))
+      .map((part) => part.textContent),
+  );
+  expect(escaped).toEqual([]);
+});
+
+test('phone: the calendar shows its next events on Home and opens from More', async ({ page }) => {
+  await page.route('**/tests/fixtures/sample-home.json', async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    snapshot.get_states.push({
+      entity_id: 'calendar.family', state: 'off', attributes: { friendly_name: 'Family' },
+      last_changed: '2026-01-15T08:00:00.000Z', last_updated: '2026-01-15T08:00:00.000Z',
+    });
+    const at = (days, hour) => {
+      const date = new Date();
+      date.setDate(date.getDate() + days);
+      date.setHours(hour, 0, 0, 0);
+      return date.toISOString();
+    };
+    snapshot['calendar.get_events'] = {
+      response: { 'calendar.family': { events: [{ start: at(1, 9), end: at(1, 10), summary: 'Dentist' }] } },
+    };
+    await route.fulfill({ response, json: snapshot });
+  });
+  const app = await openPanel(page, { viewport: VIEWPORTS.phone });
+
+  const card = app.getByTestId('home-agenda-card');
+  await expect(card).toContainText('Tomorrow');
+  await expect(card).toContainText('Dentist');
+
+  await app.getByTestId('compact-tabbar').getByRole('button', { name: /^More/ }).click();
+  await app.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Calendar', exact: true }).click();
+  const sheet = app.getByRole('dialog', { name: 'Calendar and lists' });
+  await expect(sheet).toBeVisible();
+  await expect(sheet).toContainText('Dentist');
 });
