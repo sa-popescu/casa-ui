@@ -490,6 +490,9 @@
   gap: var(--ui-space-6);
   width: 100%;
   height: 100%;
+  /* A page scrolls down only. A strip that is wider than the screen scrolls
+     inside itself; nothing may pan the whole page sideways. */
+  overflow-x: hidden;
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: calc(var(--app-safe-top) + 1.25rem) 1rem 2rem;

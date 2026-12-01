@@ -27,7 +27,8 @@ export function HomeAgendaGlance({ connected, callApi }: { connected: boolean; c
   const first = summary.today[0];
   let value: string;
   if (first) value = `${timeOf(first)} · ${first.summary}`;
-  else if (agenda.calendars.length > 0) value = t('agenda.nothingToday');
+  // Until the calendars answer, say so: "nothing today" would be a guess.
+  else if (agenda.calendars.length > 0) value = agenda.events === null ? t('agenda.reading') : t('agenda.nothingToday');
   else value = t('agenda.openItems', { count: summary.open });
 
   const details: string[] = [];

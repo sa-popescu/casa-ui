@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { VIEWPORTS, openPanel, harnessState, unfoldRoom } = require('./support/panelHarness.cjs');
+const { VIEWPORTS, openPanel, appFrame, harnessState, unfoldRoom } = require('./support/panelHarness.cjs');
 
 test('Home groups the generated tiles by room', async ({ page }) => {
   const app = await openPanel(page, { viewport: VIEWPORTS.desktop });
@@ -121,4 +121,29 @@ test('the weather behind Home follows a resized panel without a ResizeObserver l
   }
 
   expect(errors.filter((message) => message.includes('ResizeObserver'))).toEqual([]);
+});
+
+test('phone: Home never pans sideways, its strips scroll inside themselves', async ({ page }) => {
+  // A calendar and a list add a pill, so the strip is wider than the screen.
+  await page.route('**/tests/fixtures/sample-home.json', async (route) => {
+    const response = await route.fetch();
+    const snapshot = await response.json();
+    const entity = (entity_id, state, attributes) => ({
+      entity_id, state, attributes, last_changed: '2026-01-15T08:00:00.000Z', last_updated: '2026-01-15T08:00:00.000Z',
+    });
+    snapshot.get_states.push(
+      entity('calendar.family', 'off', { friendly_name: 'Family' }),
+      entity('todo.shopping', '2', { friendly_name: 'Shopping' }),
+    );
+    await route.fulfill({ response, json: snapshot });
+  });
+  await openPanel(page, { viewport: VIEWPORTS.phone });
+  await expect(page.frameLocator('#ha-dashboard-frame').getByRole('button', { name: /^Today:/ })).toBeVisible();
+  const frame = await appFrame(page);
+  // The page itself is the scroller on a phone, not the document.
+  const widths = await frame.evaluate(() => {
+    const home = document.querySelector('[data-testid="compact-home"]');
+    return { scroll: home.scrollWidth, client: home.clientWidth };
+  });
+  expect(widths.scroll).toBeLessThanOrEqual(widths.client + 1);
 });

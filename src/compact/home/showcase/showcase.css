@@ -1361,7 +1361,11 @@
   display: none;
 }
 
+/* Positioned, so the title and the detail hidden inside a pill stay inside
+   it: left to the page, they sat where the pill sits in the strip and made
+   the whole page scroll sideways. */
 .cx-home-page[data-phone] .cx-glance__item {
+  position: relative;
   flex: 0 0 auto;
   flex-direction: row;
   align-items: center;
