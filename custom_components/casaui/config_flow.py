@@ -18,8 +18,10 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 
+from .app_host import invalid_hostnames, parse_hostnames
 from .const import (
     CONF_BABY_MONITOR_PANEL,
+    CONF_APP_HOSTNAMES,
     CONF_BABY_MONITOR_TITLE,
     CONF_EBLOC_APARTMENT_ID,
     CONF_EBLOC_APARTMENT_TITLE,
@@ -74,7 +76,7 @@ class CasaUIConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class CasaUIOptionsFlow(config_entries.OptionsFlow):
-    """Whether the baby monitor gets its own sidebar entry, and its title."""
+    """Whether the baby monitor gets its own sidebar entry, its title, and Casa UI's own addresses."""
 
     async def async_step_init(
         self, user_input: dict[str, Any] | None = None
@@ -83,13 +85,17 @@ class CasaUIOptionsFlow(config_entries.OptionsFlow):
         errors: dict[str, str] = {}
         if user_input is not None:
             title = str(user_input.get(CONF_BABY_MONITOR_TITLE, "")).strip()
+            hostnames = str(user_input.get(CONF_APP_HOSTNAMES) or "")
             if not title or len(title) > MAX_PANEL_TITLE_CHARS:
                 errors[CONF_BABY_MONITOR_TITLE] = "invalid_title"
+            elif invalid_hostnames(hostnames):
+                errors[CONF_APP_HOSTNAMES] = "invalid_hostname"
             else:
                 return self.async_create_entry(
                     data={
                         CONF_BABY_MONITOR_PANEL: bool(user_input.get(CONF_BABY_MONITOR_PANEL)),
                         CONF_BABY_MONITOR_TITLE: title,
+                        CONF_APP_HOSTNAMES: ", ".join(parse_hostnames(hostnames)),
                     }
                 )
 
@@ -103,6 +109,10 @@ class CasaUIOptionsFlow(config_entries.OptionsFlow):
                 vol.Required(
                     CONF_BABY_MONITOR_TITLE,
                     default=str(options.get(CONF_BABY_MONITOR_TITLE) or DEFAULT_BABY_MONITOR_TITLE),
+                ): str,
+                vol.Optional(
+                    CONF_APP_HOSTNAMES,
+                    default=str(options.get(CONF_APP_HOSTNAMES) or ""),
                 ): str,
             }
         )

@@ -19,6 +19,7 @@ from homeassistant.helpers import entity_registry as er
 import custom_components.casaui as casaui
 from custom_components.casaui.const import (
     BABY_PANEL_URL_PATH,
+    CONF_APP_HOSTNAMES,
     CONF_BABY_MONITOR_PANEL,
     CONF_BABY_MONITOR_TITLE,
     DOMAIN,
@@ -172,6 +173,25 @@ async def test_an_app_page_reloads_onto_the_app_and_its_manifest_is_one(
     assert manifest.status == 200
     assert manifest.headers["Content-Type"].startswith("application/manifest+json")
     assert manifest.headers["Cache-Control"] == "no-cache"
+
+
+async def test_casa_ui_own_address_opens_the_app_instead_of_home_assistant(
+    hass: HomeAssistant, setup_casaui: SetupCasaUi, hass_client_no_auth: ClientSessionGenerator
+) -> None:
+    await setup_casaui(options={CONF_APP_HOSTNAMES: "casaui.example.com"})
+    client = await hass_client_no_auth()
+    page = {"Sec-Fetch-Dest": "document"}
+
+    own = await client.get("/", headers={"Host": "casaui.example.com", **page}, allow_redirects=False)
+    login = await client.get("/auth/authorize", headers={"Host": "casaui.example.com", **page}, allow_redirects=False)
+    app = await client.get("/casaui_app/", headers={"Host": "casaui.example.com", **page}, allow_redirects=False)
+    other = await client.get("/", headers={"Host": "ha.example.com", **page}, allow_redirects=False)
+
+    assert own.status == 302
+    assert own.headers["Location"] == "/casaui_app/"
+    assert login.status == 302
+    assert app.status == 200
+    assert other.headers.get("Location") != "/casaui_app/"
 
 
 async def test_a_reload_after_a_frontend_deploy_gives_the_panel_a_new_cache_key(

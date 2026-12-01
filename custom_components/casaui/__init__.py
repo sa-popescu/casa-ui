@@ -15,6 +15,7 @@ from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
+from .app_host import async_register_app_host, set_app_hostnames
 from .client_log import async_register_client_log
 from .ha_addons import async_register_ha_addons
 from .ha_admin import async_register_ha_admin
@@ -33,6 +34,7 @@ from .const import (
     BABY_PANEL_ROUTE,
     BABY_PANEL_URL_PATH,
     CONF_BABY_MONITOR_PANEL,
+    CONF_APP_HOSTNAMES,
     CONF_BABY_MONITOR_TITLE,
     DEFAULT_BABY_MONITOR_TITLE,
     DOMAIN,
@@ -240,6 +242,12 @@ async def async_setup_entry(
         # The same files again for the installed app, under its own scope.
         hass.http.register_view(FrontendAppView(frontend_directory))
         domain_data["static_registered"] = True
+
+    # Casa UI's own hostnames open the app (app_host.py). The redirect is
+    # added once per start; the names are read again at every setup.
+    set_app_hostnames(hass, entry.options.get(CONF_APP_HOSTNAMES))
+    if not domain_data.get("app_host_registered"):
+        domain_data["app_host_registered"] = async_register_app_host(hass)
 
     # Views and websocket commands cannot be unregistered, so they are added
     # once per Home Assistant start, not on every reload of the entry.

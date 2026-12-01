@@ -18,15 +18,18 @@
         "description": "Intrări opționale în bara laterală. Modificările se aplică imediat.",
         "data": {
           "baby_monitor_panel": "Monitorul pentru bebeluș în bara laterală",
-          "baby_monitor_title": "Titlul monitorului în bara laterală"
+          "baby_monitor_title": "Titlul monitorului în bara laterală",
+          "app_hostnames": "Adresele proprii ale Casa UI"
         },
         "data_description": {
-          "baby_monitor_panel": "Afișează monitorul pentru bebeluș ca intrare separată în bara laterală, la /bebe. Are nevoie de integrarea WebRTC Camera și de un flux go2rtc numit bebe (vezi documentația)."
+          "baby_monitor_panel": "Afișează monitorul pentru bebeluș ca intrare separată în bara laterală, la /bebe. Are nevoie de integrarea WebRTC Camera și de un flux go2rtc numit bebe (vezi documentația).",
+          "app_hostnames": "Nume de domeniu care deschid Casa UI ca aplicație în loc de Home Assistant, separate prin virgulă (de exemplu casaui.example.com). Îndreaptă-le mai întâi spre Home Assistant (de exemplu ca gazdă suplimentară în aplicația Cloudflared). Prima dată se aplică după următoarea pornire a Home Assistant."
         }
       }
     },
     "error": {
-      "invalid_title": "Titlul nu poate fi gol sau mai lung de 40 de caractere."
+      "invalid_title": "Titlul nu poate fi gol sau mai lung de 40 de caractere.",
+      "invalid_hostname": "Nu e un nume de domeniu valid: scrie doar nume, ca casaui.example.com."
     }
   },
   "entity": {

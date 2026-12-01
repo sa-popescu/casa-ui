@@ -96,6 +96,14 @@ The session is stored where the direct transport reads it, and when it goes
 the address, as in the panel, and any other path under `/casaui_app/` is
 answered with the app, so a reload never lands on Home Assistant.
 
+On a hostname named in the option `app_hostnames`
+(`custom_components/casaui/app_host.py`) a middleware sends every top-level
+page load that is not the app's own, the API or the sign-in endpoints to
+`/casaui_app/`, so Home Assistant's pages and login never show there; frames
+pass, for Casa UI's fallback pages. aiohttp takes a middleware only before
+the server starts, so it is added once per start and reads the names at each
+request.
+
 ## Testing layers
 
 Casa UI is tested at three levels, each catching what the one before cannot:

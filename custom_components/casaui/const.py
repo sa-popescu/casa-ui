@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 DOMAIN = "casaui"
-VERSION = "1.22.0"
+VERSION = "1.23.0"
 PANEL_TITLE = "Casa UI"
 PANEL_ICON = "mdi:home-assistant"
 PANEL_URL_PATH = "casaui"
@@ -28,6 +28,8 @@ BABY_PANEL_ROUTE = "/bebe"
 # The config entry's options.
 CONF_BABY_MONITOR_PANEL = "baby_monitor_panel"
 CONF_BABY_MONITOR_TITLE = "baby_monitor_title"
+# Hostnames that open the installed app instead of Home Assistant (app_host.py).
+CONF_APP_HOSTNAMES = "app_hostnames"
 DEFAULT_BABY_MONITOR_TITLE = "Baby monitor"
 # Before entry version 2 the baby monitor's entry was always registered, under
 # this title; the migration keeps it that way for those installs.
