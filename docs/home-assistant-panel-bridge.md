@@ -73,7 +73,23 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/device/command", "casaui/device/forget", "casaui/device/link_music",
   "casaui/device/camera_streams", "casaui/device/camera_set", "casaui/device/camera_offer",
   "casaui/device/seen", "casaui/device/note", "casaui/device/log",
+  "casaui/ha/summary", "casaui/ha/integrations", "casaui/ha/integration_action",
+  "casaui/ha/repairs", "casaui/ha/repair_ignore", "casaui/ha/notifications",
+  "casaui/ha/notification_dismiss", "casaui/ha/log", "casaui/ha/log_clear",
+  "casaui/ha/backups", "casaui/ha/backup_create", "casaui/ha/backup_delete",
+  "casaui/ha/backup_download",
 ]);
+// Home Assistant's own settings (casaui/ha/*, custom_components/casaui/ha_admin.py),
+// administrators only on the integration's side. These take nothing but { type }.
+const HA_ADMIN_BARE_TYPES = new Set([
+  "casaui/ha/summary", "casaui/ha/integrations", "casaui/ha/notifications", "casaui/ha/log",
+  "casaui/ha/log_clear", "casaui/ha/backups", "casaui/ha/backup_create",
+]);
+const HA_ADMIN_INTEGRATION_ACTIONS = new Set(["reload", "enable", "disable", "delete"]);
+const HA_ADMIN_ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const HA_ADMIN_ISSUE_ID = /^[A-Za-z0-9_.:-]{1,255}$/;
+const HA_ADMIN_LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
+const HA_ADMIN_BACKUP_ID = /^[A-Za-z0-9_.-]{1,128}$/;
 const HA_NAME = /^[a-z0-9_]+$/;
 // An appliance's consumable (casaui/consumables/*): Home Assistant's device id and Casa UI's own id.
 const CONSUMABLE_DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -653,8 +669,39 @@ const isValidDeviceMessage = (message) => {
       return false;
   }
 };
+const isValidHaAdminMessage = (message) => {
+  const exactly = (keys) => Object.keys(message).every((key) => keys.includes(key)) && keys.every((key) => key in message);
+  if (HA_ADMIN_BARE_TYPES.has(message.type)) return exactly(["type"]);
+  switch (message.type) {
+    case "casaui/ha/integration_action":
+      // Exactly { type, entry_id, action }: one entry, one of four actions.
+      return exactly(["type", "entry_id", "action"]) && typeof message.entry_id === "string" &&
+        HA_ADMIN_ENTRY_ID.test(message.entry_id) && HA_ADMIN_INTEGRATION_ACTIONS.has(message.action);
+    case "casaui/ha/repairs":
+      // Exactly { type, language }.
+      return exactly(["type", "language"]) && typeof message.language === "string" && HA_ADMIN_LANGUAGE.test(message.language);
+    case "casaui/ha/repair_ignore":
+      // Exactly { type, domain, issue_id, ignore }.
+      return exactly(["type", "domain", "issue_id", "ignore"]) && typeof message.domain === "string" &&
+        /^[a-z0-9_]{1,64}$/.test(message.domain) && typeof message.issue_id === "string" &&
+        HA_ADMIN_ISSUE_ID.test(message.issue_id) && typeof message.ignore === "boolean";
+    case "casaui/ha/notification_dismiss":
+      // Exactly { type, notification_id }: one notification, or "*" for all.
+      return exactly(["type", "notification_id"]) && typeof message.notification_id === "string" &&
+        message.notification_id.length >= 1 && message.notification_id.length <= 255 &&
+        !/[\u0000-\u001f\u007f]/.test(message.notification_id);
+    case "casaui/ha/backup_delete":
+    case "casaui/ha/backup_download":
+      // Exactly { type, backup_id }.
+      return exactly(["type", "backup_id"]) && typeof message.backup_id === "string" &&
+        HA_ADMIN_BACKUP_ID.test(message.backup_id);
+    default:
+      return false;
+  }
+};
 const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
+  if (message.type.startsWith("casaui/ha/")) return isValidHaAdminMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type.startsWith("casaui/device/")) return isValidDeviceMessage(message);
   if (message.type === "frontend/get_system_data") {
@@ -1462,3 +1509,22 @@ Settings › My home › House health lists what needs attention: batteries, dev
 - `zha/devices`, which Home Assistant answers administrators only, answers the Zigbee devices with `{ ieee, name, user_given_name, device_type, power_source, lqi, rssi, last_seen, available, device_reg_id, area_id, ... }` (about 3 KB each, the signatures included). The page asks only while it is open, only an administrator, and only where ZHA is installed, since Home Assistant logs every refused or unknown command.
 
 The parent passes both only as exactly `{ type }`: no `domain` or `type_filter`, and nothing else. The dashboard refuses the same messages on its side. No capability is advertised: with an older parent the commands are refused (`call-api message not allowed.`) and the page says the Casa UI integration needs an update.
+
+## Home Assistant's own settings
+
+Settings › Home Assistant reads and changes Home Assistant's integrations, repairs, bell, log and backups through the Casa UI integration (`custom_components/casaui/ha_admin.py`), not through Home Assistant's own commands, so one place checks who asks. Every `casaui/ha/*` command answers an administrator only, whatever the transport.
+
+| Command | Shape | Answer |
+| --- | --- | --- |
+| `casaui/ha/summary` | `{ type }` | the counts the Settings rows show |
+| `casaui/ha/integrations` | `{ type }` | `{ entries }`: each entry with its integration's name, state, reason, devices and entities |
+| `casaui/ha/integration_action` | `{ type, entry_id, action }`, `action` one of `reload`, `enable`, `disable`, `delete` | `{ ok, state, reason }`; Casa UI's own entry is never disabled or deleted (`not_allowed`) |
+| `casaui/ha/repairs` | `{ type, language }` | `{ issues }`, worded in that language when the integration has the words, else in English |
+| `casaui/ha/repair_ignore` | `{ type, domain, issue_id, ignore }` | `{ ok }` |
+| `casaui/ha/notifications` | `{ type }` | `{ notifications }` of the bell |
+| `casaui/ha/notification_dismiss` | `{ type, notification_id }`, `"*"` for all | `{ ok }` |
+| `casaui/ha/log`, `casaui/ha/log_clear` | `{ type }` | `{ available, entries }` of system_log; `{ ok }` |
+| `casaui/ha/backups`, `casaui/ha/backup_create` | `{ type }` | `{ available, backups, agent_errors, in_progress }`; `{ ok }` |
+| `casaui/ha/backup_delete`, `casaui/ha/backup_download` | `{ type, backup_id }` | `{ ok, failed_locations }`; `{ path }`, the download route signed for 60 seconds for this user |
+
+The parent passes each only in exactly that shape (`isValidHaAdminMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. Restoring a backup, adding an integration and the add-ons stay Home Assistant's own pages, which Casa UI opens in a frame below its header (same origin, the reader's own session).

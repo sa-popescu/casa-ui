@@ -1,6 +1,6 @@
 # Feature status
 
-Updated: 2026-11-30, after release 1.11.1
+Updated: 2026-12-01, for release 1.14.0
 
 What works today, what depends on something else being installed, and what is
 partial. Available means the main path is implemented and covered by the
@@ -21,7 +21,8 @@ the same way.
 | TV | Optional | Needs a DigiTV add-on on the host; otherwise the page says it is not installed |
 | Security | Available | Alarm, locks, cameras and chosen sensors; Home Assistant stays the authority |
 | Consumption | Available | Energy from Home Assistant's statistics and measuring plugs; the building account section needs the e-bloc.ro integration |
-| Settings | Available | Home, devices, entities, people, house modes, notifications, house health, system, backups, versions; for administrators, a Home Assistant entry in the menu that opens its own settings (not on a wall tablet) |
+| Settings | Available | Home, devices, entities, people, house modes, notifications, house health, system, backups, versions |
+| Home Assistant settings | Available | For administrators, from Settings and the menu: Home Assistant's integrations (reload, disable, enable, delete), repairs, the bell's notifications, errors and warnings of the log, and backups (back up now, download, delete), drawn by Casa UI; every other Home Assistant settings page opens inside Casa UI with the way back. Adding an integration, add-ons and restoring a backup are Home Assistant's own pages there |
 | Baby monitor | Optional | Needs the WebRTC Camera integration, a go2rtc stream named `bebe` and `bebe-live-card`; hidden otherwise, and its own sidebar entry is an option |
 | Automations | Partial | Every Home Assistant automation in one list, with on/off, Run and when it last ran. A builder for one trigger (a state reached, a measurement above or below a value, a time, sunrise or sunset, by hand), conditions (a state, a measurement above or below a value, a window of the day, days of the week) and any number of actions in order, each after its own wait (on or off, open or close, lock or unlock, a thermostat's temperature, a scene or script); an automation made elsewhere has its name, description, mode and JSON body edited as Home Assistant keeps it. Several triggers, templates and choices (if/else inside the actions) are edited in Home Assistant |
 

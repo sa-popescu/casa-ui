@@ -1,5 +1,6 @@
 import { createContext, useContext, useMemo, type ReactNode } from 'react';
 import type { HaConnectionStatus } from '../hooks/useHaLiveConnection';
+import { HA_ADMIN_MESSAGE_TYPES } from '../services/haAdminProtocol';
 
 export type DashboardIdentityStatus = 'resolving' | 'authenticated' | 'unavailable';
 
@@ -70,6 +71,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   // Dropping a deleted consumable's dates; saying one was replaced is for
   // everyone who may control the house (custom_components/casaui/consumables.py).
   'casaui/consumables/forget',
+  // Home Assistant's own settings: every command is administrators only on
+  // the integration's side too (custom_components/casaui/ha_admin.py).
+  ...HA_ADMIN_MESSAGE_TYPES,
 ]);
 
 export function isDashboardAdministrativeApiMessage(message: Record<string, unknown>) {

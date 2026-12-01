@@ -22,6 +22,7 @@ export type SettingsHubRowId =
   | 'entities'
   | 'applianceTypes'
   | 'notifications'
+  | 'homeAssistant'
   | 'system'
   | 'updates'
   | 'data'
@@ -59,6 +60,7 @@ export type SettingsHubGroup = {
 // Rows only an administrator sees. A group made only of the others is the
 // member's read-only view of the installation, titled accordingly.
 const ADMINISTRATIVE_ROWS: ReadonlySet<SettingsHubRowId> = new Set([
+  'homeAssistant',
   'devices',
   'entities',
   'applianceTypes',
@@ -98,6 +100,8 @@ export function buildSettingsHubGroups(access: SettingsHubAccess): SettingsHubGr
   // The connection stays for everyone: without it nobody can be identified,
   // and every capability above is then off.
   const installation: SettingsHubRowId[] = ['connection'];
+  // Home Assistant's own settings inside Casa UI: administrators only.
+  if (access.maintainSystem) installation.push('homeAssistant');
   if (access.maintainSystem) installation.push('devices', 'entities');
   // The kinds of appliance and how Casa UI recognises them: on the Dispozitive page; the row leads there.
   if (access.maintainSystem) installation.push('applianceTypes');

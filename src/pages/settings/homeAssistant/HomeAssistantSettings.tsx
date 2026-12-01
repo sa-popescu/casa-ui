@@ -1,0 +1,206 @@
+// Home Assistant's own settings inside Casa UI, for administrators: the
+// integrations, the repairs, the bell, the log and the backups drawn here,
+// and every other Home Assistant page opened inside Casa UI. Loaded only when
+// one of its addresses opens.
+
+import { useMemo } from 'react';
+import { Bell, ExternalLink, HardDrive, Puzzle, ScrollText, Wrench } from 'lucide-react';
+import { useI18n } from '../../../i18n/I18nProvider';
+import type { TranslationKey } from '../../../i18n/translations';
+import { HA_ADMIN_SUMMARY_TYPE, parseHaAdminSummary, type HaAdminSummary } from '../../../services/haAdminProtocol';
+import { useDashboardSecurity } from '../../../security/dashboardAccess';
+import { SettingsList } from '../rows/SettingsList';
+import { SettingsListRow } from '../rows/SettingsListRow';
+import { SettingsDetailShell } from '../SettingsDetailShell';
+import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
+import type { Translate } from '../settingsText';
+import type { StatusTone } from '../statusTone';
+import { AccessDeniedNotice } from '../subpages/AccessDeniedNotice';
+import { HaAdminStatusNotice } from './HaAdminParts';
+import { HaBackupsPage } from './HaBackupsPage';
+import { HaBellPage } from './HaBellPage';
+import { HaEmbeddedPageView } from './HaEmbeddedPage';
+import { HaIntegrationsPage } from './HaIntegrationsPage';
+import { HaLogPage } from './HaLogPage';
+import { HaRepairsPage } from './HaRepairsPage';
+import {
+  HA_EMBEDDED_PAGES,
+  HA_SETTINGS_ROUTE,
+  haEmbeddedPageRoute,
+  haSettingsPageRoute,
+  resolveHaSettingsLocation,
+  type HaSettingsPage,
+} from './haSettingsRoutes';
+import { useHaAdminResource } from './useHaAdmin';
+
+const PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; subtitle: TranslationKey }> = {
+  integrations: { title: 'haSettings.integrations.title', subtitle: 'haSettings.integrations.subtitle' },
+  repairs: { title: 'haSettings.repairs.title', subtitle: 'haSettings.repairs.subtitle' },
+  notifications: { title: 'haSettings.bell.title', subtitle: 'haSettings.bell.subtitle' },
+  log: { title: 'haSettings.log.title', subtitle: 'haSettings.log.subtitle' },
+  backups: { title: 'haSettings.backups.title', subtitle: 'haSettings.backups.subtitle' },
+};
+
+type HubRow = {
+  page: HaSettingsPage;
+  icon: typeof Puzzle;
+  value: string | null;
+  tone?: StatusTone;
+};
+
+/** What each row says, from the summary; nothing while it is not known. */
+export function haHubRows(
+  summary: HaAdminSummary | null,
+  t: Translate,
+  formatDay: (value: string) => string,
+): HubRow[] {
+  return [
+    {
+      page: 'integrations',
+      icon: Puzzle,
+      value: !summary
+        ? null
+        : summary.integrationsFailed > 0
+          ? t('haSettings.hub.integrationsFailed', { count: summary.integrationsFailed })
+          : t('haSettings.hub.integrationsCount', { count: summary.integrations }),
+      tone: summary ? (summary.integrationsFailed > 0 ? 'danger' : 'ok') : undefined,
+    },
+    {
+      page: 'repairs',
+      icon: Wrench,
+      value: !summary ? null : summary.repairs > 0 ? t('haSettings.hub.repairsCount', { count: summary.repairs }) : t('haSettings.hub.nothing'),
+      tone: summary ? (summary.repairs > 0 ? 'warn' : 'ok') : undefined,
+    },
+    {
+      page: 'notifications',
+      icon: Bell,
+      value: !summary ? null : summary.notifications > 0 ? t('haSettings.hub.notificationsCount', { count: summary.notifications }) : t('haSettings.hub.nothing'),
+      tone: summary && summary.notifications > 0 ? 'warn' : undefined,
+    },
+    {
+      page: 'log',
+      icon: ScrollText,
+      value:
+        !summary || summary.logErrors === null
+          ? null
+          : summary.logErrors > 0
+            ? t('haSettings.hub.logErrors', { count: summary.logErrors })
+            : t('haSettings.hub.noErrors'),
+      tone: summary && summary.logErrors !== null ? (summary.logErrors > 0 ? 'danger' : 'ok') : undefined,
+    },
+    {
+      page: 'backups',
+      icon: HardDrive,
+      value:
+        !summary || summary.backups === null
+          ? null
+          : summary.newestBackup
+            ? t('haSettings.hub.lastBackup', { date: formatDay(summary.newestBackup) })
+            : t('haSettings.hub.noBackups'),
+      tone: summary && summary.backups === 0 ? 'warn' : undefined,
+    },
+  ];
+}
+
+const SUMMARY_MESSAGE = { type: HA_ADMIN_SUMMARY_TYPE };
+
+function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
+  const { t, formatDate } = useI18n();
+  const { state } = useHaAdminResource(house, SUMMARY_MESSAGE, parseHaAdminSummary);
+  const summary = state.status === 'ready' ? state.value : null;
+  const formatDay = (value: string) => {
+    const time = Date.parse(value);
+    return Number.isFinite(time) ? formatDate(time, { day: 'numeric', month: 'short' }) : value;
+  };
+  const rows = haHubRows(summary, t, formatDay);
+  const embedded = HA_EMBEDDED_PAGES.filter(
+    (page) => !page.unlisted && (!page.needsSupervisor || summary?.addonsAvailable),
+  );
+
+  return (
+    <div className="space-y-6">
+      {state.status !== 'ready' && state.status !== 'loading' ? <HaAdminStatusNotice status={state.status} /> : null}
+      <SettingsList title={t('haSettings.hub.inCasaUi')}>
+        {rows.map((row) => (
+          <SettingsListRow
+            key={row.page}
+            icon={row.icon}
+            title={t(PAGE_TITLES[row.page].title)}
+            value={row.value}
+            tone={row.tone}
+            onClick={() => onNavigate(haSettingsPageRoute(row.page))}
+          />
+        ))}
+      </SettingsList>
+      <div>
+        <SettingsList title={t('haSettings.hub.inHa')}>
+          {embedded.map((page) => (
+            <SettingsListRow
+              key={page.key}
+              icon={ExternalLink}
+              title={t(page.titleKey)}
+              onClick={() => onNavigate(haEmbeddedPageRoute(page.key))}
+            />
+          ))}
+        </SettingsList>
+        <p className="mt-2 px-1 text-xs leading-5 text-[color:var(--ui-text-tertiary)]">{t('haSettings.hub.inHaHint')}</p>
+      </div>
+    </div>
+  );
+}
+
+export default function HomeAssistantSettings({
+  path,
+  house,
+  onNavigate,
+}: {
+  path: string;
+  house: SettingsHouse;
+  onNavigate: SettingsNavigate;
+}) {
+  const { t } = useI18n();
+  const security = useDashboardSecurity();
+  const location = useMemo(() => resolveHaSettingsLocation(path), [path]);
+  const allowed = security.can('manage_system_maintenance');
+
+  if (allowed && location?.kind === 'embed') {
+    // Steps a Casa UI page sent the reader to go back to that page.
+    const backTo =
+      location.page.key === 'repairs'
+        ? haSettingsPageRoute('repairs')
+        : location.page.key === 'backups'
+          ? haSettingsPageRoute('backups')
+          : location.page.key === 'full-log'
+            ? haSettingsPageRoute('log')
+            : location.page.key === 'add-integration'
+              ? haSettingsPageRoute('integrations')
+              : HA_SETTINGS_ROUTE;
+    return <HaEmbeddedPageView page={location.page} onNavigate={onNavigate} backTo={backTo} />;
+  }
+
+  const page = location?.kind === 'page' ? location.page : null;
+  return (
+    <SettingsDetailShell
+      title={page ? t(PAGE_TITLES[page].title) : t('haSettings.title')}
+      subtitle={page ? t(PAGE_TITLES[page].subtitle) : t('haSettings.subtitle')}
+      backLabel={page ? t('haSettings.title') : undefined}
+      onBack={() => onNavigate(page ? HA_SETTINGS_ROUTE : '/settings')}
+    >
+      {!allowed ? (
+        <AccessDeniedNotice message={t('haSettings.adminOnly')} />
+      ) : page === 'integrations' ? (
+        <HaIntegrationsPage house={house} onNavigate={onNavigate} />
+      ) : page === 'repairs' ? (
+        <HaRepairsPage house={house} onNavigate={onNavigate} />
+      ) : page === 'notifications' ? (
+        <HaBellPage house={house} />
+      ) : page === 'log' ? (
+        <HaLogPage house={house} onNavigate={onNavigate} />
+      ) : page === 'backups' ? (
+        <HaBackupsPage house={house} onNavigate={onNavigate} />
+      ) : (
+        <HaSettingsHub house={house} onNavigate={onNavigate} />
+      )}
+    </SettingsDetailShell>
+  );
+}

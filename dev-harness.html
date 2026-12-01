@@ -238,6 +238,78 @@
 
   const forecastSnapshot = (kind) => snapshot[`weather/get_forecasts:${kind}`] ?? snapshot['weather/get_forecasts:daily'];
 
+  // Home Assistant's own settings (custom_components/casaui/ha_admin.py): an
+  // invented installation, enough to see every page with something on it.
+  const haAdmin = {
+    entries: [
+      { entry_id: 'e1', domain: 'zha', name: 'Zigbee Home Automation', title: 'Sonoff Zigbee 3.0', state: 'loaded', reason: null, disabled_by: null, devices: 23, entities: 141, supports_reload: true, is_casaui: false },
+      { entry_id: 'e2', domain: 'tuya', name: 'Tuya', title: 'Tuya', state: 'setup_retry', reason: 'The cloud did not answer', disabled_by: null, devices: 4, entities: 12, supports_reload: true, is_casaui: false },
+      { entry_id: 'e3', domain: 'casaui', name: 'Casa UI', title: 'Casa UI', state: 'loaded', reason: null, disabled_by: null, devices: 3, entities: 9, supports_reload: true, is_casaui: true },
+      { entry_id: 'e4', domain: 'met', name: 'Meteorologisk institutt (Met.no)', title: 'Acasă', state: 'loaded', reason: null, disabled_by: null, devices: 1, entities: 1, supports_reload: true, is_casaui: false },
+      { entry_id: 'e5', domain: 'cast', name: 'Google Cast', title: 'Google Cast', state: 'loaded', reason: null, disabled_by: 'user', devices: 2, entities: 2, supports_reload: true, is_casaui: false },
+    ],
+    issues: [
+      { domain: 'homeassistant', issue_id: 'deprecated_yaml', severity: 'warning', title: 'The YAML configuration of Tuya is being removed', description: 'Remove the **tuya:** key from configuration.yaml and restart Home Assistant. See [the docs](https://www.home-assistant.io/integrations/tuya).', is_fixable: false, ignored: false, learn_more_url: 'https://www.home-assistant.io/integrations/tuya', created: '2026-11-29T08:14:00+00:00' },
+      { domain: 'zha', issue_id: 'old_firmware', severity: 'error', title: 'The Zigbee coordinator firmware is old', description: 'Update it to keep the network stable.', is_fixable: true, ignored: false, learn_more_url: null, created: '2026-11-30T19:02:00+00:00' },
+    ],
+    notifications: [
+      { notification_id: 'http-login', title: 'Login attempt failed', message: 'Login attempt or request with invalid authentication from 192.168.1.44.', created_at: '2026-12-01T06:40:00+00:00' },
+      { notification_id: 'config_entry_discovery', title: 'New devices discovered', message: 'We have discovered new devices on your network. [Check it out](/config/integrations).', created_at: '2026-11-30T21:10:00+00:00' },
+    ],
+    log: [
+      { name: 'homeassistant.components.tuya', level: 'ERROR', message: 'Error fetching tuya data: The cloud did not answer', source: 'components/tuya/__init__.py:142', exception: 'Traceback (most recent call last):\n  File "tuya/__init__.py", line 140, in update\nTimeoutError', count: 14, first_occurred: '2026-12-01T05:00:00+00:00', timestamp: '2026-12-01T09:58:00+00:00' },
+      { name: 'homeassistant.components.zha', level: 'WARNING', message: 'Device 0x4a21 did not answer a ping', source: 'components/zha/core.py:88', exception: null, count: 3, first_occurred: '2026-12-01T07:00:00+00:00', timestamp: '2026-12-01T09:12:00+00:00' },
+    ],
+    backups: [
+      { backup_id: 'a1b2c3d4', name: 'Automatic backup 2026.11.5', date: '2026-12-01T03:45:00+00:00', size: 734003200, locations: ['hassio.local', 'google_drive'], automatic: true, protected: true, homeassistant_version: '2026.11.5', addons: 6, database_included: true },
+      { backup_id: 'e5f6a7b8', name: 'Before the Zigbee update', date: '2026-11-28T18:20:00+00:00', size: 701235200, locations: ['hassio.local'], automatic: false, protected: true, homeassistant_version: '2026.11.4', addons: 6, database_included: true },
+    ],
+  };
+  function haAdminAnswer(message) {
+    switch (message.type) {
+      case 'casaui/ha/summary': return {
+        integrations: haAdmin.entries.length,
+        integrations_failed: haAdmin.entries.filter((entry) => !entry.disabled_by && entry.state !== 'loaded').length,
+        integrations_disabled: haAdmin.entries.filter((entry) => entry.disabled_by).length,
+        repairs: haAdmin.issues.filter((issue) => !issue.ignored).length,
+        notifications: haAdmin.notifications.length,
+        log_errors: haAdmin.log.filter((entry) => entry.level === 'ERROR').length,
+        log_warnings: haAdmin.log.filter((entry) => entry.level === 'WARNING').length,
+        backups: haAdmin.backups.length,
+        newest_backup: haAdmin.backups[0]?.date ?? null,
+        addons_available: true,
+      };
+      case 'casaui/ha/integrations': return { entries: haAdmin.entries };
+      case 'casaui/ha/integration_action': {
+        const entry = haAdmin.entries.find((candidate) => candidate.entry_id === message.entry_id);
+        if (!entry) throw new Error('Unknown integration entry.');
+        if (message.action === 'delete') haAdmin.entries = haAdmin.entries.filter((candidate) => candidate !== entry);
+        if (message.action === 'disable') entry.disabled_by = 'user';
+        if (message.action === 'enable') entry.disabled_by = null;
+        return { ok: true, state: entry.state, reason: entry.reason };
+      }
+      case 'casaui/ha/repairs': return { issues: haAdmin.issues };
+      case 'casaui/ha/repair_ignore': {
+        const issue = haAdmin.issues.find((candidate) => candidate.issue_id === message.issue_id);
+        if (issue) issue.ignored = message.ignore;
+        return { ok: true };
+      }
+      case 'casaui/ha/notifications': return { notifications: haAdmin.notifications };
+      case 'casaui/ha/notification_dismiss':
+        haAdmin.notifications = message.notification_id === '*' ? [] : haAdmin.notifications.filter((item) => item.notification_id !== message.notification_id);
+        return { ok: true };
+      case 'casaui/ha/log': return { available: true, entries: haAdmin.log };
+      case 'casaui/ha/log_clear': haAdmin.log = []; return { ok: true };
+      case 'casaui/ha/backups': return { available: true, backups: haAdmin.backups, agent_errors: [], in_progress: false };
+      case 'casaui/ha/backup_create': return { ok: true };
+      case 'casaui/ha/backup_delete':
+        haAdmin.backups = haAdmin.backups.filter((backup) => backup.backup_id !== message.backup_id);
+        return { ok: true, failed_locations: [] };
+      case 'casaui/ha/backup_download': return { path: `/api/backup/download/${message.backup_id}?agent_id=hassio.local&authSig=dev-harness`, location: 'hassio.local' };
+      default: throw new Error('Unknown command.');
+    }
+  }
+
   async function callWS(message) {
     const key = message.type === 'frontend/get_system_data' || message.type === 'frontend/set_system_data'
       ? `${message.type}:${message.key}` : message.type;
@@ -286,6 +358,15 @@
       case 'casaui/music/played':
         log('music', message.type);
         return musicAnswer(message);
+      default:
+        if (message.type.startsWith('casaui/ha/')) {
+          if (!user.is_admin && !user.is_owner) throw new Error('Unauthorized');
+          log('home assistant settings', message.type);
+          return haAdminAnswer(message);
+        }
+        break;
+    }
+    switch (message.type) {
       case 'call_service': {
         if (message.domain === 'weather' && message.service === 'get_forecasts') {
           return forecastSnapshot(message.service_data?.type);
