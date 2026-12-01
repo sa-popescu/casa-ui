@@ -1860,3 +1860,18 @@ button:not(:disabled):active,
   border-radius: var(--ui-radius-tile);
   background: var(--ui-fill-tertiary);
 }
+
+/*
+ * iPhone and iPad zoom the page in when a field under 16px gets the focus,
+ * and an installed app stays zoomed after it (the sign-in's password field
+ * left the guide that follows it cut off at the edges). On a touch screen
+ * every text field is at least 16px, so the page never zooms by itself;
+ * pinching to zoom still works.
+ */
+@media (pointer: coarse) {
+  input:not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]),
+  select,
+  textarea {
+    font-size: max(16px, 1em) !important;
+  }
+}

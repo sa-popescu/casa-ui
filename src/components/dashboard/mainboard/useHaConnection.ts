@@ -9,6 +9,28 @@ import { administrativeAccessFor, useAdminGuards, type HaApiCaller } from './use
 
 type Notify = (type: 'info' | 'warning' | 'alert', message: string) => string;
 
+type LanguageApiCall = (message: Record<string, unknown>, options?: { reportError?: boolean }) => Promise<unknown>;
+
+/** The language a Home Assistant user reads in: their profile's, else the server's; null when neither says. */
+export async function readHomeAssistantLanguage(callApi: LanguageApiCall): Promise<string | null> {
+  const textOf = (value: unknown) => (typeof value === 'string' && value.trim() ? value : null);
+  try {
+    const userData = (await callApi({ type: 'frontend/get_user_data', key: 'language' }, { reportError: false })) as
+      | { value?: { language?: unknown } | null }
+      | null;
+    const own = textOf(userData?.value?.language);
+    if (own) return own;
+  } catch {
+    // An older server or a refused key: the server's language still tells.
+  }
+  try {
+    const config = (await callApi({ type: 'get_config' }, { reportError: false })) as { language?: unknown } | null;
+    return textOf(config?.language);
+  } catch {
+    return null;
+  }
+}
+
 /**
  * The board's connection to Home Assistant: the panel bridge when Casa UI runs
  * inside the Home Assistant panel, the direct websocket otherwise. Everything
@@ -35,15 +57,29 @@ export function useHaConnection({
   const haStatus = activeHaConnection.status;
   const isHaConnected = haStatus === 'connected';
 
-  useEffect(() => {
-    setHomeAssistantLocale(isHaManagedByParent ? panelHaBridgeConnection.locale : null);
-  }, [isHaManagedByParent, panelHaBridgeConnection.locale, setHomeAssistantLocale]);
-
   const { accessRef, callHaService, callHaApi, callHaRest } = useAdminGuards({
     rawCallService: activeHaConnection.callService,
     rawCallApi: activeHaConnection.callApi,
     rawCallRest: activeHaConnection.callRest,
   });
+
+  // The panel hands Home Assistant's language over; a direct connection (the
+  // installed app) asks for it: the user's own choice, else the server's.
+  const [directLocale, setDirectLocale] = useState<string | null>(null);
+  useEffect(() => {
+    if (isHaManagedByParent || !isHaConnected) return;
+    let cancelled = false;
+    void readHomeAssistantLanguage(callHaApi).then((language) => {
+      if (!cancelled) setDirectLocale(language);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [callHaApi, isHaConnected, isHaManagedByParent]);
+  useEffect(() => {
+    if (isHaManagedByParent) setHomeAssistantLocale(panelHaBridgeConnection.locale);
+    else if (directLocale) setHomeAssistantLocale(directLocale);
+  }, [directLocale, isHaManagedByParent, panelHaBridgeConnection.locale, setHomeAssistantLocale]);
   const haCurrentUser = useHaIdentityRevalidation({
     isConnected: isHaConnected,
     callApi: callHaApi,

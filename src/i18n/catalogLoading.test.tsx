@@ -110,13 +110,13 @@ describe('readStartupLocales', () => {
     window.localStorage.removeItem('casaui.language.homeAssistantHint.v1');
   });
 
-  it('fetches the language Home Assistant chose last time alongside the browser one', async () => {
+  it('starts in the language Home Assistant chose last time', async () => {
     store.registerCatalog('en', localeFile('en'));
     store.registerCatalog('ro', localeFile('ro'));
     const { result } = renderI18n();
     act(() => result.current.setHomeAssistantLocale('ro-RO'));
     expect(result.current.locale).toBe('ro');
-    expect(i18n.readStartupLocales()).toEqual({ initial: 'en', likelyNext: 'ro' });
+    expect(i18n.readStartupLocales()).toEqual({ initial: 'ro', likelyNext: null });
     window.localStorage.removeItem('casaui.language.homeAssistantHint.v1');
   });
 });
