@@ -589,7 +589,9 @@
       };
       // The calendars, kept in memory from the snapshot's answer (casaui/calendar/events).
       case 'casaui/calendar/events': {
-        const seeded = snapshot['casaui/calendar/events'] ?? { calendars: [], events: [] };
+        // A snapshot without it stands for an older integration: the app reads calendar.get_events instead.
+        const seeded = snapshot['casaui/calendar/events'];
+        if (!seeded) throw new Error(`dev harness: no answer for ${message.type}`);
         harnessCalendar.events ??= seeded.events.map((event) => ({ ...event }));
         const from = Date.parse(message.start);
         const to = Date.parse(message.end);
