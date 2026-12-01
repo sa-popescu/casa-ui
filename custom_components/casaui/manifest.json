@@ -1,7 +1,7 @@
 {
   "domain": "casaui",
   "name": "Casa UI",
-  "after_dependencies": ["backup", "hassio", "media_source"],
+  "after_dependencies": ["assist_pipeline", "backup", "energy", "hassio", "media_source", "network"],
   "codeowners": ["@sa-popescu"],
   "config_flow": true,
   "dependencies": ["frontend", "http", "panel_custom", "websocket_api"],
