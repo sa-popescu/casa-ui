@@ -14,6 +14,10 @@
   Home Assistant's own reason instead of a generic "try again".
 - Contract, meter and invoice numbers in a device's readings are shown as
   written ("8001316650"), no longer grouped like a quantity.
+- The weather forecast is no longer asked for while the weather entity is
+  unavailable (a template weather such as MotoMeteo while Home Assistant
+  starts), which logged "did not match any entities" errors. It is asked for
+  as soon as the entity is back.
 
 ## 1.23.2 - 2026-12-01
 
