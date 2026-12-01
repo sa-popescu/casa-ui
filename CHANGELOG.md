@@ -22,6 +22,38 @@
   casaui/ha/voice*, casaui/ha/template, casaui/ha/action, casaui/ha/server),
   administrators only; the panel bridge passes each only in its documented
   shape.
+## 1.20.1 - 2026-12-01
+
+### Added
+
+- An assistant connected through Home Assistant's Model Context Protocol
+  Server can now administer Home Assistant for an administrator, so nobody
+  has to open Home Assistant for it: casaui_ha_commands and casaui_ha_command
+  run Home Assistant's own commands (integration entries, the Marketplace,
+  the registries), and casaui_config_file_read and casaui_config_file_write
+  change YAML configuration. Every write keeps the old file under
+  .casaui/backups, and is undone when Home Assistant's configuration check
+  finds a new error. Every change is written to .casaui/admin_audit.jsonl.
+  secrets.yaml and .storage stay off limits; subscriptions are refused.
+
+### Fixed
+
+- e-bloc.ro: signing in from Settings no longer leaves an "Unclosed client
+  session" error in Home Assistant's log, nor the warning that Casa UI closes
+  Home Assistant's shared web session. The e-bloc.ro client now has a session
+  of its own on Home Assistant's connection pool and closes it properly.
+- e-bloc.ro: sensor.date_client keeps only the latest 24 rows of the
+  portal's month-by-month list (the portal returns every month since 2010),
+  and that list is no longer written to the history, so the recorder's
+  "attributes exceed maximum size of 16384 bytes" warning is gone.
+- The "connection to Home Assistant keeps dropping" report no longer counts
+  the drops of the Home Assistant app in the background, or right after it
+  comes back: the app closes its connection there on purpose.
+- Updates centre: an update the Marketplace refuses because the integration
+  was renamed (Gree A/C 4.x to 5.0) now says so in plain words, with what to
+  do, instead of Home Assistant's English sentence.
+- The assistant's Home Assistant problems tool also lists the repairs Home
+  Assistant still stores but no longer raises, marked inactive.
 
 ## 1.20.0 - 2026-12-01
 

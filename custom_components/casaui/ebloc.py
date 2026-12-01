@@ -16,6 +16,7 @@ from datetime import timedelta
 import logging
 from typing import Any
 
+import aiohttp
 from aiohttp import CookieJar
 import voluptuous as vol
 
@@ -24,7 +25,7 @@ from homeassistant.const import ATTR_ENTITY_ID, CONF_PASSWORD, CONF_USERNAME
 from homeassistant.core import HomeAssistant, ServiceCall, callback
 from homeassistant.exceptions import HomeAssistantError, ServiceValidationError
 from homeassistant.helpers import config_validation as cv, entity_registry as er, issue_registry as ir
-from homeassistant.helpers.aiohttp_client import async_create_clientsession
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.device_registry import DeviceEntryType, DeviceInfo
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
@@ -53,6 +54,8 @@ UPDATE_INTERVAL = timedelta(hours=3)
 DATA_EBLOC = "ebloc_coordinators"
 SERVICE_SUBMIT_INDEX = "ebloc_submit_index"
 ATTR_INDEX = "index"
+# The newest rows of the portal's debts list kept in sensor.date_client's attributes.
+MAX_DEBT_ROWS = 24
 
 SUBMIT_INDEX_SCHEMA = vol.Schema(
     {
@@ -64,9 +67,17 @@ SUBMIT_INDEX_SCHEMA = vol.Schema(
 
 def new_client(hass: HomeAssistant, username: str, password: str) -> EblocClient:
     """A client with a cookie jar of its own: the portal's session must not leak into Home Assistant's shared one."""
-    # auto_cleanup=False: the entry closes it on unload (async_unload_ebloc), so
-    # reloads do not pile up sessions until Home Assistant stops.
-    session = async_create_clientsession(hass, auto_cleanup=False, cookie_jar=CookieJar())
+    # A session of our own on Home Assistant's connection pool. Not one from
+    # async_create_clientsession: Home Assistant forbids closing those (the
+    # warning "closes the Home Assistant aiohttp session") and every sign-in
+    # check then left an "Unclosed client session" behind. connector_owner=False
+    # keeps the shared pool open when this session is closed on unload
+    # (async_unload_ebloc) or after a sign-in check (ebloc_ws._sign_in).
+    session = aiohttp.ClientSession(
+        connector=async_get_clientsession(hass).connector,
+        connector_owner=False,
+        cookie_jar=CookieJar(),
+    )
     return EblocClient(session, username, password)
 
 
@@ -243,7 +254,10 @@ def ebloc_account_attributes(data: EblocApartmentData) -> dict[str, Any]:
         "Luna afișată": data.billed_month,
     }
     if data.debts:
+        # The portal lists every month since the association joined (hundreds
+        # of rows back to 2010); the attribute keeps the latest ones.
+        latest = sorted(data.debts, key=lambda debt: debt.month or "", reverse=True)[:MAX_DEBT_ROWS]
         attributes["Datorii"] = [
-            {"Luna": debt.month, "Descriere": debt.title, "Sumă": debt.amount} for debt in data.debts
+            {"Luna": debt.month, "Descriere": debt.title, "Sumă": debt.amount} for debt in latest
         ]
     return {key: value for key, value in attributes.items() if value is not None}

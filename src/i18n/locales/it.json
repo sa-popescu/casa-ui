@@ -5134,6 +5134,7 @@
   "settings.updates.available": "Aggiornamento disponibile",
   "settings.updates.back": "Indietro",
   "settings.updates.current": "Tutto aggiornato",
+  "settings.updates.domainChanged": "Questa versione ha rinominato l’integrazione ({from} → {to}), quindi non si aggiorna direttamente. Rimuovi la vecchia integrazione e le sue voci, poi aggiungi quella nuova.",
   "settings.updates.install": "Aggiorna",
   "settings.updates.installAll": "Aggiorna tutto ({count})",
   "settings.updates.installFailed": "Aggiornamento non avviato.",

@@ -62,6 +62,9 @@ class EblocAccountSensor(EblocEntity, SensorEntity):
     _attr_native_unit_of_measurement = "RON"
     _attr_suggested_display_precision = 2
     _attr_icon = "mdi:home-city"
+    # The month-by-month list is for a look at the entity, not for history:
+    # recorded, it pushed the attributes past the recorder's 16 KB limit.
+    _unrecorded_attributes = frozenset({"Datorii"})
 
     def __init__(self, coordinator: EblocCoordinator) -> None:
         super().__init__(coordinator, "account", "Date client")

@@ -5134,6 +5134,7 @@
   "settings.updates.available": "Mise à jour disponible",
   "settings.updates.back": "Retour",
   "settings.updates.current": "À jour",
+  "settings.updates.domainChanged": "Cette version a renommé l’intégration ({from} → {to}) : la mise à jour directe est impossible. Supprimez l’ancienne intégration et ses entrées, puis ajoutez la nouvelle.",
   "settings.updates.install": "Mettre à jour",
   "settings.updates.installAll": "Tout mettre à jour ({count})",
   "settings.updates.installFailed": "La mise à jour n’a pas démarré.",
