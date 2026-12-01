@@ -370,6 +370,25 @@ describe('client log collector', () => {
     expect(collector.snapshot().pending).toHaveLength(1);
   });
 
+  it('does not count drops while the page is in the background or just back', () => {
+    let away = true;
+    const { collector } = setup({ pageAway: () => away });
+    const cycle = () => {
+      collector.noteConnectionStatus('bridge', 'connected');
+      collector.noteConnectionStatus('bridge', 'reconnecting');
+    };
+    cycle();
+    cycle();
+    cycle();
+    cycle();
+    expect(collector.snapshot().pending).toEqual([]);
+    away = false;
+    cycle();
+    cycle();
+    cycle();
+    expect(collector.snapshot().pending).toHaveLength(1);
+  });
+
   it('holds at most forty problems and never throws, even without storage', () => {
     const storage = new MemoryStorage();
     storage.failWrites = true;

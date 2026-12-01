@@ -4977,6 +4977,7 @@
   "settings.updates.available": "Update available",
   "settings.updates.back": "Back",
   "settings.updates.current": "Up to date",
+  "settings.updates.domainChanged": "This version renamed the integration ({from} → {to}), so it cannot update in place. Remove the old integration and its entries, then add the new one.",
   "settings.updates.install": "Update",
   "settings.updates.installAll": "Update all ({count})",
   "settings.updates.installFailed": "Update did not start.",

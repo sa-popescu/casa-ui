@@ -91,10 +91,12 @@ def _update_rows(hass: HomeAssistant) -> list[dict[str, Any]]:
 def _repair_rows(hass: HomeAssistant) -> list[dict[str, Any]]:
     rows = []
     for issue in ir.async_get(hass).issues.values():
-        if not issue.active:
-            continue
         rows.append(
             {
+                # Inactive repairs are ones Home Assistant still stores but no
+                # integration raised since the start; its Repairs page can
+                # still ask their integration's words (a removed one warns).
+                "active": issue.active,
                 "domain": issue.domain,
                 "issue_id": issue.issue_id,
                 "translation_key": issue.translation_key,

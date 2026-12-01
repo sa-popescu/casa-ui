@@ -76,6 +76,12 @@ export type ClientLogEnvironment = {
   /** The page when nothing told the collector the route, e.g. before the shell mounts. */
   fallbackRoute: () => string;
   deviceLabel: () => string | null;
+  /**
+   * The page is in the background, or came back from it a moment ago. The
+   * Home Assistant app closes its connection while it is in the background
+   * (iOS freezes it), so a drop then is expected, not a connection problem.
+   */
+  pageAway?: () => boolean;
 };
 
 // The reasons a command failure counts: Home Assistant refused it, the call
@@ -369,6 +375,7 @@ export function createClientLogCollector(environment: ClientLogEnvironment) {
     const previous = lastConnectionStatus.get(source);
     lastConnectionStatus.set(source, status);
     if (disabled || previous !== 'connected' || !CONNECTION_DROP_STATUSES.has(status)) return;
+    if (environment.pageAway?.()) return;
     reportRepeated(recordSignal(connectionDrops, source), {
       kind: 'bridge',
       level: 'warning',

@@ -64,6 +64,17 @@ function fallbackRoute(): string {
 }
 
 let installed = false;
+// When the page last came back to the foreground. The Home Assistant app
+// drops its connection in the background and reconnects on return, so drops
+// around then are not reported (see ClientLogEnvironment.pageAway).
+const PAGE_RETURN_GRACE_MS = 20_000;
+let pageShownAt = 0;
+
+function pageAway(): boolean {
+  if (typeof document === 'undefined') return false;
+  if (document.visibilityState === 'hidden') return true;
+  return Date.now() - pageShownAt < PAGE_RETURN_GRACE_MS;
+}
 
 const collector = createClientLogCollector({
   now: () => Date.now(),
@@ -74,6 +85,7 @@ const collector = createClientLogCollector({
   userAgent: () => (typeof navigator === 'undefined' ? '' : navigator.userAgent),
   fallbackRoute,
   deviceLabel: readDeviceLabel,
+  pageAway,
 });
 
 export function isChunkLoadMessage(message: string): boolean {
@@ -186,8 +198,12 @@ export function installClientLogCollector(target: Window = window): () => void {
   const onVisibility = () => {
     // Hidden: the page may be frozen or closed next. Shown again: the
     // connection resynchronizes first, then whatever waits is sent.
-    if (target.document.visibilityState === 'hidden') collector.persist();
-    else collector.flushSoon();
+    if (target.document.visibilityState === 'hidden') {
+      collector.persist();
+    } else {
+      pageShownAt = Date.now();
+      collector.flushSoon();
+    }
   };
 
   target.addEventListener('error', onError);

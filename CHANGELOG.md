@@ -1,5 +1,26 @@
 # Changelog
 
+## 1.19.1 - 2026-12-01
+
+### Fixed
+
+- e-bloc.ro: signing in from Settings no longer leaves an "Unclosed client
+  session" error in Home Assistant's log, nor the warning that Casa UI closes
+  Home Assistant's shared web session. The e-bloc.ro client now has a session
+  of its own on Home Assistant's connection pool and closes it properly.
+- e-bloc.ro: sensor.date_client keeps only the latest 24 rows of the
+  portal's month-by-month list (the portal returns every month since 2010),
+  and that list is no longer written to the history, so the recorder's
+  "attributes exceed maximum size of 16384 bytes" warning is gone.
+- The "connection to Home Assistant keeps dropping" report no longer counts
+  the drops of the Home Assistant app in the background, or right after it
+  comes back: the app closes its connection there on purpose.
+- Updates centre: an update the Marketplace refuses because the integration
+  was renamed (Gree A/C 4.x to 5.0) now says so in plain words, with what to
+  do, instead of Home Assistant's English sentence.
+- The assistant's Home Assistant problems tool also lists the repairs Home
+  Assistant still stores but no longer raises, marked inactive.
+
 ## 1.19.0 - 2026-12-01
 
 ### Added
