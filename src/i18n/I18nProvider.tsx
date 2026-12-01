@@ -46,10 +46,10 @@ const FALLBACK_LOCALES: readonly AppLocale[] = ['en'];
 export const LANGUAGE_STORAGE_KEY = 'casaui.language.v1';
 
 /**
- * The language Home Assistant asked for last time. It is only a download hint:
- * the app starts in the device choice or the browser language as before, and
- * this lets main.tsx fetch Home Assistant's language alongside, so the switch
- * is immediate when the panel reports it. Device-local, never backed up.
+ * The language Home Assistant asked for last time. Without a device choice the
+ * app starts in it (before the browser's), so the installed app opens in the
+ * user's Home Assistant language even before it connects. Device-local, never
+ * backed up.
  */
 export const HOME_ASSISTANT_LANGUAGE_HINT_KEY = 'casaui.language.homeAssistantHint.v1';
 
@@ -142,14 +142,13 @@ function rememberHomeAssistantLocale(locale: AppLocale) {
 
 /**
  * The languages to fetch before the first render: `initial` is exactly the one
- * I18nProvider will start in, `likelyNext` the one Home Assistant chose last
- * time when the device has no explicit choice and it differs.
+ * I18nProvider will start in (the device choice, else Home Assistant's from
+ * last time, else the browser's). `likelyNext` stays for main.tsx, now always
+ * null.
  */
 export function readStartupLocales(): { initial: AppLocale; likelyNext: AppLocale | null } {
-  const explicit = readStoredLocale();
-  const initial = explicit ?? detectBrowserLocale();
-  const hinted = explicit ? null : readStoredLocale(HOME_ASSISTANT_LANGUAGE_HINT_KEY);
-  return { initial, likelyNext: hinted && hinted !== initial ? hinted : null };
+  const initial = readStoredLocale() ?? readStoredLocale(HOME_ASSISTANT_LANGUAGE_HINT_KEY) ?? detectBrowserLocale();
+  return { initial, likelyNext: null };
 }
 
 /**
@@ -312,7 +311,11 @@ export function formatDateForLocale(locale: string, value: Date | number, option
 
 export function I18nProvider({ children }: { children: ReactNode }) {
   const [explicitLocale, setExplicitLocale] = useState<AppLocale | null>(() => readStoredLocale());
-  const [homeAssistantLocale, setHomeAssistantLocaleState] = useState<AppLocale | null>(null);
+  // Home Assistant's language from last time, until it says again: the
+  // installed app's sign-in and first screen open in it, not the phone's.
+  const [homeAssistantLocale, setHomeAssistantLocaleState] = useState<AppLocale | null>(() =>
+    readStoredLocale(HOME_ASSISTANT_LANGUAGE_HINT_KEY),
+  );
   const [browserLocale] = useState(detectBrowserLocale);
   const requestedLocale = explicitLocale ?? homeAssistantLocale ?? browserLocale;
 
