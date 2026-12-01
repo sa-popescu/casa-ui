@@ -1,6 +1,17 @@
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import {
+  CALENDAR_CREATE_TYPE,
+  CALENDAR_DELETE_TYPE,
+  CALENDAR_EVENTS_TYPE,
+  CALENDAR_UPDATE_TYPE,
+  type CalendarEventInput,
+  type CalendarScope,
+} from '../../../services/calendarProtocol';
+import {
+  parseCalendarAnswer,
   parseCalendarEvents,
+  readOnlyCalendarInfo,
+  type CalendarInfo,
   parseTodoItems,
   type AgendaEvent,
   type AgendaSource,
@@ -14,6 +25,41 @@ import {
  * already lets through: reading with return_response, writing one item.
  * Any calendar entity answers the same way (local, Google, CalDAV/iCloud).
  */
+
+/**
+ * The events with their ids and each calendar's colour and abilities, from
+ * Casa UI's integration (casaui/calendar/events); from Home Assistant's own
+ * action, read-only, when the integration does not answer it (an older one).
+ */
+export async function fetchCalendars(
+  callApi: DashboardHaApiCaller,
+  calendars: readonly AgendaSource[],
+  start: Date,
+  end: Date,
+): Promise<{ events: AgendaEvent[]; info: CalendarInfo[] } | null> {
+  if (calendars.length === 0) return { events: [], info: [] };
+  try {
+    const response = await callApi(
+      {
+        type: CALENDAR_EVENTS_TYPE,
+        entity_ids: calendars.slice(0, 30).map((calendar) => calendar.entityId),
+        start: start.toISOString(),
+        end: end.toISOString(),
+      },
+      { throwOnError: true, reportError: false },
+    );
+    if (response != null) return parseCalendarAnswer(response, calendars);
+  } catch {
+    // An older integration: read the events without their ids below.
+  }
+  const events = await fetchCalendarEvents(callApi, calendars, start, end);
+  if (!events) return null;
+  const info = readOnlyCalendarInfo(calendars);
+  return {
+    events: events.map((event) => ({ ...event, color: info.find((entry) => entry.entityId === event.calendarId)?.color ?? '' })),
+    info,
+  };
+}
 
 export async function fetchCalendarEvents(
   callApi: DashboardHaApiCaller,
@@ -72,4 +118,26 @@ export function setTodoItemStatus(callApi: DashboardHaApiCaller, entityId: strin
 
 export function removeTodoItem(callApi: DashboardHaApiCaller, entityId: string, uid: string) {
   return todoAction(callApi, entityId, 'remove_item', { item: uid });
+}
+
+export function createCalendarEvent(callApi: DashboardHaApiCaller, entityId: string, event: CalendarEventInput) {
+  return callApi({ type: CALENDAR_CREATE_TYPE, entity_id: entityId, event }, { throwOnError: true, reportError: false });
+}
+
+function eventRef(event: AgendaEvent, scope: CalendarScope) {
+  return {
+    entity_id: event.calendarId,
+    uid: event.uid,
+    scope,
+    ...(event.recurrenceId ? { recurrence_id: event.recurrenceId } : {}),
+    ...(event.rawStart.length >= 10 && event.rawStart.length <= 40 ? { original_start: event.rawStart } : {}),
+  };
+}
+
+export function updateCalendarEvent(callApi: DashboardHaApiCaller, event: AgendaEvent, scope: CalendarScope, input: CalendarEventInput) {
+  return callApi({ type: CALENDAR_UPDATE_TYPE, ...eventRef(event, scope), event: input }, { throwOnError: true, reportError: false });
+}
+
+export function deleteCalendarEvent(callApi: DashboardHaApiCaller, event: AgendaEvent, scope: CalendarScope) {
+  return callApi({ type: CALENDAR_DELETE_TYPE, ...eventRef(event, scope) }, { throwOnError: true, reportError: false });
 }

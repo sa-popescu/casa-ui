@@ -2,7 +2,17 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import type { DashboardHaApiCaller } from '../../../services/haDashboardConfigurationRepository';
 import type { HaEntityStateMap } from '../../../types/ha';
-import { addTodoItem, fetchCalendarEvents, fetchTodoLists, removeTodoItem, setTodoItemStatus } from './agendaClient';
+import { calendarErrorCode, type CalendarErrorCode, type CalendarEventInput, type CalendarScope } from '../../../services/calendarProtocol';
+import {
+  addTodoItem,
+  createCalendarEvent,
+  deleteCalendarEvent,
+  fetchCalendars,
+  fetchTodoLists,
+  removeTodoItem,
+  setTodoItemStatus,
+  updateCalendarEvent,
+} from './agendaClient';
 import {
   AGENDA_DAYS,
   addDays,
@@ -11,6 +21,7 @@ import {
   startOfDay,
   type AgendaEvent,
   type AgendaSource,
+  type CalendarInfo,
   type TodoList,
   type TodoStatus,
 } from './agendaModel';
@@ -24,8 +35,12 @@ const sameSources = (left: Sources, right: Sources) =>
   JSON.stringify(left) === JSON.stringify(right);
 const selectSources = (states: HaEntityStateMap) => selectAgendaSources(states);
 
+export type CalendarChange = { ok: true } | { ok: false; code: CalendarErrorCode | null };
+
 export type Agenda = {
   calendars: AgendaSource[];
+  /** Each calendar's colour and what can be done in it; read-only until read. */
+  calendarInfo: CalendarInfo[];
   lists: AgendaSource[];
   /** Null until read, or when Home Assistant did not answer. */
   events: AgendaEvent[] | null;
@@ -35,6 +50,9 @@ export type Agenda = {
   addItem: (entityId: string, summary: string) => Promise<boolean>;
   setItemStatus: (entityId: string, uid: string, status: TodoStatus) => Promise<boolean>;
   removeItem: (entityId: string, uid: string) => Promise<boolean>;
+  createEvent: (entityId: string, input: CalendarEventInput) => Promise<CalendarChange>;
+  updateEvent: (event: AgendaEvent, scope: CalendarScope, input: CalendarEventInput) => Promise<CalendarChange>;
+  deleteEvent: (event: AgendaEvent, scope: CalendarScope) => Promise<CalendarChange>;
 };
 
 /**
@@ -47,6 +65,7 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
   const sources = useEntityStates(selectSources, sameSources, { raw: true });
   const fingerprint = useEntityStates(agendaFingerprint, Object.is, { raw: true });
   const [events, setEvents] = useState<AgendaEvent[] | null>(null);
+  const [calendarInfo, setCalendarInfo] = useState<CalendarInfo[]>([]);
   const [todo, setTodo] = useState<TodoList[] | null>(null);
   const [tick, setTick] = useState(0);
   const [today, setToday] = useState(() => startOfDay(new Date()).getTime());
@@ -69,11 +88,14 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
     let cancelled = false;
     const from = new Date(today);
     void Promise.all([
-      fetchCalendarEvents(callApi, sources.calendars, from, addDays(from, AGENDA_DAYS)).catch(() => null),
+      fetchCalendars(callApi, sources.calendars, from, addDays(from, AGENDA_DAYS)).catch(() => null),
       fetchTodoLists(callApi, sources.lists).catch(() => null),
     ]).then(([nextEvents, nextTodo]) => {
       if (cancelled || current !== generation.current) return;
-      if (nextEvents) setEvents(nextEvents);
+      if (nextEvents) {
+        setEvents(nextEvents.events);
+        setCalendarInfo(nextEvents.info);
+      }
       if (nextTodo) setTodo(nextTodo);
     });
     return () => {
@@ -125,6 +147,60 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
     [change],
   );
 
+  const changeCalendar = useCallback(
+    async (send: (api: DashboardHaApiCaller) => Promise<unknown>): Promise<CalendarChange> => {
+      if (!callApi) return { ok: false, code: null };
+      try {
+        await send(callApi);
+        return { ok: true };
+      } catch (error) {
+        return { ok: false, code: calendarErrorCode(error) };
+      } finally {
+        reload();
+      }
+    },
+    [callApi, reload],
+  );
+  const createEvent = useCallback(
+    (entityId: string, input: CalendarEventInput) => changeCalendar((api) => createCalendarEvent(api, entityId, input)),
+    [changeCalendar],
+  );
+  const updateEvent = useCallback(
+    (event: AgendaEvent, scope: CalendarScope, input: CalendarEventInput) =>
+      changeCalendar((api) => updateCalendarEvent(api, event, scope, input)),
+    [changeCalendar],
+  );
+  const deleteEvent = useCallback(
+    async (event: AgendaEvent, scope: CalendarScope) => {
+      const result = await changeCalendar((api) => deleteCalendarEvent(api, event, scope));
+      if (result.ok) {
+        // Gone at once; the read that follows brings back whatever the calendar still has.
+        setEvents((list) =>
+          list?.filter((entry) =>
+            entry.calendarId !== event.calendarId ||
+            entry.uid !== event.uid ||
+            (scope === 'this' && entry.recurrenceId !== event.recurrenceId),
+          ) ?? list,
+        );
+      }
+      return result;
+    },
+    [changeCalendar],
+  );
+
   const from = useMemo(() => new Date(today), [today]);
-  return { calendars: sources.calendars, lists: sources.lists, events, todo, from, addItem, setItemStatus, removeItem };
+  return {
+    calendars: sources.calendars,
+    calendarInfo,
+    lists: sources.lists,
+    events,
+    todo,
+    from,
+    addItem,
+    setItemStatus,
+    removeItem,
+    createEvent,
+    updateEvent,
+    deleteEvent,
+  };
 }

@@ -6,3 +6,6 @@
 # and the rest of Home Assistant's own test tools. Move it together with
 # HA_VERSION in .github/workflows/real-ha-e2e.yml and with requirements-plain.txt.
 pytest-homeassistant-custom-component==0.13.367
+# Home Assistant's CalDAV integration brings this one on a real install; the
+# tests of calendar_caldav.py read and write iCalendar with it.
+icalendar==6.3.1

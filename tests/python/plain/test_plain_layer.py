@@ -42,6 +42,7 @@ INTEGRATION_DIRECTORY = Path(casaui_plain.__path__[0])
 PLAIN_MODULES: dict[str, frozenset[str]] = {
     "app_host": frozenset({"aiohttp"}),
     "automation_yaml_text": frozenset(),
+    "calendar_caldav": frozenset(),
     "client_reports": frozenset(),
     "const": frozenset(),
     "ebloc_api": frozenset({"aiohttp"}),

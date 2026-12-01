@@ -13,15 +13,49 @@ export const AGENDA_DAYS = 7;
 
 export type AgendaSource = { entityId: string; name: string };
 
+/** What can be done in a calendar, as the integration says (casaui/calendar/events). */
+export type CalendarInfo = {
+  entityId: string;
+  name: string;
+  /** Home Assistant's colour for the calendar, or one of ours by its place. */
+  color: string;
+  canCreate: boolean;
+  canUpdate: boolean;
+  canDelete: boolean;
+  /** What "the whole series" changes: every occurrence, or this one and the ones after it. */
+  series: 'all' | 'future';
+};
+
 export type AgendaEvent = {
   calendarId: string;
   calendarName: string;
   summary: string;
   location: string;
+  description: string;
   start: Date;
   end: Date;
   allDay: boolean;
+  /** The calendar's colour; "" when the events were read without it. */
+  color: string;
+  /** The event's id in its calendar; "" when the calendar gave none (it cannot be changed then). */
+  uid: string;
+  /** Which occurrence of an event that repeats; "" for one that does not. */
+  recurrenceId: string;
+  rrule: string;
+  /** The start as the calendar wrote it, for finding the occurrence again. */
+  rawStart: string;
 };
+
+/** One colour per calendar without its own, by its place among the calendars. */
+export const CALENDAR_COLORS = ['#3B82F6', '#E63B7A', '#10B981', '#F59E0B', '#8B5CF6', '#06B6D4', '#EF4444', '#84CC16'] as const;
+
+export function fallbackCalendarColor(index: number) {
+  return CALENDAR_COLORS[((index % CALENDAR_COLORS.length) + CALENDAR_COLORS.length) % CALENDAR_COLORS.length] ?? '#3B82F6';
+}
+
+export function isRepeating(event: AgendaEvent) {
+  return Boolean(event.recurrenceId || event.rrule);
+}
 
 export type AgendaDay = { key: string; date: Date; events: AgendaEvent[] };
 
@@ -129,23 +163,101 @@ export function parseCalendarEvents(response: unknown, calendars: readonly Agend
       const end = parseCalendarTime(raw.end) ?? start;
       const summary = typeof raw.summary === 'string' ? raw.summary.trim() : '';
       if (!start || !end || !summary) continue;
-      events.push({
-        calendarId: calendar.entityId,
-        calendarName: calendar.name,
-        summary,
-        location: typeof raw.location === 'string' ? raw.location.trim() : '',
-        start: start.date,
-        end: end.date,
-        allDay: start.dateOnly,
-      });
+      events.push(eventFrom(raw, calendar, '', summary, start, end));
     }
   }
+  return sortEvents(events);
+}
+
+const text = (value: unknown) => (typeof value === 'string' ? value : '');
+
+function eventFrom(
+  raw: Record<string, unknown>,
+  calendar: AgendaSource,
+  color: string,
+  summary: string,
+  start: { date: Date; dateOnly: boolean },
+  end: { date: Date; dateOnly: boolean },
+): AgendaEvent {
+  return {
+    calendarId: calendar.entityId,
+    calendarName: calendar.name,
+    summary,
+    location: text(raw.location).trim(),
+    description: text(raw.description),
+    start: start.date,
+    end: end.date,
+    allDay: start.dateOnly,
+    color,
+    uid: text(raw.uid),
+    recurrenceId: text(raw.recurrence_id),
+    rrule: text(raw.rrule),
+    rawStart: text(raw.start),
+  };
+}
+
+function sortEvents(events: AgendaEvent[]) {
   return events.sort(
     (left, right) =>
       left.start.getTime() - right.start.getTime() ||
       Number(right.allDay) - Number(left.allDay) ||
       left.summary.localeCompare(right.summary),
   );
+}
+
+const COLOR = /^#[0-9a-fA-F]{3,8}$/;
+
+/**
+ * The integration's answer (casaui/calendar/events): every calendar with its
+ * colour and what can be done in it, and the events with their ids. A
+ * calendar the answer leaves out keeps its place colour and can only be read.
+ */
+export function parseCalendarAnswer(
+  response: unknown,
+  calendars: readonly AgendaSource[],
+): { events: AgendaEvent[]; info: CalendarInfo[] } {
+  const answer = isRecord(response) && isRecord(response.result) ? response.result : response;
+  const rawCalendars = isRecord(answer) && Array.isArray(answer.calendars) ? answer.calendars : [];
+  const rawEvents = isRecord(answer) && Array.isArray(answer.events) ? answer.events : [];
+  const info = calendars.map((calendar, index): CalendarInfo => {
+    const raw = rawCalendars.find((entry) => isRecord(entry) && entry.entity_id === calendar.entityId);
+    const record = isRecord(raw) ? raw : {};
+    return {
+      entityId: calendar.entityId,
+      name: calendar.name,
+      color: typeof record.color === 'string' && COLOR.test(record.color) ? record.color : fallbackCalendarColor(index),
+      canCreate: record.can_create === true,
+      canUpdate: record.can_update === true,
+      canDelete: record.can_delete === true,
+      series: record.series === 'all' ? 'all' : 'future',
+    };
+  });
+  const events: AgendaEvent[] = [];
+  for (const raw of rawEvents) {
+    if (!isRecord(raw)) continue;
+    const index = calendars.findIndex((calendar) => calendar.entityId === raw.entity_id);
+    const calendar = calendars[index];
+    if (!calendar) continue;
+    const start = parseCalendarTime(raw.start);
+    const end = parseCalendarTime(raw.end) ?? start;
+    const summary = text(raw.summary).trim();
+    if (!start || !end || !summary) continue;
+    events.push(eventFrom(raw, calendar, info[index]?.color ?? '', summary, start, end));
+  }
+  return { events: sortEvents(events), info };
+}
+
+/** Read-only calendars as the older answer gives them: their place colour, nothing to change. */
+export function readOnlyCalendarInfo(calendars: readonly AgendaSource[]): CalendarInfo[] {
+  return calendars.map((calendar, index) => ({
+    entityId: calendar.entityId,
+    name: calendar.name,
+    color: fallbackCalendarColor(index),
+    canCreate: false,
+    canUpdate: false,
+    canDelete: false,
+    series: 'future',
+  }));
 }
 
 /**

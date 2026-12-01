@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.24.0 - 2026-12-01
+
+### Added
+
+- Events can be added, changed and deleted from the Calendar sheet (Home's
+  calendar card and More › Calendar): "Add event", or tap an event. An
+  iCloud calendar (Home Assistant's CalDAV integration, which only adds
+  events) is changed and deleted by Casa UI itself, over the CalDAV
+  connection Home Assistant already holds. For an event that repeats, the
+  change or the deletion is for that one occurrence or for the whole series.
+- A calendar Home Assistant can only read (holidays, a subscribed calendar)
+  says so on the event, with nothing to change.
+- Every event shows which calendar it comes from: a dot in the calendar's
+  colour (Home Assistant's calendar colour) and its name, on the Calendar
+  sheet and on Home's calendar card, with a legend of the calendars.
+
 ## 1.23.4 - 2026-12-01
 
 ### Fixed
