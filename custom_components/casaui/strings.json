@@ -18,15 +18,18 @@
         "description": "Optional sidebar entries. Changes apply right away.",
         "data": {
           "baby_monitor_panel": "Baby monitor in the sidebar",
-          "baby_monitor_title": "Sidebar title of the baby monitor"
+          "baby_monitor_title": "Sidebar title of the baby monitor",
+          "app_hostnames": "Casa UI's own addresses"
         },
         "data_description": {
-          "baby_monitor_panel": "Shows the baby monitor as its own sidebar entry at /bebe. It needs the WebRTC Camera integration and a go2rtc stream named bebe (see the documentation)."
+          "baby_monitor_panel": "Shows the baby monitor as its own sidebar entry at /bebe. It needs the WebRTC Camera integration and a go2rtc stream named bebe (see the documentation).",
+          "app_hostnames": "Hostnames that open Casa UI as an app instead of Home Assistant, separated by commas (for example casaui.example.com). Point them at Home Assistant first (for example as an additional host of the Cloudflared app). Applies after Home Assistant's next start the first time."
         }
       }
     },
     "error": {
-      "invalid_title": "The title cannot be empty or longer than 40 characters."
+      "invalid_title": "The title cannot be empty or longer than 40 characters.",
+      "invalid_hostname": "Not a valid hostname: write names only, like casaui.example.com."
     }
   },
   "entity": {

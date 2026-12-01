@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.23.0 - 2026-12-01
+
+### Added
+
+- Casa UI's own address: hostnames named in the integration's options
+  ("Casa UI's own addresses", for example casaui.bluemouse.cc) open the
+  installed app instead of Home Assistant. A page opened there (the address
+  typed, a link, the app starting, Home Assistant's own login page) lands on
+  /casaui_app/; the API, the websocket, the sign-in the app uses and Home
+  Assistant's pages inside a frame pass through. Changing the names applies
+  at once; the very first time, after Home Assistant's next start.
+
 ## 1.22.0 - 2026-12-01
 
 ### Added

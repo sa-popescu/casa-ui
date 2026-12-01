@@ -18,15 +18,18 @@
         "description": "Entrées facultatives de la barre latérale. Les modifications s'appliquent tout de suite.",
         "data": {
           "baby_monitor_panel": "Babyphone dans la barre latérale",
-          "baby_monitor_title": "Titre du babyphone dans la barre latérale"
+          "baby_monitor_title": "Titre du babyphone dans la barre latérale",
+          "app_hostnames": "Adresses propres de Casa UI"
         },
         "data_description": {
-          "baby_monitor_panel": "Affiche le babyphone comme entrée à part dans la barre latérale, sur /bebe. Il faut l'intégration WebRTC Camera et un flux go2rtc nommé bebe (voir la documentation)."
+          "baby_monitor_panel": "Affiche le babyphone comme entrée à part dans la barre latérale, sur /bebe. Il faut l'intégration WebRTC Camera et un flux go2rtc nommé bebe (voir la documentation).",
+          "app_hostnames": "Noms d'hôte qui ouvrent Casa UI comme une application au lieu de Home Assistant, séparés par des virgules (par exemple casaui.example.com). Faites-les d'abord pointer vers Home Assistant (par exemple comme hôte supplémentaire de l'application Cloudflared). La première fois, s'applique au prochain démarrage de Home Assistant."
         }
       }
     },
     "error": {
-      "invalid_title": "Le titre ne peut pas être vide ni dépasser 40 caractères."
+      "invalid_title": "Le titre ne peut pas être vide ni dépasser 40 caractères.",
+      "invalid_hostname": "Nom d'hôte non valide : écrivez seulement des noms, comme casaui.example.com."
     }
   },
   "entity": {

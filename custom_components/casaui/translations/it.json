@@ -18,15 +18,18 @@
         "description": "Voci facoltative nella barra laterale. Le modifiche si applicano subito.",
         "data": {
           "baby_monitor_panel": "Baby monitor nella barra laterale",
-          "baby_monitor_title": "Titolo del baby monitor nella barra laterale"
+          "baby_monitor_title": "Titolo del baby monitor nella barra laterale",
+          "app_hostnames": "Indirizzi propri di Casa UI"
         },
         "data_description": {
-          "baby_monitor_panel": "Mostra il baby monitor come voce a sé nella barra laterale, su /bebe. Richiede l'integrazione WebRTC Camera e uno stream go2rtc chiamato bebe (vedi la documentazione)."
+          "baby_monitor_panel": "Mostra il baby monitor come voce a sé nella barra laterale, su /bebe. Richiede l'integrazione WebRTC Camera e uno stream go2rtc chiamato bebe (vedi la documentazione).",
+          "app_hostnames": "Nomi host che aprono Casa UI come app invece di Home Assistant, separati da virgole (per esempio casaui.example.com). Prima puntali a Home Assistant (per esempio come host aggiuntivo dell'app Cloudflared). La prima volta si applica al prossimo avvio di Home Assistant."
         }
       }
     },
     "error": {
-      "invalid_title": "Il titolo non può essere vuoto né superare i 40 caratteri."
+      "invalid_title": "Il titolo non può essere vuoto né superare i 40 caratteri.",
+      "invalid_hostname": "Nome host non valido: scrivi solo nomi, come casaui.example.com."
     }
   },
   "entity": {

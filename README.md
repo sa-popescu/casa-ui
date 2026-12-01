@@ -98,6 +98,13 @@ browser's menu ("Install app", or "Add to Home Screen" on an iPhone) to get
 Casa UI's icon and a window of its own; it starts even when the network is
 not there yet.
 
+It can also have an address of its own, so nobody ever sees Home Assistant:
+point a hostname at Home Assistant (with the Cloudflared app, add it under
+"Additional hosts" with the service `http://homeassistant:8123`), then write
+it in the Casa UI integration's options under "Casa UI's own addresses". Any
+page opened on that address opens Casa UI; the first time, after Home
+Assistant's next start.
+
 ## Who can do what
 
 Casa UI uses the Home Assistant account you are signed in with. It never asks
