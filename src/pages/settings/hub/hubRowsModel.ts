@@ -11,6 +11,7 @@ import {
   Database,
   DownloadCloud,
   HeartPulse,
+  House,
   Languages,
   Layers3,
   Link2,
@@ -32,6 +33,7 @@ import { languageDisplayName, type AppLocale } from '../../../i18n/I18nProvider'
 import type { TranslationKey } from '../../../i18n/translations';
 import type { DashboardAppearanceMode } from '../../../theme/dashboardTheme';
 import type { HouseHealthSummary } from '../houseHealth/model/healthIssues';
+import { HA_SETTINGS_ROUTE } from '../homeAssistant/haSettingsRoutes';
 import { HOUSE_HEALTH_ROUTE } from '../houseHealth/useHouseHealthAttention';
 import type { SettingsHubGroupId, SettingsHubRowId } from '../settingsHub';
 import { APPEARANCE_LABEL_KEYS, type FormatNumber, type Translate } from '../settingsText';
@@ -253,6 +255,14 @@ export function describeHubRow(row: SettingsHubRowId, hub: HubRowContext, text: 
         value: statusLabel(hub.haStatus, t),
         tone: connectionTone(hub.haStatus),
         target: route('/settings/connections'),
+      };
+    case 'homeAssistant':
+      // The product's name, the same in every language.
+      return {
+        icon: House,
+        title: 'Home Assistant',
+        subtitle: t('haSettings.hub.rowSubtitle'),
+        target: route(HA_SETTINGS_ROUTE),
       };
     case 'devices':
       return {

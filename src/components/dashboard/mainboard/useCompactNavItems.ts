@@ -1,8 +1,9 @@
 import { useHiddenMenuModules } from '../../../services/menuModules';
 import { useCallback } from 'react';
-import { Activity, ExternalLink, PencilLine, Settings2, Tv, UserRound, Video } from 'lucide-react';
+import { Activity, House, PencilLine, Settings2, Tv, UserRound, Video } from 'lucide-react';
 import type { CompactNavItem } from '../../../compact/shell/CompactNavigation';
 import { TV_ROUTE } from '../../../compact/tv/tvRoute';
+import { HA_SETTINGS_ROUTE } from '../../../pages/settings/homeAssistant/haSettingsRoutes';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import type { SidebarQuickPath } from '../../../hooks/useProfileSettings';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -188,12 +189,17 @@ export function useCompactNavItems({
         onSelect: onToggleEdit,
       }
     : null;
-  // Leaves Casa UI for Home Assistant's settings, in the same window: the
-  // panel's iframe is on Home Assistant's own origin, so `_top` reaches it,
-  // and the root would come back here for an account whose default panel is
-  // Casa UI. The name is Home Assistant's own, the same in every language.
+  // Home Assistant's own settings, inside Casa UI: the integrations, repairs,
+  // bell, log and backups drawn by Casa UI, and every other Home Assistant
+  // page opened in a frame with the way back. The name is Home Assistant's
+  // own, the same in every language.
   const homeAssistantNavItem: CompactNavItem | null = showHomeAssistant
-    ? { id: 'home-assistant', label: 'Home Assistant', icon: ExternalLink, onSelect: () => void window.open('/config', '_top') }
+    ? {
+        id: 'home-assistant',
+        label: 'Home Assistant',
+        icon: House,
+        onSelect: () => navigation.navigateWithinDashboard(HA_SETTINGS_ROUTE),
+      }
     : null;
   const profileNavItem: CompactNavItem = {
     id: 'profile',

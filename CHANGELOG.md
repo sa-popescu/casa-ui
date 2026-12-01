@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.14.0 - 2026-12-01
+
+### Added
+
+- Home Assistant's own settings inside Casa UI, for administrators, so Home
+  Assistant's screens are no longer needed for the usual checks. Settings has
+  a Home Assistant row, and the Home Assistant entry of the menu opens it
+  instead of leaving Casa UI:
+  - Integrations: every integration with whether it works, why one did not
+    start, how many devices and entities it brings; Reload, Disable, Enable
+    and Delete (after a confirmation). Casa UI cannot switch itself off here.
+  - Repairs: what Home Assistant asks to fix, in the reader's language when
+    the integration has the words; Ignore and Show again, and the steps of a
+    fixable one in Home Assistant's own page.
+  - Notifications: the bell of Home Assistant, dismissed one by one or all.
+  - Errors and warnings: Home Assistant's log since its last start, with the
+    traceback, Copy and Clear.
+  - Backups: every backup on every backup location, Back up now, Download
+    (a link signed for one minute) and Delete.
+  - Every other Home Assistant page (adding an integration, add-ons, scenes,
+    scripts, helpers, people, zones, energy, voice, network, developer tools
+    and the rest) opens inside Casa UI with the way back to Settings.
+- The integration answers these through `casaui/ha/*` websocket commands,
+  administrators only; the panel bridge passes them in their exact shapes.
+
 ## 1.13.3 - 2026-12-01
 
 ### Changed

@@ -51,6 +51,7 @@ import { DEVICE_MESSAGE_TYPES, isDeviceMessageType, isValidDeviceMessage } from 
 import { MUSIC_MESSAGE_TYPES, isMusicMessageType, isValidMusicMessage } from './musicProtocol';
 import { LAST_REPORTED_TYPE, isValidLastReportedMessage } from './entityReports';
 import { CONSUMABLE_MESSAGE_TYPES, isConsumableMessageType, isValidConsumableMessage } from './consumablesProtocol';
+import { HA_ADMIN_MESSAGE_TYPES, isHaAdminMessageType, isValidHaAdminMessage } from './haAdminProtocol';
 import { isRecord } from '../utils/values';
 
 import {
@@ -158,6 +159,10 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // for its commands and sends the others a reload, a page or a message
   // (see validatePanelApiMessage and deviceProtocol.ts).
   ...DEVICE_MESSAGE_TYPES,
+  // Home Assistant's own settings for administrators: the integrations, the
+  // repairs, the bell, the log and the backups (see validatePanelApiMessage
+  // and haAdminProtocol.ts).
+  ...HA_ADMIN_MESSAGE_TYPES,
 ]);
 
 // The shape each shared document must have to be written, like the parent's
@@ -394,6 +399,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // Exactly the documented shape of each device command: a 32-character
     // device id, a flat state record, a Casa UI route, one line of text.
     return isValidDeviceMessage(message);
+  }
+  if (isHaAdminMessageType(message.type)) {
+    // Exactly the documented shape of each command: an entry id and one of
+    // four actions, a language, a repair, a notification, a backup id.
+    return isValidHaAdminMessage(message);
   }
   if (isMusicMessageType(message.type)) {
     // Exactly the documented shape of each library command: known kinds,

@@ -1,0 +1,74 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { describe, expect, it } from 'vitest';
+import { HA_ADMIN_MESSAGE_TYPES } from './haAdminProtocol';
+import { validatePanelApiMessage } from './panelBridgeAllowList';
+import { isDashboardAdministrativeApiMessage } from '../security/dashboardAccess';
+import { must } from '../test/must';
+
+// Evaluates the bridge that actually ships, like panelBridgeNotifications.test.ts.
+function loadBridge() {
+  const documentation = readFileSync(resolve(process.cwd(), 'docs/home-assistant-panel-bridge.md'), 'utf8');
+  const match = documentation.match(/```js\r?\n([\s\S]*?)\r?\n```/);
+  if (!match) throw new Error('The panel bridge source is missing from the documentation.');
+  const source = must(match[1], 'the panel bridge source').replace(
+    'customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
+    'if (!customElements.get("ha-dashboard-builder-panel")) customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);',
+  );
+  const factory = new Function(`${source}\nreturn { isValidWsMessage, ALLOWED_WS_TYPES };`) as () => {
+    isValidWsMessage: (message: unknown) => boolean;
+    ALLOWED_WS_TYPES: Set<string>;
+  };
+  return factory();
+}
+
+const bridge = loadBridge();
+
+// Every shape both ends must agree on: the parent refuses what the app would.
+const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
+  ['the summary', { type: 'casaui/ha/summary' }, true],
+  ['the integrations', { type: 'casaui/ha/integrations' }, true],
+  ['the integrations of one domain', { type: 'casaui/ha/integrations', domain: 'zha' }, false],
+  ['a reload', { type: 'casaui/ha/integration_action', entry_id: '01JABCDEF', action: 'reload' }, true],
+  ['a delete', { type: 'casaui/ha/integration_action', entry_id: '01JABCDEF', action: 'delete' }, true],
+  ['an unknown action', { type: 'casaui/ha/integration_action', entry_id: '01JABCDEF', action: 'update' }, false],
+  ['an entry id with a slash', { type: 'casaui/ha/integration_action', entry_id: '../x', action: 'reload' }, false],
+  ['the repairs in Romanian', { type: 'casaui/ha/repairs', language: 'ro' }, true],
+  ['the repairs in no language', { type: 'casaui/ha/repairs' }, false],
+  ['the repairs in a path', { type: 'casaui/ha/repairs', language: '../en' }, false],
+  ['a repair ignored', { type: 'casaui/ha/repair_ignore', domain: 'zha', issue_id: 'old_firmware', ignore: true }, true],
+  ['a repair ignored without a choice', { type: 'casaui/ha/repair_ignore', domain: 'zha', issue_id: 'old_firmware' }, false],
+  ['a repair of a strange domain', { type: 'casaui/ha/repair_ignore', domain: 'Z/HA', issue_id: 'x', ignore: true }, false],
+  ['the bell', { type: 'casaui/ha/notifications' }, true],
+  ['one notification dismissed', { type: 'casaui/ha/notification_dismiss', notification_id: 'config_entry_discovery' }, true],
+  ['every notification dismissed', { type: 'casaui/ha/notification_dismiss', notification_id: '*' }, true],
+  ['a notification id on two lines', { type: 'casaui/ha/notification_dismiss', notification_id: 'a\nb' }, false],
+  ['an empty notification id', { type: 'casaui/ha/notification_dismiss', notification_id: '' }, false],
+  ['the log', { type: 'casaui/ha/log' }, true],
+  ['the log of one logger', { type: 'casaui/ha/log', logger: 'zha' }, false],
+  ['the log cleared', { type: 'casaui/ha/log_clear' }, true],
+  ['the backups', { type: 'casaui/ha/backups' }, true],
+  ['a backup started', { type: 'casaui/ha/backup_create' }, true],
+  ['a backup started with a password', { type: 'casaui/ha/backup_create', password: 'x' }, false],
+  ['a backup deleted', { type: 'casaui/ha/backup_delete', backup_id: 'a1b2c3d4' }, true],
+  ['a backup downloaded', { type: 'casaui/ha/backup_download', backup_id: 'a1b2c3d4' }, true],
+  ['a backup id with a slash', { type: 'casaui/ha/backup_download', backup_id: 'a/../b' }, false],
+  ['a backup restored', { type: 'casaui/ha/backup_restore', backup_id: 'a1b2c3d4' }, false],
+];
+
+describe('panel bridge: Home Assistant settings', () => {
+  it('allows the same commands on both sides, and only to administrators in the app', () => {
+    for (const type of HA_ADMIN_MESSAGE_TYPES) {
+      expect(bridge.ALLOWED_WS_TYPES.has(type)).toBe(true);
+      expect(isDashboardAdministrativeApiMessage({ type })).toBe(true);
+    }
+    expect([...bridge.ALLOWED_WS_TYPES].filter((type) => type.startsWith('casaui/ha/')).sort()).toEqual(
+      [...HA_ADMIN_MESSAGE_TYPES].sort(),
+    );
+  });
+
+  it.each(MESSAGES)('decides %s the same way as the app', (_label, message, expected) => {
+    expect(bridge.isValidWsMessage(message)).toBe(expected);
+    expect(validatePanelApiMessage(message)).toBe(expected);
+  });
+});

@@ -119,6 +119,7 @@ describe('SettingsDashboard hub', () => {
         title: 'Amministrazione',
         rows: [
           'Connessione',
+          'Home Assistant',
           'Dispositivi',
           'Entità',
           'Tipi di apparecchio',

@@ -2,6 +2,7 @@
 // No React here, so the routing rules can be tested without rendering a page.
 
 import { EQUIPMENT_ROUTE, THIS_DEVICE_ROUTE, screenRoute } from '../../compact/equipment/equipmentRoute';
+import { isHaSettingsPath } from './homeAssistant/haSettingsRoutes';
 
 // Every address this page draws. The System page used to be the fallback for
 // anything else under /settings, so a mistyped or outdated link opened the
@@ -39,7 +40,13 @@ const SETTINGS_PAGE_PATHS = new Set([
 
 export function resolveSettingsPagePath(navigationRoute: string | undefined) {
   const path = navigationRoute?.split(/[?#]/, 1)[0]!.replace(/\/+$/, '') || '/settings';
-  if (SETTINGS_PAGE_PATHS.has(path) || path.startsWith('/settings/devices/') || path.startsWith(`${CASA_DEVICES_ROUTE}/`)) {
+  if (
+    SETTINGS_PAGE_PATHS.has(path) ||
+    path.startsWith('/settings/devices/') ||
+    path.startsWith(`${CASA_DEVICES_ROUTE}/`) ||
+    // Home Assistant's own settings: /settings/ha, its pages and the pages it opens.
+    isHaSettingsPath(path)
+  ) {
     return path;
   }
   return '/settings';
