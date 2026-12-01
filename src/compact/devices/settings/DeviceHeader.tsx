@@ -32,21 +32,27 @@ export function DeviceHeader({
     .join(' · ');
   return (
     <div className={`${SURFACE_CLASS} mb-6`}>
-      <div className="flex min-h-14 flex-wrap items-center gap-3 px-4 py-3">
-        <OnlineDot online={device.online} />
-        <span className="min-w-0 flex-1">
-          <span className="block truncate text-base font-semibold text-[color:var(--ui-text-primary)]">{device.name}</span>
-          {where ? <span className="block text-xs text-[color:var(--ui-text-secondary)]">{where}</span> : null}
-          <span className="block text-xs text-[color:var(--ui-text-secondary)]" data-testid="device-summary">{summary}</span>
-        </span>
-        <DeviceBattery device={device} />
+      {/* The name and what the device says take the whole width; the buttons
+          go under them on a phone and beside them where there is room. */}
+      <div className="flex flex-col gap-3 px-4 py-3 sm:flex-row sm:items-center">
+        <div className="flex min-w-0 flex-1 items-center gap-3">
+          <OnlineDot online={device.online} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base font-semibold text-[color:var(--ui-text-primary)]">{device.name}</span>
+            {where ? <span className="block text-xs text-[color:var(--ui-text-secondary)]">{where}</span> : null}
+            <span className="block text-xs text-[color:var(--ui-text-secondary)]" data-testid="device-summary">{summary}</span>
+          </span>
+          <DeviceBattery device={device} />
+        </div>
         {isThis ? (
-          <button type="button" className="ui-button" onClick={onOpenThisDevice}>
-            <Settings2 size={15} aria-hidden="true" />
-            {t('equipment.screens.thisSettings')}
-          </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className="ui-button" onClick={onOpenThisDevice}>
+              <Settings2 size={15} aria-hidden="true" />
+              {t('equipment.screens.thisSettings')}
+            </button>
+          </div>
         ) : device.online ? (
-          <>
+          <div className="flex flex-wrap gap-2">
             <button type="button" className="ui-button" onClick={onMessage} data-testid="device-message">
               <Send size={15} aria-hidden="true" />
               {t('equipment.screens.message')}
@@ -55,7 +61,7 @@ export function DeviceHeader({
               <RotateCw size={15} aria-hidden="true" />
               {t('equipment.screens.reload')}
             </button>
-          </>
+          </div>
         ) : null}
       </div>
     </div>

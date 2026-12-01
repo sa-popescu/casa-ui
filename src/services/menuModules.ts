@@ -2,8 +2,9 @@ import { useSyncExternalStore } from 'react';
 
 /**
  * The parts of the app a home may not use (no television, no
- * alarm): each can be left out of the menu, on this device. Home, Rooms and
- * Media always show. Stored in this browser, like the appearance.
+ * alarm): each can be left out of the menu. Home, Rooms and Media always
+ * show. Kept in this browser and with the account (accountPreferences.ts),
+ * so every device of the user leaves out the same.
  */
 
 // Menu ids: the TV entry and the routes that can be left out.
@@ -39,6 +40,17 @@ export function setMenuModuleHidden(id: OptionalMenuModule, hidden: boolean) {
     window.localStorage.setItem(STORAGE_KEY, JSON.stringify([...next]));
   } catch {
     // Not remembered; nothing to tell the menu either.
+    return;
+  }
+  listeners.forEach((listener) => listener());
+}
+
+/** Replaces the whole set at once (the account's choice arriving). */
+export function setHiddenMenuModules(ids: readonly OptionalMenuModule[]) {
+  const next = OPTIONAL_MENU_MODULES.filter((id) => ids.includes(id));
+  try {
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+  } catch {
     return;
   }
   listeners.forEach((listener) => listener());

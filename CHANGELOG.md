@@ -16,6 +16,27 @@
   colour (Home Assistant's calendar colour) and its name, on the Calendar
   sheet and on Home's calendar card, with a legend of the calendars.
 
+## 1.23.5 - 2026-12-01
+
+### Changed
+
+- The theme, the background, Home's look (weather scene, drops, tiles) and
+  the menu entries left out now follow the account: every phone, tablet and
+  address shows Casa UI the same way. A device that connects takes the
+  account's look; the first device with a look of its own gives it to the
+  account, and a new, untouched device never overwrites it. Wall tablet
+  settings stay on the tablet.
+
+### Fixed
+
+- The history sheet no longer slides half off the screen on a phone, and it
+  reads in your language: automation triggers, remote buttons and Home
+  Assistant starting or stopping are worded, Zigbee's raw reports are left
+  out, moments show in local time and updates say up to date or update
+  available.
+- Settings > Screens > a device: the name and status take the whole width on
+  a phone, with the Message and Reload buttons under them.
+
 ## 1.23.4 - 2026-12-01
 
 ### Fixed

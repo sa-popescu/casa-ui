@@ -1,4 +1,5 @@
 import { parseSharedHouseConfiguration } from './dashboardConfigurationRepository';
+import { CASA_UI_PREFERENCES_USER_DATA_KEY, isAccountPreferences } from './accountPreferences';
 import { parseDashboardRevisionHistory } from './dashboardRevisionHistory';
 import {
   HA_DASHBOARD_RESET_MARKER_KEY,
@@ -324,6 +325,7 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === 'frontend/get_user_data') {
     // Exactly { type, key } for Casa UI's own key.
     if (message.key === CASA_UI_SHELL_USER_DATA_KEY) return hasOnlyKeys(message, ['type', 'key']);
+    if (message.key === CASA_UI_PREFERENCES_USER_DATA_KEY) return hasOnlyKeys(message, ['type', 'key']);
     return message.key === HA_FRONTEND_CORE_USER_DATA_KEY;
   }
   if (message.type === 'auth/sign_path') {
@@ -443,6 +445,10 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // { hide_sidebar: boolean }, the account's sidebar choice.
     if (message.key === CASA_UI_SHELL_USER_DATA_KEY) {
       return hasOnlyKeys(message, ['type', 'key', 'value']) && isCasaUiShellUserData(message.value);
+    }
+    // The account's look: exactly the shape accountPreferences.ts stores.
+    if (message.key === CASA_UI_PREFERENCES_USER_DATA_KEY) {
+      return hasOnlyKeys(message, ['type', 'key', 'value']) && isAccountPreferences(message.value);
     }
     // Otherwise only the `core` object, only in a shape that keeps
     // `default_panel` to a panel url_path. Every other user-data key —
