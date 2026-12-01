@@ -2,12 +2,28 @@
 
 ## 1.23.4 - 2026-12-01
 
+### Changed
+
+- The theme, the background, Home's look (weather scene, drops, tiles) and
+  the menu entries left out now follow the account: every phone, tablet and
+  address shows Casa UI the same way. A device that connects takes the
+  account's look; the first device with a look of its own gives it to the
+  account, and a new, untouched device never overwrites it. Wall tablet
+  settings stay on the tablet.
+
 ### Fixed
 
 - The baby monitor (Bebe) and the devices' own cameras play in the installed
   app too, not only inside Home Assistant's panel, so Bebe is back on Home
   there. The installed app signs the camera socket with its own session; the
   player files are the same ones the panel uses.
+- The history sheet no longer slides half off the screen on a phone, and it
+  reads in your language: automation triggers, remote buttons and Home
+  Assistant starting or stopping are worded, Zigbee's raw reports are left
+  out, moments show in local time and updates say up to date or update
+  available.
+- Settings > Screens > a device: the name and status take the whole width on
+  a phone, with the Message and Reload buttons under them.
 
 ## 1.23.3 - 2026-12-01
 
