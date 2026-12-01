@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ExternalLink, Pencil } from 'lucide-react';
 import { DetailSheet } from '../../components/compact/DetailSheet';
-import type { HaRestCaller } from '../../components/dashboard/mainboard/useAdminGuards';
+import type { HaApiCaller, HaRestCaller } from '../../components/dashboard/mainboard/useAdminGuards';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { TranslationKey } from '../../i18n/translations';
 import {
@@ -14,12 +14,14 @@ import {
   type AutomationMode,
   type HaAutomationConfig,
 } from './haAutomationConfig';
+import { HaAutomationMove } from './ha/HaAutomationMove';
 
 const CONFIG_PATH = 'config/automation/config';
 
-// entityId is optional so a caller that only knows the config id still works;
-// it is what opens a YAML automation read-only in Home Assistant.
-export type EditedHaAutomation = { configId: string; name: string; entityId?: string };
+// configId is null for an automation Home Assistant loaded without an id (it
+// can only come from a YAML file). entityId is what finds a YAML automation's
+// file and opens it read-only in Home Assistant.
+export type EditedHaAutomation = { configId: string | null; name: string; entityId?: string };
 
 type HaAutomationEditorProps = {
   // The automation being edited; null while the editor is closed.
@@ -28,6 +30,8 @@ type HaAutomationEditorProps = {
   // Why saving is not possible here (no administrator, no channel), if so.
   writeBlockedReason: string | null;
   onCallRest?: HaRestCaller;
+  // The websocket, for moving a YAML automation into automations.yaml.
+  onCallApi?: HaApiCaller;
   onClose: () => void;
   onSaved: () => void;
 };
@@ -67,7 +71,15 @@ function errorText(error: unknown) {
  * automation config route, which reloads it. Home Assistant's full editor is
  * one link away for what is easier to do there.
  */
-export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, onCallRest, onClose, onSaved }: HaAutomationEditorProps) {
+export function HaAutomationEditor({
+  automation,
+  canWrite,
+  writeBlockedReason,
+  onCallRest,
+  onCallApi,
+  onClose,
+  onSaved,
+}: HaAutomationEditorProps) {
   const { t } = useI18n();
   const [loaded, setLoaded] = useState<Loaded>({ status: 'loading' });
   const [alias, setAlias] = useState('');
@@ -76,10 +88,16 @@ export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, o
   const [body, setBody] = useState('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
-  const configId = automation?.configId ?? null;
+  // The id it got when it was moved into automations.yaml, for this opening.
+  const [movedId, setMovedId] = useState<{ for: EditedHaAutomation; id: string } | null>(null);
+  const configId = (movedId && movedId.for === automation ? movedId.id : null) ?? automation?.configId ?? null;
 
   useEffect(() => {
-    if (!configId) return undefined;
+    if (!automation) return undefined;
+    if (!configId) {
+      setLoaded({ status: 'yaml-only' });
+      return undefined;
+    }
     let cancelled = false;
     setLoaded({ status: 'loading' });
     setSaveError(null);
@@ -113,7 +131,7 @@ export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, o
     return () => {
       cancelled = true;
     };
-  }, [configId, onCallRest, t]);
+  }, [automation, configId, onCallRest, t]);
 
   const save = async () => {
     if (loaded.status !== 'ready' || !configId || !onCallRest) return;
@@ -171,10 +189,16 @@ export function HaAutomationEditor({ automation, canWrite, writeBlockedReason, o
             {loaded.message}
           </p>
         ) : null}
-        {loaded.status === 'yaml-only' ? (
-          <p className="cx-automations-notice" data-testid="ha-automation-yaml-only">
-            {t('automations.haEdit.yamlOnly')}
-          </p>
+        {loaded.status === 'yaml-only' && automation ? (
+          <HaAutomationMove
+            entityId={automation.entityId ?? null}
+            canWrite={canWrite}
+            onCallApi={onCallApi}
+            onMoved={(id) => {
+              setMovedId({ for: automation, id });
+              onSaved();
+            }}
+          />
         ) : null}
         {loaded.status === 'ready' ? (
           <>

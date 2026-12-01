@@ -104,8 +104,9 @@ export function AutomationList({
                   <Play size={16} strokeWidth={2} aria-hidden="true" />
                   {busy ? t('automations.saved.running') : t('automations.saved.run')}
                 </button>
-                {!record && ha?.configId ? (
-                  // Made in Home Assistant (its editor, automations.yaml):
+                {!record && ha ? (
+                  // Made in Home Assistant (its editor, automations.yaml, or
+                  // a YAML file, which the editor offers to move):
                   // edited as Home Assistant keeps it.
                   <button
                     type="button"

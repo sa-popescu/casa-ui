@@ -109,6 +109,76 @@ describe('HaAutomationEditor', () => {
   });
 });
 
+describe('HaAutomationEditor with a YAML automation', () => {
+  function renderYaml(callApi: (message: Record<string, unknown>) => Promise<unknown>, configId: string | null = 'tv_off') {
+    let moved = false;
+    const onCallRest = vi.fn(async (method: string, path: string) => {
+      if (method === 'GET' && moved && path.endsWith('/1764600000000')) return { ...CONFIG, id: '1764600000000', alias: 'TV off' };
+      throw new Error('Resource not found');
+    });
+    const onCallApi = vi.fn(async (message: Record<string, unknown>) => {
+      const answer = await callApi(message);
+      if (message.type === 'casaui/ha/automation_move') moved = true;
+      return answer;
+    });
+    const onSaved = vi.fn();
+    render(
+      <HaAutomationEditor
+        automation={{ configId, name: 'TV off', entityId: 'automation.tv_off' }}
+        canWrite
+        writeBlockedReason={null}
+        onCallRest={onCallRest as never}
+        onCallApi={onCallApi as never}
+        onClose={vi.fn()}
+        onSaved={onSaved}
+      />,
+    );
+    return { onCallRest, onCallApi, onSaved };
+  }
+
+  it('says where it is kept, moves it into automations.yaml and then edits it', async () => {
+    const { onCallApi, onSaved } = renderYaml(async (message) =>
+      message.type === 'casaui/ha/automation_source'
+        ? { movable: true, reason: null, file: 'packages/tv.yaml', line: 3 }
+        : { id: '1764600000000', entity_id: 'automation.tv_off', file: 'packages/tv.yaml', backup: '.casaui/automation_backups/x' },
+    );
+    expect(await screen.findByText(/packages\/tv\.yaml, line 3/)).toBeTruthy();
+    expect(onCallApi).toHaveBeenCalledWith(
+      { type: 'casaui/ha/automation_source', entity_id: 'automation.tv_off' },
+      { reportError: false, throwOnError: true },
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Move to automations.yaml' }));
+    expect(await screen.findByDisplayValue('TV off')).toBeTruthy();
+    expect(onCallApi).toHaveBeenCalledWith(
+      { type: 'casaui/ha/automation_move', entity_id: 'automation.tv_off' },
+      { reportError: false, throwOnError: true },
+    );
+    expect(onSaved).toHaveBeenCalled();
+    expect(screen.getByRole('link', { name: /Home Assistant/ }).getAttribute('href')).toBe('/config/automation/edit/1764600000000');
+  });
+
+  it('goes straight to the move for an automation without an id', async () => {
+    const { onCallRest } = renderYaml(async () => ({ movable: true, reason: null, file: 'automations/tv.yaml', line: 1 }), null);
+    expect(await screen.findByRole('button', { name: 'Move to automations.yaml' })).toBeTruthy();
+    expect(onCallRest).not.toHaveBeenCalled();
+  });
+
+  it('says why one cannot be moved', async () => {
+    renderYaml(async () => ({ movable: false, reason: 'uses_tags', file: 'packages/tv.yaml', line: 3 }));
+    expect(await screen.findByText(/uses !secret/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Move to automations.yaml' })).toBeNull();
+  });
+
+  it('says so when the move was undone', async () => {
+    renderYaml(async (message) => {
+      if (message.type === 'casaui/ha/automation_source') return { movable: true, reason: null, file: 'packages/tv.yaml', line: 3 };
+      throw new Error('rolled_back');
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Move to automations.yaml' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('put both files back');
+  });
+});
+
 describe('isMissingConfigError', () => {
   it('recognises Home Assistant’s 404 on either transport', () => {
     expect(isMissingConfigError(new Error('Resource not found'))).toBe(true);

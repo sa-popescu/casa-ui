@@ -22,6 +22,11 @@ export const HA_ADMIN_BACKUPS_TYPE = 'casaui/ha/backups';
 export const HA_ADMIN_BACKUP_CREATE_TYPE = 'casaui/ha/backup_create';
 export const HA_ADMIN_BACKUP_DELETE_TYPE = 'casaui/ha/backup_delete';
 export const HA_ADMIN_BACKUP_DOWNLOAD_TYPE = 'casaui/ha/backup_download';
+// Moving an automation from a package or another YAML file into
+// automations.yaml, where Home Assistant lets it be edited
+// (custom_components/casaui/automation_move.py).
+export const HA_ADMIN_AUTOMATION_SOURCE_TYPE = 'casaui/ha/automation_source';
+export const HA_ADMIN_AUTOMATION_MOVE_TYPE = 'casaui/ha/automation_move';
 
 export const HA_ADMIN_MESSAGE_TYPES = [
   HA_ADMIN_SUMMARY_TYPE,
@@ -37,6 +42,8 @@ export const HA_ADMIN_MESSAGE_TYPES = [
   HA_ADMIN_BACKUP_CREATE_TYPE,
   HA_ADMIN_BACKUP_DELETE_TYPE,
   HA_ADMIN_BACKUP_DOWNLOAD_TYPE,
+  HA_ADMIN_AUTOMATION_SOURCE_TYPE,
+  HA_ADMIN_AUTOMATION_MOVE_TYPE,
 ] as const;
 
 export type HaAdminMessageType = (typeof HA_ADMIN_MESSAGE_TYPES)[number];
@@ -50,6 +57,7 @@ const HA_NAME = /^[a-z0-9_]{1,64}$/;
 const ISSUE_ID = /^[A-Za-z0-9_.:-]{1,255}$/;
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 const BACKUP_ID = /^[A-Za-z0-9_.-]{1,128}$/;
+const AUTOMATION_ENTITY_ID = /^automation\.[a-z0-9_]{1,250}$/;
 // eslint-disable-next-line no-control-regex
 const CONTROL_CHARACTERS = /[\u0000-\u001f\u007f]/;
 
@@ -106,6 +114,13 @@ export function isValidHaAdminMessage(message: Record<string, unknown>): boolean
     case HA_ADMIN_BACKUP_DELETE_TYPE:
     case HA_ADMIN_BACKUP_DOWNLOAD_TYPE:
       return hasOnlyKeys(message, ['type', 'backup_id']) && typeof message.backup_id === 'string' && BACKUP_ID.test(message.backup_id);
+    case HA_ADMIN_AUTOMATION_SOURCE_TYPE:
+    case HA_ADMIN_AUTOMATION_MOVE_TYPE:
+      return (
+        hasOnlyKeys(message, ['type', 'entity_id']) &&
+        typeof message.entity_id === 'string' &&
+        AUTOMATION_ENTITY_ID.test(message.entity_id)
+      );
     default:
       return false;
   }
@@ -337,4 +352,35 @@ export function parseHaBackupDownload(value: unknown): string | null {
   if (!isRecord(value)) return null;
   const path = str(value.path);
   return path && /^\/api\/backup\/download\/[A-Za-z0-9_.-]{1,128}\?/.test(path) ? path : null;
+}
+
+// ── Moving an automation into automations.yaml ───────────────────────────────
+
+export type AutomationSource = {
+  movable: boolean;
+  // Why it cannot be moved: already_editable, not_found, ambiguous,
+  // outside_config, uses_tags, layout, id_taken.
+  reason: string | null;
+  file: string | null;
+  line: number | null;
+};
+
+export function parseAutomationSource(value: unknown): AutomationSource | null {
+  if (!isRecord(value) || typeof value.movable !== 'boolean') return null;
+  return {
+    movable: value.movable,
+    reason: str(value.reason),
+    file: str(value.file),
+    line: num(value.line),
+  };
+}
+
+export type MovedAutomation = { id: string; entityId: string; file: string | null; backup: string | null };
+
+export function parseMovedAutomation(value: unknown): MovedAutomation | null {
+  if (!isRecord(value)) return null;
+  const id = str(value.id);
+  const entityId = str(value.entity_id);
+  if (!id || !entityId) return null;
+  return { id, entityId, file: str(value.file), backup: str(value.backup) };
 }

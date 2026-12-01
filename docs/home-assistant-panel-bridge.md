@@ -77,7 +77,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/repairs", "casaui/ha/repair_ignore", "casaui/ha/notifications",
   "casaui/ha/notification_dismiss", "casaui/ha/log", "casaui/ha/log_clear",
   "casaui/ha/backups", "casaui/ha/backup_create", "casaui/ha/backup_delete",
-  "casaui/ha/backup_download",
+  "casaui/ha/backup_download", "casaui/ha/automation_source", "casaui/ha/automation_move",
 ]);
 // Home Assistant's own settings (casaui/ha/*, custom_components/casaui/ha_admin.py),
 // administrators only on the integration's side. These take nothing but { type }.
@@ -90,6 +90,7 @@ const HA_ADMIN_ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const HA_ADMIN_ISSUE_ID = /^[A-Za-z0-9_.:-]{1,255}$/;
 const HA_ADMIN_LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})?$/;
 const HA_ADMIN_BACKUP_ID = /^[A-Za-z0-9_.-]{1,128}$/;
+const HA_ADMIN_AUTOMATION_ENTITY_ID = /^automation\.[a-z0-9_]{1,250}$/;
 const HA_NAME = /^[a-z0-9_]+$/;
 // An appliance's consumable (casaui/consumables/*): Home Assistant's device id and Casa UI's own id.
 const CONSUMABLE_DEVICE_ID = /^[a-zA-Z0-9_-]{1,64}$/;
@@ -695,6 +696,11 @@ const isValidHaAdminMessage = (message) => {
       // Exactly { type, backup_id }.
       return exactly(["type", "backup_id"]) && typeof message.backup_id === "string" &&
         HA_ADMIN_BACKUP_ID.test(message.backup_id);
+    case "casaui/ha/automation_source":
+    case "casaui/ha/automation_move":
+      // Exactly { type, entity_id }: one automation entity.
+      return exactly(["type", "entity_id"]) && typeof message.entity_id === "string" &&
+        HA_ADMIN_AUTOMATION_ENTITY_ID.test(message.entity_id);
     default:
       return false;
   }
@@ -1526,5 +1532,7 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/log`, `casaui/ha/log_clear` | `{ type }` | `{ available, entries }` of system_log; `{ ok }` |
 | `casaui/ha/backups`, `casaui/ha/backup_create` | `{ type }` | `{ available, backups, agent_errors, in_progress }`; `{ ok }` |
 | `casaui/ha/backup_delete`, `casaui/ha/backup_download` | `{ type, backup_id }` | `{ ok, failed_locations }`; `{ path }`, the download route signed for 60 seconds for this user |
+| `casaui/ha/automation_source` | `{ type, entity_id }`, an `automation.*` entity | `{ movable, reason, file, line }`: where the automation is kept and whether it can be moved into automations.yaml |
+| `casaui/ha/automation_move` | `{ type, entity_id }` | `{ id, entity_id, file, backup }`; refused (`not_allowed`) with the reason: `uses_tags`, `layout`, `rolled_back`... (`custom_components/casaui/automation_move.py`) |
 
 The parent passes each only in exactly that shape (`isValidHaAdminMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. Restoring a backup, adding an integration and the add-ons stay Home Assistant's own pages, which Casa UI opens in a frame below its header (same origin, the reader's own session).
