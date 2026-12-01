@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.16.3 - 2026-12-01
+
+### Added
+
+- An assistant connected to Home Assistant over Model Context Protocol can
+  read the house's health without screenshots. The Casa UI integration
+  registers a "Casa UI diagnostics" API for Home Assistant's Model Context
+  Protocol Server with two read-only tools: `casaui_ha_log` (the errors and
+  warnings since the last start, with tracebacks) and `casaui_ha_problems`
+  (open repairs, integrations that failed, and pending or installing
+  updates). Both answer an administrator only. A server set to expose every
+  API offers it at once; otherwise pick it in the server's options.
+
+### Fixed
+
+- The Updates centre no longer looks like nothing happened. The result of
+  Update all, and Home Assistant's reason when an install is refused, now
+  show inside the window instead of on the System page it covers.
+
 ## 1.16.2 - 2026-12-01
 
 ### Fixed
