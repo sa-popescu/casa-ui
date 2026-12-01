@@ -3,6 +3,7 @@
 
 import { EQUIPMENT_ROUTE, THIS_DEVICE_ROUTE, screenRoute } from '../../compact/equipment/equipmentRoute';
 import { isHaSettingsPath } from './homeAssistant/haSettingsRoutes';
+import { isServicesPath } from './services/servicesRoutes';
 
 // Every address this page draws. The System page used to be the fallback for
 // anything else under /settings, so a mistyped or outdated link opened the
@@ -45,7 +46,9 @@ export function resolveSettingsPagePath(navigationRoute: string | undefined) {
     path.startsWith('/settings/devices/') ||
     path.startsWith(`${CASA_DEVICES_ROUTE}/`) ||
     // Home Assistant's own settings: /settings/ha, its pages and the pages it opens.
-    isHaSettingsPath(path)
+    isHaSettingsPath(path) ||
+    // Accounts and services: /settings/services and each provider's page.
+    isServicesPath(path)
   ) {
     return path;
   }

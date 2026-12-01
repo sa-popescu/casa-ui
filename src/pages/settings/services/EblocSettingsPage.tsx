@@ -1,5 +1,5 @@
-// The e-bloc.ro apartments, managed here instead of in Home Assistant's
-// integration page: each apartment with what it owes and whether its sign-in
+// Accounts and services › e-bloc.ro: the apartments, managed here instead of
+// in Home Assistant's integration page: each apartment with what it owes and whether its sign-in
 // works, a new password, Remove, and Add account (the portal's e-mail address
 // and password, then the apartment when the account sees several).
 // custom_components/casaui/ebloc_ws.py answers; administrators only.
@@ -24,8 +24,8 @@ import {
 } from '../../../services/eblocProtocol';
 import { STATUS_DOT, type StatusTone } from '../statusTone';
 import type { SettingsHouse } from '../settingsPageTypes';
-import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton } from './HaAdminParts';
-import { useHaAdminResource } from './useHaAdmin';
+import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton } from '../homeAssistant/HaAdminParts';
+import { useHaAdminResource } from '../homeAssistant/useHaAdmin';
 
 const LIST_MESSAGE = { type: EBLOC_LIST_TYPE };
 // The entry reloads after a change; the list is read again once it has.
