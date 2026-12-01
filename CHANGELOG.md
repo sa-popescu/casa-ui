@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.13.2 - 2026-12-01
+
+### Fixed
+
+- On a phone, Home no longer pans sideways under a finger. The pills under
+  the weather kept their hidden title and detail outside the pill, where the
+  pill sits in the strip, so the whole page grew wider than the screen. A
+  page now only scrolls down; strips scroll inside themselves.
+- The calendar pill on a phone's Home comes second in the strip, right after
+  the warmth inside, so it shows without a swipe. With no event today it says
+  "Nothing on the calendar today", and while the calendars are still being
+  read it says so instead of guessing. A tap opens the week and the lists.
+
 ## 1.13.1 - 2026-11-30
 
 ### Fixed

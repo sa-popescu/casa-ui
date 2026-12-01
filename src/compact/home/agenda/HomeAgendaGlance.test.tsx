@@ -86,6 +86,15 @@ describe('HomeAgendaGlance', () => {
     expect(callApi).not.toHaveBeenCalled();
   });
 
+  it('says it is reading the calendar until it answers, then that today is empty', async () => {
+    let answer: (value: unknown) => void = () => {};
+    const callApi = vi.fn(() => new Promise((resolve) => (answer = resolve)));
+    renderGlance({ 'calendar.familie': STATES['calendar.familie']! }, callApi as never);
+    expect((await screen.findByRole('button', { name: /^Today:/ })).textContent).toContain('Reading the calendar…');
+    await act(async () => answer({ response: { 'calendar.familie': { events: [] } } }));
+    expect(screen.getByRole('button', { name: /^Today:/ }).textContent).toContain('Nothing on the calendar today');
+  });
+
   it('shows today’s next event and the open items, and the week in its sheet', async () => {
     const { callApi, calls } = fakeHa([
       { uid: 'u1', summary: 'Lapte', status: 'needs_action' },

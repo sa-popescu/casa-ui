@@ -177,6 +177,9 @@ export function HomeGlance({
           onClick={() => setIndoorOpen(true)}
         />
       ) : null}
+      {/* Today's calendar right after the warmth inside, so a phone's strip
+          shows it without a swipe. */}
+      {agenda}
       {view.people ? (
         <GlanceButton
           icon={Users}
@@ -197,7 +200,6 @@ export function HomeGlance({
       />
       {power}
       {family}
-      {agenda}
       {rooms.length > 0 ? (
         <IndoorSheet open={indoorOpen} onClose={() => setIndoorOpen(false)} rooms={rooms} onOpenRoom={onOpenRoom} />
       ) : null}
