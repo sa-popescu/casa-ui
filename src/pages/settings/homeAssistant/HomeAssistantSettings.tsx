@@ -4,7 +4,7 @@
 // one of its addresses opens.
 
 import { useMemo } from 'react';
-import { Bell, Building2, ExternalLink, HardDrive, Puzzle, ScrollText, Wrench } from 'lucide-react';
+import { Bell, Building2, ExternalLink, HardDrive, Package, Puzzle, ScrollText, Wrench } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import { HA_ADMIN_SUMMARY_TYPE, parseHaAdminSummary, type HaAdminSummary } from '../../../services/haAdminProtocol';
@@ -18,6 +18,10 @@ import type { StatusTone } from '../statusTone';
 import { AccessDeniedNotice } from '../subpages/AccessDeniedNotice';
 import { HaAdminStatusNotice } from './HaAdminParts';
 import { EblocSettingsPage } from './EblocSettingsPage';
+import { HaAddonPage } from './HaAddonPage';
+import { HaAddonStorePage } from './HaAddonStorePage';
+import { HaAddonWebUi } from './HaAddonWebUi';
+import { HaAddonsPage } from './HaAddonsPage';
 import { HaBackupsPage } from './HaBackupsPage';
 import { HaBellPage } from './HaBellPage';
 import { openHaEmbeddedPage } from './haEmbeddedOpen';
@@ -41,6 +45,8 @@ const PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; subtitle: Tra
   notifications: { title: 'haSettings.bell.title', subtitle: 'haSettings.bell.subtitle' },
   log: { title: 'haSettings.log.title', subtitle: 'haSettings.log.subtitle' },
   backups: { title: 'haSettings.backups.title', subtitle: 'haSettings.backups.subtitle' },
+  addons: { title: 'haSettings.addons.title', subtitle: 'haSettings.addons.subtitle' },
+  'addon-store': { title: 'haSettings.addonStore.title', subtitle: 'haSettings.addonStore.subtitle' },
   ebloc: { title: 'ebloc.title', subtitle: 'ebloc.subtitle' },
 };
 
@@ -104,6 +110,8 @@ export function haHubRows(
     },
     // The building's maintenance portal, read by the Casa UI integration.
     { page: 'ebloc', icon: Building2, value: null },
+    // Only where the Supervisor runs (Home Assistant OS or Supervised).
+    ...(summary?.addonsAvailable ? [{ page: 'addons' as const, icon: Package, value: null }] : []),
   ];
 }
 
@@ -195,6 +203,14 @@ export default function HomeAssistantSettings({
   const location = useMemo(() => resolveHaSettingsLocation(path), [path]);
   const allowed = security.can('manage_system_maintenance');
 
+  if (allowed && location?.kind === 'addon') {
+    return location.open ? (
+      <HaAddonWebUi slug={location.slug} house={house} onNavigate={onNavigate} />
+    ) : (
+      <HaAddonPage slug={location.slug} house={house} onNavigate={onNavigate} />
+    );
+  }
+
   if (allowed && location?.kind === 'embed') {
     // Steps a Casa UI page sent the reader to go back to that page.
     const backTo =
@@ -218,8 +234,8 @@ export default function HomeAssistantSettings({
     <SettingsDetailShell
       title={page ? t(PAGE_TITLES[page].title) : t('haSettings.title')}
       subtitle={page ? t(PAGE_TITLES[page].subtitle) : t('haSettings.subtitle')}
-      backLabel={page ? t('haSettings.title') : undefined}
-      onBack={() => onNavigate(page ? HA_SETTINGS_ROUTE : '/settings')}
+      backLabel={page === 'addon-store' ? t('haSettings.addons.title') : page ? t('haSettings.title') : undefined}
+      onBack={() => onNavigate(page === 'addon-store' ? haSettingsPageRoute('addons') : page ? HA_SETTINGS_ROUTE : '/settings')}
     >
       {!allowed ? (
         <AccessDeniedNotice message={t('haSettings.adminOnly')} />
@@ -233,6 +249,10 @@ export default function HomeAssistantSettings({
         <HaLogPage house={house} onNavigate={onNavigate} />
       ) : page === 'backups' ? (
         <HaBackupsPage house={house} onNavigate={onNavigate} />
+      ) : page === 'addons' ? (
+        <HaAddonsPage house={house} onNavigate={onNavigate} />
+      ) : page === 'addon-store' ? (
+        <HaAddonStorePage house={house} onNavigate={onNavigate} />
       ) : page === 'ebloc' ? (
         <EblocSettingsPage house={house} />
       ) : (

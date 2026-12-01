@@ -264,6 +264,19 @@
       { backup_id: 'a1b2c3d4', name: 'Automatic backup 2026.11.5', date: '2026-12-01T03:45:00+00:00', size: 734003200, locations: ['hassio.local', 'google_drive'], automatic: true, protected: true, homeassistant_version: '2026.11.5', addons: 6, database_included: true },
       { backup_id: 'e5f6a7b8', name: 'Before the Zigbee update', date: '2026-11-28T18:20:00+00:00', size: 701235200, locations: ['hassio.local'], automatic: false, protected: true, homeassistant_version: '2026.11.4', addons: 6, database_included: true },
     ],
+    addons: [
+      { slug: 'core_mosquitto', name: 'Mosquitto broker', description: 'An open-source MQTT broker', state: 'started', version: '6.4.0', version_latest: '6.5.1', update_available: true, icon: false, repository: 'core', boot: 'auto', watchdog: true, auto_update: false, ingress: false, url: 'https://github.com/home-assistant/addons/tree/master/mosquitto', options: { logins: [], require_certificate: false, certfile: 'fullchain.pem', keyfile: 'privkey.pem' } },
+      { slug: 'a0d7b954_vscode', name: 'Studio Code Server', description: 'Fully featured VSCode experience, to edit your HA config in the browser', state: 'started', version: '5.18.0', version_latest: '5.18.0', update_available: false, icon: false, repository: 'a0d7b954', boot: 'manual', watchdog: false, auto_update: true, ingress: true, url: null, options: { log_level: 'info', config_path: '/config' } },
+      { slug: 'core_samba', name: 'Samba share', description: 'Expose Home Assistant folders with SMB/CIFS', state: 'stopped', version: '12.3.2', version_latest: '12.3.2', update_available: false, icon: false, repository: 'core', boot: 'auto', watchdog: false, auto_update: false, ingress: false, url: null, options: { username: 'homeassistant', password: '', workgroup: 'WORKGROUP' } },
+    ],
+    store: [
+      { slug: 'core_mosquitto', name: 'Mosquitto broker', description: 'An open-source MQTT broker', repository: 'core', installed: true, available: true, icon: false },
+      { slug: 'core_samba', name: 'Samba share', description: 'Expose Home Assistant folders with SMB/CIFS', repository: 'core', installed: true, available: true, icon: false },
+      { slug: 'core_zwave_js', name: 'Z-Wave JS', description: 'Control a Z-Wave network with Home Assistant', repository: 'core', installed: false, available: true, icon: false },
+      { slug: 'core_esphome', name: 'ESPHome Device Builder', description: 'Build and update your ESP devices', repository: '5c53de3b', installed: false, available: true, icon: false },
+      { slug: 'a0d7b954_vscode', name: 'Studio Code Server', description: 'Fully featured VSCode experience', repository: 'a0d7b954', installed: true, available: true, icon: false },
+      { slug: 'a0d7b954_adguard', name: 'AdGuard Home', description: 'Network-wide ads and trackers blocking DNS server', repository: 'a0d7b954', installed: false, available: false, icon: false },
+    ],
   };
   function haAdminAnswer(message) {
     switch (message.type) {
@@ -306,6 +319,38 @@
         haAdmin.backups = haAdmin.backups.filter((backup) => backup.backup_id !== message.backup_id);
         return { ok: true, failed_locations: [] };
       case 'casaui/ha/backup_download': return { path: `/api/backup/download/${message.backup_id}?agent_id=hassio.local&authSig=dev-harness`, location: 'hassio.local' };
+      case 'casaui/ha/addons': return { available: true, addons: haAdmin.addons };
+      case 'casaui/ha/addon': {
+        const addon = haAdmin.addons.find((candidate) => candidate.slug === message.slug);
+        if (!addon) throw new Error('No such add-on.');
+        return addon;
+      }
+      case 'casaui/ha/addon_action': {
+        const addon = haAdmin.addons.find((candidate) => candidate.slug === message.slug);
+        if (!addon) throw new Error('No such add-on.');
+        if (message.action === 'start' || message.action === 'restart') addon.state = 'started';
+        if (message.action === 'stop') addon.state = 'stopped';
+        if (message.action === 'update') { addon.version = addon.version_latest; addon.update_available = false; }
+        if (message.action === 'uninstall') haAdmin.addons = haAdmin.addons.filter((candidate) => candidate !== addon);
+        return { ok: true };
+      }
+      case 'casaui/ha/addon_set': {
+        const addon = haAdmin.addons.find((candidate) => candidate.slug === message.slug);
+        if (!addon) throw new Error('No such add-on.');
+        for (const key of ['boot', 'watchdog', 'auto_update']) if (key in message) addon[key] = message[key];
+        return { ok: true };
+      }
+      case 'casaui/ha/addon_options': {
+        const addon = haAdmin.addons.find((candidate) => candidate.slug === message.slug);
+        if (!addon) throw new Error('No such add-on.');
+        if (addon.slug === 'core_mosquitto' && !Array.isArray(message.options.logins)) throw new Error("Missing option 'logins' in root in Mosquitto broker (core_mosquitto)");
+        addon.options = message.options;
+        return { ok: true };
+      }
+      case 'casaui/ha/addon_logs': return { log: `s6-rc: info: service legacy-services successfully started\n\u001b[32m[09:58:01] INFO: Starting ${message.slug}...\u001b[0m\n[09:58:02] INFO: Listening on port 1883\n`, truncated: false };
+      case 'casaui/ha/addon_ingress': return { session: 'dev-harness-session', url: '/api/hassio_ingress/dev-harness/' };
+      case 'casaui/ha/store': return { available: true, addons: haAdmin.store, repositories: [{ slug: 'core', name: 'Official add-ons', url: 'https://home-assistant.io/addons' }, { slug: 'a0d7b954', name: 'Home Assistant Community Add-ons', url: 'https://github.com/hassio-addons/repository' }, { slug: '5c53de3b', name: 'ESPHome', url: 'https://github.com/esphome/home-assistant-addon' }] };
+      case 'casaui/ha/store_install': return { ok: true };
       default: throw new Error('Unknown command.');
     }
   }

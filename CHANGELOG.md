@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.18.0 - 2026-12-01
+
+### Added
+
+- Home Assistant's add-ons in Casa UI's Settings, for administrators on Home
+  Assistant OS or Supervised: Settings › Home Assistant › Add-ons lists them,
+  updates first, and each one starts, stops, restarts, updates (with a backup
+  first if you want) and uninstalls from its own page. The same page sets
+  start on boot, the watchdog and automatic updates, edits the configuration
+  (checked by Home Assistant before it is saved) and shows the log. An add-on
+  with a web interface opens it inside Casa UI, with the way back. The store
+  lists every add-on of every repository, searchable, and installs one in the
+  background. New integration commands casaui/ha/addons, addon, addon_action,
+  addon_set, addon_options, addon_logs, addon_ingress, store and
+  store_install; administrators only, through the Supervisor client Home
+  Assistant itself uses.
+
 ## 1.17.0 - 2026-12-01
 
 ### Added
@@ -12,6 +29,7 @@
   portal's e-mail address and password and, when the account sees several
   apartments, which one to add. The same page is listed under Settings >
   Home Assistant.
+
 ## 1.16.3 - 2026-12-01
 
 ### Added

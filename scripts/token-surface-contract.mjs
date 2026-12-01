@@ -120,8 +120,16 @@ export const TOKEN_SURFACE_RULES = [
   {
     id: 'foreign-store',
     what: 'reads Home Assistant\'s own stored session or the page\'s cookies',
-    pattern: /\bhassTokens\b|\bdocument\.cookie\b/u,
+    // Reading only: writing the add-on ingress cookie is the rule below.
+    pattern: /\bhassTokens\b|\.cookie\b(?!\s*=[^=])/u,
     allowed: [],
+  },
+  {
+    id: 'ingress-cookie',
+    what: 'writes a cookie',
+    pattern: /\.cookie\s*=[^=]/u,
+    // The Supervisor's ingress session for an add-on's web interface.
+    allowed: ['src/services/haIngressSession.ts'],
   },
 ];
 

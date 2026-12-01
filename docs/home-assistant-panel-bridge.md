@@ -78,6 +78,9 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/notification_dismiss", "casaui/ha/log", "casaui/ha/log_clear",
   "casaui/ha/backups", "casaui/ha/backup_create", "casaui/ha/backup_delete",
   "casaui/ha/backup_download", "casaui/ha/automation_source", "casaui/ha/automation_move",
+  "casaui/ha/addons", "casaui/ha/addon", "casaui/ha/addon_action", "casaui/ha/addon_set",
+  "casaui/ha/addon_options", "casaui/ha/addon_logs", "casaui/ha/addon_ingress",
+  "casaui/ha/store", "casaui/ha/store_install",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
 ]);
@@ -86,7 +89,14 @@ const ALLOWED_WS_TYPES = new Set([
 const HA_ADMIN_BARE_TYPES = new Set([
   "casaui/ha/summary", "casaui/ha/integrations", "casaui/ha/notifications", "casaui/ha/log",
   "casaui/ha/log_clear", "casaui/ha/backups", "casaui/ha/backup_create",
+  "casaui/ha/addons", "casaui/ha/store",
 ]);
+// Home Assistant's add-ons (custom_components/casaui/ha_addons.py): these take { type, slug }.
+const HA_ADMIN_SLUG_TYPES = new Set([
+  "casaui/ha/addon", "casaui/ha/addon_logs", "casaui/ha/addon_ingress", "casaui/ha/store_install",
+]);
+const HA_ADMIN_ADDON_ACTIONS = new Set(["start", "stop", "restart", "update", "uninstall"]);
+const HA_ADMIN_ADDON_SLUG = /^[a-z0-9_-]{1,64}$/;
 const HA_ADMIN_INTEGRATION_ACTIONS = new Set(["reload", "enable", "disable", "delete"]);
 const HA_ADMIN_ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const HA_ADMIN_ISSUE_ID = /^[A-Za-z0-9_.:-]{1,255}$/;
@@ -674,8 +684,34 @@ const isValidDeviceMessage = (message) => {
 };
 const isValidHaAdminMessage = (message) => {
   const exactly = (keys) => Object.keys(message).every((key) => keys.includes(key)) && keys.every((key) => key in message);
+  // Exactly these keys, of which the optional ones may be left out.
+  const within = (required, optional) => Object.keys(message).every((key) => required.includes(key) || optional.includes(key)) &&
+    required.every((key) => key in message);
+  const slugOk = () => typeof message.slug === "string" && HA_ADMIN_ADDON_SLUG.test(message.slug);
   if (HA_ADMIN_BARE_TYPES.has(message.type)) return exactly(["type"]);
+  if (HA_ADMIN_SLUG_TYPES.has(message.type)) return exactly(["type", "slug"]) && slugOk();
   switch (message.type) {
+    case "casaui/ha/addon_action":
+      // { type, slug, action, backup? }: backup only with an update.
+      return within(["type", "slug", "action"], ["backup"]) && slugOk() && HA_ADMIN_ADDON_ACTIONS.has(message.action) &&
+        (!("backup" in message) || (message.action === "update" && typeof message.backup === "boolean"));
+    case "casaui/ha/addon_set": {
+      // { type, slug } and at least one of boot, watchdog, auto_update.
+      const changes = ["boot", "watchdog", "auto_update"].filter((key) => key in message);
+      return within(["type", "slug"], ["boot", "watchdog", "auto_update"]) && slugOk() && changes.length > 0 &&
+        (!("boot" in message) || message.boot === "auto" || message.boot === "manual") &&
+        (!("watchdog" in message) || typeof message.watchdog === "boolean") &&
+        (!("auto_update" in message) || typeof message.auto_update === "boolean");
+    }
+    case "casaui/ha/addon_options": {
+      // Exactly { type, slug, options }: a plain object, at most 64000 characters as JSON.
+      if (!exactly(["type", "slug", "options"]) || !slugOk() || !isRecord(message.options) || Array.isArray(message.options)) return false;
+      try {
+        return JSON.stringify(message.options).length <= 64000;
+      } catch {
+        return false;
+      }
+    }
     case "casaui/ha/integration_action":
       // Exactly { type, entry_id, action }: one entry, one of four actions.
       return exactly(["type", "entry_id", "action"]) && typeof message.entry_id === "string" &&
@@ -1568,6 +1604,13 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/backup_delete`, `casaui/ha/backup_download` | `{ type, backup_id }` | `{ ok, failed_locations }`; `{ path }`, the download route signed for 60 seconds for this user |
 | `casaui/ha/automation_source` | `{ type, entity_id }`, an `automation.*` entity | `{ movable, reason, file, line }`: where the automation is kept and whether it can be moved into automations.yaml |
 | `casaui/ha/automation_move` | `{ type, entity_id }` | `{ id, entity_id, file, backup }`; refused (`not_allowed`) with the reason: `uses_tags`, `layout`, `rolled_back`... (`custom_components/casaui/automation_move.py`) |
+| `casaui/ha/addons`, `casaui/ha/store` | `{ type }` | `{ available, addons }` installed; `{ available, addons, repositories }` of the store. `available` is false without the Supervisor (`custom_components/casaui/ha_addons.py`) |
+| `casaui/ha/addon`, `casaui/ha/addon_logs` | `{ type, slug }` | one add-on in full (boot, watchdog, auto_update, ingress, options, schema); `{ log, truncated }`, its last 120000 characters |
+| `casaui/ha/addon_action` | `{ type, slug, action, backup? }`, `action` one of `start`, `stop`, `restart`, `update`, `uninstall`; `backup` only with `update` | `{ ok }`; an update runs in the background |
+| `casaui/ha/addon_set` | `{ type, slug }` and one or more of `boot` (`auto`/`manual`), `watchdog`, `auto_update` | `{ ok }` |
+| `casaui/ha/addon_options` | `{ type, slug, options }`, an object of at most 64000 characters as JSON | `{ ok }` after the Supervisor accepts it; refused (`invalid_format`) with the Supervisor's reason |
+| `casaui/ha/addon_ingress` | `{ type, slug }` | `{ session, url }`: an ingress session for this user; the app sets the `ingress_session` cookie on `/api/hassio_ingress/` and opens `url` in a frame |
+| `casaui/ha/store_install` | `{ type, slug }` | `{ ok }`; installs in the background |
 
 The e-bloc.ro apartments are managed the same way, administrators only (`custom_components/casaui/ebloc_ws.py`, Settings › e-bloc.ro):
 
@@ -1581,4 +1624,4 @@ The e-bloc.ro apartments are managed the same way, administrators only (`custom_
 
 A refusal's message is its code (`invalid_auth`, `cannot_connect`, `no_apartments`, `already_configured`, `apartment_missing`, `not_found`, `not_loaded`), which the app words in the reader's language (`src/services/eblocProtocol.ts`).
 
-The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. Restoring a backup, adding an integration and the add-ons stay Home Assistant's own pages, which Casa UI opens in a frame below its header (same origin, the reader's own session).
+The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. Restoring a backup and adding an integration stay Home Assistant's own pages, which Casa UI opens in a frame below its header (same origin, the reader's own session).
