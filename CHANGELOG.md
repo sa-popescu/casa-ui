@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.16.1 - 2026-12-01
+
+### Fixed
+
+- The Casa UI page in Home Assistant's Marketplace no longer slides sideways
+  on a phone. The README had a long file path and a three column table that
+  were wider than a phone screen; the path is shorter now and the optional
+  integrations are a list.
+
 ## 1.16.0 - 2026-12-01
 
 ### Added

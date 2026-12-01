@@ -63,8 +63,8 @@ Casa UI appears in the sidebar. HACS tells you when a new release is out.
 
 1. Download `casaui.zip` from the latest
    [release](https://github.com/sa-popescu/casa-ui/releases).
-2. Unpack it into `/config/custom_components/casaui/`, so that
-   `/config/custom_components/casaui/manifest.json` exists.
+2. Unpack it into the `custom_components/casaui` folder of your Home
+   Assistant configuration, so that `manifest.json` sits directly in it.
 3. Restart Home Assistant and add the integration as above.
 
 The repository itself does not contain the built app, so copying the
@@ -124,17 +124,30 @@ The details are in [Security and privacy](docs/security-and-privacy.md).
 Casa UI works with a plain Home Assistant. Some pages light up only when
 something else is installed, and stay out of the way otherwise.
 
-| Feature | Needs | Without it |
-| --- | --- | --- |
-| Radio and the music library | the Music Assistant integration | the Radio page and library say Music Assistant is missing |
-| TV page | a DigiTV add-on on the Home Assistant host (slug ending in `digitv_m3u`) | the page says the add-on is not installed |
-| Baby monitor | the WebRTC Camera integration, a go2rtc stream named `bebe` and the `bebe-live-card` card in `/config/www` | the monitor is hidden; its own sidebar entry is an option of the integration, off by default |
-| Building account on Consumption | an e-bloc.ro account added to the Casa UI integration (Settings > Devices & services > Casa UI > Add e-bloc.ro account) | the section is not shown |
-| Energy on Consumption | Home Assistant's energy statistics or plugs that measure power | only what exists is shown |
-| Zigbee recovery on System and House health | a binary sensor for the Zigbee coordinator and a date helper for its last reset, named with those words | the rows are not shown |
-| Wall tablet dimming | Fully Kiosk Browser | the screensaver still works, without brightness control |
-| Calendar and lists on Home | any `calendar.*` or `todo.*` entity: Local Calendar, Google Calendar, CalDAV (iCloud), Shopping list, Local To-do | the Today card is not shown |
-| Weather extras | sensors named after your weather entity, such as `sensor.<weather>_pollen` | the hero shows the weather entity alone |
+- **Radio and the music library** needs the Music Assistant integration.
+  Without it, the Radio page and library say Music Assistant is missing.
+- **TV page** needs a DigiTV add-on on the Home Assistant host (slug ending in
+  `digitv_m3u`). Without it, the page says the add-on is not installed.
+- **Baby monitor** needs the WebRTC Camera integration, a go2rtc stream named
+  `bebe` and the `bebe-live-card` card in `/config/www`. Without it, the
+  monitor is hidden; its own sidebar entry is an option of the integration,
+  off by default.
+- **Building account on Consumption** needs an e-bloc.ro account added to the
+  Casa UI integration (Settings > Devices & services > Casa UI > Add e-bloc.ro
+  account). Without it, the section is not shown.
+- **Energy on Consumption** needs Home Assistant's energy statistics or plugs
+  that measure power. Without it, only what exists is shown.
+- **Zigbee recovery on System and House health** needs a binary sensor for the
+  Zigbee coordinator and a date helper for its last reset, named with those
+  words. Without it, the rows are not shown.
+- **Wall tablet dimming** needs Fully Kiosk Browser. Without it, the
+  screensaver still works, without brightness control.
+- **Calendar and lists on Home** needs any `calendar.*` or `todo.*` entity:
+  Local Calendar, Google Calendar, CalDAV (iCloud), Shopping list, Local
+  To-do. Without it, the Today card is not shown.
+- **Weather extras** needs sensors named after your weather entity, such as
+  `sensor.<weather>_pollen`. Without it, the hero shows the weather entity
+  alone.
 
 ### An iPhone calendar (iCloud)
 
@@ -165,8 +178,8 @@ Settings.
 ## Troubleshooting
 
 - Casa UI is missing from the list of integrations: restart Home Assistant
-  after installing, and check that `/config/custom_components/casaui/manifest.json`
-  exists.
+  after installing, and check that `manifest.json` sits directly in the
+  `custom_components/casaui` folder of your configuration.
 - The panel stays black: the release zip was not unpacked completely; reinstall
   it from HACS or unpack `casaui.zip` again, then reload the page.
 - You still see the previous version after an update: close and reopen the
