@@ -6,6 +6,6 @@
 // the two equal.
 export const STATIC_URL_PATH = '/casaui_static';
 
-// Where Casa UI runs as a page of its own. Nothing answers here yet: the
-// integration gains the route together with the page's sign-in.
+// Where Casa UI runs as an installed app of its own, with its own sign-in
+// (src/standalone). The integration serves the same build here.
 export const APP_URL_PATH = '/casaui_app';

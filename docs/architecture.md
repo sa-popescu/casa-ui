@@ -36,7 +36,7 @@ when the rule came have all been split.
 
 Casa UI runs in one of three ways, and `src/services/runtimeMode.ts` is the one
 place that says which: `panel` (inside a frame), `standalone` (a page of its
-own under `/casaui_app` on Home Assistant's address, not served yet) or
+own under `/casaui_app` on Home Assistant's address: the installed app) or
 `external` (any other page of its own, the dev server for one). A frame always
 wins over the address.
 
@@ -81,6 +81,20 @@ only files that may touch a stored session, a pasted token, a sign-in, the
 library's session objects, an `Authorization` header or a signed path, each
 with its reason, and `tokenSurfaceContract.test.ts` fails when another file
 does, or when a named file no longer does.
+
+## The installed app
+
+At `/casaui_app/` Casa UI is an app of its own (`src/standalone/`): its own
+manifest (`public/app.webmanifest`, scope `/casaui_app/`), icons and a
+service worker (`public/sw.js`) that keeps the app's files for starting
+offline and never touches `/api`, `/auth` or anything outside its scope.
+Without a session `StandaloneGate` shows Casa UI's own sign-in, which runs
+Home Assistant's login flow (`/auth/login_flow`, then `/auth/token`) from
+`src/services/haLoginFlow.ts`, so Home Assistant's login page never shows.
+The session is stored where the direct transport reads it, and when it goes
+(sign out, or refused) the sign-in comes back. Pages change without changing
+the address, as in the panel, and any other path under `/casaui_app/` is
+answered with the app, so a reload never lands on Home Assistant.
 
 ## Testing layers
 

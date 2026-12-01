@@ -88,6 +88,16 @@ A few things make the result better:
 - hide what you never want to see, from the tile or from Home Assistant; hidden
   entities stay off Home and Media
 
+## Casa UI as an app of its own
+
+Casa UI also runs without Home Assistant's interface around it, at
+`https://<your Home Assistant address>/casaui_app/`. It signs in on its own
+screen with a Home Assistant account (the one-time code too, when the
+account has one), and Home Assistant's pages never show. Install it from the
+browser's menu ("Install app", or "Add to Home Screen" on an iPhone) to get
+Casa UI's icon and a window of its own; it starts even when the network is
+not there yet.
+
 ## Who can do what
 
 Casa UI uses the Home Assistant account you are signed in with. It never asks

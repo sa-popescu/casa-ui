@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.22.0 - 2026-12-01
+
+### Added
+
+- Casa UI as an app of its own, at /casaui_app/ on Home Assistant's address:
+  its own sign-in screen (user and password, then the authenticator code
+  when the account has one, in Casa UI's look and language), so Home
+  Assistant's login page never shows. Signing out, or a session Home
+  Assistant refuses, brings that screen back.
+- It installs as an app (Chrome, Edge, Android, and "Add to Home Screen" on
+  iOS): its own manifest, Casa UI's icon in every size including a maskable
+  one for Android and the iOS home screen icon, and a window of its own.
+- It starts without a network: a service worker keeps the app's files and
+  serves them when the house cannot be reached. Home Assistant's API, its
+  sign-in and its sockets are never cached.
+- A new device that signs in there skips the setup's address and sign-in
+  steps; one that already finished the setup keeps it.
+
+### Fixed
+
+- A reload of any page under /casaui_app/ opens the app instead of a 404.
+
 ## 1.21.2 - 2026-12-01
 
 ### Security

@@ -46,12 +46,21 @@ function isAuthData(value: unknown): value is AuthData {
   );
 }
 
+// Fired on the window when the stored session goes away, so the installed
+// app's own sign-in (StandaloneGate) can show again.
+export const SESSION_CLEARED_EVENT = 'casaui:session-cleared';
+
+function announceSessionCleared() {
+  window.dispatchEvent(new Event(SESSION_CLEARED_EVENT));
+}
+
 export function saveHassAuthTokensToStorage(tokens: AuthData | null) {
   if (typeof window === 'undefined') {
     return;
   }
   if (!tokens) {
     window.localStorage.removeItem(HASS_TOKENS_KEY);
+    announceSessionCleared();
     return;
   }
   window.localStorage.setItem(HASS_TOKENS_KEY, JSON.stringify(tokens));
@@ -83,6 +92,7 @@ export function clearHassAuthTokensStorage() {
     return;
   }
   window.localStorage.removeItem(HASS_TOKENS_KEY);
+  announceSessionCleared();
 }
 
 export function persistOAuthTokensAsAuthData(params: {

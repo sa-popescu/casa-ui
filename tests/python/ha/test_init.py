@@ -155,6 +155,25 @@ async def test_the_installed_app_serves_nothing_outside_the_frontend_and_no_dotf
         assert answer.status in (400, 404), path
 
 
+async def test_an_app_page_reloads_onto_the_app_and_its_manifest_is_one(
+    hass: HomeAssistant,
+    casaui_entry: MockConfigEntry,
+    integration_dir: Path,
+    hass_client_no_auth: ClientSessionGenerator,
+) -> None:
+    (integration_dir / "frontend" / "app.webmanifest").write_text('{"name": "Casa UI"}', encoding="utf-8")
+    client = await hass_client_no_auth()
+
+    page = await client.get("/casaui_app/rooms/kitchen")
+    manifest = await client.get("/casaui_app/app.webmanifest")
+
+    assert page.status == 200
+    assert await page.text() == (integration_dir / "frontend" / "index.html").read_text(encoding="utf-8")
+    assert manifest.status == 200
+    assert manifest.headers["Content-Type"].startswith("application/manifest+json")
+    assert manifest.headers["Cache-Control"] == "no-cache"
+
+
 async def test_a_reload_after_a_frontend_deploy_gives_the_panel_a_new_cache_key(
     hass: HomeAssistant, casaui_entry: MockConfigEntry, integration_dir: Path
 ) -> None:
