@@ -5054,6 +5054,7 @@
   "settings.updates.available": "Actualizare disponibilă",
   "settings.updates.back": "Înapoi",
   "settings.updates.current": "La zi",
+  "settings.updates.domainChanged": "Această versiune a redenumit integrarea ({from} → {to}), deci nu se poate actualiza direct. Integrarea veche și intrările ei trebuie șterse, apoi adăugată cea nouă.",
   "settings.updates.install": "Actualizează",
   "settings.updates.installAll": "Actualizează tot ({count})",
   "settings.updates.installFailed": "Actualizarea nu a pornit.",

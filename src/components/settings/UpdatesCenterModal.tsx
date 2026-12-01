@@ -40,6 +40,20 @@ type UpdatesCenterModalProps = {
   haError?: string | null;
 };
 
+// The Marketplace refuses an update whose integration was renamed (Gree A/C
+// 4.x `gree` to 5.0 `gree_custom`): the old one must be removed and the new
+// one added. Its English sentence is replaced by one the reader can act on.
+const DOMAIN_CHANGED = /changed its domain from (\S+) to (\S+?),/i;
+
+export function explainHaError(
+  error: string | null | undefined,
+  t: ReturnType<typeof useI18n>['t'],
+): string | null {
+  if (!error) return null;
+  const renamed = DOMAIN_CHANGED.exec(error);
+  return renamed ? t('settings.updates.domainChanged', { from: renamed[1] ?? '', to: renamed[2] ?? '' }) : error;
+}
+
 type Pending = { id: string; action: 'install' | 'skip' } | null;
 
 /**
@@ -64,6 +78,7 @@ export function UpdatesCenterModal({
   haError,
 }: UpdatesCenterModalProps) {
   const { t } = useI18n();
+  const shownHaError = explainHaError(haError, t);
   const [expandedId, setExpandedId] = useState<string | null>(null);
   const [pending, setPending] = useState<Pending>(null);
   const [itemError, setItemError] = useState<{ id: string; message: string } | null>(null);
@@ -194,7 +209,7 @@ export function UpdatesCenterModal({
                   // Home Assistant's reason after Casa UI's line, so the reader sees why.
                   const err =
                     itemError?.id === update.entityId
-                      ? [itemError.message, haError].filter(Boolean).join(' ')
+                      ? [itemError.message, shownHaError].filter(Boolean).join(' ')
                       : null;
                   const pct =
                     typeof update.percentage === 'number' ? Math.max(0, Math.min(100, update.percentage)) : null;
@@ -334,9 +349,9 @@ export function UpdatesCenterModal({
                       {feedback}
                     </p>
                   ) : null}
-                  {haError && !itemError ? (
+                  {shownHaError && !itemError ? (
                     <p role="alert" className="mt-1 text-center text-xs font-medium text-[color:var(--ui-danger)]">
-                      {haError}
+                      {shownHaError}
                     </p>
                   ) : null}
                   </>

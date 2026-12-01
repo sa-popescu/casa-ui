@@ -2,7 +2,7 @@
 // backups, hardware and power, the actions' feedback, and the Updates window.
 
 import { AlertTriangle, Database } from 'lucide-react';
-import { UpdatesCenterModal } from '../../../components/settings/UpdatesCenterModal';
+import { explainHaError, UpdatesCenterModal } from '../../../components/settings/UpdatesCenterModal';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { SettingsDetailShell } from '../SettingsDetailShell';
 import type { SettingsNavigate } from '../settingsPageTypes';
@@ -148,7 +148,7 @@ export function SystemStatusPage({
             ) : null}
             {haError ? (
               <p className="inline-flex items-center gap-2 rounded-full border border-[color:color-mix(in_srgb,var(--ui-danger)_30%,transparent)] bg-[color:color-mix(in_srgb,var(--ui-danger)_8%,transparent)] px-3.5 py-2 text-xs font-semibold text-[color:var(--ui-danger)]">
-                <AlertTriangle size={13} /> {haError}
+                <AlertTriangle size={13} /> {explainHaError(haError, t)}
               </p>
             ) : null}
           </div>
