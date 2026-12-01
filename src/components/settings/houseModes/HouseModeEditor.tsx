@@ -207,17 +207,19 @@ export function HouseModeEditor(props: HouseModeEditorProps) {
         <p className="hm-savebar__status" role="status" data-tone={props.statusTone}>
           {props.statusMessage ?? (props.isDirty ? t('houseModes.editor.unsaved') : '')}
         </p>
-        <button type="button" className="ui-button" onClick={leave} disabled={props.isSaving}>
-          {t('houseModes.editor.cancel')}
-        </button>
-        <button
-          type="button"
-          className="ui-button ui-button-primary"
-          onClick={props.onSave}
-          disabled={!props.canSave || props.isSaving || !props.isDirty}
-        >
-          {props.isSaving ? t('houseModes.editor.saving') : t('houseModes.editor.save')}
-        </button>
+        <div className="hm-savebar__actions">
+          <button type="button" className="ui-button" onClick={leave} disabled={props.isSaving}>
+            {t('houseModes.editor.cancel')}
+          </button>
+          <button
+            type="button"
+            className="ui-button ui-button-primary"
+            onClick={props.onSave}
+            disabled={!props.canSave || props.isSaving || !props.isDirty}
+          >
+            {props.isSaving ? t('houseModes.editor.saving') : t('houseModes.editor.save')}
+          </button>
+        </div>
       </div>
 
       <SettingsConfirmDialog
