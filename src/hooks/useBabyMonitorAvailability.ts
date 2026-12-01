@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { canPlayLiveCameraHere } from './useCameraConnection';
 import {
   createScriptProbe,
   detectBabyMonitor,
@@ -33,12 +34,13 @@ function safeLocalStorage() {
   }
 }
 
-// Whether the navigation offers the baby monitor. The monitor only plays
-// inside the Casa UI panel, so outside it the answer is no. The last answer is
+// Whether the navigation offers the baby monitor. The monitor plays inside the
+// Casa UI panel and in the installed app on Home Assistant's own address
+// (canPlayLiveCameraHere); anywhere else the answer is no. The last answer is
 // remembered on the device, so the entry does not blink in on every start; a
 // check that cannot tell (offline) keeps it.
 export function useBabyMonitorAvailability() {
-  const inPanel = typeof window !== 'undefined' && window.parent !== window;
+  const inPanel = canPlayLiveCameraHere();
   const [available, setAvailable] = useState(() => inPanel && readStoredBabyMonitorAvailability(safeLocalStorage()));
 
   useEffect(() => {

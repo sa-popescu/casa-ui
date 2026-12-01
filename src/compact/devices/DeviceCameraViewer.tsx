@@ -1,12 +1,11 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { createPortal } from 'react-dom';
 import { X } from 'lucide-react';
 import { LiveCameraSurface } from '../../components/camera/LiveCameraSurface';
 import { CameraBar } from '../camera/CameraBar';
-import { useHaPanelBridgeConnection } from '../../hooks/useHaPanelBridgeConnection';
+import { useCameraConnection } from '../../hooks/useCameraConnection';
 import { useI18n } from '../../i18n/I18nProvider';
 import type { DeviceInfo } from '../../services/deviceProtocol';
-import type { LiveCameraBridge } from '../../services/liveCamera/liveCameraHass';
 
 // The device keeps its camera on for a while after each request (see
 // DeviceAgent): asked again this often while someone watches.
@@ -33,9 +32,9 @@ type DeviceCameraViewerProps = {
  */
 export function DeviceCameraViewer({ device, stream, onCommand, onRefresh, onClose }: DeviceCameraViewerProps) {
   const { t } = useI18n();
-  const connection = useHaPanelBridgeConnection();
-  const inPanel = typeof window !== 'undefined' && window.parent !== window;
-  const bridgeConnected = connection.status === 'connected';
+  const connection = useCameraConnection();
+  const inPanel = connection.canPlay;
+  const bridgeConnected = connection.connected;
   const onCommandRef = useRef(onCommand);
   onCommandRef.current = onCommand;
   const onRefreshRef = useRef(onRefresh);
@@ -67,11 +66,7 @@ export function DeviceCameraViewer({ device, stream, onCommand, onRefresh, onClo
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-  const { hassUrl, callApi, callService } = connection;
-  const bridge = useMemo<LiveCameraBridge>(
-    () => ({ hassUrl, isConnected: () => bridgeConnected, callApi, callService }),
-    [bridgeConnected, callApi, callService, hassUrl],
-  );
+  const { bridge } = connection;
 
   // Why there is no picture, when the device said why.
   const note =

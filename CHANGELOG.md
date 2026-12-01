@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.23.4 - 2026-12-01
+
+### Fixed
+
+- The baby monitor (Bebe) and the devices' own cameras play in the installed
+  app too, not only inside Home Assistant's panel, so Bebe is back on Home
+  there. The installed app signs the camera socket with its own session; the
+  player files are the same ones the panel uses.
+
 ## 1.23.3 - 2026-12-01
 
 ### Fixed

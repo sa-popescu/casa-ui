@@ -5,6 +5,8 @@ import { useHaPanelBridgeConnection } from '../../../hooks/useHaPanelBridgeConne
 import { useHaIdentityRevalidation } from '../../../hooks/useHaIdentityRevalidation';
 import { createDashboardSecurityValue } from '../../../security/dashboardAccess';
 import { createHaRegistryService, type HaRegistryEventSource } from '../../../services/haRegistryService';
+import { publishDirectCameraConnection } from '../../../services/liveCamera/cameraConnection';
+import { resolveRuntimeMode } from '../../../services/runtimeMode';
 import { administrativeAccessFor, useAdminGuards, type HaApiCaller } from './useAdminGuards';
 
 type Notify = (type: 'info' | 'warning' | 'alert', message: string) => string;
@@ -80,6 +82,21 @@ export function useHaConnection({
     if (isHaManagedByParent) setHomeAssistantLocale(panelHaBridgeConnection.locale);
     else if (directLocale) setHomeAssistantLocale(directLocale);
   }, [directLocale, isHaManagedByParent, panelHaBridgeConnection.locale, setHomeAssistantLocale]);
+  // The installed app's baby monitor and camera viewer play through this
+  // connection (see cameraConnection.ts); the panel's go through the bridge.
+  const directStore = webSocketHaConnection.store;
+  useEffect(() => {
+    if (isHaManagedByParent || resolveRuntimeMode() !== 'standalone') return;
+    publishDirectCameraConnection({
+      hassUrl: haUrl || window.location.origin,
+      connected: isHaConnected,
+      store: directStore,
+      callApi: callHaApi,
+      callService: callHaService,
+    });
+  }, [callHaApi, callHaService, directStore, haUrl, isHaConnected, isHaManagedByParent]);
+  useEffect(() => () => publishDirectCameraConnection(null), []);
+
   const haCurrentUser = useHaIdentityRevalidation({
     isConnected: isHaConnected,
     callApi: callHaApi,
