@@ -278,6 +278,103 @@
       { slug: 'a0d7b954_adguard', name: 'AdGuard Home', description: 'Network-wide ads and trackers blocking DNS server', repository: 'a0d7b954', installed: false, available: false, icon: false },
     ],
   };
+  // Adding integrations, the accounts (custom_components/casaui/ha_flows.py, ha_users.py): an
+  // invented Hue setup with a menu, a form and an entry at the end, and one device found.
+  const haSetup = {
+    handlers: [
+      { domain: 'hue', handler: 'hue', name: 'Philips Hue', kind: 'integration' },
+      { domain: 'shelly', handler: 'shelly', name: 'Shelly', kind: 'integration' },
+      { domain: 'zha', handler: 'zha', name: 'Zigbee Home Automation', kind: 'integration' },
+      { domain: 'template', handler: 'template', name: 'Template', kind: 'helper' },
+    ],
+    found: [{ flow_id: 'found1', handler: 'shelly', name: 'Shelly', title: 'Shelly Plus 1PM (hallway)', source: 'zeroconf', can_ignore: true }],
+    flows: {},
+    users: [
+      { id: 'owner1', name: 'Andrei', username: 'andrei', admin: true, owner: true, active: true, local_only: false, me: true },
+      { id: 'user2', name: 'Sam', username: 'sam', admin: false, owner: false, active: true, local_only: true, me: false },
+    ],
+    restored: null,
+  };
+  function haFlowView(flow) {
+    const base = { flow_id: flow.flow_id, handler: flow.handler, name: flow.name };
+    if (flow.step === 'menu') {
+      return { ...base, type: 'menu', step_id: 'user', title: 'How to connect', description: null, menu: [{ value: 'manual', label: 'Type the bridge address' }, { value: 'cloud', label: 'Through the cloud' }] };
+    }
+    if (flow.step === 'form') {
+      return {
+        ...base, type: 'form', step_id: 'manual', title: 'Bridge address', description: 'The address of the {name} bridge on your network.'.replace('{name}', flow.name),
+        errors: flow.errors ?? {},
+        fields: [
+          { name: 'host', label: 'Host', help: 'The IP address or name of the bridge.', required: true, kind: 'text', default: '192.168.1.40' },
+          { name: 'port', label: 'Port', help: null, required: false, kind: 'number', default: 443, step: 1, min: 1, max: 65535 },
+          { name: 'allow_groups', label: 'Show the Hue rooms as groups', help: null, required: false, kind: 'boolean', default: true },
+          { name: 'advanced', label: 'Advanced', help: null, required: true, kind: 'section', collapsed: true, fields: [{ name: 'timeout', label: 'Timeout', help: null, required: false, kind: 'number', default: 10, step: 1 }] },
+        ],
+      };
+    }
+    if (flow.step === 'abort') return { ...base, type: 'abort', step_id: '', reason: 'not_supported', description: 'Not supported through the cloud.' };
+    return { ...base, type: 'create_entry', step_id: '', entry_title: flow.title, description: null };
+  }
+  function haSetupAnswer(message) {
+    switch (message.type) {
+      case 'casaui/ha/flow_handlers': return { handlers: haSetup.handlers };
+      case 'casaui/ha/flow_progress': return { flows: haSetup.found };
+      case 'casaui/ha/flow_start': {
+        const handler = haSetup.handlers.find((candidate) => candidate.handler === message.handler);
+        if (!handler) throw new Error('Unknown integration.');
+        const flow = { flow_id: `flow${Object.keys(haSetup.flows).length + 1}`, handler: handler.handler, name: handler.name, step: 'menu' };
+        haSetup.flows[flow.flow_id] = flow;
+        return haFlowView(flow);
+      }
+      case 'casaui/ha/flow_step': {
+        let flow = haSetup.flows[message.flow_id];
+        const found = haSetup.found.find((candidate) => candidate.flow_id === message.flow_id);
+        if (!flow && found) {
+          flow = { flow_id: found.flow_id, handler: found.handler, name: found.name, step: 'form' };
+          haSetup.flows[flow.flow_id] = flow;
+        }
+        if (!flow) throw new Error('This setup has ended.');
+        const input = message.user_input;
+        if (input && flow.step === 'menu') flow.step = input.next_step_id === 'cloud' ? 'abort' : 'form';
+        else if (input && flow.step === 'form') {
+          if (input.host === 'bad') flow.errors = { base: 'Failed to connect' };
+          else {
+            flow.step = 'done';
+            flow.title = `${flow.name} (${input.host})`;
+            haSetup.found = haSetup.found.filter((candidate) => candidate.flow_id !== flow.flow_id);
+            haAdmin.entries.push({ entry_id: `e${haAdmin.entries.length + 10}`, domain: flow.handler, name: flow.name, title: flow.title, state: 'loaded', reason: null, disabled_by: null, devices: 1, entities: 3, supports_reload: true, is_casaui: false });
+          }
+        }
+        return haFlowView(flow);
+      }
+      case 'casaui/ha/flow_abort': delete haSetup.flows[message.flow_id]; return { ok: true };
+      case 'casaui/ha/flow_ignore': haSetup.found = haSetup.found.filter((candidate) => candidate.flow_id !== message.flow_id); return { ok: true };
+      case 'casaui/ha/users': return { users: haSetup.users, i_am_owner: true };
+      case 'casaui/ha/user_create': {
+        if (haSetup.users.some((candidate) => candidate.username === message.username)) throw new Error('username_exists');
+        const created = { id: `user${haSetup.users.length + 1}`, name: message.name, username: message.username, admin: Boolean(message.admin), owner: false, active: true, local_only: Boolean(message.local_only), me: false };
+        haSetup.users.push(created);
+        return { user: created };
+      }
+      case 'casaui/ha/user_update': {
+        const target = haSetup.users.find((candidate) => candidate.id === message.user_id);
+        if (!target) throw new Error('Unknown account.');
+        if ((target.owner || target.me) && (message.active === false || message.admin === false)) throw new Error(target.owner ? 'cannot_change_owner' : 'cannot_change_self');
+        if ('name' in message) target.name = message.name;
+        if ('admin' in message) target.admin = message.admin;
+        if ('active' in message) target.active = message.active;
+        if ('local_only' in message) target.local_only = message.local_only;
+        return { user: target };
+      }
+      case 'casaui/ha/user_password': return { ok: true };
+      case 'casaui/ha/user_delete': haSetup.users = haSetup.users.filter((candidate) => candidate.id !== message.user_id); return { ok: true };
+      case 'casaui/ha/backup_restore':
+        if (message.password !== 'right') throw new Error('password_incorrect');
+        haSetup.restored = message;
+        return { ok: true };
+      default: return undefined;
+    }
+  }
   // Home Assistant's own lists of helpers, zones and people, and its general settings.
   const haCollections = {
     input_boolean: [{ id: 'guests', name: 'Guests over', icon: 'mdi:account-multiple' }],
@@ -450,6 +547,8 @@
         if (message.type.startsWith('casaui/ha/')) {
           if (!user.is_admin && !user.is_owner) throw new Error('Unauthorized');
           log('home assistant settings', message.type);
+          const setupAnswer = haSetupAnswer(message);
+          if (setupAnswer !== undefined) return setupAnswer;
           return haAdminAnswer(message);
         }
         break;

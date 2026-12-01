@@ -23,6 +23,9 @@ bridge and the app check the shapes too, Home Assistant stays the authority).
 * ``casaui/ha/backups`` the backups on every backup location;
   ``casaui/ha/backup_create`` starts one with the automatic backup settings;
   ``casaui/ha/backup_delete`` ``{backup_id}`` deletes one everywhere;
+  ``casaui/ha/backup_restore`` ``{backup_id, everything?, password?}``
+  restores one: everything it holds, or Home Assistant's own settings and
+  history only; Home Assistant restarts into it;
   ``casaui/ha/backup_download`` ``{backup_id}`` answers a download address
   signed for one minute, for this user.
 """
@@ -66,6 +69,7 @@ BACKUPS_TYPE = "casaui/ha/backups"
 BACKUP_CREATE_TYPE = "casaui/ha/backup_create"
 BACKUP_DELETE_TYPE = "casaui/ha/backup_delete"
 BACKUP_DOWNLOAD_TYPE = "casaui/ha/backup_download"
+BACKUP_RESTORE_TYPE = "casaui/ha/backup_restore"
 
 INTEGRATION_ACTIONS = ("reload", "enable", "disable", "delete")
 # What the app sends, checked again here (src/services/haAdminProtocol.ts).
@@ -528,6 +532,54 @@ async def _ws_backup_delete(hass: HomeAssistant, connection: websocket_api.Activ
     connection.send_result(msg["id"], {"ok": not errors, "failed_locations": sorted(errors)})
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): BACKUP_RESTORE_TYPE,
+        vol.Required("backup_id"): str,
+        vol.Optional("everything", default=True): bool,
+        vol.Optional("password"): str,
+    }
+)
+@websocket_api.async_response
+async def _ws_backup_restore(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if _refuse_unless_admin(connection, msg):
+        return
+    backup_id = msg["backup_id"]
+    if not BACKUP_ID.match(backup_id) or len(msg.get("password") or "") > 256:
+        _invalid(connection, msg, "Unknown backup.")
+        return
+    manager = _backup_manager(hass)
+    if manager is None:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_SUPPORTED, "Backups are not available here.")
+        return
+    backup, _errors = await manager.async_get_backup(backup_id)
+    agent_id = _preferred_agent(sorted((getattr(backup, "agents", None) or {}))) if backup else None
+    if backup is None or agent_id is None:
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "Unknown backup.")
+        return
+    # Add-ons and folders exist only where the Supervisor runs; elsewhere Home Assistant refuses them.
+    whole = msg["everything"] and "hassio" in hass.config.components
+    addons = [addon.slug for addon in backup.addons or []] if whole else None
+    folders = list(backup.folders or []) if whole else None
+    try:
+        await manager.async_restore_backup(
+            backup_id,
+            agent_id=agent_id,
+            password=msg.get("password") or None,
+            restore_addons=addons or None,
+            restore_database=bool(backup.database_included),
+            restore_folders=folders or None,
+            restore_homeassistant=True,
+        )
+    except Exception as err:  # noqa: BLE001 - the reason goes back to the page
+        if type(err).__name__ == "IncorrectPasswordError":
+            connection.send_error(msg["id"], "password_incorrect", "password_incorrect")
+            return
+        connection.send_error(msg["id"], websocket_api.ERR_HOME_ASSISTANT_ERROR, str(err) or "The backup was not restored.")
+        return
+    connection.send_result(msg["id"], {"ok": True})
+
+
 @websocket_api.websocket_command({vol.Required("type"): BACKUP_DOWNLOAD_TYPE, vol.Required("backup_id"): str})
 @websocket_api.async_response
 async def _ws_backup_download(
@@ -619,5 +671,6 @@ def async_register_ha_admin(hass: HomeAssistant) -> None:
         _ws_backup_create,
         _ws_backup_delete,
         _ws_backup_download,
+        _ws_backup_restore,
     ):
         websocket_api.async_register_command(hass, command)

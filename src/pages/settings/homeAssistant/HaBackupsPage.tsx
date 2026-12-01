@@ -1,9 +1,9 @@
 // Every backup Home Assistant knows of, on every backup location: when, how
-// large, where, made automatically or by hand. Back up now, Download and
-// Delete here; restoring stays in Home Assistant, opened inside Casa UI.
+// large, where, made automatically or by hand. Back up now, Download, Restore
+// (everything, or Home Assistant only) and Delete, all here.
 
 import { useState } from 'react';
-import { DownloadCloud, Plus } from 'lucide-react';
+import { DownloadCloud, History, Plus } from 'lucide-react';
 import { SettingsConfirmDialog } from '../../../components/settings/SettingsConfirmDialog';
 import { useI18n } from '../../../i18n/I18nProvider';
 import {
@@ -15,9 +15,10 @@ import {
   parseHaBackups,
   type HaBackup,
 } from '../../../services/haAdminProtocol';
+import { HA_BACKUP_RESTORE_TYPE } from '../../../services/haSetupProtocol';
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton, useHaDateTime } from './HaAdminParts';
-import { openHaEmbeddedPage } from './haEmbeddedOpen';
+import { HA_INPUT_CLASS } from './HaItemForm';
 import { useHaAdminAction, useHaAdminResource } from './useHaAdmin';
 
 const BACKUPS_MESSAGE = { type: HA_ADMIN_BACKUPS_TYPE };
@@ -52,11 +53,15 @@ function startDownload(path: string) {
   link.remove();
 }
 
-export function HaBackupsPage({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
+type RestoreDraft = { backup: HaBackup; everything: boolean; password: string };
+
+export function HaBackupsPage({ house }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
   const { t, formatNumber } = useI18n();
   const { state, refresh } = useHaAdminResource(house, BACKUPS_MESSAGE, parseHaBackups);
   const action = useHaAdminAction(house, t('haSettings.actionFailed'));
   const [confirmDelete, setConfirmDelete] = useState<HaBackup | null>(null);
+  const [restore, setRestore] = useState<RestoreDraft | null>(null);
+  const [confirmRestore, setConfirmRestore] = useState(false);
   const dateTime = useHaDateTime();
 
   if (state.status !== 'ready') return <HaAdminStatusNotice status={state.status} />;
@@ -93,7 +98,19 @@ export function HaBackupsPage({ house, onNavigate }: { house: SettingsHouse; onN
     if (answer !== undefined) await refresh();
   };
 
+  const restoreNow = async (draft: RestoreDraft) => {
+    const message: Record<string, unknown> = { type: HA_BACKUP_RESTORE_TYPE, backup_id: draft.backup.backupId, everything: draft.everything };
+    if (draft.password) message.password = draft.password;
+    const answer = await action.run(`${draft.backup.backupId}:restore`, message, t('haSettings.backups.restoring'));
+    if (answer !== undefined) setRestore(null);
+  };
+
   const { backups } = state.value;
+  // A wrong password is named by its code (ha_admin.py); word it here.
+  const feedback =
+    action.feedback?.tone === 'danger' && action.feedback.text === 'password_incorrect'
+      ? { tone: 'danger' as const, text: t('haSettings.backups.passwordWrong') }
+      : action.feedback;
   return (
     <div className="space-y-3">
       <div className="flex flex-wrap gap-2">
@@ -106,13 +123,6 @@ export function HaBackupsPage({ house, onNavigate }: { house: SettingsHouse; onN
           <Plus size={16} aria-hidden="true" />
           {state.value.inProgress ? t('haSettings.backups.inProgress') : t('haSettings.backups.create')}
         </button>
-        <button
-          type="button"
-          onClick={() => openHaEmbeddedPage('backups', onNavigate)}
-          className="ui-control inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold"
-        >
-          {t('haSettings.backups.restoreInHa')}
-        </button>
       </div>
       <HaListHeader
         text={backups.length === 0 ? t('haSettings.backups.none') : t('haSettings.backups.summary', { count: backups.length })}
@@ -124,7 +134,7 @@ export function HaBackupsPage({ house, onNavigate }: { house: SettingsHouse; onN
           {t('haSettings.backups.locationsFailed', { locations: state.value.failedLocations.join(', ') })}
         </p>
       ) : null}
-      <HaAdminFeedbackLine feedback={action.feedback} />
+      <HaAdminFeedbackLine feedback={feedback} />
       {backups.length > 0 ? (
         <ul className="dashboard-content-surface divide-y divide-[color:var(--ui-separator)] overflow-hidden rounded-xl">
           {backups.map((backup) => {
@@ -153,6 +163,14 @@ export function HaBackupsPage({ house, onNavigate }: { house: SettingsHouse; onN
                     {t('haSettings.backups.download')}
                   </HaSmallButton>
                   <HaSmallButton
+                    disabled={busy}
+                    busy={action.busyKey === `${backup.backupId}:restore`}
+                    onClick={() => setRestore(restore?.backup.backupId === backup.backupId ? null : { backup, everything: true, password: '' })}
+                  >
+                    <History size={12} aria-hidden="true" />
+                    {t('haSettings.backups.restore')}
+                  </HaSmallButton>
+                  <HaSmallButton
                     tone="danger"
                     busy={action.busyKey === `${backup.backupId}:delete`}
                     disabled={busy}
@@ -161,11 +179,78 @@ export function HaBackupsPage({ house, onNavigate }: { house: SettingsHouse; onN
                     {t('haSettings.backups.delete')}
                   </HaSmallButton>
                 </div>
+                {restore?.backup.backupId === backup.backupId ? (
+                  <form
+                    className="space-y-3 rounded-xl bg-[color:var(--ui-fill-tertiary)] p-3"
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      setConfirmRestore(true);
+                    }}
+                  >
+                    <fieldset className="space-y-2">
+                      <legend className="mb-1 text-xs font-medium text-[color:var(--ui-text-secondary)]">{t('haSettings.backups.restoreWhat')}</legend>
+                      {[true, false].map((everything) => (
+                        <label key={String(everything)} className="flex min-h-11 items-start gap-3 text-sm">
+                          <input
+                            type="radio"
+                            name={`restore-${backup.backupId}`}
+                            className="mt-1"
+                            checked={restore.everything === everything}
+                            onChange={() => setRestore({ ...restore, everything })}
+                          />
+                          <span>
+                            <span className="block font-medium">{t(everything ? 'haSettings.backups.restoreAll' : 'haSettings.backups.restoreHaOnly')}</span>
+                            <span className="block text-xs text-[color:var(--ui-text-tertiary)]">
+                              {t(everything ? 'haSettings.backups.restoreAllHint' : 'haSettings.backups.restoreHaOnlyHint')}
+                            </span>
+                          </span>
+                        </label>
+                      ))}
+                    </fieldset>
+                    {backup.protected ? (
+                      <label className="block space-y-1.5">
+                        <span className="block text-xs font-medium text-[color:var(--ui-text-secondary)]">{t('haSettings.backups.password')}</span>
+                        <input
+                          type="password"
+                          autoComplete="off"
+                          className={HA_INPUT_CLASS}
+                          value={restore.password}
+                          maxLength={256}
+                          onChange={(event) => setRestore({ ...restore, password: event.target.value })}
+                        />
+                      </label>
+                    ) : null}
+                    <p className="text-xs leading-5 text-[color:var(--ui-warning)]">{t('haSettings.backups.restoreWarning')}</p>
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        type="submit"
+                        disabled={busy || (backup.protected && !restore.password)}
+                        className="ui-control inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 text-xs font-semibold text-[color:var(--ui-danger)] disabled:opacity-50"
+                      >
+                        {t('haSettings.backups.restoreNow')}
+                      </button>
+                      <HaSmallButton onClick={() => setRestore(null)}>{t('haSettings.form.cancel')}</HaSmallButton>
+                    </div>
+                  </form>
+                ) : null}
               </li>
             );
           })}
         </ul>
       ) : null}
+      <SettingsConfirmDialog
+        isOpen={confirmRestore && restore !== null}
+        title={t('haSettings.backups.restoreTitle')}
+        description={t('haSettings.backups.restoreDescription', { name: restore ? dateTime(restore.backup.date) || restore.backup.name : '' })}
+        confirmLabel={t('haSettings.backups.restoreNow')}
+        tone="danger"
+        onCancel={() => setConfirmRestore(false)}
+        onConfirm={() => {
+          const draft = restore;
+          setConfirmRestore(false);
+          if (draft) void restoreNow(draft);
+        }}
+      />
       <SettingsConfirmDialog
         isOpen={confirmDelete !== null}
         title={t('haSettings.backups.deleteTitle')}
