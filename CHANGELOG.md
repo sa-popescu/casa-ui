@@ -14,6 +14,17 @@
   Home Assistant's own reason instead of a generic "try again".
 - Contract, meter and invoice numbers in a device's readings are shown as
   written ("8001316650"), no longer grouped like a quantity.
+## 1.23.2 - 2026-12-01
+
+### Fixed
+
+- The installed app no longer zooms in by itself on iPhone. Typing the
+  password on the sign-in screen zoomed the page (iOS does that for fields
+  under 16px) and it stayed zoomed, so the guide after it was cut off at the
+  edges. On touch screens every text field is now at least 16px.
+- The installed app speaks the Home Assistant user's language (their profile's,
+  else the server's) instead of the phone's, and opens in it the next time,
+  sign-in included.
 
 ## 1.23.1 - 2026-12-01
 
