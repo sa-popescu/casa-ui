@@ -99,7 +99,7 @@
       "step": {
         "user": {
           "title": "Cont e-bloc.ro",
-          "description": "Conectați-vă cu adresa de e-mail și parola de pe www.e-bloc.ro. Casa UI citește suma de plată, plățile și contoarele la fiecare trei ore.",
+          "description": "Conectați-vă cu adresa de e-mail și parola de pe e-bloc.ro. Casa UI citește suma de plată, plățile și contoarele la fiecare trei ore.",
           "data": {
             "username": "Adresă de e-mail",
             "password": "Parolă"

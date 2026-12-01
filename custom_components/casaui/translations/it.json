@@ -99,7 +99,7 @@
       "step": {
         "user": {
           "title": "Account e-bloc.ro",
-          "description": "Accedi con l'indirizzo e-mail e la password che usi su www.e-bloc.ro. Casa UI legge l'importo dovuto, i pagamenti e i contatori ogni tre ore.",
+          "description": "Accedi con l'indirizzo e-mail e la password che usi su e-bloc.ro. Casa UI legge l'importo dovuto, i pagamenti e i contatori ogni tre ore.",
           "data": {
             "username": "Indirizzo e-mail",
             "password": "Password"

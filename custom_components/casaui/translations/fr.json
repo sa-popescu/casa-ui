@@ -99,7 +99,7 @@
       "step": {
         "user": {
           "title": "Compte e-bloc.ro",
-          "description": "Connectez-vous avec l'adresse e-mail et le mot de passe utilisés sur www.e-bloc.ro. Casa UI lit le montant dû, les paiements et les compteurs toutes les trois heures.",
+          "description": "Connectez-vous avec l'adresse e-mail et le mot de passe utilisés sur e-bloc.ro. Casa UI lit le montant dû, les paiements et les compteurs toutes les trois heures.",
           "data": {
             "username": "Adresse e-mail",
             "password": "Mot de passe"

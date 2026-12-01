@@ -99,7 +99,7 @@
       "step": {
         "user": {
           "title": "e-bloc.ro account",
-          "description": "Sign in with the e-mail address and password you use on www.e-bloc.ro. Casa UI reads the amount due, the payments and the meters every three hours.",
+          "description": "Sign in with the e-mail address and password you use on e-bloc.ro. Casa UI reads the amount due, the payments and the meters every three hours.",
           "data": {
             "username": "E-mail address",
             "password": "Password"
