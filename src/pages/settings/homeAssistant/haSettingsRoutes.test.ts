@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { resolveSettingsPagePath } from '../settingsRoutes';
-import { HA_EMBEDDED_PAGES, haEmbeddedPageRoute, haSettingsPageRoute, resolveHaSettingsLocation } from './haSettingsRoutes';
+import { HA_EMBEDDED_PAGES, haAddonRoute, haEmbeddedPageRoute, haSettingsPageRoute, resolveHaSettingsLocation } from './haSettingsRoutes';
 
 describe('Home Assistant settings addresses', () => {
   it('opens the hub, each page and each listed Home Assistant page', () => {
@@ -21,6 +21,16 @@ describe('Home Assistant settings addresses', () => {
     for (const page of HA_EMBEDDED_PAGES) {
       expect(page.path).toMatch(/^\/(config|hassio|developer-tools)\//);
       expect(resolveSettingsPagePath(haEmbeddedPageRoute(page.key))).toBe(haEmbeddedPageRoute(page.key));
+    }
+  });
+
+  it('opens an add-on and its web interface, by a plain slug only', () => {
+    expect(resolveHaSettingsLocation(haSettingsPageRoute('addons'))).toEqual({ kind: 'page', page: 'addons' });
+    expect(resolveHaSettingsLocation(haAddonRoute('core_mosquitto'))).toEqual({ kind: 'addon', slug: 'core_mosquitto', open: false });
+    expect(resolveHaSettingsLocation(haAddonRoute('a0d7b954_vscode', true))).toEqual({ kind: 'addon', slug: 'a0d7b954_vscode', open: true });
+    expect(resolveSettingsPagePath(haAddonRoute('core_mosquitto', true))).toBe(haAddonRoute('core_mosquitto', true));
+    for (const path of ['/settings/ha/addons/', '/settings/ha/addons/Core', '/settings/ha/addons/x/logs', '/settings/ha/addons/x/open/y', '/settings/ha/addons/..']) {
+      expect(resolveHaSettingsLocation(path)).toBeNull();
     }
   });
 });

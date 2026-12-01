@@ -16,6 +16,7 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.typing import ConfigType
 
 from .client_log import async_register_client_log
+from .ha_addons import async_register_ha_addons
 from .ha_admin import async_register_ha_admin
 from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
@@ -258,6 +259,10 @@ async def async_setup_entry(
         async_register_ha_admin(hass)
         async_register_automation_move(hass)
         domain_data["ha_admin_registered"] = True
+    if not domain_data.get("ha_addons_registered"):
+        # Home Assistant's add-ons and their store, for administrators.
+        async_register_ha_addons(hass)
+        domain_data["ha_addons_registered"] = True
     if not domain_data.get("modes_registered"):
         # The house modes' commands and the casaui.activate_mode action.
         async_register_modes(hass)

@@ -6,11 +6,19 @@ import type { TranslationKey } from '../../../i18n/translations';
 
 export const HA_SETTINGS_ROUTE = '/settings/ha';
 
-export const HA_SETTINGS_PAGES = ['integrations', 'repairs', 'notifications', 'log', 'backups'] as const;
+export const HA_SETTINGS_PAGES = ['integrations', 'repairs', 'notifications', 'log', 'backups', 'addons', 'addon-store'] as const;
 export type HaSettingsPage = (typeof HA_SETTINGS_PAGES)[number];
 
 export function haSettingsPageRoute(page: HaSettingsPage) {
   return `${HA_SETTINGS_ROUTE}/${page}`;
+}
+
+const ADDON_SLUG = /^[a-z0-9_-]{1,64}$/;
+const ADDONS_PREFIX = `${HA_SETTINGS_ROUTE}/addons/`;
+
+/** One add-on's page, or (open) its web interface inside Casa UI. */
+export function haAddonRoute(slug: string, open = false) {
+  return `${ADDONS_PREFIX}${slug}${open ? '/open' : ''}`;
 }
 
 /**
@@ -30,7 +38,7 @@ export type HaEmbeddedPage = {
 
 export const HA_EMBEDDED_PAGES: readonly HaEmbeddedPage[] = [
   { key: 'add-integration', path: '/config/integrations/dashboard', titleKey: 'haSettings.embed.addIntegration' },
-  { key: 'addons', path: '/config/apps', titleKey: 'haSettings.embed.addons', needsSupervisor: true },
+  { key: 'addons', path: '/config/apps', titleKey: 'haSettings.embed.addons', needsSupervisor: true, unlisted: true },
   { key: 'automations', path: '/config/automation/dashboard', titleKey: 'haSettings.embed.automations' },
   { key: 'scenes', path: '/config/scene/dashboard', titleKey: 'haSettings.embed.scenes' },
   { key: 'scripts', path: '/config/script/dashboard', titleKey: 'haSettings.embed.scripts' },
@@ -59,6 +67,7 @@ export type HaSettingsLocation =
   | { kind: 'hub' }
   | { kind: 'page'; page: HaSettingsPage }
   | { kind: 'embed'; page: HaEmbeddedPage }
+  | { kind: 'addon'; slug: string; open: boolean }
   | null;
 
 /** What a /settings/ha address shows, or null for an address that is not one. */
@@ -67,6 +76,11 @@ export function resolveHaSettingsLocation(path: string): HaSettingsLocation {
   if (path.startsWith(EMBED_PREFIX)) {
     const page = HA_EMBEDDED_PAGES.find((candidate) => candidate.key === path.slice(EMBED_PREFIX.length));
     return page ? { kind: 'embed', page } : null;
+  }
+  if (path.startsWith(ADDONS_PREFIX)) {
+    const [slug, rest, ...extra] = path.slice(ADDONS_PREFIX.length).split('/');
+    if (!slug || !ADDON_SLUG.test(slug) || extra.length > 0 || (rest !== undefined && rest !== 'open')) return null;
+    return { kind: 'addon', slug, open: rest === 'open' };
   }
   if (path.startsWith(`${HA_SETTINGS_ROUTE}/`)) {
     const page = path.slice(HA_SETTINGS_ROUTE.length + 1);

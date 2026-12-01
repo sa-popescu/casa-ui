@@ -48,6 +48,8 @@ const FORBIDDEN_ELSEWHERE: Array<[string, string, string]> = [
   ['a socket of its own through window', 'own-socket', `const socket = new window.WebSocket(url);`],
   ['Home Assistant\'s own stored session', 'foreign-store', `const tokens = JSON.parse(localStorage.hassTokens);`],
   ['the page\'s cookies', 'foreign-store', `const cookies = document.cookie;`],
+  ['the page\'s cookies compared', 'foreign-store', `if (document.cookie === '') return;`],
+  ['a cookie written', 'ingress-cookie', `document.cookie = 'ingress_session=x';`],
 ];
 
 describe('where Casa UI touches a Home Assistant session', () => {
@@ -132,6 +134,10 @@ describe('the lists the contract holds', () => {
   it('let nobody open a socket of its own, read cookies or read Home Assistant\'s own session', () => {
     expect(ruleNamed('own-socket').allowed).toEqual([]);
     expect(ruleNamed('foreign-store').allowed).toEqual([]);
+  });
+
+  it('let one file write a cookie: the add-on ingress session', () => {
+    expect(ruleNamed('ingress-cookie').allowed).toEqual(['src/services/haIngressSession.ts']);
   });
 
   it('let one file send an Authorization header, and date the one that still does', () => {

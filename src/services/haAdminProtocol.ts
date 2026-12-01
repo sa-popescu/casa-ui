@@ -1,4 +1,5 @@
 import { isRecord } from '../utils/values';
+import { HA_ADDON_MESSAGE_TYPES, isValidHaAddonMessage } from './haAddonsProtocol';
 
 /**
  * Home Assistant's own settings, read and changed from Casa UI's Settings:
@@ -44,6 +45,7 @@ export const HA_ADMIN_MESSAGE_TYPES = [
   HA_ADMIN_BACKUP_DOWNLOAD_TYPE,
   HA_ADMIN_AUTOMATION_SOURCE_TYPE,
   HA_ADMIN_AUTOMATION_MOVE_TYPE,
+  ...HA_ADDON_MESSAGE_TYPES,
 ] as const;
 
 export type HaAdminMessageType = (typeof HA_ADMIN_MESSAGE_TYPES)[number];
@@ -122,7 +124,7 @@ export function isValidHaAdminMessage(message: Record<string, unknown>): boolean
         AUTOMATION_ENTITY_ID.test(message.entity_id)
       );
     default:
-      return false;
+      return isValidHaAddonMessage(message);
   }
 }
 
