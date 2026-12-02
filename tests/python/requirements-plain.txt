@@ -10,3 +10,5 @@ pytest-asyncio==1.4.0
 # skipped where the compiled modules cannot load.
 aiohttp==3.14.3
 yarl==1.24.5
+# Only webpush_crypto.py imports it; the version Home Assistant pins.
+cryptography==48.0.1

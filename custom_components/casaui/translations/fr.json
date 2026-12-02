@@ -123,6 +123,10 @@
         "level": {
           "name": "Importance",
           "description": "passive : discrète ; normal : affichée tout de suite ; critical : même en Ne pas déranger."
+        },
+        "entity_id": {
+          "name": "Entité",
+          "description": "Ce dont parle la notification : sa page dans Casa UI la montre en direct et l'ouvre."
         }
       }
     }

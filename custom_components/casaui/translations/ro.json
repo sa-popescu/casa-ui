@@ -123,6 +123,10 @@
         "level": {
           "name": "Importanță",
           "description": "passive: discretă; normal: afișată imediat; critical: trece de Nu deranja."
+        },
+        "entity_id": {
+          "name": "Entitate",
+          "description": "Despre ce e notificarea: pagina ei din Casa UI o arată în timp real și o deschide."
         }
       }
     }

@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect, useRef } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import type { Widget } from '../../types/dashboardModels';
 import { useNotifications } from '../../context/NotificationProvider';
 import { HaDataProvider } from '../../context/HaDataContext';
@@ -31,6 +31,7 @@ import { EditSessionDialogs } from './mainboard/EditSessionDialogs';
 import { resolveHomeHeading } from './mainboard/homeHeading';
 import { MainBoardRoutes } from './mainboard/MainBoardRoutes';
 import { MainBoardSheets } from './mainboard/MainBoardSheets';
+import { NotificationPageLayer } from './mainboard/NotificationPageLayer';
 import { SecurityQuickAuthLayer } from './mainboard/SecurityQuickAuthLayer';
 import { BoardCommandToasts, EditToolbarLayer, MainGuideLayer } from './mainboard/ShellLayers';
 import { buildCompactDeviceCommands } from './mainboard/compactDeviceCommands';
@@ -100,8 +101,16 @@ function MainBoardShell({
   } = useMainBoardShell({ connection, profileSettings });
   // A push notification's page (/casaui/ebloc, /casaui/activitate): the
   // activity sheet opens over the board, any other page replaces it.
+  // A notification's own page (/casaui/notificare-<id>) opens over the board.
+  const [openNotificationId, setOpenNotificationId] = useState<string | null>(null);
   const openDeepLinkRef = useRef<(target: PanelDeepLinkTarget) => void>(() => undefined);
   openDeepLinkRef.current = (target) => {
+    if (target.kind === 'notification') {
+      inbox.setIsOpen(false);
+      setOpenNotificationId(target.id);
+      return;
+    }
+    setOpenNotificationId(null);
     if (target.kind === 'activity') {
       inbox.setIsOpen(true);
       return;
@@ -375,6 +384,17 @@ function MainBoardShell({
           haDeviceRegistry: registries.devices,
           userNamesById: profile.haUserNamesById,
         }}
+      />
+
+      <NotificationPageLayer
+        notificationId={openNotificationId}
+        callApi={callHaApi}
+        connected={isHaConnected}
+        entityRegistry={registries.entities}
+        onClose={() => setOpenNotificationId(null)}
+        onOpenEntity={detail.openEntityDetail}
+        onNavigate={navigation.navigateWithinDashboard}
+        onOpenTarget={(target) => openDeepLinkRef.current(target)}
       />
 
       <MainGuideLayer guides={guides} isEditMode={isEditMode} />

@@ -53,9 +53,10 @@ PLAIN_MODULES: dict[str, frozenset[str]] = {
     "notification_texts": frozenset(),
     "shared_store": frozenset(),
     "tv_relay": frozenset({"aiohttp", "yarl"}),
+    "webpush_crypto": frozenset({"cryptography"}),
 }
 # What a plain module may import at all besides the standard library.
-PLAIN_PACKAGES = frozenset({"aiohttp", "yarl"})
+PLAIN_PACKAGES = frozenset({"aiohttp", "cryptography", "yarl"})
 
 
 def imports_of(name: str) -> tuple[set[str], set[str]]:

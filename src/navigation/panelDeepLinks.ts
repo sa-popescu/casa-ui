@@ -11,7 +11,13 @@
 // The baby monitor (/bebe) is a standalone view and is handled apart
 // (standaloneRoutes.ts).
 
-export type PanelDeepLinkTarget = { kind: 'activity' } | { kind: 'route'; route: string };
+export type PanelDeepLinkTarget =
+  | { kind: 'activity' }
+  | { kind: 'route'; route: string }
+  // One notification's own page: what it said, what it is about, its buttons.
+  | { kind: 'notification'; id: string };
+
+const NOTIFICATION_PATH = /^\/notificare-([0-9a-f]{16})$/;
 
 const PANEL_DEEP_LINKS: Readonly<Record<string, PanelDeepLinkTarget>> = {
   '/acasa': { kind: 'route', route: '/home' },
@@ -33,7 +39,18 @@ export const PANEL_DEEP_LINK_PAGES = Object.keys(PANEL_DEEP_LINKS).map((path) =>
 
 export function resolvePanelDeepLink(path: unknown): PanelDeepLinkTarget | null {
   if (typeof path !== 'string') return null;
+  const notification = NOTIFICATION_PATH.exec(path);
+  if (notification) return { kind: 'notification', id: notification[1]! };
   return Object.prototype.hasOwnProperty.call(PANEL_DEEP_LINKS, path) ? PANEL_DEEP_LINKS[path]! : null;
+}
+
+// The installed app is opened by its own notifications (public/sw.js) on
+// /casaui_app/?deschide=<what>, the same names as below the panel.
+export const APP_OPEN_PARAM = 'deschide';
+
+export function resolveAppOpenParam(search: string): PanelDeepLinkTarget | null {
+  const value = new URLSearchParams(search).get(APP_OPEN_PARAM);
+  return value && /^[a-z0-9-]{1,32}$/.test(value) ? resolvePanelDeepLink(`/${value}`) : null;
 }
 
 // The link arrives in App, often before the board has loaded: it waits here

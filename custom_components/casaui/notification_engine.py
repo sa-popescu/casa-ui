@@ -225,8 +225,14 @@ def tag_for(rule_id: str, subject: str) -> str:
     return f"casaui_{rule_id}_{subject}"
 
 
-def page_url(page: str | None) -> str:
-    """The address a tap opens: Casa UI's panel, on one of its pages."""
+NOTIFICATION_ID_REGEX = r"^[0-9a-f]{16}\Z"
+
+
+def page_url(page: str | None, notification_id: str | None = None) -> str:
+    """The address a tap opens: the notification's own page in Casa UI (what
+    it says, what it is about and its buttons), else one of Casa UI's pages."""
+    if notification_id:
+        return f"/casaui/notificare-{notification_id}"
     return f"/casaui/{page}" if page in NOTIFY_PAGES else "/casaui"
 
 
@@ -240,9 +246,10 @@ def build_payload(
     page: str | None = RULES_PAGE,
     subtitle: str | None = None,
     passive: bool = False,
+    notification_id: str | None = None,
 ) -> dict[str, Any]:
     """The notify service data for the iOS and Android companion apps."""
-    url = page_url(page)
+    url = page_url(page, notification_id)
     data: dict[str, Any] = {
         "tag": tag,
         "group": "casaui",
@@ -572,13 +579,16 @@ class NotificationEngine:
             now,
             texts.text(language, "button.test"),
         )
+        title, message = texts.text(language, "title.test"), texts.text(language, "message.test")
+        self._describe(entry, nonce, title, message, None, "notificari", None, [button], users)
         payload = build_payload(
-            texts.text(language, "title.test"),
-            texts.text(language, "message.test"),
+            title,
+            message,
             tag_for(TEST_RULE_ID, "check"),
             [button],
             critical=False,
             page="notificari",
+            notification_id=nonce,
         )
         await self._async_deliver(entry, targets, payload, "test")
         return {"status": entry["outcome"], "targets": labels}
@@ -594,6 +604,7 @@ class NotificationEngine:
         subtitle: str | None = None,
         critical: bool = False,
         passive: bool = False,
+        entity_id: str | None = None,
     ) -> dict[str, Any]:
         """casaui.notify: one notification an automation asked for, in Casa UI's form.
 
@@ -621,6 +632,12 @@ class NotificationEngine:
         targets = self._host.resolve_recipients(recipients)
         labels = [target.label for target in targets]
         entry = self._record(self._message_entry(title, labels, "sending" if targets else "no_recipients"), now)
+        if entity_id:
+            entry["entity_id"] = entity_id
+            entry["entity_name"] = self._host.entity_name(entity_id)
+        nonce = secrets.token_hex(8)
+        users = tuple(sorted({target.user_id for target in targets if target.user_id}))
+        self._describe(entry, nonce, title, message, subtitle, page, entity_id, [], users)
         if not targets:
             self._changed()
             return {"status": "no_recipients", "targets": []}
@@ -633,9 +650,74 @@ class NotificationEngine:
             page=page,
             subtitle=subtitle,
             passive=passive and not critical,
+            notification_id=nonce,
         )
         await self._async_deliver(entry, targets, payload, NOTIFY_RULE_ID)
         return {"status": entry["outcome"], "targets": labels}
+
+    @staticmethod
+    def _describe(
+        entry: dict[str, Any],
+        nonce: str,
+        title: str,
+        message: str,
+        subtitle: str | None,
+        page: str | None,
+        entity_id: str | None,
+        buttons: list[IssuedButton],
+        users: tuple[str, ...],
+    ) -> None:
+        """What the notification's own page in Casa UI shows (item())."""
+        entry["id"] = nonce
+        entry["detail"] = {
+            "title": title,
+            "message": message,
+            "subtitle": subtitle,
+            "page": page if page in NOTIFY_PAGES else None,
+            "entity_id": entity_id,
+            "buttons": [{"action_id": button.action_id, "title": button.title} for button in buttons],
+            "users": list(users),
+        }
+
+    def item(self, notification_id: str, user_id: str | None, is_admin: bool) -> dict[str, Any] | None:
+        """One notification as its page shows it, to a person it was sent to or an administrator.
+
+        Its buttons are answered only while they still work and only to a
+        person who may press them; the action ids go to nobody else.
+        """
+        entry = next(
+            (
+                item for item in reversed(self._history)
+                if item.get("id") == notification_id and isinstance(item.get("detail"), dict)
+            ),
+            None,
+        )
+        if entry is None:
+            return None
+        detail = entry["detail"]
+        users = detail.get("users") or []
+        if not is_admin and user_id not in users:
+            return None
+        self._prune(self._host.now())
+        buttons = [
+            {"action_id": button["action_id"], "title": button["title"]}
+            for button in detail.get("buttons") or []
+            if (pending := self._pending.get(button.get("action_id"))) is not None and user_id in pending.users
+        ]
+        return {
+            "id": notification_id,
+            "at": entry.get("at"),
+            "event": entry.get("event"),
+            "rule_kind": entry.get("rule_kind"),
+            "title": detail.get("title") or "",
+            "message": detail.get("message") or "",
+            "subtitle": detail.get("subtitle"),
+            "page": detail.get("page"),
+            "entity_id": detail.get("entity_id"),
+            "entity_name": entry.get("entity_name"),
+            "recipients": entry.get("recipients") or [],
+            "buttons": buttons,
+        }
 
     @staticmethod
     def _message_entry(title: str, labels: list[str], outcome: str) -> dict[str, Any]:
@@ -657,7 +739,8 @@ class NotificationEngine:
 
     def history(self) -> list[dict[str, Any]]:
         """The last 100 notifications, tests and button presses, newest first."""
-        return [dict(entry) for entry in reversed(self._history)]
+        # What a notification said and its buttons stay with item().
+        return [{key: value for key, value in entry.items() if key != "detail"} for entry in reversed(self._history)]
 
     def status(self) -> dict[str, dict[str, Any]]:
         now = self._host.now()
@@ -892,9 +975,9 @@ class NotificationEngine:
         self._drop_pending(rule.id, episode.entity_id)
 
         buttons: list[IssuedButton] = []
+        nonce = secrets.token_hex(8)
+        users = tuple(sorted({target.user_id for target in targets if target.user_id}))
         if targets:
-            nonce = secrets.token_hex(8)
-            users = tuple(sorted({target.user_id for target in targets if target.user_id}))
             separate_target = rule.action.entity_id if rule.kind == CUSTOM and rule.action else None
             plan = action_plan(rule, snapshot, self._host.state(separate_target) if separate_target else None)
             if plan is not None:
@@ -914,7 +997,7 @@ class NotificationEngine:
                 )
 
         tag = tag_for(rule.id, episode.subject)
-        payload = build_payload(title, message, tag, buttons, critical=rule.kind == SAFETY)
+        payload = build_payload(title, message, tag, buttons, critical=rule.kind == SAFETY, notification_id=nonce)
         episode.notified_at = now
         episode.count += 1
         episode.snoozed_until = None
@@ -927,6 +1010,7 @@ class NotificationEngine:
                                      "sending" if targets else "no_recipients"),
             now,
         )
+        self._describe(entry, nonce, title, message, None, RULES_PAGE, episode.entity_id, buttons, users)
         if not targets:
             _LOGGER.warning("Casa UI rule %s has no recipient with the companion app to notify", rule.id)
         self._changed()

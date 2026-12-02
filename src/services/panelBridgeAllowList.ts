@@ -1,3 +1,4 @@
+import { PUSH_MESSAGE_TYPES, isPushMessageType, isValidPushMessage } from './webPushProtocol';
 import { parseSharedHouseConfiguration } from './dashboardConfigurationRepository';
 import { CASA_UI_PREFERENCES_USER_DATA_KEY, isAccountPreferences } from './accountPreferences';
 import { parseDashboardRevisionHistory } from './dashboardRevisionHistory';
@@ -39,11 +40,14 @@ import {
   isValidHouseModesSetMessage,
 } from './houseModes';
 import {
+  NOTIFICATIONS_ACT_TYPE,
   NOTIFICATIONS_GET_TYPE,
   NOTIFICATIONS_HISTORY_TYPE,
+  NOTIFICATIONS_ITEM_TYPE,
   NOTIFICATIONS_SET_TYPE,
   NOTIFICATIONS_SUMMARY_TYPE,
   NOTIFICATIONS_TEST_TYPE,
+  isValidNotificationItemMessage,
   isValidNotificationsReadMessage,
   isValidNotificationsSetMessage,
   isValidNotificationsTestMessage,
@@ -154,6 +158,12 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   NOTIFICATIONS_TEST_TYPE,
   NOTIFICATIONS_HISTORY_TYPE,
   NOTIFICATIONS_SUMMARY_TYPE,
+  // A notification's own page and its buttons: the people it was sent to.
+  NOTIFICATIONS_ITEM_TYPE,
+  NOTIFICATIONS_ACT_TYPE,
+  // This browser's subscription to Casa UI's own notifications (the
+  // installed app): any signed-in user, for their own (webPushProtocol.ts).
+  ...PUSH_MESSAGE_TYPES,
   // The Music Assistant library: any user browses, searches, plays (an album
   // or playlist also from one of its tracks), reads or skips a player's queue
   // and marks podcast episodes played (see validatePanelApiMessage and
@@ -409,6 +419,14 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
   if (message.type === NOTIFICATIONS_TEST_TYPE) {
     // Exactly { type, recipient }: one person or companion app device.
     return isValidNotificationsTestMessage(message);
+  }
+  if (message.type === NOTIFICATIONS_ITEM_TYPE || message.type === NOTIFICATIONS_ACT_TYPE) {
+    // Exactly { type, notification_id } (16 hex) or { type, action_id } (a Casa UI button).
+    return isValidNotificationItemMessage(message);
+  }
+  if (isPushMessageType(message.type)) {
+    // Exactly { type, endpoint? }, { type, endpoint } or { type, endpoint, p256dh, auth, label? }.
+    return isValidPushMessage(message);
   }
   if (isDeviceMessageType(message.type)) {
     // Exactly the documented shape of each device command: a 32-character

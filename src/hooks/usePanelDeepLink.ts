@@ -1,6 +1,12 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
-import { deliverPanelDeepLink, resolvePanelDeepLink } from '../navigation/panelDeepLinks';
+import {
+  APP_OPEN_PARAM,
+  deliverPanelDeepLink,
+  resolveAppOpenParam,
+  resolvePanelDeepLink,
+} from '../navigation/panelDeepLinks';
+import { resolveRuntimeMode } from '../services/runtimeMode';
 import { buildStandaloneLocation, isStandaloneRoute } from '../navigation/standaloneRoutes';
 import { isRecord } from '../utils/values';
 
@@ -16,6 +22,32 @@ import { isRecord } from '../utils/values';
 export function usePanelDeepLink() {
   const navigate = useNavigate();
   const lastPathRef = useRef<string | null>(null);
+
+  // The installed app: opened by one of its notifications on
+  // ?deschide=<what>, or told by the service worker while it was open.
+  useEffect(() => {
+    if (typeof window === 'undefined' || resolveRuntimeMode() !== 'standalone') {
+      return;
+    }
+    const opened = resolveAppOpenParam(window.location.search);
+    if (opened) {
+      deliverPanelDeepLink(opened);
+      const url = new URL(window.location.href);
+      url.searchParams.delete(APP_OPEN_PARAM);
+      window.history.replaceState(window.history.state, '', `${url.pathname}${url.search}${url.hash}`);
+    }
+    const worker = navigator.serviceWorker;
+    if (!worker) return;
+    const handleWorkerMessage = (event: MessageEvent<unknown>) => {
+      if (!isRecord(event.data) || event.data.type !== 'casaui-open' || typeof event.data.target !== 'string') {
+        return;
+      }
+      const target = resolvePanelDeepLink(`/${event.data.target}`);
+      if (target) deliverPanelDeepLink(target);
+    };
+    worker.addEventListener('message', handleWorkerMessage);
+    return () => worker.removeEventListener('message', handleWorkerMessage);
+  }, []);
 
   useEffect(() => {
     if (typeof window === 'undefined' || window.parent === window) {

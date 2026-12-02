@@ -25,6 +25,7 @@ from .ha_users import async_register_ha_users
 from .llm_tools import async_register_llm_api
 from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
+from .webpush import async_setup_webpush
 from .ebloc import async_register_ebloc, async_setup_ebloc, async_unload_ebloc
 from .ebloc_ws import async_register_ebloc_ws
 from .calendar_ws import async_register_calendar_ws
@@ -316,6 +317,10 @@ async def async_setup_entry(
         # When the sensors on screen last reported, for "Synced 12 minutes ago".
         async_register_entity_reports(hass)
         domain_data["entity_reports_registered"] = True
+    if not domain_data.get("webpush_registered"):
+        # Casa UI's own app as a receiver of notifications (Web Push).
+        await async_setup_webpush(hass)
+        domain_data["webpush_registered"] = True
     if not domain_data.get("notifications_registered"):
         # The notification rules' store and commands; the rules run per entry.
         async_register_notifications(hass)

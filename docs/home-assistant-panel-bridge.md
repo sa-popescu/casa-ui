@@ -141,6 +141,8 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/modes/get", "casaui/modes/set", "casaui/modes/activate",
   "casaui/notifications/get", "casaui/notifications/set", "casaui/notifications/test",
   "casaui/notifications/history", "casaui/notifications/summary",
+  "casaui/notifications/item", "casaui/notifications/act",
+  "casaui/push/key", "casaui/push/subscribe", "casaui/push/unsubscribe", "casaui/push/test",
   "casaui/music/browse", "casaui/music/search", "casaui/music/item", "casaui/music/play",
   "casaui/music/queue", "casaui/music/queue_command", "casaui/music/favorite", "casaui/music/played",
   "casaui/music/library_add",
@@ -483,6 +485,10 @@ const isValidHouseModes = (modes) => {
 const NOTIFICATION_RULE_ID = /^[a-z0-9]{1,24}$/;
 const NOTIFICATION_ENTITY_ID = /^[a-z0-9_]{1,64}\.[a-z0-9_]{1,190}$/;
 const NOTIFICATION_RECIPIENT = /^(?:person\.[a-z0-9_]{1,64}|mobile_app_[a-z0-9_]{1,64})$/;
+// A push service address and a subscription's keys (casaui/push/*).
+const PUSH_KEY = /^[A-Za-z0-9_-]{16,128}$/;
+const isPushEndpoint = (value) =>
+  typeof value === "string" && value.length <= 1024 && value.startsWith("https://");
 const NOTIFICATION_TIME = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 const NOTIFICATION_CONTROL = /[\u0000-\u001f\u007f]/;
 const NOTIFICATION_COMMON_KEYS = Object.freeze([
@@ -1167,6 +1173,33 @@ const isValidWsMessage = (message) => {
     return hasOnlyKeys(message, ["type", "recipient"]) &&
       typeof message.recipient === "string" && NOTIFICATION_RECIPIENT.test(message.recipient);
   }
+  if (message.type === "casaui/notifications/item") {
+    // Exactly { type, notification_id }: one notification's own page.
+    return hasOnlyKeys(message, ["type", "notification_id"]) &&
+      typeof message.notification_id === "string" && /^[0-9a-f]{16}$/.test(message.notification_id);
+  }
+  if (message.type === "casaui/notifications/act") {
+    // Exactly { type, action_id }: one of Casa UI's own notification buttons.
+    return hasOnlyKeys(message, ["type", "action_id"]) &&
+      typeof message.action_id === "string" && /^CASAUI_[A-Za-z0-9_]{1,150}$/.test(message.action_id);
+  }
+  if (message.type === "casaui/push/key") {
+    // Exactly { type, endpoint? }: the integration's application server key.
+    return hasOnlyKeys(message, ["type", "endpoint"]) &&
+      (message.endpoint === undefined || isPushEndpoint(message.endpoint));
+  }
+  if (message.type === "casaui/push/subscribe") {
+    // Exactly { type, endpoint, p256dh, auth, label? }: this browser's own subscription.
+    return hasOnlyKeys(message, ["type", "endpoint", "p256dh", "auth", "label"]) &&
+      isPushEndpoint(message.endpoint) &&
+      typeof message.p256dh === "string" && PUSH_KEY.test(message.p256dh) &&
+      typeof message.auth === "string" && PUSH_KEY.test(message.auth) &&
+      (message.label === undefined || (typeof message.label === "string" && message.label.length <= 200));
+  }
+  if (message.type === "casaui/push/unsubscribe" || message.type === "casaui/push/test") {
+    // Exactly { type, endpoint }.
+    return hasOnlyKeys(message, ["type", "endpoint"]) && isPushEndpoint(message.endpoint);
+  }
   return message.type !== "call_service" ||
     isValidService(message.domain, message.service, message.service_data ?? {});
 };
@@ -1825,11 +1858,21 @@ Rules that send push notifications with buttons to chosen people of the house th
 - `casaui/notifications/set` with `{ value, expected_fingerprint }` stores the rules only if they still have `expected_fingerprint` (null: there were none), under one lock, runs them at once and answers `{ status: "saved" | "conflict", document, value, revision, updated_at, fingerprint }`. The dashboard applies its change again to the rules of a conflict;
 - `casaui/notifications/test` with `{ recipient }` sends one test notification with a "Got it" button and answers `{ status: "sent" | "partial" | "failed" | "no_recipients" | "throttled", targets }` (five tests in ten minutes);
 - `casaui/notifications/history` with nothing else answers `{ entries }`, the last 100 notifications, tests and button presses, newest first, each with who pressed (`user_name`), never a user id or an action id;
+- `casaui/notifications/item` with `{ notification_id }` (16 lower-case hex; any signed-in user the notification was sent to, or an administrator) answers what one notification said: `{ id, at, event, rule_kind, title, message, subtitle, page, entity_id, entity_name, recipients, buttons }`, with `buttons` `[{ action_id, title }]` only while they still work and only to a person who may press them. A tap on a notification opens it (`/casaui/notificare-<id>`);
+- `casaui/notifications/act` with `{ action_id }` presses one of those buttons, as a press on the phone would, and answers `{ outcome }`;
 - `casaui/notifications/summary` with nothing else (any signed-in user) answers `{ rules }`, each rule as a member reads it on Settings › My home › Notifications: `{ id, kind, name, enabled, entities, minutes, mode, threshold, state, action, quiet_hours, repeat_minutes, recipients }` with `action` the custom button's verb or null and `recipients` names only. No custom message, recipient ids, fingerprint or runtime state.
 
 The other four are for administrators: their answers name the people and phones of the house, and they change or test the rules. The document is exactly `{ schema: "casaui-notifications", version: 1, rules }` with at most 50 rules. A rule is exactly `{ id, kind, name, enabled, entities, minutes, recipients, quiet_hours, repeat_minutes }` plus its template's fields (`mode` "away" or "duration" for `left_on`, `threshold` 5 to 50 for `low_battery`, and `state`, `action`, `message` for `custom`): `id` 1 to 24 of `a-z0-9` and not `test`; `name` at most 60 characters on one line; 0 to 50 unique entities of the template's domains (none only for `low_battery` and `safety`, meaning every matching sensor, the phones' own batteries left out); `minutes` within the template's bounds; 1 to 10 recipients, each `person.*` or `mobile_app_*`; `quiet_hours` null or exactly `{ start, end }` as two different `HH:MM`; `repeat_minutes` null or 15 to 1440 (5 to 1440 for `safety`, always null for `low_battery`); `action` null or exactly `{ verb, entity_id }` with a verb the target's domain supports.
 
 The buttons are safe by construction: each carries an action id the integration issued, `CASAUI_<rule>_<VERB>_<64 random bits>`, and the `mobile_app_notification_action` event is honoured only for an id that is still pending (the latest notification of that rule and entity, at most 12 hours old, dropped when the condition ends), only from a Home Assistant user the notification was sent to (the event's context), and only once. The service runs as that user, so Home Assistant checks their permissions and the logbook names them. Nothing opens, unlocks or disarms. The integration never notifies in a loop: one notification per rule and entity every 5 minutes (1 for safety), 30 an hour for the house plus 20 for safety alarms, "stopped answering" held back for 10 minutes after a start, and a tag per rule and entity so a reminder replaces the previous notification and a resolved one is cleared. The rules are in `.storage/casaui_notifications` and the runtime state (episodes, pending buttons, last sends, history) in `.storage/casaui_notifications_state`, so a restart re-arms the timers from the current states without sending anything twice.
+
+Casa UI's own notifications reach the installed app (`/casaui_app/`, opened from the home screen) through the browser's push service, with Casa UI's name and icon, instead of the companion app: Web Push (RFC 8291 encryption, RFC 8292 VAPID with a key the integration keeps), only to Apple's, Google's, Mozilla's and Microsoft's push services. A person with at least one such subscription gets every notification there and not on the companion app. Any signed-in user manages their own subscription:
+
+- `casaui/push/key` with an optional `{ endpoint }` answers `{ public_key, subscribed }`: the application server key and whether that endpoint is this user's;
+- `casaui/push/subscribe` with `{ endpoint, p256dh, auth, label? }` keeps this browser's subscription for the user;
+- `casaui/push/unsubscribe` with `{ endpoint }` drops it; `casaui/push/test` with `{ endpoint }` sends one notification to it.
+
+The parent and the dashboard pass these only in exactly those shapes (an `https://` endpoint of at most 1024 characters, keys of 16 to 128 base64url characters).
 
 The parent passes `casaui/notifications/get`, `casaui/notifications/history` and `casaui/notifications/summary` only as exactly `{ type }`, `casaui/notifications/test` only as exactly `{ type, recipient }`, and `casaui/notifications/set` only as exactly `{ type, value, expected_fingerprint }` with every rule of that shape, a 64 lower-case hex or null fingerprint and at most 1 MiB of JSON. The dashboard refuses the same messages on its side, and the integration checks everything again. No capability is advertised: with an older parent or integration the commands are refused and the page says the integration needs an update.
 

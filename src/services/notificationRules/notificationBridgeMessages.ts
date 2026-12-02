@@ -2,8 +2,12 @@
 // through: the reads, the test and the set.
 import {
   FINGERPRINT_PATTERN,
+  NOTIFICATION_ACTION_PATTERN,
+  NOTIFICATION_ID_PATTERN,
+  NOTIFICATIONS_ACT_TYPE,
   NOTIFICATIONS_GET_TYPE,
   NOTIFICATIONS_HISTORY_TYPE,
+  NOTIFICATIONS_ITEM_TYPE,
   NOTIFICATIONS_MAX_CHARS,
   NOTIFICATIONS_SET_TYPE,
   NOTIFICATIONS_SUMMARY_TYPE,
@@ -48,4 +52,21 @@ export function isValidNotificationsSetMessage(message: Record<string, unknown>)
   } catch {
     return false;
   }
+}
+
+/** Exactly `{ type, notification_id }` (one notification's page) or `{ type, action_id }` (a button on it). */
+export function isValidNotificationItemMessage(message: Record<string, unknown>): boolean {
+  if (message.type === NOTIFICATIONS_ITEM_TYPE) {
+    return (
+      hasOnlyKeys(message, ['type', 'notification_id']) &&
+      typeof message.notification_id === 'string' &&
+      NOTIFICATION_ID_PATTERN.test(message.notification_id)
+    );
+  }
+  return (
+    message.type === NOTIFICATIONS_ACT_TYPE &&
+    hasOnlyKeys(message, ['type', 'action_id']) &&
+    typeof message.action_id === 'string' &&
+    NOTIFICATION_ACTION_PATTERN.test(message.action_id)
+  );
 }
