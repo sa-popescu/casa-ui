@@ -124,6 +124,8 @@ const ALLOWED_WS_TYPES = new Set([
   "frontend/get_user_data", "frontend/set_user_data",
   "config/entity_registry/list",
   "config/entity_registry/list_for_display", "config/entity_registry/update",
+  // Removing an entity no integration provides any more: exactly { type, entity_id }.
+  "config/entity_registry/remove",
   "config/device_registry/list", "config/device_registry/list_for_display",
   "config/device_registry/update", "config/label_registry/list",
   "config/label_registry/list_for_display", "config/area_registry/list",
@@ -1056,6 +1058,10 @@ const isValidWsMessage = (message) => {
   if (HA_COLLECTION_WS_TYPES.includes(message.type)) return isValidHaCollectionMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type.startsWith("casaui/device/")) return isValidDeviceMessage(message);
+  if (message.type === "config/entity_registry/remove") {
+    return hasOnlyKeys(message, ["type", "entity_id"]) && typeof message.entity_id === "string" &&
+      /^[a-z0-9_]+\.[a-z0-9_]+$/.test(message.entity_id);
+  }
   if (message.type === "frontend/get_system_data") {
     // Exactly { type, key } for the dashboard reset marker.
     return message.key === DASHBOARD_RESET_MARKER_KEY && hasOnlyKeys(message, ["type", "key"]);

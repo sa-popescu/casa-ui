@@ -59,6 +59,7 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   'config/floor_registry/delete',
   'config/device_registry/update',
   'config/entity_registry/update',
+  'config/entity_registry/remove',
   // The dashboard reset marker, the one key Casa UI still writes there.
   'frontend/set_system_data',
   // The integration's compare-and-set write of the shared documents,
