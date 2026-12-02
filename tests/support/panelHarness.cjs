@@ -104,7 +104,29 @@ async function unfoldRoom(app, name) {
   return region;
 }
 
+/**
+ * Opens a setting the way a person who knows its name would: back to the
+ * Settings hub, its name in the search, then the result whose accessible name
+ * matches `name` (its title, then the category it is in).
+ */
+async function openSetting(app, query, name = new RegExp(`^${query}`)) {
+  const hub = app.getByRole('heading', { level: 1, name: 'Settings' });
+  const header = app.getByTestId('nested-page-header');
+  for (let step = 0; step < 4; step += 1) {
+    await expect(hub.or(header)).toBeVisible();
+    if (await hub.isVisible()) break;
+    const title = await header.getByRole('heading', { level: 1 }).textContent();
+    await header.getByRole('button').first().click();
+    // The page it left is gone before the next look.
+    await expect(app.getByRole('heading', { level: 1, name: title ?? '', exact: true })).toHaveCount(0);
+  }
+  await expect(hub).toBeVisible();
+  await app.getByRole('searchbox', { name: 'Search settings' }).fill(query);
+  await app.getByRole('main').getByRole('button', { name }).first().click();
+}
+
 module.exports = {
+  openSetting,
   FIXTURE_PATH,
   VIEWPORTS,
   FIRST_LOAD_TIMEOUT,

@@ -15,6 +15,7 @@ export function SettingsListRow({
   subtitle,
   value,
   tone,
+  compactValue = false,
   onClick,
 }: {
   icon?: LucideIcon;
@@ -23,6 +24,8 @@ export function SettingsListRow({
   subtitle?: string;
   value?: string | null;
   tone?: StatusTone;
+  /** On a phone only the status dot shows, the words stay for screen readers: the title keeps its room. */
+  compactValue?: boolean;
   onClick: () => void;
 }) {
   return (
@@ -46,7 +49,7 @@ export function SettingsListRow({
         {value ? (
           <span className="flex min-w-0 max-w-[48%] shrink-0 items-center gap-1.5 text-sm text-[color:var(--ui-text-secondary)]">
             {tone ? <span aria-hidden="true" className={`h-2 w-2 shrink-0 rounded-full ${STATUS_DOT[tone]}`} /> : null}
-            <span className="truncate">{value}</span>
+            <span className={compactValue ? 'truncate max-sm:sr-only' : 'truncate'}>{value}</span>
           </span>
         ) : null}
         <ChevronRight size={16} aria-hidden="true" className="shrink-0 text-[color:var(--ui-text-tertiary)]" />

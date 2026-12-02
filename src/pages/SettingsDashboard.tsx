@@ -16,6 +16,7 @@ import { SettingsHubPage } from './settings/hub/SettingsHubPage';
 import { MovedOutOfSettings } from './settings/MovedOutOfSettings';
 import type { SettingsDashboardProps, SettingsHouse } from './settings/settingsPageTypes';
 import { movedOutOfSettingsTarget, resolveSettingsPagePath, settingsDeviceId } from './settings/settingsRoutes';
+import { settingsBackTarget, settingsCategoryOfRoute } from './settings/settingsCategories';
 import { AdvancedPage } from './settings/subpages/AdvancedPage';
 import { AppearanceLanguagePage } from './settings/subpages/AppearanceLanguagePage';
 import { AttentionPage } from './settings/subpages/AttentionPage';
@@ -77,7 +78,10 @@ export default function SettingsDashboard({
     callApi: onCallHaApi,
   };
   const settingsPath = resolveSettingsPagePath(navigationRoute);
-  const navigateTo = (path: string) => onNavigate?.(path);
+  // The pages lead back to the hub's old long list (/settings, or /settings/ha
+  // for Home Assistant's); back from a page now opens the category it is in.
+  const navigateTo = (path: string) => onNavigate?.(settingsBackTarget(settingsPath, path));
+  const category = settingsCategoryOfRoute(settingsPath);
   const nowTick = useMinuteTick();
 
   // The Updates window is drawn on the System page; the hub, House health and
@@ -117,10 +121,11 @@ export default function SettingsDashboard({
   if (settingsPath === '/support') {
     return <SupportPage key={settingsPath} haStatus={haStatus} onNavigate={navigateTo} />;
   }
-  if (settingsPath === '/settings') {
+  if (settingsPath === '/settings' || category) {
     return (
       <SettingsHubPage
         key={settingsPath}
+        category={category}
         house={house}
         houseMembers={houseMembers}
         profile={profile}
@@ -163,7 +168,13 @@ export default function SettingsDashboard({
   if (isHaSettingsPath(settingsPath)) {
     return (
       <React.Suspense fallback={null}>
-        <HomeAssistantSettings key={settingsPath} path={settingsPath} house={house} onNavigate={navigateTo} />
+        <HomeAssistantSettings
+          key={settingsPath}
+          path={settingsPath}
+          route={navigationRoute}
+          house={house}
+          onNavigate={navigateTo}
+        />
       </React.Suspense>
     );
   }

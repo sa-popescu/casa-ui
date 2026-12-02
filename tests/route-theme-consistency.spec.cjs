@@ -51,15 +51,15 @@ function expectAppearance(chrome, appearance, label) {
   else expect(chrome.title, `${label} title`).toBeGreaterThan(0.6);
 }
 
-// The Settings sections an owner can open, each a nested page.
+// The Settings categories an owner can open, each a nested page.
 const SETTINGS_SECTIONS = [
-  /^People and access/,
-  /^Alerts and attention/,
-  /^(Home Assistant )?[Cc]onnection/,
-  /^Devices/,
-  /^Entities/,
-  /^System/,
-  /^Casa UI configuration/,
+  /^Home/,
+  /^Integrations and devices/,
+  /^Automations and scenes/,
+  /^Alerts and notifications/,
+  /^People and accounts/,
+  /^Look and this device/,
+  /^System and maintenance/,
   /^Advanced/,
 ];
 
