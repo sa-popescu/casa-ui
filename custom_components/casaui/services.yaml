@@ -65,6 +65,10 @@ notify:
     subtitle:
       selector:
         text:
+    entity_id:
+      example: humidifier.lv600s
+      selector:
+        entity:
     tag:
       example: ebloc_plata
       selector:

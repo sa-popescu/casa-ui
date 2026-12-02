@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.26.0 - 2026-12-02
+
+### Added
+
+- Casa UI's own notifications, with its name and icon: the installed app
+  (Casa UI added to the home screen) turns them on in Devices › This device ›
+  Notifications. They come through the browser's push service (Web Push,
+  signed with a key the integration keeps, only to Apple's, Google's,
+  Mozilla's and Microsoft's services), and a person who turned them on gets
+  every notification of the house there instead of in the Home Assistant app.
+- Every notification has its own page: a tap opens what it said, when and to
+  whom, the device it is about, its buttons while they still work and a link
+  to its page of Casa UI (`/casaui/notificare-<id>` in Home Assistant's app,
+  the same page in the installed app).
+- `casaui.notify` takes an optional `entity_id`, the device the notification
+  is about, shown and opened from its page.
+
 ## 1.25.0 - 2026-12-02
 
 ### Added

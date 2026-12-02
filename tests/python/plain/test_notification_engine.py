@@ -270,7 +270,7 @@ def motion_sensor_stops_answering(host: FakeEngineHost) -> None:
 
 async def test_a_door_left_open_is_reported_once_its_minutes_have_passed(host: FakeEngineHost) -> None:
     host.set_state(DOOR, "on")
-    run(host, sample_rule("left_open"))
+    engine = run(host, sample_rule("left_open"))
 
     host.advance(minutes=4, seconds=59)
     await host.drain()
@@ -287,8 +287,8 @@ async def test_a_door_left_open_is_reported_once_its_minutes_have_passed(host: F
         "data": {
             "tag": "casaui_r1_binary_sensor.refrigerator_door",
             "group": "casaui",
-            "url": "/casaui/activitate",
-            "clickAction": "/casaui/activitate",
+            "url": f"/casaui/notificare-{engine.history()[0]['id']}",
+            "clickAction": f"/casaui/notificare-{engine.history()[0]['id']}",
             "actions": [{"action": snooze, "title": "Snooze 1 h"}],
             "push": {"interruption-level": "time-sensitive"},
         },
@@ -612,8 +612,8 @@ async def test_a_safety_alarm_ignores_quiet_hours_is_critical_and_cannot_be_snoo
         "data": {
             "tag": "casaui_r1_binary_sensor.kitchen_leak",
             "group": "casaui",
-            "url": "/casaui/activitate",
-            "clickAction": "/casaui/activitate",
+            "url": f"/casaui/notificare-{engine.history()[0]['id']}",
+            "clickAction": f"/casaui/notificare-{engine.history()[0]['id']}",
             "actions": [{"action": seen, "title": "Seen"}],
             "push": {
                 "interruption-level": "critical",
@@ -1918,7 +1918,9 @@ async def test_the_history_tells_each_notification_and_how_it_went(host: FakeEng
     assert told(engine) == [("notification", "sending")]
 
     await host.drain()
-    assert engine.history() == [
+    [entry] = engine.history()
+    assert re.fullmatch(r"[0-9a-f]{16}", entry.pop("id"))
+    assert [entry] == [
         {
             "at": "2026-03-02T09:05:00+00:00",
             "event": "notification",
@@ -2075,8 +2077,8 @@ async def test_a_test_notification_goes_to_one_recipient_with_a_button(host: Fak
         "data": {
             "tag": "casaui_test_check",
             "group": "casaui",
-            "url": "/casaui/notificari",
-            "clickAction": "/casaui/notificari",
+            "url": f"/casaui/notificare-{engine.history()[0]['id']}",
+            "clickAction": f"/casaui/notificare-{engine.history()[0]['id']}",
             "actions": [{"action": got_it, "title": "Got it"}],
             "push": {"interruption-level": "time-sensitive"},
         },
@@ -2701,8 +2703,8 @@ async def test_an_automation_notification_opens_its_casa_ui_page(host: FakeEngin
         "data": {
             "tag": "casaui_notify_ebloc_plata",
             "group": "casaui",
-            "url": "/casaui/ebloc",
-            "clickAction": "/casaui/ebloc",
+            "url": f"/casaui/notificare-{engine.history()[0]['id']}",
+            "clickAction": f"/casaui/notificare-{engine.history()[0]['id']}",
             "subtitle": "e-bloc.ro",
             "push": {"interruption-level": "passive"},
         },
@@ -2711,11 +2713,44 @@ async def test_an_automation_notification_opens_its_casa_ui_page(host: FakeEngin
     assert (entry["event"], entry["rule_name"], entry["outcome"]) == ("notify", "Întreținere plătită", "sent")
 
 
-async def test_an_unknown_page_opens_casa_ui_itself(host: FakeEngineHost) -> None:
+async def test_a_notification_s_page_shows_what_it_said_to_whom_it_was_sent(host: FakeEngineHost) -> None:
     engine = run(host)
-    await engine.async_send_message(title="t", message="m", recipients=["person.sam"], page="../config")
-    [sent] = host.notifications
-    assert sent.payload["data"]["url"] == "/casaui"
+    await engine.async_send_message(
+        title="Umidificator, fără apă", message="Rezervorul e gol.", recipients=["person.sam"],
+        page="../config", entity_id="humidifier.lv600s",
+    )
+    [entry] = engine.history()
+    item = engine.item(entry["id"], SAM, is_admin=False)
+    assert item is not None
+    assert {key: item[key] for key in ("title", "message", "page", "entity_id", "buttons")} == {
+        "title": "Umidificator, fără apă",
+        "message": "Rezervorul e gol.",
+        # An unknown page is not offered.
+        "page": None,
+        "entity_id": "humidifier.lv600s",
+        "buttons": [],
+    }
+    assert engine.item(entry["id"], ALEX, is_admin=False) is None
+    assert engine.item(entry["id"], ALEX, is_admin=True) is not None
+    assert engine.item("0" * 16, SAM, is_admin=True) is None
+
+
+async def test_a_rule_s_page_offers_its_buttons_while_they_work(host: FakeEngineHost) -> None:
+    host.set_state(DOOR, "on")
+    engine = run(host, sample_rule("left_open"))
+    host.advance(minutes=5)
+    await host.drain()
+    [entry] = engine.history()
+    [snooze] = host.notifications[0].action_ids
+
+    item = engine.item(entry["id"], SAM, is_admin=False)
+    assert item is not None and item["buttons"] == [{"action_id": snooze, "title": "Snooze 1 h"}]
+    assert item["entity_id"] == DOOR and item["page"] == "activitate"
+    # An administrator who was not told sees the notification, not its buttons.
+    assert engine.item(entry["id"], ALEX, is_admin=True)["buttons"] == []  # type: ignore[index]
+
+    assert await engine.async_handle_action(snooze, SAM) == "snoozed"
+    assert engine.item(entry["id"], SAM, is_admin=False)["buttons"] == []  # type: ignore[index]
 
 
 async def test_an_automation_cannot_flood_the_phones(host: FakeEngineHost) -> None:

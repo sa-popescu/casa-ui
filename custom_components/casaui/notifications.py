@@ -29,6 +29,14 @@ house, and they change or test the rules):
 * ``casaui/notifications/history`` answers ``{entries}``: the last 100
   notifications, tests and button presses, newest first.
 
+Two more for every signed-in user, about the notifications sent to them (an
+administrator may read any): ``casaui/notifications/item``
+``{notification_id}`` answers what one notification said, what it is about,
+the page it leads to and the buttons the reader may still press (a tap on it
+opens this page in Casa UI, /casaui/notificare-<id>), and
+``casaui/notifications/act`` ``{action_id}`` presses one of them, answering
+``{outcome}`` as a press on the phone would.
+
 The ``casaui.notify`` action sends one notification for an automation, in
 Casa UI's form: the recipients by person or phone, a tap that opens a Casa UI
 page (``page``), a tag that replaces the previous notification with the same
@@ -72,7 +80,7 @@ from homeassistant.util import dt as dt_util, slugify
 
 from . import notification_texts as texts
 from .const import DOMAIN
-from .notification_engine import NOTIFY_PAGES, NotificationEngine, Target
+from .notification_engine import NOTIFICATION_ID_REGEX, NOTIFY_PAGES, NotificationEngine, Target
 from .notification_rules import (
     DEVICE_RECIPIENT,
     PERSON_RECIPIENT,
@@ -86,6 +94,7 @@ from .notification_rules import (
     presence_from_people,
     validate_document,
 )
+from .webpush import SERVICE_PREFIX as PUSH_SERVICE_PREFIX, manager_of as push_manager_of
 from .shared_store import (
     DocumentPermissionError,
     DocumentSpec,
@@ -114,6 +123,8 @@ SET_TYPE = "casaui/notifications/set"
 TEST_TYPE = "casaui/notifications/test"
 HISTORY_TYPE = "casaui/notifications/history"
 SUMMARY_TYPE = "casaui/notifications/summary"
+ITEM_TYPE = "casaui/notifications/item"
+ACT_TYPE = "casaui/notifications/act"
 
 SERVICE_NOTIFY = "notify"
 NOTIFY_LEVELS = ("passive", "normal", "critical")
@@ -136,6 +147,7 @@ NOTIFY_SCHEMA = vol.Schema(
         vol.Optional("subtitle"): vol.All(cv.string, vol.Length(max=120)),
         vol.Optional("tag"): vol.All(cv.string, vol.Match(NOTIFY_TAG_REGEX)),
         vol.Optional("level", default="normal"): vol.In(NOTIFY_LEVELS),
+        vol.Optional("entity_id"): cv.entity_id,
     }
 )
 
@@ -226,12 +238,29 @@ def discover_directory(hass: HomeAssistant) -> Directory:
             entry = registry.async_get(tracker) if isinstance(tracker, str) else None
             if entry is not None and entry.config_entry_id in service_by_entry:
                 services.add(service_by_entry[entry.config_entry_id])
+        # Casa UI's own app, where the person installed it and allowed
+        # notifications: it replaces the companion app for this person, so
+        # the notification has Casa UI's icon and is not received twice.
+        push = push_manager_of(hass)
+        app_subscriptions = push.subscriptions_of(user_id) if push is not None and isinstance(user_id, str) else []
+        if app_subscriptions:
+            for subscription in app_subscriptions:
+                targets[subscription.service] = Target(
+                    service=subscription.service, label=subscription.label, user_id=user_id
+                )
+            app_services = {subscription.service for subscription in app_subscriptions}
+            for service in services:
+                owner.setdefault(service, state.entity_id)
+            services = app_services
         people.append({"id": state.entity_id, "name": state.name, "services": sorted(services)})
         for service in services:
             owner.setdefault(service, state.entity_id)
+    # The phones a rule may name: the companion apps (an app subscription
+    # is reached through its person).
     devices = [
         {"id": target.service, "name": target.label, "person": owner.get(target.service)}
         for target in sorted(targets.values(), key=lambda item: item.label.casefold())
+        if not target.service.startswith(PUSH_SERVICE_PREFIX)
     ]
     return Directory(targets=targets, people=people, devices=devices)
 
@@ -314,6 +343,12 @@ class _HomeAssistantHost:
         self._hass.async_create_background_task(coroutine, "casaui_notifications")  # type: ignore[arg-type]
 
     async def async_notify(self, service: str, payload: dict[str, Any]) -> None:
+        if service.startswith(PUSH_SERVICE_PREFIX):
+            push = push_manager_of(self._hass)
+            if push is None:
+                raise RuntimeError("Casa UI's app notifications are not running")
+            await push.async_send_notify(service, payload)
+            return
         await self._hass.services.async_call("notify", service, payload, blocking=True)
 
     async def async_call_service(self, domain: str, service: str, entity_id: str, user_id: str) -> None:
@@ -596,6 +631,35 @@ async def _ws_notifications_history(
     connection.send_result(msg["id"], {"entries": entries})
 
 
+@websocket_api.websocket_command(
+    {vol.Required("type"): ITEM_TYPE, vol.Required("notification_id"): vol.Match(NOTIFICATION_ID_REGEX)}
+)
+@callback
+def _ws_notifications_item(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    engine = _manager(hass).engine
+    item = engine.item(msg["notification_id"], connection.user.id, connection.user.is_admin) if engine else None
+    if item is None:
+        # Gone from the history, or not sent to this person: the same answer.
+        connection.send_error(msg["id"], websocket_api.ERR_NOT_FOUND, "This notification is no longer kept.")
+        return
+    connection.send_result(msg["id"], item)
+
+
+@websocket_api.websocket_command(
+    {vol.Required("type"): ACT_TYPE, vol.Required("action_id"): vol.All(str, vol.Length(min=1, max=200))}
+)
+@websocket_api.async_response
+async def _ws_notifications_act(
+    hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]
+) -> None:
+    """A notification's button, pressed on its page in Casa UI: as if pressed on the phone."""
+    engine = _manager(hass).engine
+    outcome = await engine.async_handle_action(msg["action_id"], connection.user.id) if engine else "expired"
+    connection.send_result(msg["id"], {"outcome": outcome})
+
+
 def async_register_notifications(hass: HomeAssistant) -> None:
     """Create the rules store and register the commands and the action, once per start."""
     hass.data.setdefault(DOMAIN, {})[DATA_MANAGER] = NotificationsManager(hass)
@@ -615,6 +679,7 @@ def async_register_notifications(hass: HomeAssistant) -> None:
             subtitle=(call.data.get("subtitle") or "").strip() or None,
             critical=call.data["level"] == "critical",
             passive=call.data["level"] == "passive",
+            entity_id=call.data.get("entity_id"),
         )
         return result if call.return_response else None
 
@@ -627,6 +692,8 @@ def async_register_notifications(hass: HomeAssistant) -> None:
         _ws_notifications_test,
         _ws_notifications_history,
         _ws_notifications_summary,
+        _ws_notifications_item,
+        _ws_notifications_act,
     ):
         websocket_api.async_register_command(hass, handler)
 

@@ -9,6 +9,7 @@ import { DEVICE_COMMAND_TYPE, DEVICE_FORGET_TYPE, type DeviceInfo } from '../../
 import type { DashboardHaApiCaller } from '../../services/haDashboardConfigurationRepository';
 import type { HaDeviceRegistryEntry, HaEntityRegistryEntry } from '../../services/haRegistryPresentation';
 import { DeviceSettingsPage } from '../devices/DeviceSettingsPage';
+import { AppNotificationsSettings } from '../devices/AppNotificationsSettings';
 import { ThisDeviceSettings } from '../devices/DevicesSettings';
 import { useCasaDevices } from '../devices/useCasaDevices';
 import { publishToast } from '../shell/toastBus';
@@ -322,6 +323,7 @@ export default function EquipmentPage(props: EquipmentPageProps) {
         <h1 className="cx-eq-detail__title">{t('devices.this.title')}</h1>
         <div className="cx-eq-columns">
           <div>
+            <AppNotificationsSettings connected={connected} callApi={callApi} />
             <ThisDeviceSettings connected={connected} callApi={callApi} />
           </div>
           <div>

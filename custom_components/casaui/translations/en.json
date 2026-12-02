@@ -123,6 +123,10 @@
         "level": {
           "name": "Importance",
           "description": "passive: quiet; normal: shown at once; critical: through Do Not Disturb."
+        },
+        "entity_id": {
+          "name": "Entity",
+          "description": "What the notification is about: its page in Casa UI shows it live and opens it."
         }
       }
     }

@@ -6,6 +6,12 @@ export const NOTIFICATIONS_SET_TYPE = 'casaui/notifications/set';
 export const NOTIFICATIONS_TEST_TYPE = 'casaui/notifications/test';
 export const NOTIFICATIONS_HISTORY_TYPE = 'casaui/notifications/history';
 export const NOTIFICATIONS_SUMMARY_TYPE = 'casaui/notifications/summary';
+// One notification's own page, and its buttons pressed there: for the people
+// it was sent to (custom_components/casaui/notifications.py).
+export const NOTIFICATIONS_ITEM_TYPE = 'casaui/notifications/item';
+export const NOTIFICATIONS_ACT_TYPE = 'casaui/notifications/act';
+export const NOTIFICATION_ID_PATTERN = /^[0-9a-f]{16}$/;
+export const NOTIFICATION_ACTION_PATTERN = /^CASAUI_[A-Za-z0-9_]{1,150}$/;
 
 export const NOTIFICATIONS_SCHEMA = 'casaui-notifications';
 export const NOTIFICATIONS_VERSION = 1;

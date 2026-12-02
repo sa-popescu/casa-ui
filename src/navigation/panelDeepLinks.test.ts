@@ -4,6 +4,7 @@ import { describe, expect, it, vi } from 'vitest';
 import {
   PANEL_DEEP_LINK_PAGES,
   deliverPanelDeepLink,
+  resolveAppOpenParam,
   resolvePanelDeepLink,
   subscribePanelDeepLinks,
 } from './panelDeepLinks';
@@ -17,6 +18,21 @@ describe('panel deep links', () => {
     expect(resolvePanelDeepLink('/ebloc')).toEqual({ kind: 'route', route: '/consumi' });
     expect(resolvePanelDeepLink('/activitate')).toEqual({ kind: 'activity' });
     expect(resolvePanelDeepLink('/notificari')).toEqual({ kind: 'route', route: '/settings/notifications' });
+  });
+
+  it("opens one notification's own page", () => {
+    expect(resolvePanelDeepLink('/notificare-0123456789abcdef')).toEqual({ kind: 'notification', id: '0123456789abcdef' });
+    expect(resolvePanelDeepLink('/notificare-0123456789ABCDEF')).toBeNull();
+    expect(resolvePanelDeepLink('/notificare-0123')).toBeNull();
+    expect(resolvePanelDeepLink('/notificare-0123456789abcdef0')).toBeNull();
+  });
+
+  it('opens what the installed app was started on by a notification', () => {
+    expect(resolveAppOpenParam('?deschide=notificare-0123456789abcdef')).toEqual({ kind: 'notification', id: '0123456789abcdef' });
+    expect(resolveAppOpenParam('?deschide=ebloc')).toEqual({ kind: 'route', route: '/consumi' });
+    expect(resolveAppOpenParam('?deschide=../setari')).toBeNull();
+    expect(resolveAppOpenParam('?deschide=')).toBeNull();
+    expect(resolveAppOpenParam('')).toBeNull();
   });
 
   it('ignores what it does not know', () => {
