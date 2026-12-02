@@ -29,6 +29,11 @@ house, and they change or test the rules):
 * ``casaui/notifications/history`` answers ``{entries}``: the last 100
   notifications, tests and button presses, newest first.
 
+The ``casaui.notify`` action sends one notification for an automation, in
+Casa UI's form: the recipients by person or phone, a tap that opens a Casa UI
+page (``page``), a tag that replaces the previous notification with the same
+tag, and the engine's flood limit (notification_engine.async_send_message).
+
 Button presses arrive as the companion app's ``mobile_app_notification_action``
 event; the engine honours only the action ids it issued and still holds.
 """
@@ -44,7 +49,17 @@ from typing import Any
 import voluptuous as vol
 
 from homeassistant.components import websocket_api
-from homeassistant.core import Context, Event, HomeAssistant, callback
+from homeassistant.core import (
+    Context,
+    Event,
+    HomeAssistant,
+    ServiceCall,
+    ServiceResponse,
+    SupportsResponse,
+    callback,
+)
+from homeassistant.exceptions import ServiceValidationError
+from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr, entity_registry as er
 from homeassistant.helpers.event import (
     async_track_point_in_utc_time,
@@ -57,7 +72,7 @@ from homeassistant.util import dt as dt_util, slugify
 
 from . import notification_texts as texts
 from .const import DOMAIN
-from .notification_engine import NotificationEngine, Target
+from .notification_engine import NOTIFY_PAGES, NotificationEngine, Target
 from .notification_rules import (
     DEVICE_RECIPIENT,
     PERSON_RECIPIENT,
@@ -99,6 +114,30 @@ SET_TYPE = "casaui/notifications/set"
 TEST_TYPE = "casaui/notifications/test"
 HISTORY_TYPE = "casaui/notifications/history"
 SUMMARY_TYPE = "casaui/notifications/summary"
+
+SERVICE_NOTIFY = "notify"
+NOTIFY_LEVELS = ("passive", "normal", "critical")
+NOTIFY_TAG_REGEX = r"^[a-z0-9_]{1,40}\Z"
+
+
+def _recipient(value: Any) -> str:
+    text = cv.string(value).strip()
+    if PERSON_RECIPIENT.fullmatch(text) or DEVICE_RECIPIENT.fullmatch(text):
+        return text
+    raise vol.Invalid("a recipient is a person.* or a mobile_app_* phone")
+
+
+NOTIFY_SCHEMA = vol.Schema(
+    {
+        vol.Required("title"): vol.All(cv.string, vol.Length(min=1, max=120)),
+        vol.Required("message"): vol.All(cv.string, vol.Length(min=1, max=1000)),
+        vol.Optional("to"): vol.All(cv.ensure_list, [_recipient], vol.Length(min=1, max=20)),
+        vol.Optional("page"): vol.In(sorted(NOTIFY_PAGES)),
+        vol.Optional("subtitle"): vol.All(cv.string, vol.Length(max=120)),
+        vol.Optional("tag"): vol.All(cv.string, vol.Match(NOTIFY_TAG_REGEX)),
+        vol.Optional("level", default="normal"): vol.In(NOTIFY_LEVELS),
+    }
+)
 
 NOTIFICATIONS_SPEC = DocumentSpec(
     document_id=DOCUMENT_ID,
@@ -558,8 +597,30 @@ async def _ws_notifications_history(
 
 
 def async_register_notifications(hass: HomeAssistant) -> None:
-    """Create the rules store and register the commands, once per start."""
+    """Create the rules store and register the commands and the action, once per start."""
     hass.data.setdefault(DOMAIN, {})[DATA_MANAGER] = NotificationsManager(hass)
+
+    async def notify(call: ServiceCall) -> ServiceResponse:
+        engine = _manager(hass).engine
+        if engine is None:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="notify_not_running")
+        # Without "to": everyone in Settings > People who has the companion app.
+        recipients = call.data.get("to") or [person["id"] for person in discover_directory(hass).people]
+        result = await engine.async_send_message(
+            title=call.data["title"].strip(),
+            message=call.data["message"].strip(),
+            recipients=recipients,
+            page=call.data.get("page"),
+            tag=call.data.get("tag"),
+            subtitle=(call.data.get("subtitle") or "").strip() or None,
+            critical=call.data["level"] == "critical",
+            passive=call.data["level"] == "passive",
+        )
+        return result if call.return_response else None
+
+    hass.services.async_register(
+        DOMAIN, SERVICE_NOTIFY, notify, schema=NOTIFY_SCHEMA, supports_response=SupportsResponse.OPTIONAL
+    )
     for handler in (
         _ws_notifications_get,
         _ws_notifications_set,

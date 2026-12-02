@@ -91,6 +91,40 @@
           "description": "The new index, as the meter shows it (for example 123.456)."
         }
       }
+    },
+    "notify": {
+      "name": "Send a Casa UI notification",
+      "description": "Sends a push notification in Casa UI's form to the companion app: tapping it opens Casa UI on the chosen page. At most 10 in 10 minutes for the whole house, so an automation cannot flood the phones.",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "The notification's first line."
+        },
+        "message": {
+          "name": "Message",
+          "description": "What the notification says."
+        },
+        "to": {
+          "name": "Recipients",
+          "description": "People (person.*) or phones (mobile_app_*). Without it: everyone with the companion app."
+        },
+        "page": {
+          "name": "Page",
+          "description": "The Casa UI page a tap opens."
+        },
+        "subtitle": {
+          "name": "Subtitle",
+          "description": "A second line under the title (iOS)."
+        },
+        "tag": {
+          "name": "Tag",
+          "description": "A short id (letters, digits, _): a new notification with the same tag replaces the previous one."
+        },
+        "level": {
+          "name": "Importance",
+          "description": "passive: quiet; normal: shown at once; critical: through Do Not Disturb."
+        }
+      }
     }
   },
   "config_subentries": {
@@ -169,6 +203,9 @@
     },
     "ebloc_save_portal_error": {
       "message": "e-bloc.ro could not save the index."
+    },
+    "notify_not_running": {
+      "message": "Casa UI notifications are not running yet. Try again in a minute."
     }
   }
 }

@@ -1,10 +1,13 @@
 import { useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router';
+import { deliverPanelDeepLink, resolvePanelDeepLink } from '../navigation/panelDeepLinks';
 import { buildStandaloneLocation, isStandaloneRoute } from '../navigation/standaloneRoutes';
 import { isRecord } from '../utils/values';
 
 // Opens the view named by a Home Assistant URL below the panel, so
-// https://<ha>/casaui/bebe lands directly on the baby monitor.
+// https://<ha>/casaui/bebe lands directly on the baby monitor, and
+// /casaui/ebloc or /casaui/activitate (where a push notification leads) on
+// that page (panelDeepLinks.ts).
 //
 // The parent bridge sends `ha-panel-route` on load and on every route change,
 // and answers `ha-panel-request-route`. A path is acted on only the first time
@@ -33,6 +36,15 @@ export function usePanelDeepLink() {
       lastPathRef.current = path;
       if (isStandaloneRoute(path)) {
         navigate(buildStandaloneLocation(path), { replace: true });
+        return;
+      }
+      const target = resolvePanelDeepLink(path);
+      if (target) {
+        deliverPanelDeepLink(target);
+        // Home Assistant's address goes back to /casaui, so the next
+        // notification that leads to the same page is a new address and opens
+        // it again (the bridge answers with an empty path).
+        window.parent.postMessage({ type: 'ha-panel-route-consumed' }, window.location.origin);
       }
     };
 

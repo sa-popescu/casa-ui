@@ -42,6 +42,7 @@ class FakeClient:
     sent: list[tuple[str, str, str, float]] = []
     save_error: str | None = None
     refuse_refresh = False
+    receipts: list[EblocReceipt] = []
 
     def __init__(self, username: str, password: str) -> None:
         self._password = password
@@ -75,7 +76,7 @@ class FakeClient:
                 EblocMeter("5", "Apă rece", 1, 100.25, None, False, None),
                 EblocMeter("6", "Repartitor", 128, None, None, False, None),
             ],
-            receipts=[EblocReceipt("11", "2026-10-15", 420.41, None)],
+            receipts=list(FakeClient.receipts),
         )
 
     async def submit_index(
@@ -91,6 +92,7 @@ def fake_portal(monkeypatch: pytest.MonkeyPatch) -> None:
     FakeClient.sent = []
     FakeClient.save_error = None
     FakeClient.refuse_refresh = False
+    FakeClient.receipts = [EblocReceipt("11", "2026-10-15", 420.41, None)]
 
     def new_client(hass: HomeAssistant, username: str, password: str) -> FakeClient:
         return FakeClient(username, password)
@@ -217,6 +219,35 @@ async def test_an_index_is_sent_from_the_meter_sensor(
             DOMAIN, "ebloc_submit_index", {"entity_id": "sensor.index_apa_rece", "index": 104}, blocking=True
         )
     assert raised.value.translation_key == "ebloc_save_reading_closed"
+
+
+async def test_a_new_receipt_is_announced_once_and_never_at_a_start(
+    hass: HomeAssistant, setup_casaui: SetupCasaUi
+) -> None:
+    events: list[dict[str, Any]] = []
+    hass.bus.async_listen(ebloc.EVENT_NEW_PAYMENT, lambda event: events.append(dict(event.data)))
+    # Many receipts at the first read: learnt, none announced (a start, a restart).
+    FakeClient.receipts = [EblocReceipt(str(number), "2026-01-01", 1.0, None) for number in range(40)]
+    await setup_casaui(subentries_data=[apartment_subentry()])
+    await hass.async_block_till_done()
+    assert events == []
+    (coordinator,) = ebloc.coordinators(hass).values()
+
+    FakeClient.receipts = [EblocReceipt("633518747164", "2026-12-01", 669.85, None), *FakeClient.receipts]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert events == [{"apartment": "Ap. 12", "receipt": "633518747164", "date": "2026-12-01", "amount": 669.85}]
+
+    # The same receipts again: nothing new.
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert len(events) == 1
+
+    # A portal that suddenly lists many unknown receipts announces a handful at most.
+    FakeClient.receipts = [EblocReceipt(f"9{number}", "2026-12-02", 2.0, None) for number in range(20)]
+    await coordinator.async_refresh()
+    await hass.async_block_till_done()
+    assert len(events) == 1 + ebloc.MAX_PAYMENT_EVENTS
 
 
 async def test_a_refused_password_raises_an_issue_and_leaves_casa_ui_running(

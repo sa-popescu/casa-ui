@@ -91,6 +91,40 @@
           "description": "Il nuovo indice, come lo mostra il contatore (per esempio 123,456)."
         }
       }
+    },
+    "notify": {
+      "name": "Invia una notifica Casa UI",
+      "description": "Invia una notifica push nella forma di Casa UI all'app companion: toccandola si apre Casa UI sulla pagina scelta. Al massimo 10 in 10 minuti per tutta la casa, così un'automazione non può inondare i telefoni.",
+      "fields": {
+        "title": {
+          "name": "Titolo",
+          "description": "La prima riga della notifica."
+        },
+        "message": {
+          "name": "Messaggio",
+          "description": "Cosa dice la notifica."
+        },
+        "to": {
+          "name": "Destinatari",
+          "description": "Persone (person.*) o telefoni (mobile_app_*). Senza: tutti quelli con l'app companion."
+        },
+        "page": {
+          "name": "Pagina",
+          "description": "La pagina di Casa UI aperta al tocco."
+        },
+        "subtitle": {
+          "name": "Sottotitolo",
+          "description": "Una seconda riga sotto il titolo (iOS)."
+        },
+        "tag": {
+          "name": "Etichetta",
+          "description": "Un breve id (lettere, cifre, _): una nuova notifica con la stessa etichetta sostituisce la precedente."
+        },
+        "level": {
+          "name": "Importanza",
+          "description": "passive: discreta; normal: mostrata subito; critical: anche con Non disturbare."
+        }
+      }
     }
   },
   "config_subentries": {
@@ -169,6 +203,9 @@
     },
     "ebloc_save_portal_error": {
       "message": "e-bloc.ro non è riuscito a salvare l'indice."
+    },
+    "notify_not_running": {
+      "message": "Le notifiche di Casa UI non sono ancora attive. Riprova tra un minuto."
     }
   }
 }

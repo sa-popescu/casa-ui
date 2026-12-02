@@ -7,6 +7,10 @@ Casa UI's entry, which builds the coordinators again here.
 
 The portal itself is in ebloc_api.py. The entities are in sensor.py and
 binary_sensor.py; they read the coordinator of their subentry.
+
+A receipt that appears while Home Assistant runs fires casaui_ebloc_new_payment
+{apartment, receipt, date, amount}, which an automation can announce with
+casaui.notify. The receipts present at a start are only learnt, never announced.
 """
 
 from __future__ import annotations
@@ -53,6 +57,11 @@ _LOGGER = logging.getLogger(__name__)
 UPDATE_INTERVAL = timedelta(hours=3)
 DATA_EBLOC = "ebloc_coordinators"
 SERVICE_SUBMIT_INDEX = "ebloc_submit_index"
+# Fired once for each receipt that appears while Home Assistant runs, so an
+# automation can announce a payment. Never for the receipts already there at
+# a start: the first read only learns them.
+EVENT_NEW_PAYMENT = "casaui_ebloc_new_payment"
+MAX_PAYMENT_EVENTS = 3
 ATTR_INDEX = "index"
 # The newest rows of the portal's debts list kept in sensor.date_client's attributes.
 MAX_DEBT_ROWS = 24
@@ -109,6 +118,8 @@ class EblocCoordinator(DataUpdateCoordinator[EblocApartmentData]):
         self.client = new_client(hass, subentry.data[CONF_USERNAME], subentry.data[CONF_PASSWORD])
         # The last read failed because the portal refused the password (Settings shows it).
         self.auth_failed = False
+        # The receipt numbers already known; None until the first read.
+        self._known_receipts: set[str] | None = None
 
     @property
     def device_info(self) -> DeviceInfo:
@@ -141,7 +152,26 @@ class EblocCoordinator(DataUpdateCoordinator[EblocApartmentData]):
             raise UpdateFailed(str(error)) from error
         self.auth_failed = False
         ir.async_delete_issue(self.hass, DOMAIN, _auth_issue_id(self.subentry.subentry_id))
+        self._announce_new_receipts(data)
         return data
+
+    def _announce_new_receipts(self, data: EblocApartmentData) -> None:
+        numbers = {receipt.number for receipt in data.receipts if receipt.number}
+        known, self._known_receipts = self._known_receipts, (self._known_receipts or set()) | numbers
+        if known is None:
+            return
+        # Newest first, as the portal lists them; a handful at most, whatever the portal does.
+        new = [receipt for receipt in data.receipts if receipt.number and receipt.number not in known]
+        for receipt in new[:MAX_PAYMENT_EVENTS]:
+            self.hass.bus.async_fire(
+                EVENT_NEW_PAYMENT,
+                {
+                    "apartment": self.subentry.title,
+                    "receipt": receipt.number,
+                    "date": receipt.date,
+                    "amount": receipt.amount,
+                },
+            )
 
     def meter(self, meter_id: str) -> EblocMeter | None:
         if self.data is None:

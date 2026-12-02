@@ -147,7 +147,8 @@ export function parseNotificationTestAnswer(value: unknown): NotificationTestAns
   return { status: value.status as NotificationTestStatus, targets };
 }
 
-export const NOTIFICATION_HISTORY_EVENTS = ['notification', 'action', 'test'] as const;
+// notify: one sent by an automation through the casaui.notify action.
+export const NOTIFICATION_HISTORY_EVENTS = ['notification', 'action', 'test', 'notify'] as const;
 export type NotificationHistoryEvent = (typeof NOTIFICATION_HISTORY_EVENTS)[number];
 export const NOTIFICATION_HISTORY_OUTCOMES = [
   'sending',

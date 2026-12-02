@@ -25,3 +25,55 @@ ebloc_submit_index:
           max: 999999.999
           step: 0.001
           mode: box
+
+notify:
+  fields:
+    title:
+      required: true
+      example: Întreținere plătită
+      selector:
+        text:
+    message:
+      required: true
+      example: 669,85 lei, chitanța 633518747164.
+      selector:
+        text:
+          multiline: true
+    to:
+      example: person.andrei
+      selector:
+        entity:
+          domain: person
+          multiple: true
+    page:
+      example: ebloc
+      selector:
+        select:
+          options:
+            - acasa
+            - activitate
+            - camere
+            - dispozitive
+            - media
+            - securitate
+            - consum
+            - automatizari
+            - setari
+            - notificari
+            - conturi
+            - ebloc
+    subtitle:
+      selector:
+        text:
+    tag:
+      example: ebloc_plata
+      selector:
+        text:
+    level:
+      default: normal
+      selector:
+        select:
+          options:
+            - passive
+            - normal
+            - critical

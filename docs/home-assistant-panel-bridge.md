@@ -1368,6 +1368,25 @@ class HaDashboardBuilderPanel extends HTMLElement {
     });
   }
 
+  _clearRoute() {
+    const prefix = this._route?.prefix;
+    const path = this._route?.path;
+    if (typeof prefix !== "string" || !/^\/[a-z0-9_-]{1,64}$/.test(prefix)) return;
+    if (typeof path !== "string" || !PANEL_ROUTE_PATH.test(path)) return;
+    // Home Assistant's own window: the page itself, or the one around the
+    // iframe it creates for an embedded panel (same origin).
+    let main = window;
+    try {
+      if (window.parent !== window && window.parent.location.origin === window.location.origin) main = window.parent;
+    } catch {
+      main = window;
+    }
+    if (main.location.pathname !== `${prefix}${path}`) return;
+    // As Home Assistant's navigate(path, { replace: true }) does.
+    main.history.replaceState(main.history.state, "", prefix);
+    main.dispatchEvent(new CustomEvent("location-changed", { detail: { replace: true } }));
+  }
+
   _postToIframe(payload) {
     if (!this._iframe?.contentWindow) return;
     this._iframe.contentWindow.postMessage(payload, window.location.origin);
@@ -1520,6 +1539,14 @@ class HaDashboardBuilderPanel extends HTMLElement {
       return;
     }
 
+    // The app opened the page of a deep link (a push notification's /casaui/ebloc):
+    // Home Assistant's address goes back to the panel's own, so the next
+    // notification to the same page is a new address and opens it again.
+    if (payload.type === "ha-panel-route-consumed") {
+      this._clearRoute();
+      return;
+    }
+
     // The app wants to hear when a registry changes (protocol 7).
     if (payload.type === "ha-panel-subscribe-registry-events") {
       await this._subscribeRegistryEvents();
@@ -1641,6 +1668,7 @@ customElements.define("ha-dashboard-builder-panel", HaDashboardBuilderPanel);
   - `ha-panel-call-api`
   - `ha-panel-call-rest`
   - `ha-panel-request-route`
+  - `ha-panel-route-consumed`
   - `ha-panel-subscribe-registry-events`
 
 The bridge accepts messages only from the `contentWindow` of the iframe and from the same origin, and validates request ID, domain, service, payload and an allowlist of the WebSocket types actually used.
@@ -1833,6 +1861,8 @@ While the Casa UI panel is the page shown, the parent points the page's `<link r
 ## Deep links
 
 Home Assistant hands a custom panel its `route`, so `/casaui/bebe` reaches the parent as the path `/bebe`. The parent forwards it in `ha-panel-route`, on load and whenever the route changes, and answers `ha-panel-request-route` with the current one. It only forwards a single lower-case segment (`^/[a-z0-9-]{1,32}$`); anything else is sent as an empty path. The dashboard then opens the route only if it is one it knows, and only once per new path, so returning from the camera view is not undone by a repeated message. The capability is advertised as `panel_route`.
+
+Besides `/bebe`, the dashboard knows the pages a push notification leads to (`src/navigation/panelDeepLinks.ts`, the same names as `casaui.notify`'s `page`): `/acasa`, `/activitate` (the activity sheet), `/camere`, `/dispozitive`, `/media`, `/securitate`, `/consum`, `/automatizari`, `/setari`, `/notificari`, `/conturi` and `/ebloc` (the Consumption page, where the maintenance and its payments are). Once it has opened one, it sends `ha-panel-route-consumed`, and the parent puts Home Assistant's address back to `/casaui` the way Home Assistant's own `navigate(..., { replace: true })` does, only while the address is still that deep link. Without it, Home Assistant would stay on `/casaui/ebloc` while the user moved on inside the app, and a second notification to the same page would change nothing. An older parent ignores the message.
 
 The baby monitor does not depend on this path alone. The integration also registers a second panel, `Bebe` at `/bebe`, whose `app_url` carries `?route=/bebe`, so the iframe opens on the camera from its first load, whatever bridge version a browser still has cached. That panel is registered with `embed_iframe: true`: Home Assistant removes an ordinary custom panel from the page after five minutes in the background, which would destroy the iframe and stop the sound, and it leaves embedded panels alone. The bridge then runs inside the iframe Home Assistant creates, and everything above applies unchanged. Since 0.1.0-beta.23 the main Casa UI panel is embedded the same way, so the radio keeps playing on a locked phone or in a background tab.
 

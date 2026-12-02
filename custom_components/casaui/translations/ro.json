@@ -91,6 +91,40 @@
           "description": "Noul index, cum îl arată contorul (de exemplu 123,456)."
         }
       }
+    },
+    "notify": {
+      "name": "Trimite o notificare Casa UI",
+      "description": "Trimite o notificare push în forma Casa UI către aplicația companion: la atingere deschide Casa UI pe pagina aleasă. Cel mult 10 în 10 minute pentru toată casa, ca o automatizare să nu poată inunda telefoanele.",
+      "fields": {
+        "title": {
+          "name": "Titlu",
+          "description": "Primul rând al notificării."
+        },
+        "message": {
+          "name": "Mesaj",
+          "description": "Ce spune notificarea."
+        },
+        "to": {
+          "name": "Destinatari",
+          "description": "Persoane (person.*) sau telefoane (mobile_app_*). Fără: toți cei cu aplicația companion."
+        },
+        "page": {
+          "name": "Pagină",
+          "description": "Pagina Casa UI deschisă la atingere."
+        },
+        "subtitle": {
+          "name": "Subtitlu",
+          "description": "Un al doilea rând sub titlu (iOS)."
+        },
+        "tag": {
+          "name": "Etichetă",
+          "description": "Un identificator scurt (litere, cifre, _): o notificare nouă cu aceeași etichetă o înlocuiește pe cea veche."
+        },
+        "level": {
+          "name": "Importanță",
+          "description": "passive: discretă; normal: afișată imediat; critical: trece de Nu deranja."
+        }
+      }
     }
   },
   "config_subentries": {
@@ -169,6 +203,9 @@
     },
     "ebloc_save_portal_error": {
       "message": "e-bloc.ro nu a putut salva indexul."
+    },
+    "notify_not_running": {
+      "message": "Notificările Casa UI nu rulează încă. Încearcă din nou peste un minut."
     }
   }
 }
