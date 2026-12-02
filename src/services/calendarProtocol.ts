@@ -14,12 +14,15 @@ export const CALENDAR_EVENTS_TYPE = 'casaui/calendar/events';
 export const CALENDAR_CREATE_TYPE = 'casaui/calendar/event/create';
 export const CALENDAR_UPDATE_TYPE = 'casaui/calendar/event/update';
 export const CALENDAR_DELETE_TYPE = 'casaui/calendar/event/delete';
+/** Real places for an event's location (custom_components/casaui/places.py). */
+export const PLACES_SEARCH_TYPE = 'casaui/places/search';
 
 export const CALENDAR_MESSAGE_TYPES = [
   CALENDAR_EVENTS_TYPE,
   CALENDAR_CREATE_TYPE,
   CALENDAR_UPDATE_TYPE,
   CALENDAR_DELETE_TYPE,
+  PLACES_SEARCH_TYPE,
 ] as const;
 
 export type CalendarMessageType = (typeof CALENDAR_MESSAGE_TYPES)[number];
@@ -114,6 +117,14 @@ export function isValidCalendarMessage(message: Record<string, unknown>): boolea
         hasOnlyKeys(message, ['type', 'entity_id', 'uid', 'scope', 'event'], ['recurrence_id', 'original_start']) &&
         isEventRef(message) &&
         isEventInput(message.event)
+      );
+    case PLACES_SEARCH_TYPE:
+      return (
+        hasOnlyKeys(message, ['type', 'query'], ['language']) &&
+        typeof message.query === 'string' &&
+        message.query.trim().length >= 2 &&
+        message.query.length <= 120 &&
+        (message.language === undefined || (typeof message.language === 'string' && /^[a-z]{2}$/.test(message.language)))
       );
     case CALENDAR_DELETE_TYPE:
       return hasOnlyKeys(message, ['type', 'entity_id', 'uid', 'scope'], ['recurrence_id', 'original_start']) && isEventRef(message);

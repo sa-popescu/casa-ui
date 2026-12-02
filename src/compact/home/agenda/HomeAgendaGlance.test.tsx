@@ -10,6 +10,7 @@ import { createHaRegistryService } from '../../../services/haRegistryService';
 import { validatePanelApiMessage } from '../../../services/panelBridgeAllowList';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { AgendaProvider } from './AgendaProvider';
+import type { AgendaSheetKind } from './useAgendaNav';
 import { HomeAgendaCard, HomeAgendaGlance } from './HomeAgendaGlance';
 
 const NOW = new Date(2026, 11, 1, 12, 0);
@@ -58,9 +59,9 @@ const STATES: HaEntityStateMap = {
 };
 
 function Board({ callApi }: { callApi: ReturnType<typeof fakeHa>['callApi'] }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState<AgendaSheetKind | null>(null);
   return (
-    <AgendaProvider connected callApi={callApi} isOpen={open} onOpenChange={setOpen}>
+    <AgendaProvider connected callApi={callApi} openSheet={open} onOpenSheetChange={setOpen}>
       <HomeAgendaCard />
       <HomeAgendaGlance />
     </AgendaProvider>
@@ -116,7 +117,7 @@ describe('HomeAgendaGlance', () => {
     expect(await within(sheet).findByRole('checkbox', { name: 'Lapte' })).toBeTruthy();
   });
 
-  it('shows the next events with their day and the open items, and the week in its sheet', async () => {
+  it('shows the next events with their day and calendar, the lists apart, and two weeks in the calendar', async () => {
     const { callApi, calls } = fakeHa([
       { uid: 'u1', summary: 'Lapte', status: 'needs_action' },
       { uid: 'u2', summary: 'Pâine', status: 'needs_action' },
@@ -126,20 +127,32 @@ describe('HomeAgendaGlance', () => {
     const card = await screen.findByRole('button', { name: /^Calendar: Today .*Ședință/ });
     const rows = Array.from(card.querySelectorAll('.cx-agenda-card__event')).map((row) => row.textContent);
     expect(rows).toEqual([
-      expect.stringMatching(/^Today.*Ședință$/),
-      expect.stringMatching(/^Today.*Film$/),
-      expect.stringMatching(/Thu.*All dayZiua lui Dan$/),
+      expect.stringMatching(/^Today.*ȘedințăFamilie$/),
+      expect.stringMatching(/^Today.*FilmFamilie$/),
+      expect.stringMatching(/Thu.*All dayZiua lui DanFamilie$/),
     ]);
-    expect(card.textContent).toContain('2 things on the lists');
-    expect(screen.queryByRole('button', { name: /^Lists:/ })).toBeNull();
+    expect(card.textContent).not.toContain('on the lists');
+    expect(await screen.findByRole('button', { name: 'Lists: 2 things on the lists. Open the lists' })).toBeTruthy();
     const events = calls.find((call) => call.domain === 'calendar');
     expect(events).toMatchObject({ return_response: true, target: { entity_id: ['calendar.familie'] } });
 
     fireEvent.click(card);
     const sheet = await screen.findByRole('dialog');
     expect(within(sheet).getByText('Ziua lui Dan')).toBeTruthy();
-    expect(within(sheet).getAllByRole('heading', { level: 4 })[0]?.textContent).toBe('Today');
-    expect(within(sheet).getByRole('checkbox', { name: 'Lapte' }).getAttribute('aria-checked')).toBe('false');
+    expect(within(sheet).getAllByRole('heading', { level: 3 })[0]?.textContent).toMatch(/^Today · /);
+    expect(within(sheet).getAllByRole('listitem').length).toBeGreaterThanOrEqual(14);
+    expect(within(sheet).queryByRole('checkbox', { name: 'Lapte' })).toBeNull();
+  });
+
+  it('keeps the lists and reminders in a sheet of their own', async () => {
+    const { callApi } = fakeHa([
+      { uid: 'u1', summary: 'Lapte', status: 'needs_action' },
+      { uid: 'u3', summary: 'Ouă', status: 'completed' },
+    ]);
+    renderGlance(STATES, callApi);
+    fireEvent.click(await screen.findByRole('button', { name: /^Lists:/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Lists and reminders' });
+    expect((await within(sheet).findByRole('checkbox', { name: 'Lapte' })).getAttribute('aria-checked')).toBe('false');
     expect(within(sheet).queryByRole('checkbox', { name: 'Ouă' })).toBeNull();
     fireEvent.click(within(sheet).getByRole('button', { name: 'Done (1)' }));
     expect(within(sheet).getByRole('checkbox', { name: 'Ouă' }).getAttribute('aria-checked')).toBe('true');
@@ -149,7 +162,7 @@ describe('HomeAgendaGlance', () => {
     const items = [{ uid: 'u1', summary: 'Lapte', status: 'needs_action' }];
     const { callApi, calls } = fakeHa(items);
     renderGlance(STATES, callApi);
-    fireEvent.click(await screen.findByRole('button', { name: /^Calendar:/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Lists:/ }));
     const sheet = await screen.findByRole('dialog');
     await within(sheet).findByRole('checkbox', { name: 'Lapte' });
 
@@ -180,7 +193,7 @@ describe('HomeAgendaGlance', () => {
   it('says so when Home Assistant refuses a change, and shows the list as it is', async () => {
     const { callApi } = fakeHa([{ uid: 'u1', summary: 'Lapte', status: 'needs_action' }], { refuse: true });
     renderGlance(STATES, callApi);
-    fireEvent.click(await screen.findByRole('button', { name: /^Calendar:/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Lists:/ }));
     const sheet = await screen.findByRole('dialog');
     await act(async () => {
       fireEvent.click(await within(sheet).findByRole('button', { name: 'Remove Lapte' }));

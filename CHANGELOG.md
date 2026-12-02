@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.29.0 - 2026-12-02
+
+### Changed
+
+- The calendar is now apart from the lists and reminders: Calendar and Lists
+  are two entries of their own (More, and the tablet's menu), and Home has a
+  card for each.
+- The calendar shows the next two weeks: a strip of days with a dot for each
+  calendar that has something that day, chips to show or hide each calendar
+  (remembered on the device), and every event as a card tinted with its
+  calendar's colour, with its time, calendar and place.
+- In the event editor the calendar is chosen among chips in their colours,
+  and the date and time fields fit the width of an iPhone.
+
+### Added
+
+- An event's place can be searched as it is typed, among real places and
+  addresses near the house (OpenStreetMap's data through Photon, asked by
+  the integration with `casaui/places/search`; only the typed text and the
+  house's rounded coordinates leave Home Assistant). Any place opens in
+  Google Maps.
+
 ## 1.28.0 - 2026-12-02
 
 ### Added

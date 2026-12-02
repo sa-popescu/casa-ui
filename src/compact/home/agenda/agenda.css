@@ -1,39 +1,4 @@
-/* The agenda sheet: the week of the house's calendars, and its lists. */
-
-.cx-agenda-day {
-  display: flex;
-  flex-direction: column;
-  gap: var(--ui-space-2);
-}
-
-.cx-agenda-day + .cx-agenda-day {
-  margin-top: var(--ui-space-3);
-}
-
-.cx-agenda-day__title {
-  margin: 0;
-  font-size: 0.875rem;
-  font-weight: 600;
-  color: var(--ui-text-primary);
-}
-
-/* An event opens its editor; the calendar's colour runs down its left edge. */
-.cx-agenda-event {
-  border-inline-start: 3px solid transparent;
-}
-
-.cx-agenda-event__time {
-  flex-shrink: 0;
-  min-width: 5.5rem;
-  font-size: var(--ui-type-meta);
-  font-variant-numeric: tabular-nums;
-  color: var(--ui-text-secondary);
-}
-
-.cx-agenda-event__title {
-  white-space: normal;
-  overflow-wrap: anywhere;
-}
+/* The lists and reminders sheet, and the house's calendar. */
 
 .cx-agenda-item {
   display: flex;
@@ -254,11 +219,21 @@
 }
 
 .cx-agenda-card__summary {
+  display: flex;
+  flex-direction: column;
   flex: 1 1 auto;
   min-width: 0;
+  padding-inline-start: var(--ui-space-2);
+  border-inline-start: 3px solid var(--cal-color, var(--ui-border-strong));
   font-size: 0.9375rem;
   font-weight: 550;
   overflow-wrap: anywhere;
+}
+
+.cx-agenda-card__calendar {
+  font-size: var(--ui-type-caption);
+  font-weight: 500;
+  color: var(--ui-text-secondary);
 }
 
 .cx-agenda-card__empty {
@@ -266,77 +241,34 @@
   color: var(--ui-text-secondary);
 }
 
-.cx-agenda-card__lists {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--ui-space-2);
-  padding-top: var(--ui-space-2);
-  border-top: 1px solid var(--ui-border);
-  font-size: var(--ui-type-meta);
-  color: var(--ui-text-secondary);
-}
-
-/* The calendar an event comes from, as a dot of its colour. */
-.cx-agenda-dot {
-  display: inline-block;
-  flex-shrink: 0;
-  width: 0.5rem;
-  height: 0.5rem;
-  margin-inline-end: 0.375rem;
-  border-radius: 999px;
-  background: var(--ui-text-tertiary);
-  vertical-align: 0.0625rem;
-}
-
-.cx-agenda-event__meta {
-  display: block;
-  min-width: 0;
-}
-
-.cx-agenda-event__repeat {
-  display: inline-block;
-  margin-inline-start: 0.375rem;
-  color: var(--ui-text-secondary);
-  vertical-align: -0.0625rem;
-}
-
-.cx-agenda-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--ui-space-2);
-}
-
-.cx-agenda-head__add {
-  height: 2.25rem;
-  font-size: 0.8125rem;
-}
-
-.cx-agenda-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--ui-space-1) var(--ui-space-3);
-  margin: 0;
-  padding: 0;
-  list-style: none;
-  font-size: var(--ui-type-caption);
-  color: var(--ui-text-secondary);
-}
-
-.cx-agenda-legend li {
-  display: inline-flex;
-  align-items: center;
-}
-
 /* The event editor. */
 .cx-agenda-editor__when {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 8.5rem);
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: var(--ui-space-2);
 }
 
 .cx-agenda-editor__when > :only-child {
   grid-column: 1 / -1;
+}
+
+/* Safari on iPhone gives date and time fields a width of their own that
+   overflows the sheet; here they take the column's width like any field. */
+.cx-agenda-editor__when .cx-field__input {
+  display: block;
+  box-sizing: border-box;
+  min-width: 0;
+  max-width: 100%;
+  -webkit-appearance: none;
+  appearance: none;
+  line-height: 2.75rem;
+  text-align: start;
+}
+
+.cx-agenda-editor__when .cx-field__input::-webkit-date-and-time-value {
+  min-width: 0;
+  margin: 0;
+  text-align: start;
 }
 
 .cx-agenda-editor__notes {
@@ -349,6 +281,7 @@
 .cx-agenda-editor__calendar {
   display: flex;
   align-items: center;
+  gap: var(--ui-space-2);
   margin: 0;
   font-size: 0.875rem;
   color: var(--ui-text-primary);
@@ -380,4 +313,407 @@
 .cx-agenda-readonly svg {
   flex-shrink: 0;
   margin-top: 0.125rem;
+}
+
+/* The calendar sheet. */
+.cx-cal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-3);
+}
+
+.cx-cal__add {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--ui-space-2);
+  width: 100%;
+}
+
+/* A calendar to show or hide, in its own colour. */
+.cx-cal-filters,
+.cx-cal-picker {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--ui-space-2);
+}
+
+.cx-cal-filter,
+.cx-cal-picker__option {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--ui-space-2);
+  min-height: 2.25rem;
+  max-width: 100%;
+  padding: 0 0.875rem 0 0.625rem;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: 999px;
+  background: var(--ui-surface-primary);
+  color: var(--ui-text-secondary);
+  font: inherit;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.cx-cal-picker__option {
+  min-height: 2.75rem;
+  font-size: 0.875rem;
+}
+
+.cx-cal-filter__swatch,
+.cx-cal-picker__swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+  flex-shrink: 0;
+  border: 2px solid var(--cal-color, var(--ui-text-tertiary));
+  border-radius: 999px;
+  background: transparent;
+}
+
+.cx-cal-filter[aria-pressed='true'],
+.cx-cal-picker__option[aria-checked='true'] {
+  border-color: var(--cal-color, var(--ui-accent));
+  background: color-mix(in srgb, var(--cal-color, var(--ui-accent)) 14%, var(--ui-surface-primary));
+  color: var(--ui-text-primary);
+}
+
+.cx-cal-filter[aria-pressed='true'] .cx-cal-filter__swatch,
+.cx-cal-picker__option[aria-checked='true'] .cx-cal-picker__swatch,
+.cx-agenda-editor__calendar .cx-cal-picker__swatch {
+  background: var(--cal-color, var(--ui-text-tertiary));
+}
+
+.cx-cal-filter:focus-visible,
+.cx-cal-picker__option:focus-visible,
+.cx-cal-strip__day:focus-visible,
+.cx-cal-event:focus-visible,
+.cx-place__clear:focus-visible,
+.cx-place__map:focus-visible {
+  outline: 2px solid var(--ui-focus-ring);
+  outline-offset: 2px;
+}
+
+/* The next two weeks, a day per button with a dot for each calendar. */
+.cx-cal-strip {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(2.75rem, 1fr);
+  gap: var(--ui-space-1);
+  margin-inline: calc(-1 * var(--ui-space-1));
+  padding: var(--ui-space-1);
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: none;
+}
+
+.cx-cal-strip::-webkit-scrollbar {
+  display: none;
+}
+
+.cx-cal-strip > div {
+  scroll-snap-align: start;
+}
+
+.cx-cal-strip__day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.125rem;
+  width: 100%;
+  padding: 0.375rem 0 0.4375rem;
+  border: 1px solid transparent;
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-fill-tertiary);
+  color: var(--ui-text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+
+.cx-cal-strip__weekday {
+  font-size: var(--ui-type-caption);
+  font-weight: 600;
+  text-transform: uppercase;
+  color: var(--ui-text-secondary);
+}
+
+.cx-cal-strip__date {
+  font-size: 1.0625rem;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-cal-strip__dots {
+  display: flex;
+  gap: 2px;
+  height: 0.375rem;
+}
+
+.cx-cal-strip__dots > span {
+  width: 0.375rem;
+  height: 0.375rem;
+  border-radius: 999px;
+  background: var(--cal-color, var(--ui-text-tertiary));
+}
+
+.cx-cal-strip__day[data-today] {
+  background: var(--ui-accent-strong);
+  color: var(--ui-accent-contrast);
+}
+
+.cx-cal-strip__day[data-today] .cx-cal-strip__weekday {
+  color: inherit;
+  opacity: 0.85;
+}
+
+.cx-cal-strip__day[aria-pressed='true'] {
+  border-color: var(--ui-accent);
+}
+
+/* The events, day by day. */
+.cx-cal-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-4);
+}
+
+.cx-cal-day {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  scroll-margin-top: var(--ui-space-3);
+}
+
+.cx-cal-day__title {
+  margin: 0;
+  font-size: 0.8125rem;
+  font-weight: 650;
+  letter-spacing: 0.01em;
+  color: var(--ui-text-secondary);
+}
+
+.cx-cal-day__title[data-today] {
+  color: var(--ui-accent-text);
+}
+
+.cx-cal-day__events {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ui-space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* An event as a card tinted with its calendar's colour, with a bar of it. */
+.cx-cal-event {
+  display: flex;
+  align-items: stretch;
+  gap: var(--ui-space-3);
+  width: 100%;
+  min-width: 0;
+  padding: 0.625rem var(--ui-space-3);
+  border: 0;
+  border-inline-start: 4px solid var(--cal-color, var(--ui-border-strong));
+  border-radius: var(--ui-radius-tile);
+  background: color-mix(in srgb, var(--cal-color, var(--ui-text-tertiary)) 11%, var(--ui-surface-primary));
+  color: var(--ui-text-primary);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.cx-cal-event:hover {
+  background: color-mix(in srgb, var(--cal-color, var(--ui-text-tertiary)) 18%, var(--ui-surface-primary));
+}
+
+.cx-cal-event__time {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+  width: 3.75rem;
+  font-variant-numeric: tabular-nums;
+}
+
+.cx-cal-event__start {
+  font-size: 0.875rem;
+  font-weight: 650;
+}
+
+.cx-cal-event__end {
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-cal-event__body {
+  display: flex;
+  flex-direction: column;
+  gap: 0.125rem;
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.cx-cal-event__title {
+  font-size: 0.9375rem;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.cx-cal-event__repeat {
+  display: inline-block;
+  margin-inline-start: 0.375rem;
+  color: var(--ui-text-secondary);
+  vertical-align: -0.0625rem;
+}
+
+.cx-cal-event__meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.125rem var(--ui-space-3);
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-cal-event__calendar {
+  font-weight: 600;
+  color: color-mix(in srgb, var(--cal-color, var(--ui-text-secondary)) 70%, var(--ui-text-primary));
+}
+
+.cx-cal-event__place {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.cx-cal-event__place svg {
+  flex-shrink: 0;
+}
+
+/* An event's location: a search box with the places that match under it. */
+.cx-place {
+  position: relative;
+}
+
+.cx-place__box {
+  position: relative;
+  display: flex;
+  align-items: center;
+}
+
+.cx-place__icon {
+  position: absolute;
+  inset-inline-start: 0.75rem;
+  color: var(--ui-text-secondary);
+  pointer-events: none;
+}
+
+.cx-place__input {
+  padding-inline: 2.25rem 2.75rem;
+}
+
+.cx-place__spinner,
+.cx-place__clear {
+  position: absolute;
+  inset-inline-end: 0.25rem;
+}
+
+.cx-place__spinner {
+  inset-inline-end: 0.875rem;
+  color: var(--ui-text-secondary);
+  animation: cx-place-spin 0.9s linear infinite;
+}
+
+@keyframes cx-place-spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cx-place__spinner {
+    animation: none;
+  }
+}
+
+.cx-place__clear {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 0;
+  border-radius: 999px;
+  background: transparent;
+  color: var(--ui-text-secondary);
+  cursor: pointer;
+}
+
+.cx-place__list {
+  position: absolute;
+  z-index: 5;
+  top: calc(100% + 0.25rem);
+  inset-inline: 0;
+  margin: 0;
+  padding: var(--ui-space-1);
+  max-height: 16rem;
+  overflow-y: auto;
+  border: 1px solid var(--ui-border-strong);
+  border-radius: var(--ui-radius-tile);
+  background: var(--ui-surface-primary);
+  box-shadow: 0 12px 32px rgb(0 0 0 / 0.18);
+  list-style: none;
+}
+
+.cx-place__option {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--ui-space-2);
+  padding: 0.5rem 0.625rem;
+  border-radius: calc(var(--ui-radius-tile) - 4px);
+  cursor: pointer;
+}
+
+.cx-place__option svg {
+  flex-shrink: 0;
+  margin-top: 0.125rem;
+  color: var(--ui-accent-text);
+}
+
+.cx-place__option:hover,
+.cx-place__option[aria-selected='true'] {
+  background: var(--ui-fill-tertiary);
+}
+
+.cx-place__name {
+  display: block;
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--ui-text-primary);
+}
+
+.cx-place__address {
+  display: block;
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-place__note {
+  padding: 0.5rem 0.625rem;
+  font-size: var(--ui-type-caption);
+  color: var(--ui-text-secondary);
+}
+
+.cx-place__map {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.375rem;
+  align-self: flex-start;
+  min-height: 2rem;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ui-accent-text);
+  text-decoration: none;
 }

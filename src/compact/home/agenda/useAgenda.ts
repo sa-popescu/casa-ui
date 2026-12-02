@@ -12,6 +12,8 @@ import {
   removeTodoItem,
   setTodoItemStatus,
   updateCalendarEvent,
+  searchPlaces as searchPlacesWith,
+  type Place,
 } from './agendaClient';
 import {
   AGENDA_DAYS,
@@ -25,6 +27,17 @@ import {
   type TodoList,
   type TodoStatus,
 } from './agendaModel';
+
+const HIDDEN_CALENDARS_KEY = 'casaui.calendar.hidden';
+
+function readHiddenCalendars(): ReadonlySet<string> {
+  try {
+    const stored: unknown = JSON.parse(window.localStorage.getItem(HIDDEN_CALENDARS_KEY) ?? '[]');
+    return new Set(Array.isArray(stored) ? stored.filter((value): value is string => typeof value === 'string') : []);
+  } catch {
+    return new Set();
+  }
+}
 
 // Calendars change elsewhere (a phone, iCloud) without their state moving.
 const REFRESH_MS = 10 * 60 * 1000;
@@ -57,6 +70,11 @@ export type Agenda = {
   createEvent: (entityId: string, input: CalendarEventInput) => Promise<CalendarChange>;
   updateEvent: (event: AgendaEvent, scope: CalendarScope, input: CalendarEventInput) => Promise<CalendarChange>;
   deleteEvent: (event: AgendaEvent, scope: CalendarScope) => Promise<CalendarChange>;
+  /** Real places for an event's location; null when the search did not answer. */
+  searchPlaces: (query: string, language: string) => Promise<Place[] | null>;
+  /** The calendars left out of the calendar and Home's card, on this device. */
+  hiddenCalendars: ReadonlySet<string>;
+  toggleCalendar: (entityId: string) => void;
   /** Into another calendar: added there, then deleted from its own. */
   moveEvent: (event: AgendaEvent, entityId: string, input: CalendarEventInput) => Promise<CalendarChange>;
 };
@@ -76,6 +94,20 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
   const [tick, setTick] = useState(0);
   const [today, setToday] = useState(() => startOfDay(new Date()).getTime());
   const generation = useRef(0);
+  const [hiddenCalendars, setHiddenCalendars] = useState<ReadonlySet<string>>(readHiddenCalendars);
+  const toggleCalendar = useCallback((entityId: string) => {
+    setHiddenCalendars((current) => {
+      const next = new Set(current);
+      if (next.has(entityId)) next.delete(entityId);
+      else next.add(entityId);
+      try {
+        window.localStorage.setItem(HIDDEN_CALENDARS_KEY, JSON.stringify([...next]));
+      } catch {
+        // A private window keeps the choice until the page closes.
+      }
+      return next;
+    });
+  }, []);
 
   useEffect(() => {
     const timer = window.setInterval(() => {
@@ -203,6 +235,11 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
     [changeCalendar],
   );
 
+  const searchPlaces = useCallback(
+    async (query: string, language: string) => (callApi ? searchPlacesWith(callApi, query, language) : null),
+    [callApi],
+  );
+
   const from = useMemo(() => new Date(today), [today]);
   return {
     calendars: sources.calendars,
@@ -218,5 +255,8 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
     updateEvent,
     deleteEvent,
     moveEvent,
+    hiddenCalendars,
+    toggleCalendar,
+    searchPlaces,
   };
 }

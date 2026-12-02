@@ -613,6 +613,17 @@
         harnessCalendar.events = (harnessCalendar.events ?? []).filter((event) => !(event.uid === message.uid && (message.scope === 'series' || (event.recurrence_id ?? undefined) === message.recurrence_id)));
         log('calendar', message.type, message.uid);
         return { done: true };
+      // Places for an event's location, a few invented ones that match the text.
+      case 'casaui/places/search': {
+        const places = [
+          { name: 'Kaufland', address: 'Strada Pipera 1, Voluntari, Ilfov', latitude: 44.48, longitude: 26.12 },
+          { name: 'Parcul Herăstrău', address: 'Șoseaua Kiseleff, București', latitude: 44.47, longitude: 26.08 },
+          { name: 'Spitalul Grigore Alexandrescu', address: 'Bulevardul Iancu de Hunedoara 30, București', latitude: 44.45, longitude: 26.09 },
+          { name: 'Strada Lizeanu', address: 'Sector 2, București', latitude: 44.45, longitude: 26.12 },
+        ].map((place) => ({ ...place, label: `${place.name}, ${place.address}` }));
+        const query = message.query.toLocaleLowerCase();
+        return { places: places.filter((place) => place.label.toLocaleLowerCase().includes(query.split(' ')[0])) };
+      }
       // The music library, from the invented one above.
       case 'casaui/music/browse':
       case 'casaui/music/search':
