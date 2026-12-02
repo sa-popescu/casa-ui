@@ -91,6 +91,40 @@
           "description": "Le nouvel index, tel que l'affiche le compteur (par exemple 123,456)."
         }
       }
+    },
+    "notify": {
+      "name": "Envoyer une notification Casa UI",
+      "description": "Envoie une notification push au format de Casa UI à l'application compagnon : la toucher ouvre Casa UI sur la page choisie. Au plus 10 en 10 minutes pour toute la maison, pour qu'une automatisation ne puisse pas inonder les téléphones.",
+      "fields": {
+        "title": {
+          "name": "Titre",
+          "description": "La première ligne de la notification."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Ce que dit la notification."
+        },
+        "to": {
+          "name": "Destinataires",
+          "description": "Des personnes (person.*) ou des téléphones (mobile_app_*). Sans : tous ceux qui ont l'application compagnon."
+        },
+        "page": {
+          "name": "Page",
+          "description": "La page de Casa UI ouverte au toucher."
+        },
+        "subtitle": {
+          "name": "Sous-titre",
+          "description": "Une deuxième ligne sous le titre (iOS)."
+        },
+        "tag": {
+          "name": "Étiquette",
+          "description": "Un court identifiant (lettres, chiffres, _) : une nouvelle notification avec la même étiquette remplace la précédente."
+        },
+        "level": {
+          "name": "Importance",
+          "description": "passive : discrète ; normal : affichée tout de suite ; critical : même en Ne pas déranger."
+        }
+      }
     }
   },
   "config_subentries": {
@@ -169,6 +203,9 @@
     },
     "ebloc_save_portal_error": {
       "message": "e-bloc.ro n'a pas pu enregistrer l'index."
+    },
+    "notify_not_running": {
+      "message": "Les notifications de Casa UI ne tournent pas encore. Réessayez dans une minute."
     }
   }
 }

@@ -78,6 +78,33 @@ HOUSE_LIMIT = 30
 SAFETY_HOUSE_LIMIT = 20
 TEST_WINDOW = timedelta(minutes=10)
 TEST_LIMIT = 5
+# casaui.notify, the action automations send through: never a flood, whatever
+# an automation does. At most NOTIFY_LIMIT messages per NOTIFY_WINDOW for the
+# whole house, and the same title and message only once per NOTIFY_REPEAT_GAP.
+NOTIFY_RULE_ID = "notify"
+NOTIFY_WINDOW = timedelta(minutes=10)
+NOTIFY_LIMIT = 10
+NOTIFY_REPEAT_GAP = timedelta(minutes=1)
+# The pages a notification can open: /casaui/<page> below the panel, which
+# Casa UI opens (src/navigation/panelDeepLinks.ts keeps the same list).
+NOTIFY_PAGES = frozenset(
+    {
+        "acasa",
+        "activitate",
+        "camere",
+        "dispozitive",
+        "media",
+        "securitate",
+        "consum",
+        "automatizari",
+        "setari",
+        "notificari",
+        "conturi",
+        "ebloc",
+    }
+)
+# Where a rule's notification leads: the activity sheet, with what needs attention.
+RULES_PAGE = "activitate"
 MAX_HISTORY = 100
 LAST_SENT_RETENTION = timedelta(hours=48)
 QUIET_LOG_INTERVAL = timedelta(minutes=1)
@@ -198,6 +225,11 @@ def tag_for(rule_id: str, subject: str) -> str:
     return f"casaui_{rule_id}_{subject}"
 
 
+def page_url(page: str | None) -> str:
+    """The address a tap opens: Casa UI's panel, on one of its pages."""
+    return f"/casaui/{page}" if page in NOTIFY_PAGES else "/casaui"
+
+
 def build_payload(
     title: str,
     message: str,
@@ -205,15 +237,23 @@ def build_payload(
     buttons: list[IssuedButton],
     *,
     critical: bool,
+    page: str | None = RULES_PAGE,
+    subtitle: str | None = None,
+    passive: bool = False,
 ) -> dict[str, Any]:
     """The notify service data for the iOS and Android companion apps."""
+    url = page_url(page)
     data: dict[str, Any] = {
         "tag": tag,
         "group": "casaui",
-        # Tapping the notification opens Casa UI (iOS reads url, Android clickAction).
-        "url": "/casaui",
-        "clickAction": "/casaui",
+        # Tapping the notification opens Casa UI on its page (iOS reads url,
+        # Android clickAction).
+        "url": url,
+        "clickAction": url,
     }
+    if subtitle:
+        # iOS shows it under the title; Android has no such line.
+        data["subtitle"] = subtitle
     if buttons:
         data["actions"] = [{"action": button.action_id, "title": button.title} for button in buttons]
     if critical:
@@ -226,6 +266,9 @@ def build_payload(
         data["priority"] = "high"
         data["channel"] = "casaui_alarm"
         data["importance"] = "high"
+    elif passive:
+        # News that can wait (a payment, a reminder): no sound, no lit screen.
+        data["push"] = {"interruption-level": "passive"}
     else:
         data["push"] = {"interruption-level": "time-sensitive"}
     return {"title": title, "message": message, "data": data}
@@ -250,6 +293,8 @@ class NotificationEngine:
         self._rule_last_sent: dict[str, datetime] = {}
         self._house_log: list[tuple[datetime, bool]] = []
         self._test_log: list[datetime] = []
+        self._notify_log: list[tuple[datetime, str]] = []
+        self._notify_throttled_since: datetime | None = None
         self._history: list[dict[str, Any]] = []
         self._tracking: tuple[frozenset[str], bool] | None = None
         self._last_quiet_log: datetime | None = None
@@ -533,9 +578,80 @@ class NotificationEngine:
             tag_for(TEST_RULE_ID, "check"),
             [button],
             critical=False,
+            page="notificari",
         )
         await self._async_deliver(entry, targets, payload, "test")
         return {"status": entry["outcome"], "targets": labels}
+
+    async def async_send_message(
+        self,
+        *,
+        title: str,
+        message: str,
+        recipients: list[str],
+        page: str | None = None,
+        tag: str | None = None,
+        subtitle: str | None = None,
+        critical: bool = False,
+        passive: bool = False,
+    ) -> dict[str, Any]:
+        """casaui.notify: one notification an automation asked for, in Casa UI's form.
+
+        Refused, not queued, past the house's limit, so an automation that runs
+        wild (a list of 188 receipts after a restart) sends ten at most.
+        """
+        now = self._host.now()
+        self._notify_log = [(moment, key) for moment, key in self._notify_log if now - moment < NOTIFY_WINDOW]
+        key = f"{title}\n{message}"
+        repeated = any(logged == key and now - moment < NOTIFY_REPEAT_GAP for moment, logged in self._notify_log)
+        if repeated or len(self._notify_log) >= NOTIFY_LIMIT:
+            # One line in the history and the log per flood, not one per message.
+            if self._notify_throttled_since is None or now - self._notify_throttled_since >= NOTIFY_WINDOW:
+                self._notify_throttled_since = now
+                self._record(self._message_entry(title, [], "throttled"), now)
+                self._changed()
+                _LOGGER.warning(
+                    "casaui.notify refused %r: %s",
+                    title,
+                    "the same notification was just sent" if repeated
+                    else f"more than {NOTIFY_LIMIT} notifications in {int(NOTIFY_WINDOW.total_seconds() // 60)} minutes",
+                )
+            return {"status": "throttled", "targets": []}
+        self._notify_log.append((now, key))
+        targets = self._host.resolve_recipients(recipients)
+        labels = [target.label for target in targets]
+        entry = self._record(self._message_entry(title, labels, "sending" if targets else "no_recipients"), now)
+        if not targets:
+            self._changed()
+            return {"status": "no_recipients", "targets": []}
+        payload = build_payload(
+            title,
+            message,
+            tag_for(NOTIFY_RULE_ID, tag or secrets.token_hex(4)),
+            [],
+            critical=critical,
+            page=page,
+            subtitle=subtitle,
+            passive=passive and not critical,
+        )
+        await self._async_deliver(entry, targets, payload, NOTIFY_RULE_ID)
+        return {"status": entry["outcome"], "targets": labels}
+
+    @staticmethod
+    def _message_entry(title: str, labels: list[str], outcome: str) -> dict[str, Any]:
+        return {
+            "event": "notify",
+            "rule_id": None,
+            # The app reads at most 60 characters of a name.
+            "rule_name": title[:60],
+            "rule_kind": None,
+            "entity_id": None,
+            "entity_name": None,
+            "recipients": labels,
+            "outcome": outcome,
+            "verb": None,
+            "user_id": None,
+        }
 
     # ── Outputs ──────────────────────────────────────────────────────────────
 

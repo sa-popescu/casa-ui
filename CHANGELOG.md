@@ -1,5 +1,37 @@
 # Changelog
 
+## 1.25.0 - 2026-12-02
+
+### Added
+
+- `casaui.notify`, an action for automations: a push notification in Casa
+  UI's form (title, optional subtitle, Romanian pages), to people or phones,
+  everyone with the companion app when none are named. Tapping it opens Casa
+  UI on the page given in `page` (`ebloc`, `activitate`, `consum`,
+  `securitate`, `notificari` and more), and `level` makes it quiet
+  (`passive`) or pierce Do Not Disturb (`critical`). Whatever an automation
+  does, it sends at most 10 in 10 minutes for the whole house and the same
+  one once a minute; the rest is refused and noted once in Settings ›
+  Notifications › History.
+- e-bloc.ro fires `casaui_ebloc_new_payment` for each new receipt seen while
+  Home Assistant runs (three at most at once), never for the receipts already
+  there at a start, so an automation can announce a payment without being
+  fooled by a restart.
+
+### Changed
+
+- A notification of Casa UI's rules opens the activity sheet, and the test
+  notification opens Settings › Notifications, instead of only the app.
+- The addresses `/casaui/<page>` open that page of Casa UI. Once opened,
+  Home Assistant's address goes back to `/casaui`, so a second notification
+  to the same page opens it again.
+
+### Fixed
+
+- After a restart of Home Assistant, the e-bloc.ro payment automation sent
+  one empty notification per receipt ever paid (188) to every phone. It now
+  listens to `casaui_ebloc_new_payment` and sends through `casaui.notify`.
+
 ## 1.24.1 - 2026-12-02
 
 ### Added

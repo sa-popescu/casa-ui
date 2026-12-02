@@ -1,4 +1,4 @@
-import { Suspense, lazy, useEffect } from 'react';
+import { Suspense, lazy, useEffect, useRef } from 'react';
 import type { Widget } from '../../types/dashboardModels';
 import { useNotifications } from '../../context/NotificationProvider';
 import { HaDataProvider } from '../../context/HaDataContext';
@@ -18,6 +18,7 @@ import { WallTabletShellProvider } from '../../compact/tablet/wallTabletShell';
 import { LastKnownHomeProvider, useLastKnownHomeSource } from '../../hooks/useLastKnownHome';
 import { hasCompactDetail } from '../../compact/detail/compactDetailKinds';
 import { BABY_MONITOR_ROUTE, buildDashboardLocation } from '../../navigation/standaloneRoutes';
+import { subscribePanelDeepLinks, type PanelDeepLinkTarget } from '../../navigation/panelDeepLinks';
 import { canPublishDashboardLayout } from '../../hooks/dashboardLayoutPersistence/layoutLoadStatus';
 import { useProfileSettings } from '../../hooks/useProfileSettings';
 import { DashboardSecurityProvider } from '../../security/dashboardAccess';
@@ -97,6 +98,19 @@ function MainBoardShell({
     consumption, selectedConsumptionCardId, setSelectedConsumptionCardId, guides,
     inbox, wallTablet, routerNavigate, openStandaloneRoute, tablet, lastKnownStatus, nav,
   } = useMainBoardShell({ connection, profileSettings });
+  // A push notification's page (/casaui/ebloc, /casaui/activitate): the
+  // activity sheet opens over the board, any other page replaces it.
+  const openDeepLinkRef = useRef<(target: PanelDeepLinkTarget) => void>(() => undefined);
+  openDeepLinkRef.current = (target) => {
+    if (target.kind === 'activity') {
+      inbox.setIsOpen(true);
+      return;
+    }
+    inbox.setIsOpen(false);
+    if (openStandaloneRoute) void routerNavigate(buildDashboardLocation(), { replace: true });
+    navigation.navigateWithinDashboard(target.route);
+  };
+  useEffect(() => subscribePanelDeepLinks((target) => openDeepLinkRef.current(target)), []);
   // The house's calendars and lists: a card on Home, an entry in More.
   const agendaNav = useAgendaNav();
   const withCalendar = (items: typeof nav.moreItems) => (agendaNav.item ? [agendaNav.item, ...items] : items);

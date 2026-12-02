@@ -287,8 +287,8 @@ async def test_a_door_left_open_is_reported_once_its_minutes_have_passed(host: F
         "data": {
             "tag": "casaui_r1_binary_sensor.refrigerator_door",
             "group": "casaui",
-            "url": "/casaui",
-            "clickAction": "/casaui",
+            "url": "/casaui/activitate",
+            "clickAction": "/casaui/activitate",
             "actions": [{"action": snooze, "title": "Snooze 1 h"}],
             "push": {"interruption-level": "time-sensitive"},
         },
@@ -612,8 +612,8 @@ async def test_a_safety_alarm_ignores_quiet_hours_is_critical_and_cannot_be_snoo
         "data": {
             "tag": "casaui_r1_binary_sensor.kitchen_leak",
             "group": "casaui",
-            "url": "/casaui",
-            "clickAction": "/casaui",
+            "url": "/casaui/activitate",
+            "clickAction": "/casaui/activitate",
             "actions": [{"action": seen, "title": "Seen"}],
             "push": {
                 "interruption-level": "critical",
@@ -2075,8 +2075,8 @@ async def test_a_test_notification_goes_to_one_recipient_with_a_button(host: Fak
         "data": {
             "tag": "casaui_test_check",
             "group": "casaui",
-            "url": "/casaui",
-            "clickAction": "/casaui",
+            "url": "/casaui/notificari",
+            "clickAction": "/casaui/notificari",
             "actions": [{"action": got_it, "title": "Got it"}],
             "push": {"interruption-level": "time-sensitive"},
         },
@@ -2674,3 +2674,74 @@ async def test_only_the_last_three_hundred_spent_buttons_are_remembered(host: Fa
     # button the engine never issued, its press leaves no trace in the history.
     assert answers == ["expired"] * 3
     assert [entry["rule_id"] for entry in reversed(engine.history())] == ["b1", "b300"]
+
+
+# ── casaui.notify ────────────────────────────────────────────────────────────
+
+
+async def test_an_automation_notification_opens_its_casa_ui_page(host: FakeEngineHost) -> None:
+    engine = run(host)
+
+    answer = await engine.async_send_message(
+        title="Întreținere plătită",
+        message="669,85 lei · chitanța 633518747164",
+        recipients=["person.sam"],
+        page="ebloc",
+        tag="ebloc_plata",
+        subtitle="e-bloc.ro",
+        passive=True,
+    )
+
+    assert answer == {"status": "sent", "targets": ["Sam's phone"]}
+    [sent] = host.notifications
+    assert sent.service == SAM_PHONE
+    assert sent.payload == {
+        "title": "Întreținere plătită",
+        "message": "669,85 lei · chitanța 633518747164",
+        "data": {
+            "tag": "casaui_notify_ebloc_plata",
+            "group": "casaui",
+            "url": "/casaui/ebloc",
+            "clickAction": "/casaui/ebloc",
+            "subtitle": "e-bloc.ro",
+            "push": {"interruption-level": "passive"},
+        },
+    }
+    [entry] = engine.history()
+    assert (entry["event"], entry["rule_name"], entry["outcome"]) == ("notify", "Întreținere plătită", "sent")
+
+
+async def test_an_unknown_page_opens_casa_ui_itself(host: FakeEngineHost) -> None:
+    engine = run(host)
+    await engine.async_send_message(title="t", message="m", recipients=["person.sam"], page="../config")
+    [sent] = host.notifications
+    assert sent.payload["data"]["url"] == "/casaui"
+
+
+async def test_an_automation_cannot_flood_the_phones(host: FakeEngineHost) -> None:
+    """188 receipts after a restart: ten notifications, then one line in the history."""
+    engine = run(host)
+
+    answers = [
+        await engine.async_send_message(title="Plata nouă", message=f"Chitanța {number}", recipients=["person.sam"])
+        for number in range(188)
+    ]
+
+    assert len(host.notifications) == 10
+    assert [answer["status"] for answer in answers].count("throttled") == 178
+    assert [entry["outcome"] for entry in engine.history()].count("throttled") == 1
+
+    # Ten minutes later the house may be told again.
+    host.advance(minutes=10)
+    answer = await engine.async_send_message(title="Plata nouă", message="Chitanța 999", recipients=["person.sam"])
+    assert answer["status"] == "sent"
+
+
+async def test_the_same_notification_twice_in_a_minute_is_sent_once(host: FakeEngineHost) -> None:
+    engine = run(host)
+    first = await engine.async_send_message(title="Ușa", message="Deschisă", recipients=["person.sam"])
+    second = await engine.async_send_message(title="Ușa", message="Deschisă", recipients=["person.sam"])
+    assert (first["status"], second["status"]) == ("sent", "throttled")
+    host.advance(minutes=1)
+    third = await engine.async_send_message(title="Ușa", message="Deschisă", recipients=["person.sam"])
+    assert third["status"] == "sent"
