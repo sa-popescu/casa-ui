@@ -167,7 +167,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
   "casaui/calendar/events", "casaui/calendar/event/create", "casaui/calendar/event/update",
-  "casaui/calendar/event/delete",
+  "casaui/calendar/event/delete", "casaui/places/search",
   ...HA_COLLECTION_WS_TYPES,
 ]);
 // Home Assistant's own settings (casaui/ha/*, custom_components/casaui/ha_admin.py),
@@ -1036,6 +1036,11 @@ const isValidCalendarMessage = (message) => {
       // Exactly { type, entity_id, uid, scope, event }, with recurrence_id and original_start when known.
       return only(message, ["type", "entity_id", "uid", "scope", "event"], ["recurrence_id", "original_start"]) && ref() &&
         event(message.event);
+    case "casaui/places/search":
+      // Exactly { type, query }, with a two-letter language: the text typed in an event's location.
+      return only(message, ["type", "query"], ["language"]) && typeof message.query === "string" &&
+        message.query.trim().length >= 2 && message.query.length <= 120 &&
+        (message.language === undefined || (typeof message.language === "string" && /^[a-z]{2}$/.test(message.language)));
     case "casaui/calendar/event/delete":
       // Exactly { type, entity_id, uid, scope }, with recurrence_id and original_start when known.
       return only(message, ["type", "entity_id", "uid", "scope"], ["recurrence_id", "original_start"]) && ref();
@@ -1047,7 +1052,7 @@ const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type.startsWith("casaui/ha/")) return isValidHaAdminMessage(message);
   if (message.type.startsWith("casaui/ebloc/")) return isValidEblocMessage(message);
-  if (message.type.startsWith("casaui/calendar/")) return isValidCalendarMessage(message);
+  if (message.type.startsWith("casaui/calendar/") || message.type === "casaui/places/search") return isValidCalendarMessage(message);
   if (HA_COLLECTION_WS_TYPES.includes(message.type)) return isValidHaCollectionMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
   if (message.type.startsWith("casaui/device/")) return isValidDeviceMessage(message);
@@ -1999,6 +2004,7 @@ The house's calendars (`custom_components/casaui/calendar_ws.py`, the Calendar s
 | `casaui/calendar/event/create` | `{ type, entity_id, event }` | `{ done }` |
 | `casaui/calendar/event/update` | `{ type, entity_id, uid, scope, event, recurrence_id?, original_start? }` | `{ done }` |
 | `casaui/calendar/event/delete` | `{ type, entity_id, uid, scope, recurrence_id?, original_start? }` | `{ done }` |
+| `casaui/places/search` | `{ type, query, language? }` | `{ places }`: up to six real places (`name`, `address`, `label`, `latitude`, `longitude`) for the text typed in an event's location, nearest to the house first (OpenStreetMap data through Photon, `places.py`) |
 
 `event` is `{ summary, start, end, all_day, location?, description? }`, and `scope` is `this` or `series`. A CalDAV calendar (iCloud) only supports adding in Home Assistant, so the integration changes and deletes its events itself, over the CalDAV connection Home Assistant holds (`calendar_caldav.py`). A refusal's message is its code (`not_found`, `read_only`, `invalid`, `event_missing`, `series_all_day`, `cannot_connect`, `unauthorized`), worded by the app (`src/services/calendarProtocol.ts`).
 

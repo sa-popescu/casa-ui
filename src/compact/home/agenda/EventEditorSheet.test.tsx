@@ -52,6 +52,9 @@ function agendaWith(overrides: Partial<Agenda> = {}): Agenda {
     updateEvent: vi.fn(async () => ({ ok: true as const })),
     deleteEvent: vi.fn(async () => ({ ok: true as const })),
     moveEvent: vi.fn(async () => ({ ok: true as const })),
+    hiddenCalendars: new Set<string>(),
+    toggleCalendar: vi.fn(),
+    searchPlaces: vi.fn(async () => []),
     ...overrides,
   } as Agenda;
 }
@@ -71,7 +74,7 @@ describe('the event editor', () => {
         <EventEditorSheet target={{ kind: 'edit', event: EVENT }} agenda={agenda} onClose={onClose} />
       </I18nProvider>,
     );
-    fireEvent.change(screen.getByLabelText('Calendar'), { target: { value: TUDOR.entityId } });
+    fireEvent.click(screen.getByRole('radio', { name: TUDOR.name }));
     expect(screen.getByText(/moves from “Popescu’s family” to “Bebe \(Tudor Ștefan\)”/)).toBeTruthy();
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(onClose).toHaveBeenCalled());
@@ -97,7 +100,7 @@ describe('the event editor', () => {
         <EventEditorSheet target={{ kind: 'edit', event: { ...EVENT, recurrenceId: '2026-12-07' } }} agenda={agendaWith()} onClose={vi.fn()} />
       </I18nProvider>,
     );
-    expect(screen.queryByRole('combobox')).toBeNull();
+    expect(screen.queryByRole('radio', { name: TUDOR.name })).toBeNull();
     expect(screen.getByText(/repeating event can't be moved/)).toBeTruthy();
   });
 
@@ -108,9 +111,33 @@ describe('the event editor', () => {
         <EventEditorSheet target={{ kind: 'edit', event: EVENT }} agenda={agenda} onClose={vi.fn()} />
       </I18nProvider>,
     );
-    fireEvent.change(screen.getByLabelText('Calendar'), { target: { value: TUDOR.entityId } });
+    fireEvent.click(screen.getByRole('radio', { name: TUDOR.name }));
     fireEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByRole('alert')).toBeTruthy();
     expect(screen.getByRole('alert').textContent).toMatch(/couldn't be deleted from the old one/);
+  });
+
+  it('finds a real place for the location as it is typed, and keeps the chosen one', async () => {
+    const searchPlaces = vi.fn(async () => [
+      { name: 'Kaufland', address: 'Strada Pipera 1, Voluntari, Ilfov', label: 'Kaufland, Strada Pipera 1, Voluntari, Ilfov' },
+    ]);
+    const agenda = agendaWith({ searchPlaces });
+    render(
+      <I18nProvider>
+        <EventEditorSheet target={{ kind: 'edit', event: EVENT }} agenda={agenda} onClose={vi.fn()} />
+      </I18nProvider>,
+    );
+    const field = screen.getByRole('combobox', { name: 'Location' });
+    fireEvent.change(field, { target: { value: 'Kaufland Pip' } });
+    const option = await screen.findByRole('option', { name: /Kaufland/ }, { timeout: 2000 });
+    expect(searchPlaces).toHaveBeenCalledWith('Kaufland Pip', 'en');
+    fireEvent.click(option);
+    expect((field as HTMLInputElement).value).toBe('Kaufland, Strada Pipera 1, Voluntari, Ilfov');
+    expect(screen.queryByRole('listbox')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open in Maps' }).getAttribute('href')).toBe(
+      'https://www.google.com/maps/search/?api=1&query=Kaufland%2C%20Strada%20Pipera%201%2C%20Voluntari%2C%20Ilfov',
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(agenda.updateEvent).toHaveBeenCalledWith(EVENT, 'this', expect.objectContaining({ location: 'Kaufland, Strada Pipera 1, Voluntari, Ilfov' })));
   });
 });

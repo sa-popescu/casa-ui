@@ -1,28 +1,36 @@
 import { useCallback, useState } from 'react';
-import { CalendarDays } from 'lucide-react';
+import { CalendarDays, ListChecks } from 'lucide-react';
 import type { CompactNavItem } from '../../shell/CompactNavigation';
 import { useEntityStates } from '../../../hooks/useHaEntities';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { HaEntityStateMap } from '../../../types/ha';
 import { selectAgendaSources } from './agendaModel';
 
-const hasAgenda = (states: HaEntityStateMap) => {
+export type AgendaSheetKind = 'calendar' | 'lists';
+
+const whatTheHouseHas = (states: HaEntityStateMap) => {
   const sources = selectAgendaSources(states);
-  return sources.calendars.length > 0 || sources.lists.length > 0;
+  return `${sources.calendars.length > 0 ? 'c' : ''}${sources.lists.length > 0 ? 'l' : ''}`;
 };
 
 /**
- * Whether the calendar sheet is open, and the "Calendar" entry that opens it
- * from the navigation (More on a phone, the tools of the sidebar). The entry
- * is null in a house with no calendar and no list.
+ * Which of the two sheets is open, the calendar or the lists, and the
+ * entries that open them from the navigation (More on a phone, the tools of
+ * the sidebar): "Calendar" in a house with a calendar, "Lists" in a house
+ * with a list or reminders.
  */
 export function useAgendaNav() {
   const { t } = useI18n();
-  const [isOpen, setIsOpen] = useState(false);
-  const available = useEntityStates(hasAgenda, Object.is, { raw: true });
-  const open = useCallback(() => setIsOpen(true), []);
-  const item: CompactNavItem | null = available
-    ? { id: 'calendar', label: t('compact.nav.calendar'), icon: CalendarDays, pressed: isOpen, onSelect: open }
-    : null;
-  return { isOpen, setIsOpen, item };
+  const [openSheet, setOpenSheet] = useState<AgendaSheetKind | null>(null);
+  const has = useEntityStates(whatTheHouseHas, Object.is, { raw: true });
+  const openCalendar = useCallback(() => setOpenSheet('calendar'), []);
+  const openLists = useCallback(() => setOpenSheet('lists'), []);
+  const items: CompactNavItem[] = [];
+  if (has.includes('c')) {
+    items.push({ id: 'calendar', label: t('compact.nav.calendar'), icon: CalendarDays, pressed: openSheet === 'calendar', onSelect: openCalendar });
+  }
+  if (has.includes('l')) {
+    items.push({ id: 'lists', label: t('compact.nav.lists'), icon: ListChecks, pressed: openSheet === 'lists', onSelect: openLists });
+  }
+  return { openSheet, setOpenSheet, items };
 }

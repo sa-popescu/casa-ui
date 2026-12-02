@@ -41,6 +41,9 @@ const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['a series deleted', { type: 'casaui/calendar/event/delete', ...REF, scope: 'series', recurrence_id: '2026-12-08' }, true],
   ['an event deleted without its uid', { type: 'casaui/calendar/event/delete', entity_id: 'calendar.popescus_family', scope: 'this' }, false],
   ['an unknown command', { type: 'casaui/calendar/clear' }, false],
+  ['a place search', { type: 'casaui/places/search', query: 'Bazin Floreasca', language: 'ro' }, true],
+  ['a place search of one letter', { type: 'casaui/places/search', query: 'B' }, false],
+  ['a place search near a point', { type: 'casaui/places/search', query: 'Bazin', lat: 44.4 }, false],
 ];
 
 describe('panel bridge: calendars', () => {
@@ -49,7 +52,7 @@ describe('panel bridge: calendars', () => {
       expect(bridge.ALLOWED_WS_TYPES.has(type)).toBe(true);
       expect(isDashboardAdministrativeApiMessage({ type })).toBe(false);
     }
-    expect([...bridge.ALLOWED_WS_TYPES].filter((type) => type.startsWith('casaui/calendar/')).sort()).toEqual(
+    expect([...bridge.ALLOWED_WS_TYPES].filter((type) => type.startsWith('casaui/calendar/') || type.startsWith('casaui/places/')).sort()).toEqual(
       [...CALENDAR_MESSAGE_TYPES].sort(),
     );
   });

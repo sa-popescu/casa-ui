@@ -9,7 +9,7 @@ import type { HaEntityStateMap } from '../../../types/ha';
  * out, and a malformed answer gives nothing rather than an error.
  */
 
-export const AGENDA_DAYS = 7;
+export const AGENDA_DAYS = 14;
 
 export type AgendaSource = { entityId: string; name: string };
 

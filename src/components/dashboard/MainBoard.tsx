@@ -122,7 +122,7 @@ function MainBoardShell({
   useEffect(() => subscribePanelDeepLinks((target) => openDeepLinkRef.current(target)), []);
   // The house's calendars and lists: a card on Home, an entry in More.
   const agendaNav = useAgendaNav();
-  const withCalendar = (items: typeof nav.moreItems) => (agendaNav.item ? [agendaNav.item, ...items] : items);
+  const withCalendar = (items: typeof nav.moreItems) => [...agendaNav.items, ...items];
   const shouldShowCompactSidebar = !navigation.isImmersiveView && !isCompactViewport;
   const shouldShowCompactTabBar = !navigation.isImmersiveView && isCompactViewport && !navigation.isNestedDashboardPage;
   const homeHeading = resolveHomeHeading({
@@ -230,7 +230,7 @@ function MainBoardShell({
       }}
     >
     <ShellActivityProvider value={inbox.shellActivity}>
-    <AgendaProvider connected={isHaConnected} callApi={callHaApi} isOpen={agendaNav.isOpen} onOpenChange={agendaNav.setIsOpen}>
+    <AgendaProvider connected={isHaConnected} callApi={callHaApi} openSheet={agendaNav.openSheet} onOpenSheetChange={agendaNav.setOpenSheet}>
     <WallTabletShellProvider value={tablet.value}>
     <div
       className={`cx-app ${profileSettings.appearance === 'light' ? 'dashboard-theme-light' : 'dashboard-theme-dark'}`}

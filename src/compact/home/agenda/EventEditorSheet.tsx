@@ -1,4 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react';
+import { calendarStyle } from './calendarStyle';
+import { LocationField } from './LocationField';
 import { CalendarDays, CalendarPlus, Lock, Trash2 } from 'lucide-react';
 import { DetailSheet, SegmentedControl, Switch } from '../../../components/compact';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -32,8 +34,36 @@ function errorKey(code: CalendarErrorCode | 'move_copied' | null) {
   }
 }
 
-export function CalendarDot({ color }: { color: string }) {
-  return <span className="cx-agenda-dot" style={{ backgroundColor: color || undefined }} aria-hidden="true" />;
+/** The calendars an event can go in, each a chip in its own colour. */
+function CalendarPicker({
+  calendars,
+  value,
+  onChange,
+  labelledBy,
+}: {
+  calendars: CalendarInfo[];
+  value: string;
+  onChange: (entityId: string) => void;
+  labelledBy: string;
+}) {
+  return (
+    <div className="cx-cal-picker" role="radiogroup" aria-labelledby={labelledBy}>
+      {calendars.map((calendar) => (
+        <button
+          key={calendar.entityId}
+          type="button"
+          role="radio"
+          aria-checked={calendar.entityId === value}
+          className="cx-cal-picker__option"
+          style={calendarStyle(calendar.color)}
+          onClick={() => onChange(calendar.entityId)}
+        >
+          <span className="cx-cal-picker__swatch" aria-hidden="true" />
+          {calendar.name}
+        </button>
+      ))}
+    </div>
+  );
 }
 
 /**
@@ -146,8 +176,8 @@ export function EventEditorSheet({
           {event && !canMove ? (
             <>
               <span className="cx-field__label">{t('agenda.event.calendar')}</span>
-              <p className="cx-agenda-editor__calendar">
-                <CalendarDot color={event.color} />
+              <p className="cx-agenda-editor__calendar" style={calendarStyle(event.color)}>
+                <span className="cx-cal-picker__swatch" aria-hidden="true" />
                 {calendarName}
               </p>
               {repeating && canEdit && otherCalendars.length > 0 ? (
@@ -156,29 +186,23 @@ export function EventEditorSheet({
             </>
           ) : (
             <>
-            <label className="cx-field__label" htmlFor={field('calendar')}>
-              {t('agenda.event.calendar')}
-            </label>
-            <select
-              id={field('calendar')}
-              className="cx-field__input"
-              value={form.calendarId}
-              onChange={(change) => set({ calendarId: change.target.value })}
-            >
-              {(event && !writable.some((calendar) => calendar.entityId === event.calendarId) && info ? [info, ...writable] : writable).map((calendar) => (
-                <option key={calendar.entityId} value={calendar.entityId}>
-                  {calendar.name}
-                </option>
-              ))}
-            </select>
-            {moving ? (
-              <p className="cx-field__hint">
-                {t('agenda.event.moveHint', {
-                  from: calendarName,
-                  to: writable.find((calendar) => calendar.entityId === form.calendarId)?.name ?? '',
-                })}
-              </p>
-            ) : null}
+              <span className="cx-field__label" id={field('calendar')}>
+                {t('agenda.event.calendar')}
+              </span>
+              <CalendarPicker
+                calendars={event && !writable.some((calendar) => calendar.entityId === event.calendarId) && info ? [info, ...writable] : writable}
+                value={form.calendarId}
+                onChange={(calendarId) => set({ calendarId })}
+                labelledBy={field('calendar')}
+              />
+              {moving ? (
+                <p className="cx-field__hint">
+                  {t('agenda.event.moveHint', {
+                    from: calendarName,
+                    to: writable.find((calendar) => calendar.entityId === form.calendarId)?.name ?? '',
+                  })}
+                </p>
+              ) : null}
             </>
           )}
         </div>
@@ -262,20 +286,12 @@ export function EventEditorSheet({
           {showProblem('end') ? <p className="cx-agenda-error">{t('agenda.event.problem.end')}</p> : null}
         </div>
 
-        <div className="cx-field">
-          <label className="cx-field__label" htmlFor={field('location')}>
-            {t('agenda.event.location')}
-          </label>
-          <input
-            id={field('location')}
-            className="cx-field__input"
-            type="text"
-            maxLength={255}
-            value={form.location}
-            disabled={!canEdit}
-            onChange={(change) => set({ location: change.target.value })}
-          />
-        </div>
+        <LocationField
+          value={form.location}
+          disabled={!canEdit}
+          onChange={(location) => set({ location })}
+          search={agenda.searchPlaces}
+        />
 
         <div className="cx-field">
           <label className="cx-field__label" htmlFor={field('description')}>

@@ -4,6 +4,7 @@ import {
   CALENDAR_DELETE_TYPE,
   CALENDAR_EVENTS_TYPE,
   CALENDAR_UPDATE_TYPE,
+  PLACES_SEARCH_TYPE,
   type CalendarEventInput,
   type CalendarScope,
 } from '../../../services/calendarProtocol';
@@ -140,4 +141,28 @@ export function updateCalendarEvent(callApi: DashboardHaApiCaller, event: Agenda
 
 export function deleteCalendarEvent(callApi: DashboardHaApiCaller, event: AgendaEvent, scope: CalendarScope) {
   return callApi({ type: CALENDAR_DELETE_TYPE, ...eventRef(event, scope) }, { throwOnError: true, reportError: false });
+}
+
+export type Place = { name: string; address: string; label: string };
+
+/** Real places for the text typed in an event's location; null when the search did not answer. */
+export async function searchPlaces(callApi: DashboardHaApiCaller, query: string, language: string): Promise<Place[] | null> {
+  try {
+    const response = await callApi(
+      { type: PLACES_SEARCH_TYPE, query: query.trim().slice(0, 120), ...(/^[a-z]{2}$/.test(language) ? { language } : {}) },
+      { throwOnError: true, reportError: false },
+    );
+    const record = response && typeof response === 'object' ? (response as Record<string, unknown>) : {};
+    const answer = record.result && typeof record.result === 'object' ? (record.result as Record<string, unknown>) : record;
+    const places = Array.isArray(answer.places) ? answer.places : [];
+    return places.flatMap((place) => {
+      if (!place || typeof place !== 'object') return [];
+      const { name, address, label } = place as Record<string, unknown>;
+      return typeof name === 'string' && typeof label === 'string'
+        ? [{ name, address: typeof address === 'string' ? address : '', label }]
+        : [];
+    });
+  } catch {
+    return null;
+  }
 }

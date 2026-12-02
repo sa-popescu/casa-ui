@@ -2,15 +2,15 @@ import { CalendarDays, ChevronRight, ListChecks } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { GlanceButton } from '../showcase/HomeGlance';
 import { useAgendaContext } from './AgendaProvider';
-import { CalendarDot } from './EventEditorSheet';
+import { calendarStyle } from './calendarStyle';
 import { eventDay, summarizeAgenda, upcomingEvents, type AgendaEvent } from './agendaModel';
 import './agenda.css';
 
 /**
  * The house's calendar on Home, as a card of its own under the summary: the
- * next few events of the week with their day and time, and what is left on
- * the lists. A tap opens the week and the lists. Nothing is drawn while
- * Home Assistant has no calendar.
+ * next few events with their day, time and calendar, each in its calendar's
+ * colour. A tap opens the calendar. Nothing is drawn while Home Assistant has
+ * no calendar. The lists have a card of their own (HomeAgendaGlance).
  */
 export function HomeAgendaCard() {
   const { t, formatDate } = useI18n();
@@ -19,8 +19,8 @@ export function HomeAgendaCard() {
   const { agenda, open } = context;
 
   const now = new Date();
-  const upcoming = upcomingEvents(agenda.events, now);
-  const summary = summarizeAgenda(agenda.events, agenda.todo, now);
+  const shown = agenda.events?.filter((event) => !agenda.hiddenCalendars.has(event.calendarId)) ?? null;
+  const upcoming = upcomingEvents(shown, now);
   const dayOf = (event: AgendaEvent) => {
     const day = eventDay(event, now);
     if (day === 'today') return t('agenda.today');
@@ -57,14 +57,18 @@ export function HomeAgendaCard() {
       {upcoming.length > 0 ? (
         <span className="cx-agenda-card__list">
           {upcoming.map((event, index) => (
-            <span key={`${event.calendarId}-${event.start.getTime()}-${index}`} className="cx-agenda-card__event">
+            <span
+              key={`${event.calendarId}-${event.start.getTime()}-${index}`}
+              className="cx-agenda-card__event"
+              style={calendarStyle(event.color)}
+            >
               <span className="cx-agenda-card__when" data-today={eventDay(event, now) === 'today' || undefined}>
                 <span className="cx-agenda-card__day">{dayOf(event)}</span>
                 <span className="cx-agenda-card__time">{timeOf(event)}</span>
               </span>
               <span className="cx-agenda-card__summary">
-                <CalendarDot color={event.color} />
                 {event.summary}
+                <span className="cx-agenda-card__calendar">{event.calendarName}</span>
               </span>
             </span>
           ))}
@@ -72,26 +76,19 @@ export function HomeAgendaCard() {
       ) : (
         <span className="cx-agenda-card__empty">{empty}</span>
       )}
-      {agenda.lists.length > 0 ? (
-        <span className="cx-agenda-card__lists">
-          <ListChecks size={16} aria-hidden="true" />
-          {t('agenda.openItems', { count: summary.open })}
-        </span>
-      ) : null}
     </button>
   );
 }
 
 /**
- * The lists of a house without a calendar, as a glance card: how many things
- * are left on them. A tap opens the lists. A house with a calendar has the
- * calendar card instead, which counts the lists too.
+ * The house's lists and reminders, as a glance card of their own: how many
+ * things are left on them. A tap opens them, apart from the calendar.
  */
 export function HomeAgendaGlance() {
   const { t } = useI18n();
   const context = useAgendaContext();
-  if (!context || context.agenda.calendars.length > 0 || context.agenda.lists.length === 0) return null;
-  const { agenda, open } = context;
+  if (!context || context.agenda.lists.length === 0) return null;
+  const { agenda, openLists } = context;
   const value = t('agenda.openItems', { count: summarizeAgenda(null, agenda.todo, new Date()).open });
   return (
     <GlanceButton
@@ -99,7 +96,7 @@ export function HomeAgendaGlance() {
       title={t('agenda.listsTitle')}
       value={value}
       label={t('agenda.openLists', { value })}
-      onClick={open}
+      onClick={openLists}
     />
   );
 }

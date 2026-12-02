@@ -181,7 +181,7 @@ test('phone: the calendar shows its next events on Home and opens from More', as
 
   await app.getByTestId('compact-tabbar').getByRole('button', { name: /^More/ }).click();
   await app.getByRole('dialog', { name: 'More' }).getByRole('button', { name: 'Calendar', exact: true }).click();
-  const sheet = app.getByRole('dialog', { name: 'Calendar and lists' });
+  const sheet = app.getByRole('dialog', { name: 'Calendar', exact: true });
   await expect(sheet).toBeVisible();
   await expect(sheet).toContainText('Dentist');
 });

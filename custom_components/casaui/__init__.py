@@ -29,6 +29,7 @@ from .webpush import async_setup_webpush
 from .ebloc import async_register_ebloc, async_setup_ebloc, async_unload_ebloc
 from .ebloc_ws import async_register_ebloc_ws
 from .calendar_ws import async_register_calendar_ws
+from .places import async_register_places
 from .devices import async_register_devices
 from .entity_reports import async_register_entity_reports
 from .const import (
@@ -339,6 +340,8 @@ async def async_setup_entry(
     if not domain_data.get("calendar_registered"):
         # The calendars in the app: events with their ids, and adding, changing, deleting one.
         async_register_calendar_ws(hass)
+        # Real places for an event's location, as the person types.
+        async_register_places(hass)
         domain_data["calendar_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
