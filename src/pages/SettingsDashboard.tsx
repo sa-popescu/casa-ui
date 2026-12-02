@@ -187,6 +187,7 @@ export default function SettingsDashboard({
         key={settingsPath}
         deviceId={settingsDeviceId(settingsPath)}
         deviceHealthSnapshots={deviceHealthSnapshots}
+        house={house}
         onOpenUpdates={openUpdatesPage}
         onNavigate={navigateTo}
       />

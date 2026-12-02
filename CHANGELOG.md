@@ -22,6 +22,21 @@
   the integrations are two taps from Settings instead of three. Back from a
   page leads to its category.
 
+## 1.26.1 - 2026-12-02
+
+### Fixed
+
+- A device's "Needs attention" now names the unavailable entities and offers
+  what can be done: reload the integration, or disable them.
+- Entities no integration provides any more (left behind by a rename, which
+  Home Assistant only restores from its registry) are shown apart, as
+  "Entities left without a source", with a confirmed Remove. They no longer
+  make a device look partly unavailable.
+- A button, scene or event that was never used ("unknown") no longer counts
+  as unavailable.
+- The panel bridge passes `config/entity_registry/remove`, exactly
+  `{ type, entity_id }`, for administrators.
+
 ## 1.26.0 - 2026-12-02
 
 ### Added
