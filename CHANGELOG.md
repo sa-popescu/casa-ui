@@ -1,5 +1,27 @@
 # Changelog
 
+## 1.28.0 - 2026-12-02
+
+### Added
+
+- A search at the top of Settings that finds anything: every page of
+  Settings, Casa UI's and Home Assistant's, by its name or what it is for
+  ("wifi", "temă", "backup"), and, for an administrator, each integration,
+  add-on, device, scene, script, automation and helper by name. An
+  integration opens unfolded on its page; something not set up yet offers
+  the integrations that can be added, already searched for the word.
+
+### Changed
+
+- Settings is simpler: what wants attention now (the house's health, an
+  integration that does not work, repairs, updates), then eight categories,
+  each one row that names what it holds (Home; Integrations and devices;
+  Automations and scenes; Alerts and notifications; People and accounts; Look
+  and this device; System and maintenance; Advanced). Casa UI's and Home
+  Assistant's settings sit side by side in the category they belong to, so
+  the integrations are two taps from Settings instead of three. Back from a
+  page leads to its category.
+
 ## 1.26.1 - 2026-12-02
 
 ### Fixed

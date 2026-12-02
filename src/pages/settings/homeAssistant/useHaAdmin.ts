@@ -27,6 +27,8 @@ export function useHaAdminResource<T>(
   house: Pick<SettingsHouse, 'connected' | 'callApi'>,
   message: Record<string, unknown>,
   parse: (value: unknown) => T | null,
+  // false holds the read back (the reader is not an administrator, or nothing asked yet).
+  enabled = true,
 ) {
   const { connected, callApi } = house;
   const [state, setState] = useState<HaAdminResource<T>>({ status: 'loading' });
@@ -38,6 +40,7 @@ export function useHaAdminResource<T>(
   const refresh = useCallback(async () => {
     const requestId = requestRef.current + 1;
     requestRef.current = requestId;
+    if (!enabled) return;
     if (!connected || !callApi) {
       setState({ status: 'offline' });
       return;
@@ -55,7 +58,7 @@ export function useHaAdminResource<T>(
       if (requestRef.current !== requestId) return;
       setState({ status: classifySharedDocumentFailure(error, connected) });
     }
-  }, [callApi, connected, messageKey]);
+  }, [callApi, connected, enabled, messageKey]);
 
   useEffect(() => {
     void refresh();

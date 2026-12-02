@@ -1,5 +1,5 @@
 const { test, expect } = require('@playwright/test');
-const { VIEWPORTS, openPanel, navigate, hasNoHorizontalOverflow } = require('./support/panelHarness.cjs');
+const { VIEWPORTS, openPanel, navigate, openSetting, hasNoHorizontalOverflow } = require('./support/panelHarness.cjs');
 
 // Home Assistant's own settings inside Casa UI, against the harness's invented
 // installation (dev-harness.html, haAdmin). SHOTS=<dir> also saves a picture
@@ -18,16 +18,16 @@ for (const shell of [
     const app = await openPanel(page, { viewport: shell.viewport });
     await navigate(app, 'Settings', { phone: shell.phone });
     const main = app.getByRole('main');
-    await main.getByRole('button', { name: /^Home Assistant/ }).click();
-
-    await expect(app.getByRole('heading', { level: 1, name: 'Home Assistant' })).toBeVisible();
-    await expect(main.getByRole('button', { name: /^Integrations.*1 not working/ })).toBeVisible();
+    // What does not work is on the hub itself, above the categories.
+    await expect(main.getByRole('button', { name: /^Integrations\s*1 not working/ })).toBeVisible();
+    await main.getByRole('button', { name: /^Integrations and devices/ }).click();
+    await expect(app.getByRole('heading', { level: 1, name: 'Integrations and devices' })).toBeVisible();
     await expect(main.getByRole('button', { name: /^Add-ons/ })).toBeVisible();
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
     await shot(page, `${shell.name}-1-hub`);
 
     // The integrations: the one that does not work comes first.
-    await main.getByRole('button', { name: /^Integrations/ }).click();
+    await main.getByRole('button', { name: /^Integrations\s*1 not working/ }).click();
     await expect(app.getByRole('heading', { level: 1, name: 'Integrations' })).toBeVisible();
     const first = main.getByRole('listitem').first();
     await expect(first).toContainText('Tuya');
@@ -37,28 +37,30 @@ for (const shell of [
     await shot(page, `${shell.name}-2-integrations`);
     await app.getByTestId('nested-page-header').getByRole('button').first().click();
 
-    await main.getByRole('button', { name: /^Repairs/ }).click();
+    await openSetting(app, 'Repairs');
     await expect(main.getByText('The Zigbee coordinator firmware is old')).toBeVisible();
     await shot(page, `${shell.name}-3-repairs`);
     await app.getByTestId('nested-page-header').getByRole('button').first().click();
 
-    await main.getByRole('button', { name: /^Notifications/ }).click();
+    await openSetting(app, 'Home Assistant notifications');
     await expect(main.getByText('Login attempt failed')).toBeVisible();
     await main.getByRole('button', { name: 'Dismiss all' }).click();
     await expect(main.getByText('No notifications.')).toBeVisible();
     await app.getByTestId('nested-page-header').getByRole('button').first().click();
 
-    await main.getByRole('button', { name: /^Errors and warnings/ }).click();
+    await openSetting(app, 'Errors and warnings');
     await expect(main.getByText('Error fetching tuya data: The cloud did not answer')).toBeVisible();
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
     await shot(page, `${shell.name}-4-log`);
     await app.getByTestId('nested-page-header').getByRole('button').first().click();
 
-    await main.getByRole('button', { name: /^Backups/ }).click();
+    await openSetting(app, 'Backups');
     await expect(main.getByText('Before the Zigbee update')).toBeVisible();
     expect(await hasNoHorizontalOverflow(page)).toBe(true);
     await shot(page, `${shell.name}-5-backups`);
+    // Back to the category the page is in, then the hub.
     await app.getByTestId('nested-page-header').getByRole('button').first().click();
+    await expect(app.getByRole('heading', { level: 1, name: 'System and maintenance' })).toBeVisible();
     await app.getByTestId('nested-page-header').getByRole('button').first().click();
     await expect(app.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
   });
@@ -73,8 +75,7 @@ for (const shell of [
     await navigate(app, 'Settings', { phone: shell.phone });
     const main = app.getByRole('main');
     const header = app.getByTestId('nested-page-header');
-    await main.getByRole('button', { name: /^Home Assistant/ }).click();
-    await main.getByRole('button', { name: /^Add-ons/ }).click();
+    await openSetting(app, 'Add-ons');
 
     await expect(app.getByRole('heading', { level: 1, name: 'Add-ons' })).toBeVisible();
     // The one with an update comes first.
@@ -141,10 +142,7 @@ test("the house's scenes, scripts, helpers, zones, people and general settings a
   const main = app.getByRole('main');
   const header = app.getByTestId('nested-page-header');
   const back = () => header.getByRole('button').first().click();
-  await main.getByRole('button', { name: /^Home Assistant/ }).click();
-  await shot(page, 'desktop-9-hub-house');
-
-  await main.getByRole('button', { name: /^Scenes/ }).click();
+  await openSetting(app, 'Scenes');
   await expect(main.getByText('Movie night')).toBeVisible();
   await main.getByRole('button', { name: 'Run' }).click();
   await expect(main.getByText('Movie night is on.')).toBeVisible();
@@ -154,7 +152,7 @@ test("the house's scenes, scripts, helpers, zones, people and general settings a
   await expect(app.getByRole('heading', { level: 1, name: 'Scenes' })).toBeVisible();
   await back();
 
-  await main.getByRole('button', { name: /^Helpers/ }).click();
+  await openSetting(app, 'Helpers');
   await expect(main.getByText('Guests over')).toBeVisible();
   await main.getByRole('button', { name: 'New helper' }).click();
   await main.getByRole('button', { name: 'Switch', exact: true }).click();
@@ -170,7 +168,7 @@ test("the house's scenes, scripts, helpers, zones, people and general settings a
   await shot(page, 'desktop-10-helpers');
   await back();
 
-  await main.getByRole('button', { name: /^Zones/ }).click();
+  await openSetting(app, 'Zones');
   await main.getByRole('button', { name: 'New zone' }).click();
   await main.getByLabel('Name *').fill('Gym');
   await main.getByLabel('Latitude *').fill('44.45');
@@ -181,7 +179,7 @@ test("the house's scenes, scripts, helpers, zones, people and general settings a
   await expect(main.getByText('Gym was created.')).toBeVisible();
   await back();
 
-  await main.getByRole('button', { name: /^People/ }).click();
+  await openSetting(app, 'People', /^People\s*People and accounts/);
   await main.getByRole('button', { name: /^Sam/ }).click();
   await main.getByRole('button', { name: "Sam's phone" }).click();
   await main.getByRole('button', { name: 'Save' }).click();
@@ -190,7 +188,7 @@ test("the house's scenes, scripts, helpers, zones, people and general settings a
   await shot(page, 'desktop-11-people');
   await back();
 
-  await main.getByRole('button', { name: /^General/ }).click();
+  await openSetting(app, 'General');
   await expect(main.getByLabel('Name of the home *')).toHaveValue('Acasă');
   await main.getByLabel('Name of the home *').fill('Casa Popescu');
   await main.getByRole('button', { name: 'Save' }).click();
@@ -209,10 +207,8 @@ for (const shell of [
     const main = app.getByRole('main');
     const header = app.getByTestId('nested-page-header');
     const back = () => header.getByRole('button').first().click();
-    await main.getByRole('button', { name: /^Home Assistant/ }).click();
-
     // Adding an integration: the device Home Assistant found, then Hue step by step.
-    await main.getByRole('button', { name: /^Integrations/ }).click();
+    await openSetting(app, 'Integrations', /^Integrations\s*Integrations and devices/);
     await main.getByRole('button', { name: 'Add an integration' }).click();
     await expect(app.getByRole('heading', { level: 1, name: 'Add an integration' })).toBeVisible();
     await expect(main.getByText('Home Assistant found 1 device to set up')).toBeVisible();
@@ -242,7 +238,7 @@ for (const shell of [
     await back();
 
     // The accounts.
-    await main.getByRole('button', { name: /^Users/ }).click();
+    await openSetting(app, 'Users');
     await expect(main.getByText('2 accounts.')).toBeVisible();
     await main.getByRole('button', { name: 'New user' }).click();
     await main.getByLabel('Name *', { exact: true }).fill('Ana Maria');
@@ -259,7 +255,7 @@ for (const shell of [
     await back();
 
     // Restoring a backup, with its password.
-    await main.getByRole('button', { name: /^Backups/ }).click();
+    await openSetting(app, 'Backups');
     const newest = main.getByRole('listitem').first();
     await newest.getByRole('button', { name: 'Restore' }).click();
     await newest.getByText('Home Assistant only').click();
@@ -286,10 +282,8 @@ for (const shell of [
     const main = app.getByRole('main');
     const header = app.getByTestId('nested-page-header');
     const back = () => header.getByRole('button').first().click();
-    await main.getByRole('button', { name: /^Home Assistant/ }).click();
-
     // Energy: a device followed, another added, then removed.
-    await main.getByRole('button', { name: /^Energy/ }).click();
+    await openSetting(app, 'Energy');
     await expect(main.getByText('2 sources, 1 device followed.')).toBeVisible();
     await expect(main.getByText('Grid', { exact: true })).toBeVisible();
     await main.getByLabel('Add').selectOption({ label: 'Washing machine' });
@@ -303,7 +297,7 @@ for (const shell of [
     await back();
 
     // Network: a wrong address is refused, a right one saved.
-    await main.getByRole('button', { name: /^Network/ }).click();
+    await openSetting(app, 'Network');
     await expect(main.getByLabel('At home')).toHaveValue('http://192.168.1.10:8123');
     await main.getByLabel('From outside').fill('casa.example.org/path');
     await main.getByRole('button', { name: 'Save' }).click();
@@ -318,7 +312,7 @@ for (const shell of [
     await back();
 
     // Voice: another default assistant, and the bedroom reachable by voice.
-    await main.getByRole('button', { name: /^Voice/ }).click();
+    await openSetting(app, 'Voice');
     await expect(main.getByText('2 assistants, 2 entities reachable by voice.')).toBeVisible();
     await main.getByRole('button', { name: 'Make default' }).click();
     await expect(main.getByText('Cloud answers by default now.')).toBeVisible();
@@ -332,7 +326,7 @@ for (const shell of [
     await back();
 
     // The developer tools.
-    await main.getByRole('button', { name: /^Developer tools/ }).click();
+    await openSetting(app, 'Developer tools');
     await expect(main.getByRole('tab', { name: 'States', selected: true })).toBeVisible();
     await expect(main.getByText(/^\d+ of \d+$/)).toBeVisible();
     await main.getByRole('tab', { name: 'Template' }).click();

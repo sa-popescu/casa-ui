@@ -78,11 +78,54 @@ describe('SettingsDashboard hub', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Settings', level: 1 })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'My home' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'For me' })).toBeTruthy();
-    expect(screen.getByRole('heading', { name: 'Administration' })).toBeTruthy();
-    // The connection row carries its status in words, as the one status on the page.
-    expect(screen.getByRole('button', { name: /^Connection\s*Online/ })).toBeTruthy();
+    expect(screen.getByRole('searchbox', { name: 'Search settings' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Now' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'All settings' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /^System and maintenance/ })).toBeTruthy();
+  });
+
+  it('finds any setting by a word, and opens it', () => {
+    window.localStorage.setItem(LANGUAGE_STORAGE_KEY, 'en');
+    const onNavigate = vi.fn();
+    render(
+      <DashboardSecurityProvider value={security}>
+        <SettingsDashboard
+          {...baseProps}
+          navigationRoute="/settings"
+          onNavigate={onNavigate}
+          haDeviceRegistry={[{ id: 'plug-1', name: 'P110', nameByUser: 'Tapo office plug' }]}
+        />
+      </DashboardSecurityProvider>,
+    );
+    const field = screen.getByRole('searchbox', { name: 'Search settings' });
+
+    // A Casa UI page, by its name: the categories give way to the results.
+    fireEvent.change(field, { target: { value: 'conn' } });
+    expect(screen.queryByRole('heading', { name: 'All settings' })).toBeNull();
+    // The connection row carries its status in words.
+    fireEvent.click(screen.getByRole('button', { name: /^Connection\s*System and maintenance\s*Online/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/settings/connections');
+
+    // A Home Assistant page, by what it is for.
+    fireEvent.change(field, { target: { value: 'wifi' } });
+    fireEvent.click(screen.getByRole('button', { name: /^Network/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/settings/ha/network');
+
+    // A device, by its name, comes before the page that only mentions the word; Enter opens it.
+    fireEvent.change(field, { target: { value: 'tapo' } });
+    expect(screen.getByRole('heading', { name: 'Devices' })).toBeTruthy();
+    fireEvent.keyDown(field, { key: 'Enter' });
+    expect(onNavigate).toHaveBeenLastCalledWith('/settings/devices/plug-1');
+
+    // Something not set up: the integrations that can be added, searched already.
+    fireEvent.change(field, { target: { value: 'zzz' } });
+    expect(screen.getByText('Nothing found for “zzz”.')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: /^Add an integration/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/settings/ha/add-integration?q=zzz');
+
+    // Escape empties the field and brings the hub back.
+    fireEvent.keyDown(field, { key: 'Escape' });
+    expect(screen.getByRole('heading', { name: 'All settings' })).toBeTruthy();
   });
 
   it('lists an administrator’s settings as grouped rows, not bento cards', () => {
@@ -109,33 +152,26 @@ describe('SettingsDashboard hub', () => {
     );
 
     expect(screen.getByRole('heading', { name: 'Impostazioni', level: 1 })).toBeTruthy();
+    // What wants attention now, then a handful of categories, each naming what it holds.
     expect(hubGroups()).toEqual([
+      { title: 'Adesso', rows: ['Salute della casa', 'Centro aggiornamenti'] },
       {
-        title: 'La mia casa',
-        rows: ['Salute della casa', 'Stanze e piani', 'Persone e accessi', 'Avvisi e attenzione', 'Sicurezza'],
-      },
-      { title: 'Per me', rows: ['Elena', 'Aspetto', 'Lingua', 'Questo dispositivo'] },
-      {
-        title: 'Amministrazione',
+        title: 'Tutte le impostazioni',
         rows: [
-          'Connessione',
-          'Home Assistant',
-          'Dispositivi',
-          'Entità',
-          'Tipi di apparecchio',
-          'Notifiche',
-          'Account e servizi',
-          'Sistema',
-          'Centro aggiornamenti',
-          'Configurazione di Casa UI',
+          'Casa',
+          'Integrazioni e dispositivi',
+          'Automazioni e scene',
+          'Avvisi e notifiche',
+          'Persone e account',
+          'Aspetto e questo dispositivo',
+          'Sistema e manutenzione',
           'Avanzate',
         ],
       },
     ]);
+    expect(screen.getByRole('button', { name: /^Integrazioni e dispositivi\s*Integrazioni, Dispositivi, Entità, Tipi di apparecchio/ })).toBeTruthy();
     // A one-line value on the right of each row.
-    expect(screen.getByRole('button', { name: /^Stanze e piani\s*2 stanze/ })).toBeTruthy();
     expect(screen.getByRole('button', { name: /^Centro aggiornamenti\s*1 aggiornamento/ })).toBeTruthy();
-    expect(screen.getByRole('button', { name: /^Aspetto\s*Sistema/ })).toBeTruthy();
     expect(screen.getByRole('img', { name: 'Elena' })).toBeTruthy();
     // No card that lifts on hover, no glass.
     expect(document.querySelector('[class*="hover:-translate-y"]')).toBeNull();
@@ -150,56 +186,79 @@ describe('SettingsDashboard hub', () => {
     );
 
     expect(hubGroups()).toEqual([
-      { title: 'La mia casa', rows: ['Salute della casa', 'Avvisi e attenzione', 'Notifiche'] },
-      { title: 'Per me', rows: ['Elena', 'Lingua', 'Questo dispositivo'] },
-      { title: 'Home Assistant', rows: ['Connessione', 'Sistema'] },
+      { title: 'Adesso', rows: ['Salute della casa'] },
+      {
+        title: 'Tutte le impostazioni',
+        rows: ['Avvisi e notifiche', 'Aspetto e questo dispositivo', 'Sistema e manutenzione'],
+      },
     ]);
-    // Home Assistant's devices, not the browsers with Casa UI open (everyone has those).
-    for (const hidden of ['Dispositivi(?! Casa UI)', 'Entità', 'Avanzate', 'Persone e accessi', 'Sicurezza']) {
-      expect(screen.queryByRole('button', { name: new RegExp(`^${hidden}`) })).toBeNull();
-    }
+    // Nothing a member cannot open, not even in the search.
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'integrazion' } });
+    expect(screen.queryByRole('button', { name: /^Integrazioni/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /^Aggiungi un’integrazione/ })).toBeNull();
+    fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'lingua' } });
+    expect(screen.getByRole('button', { name: /^Lingua/ })).toBeTruthy();
   });
 
-  it('opens each row at a stable address', () => {
+  it('opens each category, and each row of it at a stable address', () => {
     const onNavigate = vi.fn();
-    render(
+    const { unmount } = render(
       <DashboardSecurityProvider value={security}>
         <SettingsDashboard {...baseProps} navigationRoute="/settings" onNavigate={onNavigate} profile={profile} />
       </DashboardSecurityProvider>,
     );
-
-    const open = (name: RegExp) => fireEvent.click(screen.getByRole('button', { name }));
-    open(/^Stanze e piani/);
-    open(/^Persone e accessi/);
-    open(/^Avvisi e attenzione/);
-    open(/^Sicurezza/);
-    open(/^Lingua/);
-    open(/^Connessione/);
-    open(/^Dispositivi(?! Casa UI)/);
-    open(/^Questo dispositivo/);
-    open(/^Entità/);
-    open(/^Sistema/);
-    open(/^Configurazione di Casa UI/);
-    open(/^Avanzate/);
-    expect(onNavigate.mock.calls.map(([path]) => path)).toEqual([
-      '/rooms',
-      '/settings/access',
-      '/settings/attention',
-      // The Security page itself: the settings page in between was one button.
-      '/security',
-      '/settings/language',
-      '/settings/connections',
-      '/settings/devices',
-      // This browser as a screen, and wall tablet mode: on the Dispozitive page.
-      '/equipment/this-device',
-      '/settings/entities',
-      '/settings/system',
-      '/settings/data',
-      '/settings/advanced',
-    ]);
-
+    fireEvent.click(screen.getByRole('button', { name: /^Integrazioni e dispositivi/ }));
+    expect(onNavigate).toHaveBeenLastCalledWith('/settings/section/devices');
     fireEvent.click(screen.getByRole('button', { name: /^Elena/ }));
     expect(profile.onOpen).toHaveBeenCalledTimes(1);
+    unmount();
+
+    const rows: Array<[string, RegExp, string]> = [
+      ['home', /^Stanze e piani\s*2 stanze/, '/rooms'],
+      // The Security page itself: the settings page in between was one button.
+      ['home', /^Sicurezza/, '/security'],
+      ['home', /^Zone/, '/settings/ha/zones'],
+      ['devices', /^Integrazioni/, '/settings/ha/integrations'],
+      ['devices', /^Dispositivi(?! Casa UI)/, '/settings/devices'],
+      ['devices', /^Entità/, '/settings/entities'],
+      ['automations', /^Scene/, '/settings/ha/scenes'],
+      ['alerts', /^Avvisi e attenzione/, '/settings/attention'],
+      ['people', /^Persone e accessi/, '/settings/access'],
+      ['personal', /^Aspetto\s*Sistema/, '/settings/appearance'],
+      ['personal', /^Lingua/, '/settings/language'],
+      // This browser as a screen, and wall tablet mode: on the Dispozitive page.
+      ['personal', /^Questo dispositivo/, '/equipment/this-device'],
+      ['system', /^Connessione/, '/settings/connections'],
+      ['system', /^Sistema/, '/settings/system'],
+      ['system', /^Configurazione di Casa UI/, '/settings/data'],
+      ['system', /^Errori e avvisi/, '/settings/ha/log'],
+      ['advanced', /^Avanzate/, '/settings/advanced'],
+    ];
+    for (const [category, name, path] of rows) {
+      const opened = vi.fn();
+      const { unmount: close } = render(
+        <DashboardSecurityProvider value={security}>
+          <SettingsDashboard
+            {...baseProps}
+            developerMode
+            appearanceMode="auto"
+            onAppearanceModeChange={vi.fn()}
+            haAreas={[
+              { area_id: 'kitchen', name: 'Cucina' },
+              { area_id: 'bedroom', name: 'Camera' },
+            ]}
+            navigationRoute={`/settings/section/${category}`}
+            onNavigate={opened}
+          />
+        </DashboardSecurityProvider>,
+      );
+      fireEvent.click(within(screen.getByRole('main')).getByRole('button', { name }));
+      expect([category, opened.mock.calls.at(-1)?.[0]]).toEqual([category, path]);
+      // Back from the category is the hub.
+      fireEvent.click(screen.getByRole('button', { name: 'Impostazioni' }));
+      expect(opened).toHaveBeenLastCalledWith('/settings');
+      close();
+    }
   });
 
   it('sends the old addresses of the screens and wall tablet pages to Dispozitive', () => {
@@ -498,8 +557,9 @@ describe('SettingsDashboard pages', () => {
     expect(screen.getByRole('button', { name: 'Sistema' }).getAttribute('aria-pressed')).toBe('true');
     fireEvent.click(screen.getByRole('button', { name: 'Scuro' }));
     expect(onAppearanceModeChange).toHaveBeenCalledWith('dark');
+    // Back to the category the page is in.
     fireEvent.click(screen.getByRole('button', { name: 'Impostazioni' }));
-    expect(onNavigate).toHaveBeenCalledWith('/settings');
+    expect(onNavigate).toHaveBeenCalledWith('/settings/section/personal');
     unmount();
 
     render(
@@ -553,7 +613,7 @@ describe('SettingsDashboard pages', () => {
     expect(screen.getByText('Attuale')).toBeTruthy();
   });
 
-  it('returns from the device and entity lists to the hub', () => {
+  it('returns from the device and entity lists to their category', () => {
     const onNavigate = vi.fn();
     for (const route of ['/settings/devices', '/settings/entities']) {
       const { unmount } = render(
@@ -564,7 +624,7 @@ describe('SettingsDashboard pages', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Impostazioni' }));
       unmount();
     }
-    expect(onNavigate.mock.calls.map(([path]) => path)).toEqual(['/settings', '/settings']);
+    expect(onNavigate.mock.calls.map(([path]) => path)).toEqual(['/settings/section/devices', '/settings/section/devices']);
   });
 
   it('downloads aggregate support diagnostics from Advanced settings', () => {

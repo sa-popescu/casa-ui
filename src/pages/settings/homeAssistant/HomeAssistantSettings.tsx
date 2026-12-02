@@ -4,36 +4,14 @@
 // one of its addresses opens.
 
 import { useMemo } from 'react';
-import {
-  Bell,
-  Clapperboard,
-  Code2,
-  ExternalLink,
-  FileCode2,
-  HardDrive,
-  MapPin,
-  Mic,
-  Network,
-  Package,
-  Puzzle,
-  ScrollText,
-  SlidersHorizontal,
-  ToggleLeft,
-  UserCog,
-  Users,
-  Wrench,
-  Zap,
-} from 'lucide-react';
+import { ExternalLink } from 'lucide-react';
 import { useI18n } from '../../../i18n/I18nProvider';
-import type { TranslationKey } from '../../../i18n/translations';
-import { HA_ADMIN_SUMMARY_TYPE, parseHaAdminSummary, type HaAdminSummary } from '../../../services/haAdminProtocol';
+import { HA_ADMIN_SUMMARY_TYPE, parseHaAdminSummary } from '../../../services/haAdminProtocol';
 import { useDashboardSecurity } from '../../../security/dashboardAccess';
 import { SettingsList } from '../rows/SettingsList';
 import { SettingsListRow } from '../rows/SettingsListRow';
 import { SettingsDetailShell } from '../SettingsDetailShell';
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
-import type { Translate } from '../settingsText';
-import type { StatusTone } from '../statusTone';
 import { AccessDeniedNotice } from '../subpages/AccessDeniedNotice';
 import { HaAdminStatusNotice } from './HaAdminParts';
 import { HaAddIntegrationPage } from './HaAddIntegrationPage';
@@ -65,113 +43,12 @@ import {
   haSettingsPageRoute,
   resolveHaSettingsLocation,
   type HaEmbeddedPage,
-  type HaSettingsPage,
 } from './haSettingsRoutes';
 import { useHaAdminResource } from './useHaAdmin';
-
-const PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; subtitle: TranslationKey }> = {
-  integrations: { title: 'haSettings.integrations.title', subtitle: 'haSettings.integrations.subtitle' },
-  repairs: { title: 'haSettings.repairs.title', subtitle: 'haSettings.repairs.subtitle' },
-  notifications: { title: 'haSettings.bell.title', subtitle: 'haSettings.bell.subtitle' },
-  log: { title: 'haSettings.log.title', subtitle: 'haSettings.log.subtitle' },
-  backups: { title: 'haSettings.backups.title', subtitle: 'haSettings.backups.subtitle' },
-  addons: { title: 'haSettings.addons.title', subtitle: 'haSettings.addons.subtitle' },
-  'addon-store': { title: 'haSettings.addonStore.title', subtitle: 'haSettings.addonStore.subtitle' },
-  scenes: { title: 'haSettings.scenes.title', subtitle: 'haSettings.scenes.subtitle' },
-  scripts: { title: 'haSettings.scripts.title', subtitle: 'haSettings.scripts.subtitle' },
-  helpers: { title: 'haSettings.helpers.title', subtitle: 'haSettings.helpers.subtitle' },
-  zones: { title: 'haSettings.zones.title', subtitle: 'haSettings.zones.subtitle' },
-  people: { title: 'haSettings.people.title', subtitle: 'haSettings.people.subtitle' },
-  general: { title: 'haSettings.general.title', subtitle: 'haSettings.general.subtitle' },
-  'add-integration': { title: 'haSettings.addIntegration.title', subtitle: 'haSettings.addIntegration.subtitle' },
-  users: { title: 'haSettings.users.title', subtitle: 'haSettings.users.subtitle' },
-  energy: { title: 'haSettings.energy.title', subtitle: 'haSettings.energy.subtitle' },
-  network: { title: 'haSettings.network.title', subtitle: 'haSettings.network.subtitle' },
-  voice: { title: 'haSettings.voice.title', subtitle: 'haSettings.voice.subtitle' },
-  'developer-tools': { title: 'haSettings.devTools.title', subtitle: 'haSettings.devTools.subtitle' },
-};
-
-type HubRow = {
-  page: HaSettingsPage;
-  icon: typeof Puzzle;
-  value: string | null;
-  tone?: StatusTone;
-};
-
-/** What each row says, from the summary; nothing while it is not known. */
-export function haHubRows(
-  summary: HaAdminSummary | null,
-  t: Translate,
-  formatDay: (value: string) => string,
-): HubRow[] {
-  return [
-    {
-      page: 'integrations',
-      icon: Puzzle,
-      value: !summary
-        ? null
-        : summary.integrationsFailed > 0
-          ? t('haSettings.hub.integrationsFailed', { count: summary.integrationsFailed })
-          : t('haSettings.hub.integrationsCount', { count: summary.integrations }),
-      tone: summary ? (summary.integrationsFailed > 0 ? 'danger' : 'ok') : undefined,
-    },
-    {
-      page: 'repairs',
-      icon: Wrench,
-      value: !summary ? null : summary.repairs > 0 ? t('haSettings.hub.repairsCount', { count: summary.repairs }) : t('haSettings.hub.nothing'),
-      tone: summary ? (summary.repairs > 0 ? 'warn' : 'ok') : undefined,
-    },
-    {
-      page: 'notifications',
-      icon: Bell,
-      value: !summary ? null : summary.notifications > 0 ? t('haSettings.hub.notificationsCount', { count: summary.notifications }) : t('haSettings.hub.nothing'),
-      tone: summary && summary.notifications > 0 ? 'warn' : undefined,
-    },
-    {
-      page: 'log',
-      icon: ScrollText,
-      value:
-        !summary || summary.logErrors === null
-          ? null
-          : summary.logErrors > 0
-            ? t('haSettings.hub.logErrors', { count: summary.logErrors })
-            : t('haSettings.hub.noErrors'),
-      tone: summary && summary.logErrors !== null ? (summary.logErrors > 0 ? 'danger' : 'ok') : undefined,
-    },
-    {
-      page: 'backups',
-      icon: HardDrive,
-      value:
-        !summary || summary.backups === null
-          ? null
-          : summary.newestBackup
-            ? t('haSettings.hub.lastBackup', { date: formatDay(summary.newestBackup) })
-            : t('haSettings.hub.noBackups'),
-      tone: summary && summary.backups === 0 ? 'warn' : undefined,
-    },
-    // Only where the Supervisor runs (Home Assistant OS or Supervised).
-    ...(summary?.addonsAvailable ? [{ page: 'addons' as const, icon: Package, value: null }] : []),
-  ];
-}
-
-// The house Home Assistant keeps: drawn by Casa UI, nothing to count.
-const HOUSE_ROWS: ReadonlyArray<{ page: HaSettingsPage; icon: typeof Puzzle }> = [
-  { page: 'scenes', icon: Clapperboard },
-  { page: 'scripts', icon: FileCode2 },
-  { page: 'helpers', icon: ToggleLeft },
-  { page: 'zones', icon: MapPin },
-  { page: 'people', icon: Users },
-  { page: 'users', icon: UserCog },
-  { page: 'general', icon: SlidersHorizontal },
-];
-
-// How Home Assistant itself runs: energy, network, voice and its tools.
-const SYSTEM_ROWS: ReadonlyArray<{ page: HaSettingsPage; icon: typeof Puzzle }> = [
-  { page: 'energy', icon: Zap },
-  { page: 'network', icon: Network },
-  { page: 'voice', icon: Mic },
-  { page: 'developer-tools', icon: Code2 },
-];
+import { routeQueryParam } from '../search/settingsSearchModel';
+import { settingsCategoryOfPage } from '../settingsCategories';
+import { CATEGORY_TITLE_KEYS } from '../hub/settingsItemsModel';
+import { HA_HOUSE_ROWS, HA_PAGE_TITLES, HA_SYSTEM_ROWS, haHubRows } from './haHubRowsModel';
 
 const SUMMARY_MESSAGE = { type: HA_ADMIN_SUMMARY_TYPE };
 
@@ -196,7 +73,7 @@ function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate
           <SettingsListRow
             key={row.page}
             icon={row.icon}
-            title={t(PAGE_TITLES[row.page].title)}
+            title={t(HA_PAGE_TITLES[row.page].title)}
             value={row.value}
             tone={row.tone}
             onClick={() => onNavigate(haSettingsPageRoute(row.page))}
@@ -204,21 +81,21 @@ function HaSettingsHub({ house, onNavigate }: { house: SettingsHouse; onNavigate
         ))}
       </SettingsList>
       <SettingsList title={t('haSettings.hub.house')}>
-        {HOUSE_ROWS.map((row) => (
+        {HA_HOUSE_ROWS.map((row) => (
           <SettingsListRow
             key={row.page}
             icon={row.icon}
-            title={t(PAGE_TITLES[row.page].title)}
+            title={t(HA_PAGE_TITLES[row.page].title)}
             onClick={() => onNavigate(haSettingsPageRoute(row.page))}
           />
         ))}
       </SettingsList>
       <SettingsList title={t('haSettings.hub.system')}>
-        {SYSTEM_ROWS.map((row) => (
+        {HA_SYSTEM_ROWS.map((row) => (
           <SettingsListRow
             key={row.page}
             icon={row.icon}
-            title={t(PAGE_TITLES[row.page].title)}
+            title={t(HA_PAGE_TITLES[row.page].title)}
             onClick={() => onNavigate(haSettingsPageRoute(row.page))}
           />
         ))}
@@ -305,10 +182,13 @@ function HaZonesPage({ house }: { house: SettingsHouse }) {
 
 export default function HomeAssistantSettings({
   path,
+  route,
   house,
   onNavigate,
 }: {
   path: string;
+  /** The whole address, with what the search asked for (?entry=, ?q=). */
+  route?: string;
   house: SettingsHouse;
   onNavigate: SettingsNavigate;
 }) {
@@ -350,18 +230,22 @@ export default function HomeAssistantSettings({
   }
 
   const page = location?.kind === 'page' ? location.page : null;
+  // Back from a page leads to the Settings category it is in (see settingsBackTarget).
+  const category = settingsCategoryOfPage(path);
   return (
     <SettingsDetailShell
-      title={page ? t(PAGE_TITLES[page].title) : t('haSettings.title')}
-      subtitle={page ? t(PAGE_TITLES[page].subtitle) : t('haSettings.subtitle')}
+      title={page ? t(HA_PAGE_TITLES[page].title) : t('haSettings.title')}
+      subtitle={page ? t(HA_PAGE_TITLES[page].subtitle) : t('haSettings.subtitle')}
       backLabel={
         page === 'addon-store'
           ? t('haSettings.addons.title')
           : page === 'add-integration'
             ? t('haSettings.integrations.title')
-            : page
-              ? t('haSettings.title')
-              : undefined
+            : category
+              ? t(CATEGORY_TITLE_KEYS[category])
+              : page
+                ? t('haSettings.title')
+                : undefined
       }
       onBack={() =>
         onNavigate(
@@ -378,7 +262,7 @@ export default function HomeAssistantSettings({
       {!allowed ? (
         <AccessDeniedNotice message={t('haSettings.adminOnly')} />
       ) : page === 'integrations' ? (
-        <HaIntegrationsPage house={house} onNavigate={onNavigate} />
+        <HaIntegrationsPage house={house} onNavigate={onNavigate} focusEntryId={routeQueryParam(route, 'entry')} />
       ) : page === 'repairs' ? (
         <HaRepairsPage house={house} onNavigate={onNavigate} />
       ) : page === 'notifications' ? (
@@ -402,7 +286,7 @@ export default function HomeAssistantSettings({
       ) : page === 'general' ? (
         <HaGeneralPage house={house} />
       ) : page === 'add-integration' ? (
-        <HaAddIntegrationPage house={house} onNavigate={onNavigate} />
+        <HaAddIntegrationPage house={house} onNavigate={onNavigate} initialQuery={routeQueryParam(route, 'q') ?? ''} />
       ) : page === 'users' ? (
         <HaUsersPage house={house} />
       ) : page === 'energy' ? (

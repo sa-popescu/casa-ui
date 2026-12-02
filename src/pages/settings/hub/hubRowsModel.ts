@@ -31,31 +31,26 @@ import { HOUSE_MODE_ICON_COMPONENTS } from '../../../compact/modes/modeIcons';
 import { PROFILES_ROUTE, THIS_DEVICE_ROUTE } from '../../../compact/equipment/equipmentRoute';
 import type { HaConnectionStatus } from '../../../hooks/useHaLiveConnection';
 import { languageDisplayName, type AppLocale } from '../../../i18n/I18nProvider';
-import type { TranslationKey } from '../../../i18n/translations';
 import type { DashboardAppearanceMode } from '../../../theme/dashboardTheme';
 import type { HouseHealthSummary } from '../houseHealth/model/healthIssues';
 import { HA_SETTINGS_ROUTE } from '../homeAssistant/haSettingsRoutes';
 import { SERVICES_ROUTE } from '../services/servicesRoutes';
 import { HOUSE_HEALTH_ROUTE } from '../houseHealth/useHouseHealthAttention';
-import type { SettingsHubGroupId, SettingsHubRowId } from '../settingsHub';
+import type { SettingsHubRowId } from '../settingsHub';
 import { APPEARANCE_LABEL_KEYS, type FormatNumber, type Translate } from '../settingsText';
 import type { StatusTone } from '../statusTone';
 import type { SystemVitals } from '../system/systemReadingsModel';
 import type { PluralLabel } from '../usePluralLabel';
 
-export const HUB_GROUP_TITLE_KEYS: Record<SettingsHubGroupId, TranslationKey> = {
-  home: 'settings.hub.group.home',
-  personal: 'settings.hub.group.personal',
-  admin: 'settings.hub.group.admin',
-  system: 'settings.hub.group.system',
-};
 
 /** What a row opens: an address, or one of the windows the hub draws itself. */
 export type HubRowTarget =
   | { kind: 'route'; path: string }
   | { kind: 'areaAssistant' }
   | { kind: 'updates' }
-  | { kind: 'profile' };
+  | { kind: 'profile' }
+  /** One of Home Assistant's own pages, inside Casa UI (or the app's own page in the app). */
+  | { kind: 'embed'; key: string };
 
 export type HubRowView = {
   icon?: LucideIcon;
