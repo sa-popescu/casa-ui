@@ -34,13 +34,22 @@ export function matchHandlers(handlers: readonly HaFlowHandler[], query: string)
   return [...found].sort((left, right) => Number(left.helper) - Number(right.helper) || left.name.localeCompare(right.name));
 }
 
-export function HaAddIntegrationPage({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
+export function HaAddIntegrationPage({
+  house,
+  onNavigate,
+  initialQuery = '',
+}: {
+  house: SettingsHouse;
+  onNavigate: SettingsNavigate;
+  /** What the Settings search was looking for, already typed. */
+  initialQuery?: string;
+}) {
   const { t, locale } = useI18n();
   const handlers = useHaAdminResource(house, HANDLERS_MESSAGE, parseHaFlowHandlers);
   const progressMessage = useMemo(() => ({ type: HA_FLOW_PROGRESS_TYPE, language: locale }), [locale]);
   const found = useHaAdminResource(house, progressMessage, parseHaFlowProgress);
   const action = useHaAdminAction(house, t('haSettings.actionFailed'));
-  const [query, setQuery] = useState('');
+  const [query, setQuery] = useState(initialQuery);
   const [running, setRunning] = useState<(HaFlowStart & { key: string }) | null>(null);
 
   const matches = useMemo(() => (handlers.state.status === 'ready' ? matchHandlers(handlers.state.value, query) : []), [handlers.state, query]);

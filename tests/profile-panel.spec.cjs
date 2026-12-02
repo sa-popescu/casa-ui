@@ -42,12 +42,13 @@ test('Settings stays useful for a household member while administration stays cl
 
   const main = app.getByRole('main');
   await expect(app.getByRole('heading', { level: 1, name: 'Settings' })).toBeVisible();
-  await expect(main.getByRole('heading', { level: 2, name: 'Administration' })).toHaveCount(0);
-  for (const administrative of [/^People and access/, /^Rooms and floors/, /^Devices/, /^Entities/, /^Casa UI configuration/]) {
+  for (const administrative of [/^People and accounts/, /^Integrations and devices/, /^Advanced/, /^Automations and scenes/]) {
     await expect(main.getByRole('button', { name: administrative })).toHaveCount(0);
   }
+  await main.getByRole('button', { name: /^System and maintenance/ }).click();
   await expect(main.getByRole('button', { name: /^(Home Assistant )?[Cc]onnection/ })).toBeVisible();
-  await expect(main.getByRole('button', { name: /^System/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^System\s/ })).toBeVisible();
+  await expect(main.getByRole('button', { name: /^Casa UI configuration/ })).toHaveCount(0);
 
   await main.getByRole('button', { name: /^(Home Assistant )?[Cc]onnection/ }).click();
   await expect(app.getByRole('heading', { level: 1, name: /connection/i })).toBeVisible();

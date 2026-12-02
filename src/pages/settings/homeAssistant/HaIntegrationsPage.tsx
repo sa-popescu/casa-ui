@@ -1,20 +1,22 @@
 // Every integration Home Assistant has set up: which work, which did not
 // start and why, with Reload, Disable or Enable and Delete on each.
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, ChevronUp, Plus, Search } from 'lucide-react';
 import { SettingsConfirmDialog } from '../../../components/settings/SettingsConfirmDialog';
 import { useI18n } from '../../../i18n/I18nProvider';
 import type { TranslationKey } from '../../../i18n/translations';
 import {
-  FAILED_ENTRY_STATES,
   HA_ADMIN_INTEGRATIONS_TYPE,
   HA_ADMIN_INTEGRATION_ACTION_TYPE,
   parseHaIntegrations,
   type HaAdminIntegrationAction,
   type HaIntegrationEntry,
 } from '../../../services/haAdminProtocol';
+import { integrationTone } from '../search/settingsSearchModel';
 import { STATUS_DOT, type StatusTone } from '../statusTone';
+
+export { integrationTone };
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton } from './HaAdminParts';
 import { haSettingsPageRoute } from './haSettingsRoutes';
@@ -31,12 +33,6 @@ const STATE_KEYS: Record<string, TranslationKey> = {
   not_loaded: 'haSettings.integrations.state.notLoaded',
 };
 
-export function integrationTone(entry: HaIntegrationEntry): StatusTone {
-  if (entry.disabledBy) return 'neutral';
-  if (FAILED_ENTRY_STATES.has(entry.state)) return entry.state === 'setup_retry' ? 'warn' : 'danger';
-  return entry.state === 'loaded' ? 'ok' : 'neutral';
-}
-
 const TONE_ORDER: Record<StatusTone, number> = { danger: 0, warn: 1, ok: 2, neutral: 3 };
 
 /** Problems first, then what works, then what is switched off; by name inside each. */
@@ -51,12 +47,29 @@ export function sortIntegrations(entries: HaIntegrationEntry[]) {
 
 const INTEGRATIONS_MESSAGE = { type: HA_ADMIN_INTEGRATIONS_TYPE };
 
-export function HaIntegrationsPage({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
+export function HaIntegrationsPage({
+  house,
+  onNavigate,
+  focusEntryId = null,
+}: {
+  house: SettingsHouse;
+  onNavigate: SettingsNavigate;
+  /** The integration the search opened this page for: unfolded and scrolled to. */
+  focusEntryId?: string | null;
+}) {
   const { t } = useI18n();
   const { state, refresh } = useHaAdminResource(house, INTEGRATIONS_MESSAGE, parseHaIntegrations);
   const action = useHaAdminAction(house, t('haSettings.actionFailed'));
   const [query, setQuery] = useState('');
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(focusEntryId);
+  const focusedRef = useRef(false);
+  useEffect(() => {
+    if (focusedRef.current || !focusEntryId || state.status !== 'ready') return;
+    focusedRef.current = true;
+    const row = document.getElementById(`ha-integration-${focusEntryId}`);
+    row?.scrollIntoView?.({ block: 'center' });
+    row?.querySelector('button')?.focus({ preventScroll: true });
+  }, [focusEntryId, state.status]);
   const [confirmDelete, setConfirmDelete] = useState<HaIntegrationEntry | null>(null);
 
   const entries = useMemo(() => {
@@ -135,7 +148,7 @@ export function HaIntegrationsPage({ house, onNavigate }: { house: SettingsHouse
                   : t(STATE_KEYS[entry.state] ?? 'haSettings.integrations.state.notLoaded');
                 const busy = action.busyKey?.startsWith(`${entry.entryId}:`) ?? false;
                 return (
-                  <li key={entry.entryId}>
+                  <li key={entry.entryId} id={`ha-integration-${entry.entryId}`}>
                     <button
                       type="button"
                       aria-expanded={open}
