@@ -35,7 +35,9 @@ export const PANEL_MESSAGE_SAMPLES: PanelMessageSample[] = [
     ['the device list', { type: 'config/device_registry/list' }, true],
     ['a renamed area', { type: 'config/area_registry/update', area_id: 'kitchen', name: 'Kitchen' }, true],
     ['the signed-in user', { type: 'auth/current_user' }, true],
-    ['an entity removed', { type: 'config/entity_registry/remove', entity_id: 'light.kitchen' }, false],
+    // An entity no integration provides any more, from a device's page.
+    ['an entity removed', { type: 'config/entity_registry/remove', entity_id: 'light.kitchen' }, true],
+    ['an entity removed with more', { type: 'config/entity_registry/remove', entity_id: 'light.kitchen', force: true }, false],
     ['a device removed', { type: 'config/device_registry/remove_config_entry', device_id: 'abc', config_entry_id: 'def' }, false],
     // The general settings, for administrators (Settings › Home Assistant ›
     // General): the home's name and place, never its addresses.

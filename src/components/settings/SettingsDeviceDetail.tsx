@@ -20,15 +20,27 @@ import type { DeviceHealthSnapshot } from './deviceHealthModel';
 import { formatLastUpdate, translatedIssue, translatedStatusLabel } from './devices/deviceHealthText';
 import { deviceIcon } from './devices/deviceIcon';
 import { STATUS_META } from './devices/deviceStatusMeta';
+import {
+  DeviceEntityNames,
+  DeviceIssueFeedback,
+  OrphanedEntityActions,
+  UnavailableEntityActions,
+  useDeviceIssueActions,
+  type DeviceIssueHouse,
+} from './devices/DeviceIssueActions';
 
 export function SettingsDeviceDetail({
   device,
+  house,
   onOpenUpdates,
 }: {
   device: DeviceHealthSnapshot;
+  /** Home Assistant, to act on the issues; without it they are only described. */
+  house?: DeviceIssueHouse;
   onOpenUpdates: () => void;
 }) {
   const { locale, t } = useI18n();
+  const issueActions = useDeviceIssueActions(house);
   // The battery is coloured by the household's own warning level, as on the
   // list and in Activity: a warning at it, an alarm at half of it.
   const { preferences } = useHomeAttentionPreferences();
@@ -128,16 +140,33 @@ export function SettingsDeviceDetail({
                   size={17}
                   className="mt-0.5 shrink-0 text-[color:var(--ui-warning)]"
                 />
-                <div>
+                <div className="min-w-0 flex-1">
                   <p className="text-sm font-semibold">{copy.label}</p>
                   <p className="mt-0.5 text-xs leading-5 text-[color:var(--ui-text-secondary)]">
                     {copy.detail}
                   </p>
+                  {issue.code === 'entity_unavailable' || issue.code === 'entities_unavailable' ? (
+                    <>
+                      <DeviceEntityNames entities={device.unavailableEntities} />
+                      <UnavailableEntityActions
+                        entities={device.unavailableEntities}
+                        configEntryId={device.configEntryId}
+                        actions={issueActions}
+                      />
+                    </>
+                  ) : null}
+                  {issue.code === 'entities_orphaned' ? (
+                    <>
+                      <DeviceEntityNames entities={device.orphanedEntities} />
+                      <OrphanedEntityActions entities={device.orphanedEntities} actions={issueActions} />
+                    </>
+                  ) : null}
                 </div>
               </div>
               );
             })}
           </div>
+          <DeviceIssueFeedback feedback={issueActions.feedback} />
           {device.updateAvailable ? (
             <button
               type="button"
