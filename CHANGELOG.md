@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.24.1 - 2026-12-02
+
+### Added
+
+- An event can be moved to another calendar from its editor: choose the
+  calendar and save. It is added to the new calendar and deleted from the
+  old one; if the old one refuses the deletion, the editor says so. An
+  event that repeats stays in its calendar, and the editor says why.
+
 ## 1.24.0 - 2026-12-01
 
 ### Added

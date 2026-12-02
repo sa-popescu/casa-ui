@@ -35,7 +35,11 @@ const sameSources = (left: Sources, right: Sources) =>
   JSON.stringify(left) === JSON.stringify(right);
 const selectSources = (states: HaEntityStateMap) => selectAgendaSources(states);
 
-export type CalendarChange = { ok: true } | { ok: false; code: CalendarErrorCode | null };
+export type CalendarChange =
+  | { ok: true }
+  | { ok: false; code: CalendarErrorCode | null }
+  /** Moved to the other calendar, but still in the first one: it could not be deleted there. */
+  | { ok: false; code: 'move_copied' };
 
 export type Agenda = {
   calendars: AgendaSource[];
@@ -53,6 +57,8 @@ export type Agenda = {
   createEvent: (entityId: string, input: CalendarEventInput) => Promise<CalendarChange>;
   updateEvent: (event: AgendaEvent, scope: CalendarScope, input: CalendarEventInput) => Promise<CalendarChange>;
   deleteEvent: (event: AgendaEvent, scope: CalendarScope) => Promise<CalendarChange>;
+  /** Into another calendar: added there, then deleted from its own. */
+  moveEvent: (event: AgendaEvent, entityId: string, input: CalendarEventInput) => Promise<CalendarChange>;
 };
 
 /**
@@ -187,6 +193,15 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
     },
     [changeCalendar],
   );
+  const moveEvent = useCallback(
+    async (event: AgendaEvent, entityId: string, input: CalendarEventInput): Promise<CalendarChange> => {
+      const added = await changeCalendar((api) => createCalendarEvent(api, entityId, input));
+      if (!added.ok) return added;
+      const removed = await changeCalendar((api) => deleteCalendarEvent(api, event, 'this'));
+      return removed.ok ? removed : { ok: false, code: 'move_copied' };
+    },
+    [changeCalendar],
+  );
 
   const from = useMemo(() => new Date(today), [today]);
   return {
@@ -202,5 +217,6 @@ export function useAgenda({ connected, callApi }: { connected: boolean; callApi:
     createEvent,
     updateEvent,
     deleteEvent,
+    moveEvent,
   };
 }

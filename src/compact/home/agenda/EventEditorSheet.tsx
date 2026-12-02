@@ -11,8 +11,10 @@ import '../../detail/cardSettings.css';
 
 export type EventEditorTarget = { kind: 'new'; day: Date } | { kind: 'edit'; event: AgendaEvent };
 
-function errorKey(code: CalendarErrorCode | null) {
+function errorKey(code: CalendarErrorCode | 'move_copied' | null) {
   switch (code) {
+    case 'move_copied':
+      return 'agenda.event.error.moveCopied';
     case 'read_only':
       return 'agenda.event.error.readOnly';
     case 'event_missing':
@@ -80,6 +82,11 @@ export function EventEditorSheet({
   const canEdit = event ? Boolean(info?.canUpdate && event.uid) : writable.length > 0;
   const canDelete = event ? Boolean(info?.canDelete && event.uid) : false;
   const repeating = event ? isRepeating(event) : false;
+  // An event goes to another calendar by being added there and deleted here;
+  // one that repeats would lose its other occurrences, so it stays.
+  const otherCalendars = writable.filter((calendar) => calendar.entityId !== event?.calendarId);
+  const canMove = Boolean(event && canEdit && canDelete && !repeating && otherCalendars.length > 0);
+  const moving = Boolean(event && form.calendarId !== event.calendarId);
   const problems = eventFormProblems(form);
   const set = (patch: Partial<EventForm>) => setForm((current) => (current ? { ...current, ...patch } : current));
   const title = event ? (canEdit ? t('agenda.event.editTitle') : event.summary) : t('agenda.event.newTitle');
@@ -97,7 +104,12 @@ export function EventEditorSheet({
     if (!input || busy || !canEdit) return;
     setBusy(true);
     setError(null);
-    void (event ? agenda.updateEvent(event, repeating ? scope : 'this', input) : agenda.createEvent(form.calendarId, input)).then(finish);
+    const change = !event
+      ? agenda.createEvent(form.calendarId, input)
+      : moving
+        ? agenda.moveEvent(event, form.calendarId, input)
+        : agenda.updateEvent(event, repeating ? scope : 'this', input);
+    void change.then(finish);
   };
 
   const remove = () => {
@@ -131,13 +143,16 @@ export function EventEditorSheet({
         ) : null}
 
         <div className="cx-field">
-          {event ? (
+          {event && !canMove ? (
             <>
               <span className="cx-field__label">{t('agenda.event.calendar')}</span>
               <p className="cx-agenda-editor__calendar">
                 <CalendarDot color={event.color} />
                 {calendarName}
               </p>
+              {repeating && canEdit && otherCalendars.length > 0 ? (
+                <p className="cx-field__hint">{t('agenda.event.moveRepeating')}</p>
+              ) : null}
             </>
           ) : (
             <>
@@ -150,12 +165,20 @@ export function EventEditorSheet({
               value={form.calendarId}
               onChange={(change) => set({ calendarId: change.target.value })}
             >
-              {writable.map((calendar) => (
+              {(event && !writable.some((calendar) => calendar.entityId === event.calendarId) && info ? [info, ...writable] : writable).map((calendar) => (
                 <option key={calendar.entityId} value={calendar.entityId}>
                   {calendar.name}
                 </option>
               ))}
             </select>
+            {moving ? (
+              <p className="cx-field__hint">
+                {t('agenda.event.moveHint', {
+                  from: calendarName,
+                  to: writable.find((calendar) => calendar.entityId === form.calendarId)?.name ?? '',
+                })}
+              </p>
+            ) : null}
             </>
           )}
         </div>
