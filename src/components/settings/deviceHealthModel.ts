@@ -5,7 +5,8 @@ import type { HaEntityRegistryEntry } from '../../services/haRegistryPresentatio
 import { translateForLocale, type AppLocale } from '../../i18n/I18nProvider';
 import {
   entityDomain,
-  isUnavailable,
+  isEntityUnavailable,
+  isOrphaned,
   isUpdateAvailable,
   normalize,
   resolveEntityName,
@@ -30,11 +31,28 @@ import type {
 export type {
   BuildDeviceHealthOptions,
   DeviceHealthEntity,
+  DeviceHealthEntityRef,
   DeviceHealthIssue,
   DeviceHealthIssueCode,
   DeviceHealthSnapshot,
   DeviceHealthStatus,
 } from './deviceHealth/deviceHealthTypes';
+
+function mostCommonConfigEntry(entities: DeviceHealthEntity[]) {
+  const counts = new Map<string, number>();
+  entities.forEach((entity) => {
+    if (entity.configEntryId) counts.set(entity.configEntryId, (counts.get(entity.configEntryId) ?? 0) + 1);
+  });
+  let best: string | undefined;
+  let bestCount = 0;
+  counts.forEach((count, id) => {
+    if (count > bestCount) {
+      best = id;
+      bestCount = count;
+    }
+  });
+  return best;
+}
 
 function statusLabel(status: DeviceHealthStatus, locale: AppLocale) {
   return translateForLocale(locale, `settings.devices.status.${status}`);
@@ -75,9 +93,11 @@ export function buildDeviceHealthSnapshots({
             domain: entityDomain(entry.entityId),
             name: resolveEntityName(entry.entityId, state, entry),
             value: resolveEntityValue(state, locale),
-            unavailable: isUnavailable(state),
+            unavailable: isEntityUnavailable(entry.entityId, state),
             diagnostic: normalize(entry.entityCategory) === 'diagnostic',
             config: normalize(entry.entityCategory) === 'config',
+            orphaned: isOrphaned(state),
+            configEntryId: entry.configEntryId || undefined,
           };
         })
         .sort((left, right) => left.name.localeCompare(right.name, locale));
@@ -85,7 +105,11 @@ export function buildDeviceHealthSnapshots({
       // placeholder or a diagnostic reading being unavailable is normal on a
       // Zigbee bulb and there is nothing the user can do about it, so counting
       // it as "needs attention" only teaches people to ignore the badge.
-      const primaryEntities = entities.filter(
+      // An entity no integration provides any more says nothing about the
+      // device either: it is reported on its own, with the way to remove it.
+      const orphanedEntities = entities.filter((entity) => entity.orphaned);
+      const liveEntities = entities.filter((entity) => !entity.orphaned);
+      const primaryEntities = liveEntities.filter(
         (entity) => !entity.diagnostic && !entity.config && entity.domain !== 'update',
       );
       const battery = resolveBattery(entries, states);
@@ -95,7 +119,9 @@ export function buildDeviceHealthSnapshots({
       const availableUpdates = updateEntries.filter((entry) =>
         isUpdateAvailable(resolveState(states, entry.entityId)),
       );
-      const unavailablePrimaryCount = primaryEntities.filter((entity) => entity.unavailable).length;
+      const unavailablePrimary = primaryEntities.filter((entity) => entity.unavailable);
+      const unavailablePrimaryCount = unavailablePrimary.length;
+      const configEntryId = mostCommonConfigEntry(liveEntities);
       const issues: DeviceHealthIssue[] = [];
 
       if (!connected) {
@@ -128,6 +154,14 @@ export function buildDeviceHealthSnapshots({
           });
         }
 
+        if (orphanedEntities.length > 0) {
+          issues.push({
+            code: 'entities_orphaned',
+            label: translateForLocale(locale, 'settings.devices.issue.entitiesOrphaned'),
+            detail: translateForLocale(locale, 'settings.devices.issue.entitiesOrphanedDetail', { count: orphanedEntities.length }),
+          });
+        }
+
         if (battery && battery.level <= batteryWarningThreshold) {
           issues.push({
             code: 'battery_low',
@@ -150,7 +184,7 @@ export function buildDeviceHealthSnapshots({
         }
       }
 
-      const hasLiveData = entities.some((entity) => !entity.unavailable);
+      const hasLiveData = liveEntities.some((entity) => !entity.unavailable);
       const status: DeviceHealthStatus = !connected || entries.length === 0 || !hasLiveData
         ? connection?.state === 'offline' && connected
           ? 'offline'
@@ -178,6 +212,9 @@ export function buildDeviceHealthSnapshots({
         entities,
         entityCount: entities.length,
         unavailableEntityCount: unavailablePrimaryCount,
+        unavailableEntities: unavailablePrimary.map(({ id, name }) => ({ id, name })),
+        orphanedEntities: orphanedEntities.map(({ id, name }) => ({ id, name })),
+        configEntryId,
         batteryLevel: battery?.level,
         batteryEntityId: battery?.entityId,
         connectionState: connection?.state,

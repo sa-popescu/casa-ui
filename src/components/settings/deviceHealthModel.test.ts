@@ -116,6 +116,45 @@ describe('deviceHealthModel', () => {
     expect(at(devices, 0).issues.map((issue) => issue.code)).toContain('connectivity_off');
   });
 
+  it('names the unavailable entities and sets apart the ones no integration provides any more', () => {
+    const devices = buildDeviceHealthSnapshots({
+      locale: 'ro',
+      connected: true,
+      states: {
+        'camera.baby_hd': { state: 'idle', rawAttributes: { friendly_name: 'Camera HD' } },
+        'switch.baby_privacy': { state: 'off', rawAttributes: { friendly_name: 'Privacy' } },
+        // Never pressed: "unknown" is normal for a button.
+        'button.baby_alarm_start': { state: 'unknown', rawAttributes: { friendly_name: 'Alarm start' } },
+        'binary_sensor.baby_noise': { state: 'unavailable', rawAttributes: { friendly_name: 'Noise' } },
+        // Left behind by a rename: restored from the registry only.
+        'switch.old_privacy': { state: 'unavailable', rawAttributes: { friendly_name: 'Old privacy', restored: true } },
+        'light.old_floodlight': { state: 'unavailable', rawAttributes: { friendly_name: 'Old light', restored: true } },
+      },
+      entityRegistry: [
+        { entityId: 'camera.baby_hd', deviceId: 'cam', configEntryId: 'tapo1' },
+        { entityId: 'switch.baby_privacy', deviceId: 'cam', configEntryId: 'tapo1' },
+        { entityId: 'button.baby_alarm_start', deviceId: 'cam', configEntryId: 'tapo1' },
+        { entityId: 'binary_sensor.baby_noise', deviceId: 'cam', configEntryId: 'tapo1' },
+        { entityId: 'switch.old_privacy', deviceId: 'cam', configEntryId: 'tapo1' },
+        { entityId: 'light.old_floodlight', deviceId: 'cam', configEntryId: 'tapo1' },
+        // Disabled entities never count.
+        { entityId: 'sensor.baby_disabled', deviceId: 'cam', configEntryId: 'tapo1', disabledBy: 'user' },
+      ],
+      deviceRegistry: [{ id: 'cam', name: 'Camera Bebe' }],
+    });
+
+    const device = at(devices, 0);
+    expect(device.status).toBe('warning');
+    expect(device.configEntryId).toBe('tapo1');
+    expect(device.unavailableEntityCount).toBe(1);
+    expect(device.unavailableEntities).toEqual([{ id: 'binary_sensor.baby_noise', name: 'Noise' }]);
+    expect(device.orphanedEntities.map((entity) => entity.id).sort()).toEqual([
+      'light.old_floodlight',
+      'switch.old_privacy',
+    ]);
+    expect(device.issues.map((issue) => issue.code)).toEqual(['entity_unavailable', 'entities_orphaned']);
+  });
+
   it('fails closed when Home Assistant is disconnected', () => {
     const devices = buildDeviceHealthSnapshots({
       locale: 'it',
@@ -144,6 +183,8 @@ describe('deviceHealthModel', () => {
         entities: [],
         entityCount: 0,
         unavailableEntityCount: 0,
+        unavailableEntities: [],
+        orphanedEntities: [],
         batteryLevel: 10,
         updateAvailable: true,
         updateEntityIds: ['update.one'],
@@ -158,6 +199,8 @@ describe('deviceHealthModel', () => {
         entities: [],
         entityCount: 0,
         unavailableEntityCount: 0,
+        unavailableEntities: [],
+        orphanedEntities: [],
         updateAvailable: false,
         updateEntityIds: [],
         dashboardWidgetCount: 0,

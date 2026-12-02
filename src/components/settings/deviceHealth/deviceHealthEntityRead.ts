@@ -67,6 +67,35 @@ export function isUnavailable(state: HaEntityState | undefined) {
   return !state || UNAVAILABLE_STATES.has(normalize(state.state));
 }
 
+// Entities whose state is the time of their last use: a button never
+// pressed, a scene never activated or an event never fired reads "unknown",
+// which is normal and not a missing device.
+const STATELESS_DOMAINS = new Set([
+  'button',
+  'input_button',
+  'scene',
+  'event',
+  'notify',
+  'tts',
+  'stt',
+  'conversation',
+  'image',
+]);
+
+/** Unavailable as the device health counts it: "unknown" on a stateless entity is fine. */
+export function isEntityUnavailable(entityId: string, state: HaEntityState | undefined) {
+  if (!isUnavailable(state)) return false;
+  if (state && normalize(state.state) === 'unknown' && STATELESS_DOMAINS.has(entityDomain(entityId))) {
+    return false;
+  }
+  return true;
+}
+
+/** No integration provides the entity any more: Home Assistant only restored its registry entry. */
+export function isOrphaned(state: HaEntityState | undefined) {
+  return state?.rawAttributes?.restored === true && normalize(state.state) === 'unavailable';
+}
+
 export function deviceClass(
   entry: HaEntityRegistryEntry,
   state: HaEntityState | undefined,

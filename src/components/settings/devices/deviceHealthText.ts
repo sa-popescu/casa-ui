@@ -41,6 +41,13 @@ export function translatedIssue(
           count: device.unavailableEntityCount,
         }),
       };
+    case 'entities_orphaned':
+      return {
+        label: t('settings.devices.issue.entitiesOrphaned'),
+        detail: t('settings.devices.issue.entitiesOrphanedDetail', {
+          count: device.orphanedEntities.length,
+        }),
+      };
     case 'battery_low':
       return {
         label: t('settings.devices.issue.batteryLow', {

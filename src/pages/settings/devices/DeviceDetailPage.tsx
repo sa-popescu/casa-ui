@@ -6,15 +6,17 @@ import { SettingsDeviceDetail } from '../../../components/settings/SettingsDevic
 import type { DeviceHealthSnapshot } from '../../../components/settings/deviceHealthModel';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { SettingsDetailShell } from '../SettingsDetailShell';
-import type { SettingsNavigate } from '../settingsPageTypes';
+import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 
 export function DeviceDetailPage({
   deviceId,
   deviceHealthSnapshots,
+  house,
   onOpenUpdates,
   onNavigate,
 }: {
   deviceId: string;
+  house?: Pick<SettingsHouse, 'connected' | 'callApi'>;
   deviceHealthSnapshots: DeviceHealthSnapshot[];
   onOpenUpdates: () => void;
   onNavigate: SettingsNavigate;
@@ -30,6 +32,7 @@ export function DeviceDetailPage({
       {device ? (
         <SettingsDeviceDetail
           device={device}
+          house={house}
           onOpenUpdates={onOpenUpdates}
         />
       ) : (

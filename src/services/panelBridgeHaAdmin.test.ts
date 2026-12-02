@@ -27,6 +27,10 @@ const bridge = loadBridge();
 // Every shape both ends must agree on: the parent refuses what the app would.
 const MESSAGES: Array<[string, Record<string, unknown>, boolean]> = [
   ['the summary', { type: 'casaui/ha/summary' }, true],
+  ['an orphaned entity removed', { type: 'config/entity_registry/remove', entity_id: 'switch.tapo_entrance_privacy' }, true],
+  ['an entity removed without an id', { type: 'config/entity_registry/remove' }, false],
+  ['an entity removed by a strange id', { type: 'config/entity_registry/remove', entity_id: '../x' }, false],
+  ['an entity removed with more', { type: 'config/entity_registry/remove', entity_id: 'light.x', force: true }, false],
   ['the integrations', { type: 'casaui/ha/integrations' }, true],
   ['the integrations of one domain', { type: 'casaui/ha/integrations', domain: 'zha' }, false],
   ['a reload', { type: 'casaui/ha/integration_action', entry_id: '01JABCDEF', action: 'reload' }, true],

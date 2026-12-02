@@ -102,6 +102,9 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   'config/entity_registry/list',
   'config/entity_registry/list_for_display',
   'config/entity_registry/update',
+  // Removing an entity no integration provides any more, from a device's
+  // page; exactly { type, entity_id } (see validatePanelApiMessage).
+  'config/entity_registry/remove',
   'config/device_registry/list',
   'config/device_registry/list_for_display',
   'config/device_registry/update',
@@ -200,6 +203,12 @@ export const HA_PANEL_SHARED_DOCUMENT_PARSERS: Record<SharedDocumentId, (value: 
     parseDashboardRevisionHistory(value) !== null,
   app_configurations: (value) => parseSharedAppConfigurationsDocument(value) !== null,
 };
+
+const ENTITY_ID_PATTERN = /^[a-z0-9_]+\.[a-z0-9_]+$/;
+
+function isEntityId(value: unknown): value is string {
+  return typeof value === 'string' && value.length <= 255 && ENTITY_ID_PATTERN.test(value);
+}
 
 export function hasOnlyKeys(message: Record<string, unknown>, keys: readonly string[]) {
   return Object.keys(message).every((key) => keys.includes(key));
@@ -313,6 +322,9 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // recorder/list_statistic_ids { type } or { type, statistic_type }, and
     // recorder/statistics_during_period in its documented query shape.
     return isValidEnergyStatisticsMessage(message);
+  }
+  if (message.type === 'config/entity_registry/remove') {
+    return hasOnlyKeys(message, ['type', 'entity_id']) && isEntityId(message.entity_id);
   }
   if (message.type === 'frontend/get_system_data') {
     // Exactly { type, key } for the dashboard reset marker, the one Casa UI
