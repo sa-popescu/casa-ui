@@ -107,7 +107,7 @@ async function fromNetworkFirst(request) {
   let response;
   try {
     response = await fetch(request);
-  } catch (error) {
+  } catch {
     const kept = await cache.match(PAGE);
     if (kept) return kept;
     return waitingPage('offline');
