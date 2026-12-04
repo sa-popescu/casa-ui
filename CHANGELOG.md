@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.29.3 - 2026-12-04
+
+### Fixed
+
+- The latency chart in Settings > System no longer stays on "Date
+  insuficiente" when Home Assistant has little or no recorded history for the
+  ping sensor: the readings that arrive while Casa UI is open are added to the
+  line, and a short history is asked for again after five minutes instead of
+  never.
+
 ## 1.29.2 - 2026-12-04
 
 ### Fixed
