@@ -569,6 +569,7 @@
   "babyMonitor.live.connecting": "Se conectează…",
   "babyMonitor.live.latency": "~{ms} ms",
   "babyMonitor.live.live": "LIVE",
+  "babyMonitor.live.reconnecting": "Se reconectează…",
   "babyMonitor.live.stalled": "Imagine oprită de {seconds} s",
   "babyMonitor.live.stalledShort": "Imagine oprită",
   "babyMonitor.retry": "Încearcă din nou",

@@ -569,6 +569,7 @@
   "babyMonitor.live.connecting": "Connessione…",
   "babyMonitor.live.latency": "~{ms} ms",
   "babyMonitor.live.live": "LIVE",
+  "babyMonitor.live.reconnecting": "Riconnessione…",
   "babyMonitor.live.stalled": "Immagine ferma da {seconds} s",
   "babyMonitor.live.stalledShort": "Immagine ferma",
   "babyMonitor.retry": "Riprova",

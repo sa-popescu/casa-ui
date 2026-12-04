@@ -13,7 +13,7 @@ import {
   loadLiveCameraPlayer,
   type LiveCameraPlayerTag,
 } from '../../services/liveCamera/liveCameraRuntime';
-import { useLiveStreamHealth, type LiveHealth } from './liveStreamHealth';
+import { hidePlayerStatusText, useLiveStreamHealth, type LiveHealth } from './liveStreamHealth';
 
 type LiveCameraElement = HTMLElement & {
   setConfig: (config: unknown) => void;
@@ -70,6 +70,29 @@ export function shouldRestartStalledStream(input: {
   return input.notLiveForMs >= LIVE_CAMERA_RESTART_AFTER_STALL_MS;
 }
 
+// Back in the foreground after this long away, the picture is checked; a
+// shorter switch (a glance at a message) leaves the player alone.
+export const LIVE_CAMERA_RESUME_MIN_AWAY_MS = 3_000;
+// How long a resumed picture gets to show new frames on its own before the
+// player is rebuilt. The health reading counts frames for 2.5 s first.
+export const LIVE_CAMERA_RESUME_GRACE_MS = 4_000;
+
+/**
+ * Whether to rebuild the player now, after the app came back to the
+ * foreground or Home Assistant came back: only when the picture is not live.
+ * While Home Assistant is still away the rebuild waits for it, since the
+ * player cannot sign its camera socket without it.
+ */
+export function resumeAction(input: {
+  started: boolean;
+  playerReady: boolean;
+  bridgeConnected: boolean;
+  live: boolean;
+}): 'none' | 'restart' | 'wait-bridge' {
+  if (!input.started || !input.playerReady || input.live) return 'none';
+  return input.bridgeConnected ? 'restart' : 'wait-bridge';
+}
+
 // What a parent reads, in plain words, and the technical cause for whoever
 // looks after Home Assistant, kept behind "Details".
 const STATUS_COPY: Record<Exclude<LiveCameraSurfaceStatus, 'playing'>, { message: TranslationKey; detail?: TranslationKey }> = {
@@ -101,11 +124,16 @@ const BADGE_DOT: Record<LiveHealth['state'], string> = {
 // Top right, over the picture: green "LIVE" with the delay while new frames
 // keep arriving, amber with the seconds since the last one when the picture
 // has stopped. Only the change of state is announced, not every reading.
-function LiveStatusBadge({ health }: { health: LiveHealth }) {
+function LiveStatusBadge({ health, reconnecting }: { health: LiveHealth; reconnecting: boolean }) {
   const { t } = useI18n();
   const stalled = health.state === 'stalled' && (health.stalledSeconds ?? 0) >= 6;
+  // Home Assistant is away and the picture is not live: say what is under
+  // way rather than count the seconds of a picture that waits for it.
+  const waiting = reconnecting && health.state !== 'live';
   const label =
-    health.state === 'live'
+    waiting
+      ? t('babyMonitor.live.reconnecting')
+      : health.state === 'live'
       ? t('babyMonitor.live.live')
       : health.state === 'stalled'
         ? t('babyMonitor.live.stalled', { seconds: health.stalledSeconds ?? 0 })
@@ -114,9 +142,9 @@ function LiveStatusBadge({ health }: { health: LiveHealth }) {
     <div
       className="pointer-events-none absolute right-[calc(var(--app-safe-right,0px)+12px)] top-[calc(var(--app-safe-top,0px)+20px)] z-30 flex items-center gap-2 rounded-full border border-white/25 bg-black/75 px-3 py-1.5 text-sm font-semibold text-white shadow-[0_2px_12px_rgb(0_0_0/0.6)]"
       data-testid="live-camera-health"
-      data-state={health.state}
+      data-state={waiting ? 'reconnecting' : health.state}
     >
-      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${stalled ? 'bg-red-500' : BADGE_DOT[health.state]}`} aria-hidden="true" />
+      <span className={`h-2.5 w-2.5 shrink-0 rounded-full ${waiting ? 'bg-white/60' : stalled ? 'bg-red-500' : BADGE_DOT[health.state]}`} aria-hidden="true" />
       <span className={health.state === 'live' ? 'tracking-wide' : undefined}>{label}</span>
       {health.state === 'live' && health.latencyMs !== undefined ? (
         <span className="font-normal tabular-nums text-white/75">
@@ -124,7 +152,7 @@ function LiveStatusBadge({ health }: { health: LiveHealth }) {
         </span>
       ) : null}
       <span className="sr-only" role="status">
-        {health.state === 'live' ? t('babyMonitor.live.live') : health.state === 'stalled' ? t('babyMonitor.live.stalledShort') : t('babyMonitor.live.connecting')}
+        {waiting ? t('babyMonitor.live.reconnecting') : health.state === 'live' ? t('babyMonitor.live.live') : health.state === 'stalled' ? t('babyMonitor.live.stalledShort') : t('babyMonitor.live.connecting')}
       </span>
     </div>
   );
@@ -264,10 +292,101 @@ export function LiveCameraSurface({
     return () => window.clearInterval(timer);
   }, [plain, inPanel]);
 
+  // Back from another app (a phone suspends the page meanwhile), or Home
+  // Assistant back after a drop: the stream died with the page's sockets and
+  // the player cannot sign a new one by itself once that failed, so it is
+  // rebuilt, unless its picture came back on its own. This covers the plain
+  // viewer too.
+  const waitingForBridgeRef = useRef(false);
+  useEffect(() => {
+    if (!inPanel) return undefined;
+    let hiddenAt: number | null = document.hidden ? Date.now() : null;
+    let graceTimer: number | null = null;
+    const clearGrace = () => {
+      if (graceTimer !== null) window.clearTimeout(graceTimer);
+      graceTimer = null;
+    };
+    const check = () => {
+      graceTimer = null;
+      const action = resumeAction({
+        started: startedRef.current,
+        playerReady: playerReadyRef.current,
+        bridgeConnected: bridgeConnectedRef.current,
+        live: healthRef.current.state === 'live',
+      });
+      if (action === 'restart') {
+        waitingForBridgeRef.current = false;
+        setLoadAttempt((attempt) => attempt + 1);
+      } else if (action === 'wait-bridge') {
+        waitingForBridgeRef.current = true;
+      }
+    };
+    const resume = (force: boolean) => {
+      const away = hiddenAt === null ? 0 : Date.now() - hiddenAt;
+      hiddenAt = null;
+      if (!force && away < LIVE_CAMERA_RESUME_MIN_AWAY_MS) return;
+      clearGrace();
+      graceTimer = window.setTimeout(check, LIVE_CAMERA_RESUME_GRACE_MS);
+    };
+    const onVisibility = () => {
+      if (document.hidden) {
+        if (hiddenAt === null) hiddenAt = Date.now();
+        clearGrace();
+      } else {
+        resume(false);
+      }
+    };
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted && !document.hidden) resume(true);
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      clearGrace();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [inPanel]);
+
+  // Home Assistant is back: a picture that is not live by now is rebuilt,
+  // whether the app was in the background or the connection simply dropped.
+  const wasBridgeConnectedRef = useRef(bridgeConnected);
+  useEffect(() => {
+    const wasConnected = wasBridgeConnectedRef.current;
+    wasBridgeConnectedRef.current = bridgeConnected;
+    if (!inPanel || !bridgeConnected || wasConnected) return undefined;
+    // The adapter handed over above may revive the picture; give it the same
+    // grace as a return from the background.
+    const timer = window.setTimeout(() => {
+      const action = resumeAction({
+        started: startedRef.current,
+        playerReady: playerReadyRef.current,
+        bridgeConnected: bridgeConnectedRef.current,
+        live: healthRef.current.state === 'live',
+      });
+      waitingForBridgeRef.current = false;
+      if (action === 'restart') {
+        setLoadAttempt((attempt) => attempt + 1);
+      }
+    }, waitingForBridgeRef.current ? 0 : LIVE_CAMERA_RESUME_GRACE_MS);
+    return () => window.clearTimeout(timer);
+  }, [bridgeConnected, inPanel]);
+
+  // The player writes its own technical state ("error", "Loading..") and any
+  // failure in raw words at the top of the picture, under Casa UI's header.
+  // Casa UI says it in the badge instead, so that text is hidden.
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!host || !started || !player) return undefined;
+    hidePlayerStatusText(host);
+    const timer = window.setInterval(() => hidePlayerStatusText(host), 500);
+    return () => window.clearInterval(timer);
+  }, [started, player]);
+
   return (
     <div className="relative h-full w-full bg-black" data-testid="live-camera-surface" data-status={status}>
       <div ref={hostRef} role="region" aria-label={label} className="absolute inset-0" />
-      {status === 'playing' && player ? <LiveStatusBadge health={health} /> : null}
+      {status === 'playing' && player ? <LiveStatusBadge health={health} reconnecting={!bridgeConnected} /> : null}
 
       {status === 'playing' && player && player !== BEBE_LIVE_CARD_TAG && !plain ? (
         // Only "Details" takes input; the rest of the picture stays the player's.

@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.29.1 - 2026-12-04
+
+### Fixed
+
+- The baby monitor and the camera viewer come back by themselves after the
+  app was left for another one: back in the foreground, the connection to
+  Home Assistant is checked at once and replaced if the phone let it die,
+  and a picture that has not come back within a few seconds is rebuilt.
+  The same happens when Home Assistant comes back after a drop.
+- The camera's own technical text ("Conexiunea cu Home Assistant este
+  indisponibilă", "error") no longer shows over the Back button; the badge
+  in the corner says "Se reconectează…" while Home Assistant is away.
+
 ## 1.29.0 - 2026-12-02
 
 ### Changed

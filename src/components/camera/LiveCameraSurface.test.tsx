@@ -1,8 +1,15 @@
-import { cleanup, render, screen, waitFor } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { I18nProvider, LANGUAGE_STORAGE_KEY } from '../../i18n/I18nProvider';
 import type { LiveCameraBridge } from '../../services/liveCamera/liveCameraHass';
-import { LIVE_CAMERA_RESTART_AFTER_STALL_MS, LiveCameraSurface, resolveLiveCameraStatus, shouldRestartStalledStream } from './LiveCameraSurface';
+import {
+  LIVE_CAMERA_RESTART_AFTER_STALL_MS,
+  LIVE_CAMERA_RESUME_GRACE_MS,
+  LiveCameraSurface,
+  resolveLiveCameraStatus,
+  resumeAction,
+  shouldRestartStalledStream,
+} from './LiveCameraSurface';
 import { at } from '../../test/must';
 
 const loadLiveCameraPlayer = vi.fn();
@@ -63,6 +70,34 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
+  setHidden(false);
+});
+
+function setHidden(hidden: boolean) {
+  Object.defineProperty(document, 'hidden', { configurable: true, get: () => hidden });
+  Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (hidden ? 'hidden' : 'visible') });
+}
+
+describe('resumeAction', () => {
+  const base = { started: true, playerReady: true, bridgeConnected: true, live: false };
+
+  it('rebuilds a picture that did not come back', () => {
+    expect(resumeAction(base)).toBe('restart');
+  });
+
+  it('leaves a picture that came back on its own', () => {
+    expect(resumeAction({ ...base, live: true })).toBe('none');
+  });
+
+  it('waits for Home Assistant before rebuilding', () => {
+    expect(resumeAction({ ...base, bridgeConnected: false })).toBe('wait-bridge');
+  });
+
+  it('does nothing before the player started', () => {
+    expect(resumeAction({ ...base, started: false })).toBe('none');
+    expect(resumeAction({ ...base, playerReady: false })).toBe('none');
+  });
 });
 
 describe('resolveLiveCameraStatus', () => {
@@ -182,5 +217,87 @@ describe('LiveCameraSurface', () => {
     expect(await screen.findByText('Simple playback: if the picture freezes, it won’t restart by itself.')).toBeTruthy();
     const summary = screen.getByText('Details');
     expect(summary.closest('details')?.textContent).toContain('/local/bebe-live-card.js');
+  });
+  it('rebuilds the player when the app returns from the background with no picture', async () => {
+    loadLiveCameraPlayer.mockResolvedValue('bebe-live-card');
+    renderSurface();
+    await waitFor(() => expect(mounted).toHaveLength(1));
+
+    vi.useFakeTimers();
+    act(() => {
+      setHidden(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    act(() => {
+      vi.advanceTimersByTime(60_000);
+      setHidden(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    act(() => {
+      vi.advanceTimersByTime(LIVE_CAMERA_RESUME_GRACE_MS);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => expect(mounted).toHaveLength(2));
+    expect(at(mounted, 0).isConnected).toBe(false);
+    expect(at(mounted, 1).isConnected).toBe(true);
+  });
+
+  it('leaves the player alone after a short switch away', async () => {
+    loadLiveCameraPlayer.mockResolvedValue('bebe-live-card');
+    renderSurface();
+    await waitFor(() => expect(mounted).toHaveLength(1));
+
+    vi.useFakeTimers();
+    act(() => {
+      setHidden(true);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    act(() => {
+      vi.advanceTimersByTime(1_000);
+      setHidden(false);
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    act(() => {
+      vi.advanceTimersByTime(LIVE_CAMERA_RESUME_GRACE_MS * 2);
+    });
+    vi.useRealTimers();
+
+    await Promise.resolve();
+    expect(mounted).toHaveLength(1);
+  });
+
+  it('says it is reconnecting while Home Assistant is away, then rebuilds the player when it is back', async () => {
+    loadLiveCameraPlayer.mockResolvedValue('bebe-live-card');
+    const view = renderSurface();
+    await waitFor(() => expect(mounted).toHaveLength(1));
+
+    const rerender = (bridgeConnected: boolean) =>
+      view.rerender(
+        <I18nProvider>
+          <LiveCameraSurface
+            streamName="bebe"
+            label="Baby camera"
+            inPanel
+            bridgeConnected={bridgeConnected}
+            supportsWebrtcSigning
+            bridge={bridge}
+          />
+        </I18nProvider>,
+      );
+
+    rerender(false);
+    expect(screen.getByTestId('live-camera-health').textContent).toContain('Reconnecting…');
+    // The picture stays: a drop alone does not tear the player down.
+    expect(mounted).toHaveLength(1);
+
+    vi.useFakeTimers();
+    rerender(true);
+    act(() => {
+      vi.advanceTimersByTime(LIVE_CAMERA_RESUME_GRACE_MS);
+    });
+    vi.useRealTimers();
+
+    await waitFor(() => expect(mounted).toHaveLength(2));
   });
 });

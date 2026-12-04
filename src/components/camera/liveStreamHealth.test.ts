@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { classifyLiveHealth, mseBufferLatencyMs, readWebrtcStats, STALL_AFTER_MS } from './liveStreamHealth';
+import { classifyLiveHealth, hidePlayerStatusText, mseBufferLatencyMs, readWebrtcStats, STALL_AFTER_MS } from './liveStreamHealth';
 
 describe('classifyLiveHealth', () => {
   it('is connecting until the first frame', () => {
@@ -40,5 +40,23 @@ describe('mseBufferLatencyMs', () => {
 
   it('is unknown with nothing buffered', () => {
     expect(mseBufferLatencyMs({ buffered: buffered(null), currentTime: 10 })).toBeUndefined();
+  });
+});
+
+describe('hidePlayerStatusText', () => {
+  it('hides webrtc-camera\'s raw status line, inside nested shadow roots, once', () => {
+    const host = document.createElement('div');
+    const card = document.createElement('div');
+    host.appendChild(card);
+    const cardRoot = card.attachShadow({ mode: 'open' });
+    const camera = document.createElement('webrtc-camera');
+    cardRoot.appendChild(camera);
+    const cameraRoot = camera.attachShadow({ mode: 'open' });
+    cameraRoot.innerHTML = '<div class="header"><div class="status">Connection unavailable</div><div class="mode">error</div></div>';
+
+    expect(hidePlayerStatusText(host)).toBe(1);
+    expect(hidePlayerStatusText(host)).toBe(0);
+    expect(cameraRoot.querySelectorAll('style')).toHaveLength(1);
+    expect(cameraRoot.querySelector('style')?.textContent).toContain('.header{display:none');
   });
 });

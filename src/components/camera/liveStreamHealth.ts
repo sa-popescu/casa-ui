@@ -87,6 +87,28 @@ function* walk(root: ParentNode): Generator<Element> {
   }
 }
 
+const QUIET_STYLE_ATTR = 'data-casaui-quiet';
+
+/**
+ * Hides webrtc-camera's own status line (its mode, "error", and the raw
+ * reason of a failure) in every player under `host`, through open shadow
+ * roots. bebe-live-card adds stream elements as it reconnects, so this is
+ * applied again to each new one. Returns how many were changed.
+ */
+export function hidePlayerStatusText(host: ParentNode): number {
+  let changed = 0;
+  for (const element of walk(host)) {
+    if (element.localName !== 'webrtc-camera' || !element.shadowRoot) continue;
+    if (element.shadowRoot.querySelector(`style[${QUIET_STYLE_ATTR}]`)) continue;
+    const style = document.createElement('style');
+    style.setAttribute(QUIET_STYLE_ATTR, '');
+    style.textContent = '.header{display:none!important}';
+    element.shadowRoot.appendChild(style);
+    changed += 1;
+  }
+  return changed;
+}
+
 /**
  * The stream on screen: bebe-live-card's active one (it keeps a second one
  * warming up behind it), else the first webrtc-camera stream element with a

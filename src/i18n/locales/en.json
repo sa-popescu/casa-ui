@@ -569,6 +569,7 @@
   "babyMonitor.live.connecting": "Connecting…",
   "babyMonitor.live.latency": "~{ms} ms",
   "babyMonitor.live.live": "LIVE",
+  "babyMonitor.live.reconnecting": "Reconnecting…",
   "babyMonitor.live.stalled": "Picture frozen for {seconds} s",
   "babyMonitor.live.stalledShort": "Picture frozen",
   "babyMonitor.retry": "Try again",

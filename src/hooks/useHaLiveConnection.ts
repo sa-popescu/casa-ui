@@ -32,6 +32,7 @@ import { RequestTimeoutError, toHaErrorMessage } from './liveConnection/commandE
 import { useConnectionWatchdog } from './liveConnection/useConnectionWatchdog';
 import { useEntitySnapshots } from './liveConnection/useEntitySnapshots';
 import { useLiveCommands } from './liveConnection/useLiveCommands';
+import { useResumeProbe } from './liveConnection/useResumeProbe';
 import { subscribeConnectionEvent, useRegistryEvents } from './liveConnection/useRegistryEvents';
 
 export type { HaConnectionStatus } from '../services/haConnectionState';
@@ -97,7 +98,7 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     setStatus(nextStatus);
   }, []);
 
-  const { clearOfflineTimeout, clearWatchdog, markTransientDisconnection, startWatchdog } = useConnectionWatchdog({
+  const { clearOfflineTimeout, clearWatchdog, markTransientDisconnection, probeConnection, startWatchdog } = useConnectionWatchdog({
     connectionRef,
     statusRef,
     manualDisconnectRef,
@@ -443,6 +444,9 @@ export function useHaLiveConnection({ url, token }: HaLiveConnectionOptions) {
     },
     [renewAccessToken, t],
   );
+
+  // Back in the foreground or online: the socket is asked at once (see useResumeProbe.ts).
+  useResumeProbe({ connectionRef, statusRef, manualDisconnectRef, probeConnection });
 
   useEffect(() => () => {
     manualDisconnectRef.current = true;
