@@ -44,19 +44,22 @@ describe('mseBufferLatencyMs', () => {
 });
 
 describe('hidePlayerStatusText', () => {
-  it('hides webrtc-camera\'s raw status line, inside nested shadow roots, once', () => {
+  it('hides the players\' own status text, inside nested shadow roots, once', () => {
     const host = document.createElement('div');
-    const card = document.createElement('div');
+    const card = document.createElement('bebe-live-card');
     host.appendChild(card);
     const cardRoot = card.attachShadow({ mode: 'open' });
+    cardRoot.innerHTML = '<div class="root"><div class="badge">⟳ Reconectare…</div></div>';
     const camera = document.createElement('webrtc-camera');
     cardRoot.appendChild(camera);
     const cameraRoot = camera.attachShadow({ mode: 'open' });
     cameraRoot.innerHTML = '<div class="header"><div class="status">Connection unavailable</div><div class="mode">error</div></div>';
 
-    expect(hidePlayerStatusText(host)).toBe(1);
+    expect(hidePlayerStatusText(host)).toBe(2);
     expect(hidePlayerStatusText(host)).toBe(0);
     expect(cameraRoot.querySelectorAll('style')).toHaveLength(1);
     expect(cameraRoot.querySelector('style')?.textContent).toContain('.header{display:none');
+    // bebe-live-card's red band under the status bar is hidden too.
+    expect(cardRoot.querySelector('style')?.textContent).toContain('.badge{display:none');
   });
 });

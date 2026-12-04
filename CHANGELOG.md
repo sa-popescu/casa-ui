@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.29.2 - 2026-12-04
+
+### Fixed
+
+- The baby monitor no longer shows the player's red "Reconectare…" band at
+  the top of the picture, where it sat under the status bar and the Back
+  button and could not be read. The badge in the corner says the same.
+
 ## 1.29.1 - 2026-12-04
 
 ### Fixed
