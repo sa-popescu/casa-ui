@@ -129,6 +129,36 @@
           "description": "What the notification is about: its page in Casa UI shows it live and opens it."
         }
       }
+    },
+    "supervisor_report": {
+      "name": "Report a supervisor fix",
+      "description": "Writes what an assistant fixed or found in Casa UI's supervisor journal (Settings > System > Supervisor) and, unless told otherwise, pushes it to the administrators.",
+      "fields": {
+        "title": {
+          "name": "Title",
+          "description": "What happened, in a few words."
+        },
+        "message": {
+          "name": "Message",
+          "description": "What was wrong and what was done."
+        },
+        "outcome": {
+          "name": "Outcome",
+          "description": "fixed, failed, or reported (found, not fixed)."
+        },
+        "subject": {
+          "name": "Subject",
+          "description": "What it was about: an integration, a device, an automation."
+        },
+        "details": {
+          "name": "Details",
+          "description": "Longer notes for the journal: the error, the change, the backup."
+        },
+        "notify": {
+          "name": "Push",
+          "description": "Also send it to the administrators' phones."
+        }
+      }
     }
   },
   "config_subentries": {

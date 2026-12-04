@@ -14,6 +14,7 @@ import {
   Network,
   Package,
   Puzzle,
+  ShieldCheck,
   ScrollText,
   SlidersHorizontal,
   Store,
@@ -50,6 +51,7 @@ export const HA_PAGE_TITLES: Record<HaSettingsPage, { title: TranslationKey; sub
   network: { title: 'haSettings.network.title', subtitle: 'haSettings.network.subtitle' },
   voice: { title: 'haSettings.voice.title', subtitle: 'haSettings.voice.subtitle' },
   'developer-tools': { title: 'haSettings.devTools.title', subtitle: 'haSettings.devTools.subtitle' },
+  supervisor: { title: 'haSettings.supervisor.title', subtitle: 'haSettings.supervisor.subtitle' },
 };
 
 export type HaHubRow = {
@@ -154,6 +156,7 @@ export const HA_PAGE_ICONS: Record<HaSettingsPage, LucideIcon> = {
   network: Network,
   voice: Mic,
   'developer-tools': Code2,
+  supervisor: ShieldCheck,
 };
 
 /** The count or state a page's row shows, from the summary; null where it has none. */

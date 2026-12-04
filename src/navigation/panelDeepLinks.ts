@@ -33,6 +33,8 @@ const PANEL_DEEP_LINKS: Readonly<Record<string, PanelDeepLinkTarget>> = {
   '/conturi': { kind: 'route', route: '/settings/services' },
   // The maintenance and its payments, which everyone in the house may read.
   '/ebloc': { kind: 'route', route: '/consumi' },
+  // What Casa UI's supervisor fixed and found (administrators).
+  '/supraveghetor': { kind: 'route', route: '/settings/ha/supervisor' },
 };
 
 export const PANEL_DEEP_LINK_PAGES = Object.keys(PANEL_DEEP_LINKS).map((path) => path.slice(1));

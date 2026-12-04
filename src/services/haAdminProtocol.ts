@@ -2,6 +2,13 @@ import { isRecord } from '../utils/values';
 import { HA_ADDON_MESSAGE_TYPES, isValidHaAddonMessage } from './haAddonsProtocol';
 import { HA_SETUP_MESSAGE_TYPES, isValidHaSetupMessage } from './haSetupProtocol';
 import { HA_SYSTEM_MESSAGE_TYPES, isValidHaSystemMessage } from './haSystemProtocol';
+import {
+  HA_ADMIN_SUPERVISOR_CLEAR_TYPE,
+  HA_ADMIN_SUPERVISOR_RUN_TYPE,
+  HA_ADMIN_SUPERVISOR_SET_TYPE,
+  HA_ADMIN_SUPERVISOR_TYPE,
+  isValidSupervisorSetMessage,
+} from './supervisorProtocol';
 
 /**
  * Home Assistant's own settings, read and changed from Casa UI's Settings:
@@ -47,6 +54,10 @@ export const HA_ADMIN_MESSAGE_TYPES = [
   HA_ADMIN_BACKUP_DOWNLOAD_TYPE,
   HA_ADMIN_AUTOMATION_SOURCE_TYPE,
   HA_ADMIN_AUTOMATION_MOVE_TYPE,
+  HA_ADMIN_SUPERVISOR_TYPE,
+  HA_ADMIN_SUPERVISOR_SET_TYPE,
+  HA_ADMIN_SUPERVISOR_RUN_TYPE,
+  HA_ADMIN_SUPERVISOR_CLEAR_TYPE,
   ...HA_ADDON_MESSAGE_TYPES,
   ...HA_SETUP_MESSAGE_TYPES,
   ...HA_SYSTEM_MESSAGE_TYPES,
@@ -75,6 +86,9 @@ const READ_ONLY_TYPES: ReadonlySet<string> = new Set([
   HA_ADMIN_LOG_CLEAR_TYPE,
   HA_ADMIN_BACKUPS_TYPE,
   HA_ADMIN_BACKUP_CREATE_TYPE,
+  HA_ADMIN_SUPERVISOR_TYPE,
+  HA_ADMIN_SUPERVISOR_RUN_TYPE,
+  HA_ADMIN_SUPERVISOR_CLEAR_TYPE,
 ]);
 
 function hasOnlyKeys(message: Record<string, unknown>, keys: readonly string[]) {
@@ -127,6 +141,8 @@ export function isValidHaAdminMessage(message: Record<string, unknown>): boolean
         typeof message.entity_id === 'string' &&
         AUTOMATION_ENTITY_ID.test(message.entity_id)
       );
+    case HA_ADMIN_SUPERVISOR_SET_TYPE:
+      return isValidSupervisorSetMessage(message);
     default:
       return isValidHaAddonMessage(message) || isValidHaSetupMessage(message) || isValidHaSystemMessage(message);
   }
@@ -393,3 +409,4 @@ export function parseMovedAutomation(value: unknown): MovedAutomation | null {
   if (!id || !entityId) return null;
   return { id, entityId, file: str(value.file), backup: str(value.backup) };
 }
+

@@ -26,6 +26,7 @@ export const HA_SETTINGS_PAGES = [
   'network',
   'voice',
   'developer-tools',
+  'supervisor',
 ] as const;
 export type HaSettingsPage = (typeof HA_SETTINGS_PAGES)[number];
 

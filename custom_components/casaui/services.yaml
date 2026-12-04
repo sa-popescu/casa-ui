@@ -62,6 +62,7 @@ notify:
             - notificari
             - conturi
             - ebloc
+            - supraveghetor
     subtitle:
       selector:
         text:
@@ -81,3 +82,37 @@ notify:
             - passive
             - normal
             - critical
+
+supervisor_report:
+  fields:
+    title:
+      required: true
+      example: Am repornit integrarea Tapo
+      selector:
+        text:
+    message:
+      required: true
+      example: Tapo nu mai răspundea de 30 de minute; am reîncărcat-o și merge.
+      selector:
+        text:
+          multiline: true
+    outcome:
+      default: fixed
+      selector:
+        select:
+          options:
+            - fixed
+            - failed
+            - reported
+    subject:
+      example: Tapo
+      selector:
+        text:
+    details:
+      selector:
+        text:
+          multiline: true
+    notify:
+      default: true
+      selector:
+        boolean:

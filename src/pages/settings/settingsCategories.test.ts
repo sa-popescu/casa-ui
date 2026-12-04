@@ -58,7 +58,7 @@ describe('buildSettingsCategories', () => {
       alerts: ['attention', 'notifications', 'ha:notifications'],
       people: ['people', 'ha:people', 'ha:users'],
       personal: ['appearance', 'language', 'thisDevice', 'panel'],
-      system: ['connection', 'system', 'updates', 'ha:backups', 'data', 'ha:repairs', 'ha:log'],
+      system: ['connection', 'system', 'updates', 'ha:backups', 'data', 'ha:supervisor', 'ha:repairs', 'ha:log'],
       advanced: [
         'ha:general',
         'ha:network',
