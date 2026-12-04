@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.32.0 - 2026-12-04
+
+### Added
+
+- Settings > Accounts and services > Car: the house's cars and when their
+  papers expire (rovinietă, RCA, ITP, CASCO, first-aid kit, extinguisher).
+  The official checks (portal.etoll.ro for the vignette, AIDA for RCA, itp.ro
+  for ITP) all ask for a captcha, so Casa UI cannot read them in the
+  background: the page opens each one, and the dates are written there.
+  Every morning at 9 Casa UI sends a notification (casaui.notify, page
+  "masina") 30, 7 and 1 days before a date, on the day and once after it,
+  and fires casaui_vehicle_reminder for automations. Each paper with a date
+  is a sensor, such as sensor.b123abc_rovinieta, with days_left.
+
 ## 1.31.0 - 2026-12-04
 
 ### Added

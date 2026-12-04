@@ -35,6 +35,8 @@ const PANEL_DEEP_LINKS: Readonly<Record<string, PanelDeepLinkTarget>> = {
   '/ebloc': { kind: 'route', route: '/consumi' },
   // What Casa UI's supervisor fixed and found (administrators).
   '/supraveghetor': { kind: 'route', route: '/settings/ha/supervisor' },
+  // The cars' papers and when they expire (administrators).
+  '/masina': { kind: 'route', route: '/settings/services/masina' },
 };
 
 export const PANEL_DEEP_LINK_PAGES = Object.keys(PANEL_DEEP_LINKS).map((path) => path.slice(1));
