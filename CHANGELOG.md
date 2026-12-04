@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.30.1 - 2026-12-04
+
+### Fixed
+
+- An add-on's log opens again on Home
+  Assistant 2026.12. Home Assistant removed the internal handler Casa UI read
+  logs through, so the page failed and left an ImportError in Home
+  Assistant's log; Casa UI now reads the log through the Supervisor client
+  (and still through the old handler on older Home Assistant).
+
 ## 1.30.0 - 2026-12-04
 
 ### Added
