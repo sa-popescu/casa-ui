@@ -92,43 +92,54 @@ export function useConnectionWatchdog({
     manualDisconnectRef, statusRef, setError,
   ]);
 
+  // One ping with a deadline. A connection that does not answer is marked as
+  // reconnecting and its socket replaced at once, rather than waiting for the
+  // browser to notice: after the phone suspended the app, a socket can look
+  // open and be long dead.
+  const probeConnection = useCallback((connection: Connection, timeoutMs: number = HA_CONNECTION_WATCHDOG_TIMEOUT_MS) => {
+    if (typeof window === 'undefined' || watchdogInFlightRef.current) {
+      return;
+    }
+    watchdogInFlightRef.current = true;
+    let timeoutId: number | null = null;
+    const timeout = new Promise<false>((resolve) => {
+      timeoutId = window.setTimeout(() => resolve(false), timeoutMs);
+    });
+    void Promise.race([
+      connection.ping().then(() => true, () => false),
+      timeout,
+    ]).then((alive) => {
+      if (timeoutId !== null) {
+        window.clearTimeout(timeoutId);
+      }
+      watchdogInFlightRef.current = false;
+      if (!alive && connectionRef.current === connection && statusRef.current === 'connected') {
+        markTransientDisconnection('watchdog-ping-timeout');
+        connection.reconnect(true);
+      }
+    });
+  }, [
+    markTransientDisconnection,
+    // From the connection hook: they never change, and are listed for the lint rule only.
+    watchdogInFlightRef, connectionRef, statusRef,
+  ]);
+
   const startWatchdog = useCallback((connection: Connection) => {
     clearWatchdog();
     if (typeof window === 'undefined') {
       return;
     }
     watchdogIntervalRef.current = window.setInterval(() => {
-      if (
-        watchdogInFlightRef.current ||
-        connectionRef.current !== connection ||
-        statusRef.current !== 'connected'
-      ) {
+      if (connectionRef.current !== connection || statusRef.current !== 'connected') {
         return;
       }
-      watchdogInFlightRef.current = true;
-      let timeoutId: number | null = null;
-      const timeout = new Promise<false>((resolve) => {
-        timeoutId = window.setTimeout(() => resolve(false), HA_CONNECTION_WATCHDOG_TIMEOUT_MS);
-      });
-      void Promise.race([
-        connection.ping().then(() => true, () => false),
-        timeout,
-      ]).then((alive) => {
-        if (timeoutId !== null) {
-          window.clearTimeout(timeoutId);
-        }
-        watchdogInFlightRef.current = false;
-        if (!alive && connectionRef.current === connection) {
-          markTransientDisconnection('watchdog-ping-timeout');
-          connection.reconnect(true);
-        }
-      });
+      probeConnection(connection);
     }, HA_CONNECTION_WATCHDOG_INTERVAL_MS);
   }, [
-    clearWatchdog, markTransientDisconnection,
+    clearWatchdog, probeConnection,
     // From the connection hook: they never change, and are listed for the lint rule only.
-    watchdogIntervalRef, watchdogInFlightRef, connectionRef, statusRef,
+    watchdogIntervalRef, connectionRef, statusRef,
   ]);
 
-  return { clearOfflineTimeout, clearWatchdog, markTransientDisconnection, startWatchdog };
+  return { clearOfflineTimeout, clearWatchdog, markTransientDisconnection, probeConnection, startWatchdog };
 }

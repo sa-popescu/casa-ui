@@ -17,6 +17,9 @@ export type HaConnectionStatus =
 export const HA_CONNECTION_OFFLINE_DELAY_MS = 12_000;
 export const HA_CONNECTION_WATCHDOG_INTERVAL_MS = 15_000;
 export const HA_CONNECTION_WATCHDOG_TIMEOUT_MS = 8_000;
+// Back in the foreground, a live socket answers a ping at once; one that
+// does not within this long is replaced.
+export const HA_CONNECTION_RESUME_PROBE_TIMEOUT_MS = 4_000;
 
 function normalizeErrorMessage(error: unknown) {
   return error instanceof Error ? error.message.trim().toLowerCase() : '';

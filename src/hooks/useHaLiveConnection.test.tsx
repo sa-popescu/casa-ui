@@ -1,6 +1,6 @@
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { HA_CONNECTION_OFFLINE_DELAY_MS } from '../services/haConnectionState';
+import { HA_CONNECTION_OFFLINE_DELAY_MS, HA_CONNECTION_RESUME_PROBE_TIMEOUT_MS } from '../services/haConnectionState';
 import { HASS_TOKENS_KEY } from '../services/haLive';
 import { at, must } from '../test/must';
 import { useHaLiveConnection } from './useHaLiveConnection';
@@ -134,6 +134,41 @@ describe('useHaLiveConnection lifecycle', () => {
     expect(result.current.status).toBe('offline');
 
     act(() => mocks.emit('ready'));
+    expect(result.current.status).toBe('connected');
+  });
+
+  it('checks the socket at once when the app returns to the foreground and replaces a dead one', async () => {
+    const result = await connected();
+    expect(result.current.status).toBe('connected');
+
+    // The phone suspended the app: the socket looks open but never answers.
+    mocks.connection.ping.mockImplementationOnce(() => new Promise<boolean>(() => undefined));
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(mocks.connection.ping).toHaveBeenCalledTimes(1);
+    expect(mocks.connection.reconnect).not.toHaveBeenCalled();
+
+    await act(async () => {
+      vi.advanceTimersByTime(HA_CONNECTION_RESUME_PROBE_TIMEOUT_MS);
+    });
+    expect(result.current.status).toBe('reconnecting');
+    expect(mocks.connection.reconnect).toHaveBeenCalledWith(true);
+
+    act(() => mocks.emit('ready'));
+    expect(result.current.status).toBe('connected');
+  });
+
+  it('leaves a socket that answers on return alone', async () => {
+    const result = await connected();
+    await act(async () => {
+      window.dispatchEvent(new Event('online'));
+    });
+    await act(async () => {
+      vi.advanceTimersByTime(HA_CONNECTION_RESUME_PROBE_TIMEOUT_MS);
+    });
+    expect(mocks.connection.ping).toHaveBeenCalledTimes(1);
+    expect(mocks.connection.reconnect).not.toHaveBeenCalled();
     expect(result.current.status).toBe('connected');
   });
 
