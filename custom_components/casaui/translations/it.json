@@ -205,6 +205,10 @@
     }
   },
   "issues": {
+    "digi_signed_out": {
+      "title": "DIGI chiede un nuovo accesso",
+      "description": "DIGI ha chiuso la sessione di {account}: Casa UI non può più leggerne le fatture. In Casa UI apri Impostazioni > Account e servizi > DIGI e accedi di nuovo con il codice inviato da DIGI."
+    },
     "ebloc_auth": {
       "title": "e-bloc.ro ha rifiutato l'accesso",
       "description": "e-bloc.ro non accetta più l'indirizzo e-mail o la password di {apartment}. Apri Impostazioni > Dispositivi e servizi > Casa UI e riconfigura l'appartamento e-bloc.ro con la password attuale."

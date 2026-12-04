@@ -169,6 +169,8 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/supervisor", "casaui/ha/supervisor_set", "casaui/ha/supervisor_run", "casaui/ha/supervisor_clear",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
+  "casaui/digi/list", "casaui/digi/sign_in", "casaui/digi/send_code", "casaui/digi/verify",
+  "casaui/digi/address", "casaui/digi/remove",
   "casaui/calendar/events", "casaui/calendar/event/create", "casaui/calendar/event/update",
   "casaui/calendar/event/delete", "casaui/places/search",
   ...HA_COLLECTION_WS_TYPES,
@@ -1021,6 +1023,43 @@ const isValidEblocMessage = (message) => {
       return false;
   }
 };
+// The DIGI accounts (casaui/digi/*, custom_components/casaui/digi_ws.py),
+// administrators only on the integration's side. A sign-in goes step by step
+// under its login_id; a method and an address are named by their place.
+const DIGI_SUBENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
+const DIGI_LOGIN_ID = /^[a-f0-9]{32}$/;
+const DIGI_CHOICE = /^\d{1,2}$/;
+const DIGI_CODE = /^\s*[A-Za-z0-9]{4,10}\s*$/;
+const isValidDigiMessage = (message) => {
+  const exactly = (keys, optional = []) => Object.keys(message).every((key) => keys.includes(key) || optional.includes(key)) &&
+    keys.every((key) => key in message);
+  const text = (value, pattern) => typeof value === "string" && pattern.test(value);
+  const username = (value) => typeof value === "string" && value.trim().length >= 3 && value.length <= 254 &&
+    !/[\u0000-\u001f\u007f]/.test(value);
+  const password = (value) => typeof value === "string" && value.length >= 1 && value.length <= 256;
+  switch (message.type) {
+    case "casaui/digi/list":
+      return exactly(["type"]);
+    case "casaui/digi/sign_in":
+      // Exactly { type, username, password }, with subentry_id to renew that account's session.
+      return exactly(["type", "username", "password"], ["subentry_id"]) && username(message.username) &&
+        password(message.password) && (message.subentry_id === undefined || text(message.subentry_id, DIGI_SUBENTRY_ID));
+    case "casaui/digi/send_code":
+      // Exactly { type, login_id, method }.
+      return exactly(["type", "login_id", "method"]) && text(message.login_id, DIGI_LOGIN_ID) && text(message.method, DIGI_CHOICE);
+    case "casaui/digi/verify":
+      // Exactly { type, login_id, code }: the code DIGI sent.
+      return exactly(["type", "login_id", "code"]) && text(message.login_id, DIGI_LOGIN_ID) && text(message.code, DIGI_CODE);
+    case "casaui/digi/address":
+      // Exactly { type, login_id, address }.
+      return exactly(["type", "login_id", "address"]) && text(message.login_id, DIGI_LOGIN_ID) && text(message.address, DIGI_CHOICE);
+    case "casaui/digi/remove":
+      // Exactly { type, subentry_id }.
+      return exactly(["type", "subentry_id"]) && text(message.subentry_id, DIGI_SUBENTRY_ID);
+    default:
+      return false;
+  }
+};
 // The calendars' events, and adding, changing, deleting one (casaui/calendar/*,
 // custom_components/casaui/calendar_ws.py). The integration checks who may read
 // or change each calendar.
@@ -1069,6 +1108,7 @@ const isValidWsMessage = (message) => {
   if (!isRecord(message) || typeof message.type !== "string" || !ALLOWED_WS_TYPES.has(message.type)) return false;
   if (message.type.startsWith("casaui/ha/")) return isValidHaAdminMessage(message);
   if (message.type.startsWith("casaui/ebloc/")) return isValidEblocMessage(message);
+  if (message.type.startsWith("casaui/digi/")) return isValidDigiMessage(message);
   if (message.type.startsWith("casaui/calendar/") || message.type === "casaui/places/search") return isValidCalendarMessage(message);
   if (HA_COLLECTION_WS_TYPES.includes(message.type)) return isValidHaCollectionMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
@@ -2021,6 +2061,19 @@ The e-bloc.ro apartments are managed the same way, administrators only (`custom_
 
 A refusal's message is its code (`invalid_auth`, `cannot_connect`, `no_apartments`, `already_configured`, `apartment_missing`, `not_found`, `not_loaded`), which the app words in the reader's language (`src/services/eblocProtocol.ts`).
 
+The DIGI România accounts too (`custom_components/casaui/digi_ws.py`, Settings › Accounts and services › DIGI). DIGI's sign-in has steps, held by the integration under a `login_id` for ten minutes; a method and an address are named by their place in the list given:
+
+| Command | Shape | Answer |
+| --- | --- | --- |
+| `casaui/digi/list` | `{ type }` | `{ accounts }`: each with its e-mail address, address, status (`ok`, `signed_out`, `error`, `loading`), amount due, next due date, unpaid invoices, the latest invoice and entity ids |
+| `casaui/digi/sign_in` | `{ type, username, password, subentry_id? }` | the next step; with `subentry_id` it renews that account's session |
+| `casaui/digi/send_code` | `{ type, login_id, method }` | `{ login_id, step: "code" }` once DIGI sent the code |
+| `casaui/digi/verify` | `{ type, login_id, code }` | the next step |
+| `casaui/digi/address` | `{ type, login_id, address }` | `{ step: "done", subentry_id }` |
+| `casaui/digi/remove` | `{ type, subentry_id }` | `{ removed }`; the account's device, entities and session go with it |
+
+A step is `{ login_id, step: "method", methods }`, `{ login_id, step: "code" }`, `{ login_id, step: "address", addresses }` or `{ step: "done", subentry_id }`. The password is never kept: the session's cookies are, apart from the entry. A refusal's message is its code (`invalid_auth`, `cannot_connect`, `code_not_sent`, `invalid_code`, `expired`, `already_configured`, `wrong_account`, `not_found`, `not_loaded`), worded by the app (`src/services/digiProtocol.ts`).
+
 The house's calendars (`custom_components/casaui/calendar_ws.py`, the Calendar sheet and Home's calendar card). Reading needs the right to read a calendar, changing it the right to control it:
 
 | Command | Shape | Answer |
@@ -2033,4 +2086,4 @@ The house's calendars (`custom_components/casaui/calendar_ws.py`, the Calendar s
 
 `event` is `{ summary, start, end, all_day, location?, description? }`, and `scope` is `this` or `series`. A CalDAV calendar (iCloud) only supports adding in Home Assistant, so the integration changes and deletes its events itself, over the CalDAV connection Home Assistant holds (`calendar_caldav.py`). A refusal's message is its code (`not_found`, `read_only`, `invalid`, `event_missing`, `series_all_day`, `cannot_connect`, `unauthorized`), worded by the app (`src/services/calendarProtocol.ts`).
 
-The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`, `isValidCalendarMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. A setup step with a field Casa UI does not draw (a map, a duration, an area) opens Home Assistant's own dialog for that integration, in a frame below Casa UI's header (same origin, the reader's own session).
+The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`, `isValidDigiMessage`, `isValidCalendarMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. A setup step with a field Casa UI does not draw (a map, a duration, an area) opens Home Assistant's own dialog for that integration, in a frame below Casa UI's header (same origin, the reader's own session).

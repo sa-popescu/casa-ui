@@ -41,3 +41,11 @@ include them. Their own licences and terms apply.
 - Music Assistant, through its Home Assistant integration, for radio and the music library;
 - station logos from the Radio Browser directory (https://www.radio-browser.info), fetched by the integration;
 - the add-on behind the optional TV page, and the channels it serves.
+
+## Adapted code in the integration
+
+- `custom_components/casaui/digi_api.py` (the DIGI România sign-in steps, form
+  fields and page patterns) is adapted from pant3ras/ha-digi-ro, MIT licence,
+  copyright (c) 2026 PanTeraS, itself adapted from HAForgeLabs/utilitati_romania,
+  MIT licence, copyright (c) 2026 Marius Onițiu (portions copyright Cristian
+  Necrea). The MIT licence is compatible with the GPL, version 3.

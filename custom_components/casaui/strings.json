@@ -205,6 +205,10 @@
     }
   },
   "issues": {
+    "digi_signed_out": {
+      "title": "DIGI needs a new sign-in",
+      "description": "DIGI ended the session of {account}, so Casa UI can no longer read its invoices. In Casa UI open Settings > Accounts and services > DIGI and sign in again with the code DIGI sends."
+    },
     "ebloc_auth": {
       "title": "e-bloc.ro refused the sign-in",
       "description": "e-bloc.ro no longer accepts the e-mail address or the password of {apartment}. Open Settings > Devices & services > Casa UI and reconfigure that e-bloc.ro apartment with the current password."

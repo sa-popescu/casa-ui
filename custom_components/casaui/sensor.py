@@ -21,6 +21,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 from .consumables import ConsumablesStore, store_of
 from .device_entity import CasaUiDeviceEntity, async_setup_device_entities
 from .devices import SCREEN_STATES, DevicesController
+from .digi_entities import async_add_digi_sensors
 from .ebloc_entities import async_add_ebloc_sensors
 
 
@@ -36,6 +37,8 @@ async def async_setup_entry(
     async_add_entities([ConsumablesSensor(store_of(hass))])
     # The e-bloc.ro apartments' sensors, each under its subentry.
     async_add_ebloc_sensors(hass, entry, async_add_entities)
+    # The DIGI accounts' sensors, each under its subentry.
+    async_add_digi_sensors(hass, entry, async_add_entities)
 
 
 class ConsumablesSensor(SensorEntity):

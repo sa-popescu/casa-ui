@@ -2,10 +2,12 @@
 // Casa UI reads for the house, one row per provider with how it is doing, and
 // each provider's own page. Loaded only when one of its addresses opens.
 
-import { Building2 } from 'lucide-react';
+import { Building2, Wifi, Zap } from 'lucide-react';
 import { useMemo } from 'react';
 import { useI18n } from '../../../i18n/I18nProvider';
+import { DIGI_LIST_TYPE, parseDigiAccounts } from '../../../services/digiProtocol';
 import { EBLOC_LIST_TYPE, parseEblocAccounts } from '../../../services/eblocProtocol';
+import { hasHidroelectrica, hidroelectricaTone, readHidroelectricaAccounts } from '../../../services/hidroelectricaAccounts';
 import { useDashboardSecurity } from '../../../security/dashboardAccess';
 import { SettingsList } from '../rows/SettingsList';
 import { SettingsListRow } from '../rows/SettingsListRow';
@@ -14,7 +16,9 @@ import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import type { StatusTone } from '../statusTone';
 import { AccessDeniedNotice } from '../subpages/AccessDeniedNotice';
 import { useHaAdminResource } from '../homeAssistant/useHaAdmin';
+import { DigiSettingsPage } from './DigiSettingsPage';
 import { EblocSettingsPage } from './EblocSettingsPage';
+import { HidroelectricaSettingsPage } from './HidroelectricaSettingsPage';
 import {
   SERVICES_ROUTE,
   SERVICE_PROVIDERS,
@@ -26,15 +30,44 @@ import {
 
 const PROVIDER_ICONS: Record<ServiceProvider, typeof Building2> = {
   ebloc: Building2,
+  hidroelectrica: Zap,
+  digi: Wifi,
 };
 
 const EBLOC_LIST_MESSAGE = { type: EBLOC_LIST_TYPE };
+const DIGI_LIST_MESSAGE = { type: DIGI_LIST_TYPE };
+
+type RowProps = { house: SettingsHouse; onNavigate: SettingsNavigate };
+
+function ProviderRow({
+  provider,
+  value,
+  tone,
+  onNavigate,
+}: {
+  provider: ServiceProvider;
+  value: string | null;
+  tone: StatusTone | undefined;
+  onNavigate: SettingsNavigate;
+}) {
+  const { t } = useI18n();
+  const info = SERVICE_PROVIDER_INFO[provider];
+  return (
+    <SettingsListRow
+      icon={PROVIDER_ICONS[provider]}
+      title={info.name}
+      subtitle={t(info.descriptionKey)}
+      value={value}
+      tone={tone}
+      onClick={() => onNavigate(serviceProviderRoute(provider))}
+    />
+  );
+}
 
 /** e-bloc.ro's row: how many apartments, and whether one needs a new password. */
-function EblocRow({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
+function EblocRow({ house, onNavigate }: RowProps) {
   const { t } = useI18n();
   const { state } = useHaAdminResource(house, EBLOC_LIST_MESSAGE, parseEblocAccounts);
-  const info = SERVICE_PROVIDER_INFO.ebloc;
   let value: string | null = null;
   let tone: StatusTone | undefined;
   if (state.status === 'ready') {
@@ -48,26 +81,68 @@ function EblocRow({ house, onNavigate }: { house: SettingsHouse; onNavigate: Set
           : t('ebloc.summary', { count: accounts.length });
     tone = accounts.length === 0 ? undefined : failing > 0 ? 'danger' : 'ok';
   }
-  return (
-    <SettingsListRow
-      icon={PROVIDER_ICONS.ebloc}
-      title={info.name}
-      subtitle={t(info.descriptionKey)}
-      value={value}
-      tone={tone}
-      onClick={() => onNavigate(serviceProviderRoute('ebloc'))}
-    />
-  );
+  return <ProviderRow provider="ebloc" value={value} tone={tone} onNavigate={onNavigate} />;
 }
 
-function ServicesHub({ house, onNavigate }: { house: SettingsHouse; onNavigate: SettingsNavigate }) {
+/** DIGI's row: what is left to pay, or that a session ended. */
+function DigiRow({ house, onNavigate }: RowProps) {
+  const { t, formatNumber } = useI18n();
+  const { state } = useHaAdminResource(house, DIGI_LIST_MESSAGE, parseDigiAccounts);
+  let value: string | null = null;
+  let tone: StatusTone | undefined;
+  if (state.status === 'ready') {
+    const accounts = state.value;
+    const failing = accounts.filter((account) => account.status === 'signed_out' || account.status === 'error').length;
+    const due = accounts.reduce((sum, account) => sum + (account.amountDue ?? 0), 0);
+    value =
+      accounts.length === 0
+        ? t('services.notConnected')
+        : failing > 0
+          ? t('services.needsAttention', { count: failing })
+          : due > 0
+            ? t('digi.amountDue', { amount: `${formatNumber(due, { minimumFractionDigits: 2, maximumFractionDigits: 2 })} lei` })
+            : t('digi.allPaid');
+    tone = accounts.length === 0 ? undefined : failing > 0 ? 'danger' : due > 0 ? 'warn' : 'ok';
+  }
+  return <ProviderRow provider="digi" value={value} tone={tone} onNavigate={onNavigate} />;
+}
+
+/** Hidroelectrica's row: read from its own integration's entities. */
+function HidroelectricaRow({ house, onNavigate }: RowProps) {
+  const { t } = useI18n();
+  const accounts = readHidroelectricaAccounts(house.states);
+  let value: string | null;
+  let tone: StatusTone | undefined;
+  if (!hasHidroelectrica(house.entityRegistry, house.states) || accounts.length === 0) {
+    value = t('services.notConnected');
+  } else {
+    const tones = accounts.map(hidroelectricaTone);
+    tone = tones.includes('danger') ? 'danger' : tones.includes('warn') ? 'warn' : 'ok';
+    value =
+      tone === 'ok'
+        ? accounts.some((account) => account.readingOpen)
+          ? t('hidroelectrica.readingOpen')
+          : t('hidroelectrica.summary', { count: accounts.length })
+        : t('services.needsAttention', { count: tones.filter((item) => item !== 'ok').length });
+  }
+  return <ProviderRow provider="hidroelectrica" value={value} tone={tone} onNavigate={onNavigate} />;
+}
+
+const ROWS: Record<ServiceProvider, (props: RowProps) => React.ReactElement> = {
+  ebloc: EblocRow,
+  hidroelectrica: HidroelectricaRow,
+  digi: DigiRow,
+};
+
+function ServicesHub({ house, onNavigate }: RowProps) {
   const { t } = useI18n();
   return (
     <div className="space-y-2">
       <SettingsList title={t('services.providers')}>
-        {SERVICE_PROVIDERS.map((provider) =>
-          provider === 'ebloc' ? <EblocRow key={provider} house={house} onNavigate={onNavigate} /> : null,
-        )}
+        {SERVICE_PROVIDERS.map((provider) => {
+          const Row = ROWS[provider];
+          return <Row key={provider} house={house} onNavigate={onNavigate} />;
+        })}
       </SettingsList>
       <p className="px-1 text-xs leading-5 text-[color:var(--ui-text-tertiary)]">{t('services.hint')}</p>
     </div>
@@ -92,7 +167,7 @@ export default function ServicesSettings({
   return (
     <SettingsDetailShell
       title={provider ? SERVICE_PROVIDER_INFO[provider].name : t('services.title')}
-      subtitle={provider ? t('ebloc.subtitle') : t('services.subtitle')}
+      subtitle={provider ? t(SERVICE_PROVIDER_INFO[provider].subtitleKey) : t('services.subtitle')}
       backLabel={provider ? t('services.title') : undefined}
       onBack={() => onNavigate(provider ? SERVICES_ROUTE : '/settings')}
     >
@@ -100,6 +175,10 @@ export default function ServicesSettings({
         <AccessDeniedNotice message={t('services.adminOnly')} />
       ) : provider === 'ebloc' ? (
         <EblocSettingsPage house={house} />
+      ) : provider === 'digi' ? (
+        <DigiSettingsPage house={house} />
+      ) : provider === 'hidroelectrica' ? (
+        <HidroelectricaSettingsPage house={house} onNavigate={onNavigate} />
       ) : (
         <ServicesHub house={house} onNavigate={onNavigate} />
       )}

@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.31.0 - 2026-12-04
+
+### Added
+
+- Settings > Accounts and services has two new providers next to e-bloc.ro.
+- DIGI: Casa UI reads My DIGI (digi.ro) itself. Add the account with its
+  e-mail address and password, then type the code DIGI sends by SMS (and
+  pick the address when the account has several). Casa UI shows what is left
+  to pay, the due date and the latest invoice, and adds
+  sensor.digi_de_plata, sensor.digi_ultima_factura, sensor.digi_scadenta and
+  binary_sensor.digi_factura_de_plata. The password is not kept: DIGI's
+  session is, for about three months, and when DIGI ends it the account says
+  "sign in again" (and a repair appears). A new invoice fires
+  casaui_digi_new_invoice for automations.
+- Hidroelectrica: the contracts the Hidroelectrica integration reads, with
+  the balance, an overdue invoice, the latest invoices, the last index and
+  this year's consumption, and the meter index sent from the same page while
+  the reading window is open.
 ## 1.30.1 - 2026-12-04
 
 ### Fixed

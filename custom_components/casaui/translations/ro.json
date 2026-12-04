@@ -205,6 +205,10 @@
     }
   },
   "issues": {
+    "digi_signed_out": {
+      "title": "DIGI cere o nouă conectare",
+      "description": "DIGI a închis sesiunea pentru {account}, așa că Casa UI nu mai poate citi facturile. În Casa UI deschideți Setări > Conturi și servicii > DIGI și conectați-vă din nou cu codul trimis de DIGI."
+    },
     "ebloc_auth": {
       "title": "e-bloc.ro a refuzat conectarea",
       "description": "e-bloc.ro nu mai acceptă adresa de e-mail sau parola pentru {apartment}. Deschideți Setări > Dispozitive și servicii > Casa UI și reconfigurați apartamentul e-bloc.ro cu parola actuală."
