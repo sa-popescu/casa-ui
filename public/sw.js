@@ -39,17 +39,85 @@ async function trim(cache) {
   }
 }
 
+// While Home Assistant starts (after a restart of it or of HAOS) the address
+// answers for a while with its bare "404: Not Found" (Casa UI is not loaded
+// yet) or with the tunnel's 502/503/530. The app is not shown then: it
+// cannot reach Casa UI's own commands. Instead the page below says that the
+// home is starting and asks again every few seconds; once the server answers
+// with the app, it opens by itself. The probe skips this worker (PROBE header).
+const PROBE = 'X-CasaUI-Probe';
+const WAITING_STATUSES = new Set([404, 500, 502, 503, 504, 520, 521, 522, 523, 524, 525, 526, 527, 530]);
+
+function waitingPage(reason) {
+  const html = `<!doctype html>
+<html lang="ro">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="color-scheme" content="dark light">
+<title>Casa UI</title>
+<style>
+  :root { color-scheme: dark light; }
+  html, body { margin: 0; height: 100%; background: #000; color: #f5f5f7;
+    font: 16px/1.4 -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, sans-serif; }
+  main { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 14px; padding: env(safe-area-inset-top) 24px env(safe-area-inset-bottom); box-sizing: border-box; text-align: center; }
+  img { width: 72px; height: 72px; border-radius: 18px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 6px 0 0; }
+  p { margin: 0; color: #a1a1a6; max-width: 320px; }
+  .dots { display: flex; gap: 6px; margin-top: 6px; }
+  .dots span { width: 7px; height: 7px; border-radius: 50%; background: #a1a1a6; animation: pulse 1.2s infinite ease-in-out; }
+  .dots span:nth-child(2) { animation-delay: .2s; } .dots span:nth-child(3) { animation-delay: .4s; }
+  @keyframes pulse { 0%, 80%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  button { margin-top: 10px; background: #1c1c1e; color: #f5f5f7; border: 0; border-radius: 12px; padding: 10px 18px; font: inherit; }
+</style>
+</head>
+<body>
+<main>
+  <img src="${ICON}" alt="" onerror="this.remove()">
+  <h1>Casa pornește…</h1>
+  <p id="detail">${reason === 'offline' ? 'Serverul casei nu răspunde acum.' : 'Home Assistant repornește.'} Aplicația se deschide singură când e gata.</p>
+  <div class="dots" aria-hidden="true"><span></span><span></span><span></span></div>
+  <button type="button" onclick="location.reload()">Încearcă acum</button>
+</main>
+<script>
+  (function () {
+    var delay = 2000;
+    function check() {
+      fetch(location.href, { cache: 'no-store', credentials: 'same-origin', headers: { '${PROBE}': '1' } })
+        .then(function (response) { if (response.ok) location.reload(); else later(); })
+        .catch(later);
+    }
+    function later() { delay = Math.min(delay + 1000, 6000); setTimeout(check, delay); }
+    setTimeout(check, delay);
+    document.addEventListener('visibilitychange', function () { if (!document.hidden) check(); });
+  })();
+</script>
+</body>
+</html>`;
+  return new Response(html, {
+    status: 503,
+    headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Retry-After': '3' },
+  });
+}
+
 async function fromNetworkFirst(request) {
   const cache = await caches.open(CACHE);
+  let response;
   try {
-    const response = await fetch(request);
-    if (response.ok) await cache.put(PAGE, response.clone());
-    return response;
+    response = await fetch(request);
   } catch (error) {
     const kept = await cache.match(PAGE);
     if (kept) return kept;
-    throw error;
+    return waitingPage('offline');
   }
+  if (response.ok) {
+    await cache.put(PAGE, response.clone());
+    return response;
+  }
+  if (WAITING_STATUSES.has(response.status)) return waitingPage('starting');
+  return response;
 }
 
 async function fromCacheFirst(request) {
@@ -80,6 +148,7 @@ async function fromNetworkThenCopy(request) {
 self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
+  if (request.headers.has(PROBE)) return;
   const url = new URL(request.url);
   if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE_PATH)) return;
   if (request.mode === 'navigate') {
