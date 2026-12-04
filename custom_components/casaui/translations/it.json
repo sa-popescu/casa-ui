@@ -129,6 +129,36 @@
           "description": "Di cosa parla la notifica: la sua pagina in Casa UI la mostra dal vivo e la apre."
         }
       }
+    },
+    "supervisor_report": {
+      "name": "Segnala una riparazione del supervisore",
+      "description": "Scrive ciò che un assistente ha riparato o trovato nel registro del supervisore di Casa UI (Impostazioni > Sistema > Supervisore) e, salvo indicazione contraria, lo notifica agli amministratori.",
+      "fields": {
+        "title": {
+          "name": "Titolo",
+          "description": "Cosa è successo, in poche parole."
+        },
+        "message": {
+          "name": "Messaggio",
+          "description": "Cosa non andava e cosa è stato fatto."
+        },
+        "outcome": {
+          "name": "Esito",
+          "description": "fixed, failed o reported (solo segnalato)."
+        },
+        "subject": {
+          "name": "Oggetto",
+          "description": "L'integrazione, il dispositivo o l'automazione."
+        },
+        "details": {
+          "name": "Dettagli",
+          "description": "Note più lunghe per il registro."
+        },
+        "notify": {
+          "name": "Notifica",
+          "description": "Invialo anche ai telefoni degli amministratori."
+        }
+      }
     }
   },
   "config_subentries": {

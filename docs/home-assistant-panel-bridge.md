@@ -166,6 +166,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/energy", "casaui/ha/energy_device", "casaui/ha/network", "casaui/ha/network_urls",
   "casaui/ha/network_adapters", "casaui/ha/voice", "casaui/ha/voice_preferred", "casaui/ha/voice_expose",
   "casaui/ha/template", "casaui/ha/action", "casaui/ha/server",
+  "casaui/ha/supervisor", "casaui/ha/supervisor_set", "casaui/ha/supervisor_run", "casaui/ha/supervisor_clear",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
   "casaui/digi/list", "casaui/digi/sign_in", "casaui/digi/send_code", "casaui/digi/verify",
@@ -181,6 +182,7 @@ const HA_ADMIN_BARE_TYPES = new Set([
   "casaui/ha/log_clear", "casaui/ha/backups", "casaui/ha/backup_create",
   "casaui/ha/addons", "casaui/ha/store", "casaui/ha/flow_handlers", "casaui/ha/users",
   "casaui/ha/energy", "casaui/ha/network", "casaui/ha/voice",
+  "casaui/ha/supervisor", "casaui/ha/supervisor_run", "casaui/ha/supervisor_clear",
 ]);
 // Home Assistant's add-ons (custom_components/casaui/ha_addons.py): these take { type, slug }.
 const HA_ADMIN_SLUG_TYPES = new Set([
@@ -963,6 +965,19 @@ const isValidHaAdminMessage = (message) => {
       } catch {
         return false;
       }
+    }
+    case "casaui/ha/supervisor_set": {
+      // { type } and at least one of enabled, ignore, unignore, ai_enabled, ai_entity.
+      const settings = Object.keys(message).filter((key) => key !== "type");
+      const entryOk = (value) => typeof value === "string" && /^[A-Za-z0-9_-]{1,64}$/.test(value);
+      return settings.length >= 1 &&
+        settings.every((key) => ["enabled", "ignore", "unignore", "ai_enabled", "ai_entity"].includes(key)) &&
+        (!("enabled" in message) || typeof message.enabled === "boolean") &&
+        (!("ai_enabled" in message) || typeof message.ai_enabled === "boolean") &&
+        (!("ignore" in message) || entryOk(message.ignore)) &&
+        (!("unignore" in message) || entryOk(message.unignore)) &&
+        (!("ai_entity" in message) || message.ai_entity === null ||
+          (typeof message.ai_entity === "string" && /^ai_task\.[a-z0-9_]{1,250}$/.test(message.ai_entity)));
     }
     case "casaui/ha/server":
       // Exactly { type, action }: check_config, reload_all or restart.
@@ -2027,6 +2042,10 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/template` | `{ type, template }`, at most 20000 characters | `{ ok, result, truncated }`, or `{ ok: false, error }` (a render that would take over 5 seconds is `timeout`) |
 | `casaui/ha/action` | `{ type, domain, service, data? }`, data at most 32000 characters as JSON | `{ ok, response, truncated }`: what the action returned, run as this user |
 | `casaui/ha/server` | `{ type, action }`, one of `check_config`, `reload_all`, `restart` | `{ valid, errors, warnings }`; `{ ok }`; `{ ok, valid, errors, warnings }`, a restart only when the configuration checks out |
+| `casaui/ha/supervisor` | `{ type }` | `{ enabled, last_run, interval_minutes, journal, ignored, ai }`: what Casa UI's supervisor fixed and found, newest first (`custom_components/casaui/supervisor.py`) |
+| `casaui/ha/supervisor_set` | `{ type }` and one or more of `enabled`, `ignore` / `unignore` (an entry_id), `ai_enabled`, `ai_entity` (an `ai_task.*` or null) | the same answer |
+| `casaui/ha/supervisor_run` | `{ type }` | `{ rows }`: it looks now; how many journal rows that added |
+| `casaui/ha/supervisor_clear` | `{ type }` | the same answer as `casaui/ha/supervisor`, with an empty journal |
 
 The helpers, zones, people and general settings use Home Assistant's own commands, which it answers to administrators for every write: `<kind>/list`, `<kind>/create`, `<kind>/update` and `<kind>/delete` for `input_boolean`, `input_button`, `input_number`, `input_select`, `input_text`, `input_datetime`, `counter`, `timer`, `zone` and `person`, and `get_config` and `config/core/update`. The parent passes each only with the fields that kind takes, each of the right type (`HA_COLLECTIONS` and `isValidHaCollectionMessage`; the same table in `src/services/haCollectionsProtocol.ts`): an update names its item (`<kind>_id`) and changes at least one field, a delete names only its item, and the general settings take only the location, units, time zone, currency, country and language, never the addresses.
 

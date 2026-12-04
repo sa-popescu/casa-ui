@@ -109,7 +109,7 @@ export function buildSettingsCategories(access: SettingsCategoryAccess): Setting
   if (admin && access.hasUpdates) items.system.push(hub('updates'));
   if (haAdmin) items.system.push(ha('backups'));
   if (access.manageData) items.system.push(hub('data'));
-  if (haAdmin) items.system.push(ha('repairs'), ha('log'));
+  if (haAdmin) items.system.push(ha('supervisor'), ha('repairs'), ha('log'));
 
   // Home Assistant's own machinery, and Casa UI's developer settings.
   if (haAdmin) {
@@ -160,6 +160,7 @@ const HA_PAGE_CATEGORY: Partial<Record<HaSettingsPage, SettingsCategoryId>> = {
   backups: 'system',
   repairs: 'system',
   log: 'system',
+  supervisor: 'system',
   general: 'advanced',
   network: 'advanced',
   voice: 'advanced',

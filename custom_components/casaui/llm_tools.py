@@ -40,7 +40,9 @@ API_PROMPT = (
     "For an administrator it also administers Home Assistant: casaui_ha_commands and "
     "casaui_ha_command run Home Assistant's own websocket commands (integration entries, "
     "Marketplace, registries), casaui_config_file_read and casaui_config_file_write change "
-    "YAML configuration with a backup and a configuration check. Every change is audited."
+    "YAML configuration with a backup and a configuration check. Every change is audited. "
+    "Casa UI's supervisor keeps a journal (casaui/ha/supervisor); report what you fixed "
+    "with the casaui.supervisor_report action so it is journaled and pushed."
 )
 
 try:  # Home Assistant before LLM APIs has nothing to register with.

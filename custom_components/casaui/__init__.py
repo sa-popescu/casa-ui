@@ -34,6 +34,7 @@ from .calendar_ws import async_register_calendar_ws
 from .places import async_register_places
 from .devices import async_register_devices
 from .entity_reports import async_register_entity_reports
+from .supervisor import async_register_supervisor, async_start_supervisor, async_stop_supervisor
 from .const import (
     BABY_PANEL_ICON,
     BABY_PANEL_ROUTE,
@@ -349,6 +350,10 @@ async def async_setup_entry(
         # Real places for an event's location, as the person types.
         async_register_places(hass)
         domain_data["calendar_registered"] = True
+    if not domain_data.get("supervisor_registered"):
+        # The supervisor's journal, its commands and casaui.supervisor_report.
+        async_register_supervisor(hass)
+        domain_data["supervisor_registered"] = True
 
     if _panel_exists(hass, PANEL_URL_PATH):
         raise ConfigEntryError(
@@ -389,6 +394,8 @@ async def async_setup_entry(
         await async_start_modes(hass)
         # The notification rules run while the entry is loaded, app open or not.
         await async_start_notifications(hass)
+        # The supervisor looks at the house while the entry is loaded.
+        await async_start_supervisor(hass)
         # The e-bloc.ro apartments (subentries): read once before their
         # entities are added, so each meter gets its sensor.
         await async_setup_ebloc(hass, entry)
@@ -407,6 +414,7 @@ async def async_setup_entry(
 async def _async_stop_and_remove_panels(hass: HomeAssistant) -> None:
     """Take back what a setup starts: the modes' triggers, the rules and the sidebar panels."""
     async_stop_modes(hass)
+    async_stop_supervisor(hass)
     await async_stop_notifications(hass)
     await async_unload_ebloc(hass)
     await async_unload_digi(hass)
