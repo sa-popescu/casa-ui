@@ -257,17 +257,62 @@ async def test_refuses_an_oversized_configuration(
     supervisor.addons.addon_config_validate.assert_not_called()
 
 
+class FakeLines:
+    """aiohasupervisor's ResponseLineIterator: lines without their newline."""
+
+    def __init__(self, lines: list[str]) -> None:
+        self._lines = iter(lines)
+        self.closed = False
+
+    def __aiter__(self) -> FakeLines:
+        return self
+
+    async def __anext__(self) -> str:
+        try:
+            return next(self._lines)
+        except StopIteration:
+            raise StopAsyncIteration from None
+
+    def close(self) -> None:
+        self.closed = True
+
+
 async def test_reads_the_end_of_the_log(hass: HomeAssistant, supervisor: MagicMock, hass_ws_client: WebSocketGenerator) -> None:
+    lines = FakeLines(["x" * 130_000, "the end"])
+    supervisor.addons.addon_logs = AsyncMock(return_value=lines)
+    import aiohasupervisor.models as models
+
+    # The pinned test Home Assistant has an aiohasupervisor older than 0.11.
+    options = getattr(models, "LogsOptions", None) or dataclass(
+        type("LogsOptions", (), {"__annotations__": {"lines": Any, "no_colors": bool}, "lines": None, "no_colors": False})
+    )
+    with patch.object(models, "LogsOptions", options, create=True):
+        client = await hass_ws_client(hass)
+        result = await answered(client, {"type": "casaui/ha/addon_logs", "slug": "core_mosquitto"})
+    assert result["truncated"] is True
+    assert result["log"].endswith("\nthe end")
+    assert len(result["log"]) == 120_000
+    assert supervisor.addons.addon_logs.await_args.args[0] == "core_mosquitto"
+    assert supervisor.addons.addon_logs.await_args.args[1].lines == 2_000
+    assert lines.closed
+
+
+async def test_reads_the_log_through_the_old_handler_on_older_home_assistant(
+    hass: HomeAssistant, supervisor: MagicMock, hass_ws_client: WebSocketGenerator
+) -> None:
+    """Before aiohasupervisor 0.11 the client had no addon_logs."""
+    del supervisor.addons.addon_logs
     handler = MagicMock()
     handler.send_command = AsyncMock(return_value="x" * 130_000 + "the end")
-    from homeassistant.components.hassio.const import DATA_COMPONENT
+    import homeassistant.components.hassio.const as hassio_const
 
-    hass.data[DATA_COMPONENT] = handler
-    client = await hass_ws_client(hass)
-    result = await answered(client, {"type": "casaui/ha/addon_logs", "slug": "core_mosquitto"})
+    key = getattr(hassio_const, "DATA_COMPONENT", "hassio")
+    with patch.object(hassio_const, "DATA_COMPONENT", key, create=True):
+        hass.data[key] = handler
+        client = await hass_ws_client(hass)
+        result = await answered(client, {"type": "casaui/ha/addon_logs", "slug": "core_mosquitto"})
     assert result["truncated"] is True
     assert result["log"].endswith("the end")
-    assert len(result["log"]) == 120_000
     assert handler.send_command.await_args.args[0] == "/addons/core_mosquitto/logs"
 
 

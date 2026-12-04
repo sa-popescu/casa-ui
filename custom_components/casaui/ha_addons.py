@@ -50,6 +50,8 @@ ADDON_ACTIONS = ("start", "stop", "restart", "update", "uninstall")
 # A Supervisor add-on slug: a repository hash and a name, or a core add-on.
 SLUG = re.compile(r"^[a-z0-9_-]{1,64}$")
 LOG_MAX_CHARS = 120_000
+# Lines asked of the Supervisor; LOG_MAX_CHARS still trims what comes back.
+LOG_LINES = 2_000
 OPTIONS_MAX_CHARS = 64_000
 
 
@@ -269,19 +271,49 @@ async def _ws_addon_options(
 @websocket_api.websocket_command({vol.Required("type"): ADDON_LOGS_TYPE, vol.Required("slug"): str})
 @websocket_api.async_response
 async def _ws_addon_logs(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
-    if _client_or_answer(hass, connection, msg) is None:
+    client = _client_or_answer(hass, connection, msg)
+    if client is None:
         return
-    from homeassistant.components.hassio.const import DATA_COMPONENT
-
     try:
-        text = await hass.data[DATA_COMPONENT].send_command(
-            f"/addons/{msg['slug']}/logs", method="get", return_text=True, timeout=20
-        )
+        text = await _read_addon_log(hass, client, msg["slug"])
     except Exception as err:  # noqa: BLE001
         _fail(connection, msg, err)
         return
     text = str(text or "")
     connection.send_result(msg["id"], {"log": text[-LOG_MAX_CHARS:], "truncated": len(text) > LOG_MAX_CHARS})
+
+
+async def _read_addon_log(hass: HomeAssistant, client: Any, slug: str) -> str:
+    """The add-on's log, from the Supervisor client where it can read one.
+
+    aiohasupervisor 0.11 (Home Assistant 2026.12) reads logs itself, and
+    Home Assistant dropped the old handler (hassio.const.DATA_COMPONENT) with
+    it. Older releases only have that handler.
+    """
+    addon_logs = getattr(client.addons, "addon_logs", None)
+    if addon_logs is not None:
+        from aiohasupervisor.models import LogsOptions
+
+        try:
+            options = LogsOptions(lines=LOG_LINES, no_colors=True)
+        except TypeError:
+            options = LogsOptions(lines=LOG_LINES)
+        lines = await addon_logs(slug, options, read_timeout=20)
+        collected: list[str] = []
+        try:
+            async for line in lines:
+                collected.append(line)
+        finally:
+            close = getattr(lines, "close", None)
+            if callable(close):
+                close()
+        return "\n".join(collected)
+
+    from homeassistant.components.hassio.const import DATA_COMPONENT
+
+    return await hass.data[DATA_COMPONENT].send_command(
+        f"/addons/{slug}/logs", method="get", return_text=True, timeout=20
+    )
 
 
 @websocket_api.websocket_command({vol.Required("type"): ADDON_INGRESS_TYPE, vol.Required("slug"): str})
