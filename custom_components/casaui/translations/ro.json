@@ -129,6 +129,36 @@
           "description": "Despre ce e notificarea: pagina ei din Casa UI o arată în timp real și o deschide."
         }
       }
+    },
+    "supervisor_report": {
+      "name": "Raportează o reparație a supraveghetorului",
+      "description": "Scrie ce a reparat sau a găsit un asistent în jurnalul supraveghetorului Casa UI (Setări > Sistem > Supraveghetor) și, dacă nu se spune altfel, trimite o notificare administratorilor.",
+      "fields": {
+        "title": {
+          "name": "Titlu",
+          "description": "Ce s-a întâmplat, în câteva cuvinte."
+        },
+        "message": {
+          "name": "Mesaj",
+          "description": "Ce nu mergea și ce s-a făcut."
+        },
+        "outcome": {
+          "name": "Rezultat",
+          "description": "fixed (reparat), failed (nereușit) sau reported (doar semnalat)."
+        },
+        "subject": {
+          "name": "Despre",
+          "description": "Integrarea, dispozitivul sau automatizarea în cauză."
+        },
+        "details": {
+          "name": "Detalii",
+          "description": "Note mai lungi pentru jurnal: eroarea, modificarea, copia de siguranță."
+        },
+        "notify": {
+          "name": "Notificare",
+          "description": "Trimite-o și pe telefoanele administratorilor."
+        }
+      }
     }
   },
   "config_subentries": {

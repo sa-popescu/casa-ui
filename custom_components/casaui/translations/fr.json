@@ -129,6 +129,36 @@
           "description": "Ce dont parle la notification : sa page dans Casa UI la montre en direct et l'ouvre."
         }
       }
+    },
+    "supervisor_report": {
+      "name": "Signaler une réparation du superviseur",
+      "description": "Écrit ce qu'un assistant a réparé ou trouvé dans le journal du superviseur de Casa UI (Paramètres > Système > Superviseur) et, sauf indication contraire, l'envoie aux administrateurs.",
+      "fields": {
+        "title": {
+          "name": "Titre",
+          "description": "Ce qui s'est passé, en quelques mots."
+        },
+        "message": {
+          "name": "Message",
+          "description": "Ce qui n'allait pas et ce qui a été fait."
+        },
+        "outcome": {
+          "name": "Résultat",
+          "description": "fixed, failed ou reported (seulement signalé)."
+        },
+        "subject": {
+          "name": "Objet",
+          "description": "L'intégration, l'appareil ou l'automatisation."
+        },
+        "details": {
+          "name": "Détails",
+          "description": "Notes plus longues pour le journal."
+        },
+        "notify": {
+          "name": "Notification",
+          "description": "L'envoyer aussi aux téléphones des administrateurs."
+        }
+      }
     }
   },
   "config_subentries": {

@@ -37,6 +37,7 @@ import { HaEmbeddedPageView } from './HaEmbeddedPage';
 import { HaIntegrationsPage } from './HaIntegrationsPage';
 import { HaLogPage } from './HaLogPage';
 import { HaRepairsPage } from './HaRepairsPage';
+import { HaSupervisorPage } from './HaSupervisorPage';
 import {
   HA_EMBEDDED_PAGES,
   HA_SETTINGS_ROUTE,
@@ -297,6 +298,8 @@ export default function HomeAssistantSettings({
         <HaVoicePage house={house} onNavigate={onNavigate} />
       ) : page === 'developer-tools' ? (
         <HaDevToolsPage house={house} />
+      ) : page === 'supervisor' ? (
+        <HaSupervisorPage house={house} />
       ) : (
         <HaSettingsHub house={house} onNavigate={onNavigate} />
       )}

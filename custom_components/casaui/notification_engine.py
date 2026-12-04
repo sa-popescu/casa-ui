@@ -101,6 +101,7 @@ NOTIFY_PAGES = frozenset(
         "notificari",
         "conturi",
         "ebloc",
+        "supraveghetor",
     }
 )
 # Where a rule's notification leads: the activity sheet, with what needs attention.

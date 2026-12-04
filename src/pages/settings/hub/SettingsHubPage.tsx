@@ -66,6 +66,7 @@ const ROW_KEYWORDS: Partial<Record<string, TranslationKey>> = {
   'ha:network': 'settings.search.kw.network',
   'ha:backups': 'settings.search.kw.haBackups',
   'ha:log': 'settings.search.kw.haLog',
+  'ha:supervisor': 'settings.search.kw.supervisor',
   'ha:energy': 'settings.search.kw.energy',
   'ha:voice': 'settings.search.kw.voice',
   'ha:users': 'settings.search.kw.users',
