@@ -26,6 +26,8 @@ from .llm_tools import async_register_llm_api
 from .automation_move import async_register_automation_move
 from .consumables import async_register_consumables
 from .webpush import async_setup_webpush
+from .digi import async_setup_digi, async_unload_digi, async_unload_sign_ins
+from .digi_ws import async_register_digi_ws
 from .ebloc import async_register_ebloc, async_setup_ebloc, async_unload_ebloc
 from .ebloc_ws import async_register_ebloc_ws
 from .calendar_ws import async_register_calendar_ws
@@ -337,6 +339,10 @@ async def async_setup_entry(
         # Settings > e-bloc.ro in the app: list, add, new password, remove.
         async_register_ebloc_ws(hass)
         domain_data["ebloc_registered"] = True
+    if not domain_data.get("digi_registered"):
+        # Settings > Accounts and services > DIGI: sign in (with a code), list, remove.
+        async_register_digi_ws(hass)
+        domain_data["digi_registered"] = True
     if not domain_data.get("calendar_registered"):
         # The calendars in the app: events with their ids, and adding, changing, deleting one.
         async_register_calendar_ws(hass)
@@ -386,6 +392,8 @@ async def async_setup_entry(
         # The e-bloc.ro apartments (subentries): read once before their
         # entities are added, so each meter gets its sensor.
         await async_setup_ebloc(hass, entry)
+        # The DIGI accounts (subentries), on their kept sessions.
+        await async_setup_digi(hass, entry)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
         # The panel is registered by now. Left in place, every retry of the
@@ -401,6 +409,8 @@ async def _async_stop_and_remove_panels(hass: HomeAssistant) -> None:
     async_stop_modes(hass)
     await async_stop_notifications(hass)
     await async_unload_ebloc(hass)
+    await async_unload_digi(hass)
+    await async_unload_sign_ins(hass)
     if hass.data.get(DOMAIN, {}).pop("baby_panel_registered", False):
         _remove_panel(hass, BABY_PANEL_URL_PATH)
     _remove_panel(hass, PANEL_URL_PATH)

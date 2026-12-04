@@ -10,6 +10,7 @@ from homeassistant.helpers.entity_platform import AddEntitiesCallback
 
 from .device_entity import CasaUiDeviceEntity, async_setup_device_entities
 from .devices import DevicesController
+from .digi_entities import async_add_digi_binary_sensors
 from .ebloc_entities import async_add_ebloc_binary_sensors
 
 
@@ -28,6 +29,8 @@ async def async_setup_entry(
     )
     # Whether each e-bloc.ro apartment's association is collecting the meters' indexes.
     async_add_ebloc_binary_sensors(hass, entry, async_add_entities)
+    # Whether each DIGI account has an invoice to pay.
+    async_add_digi_binary_sensors(hass, entry, async_add_entities)
 
 
 class DeviceOnline(CasaUiDeviceEntity, BinarySensorEntity):

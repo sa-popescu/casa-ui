@@ -41,3 +41,10 @@ SUBENTRY_EBLOC = "ebloc"
 CONF_EBLOC_ASSOCIATION_ID = "association_id"
 CONF_EBLOC_APARTMENT_ID = "apartment_id"
 CONF_EBLOC_APARTMENT_TITLE = "apartment_title"
+
+# DIGI România accounts are subentries too (one per account), added from
+# Casa UI's Settings > Accounts and services (digi_ws.py). The session's
+# cookies are kept apart, in digi.py's store, so renewing them never reloads
+# Casa UI; the password is not kept at all (a new sign-in needs a new code).
+SUBENTRY_DIGI = "digi"
+CONF_DIGI_ADDRESS = "address"

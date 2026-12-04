@@ -6,6 +6,8 @@ describe('Accounts and services addresses', () => {
   it('opens the section and each provider', () => {
     expect(resolveServicesLocation('/settings/services')).toEqual({ kind: 'hub' });
     expect(resolveServicesLocation(serviceProviderRoute('ebloc'))).toEqual({ kind: 'provider', provider: 'ebloc' });
+    expect(resolveServicesLocation(serviceProviderRoute('hidroelectrica'))).toEqual({ kind: 'provider', provider: 'hidroelectrica' });
+    expect(resolveServicesLocation(serviceProviderRoute('digi'))).toEqual({ kind: 'provider', provider: 'digi' });
     expect(resolveServicesLocation('/settings/services/unknown')).toBeNull();
   });
 

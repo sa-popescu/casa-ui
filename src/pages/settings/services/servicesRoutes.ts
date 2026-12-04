@@ -8,7 +8,7 @@ import type { TranslationKey } from '../../../i18n/translations';
 
 export const SERVICES_ROUTE = '/settings/services';
 
-export const SERVICE_PROVIDERS = ['ebloc'] as const;
+export const SERVICE_PROVIDERS = ['ebloc', 'hidroelectrica', 'digi'] as const;
 export type ServiceProvider = (typeof SERVICE_PROVIDERS)[number];
 
 export type ServiceProviderInfo = {
@@ -17,10 +17,19 @@ export type ServiceProviderInfo = {
   name: string;
   /** What it brings to the house, in the reader's language. */
   descriptionKey: TranslationKey;
+  /** The line under the title of its own page. */
+  subtitleKey: TranslationKey;
 };
 
 export const SERVICE_PROVIDER_INFO: Record<ServiceProvider, ServiceProviderInfo> = {
-  ebloc: { id: 'ebloc', name: 'e-bloc.ro', descriptionKey: 'ebloc.rowSubtitle' },
+  ebloc: { id: 'ebloc', name: 'e-bloc.ro', descriptionKey: 'ebloc.rowSubtitle', subtitleKey: 'ebloc.subtitle' },
+  hidroelectrica: {
+    id: 'hidroelectrica',
+    name: 'Hidroelectrica',
+    descriptionKey: 'hidroelectrica.rowSubtitle',
+    subtitleKey: 'hidroelectrica.subtitle',
+  },
+  digi: { id: 'digi', name: 'DIGI', descriptionKey: 'digi.rowSubtitle', subtitleKey: 'digi.subtitle' },
 };
 
 export function serviceProviderRoute(provider: ServiceProvider) {

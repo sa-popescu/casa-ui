@@ -57,6 +57,7 @@ import { MUSIC_MESSAGE_TYPES, isMusicMessageType, isValidMusicMessage } from './
 import { LAST_REPORTED_TYPE, isValidLastReportedMessage } from './entityReports';
 import { CONSUMABLE_MESSAGE_TYPES, isConsumableMessageType, isValidConsumableMessage } from './consumablesProtocol';
 import { HA_ADMIN_MESSAGE_TYPES, isHaAdminMessageType, isValidHaAdminMessage } from './haAdminProtocol';
+import { DIGI_MESSAGE_TYPES, isDigiMessageType, isValidDigiMessage } from './digiProtocol';
 import { EBLOC_MESSAGE_TYPES, isEblocMessageType, isValidEblocMessage } from './eblocProtocol';
 import { CALENDAR_MESSAGE_TYPES, isCalendarMessageType, isValidCalendarMessage } from './calendarProtocol';
 import { HA_COLLECTION_MESSAGE_TYPES, isHaCollectionMessageType, isValidHaCollectionMessage } from './haCollectionsProtocol';
@@ -183,6 +184,10 @@ export const HA_PANEL_ALLOWED_API_TYPES = new Set([
   // The e-bloc.ro apartments, for administrators: listed, added, given a new
   // password, removed (see validatePanelApiMessage and eblocProtocol.ts).
   ...EBLOC_MESSAGE_TYPES,
+  // The DIGI accounts, for administrators: listed, signed in step by step
+  // (password, the code DIGI sends, the address), removed (see
+  // validatePanelApiMessage and digiProtocol.ts).
+  ...DIGI_MESSAGE_TYPES,
   // The calendars' events with their ids, and adding, changing, deleting one
   // (see validatePanelApiMessage and calendarProtocol.ts).
   ...CALENDAR_MESSAGE_TYPES,
@@ -454,6 +459,11 @@ export function validatePanelApiMessage(message: unknown): message is Record<str
     // Exactly the documented shape of each command: an e-mail address and a
     // password within their limits, an apartment key, a subentry id.
     return isValidEblocMessage(message);
+  }
+  if (isDigiMessageType(message.type)) {
+    // Exactly the documented shape of each command: an e-mail address and a
+    // password within their limits, a sign-in id, a code, a choice's place.
+    return isValidDigiMessage(message);
   }
   if (isHaCollectionMessageType(message.type)) {
     // Exactly the documented shape of each command, with only the fields
