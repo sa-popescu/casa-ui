@@ -1,5 +1,23 @@
 # Changelog
 
+## 1.30.0 - 2026-12-04
+
+### Added
+
+- Casa UI's supervisor (Settings > System > Supervisor). Every five minutes
+  it reloads integrations that fail to start or whose entities all stopped
+  responding (at most three times a day each, never Casa UI itself or the
+  devices that are unavailable whenever they are switched off), reports new
+  errors in Home Assistant's log and new repairs, and pushes what it did to
+  the administrators; the notification opens its journal. It never deletes
+  or disables anything.
+- What the rules cannot fix goes to an AI assistant, any `ai_task` entity
+  (Google Gemini's free tier works): it may pick one action from a fixed
+  list (reload an integration, reload automations or scripts, restart an
+  add-on), at most 20 questions a day, and its summary leads the push.
+- `casaui.supervisor_report`: an assistant that fixed something by itself
+  writes it in the same journal and push.
+
 ## 1.29.3 - 2026-12-04
 
 ### Fixed
