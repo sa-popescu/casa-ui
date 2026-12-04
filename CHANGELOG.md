@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.29.2 - 2026-12-04
+## 1.29.4 - 2026-12-04
 
 ### Fixed
 
@@ -8,6 +8,24 @@
   on a bare "404: Not Found" (or the tunnel's 502/503 page) while Casa UI is
   still loading. It shows "Casa pornește…" instead, asks the server again
   every few seconds, and opens by itself once Home Assistant is ready.
+
+## 1.29.3 - 2026-12-04
+
+### Fixed
+
+- The latency chart in Settings > System no longer stays on "Date
+  insuficiente" when Home Assistant has little or no recorded history for the
+  ping sensor: the readings that arrive while Casa UI is open are added to the
+  line, and a short history is asked for again after five minutes instead of
+  never.
+
+## 1.29.2 - 2026-12-04
+
+### Fixed
+
+- The baby monitor no longer shows the player's red "Reconectare…" band at
+  the top of the picture, where it sat under the status bar and the Back
+  button and could not be read. The badge in the corner says the same.
 
 ## 1.29.1 - 2026-12-04
 

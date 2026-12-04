@@ -89,20 +89,29 @@ function* walk(root: ParentNode): Generator<Element> {
 
 const QUIET_STYLE_ATTR = 'data-casaui-quiet';
 
+// What each player writes over the picture by itself, which Casa UI's own
+// badge says instead: webrtc-camera's status line (its mode, "error", the raw
+// reason of a failure) and bebe-live-card's red "Reconectare…" band, which
+// sits at the top of the picture under the status bar and Casa UI's header.
+const QUIET_CSS: Record<string, string> = {
+  'webrtc-camera': '.header{display:none!important}',
+  'bebe-live-card': '.badge{display:none!important}',
+};
+
 /**
- * Hides webrtc-camera's own status line (its mode, "error", and the raw
- * reason of a failure) in every player under `host`, through open shadow
+ * Hides the players' own status text under `host`, through open shadow
  * roots. bebe-live-card adds stream elements as it reconnects, so this is
  * applied again to each new one. Returns how many were changed.
  */
 export function hidePlayerStatusText(host: ParentNode): number {
   let changed = 0;
   for (const element of walk(host)) {
-    if (element.localName !== 'webrtc-camera' || !element.shadowRoot) continue;
+    const css = QUIET_CSS[element.localName];
+    if (!css || !element.shadowRoot) continue;
     if (element.shadowRoot.querySelector(`style[${QUIET_STYLE_ATTR}]`)) continue;
     const style = document.createElement('style');
     style.setAttribute(QUIET_STYLE_ATTR, '');
-    style.textContent = '.header{display:none!important}';
+    style.textContent = css;
     element.shadowRoot.appendChild(style);
     changed += 1;
   }
