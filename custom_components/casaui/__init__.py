@@ -30,6 +30,7 @@ from .digi import async_setup_digi, async_unload_digi, async_unload_sign_ins
 from .digi_ws import async_register_digi_ws
 from .ebloc import async_register_ebloc, async_setup_ebloc, async_unload_ebloc
 from .ebloc_ws import async_register_ebloc_ws
+from .vehicles import async_register_vehicles, async_start_vehicles, async_stop_vehicles
 from .calendar_ws import async_register_calendar_ws
 from .places import async_register_places
 from .devices import async_register_devices
@@ -344,6 +345,10 @@ async def async_setup_entry(
         # Settings > Accounts and services > DIGI: sign in (with a code), list, remove.
         async_register_digi_ws(hass)
         domain_data["digi_registered"] = True
+    if not domain_data.get("vehicles_registered"):
+        # Settings > Accounts and services > Car: the cars' papers and their dates.
+        await async_register_vehicles(hass)
+        domain_data["vehicles_registered"] = True
     if not domain_data.get("calendar_registered"):
         # The calendars in the app: events with their ids, and adding, changing, deleting one.
         async_register_calendar_ws(hass)
@@ -401,6 +406,8 @@ async def async_setup_entry(
         await async_setup_ebloc(hass, entry)
         # The DIGI accounts (subentries), on their kept sessions.
         await async_setup_digi(hass, entry)
+        # The cars' reminders, each morning.
+        async_start_vehicles(hass)
         await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     except BaseException:
         # The panel is registered by now. Left in place, every retry of the
@@ -415,6 +422,7 @@ async def _async_stop_and_remove_panels(hass: HomeAssistant) -> None:
     """Take back what a setup starts: the modes' triggers, the rules and the sidebar panels."""
     async_stop_modes(hass)
     async_stop_supervisor(hass)
+    async_stop_vehicles(hass)
     await async_stop_notifications(hass)
     await async_unload_ebloc(hass)
     await async_unload_digi(hass)

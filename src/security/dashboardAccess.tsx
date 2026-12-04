@@ -3,6 +3,7 @@ import type { HaConnectionStatus } from '../hooks/useHaLiveConnection';
 import { DIGI_MESSAGE_TYPES } from '../services/digiProtocol';
 import { EBLOC_MESSAGE_TYPES } from '../services/eblocProtocol';
 import { HA_ADMIN_MESSAGE_TYPES } from '../services/haAdminProtocol';
+import { VEHICLES_MESSAGE_TYPES } from '../services/vehiclesProtocol';
 import { HA_COLLECTION_WRITE_TYPES } from '../services/haCollectionsProtocol';
 
 export type DashboardIdentityStatus = 'resolving' | 'authenticated' | 'unavailable';
@@ -84,6 +85,9 @@ const ADMINISTRATIVE_API_TYPES = new Set([
   // The DIGI accounts: administrators only on the integration's side too
   // (custom_components/casaui/digi_ws.py).
   ...DIGI_MESSAGE_TYPES,
+  // The cars' papers: administrators only on the integration's side too
+  // (custom_components/casaui/vehicles.py).
+  ...VEHICLES_MESSAGE_TYPES,
   // Creating, changing and deleting helpers, zones and people, and the
   // general settings: Home Assistant refuses them to non-administrators too.
   ...HA_COLLECTION_WRITE_TYPES,

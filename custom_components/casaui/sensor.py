@@ -23,6 +23,7 @@ from .device_entity import CasaUiDeviceEntity, async_setup_device_entities
 from .devices import SCREEN_STATES, DevicesController
 from .digi_entities import async_add_digi_sensors
 from .ebloc_entities import async_add_ebloc_sensors
+from .vehicles_entities import async_add_vehicle_sensors
 
 
 async def async_setup_entry(
@@ -39,6 +40,8 @@ async def async_setup_entry(
     async_add_ebloc_sensors(hass, entry, async_add_entities)
     # The DIGI accounts' sensors, each under its subentry.
     async_add_digi_sensors(hass, entry, async_add_entities)
+    # The cars' papers, each with its expiry date (vehicles.py).
+    async_add_vehicle_sensors(hass, entry, async_add_entities)
 
 
 class ConsumablesSensor(SensorEntity):

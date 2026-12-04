@@ -8,13 +8,15 @@ import type { TranslationKey } from '../../../i18n/translations';
 
 export const SERVICES_ROUTE = '/settings/services';
 
-export const SERVICE_PROVIDERS = ['ebloc', 'hidroelectrica', 'digi'] as const;
+export const SERVICE_PROVIDERS = ['ebloc', 'hidroelectrica', 'digi', 'masina'] as const;
 export type ServiceProvider = (typeof SERVICE_PROVIDERS)[number];
 
 export type ServiceProviderInfo = {
   id: ServiceProvider;
   /** The provider's own name, the same in every language. */
   name: string;
+  /** For a section that is no provider of its own (the car), its name in the reader's language. */
+  nameKey?: TranslationKey;
   /** What it brings to the house, in the reader's language. */
   descriptionKey: TranslationKey;
   /** The line under the title of its own page. */
@@ -30,6 +32,14 @@ export const SERVICE_PROVIDER_INFO: Record<ServiceProvider, ServiceProviderInfo>
     subtitleKey: 'hidroelectrica.subtitle',
   },
   digi: { id: 'digi', name: 'DIGI', descriptionKey: 'digi.rowSubtitle', subtitleKey: 'digi.subtitle' },
+  // The cars' papers (rovinietă, RCA, ITP): dates kept in Casa UI, with reminders.
+  masina: {
+    id: 'masina',
+    name: 'Mașină',
+    nameKey: 'vehicles.title',
+    descriptionKey: 'vehicles.rowSubtitle',
+    subtitleKey: 'vehicles.subtitle',
+  },
 };
 
 export function serviceProviderRoute(provider: ServiceProvider) {

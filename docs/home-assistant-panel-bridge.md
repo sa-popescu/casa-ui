@@ -171,6 +171,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ebloc/remove",
   "casaui/digi/list", "casaui/digi/sign_in", "casaui/digi/send_code", "casaui/digi/verify",
   "casaui/digi/address", "casaui/digi/remove",
+  "casaui/vehicles/list", "casaui/vehicles/save", "casaui/vehicles/remove",
   "casaui/calendar/events", "casaui/calendar/event/create", "casaui/calendar/event/update",
   "casaui/calendar/event/delete", "casaui/places/search",
   ...HA_COLLECTION_WS_TYPES,
@@ -1060,6 +1061,34 @@ const isValidDigiMessage = (message) => {
       return false;
   }
 };
+// The cars and their papers' dates (casaui/vehicles/*, custom_components/casaui/vehicles.py),
+// administrators only on the integration's side.
+const VEHICLE_ID = /^[a-f0-9]{8}$/;
+const VEHICLE_KINDS = ["rovinieta", "rca", "itp", "casco", "trusa", "extinctor"];
+const isValidVehiclesMessage = (message) => {
+  const exactly = (value, keys, optional = []) => Object.keys(value).every((key) => keys.includes(key) || optional.includes(key)) &&
+    keys.every((key) => key in value);
+  const text = (value, max) => typeof value === "string" && value.length <= max && !/[\u0000-\u001f\u007f]/.test(value);
+  const documents = (value) => isRecord(value) && Object.entries(value).every(([kind, item]) =>
+    VEHICLE_KINDS.includes(kind) && isRecord(item) && exactly(item, ["expires"], ["note"]) &&
+    (item.expires === null || (typeof item.expires === "string" && /^\d{4}-\d{2}-\d{2}$/.test(item.expires))) &&
+    (item.note === undefined || text(item.note, 120)));
+  switch (message.type) {
+    case "casaui/vehicles/list":
+      return exactly(message, ["type"]);
+    case "casaui/vehicles/save":
+      // Exactly { type, name, plate, vin, reminders, documents }, with vehicle_id to replace that car.
+      return exactly(message, ["type", "name", "plate", "vin", "reminders", "documents"], ["vehicle_id"]) &&
+        (message.vehicle_id === undefined || (typeof message.vehicle_id === "string" && VEHICLE_ID.test(message.vehicle_id))) &&
+        text(message.name, 40) && typeof message.plate === "string" && message.plate.trim().length >= 2 && text(message.plate, 16) &&
+        text(message.vin, 17) && typeof message.reminders === "boolean" && documents(message.documents);
+    case "casaui/vehicles/remove":
+      // Exactly { type, vehicle_id }.
+      return exactly(message, ["type", "vehicle_id"]) && typeof message.vehicle_id === "string" && VEHICLE_ID.test(message.vehicle_id);
+    default:
+      return false;
+  }
+};
 // The calendars' events, and adding, changing, deleting one (casaui/calendar/*,
 // custom_components/casaui/calendar_ws.py). The integration checks who may read
 // or change each calendar.
@@ -1109,6 +1138,7 @@ const isValidWsMessage = (message) => {
   if (message.type.startsWith("casaui/ha/")) return isValidHaAdminMessage(message);
   if (message.type.startsWith("casaui/ebloc/")) return isValidEblocMessage(message);
   if (message.type.startsWith("casaui/digi/")) return isValidDigiMessage(message);
+  if (message.type.startsWith("casaui/vehicles/")) return isValidVehiclesMessage(message);
   if (message.type.startsWith("casaui/calendar/") || message.type === "casaui/places/search") return isValidCalendarMessage(message);
   if (HA_COLLECTION_WS_TYPES.includes(message.type)) return isValidHaCollectionMessage(message);
   if (message.type.startsWith("casaui/music/")) return isValidMusicMessage(message);
@@ -2074,6 +2104,16 @@ The DIGI România accounts too (`custom_components/casaui/digi_ws.py`, Settings 
 
 A step is `{ login_id, step: "method", methods }`, `{ login_id, step: "code" }`, `{ login_id, step: "address", addresses }` or `{ step: "done", subentry_id }`. The password is never kept: the session's cookies are, apart from the entry. A refusal's message is its code (`invalid_auth`, `cannot_connect`, `code_not_sent`, `invalid_code`, `expired`, `already_configured`, `wrong_account`, `not_found`, `not_loaded`), worded by the app (`src/services/digiProtocol.ts`).
 
+The cars and when their papers expire (`custom_components/casaui/vehicles.py`, Settings › Accounts and services › Car), administrators only. The official checks all ask for a captcha, so the dates are written here and Casa UI reminds the house each morning, 30, 7, 1 and 0 days before:
+
+| Command | Shape | Answer |
+| --- | --- | --- |
+| `casaui/vehicles/list` | `{ type }` | `{ vehicles }`: each with its `vehicle_id`, name, plate, VIN, `reminders` and `documents` (`{ kind: { expires, note, days_left, entity_id } }`) |
+| `casaui/vehicles/save` | `{ type, vehicle_id?, name, plate, vin, reminders, documents }` | `{ vehicle_id }`; without `vehicle_id` it adds a car. `documents` is `{ kind: { expires, note? } }`, kind one of `rovinieta`, `rca`, `itp`, `casco`, `trusa`, `extinctor`, expires `YYYY-MM-DD` or null |
+| `casaui/vehicles/remove` | `{ type, vehicle_id }` | `{ removed }`; the car's device and sensors go with it |
+
+A refusal's message is its code (`invalid`, `already_configured`, `not_found`, `too_many`), worded by the app (`src/services/vehiclesProtocol.ts`).
+
 The house's calendars (`custom_components/casaui/calendar_ws.py`, the Calendar sheet and Home's calendar card). Reading needs the right to read a calendar, changing it the right to control it:
 
 | Command | Shape | Answer |
@@ -2086,4 +2126,4 @@ The house's calendars (`custom_components/casaui/calendar_ws.py`, the Calendar s
 
 `event` is `{ summary, start, end, all_day, location?, description? }`, and `scope` is `this` or `series`. A CalDAV calendar (iCloud) only supports adding in Home Assistant, so the integration changes and deletes its events itself, over the CalDAV connection Home Assistant holds (`calendar_caldav.py`). A refusal's message is its code (`not_found`, `read_only`, `invalid`, `event_missing`, `series_all_day`, `cannot_connect`, `unauthorized`), worded by the app (`src/services/calendarProtocol.ts`).
 
-The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`, `isValidDigiMessage`, `isValidCalendarMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. A setup step with a field Casa UI does not draw (a map, a duration, an area) opens Home Assistant's own dialog for that integration, in a frame below Casa UI's header (same origin, the reader's own session).
+The parent passes each only in exactly that shape (`isValidHaAdminMessage`, `isValidEblocMessage`, `isValidDigiMessage`, `isValidVehiclesMessage`, `isValidCalendarMessage`), and the app refuses the same messages (`src/services/haAdminProtocol.ts`). An older parent refuses them as not allowed, and the pages then ask for the latest Casa UI. A setup step with a field Casa UI does not draw (a map, a duration, an area) opens Home Assistant's own dialog for that integration, in a frame below Casa UI's header (same origin, the reader's own session).
