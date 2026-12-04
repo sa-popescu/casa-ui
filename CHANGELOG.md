@@ -18,6 +18,15 @@
 - `casaui.supervisor_report`: an assistant that fixed something by itself
   writes it in the same journal and push.
 
+## 1.29.4 - 2026-12-04
+
+### Fixed
+
+- After a restart of Home Assistant or HAOS the installed app no longer opens
+  on a bare "404: Not Found" (or the tunnel's 502/503 page) while Casa UI is
+  still loading. It shows "Casa pornește…" instead, asks the server again
+  every few seconds, and opens by itself once Home Assistant is ready.
+
 ## 1.29.3 - 2026-12-04
 
 ### Fixed
