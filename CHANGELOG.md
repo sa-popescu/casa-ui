@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.33.1 - 2026-12-05
+
+### Fixed
+
+- The supervisor's AI never disables a camera, a media player, a lock, a
+  thermostat or a cover any more: a camera can be cast to the TV, which no
+  automation or Casa UI page shows (it disabled the SD Direct stream).
+- A fix is no longer judged "still happening" because of errors logged while
+  it was being applied; the look after a fix only sets the new baseline.
+- Undoing a disabled entity brings it back at once (its integration is
+  reloaded), not after Home Assistant's own half-minute wait.
+
 ## 1.33.0 - 2026-12-05
 
 ### Changed

@@ -98,6 +98,14 @@ RELOAD_DOMAINS = (
 # Integrations the AI never reloads (a reload would stop the supervisor
 # itself, or Home Assistant's own plumbing).
 NEVER_TOUCH = frozenset({"casaui", "hassio", "backup", "cloud", "homeassistant", "mcp_server"})
+# Entities a person watches or that something outside Home Assistant's own
+# references may play (a camera cast to the TV): never disabled.
+NEVER_DISABLE = frozenset(
+    {
+        "camera", "media_player", "alarm_control_panel", "lock", "climate", "cover", "person", "zone",
+        "automation", "script", "ai_task", "siren", "water_heater", "vacuum", "valve",
+    }
+)
 
 # A lookahead, so "stream.camera.x" still yields camera.x.
 ENTITY_ID = re.compile(r"(?=\b([a-z_]{2,32})\.([a-z0-9_]{1,200})\b)")
@@ -174,6 +182,10 @@ def observe(issues: dict[str, dict[str, Any]], observations: Iterable[Observatio
             issue["entry_id"] = item.entry_id
         if item.logger:
             issue["logger"] = item.logger
+        if issue.pop("settle", False) and item.kind == "log":
+            # The first look after a fix can still count errors logged while
+            # the fix was being applied: it sets the new baseline only.
+            active = False
         if active:
             issue["last_active"] = stamp
             issue["looks"] = int(issue.get("looks") or 0) + 1
@@ -208,8 +220,7 @@ def verify(issues: dict[str, dict[str, Any]], now: datetime) -> list[Verdict]:
             if acted is None or now - acted < VERIFY_AFTER:
                 continue
             attempts = issue.setdefault("attempts", [])
-            # The look right after the action can still see the old count grow.
-            if _active_since(issue, acted + timedelta(minutes=2)):
+            if _active_since(issue, acted):
                 if attempts:
                     attempts[-1]["result"] = "failed"
                 if len(attempts) >= MAX_ATTEMPTS:
@@ -467,8 +478,8 @@ def parse(data: Any, allowed: Allowed) -> Choice | None:
         return refuse(f"cannot reload {target}")
     if action == "restart_addon" and target not in allowed.addons:
         return refuse(f"no such add-on {target}")
-    if action == "disable_entity" and target not in allowed.entities:
-        return refuse(f"no such entity {target}")
+    if action == "disable_entity" and (target not in allowed.entities or str(target).split(".", 1)[0] in NEVER_DISABLE):
+        return refuse(f"{target} may not be disabled")
     if action == "edit_config":
         path = str(data.get("path") or "").strip()
         find = _strip_fence(str(data.get("find") or ""))
