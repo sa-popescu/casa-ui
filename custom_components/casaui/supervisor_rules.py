@@ -62,7 +62,12 @@ OFF_IS_NORMAL = frozenset(
 )
 # Never touched by the supervisor: Casa UI itself (a reload would stop the
 # supervisor mid-run) and what Home Assistant needs to run at all.
-NEVER_RELOAD = frozenset({"casaui", "hassio", "backup", "cloud", "homeassistant", "mcp_server"})
+CORE_DOMAINS = frozenset({"casaui", "hassio", "backup", "cloud", "homeassistant", "mcp_server"})
+# Integrations a reload harms. gree_custom deletes every entity of a device
+# it cannot reach when it is reloaded, and never binds to it again (the A/C's
+# Wi-Fi was down on Dec 5, 2026 and two reloads emptied it).
+RELOAD_HARMS = frozenset({"gree_custom"})
+NEVER_RELOAD = CORE_DOMAINS | RELOAD_HARMS
 # Helpers built from other entities: all unavailable means their sources are,
 # and reloading the helper never helps (a light group kept being reloaded).
 DERIVED = frozenset(
@@ -85,6 +90,13 @@ PUSH_LIST = 3
 # AI_MIN_GAP (supervisor_fixer.py chooses the problem).
 AI_DAILY_LIMIT = 30
 AI_MIN_GAP = timedelta(minutes=10)
+# Questions the owner asks from Settings (supervisor_ask) may use this many
+# more calls a day, without the gap; they count for the looks' limit too.
+ASK_DAILY_LIMIT = 30
+AI_CALLS_KEPT = AI_DAILY_LIMIT + ASK_DAILY_LIMIT
+# What the owner and the AI said to each other, newest last.
+MAX_CHAT = 40
+WARNING_LEVELS = frozenset({"WARNING"})
 
 OUTCOMES = ("fixed", "failed", "reported")
 SOURCES = ("casaui", "ai")
@@ -136,7 +148,7 @@ class Memory:
             seen_log=strings(data.get("seen_log"))[-MAX_SEEN:],
             seen_repairs=strings(data.get("seen_repairs"))[-MAX_SEEN:],
             ignored=strings(data.get("ignored")),
-            ai_calls=strings(data.get("ai_calls"))[-AI_DAILY_LIMIT:],
+            ai_calls=strings(data.get("ai_calls"))[-AI_CALLS_KEPT:],
             issues={
                 str(key): value
                 for key, value in (data.get("issues") or {}).items()
@@ -153,7 +165,7 @@ class Memory:
             "seen_log": self.seen_log[-MAX_SEEN:],
             "seen_repairs": self.seen_repairs[-MAX_SEEN:],
             "ignored": self.ignored,
-            "ai_calls": self.ai_calls[-AI_DAILY_LIMIT:],
+            "ai_calls": self.ai_calls[-AI_CALLS_KEPT:],
             "issues": self.issues,
         }
 
@@ -356,6 +368,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "log_error": "Eroare nouă în jurnal ({name}): {text}",
         "repair": "Reparație nouă în Home Assistant: {text}",
         "more": "Și încă {count}.",
+        "ask.nothing": "Nu văd nicio eroare sau avertisment în jurnal acum și toate integrările merg.",
+        "ask.fixing": "{name}: am intervenit deja; verific în câteva minute dacă a trecut.",
+        "ask.fixed": "{name}: rezolvat, nu a mai apărut.",
+        "ask.muted": "Am lăsat deoparte {count} mesaje pe care le-am găsit inofensive.",
+        "ask.more": "Mai sunt {count}; scrie-mi din nou și mă uit și la ele.",
+        "ask.limit": "Am atins limita de întrebări către AI pentru azi; mâine pot din nou.",
+        "ask.no_answer": "{name}: AI-ul nu a răspuns acum (rețeaua sau limita Gemini). Încearcă din nou peste un minut.",
+        "ask.failed": "Nu a mers: {error}",
+        "ask.silent": "AI-ul nu a răspuns acum (rețeaua sau limita Gemini). Încearcă din nou peste un minut.",
+        "ask.busy": "Asistentul AI încă răspunde la întrebarea anterioară.",
+        "ask.ai_off": "Asistentul AI este oprit.",
+        "ask.no_ai": "Nu există un asistent AI: adăugați întâi integrarea Google Gemini.",
     },
     "en": {
         "title.fixed": "Casa UI fixed something",
@@ -376,6 +400,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "log_error": "New error in the log ({name}): {text}",
         "repair": "New Home Assistant repair: {text}",
         "more": "And {count} more.",
+        "ask.nothing": "I see no error or warning in the log right now, and every integration works.",
+        "ask.fixing": "{name}: I already stepped in; checking in a few minutes whether it stopped.",
+        "ask.fixed": "{name}: fixed, it has not come back.",
+        "ask.muted": "I left aside {count} messages I found harmless.",
+        "ask.more": "{count} more; write to me again and I will look at them too.",
+        "ask.limit": "The AI's questions for today are used up; tomorrow I can again.",
+        "ask.no_answer": "{name}: the AI did not answer now (network or Gemini's limit). Try again in a minute.",
+        "ask.failed": "It did not work: {error}",
+        "ask.silent": "The AI did not answer now (network or Gemini's limit). Try again in a minute.",
+        "ask.busy": "The AI assistant is still answering the last question.",
+        "ask.ai_off": "The AI assistant is turned off.",
+        "ask.no_ai": "There is no AI assistant: add the Google Gemini integration first.",
     },
     "it": {
         "title.fixed": "Casa UI ha riparato qualcosa",
@@ -396,6 +432,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "log_error": "Nuovo errore nel registro ({name}): {text}",
         "repair": "Nuova riparazione di Home Assistant: {text}",
         "more": "E altri {count}.",
+        "ask.nothing": "Non vedo errori o avvisi nel registro ora, e tutte le integrazioni funzionano.",
+        "ask.fixing": "{name}: sono già intervenuto; tra qualche minuto controllo se è passato.",
+        "ask.fixed": "{name}: risolto, non è più comparso.",
+        "ask.muted": "Ho lasciato da parte {count} messaggi che ho trovato innocui.",
+        "ask.more": "Ce ne sono altri {count}; scrivimi di nuovo e guardo anche quelli.",
+        "ask.limit": "Le domande all'AI per oggi sono finite; domani posso di nuovo.",
+        "ask.no_answer": "{name}: l'AI non ha risposto ora (rete o limite di Gemini). Riprova tra un minuto.",
+        "ask.failed": "Non ha funzionato: {error}",
+        "ask.silent": "L'AI non ha risposto ora (rete o limite di Gemini). Riprova tra un minuto.",
+        "ask.busy": "L'assistente AI sta ancora rispondendo alla domanda precedente.",
+        "ask.ai_off": "L'assistente AI è spento.",
+        "ask.no_ai": "Non c'è un assistente AI: aggiungi prima l'integrazione Google Gemini.",
     },
     "fr": {
         "title.fixed": "Casa UI a réparé quelque chose",
@@ -416,6 +464,18 @@ TEXTS: dict[str, dict[str, str]] = {
         "log_error": "Nouvelle erreur dans le journal ({name}) : {text}",
         "repair": "Nouvelle réparation Home Assistant : {text}",
         "more": "Et {count} de plus.",
+        "ask.nothing": "Je ne vois aucune erreur ni aucun avertissement dans le journal, et toutes les intégrations fonctionnent.",
+        "ask.fixing": "{name} : je suis déjà intervenu ; je vérifie dans quelques minutes si c'est passé.",
+        "ask.fixed": "{name} : réparé, ce n'est pas revenu.",
+        "ask.muted": "J'ai laissé de côté {count} messages que j'ai jugés inoffensifs.",
+        "ask.more": "Il en reste {count} ; écris-moi à nouveau et je les regarde aussi.",
+        "ask.limit": "Les questions à l'IA pour aujourd'hui sont épuisées ; demain je pourrai à nouveau.",
+        "ask.no_answer": "{name} : l'IA n'a pas répondu (réseau ou limite de Gemini). Réessaie dans une minute.",
+        "ask.failed": "Ça n'a pas marché : {error}",
+        "ask.silent": "L'IA n'a pas répondu (réseau ou limite de Gemini). Réessaie dans une minute.",
+        "ask.busy": "L'assistant IA répond encore à la question précédente.",
+        "ask.ai_off": "L'assistant IA est désactivé.",
+        "ask.no_ai": "Il n'y a pas d'assistant IA : ajoutez d'abord l'intégration Google Gemini.",
     },
 }
 
@@ -479,10 +539,39 @@ def push_for(language: str | None, rows: list[Mapping[str, Any]]) -> tuple[str, 
 # --------------------------------------------------------------------- the AI
 
 
+def _recent_calls(memory: Memory, now: datetime) -> list[datetime]:
+    return [moment for moment in (_parse(value) for value in memory.ai_calls) if moment and now - moment < RELOAD_WINDOW]
+
+
 def ai_allowed(memory: Memory, now: datetime) -> bool:
-    recent = [moment for moment in (_parse(value) for value in memory.ai_calls) if moment and now - moment < RELOAD_WINDOW]
+    recent = _recent_calls(memory, now)
     if len(recent) >= AI_DAILY_LIMIT:
         return False
     return not any(now - moment < AI_MIN_GAP for moment in recent)
+
+
+def ask_allowed(memory: Memory, now: datetime) -> bool:
+    """One more AI call for the owner's question: no gap, a larger daily limit."""
+    return len(_recent_calls(memory, now)) < AI_CALLS_KEPT
+
+
+def chat_message(*, message_id: str, at: datetime, role: str, text: str, rows: Iterable[str] = ()) -> dict[str, Any]:
+    """One message of the conversation with the AI: the owner's, or the AI's
+    answer with the journal rows of what it did."""
+    message: dict[str, Any] = {
+        "id": message_id,
+        "at": at.isoformat(),
+        "role": "ai" if role == "ai" else "person",
+        "text": text.strip()[:4000],
+    }
+    rows = [row for row in rows if isinstance(row, str)]
+    if rows:
+        message["rows"] = rows[:12]
+    return message
+
+
+def add_chat(chat: list[dict[str, Any]], messages: Iterable[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Oldest first, at most MAX_CHAT."""
+    return (chat + list(messages))[-MAX_CHAT:]
 
 

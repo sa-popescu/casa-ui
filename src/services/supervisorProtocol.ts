@@ -14,10 +14,20 @@ export const HA_ADMIN_SUPERVISOR_SET_TYPE = 'casaui/ha/supervisor_set';
 export const HA_ADMIN_SUPERVISOR_RUN_TYPE = 'casaui/ha/supervisor_run';
 export const HA_ADMIN_SUPERVISOR_CLEAR_TYPE = 'casaui/ha/supervisor_clear';
 export const HA_ADMIN_SUPERVISOR_UNDO_TYPE = 'casaui/ha/supervisor_undo';
+// Writing to the AI: { type, message, mode? } ("chat": it answers and picks what
+// to work on; "fix": it works on every problem in the log now). The answer
+// comes at once with asking: true; the AI's reply joins chat when it is done.
+export const HA_ADMIN_SUPERVISOR_ASK_TYPE = 'casaui/ha/supervisor_ask';
+export const HA_ADMIN_SUPERVISOR_CHAT_CLEAR_TYPE = 'casaui/ha/supervisor_chat_clear';
+export const SUPERVISOR_ASK_MAX = 1000;
+export type SupervisorAskMode = 'chat' | 'fix';
 
 const ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const AI_TASK_ENTITY_ID = /^ai_task\.[a-z0-9_]{1,250}$/;
 const ROW_ID = /^[0-9a-f]{16}$/;
+// Line breaks and tabs are fine in a question; no other control characters.
+// eslint-disable-next-line no-control-regex
+const ASK_CONTROL = /[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/;
 const SUPERVISOR_SET_KEYS = ['enabled', 'ignore', 'unignore', 'ai_enabled', 'ai_entity'] as const;
 
 /** { type } and at least one of the settings, each of its own type. */
@@ -48,6 +58,22 @@ export function isValidSupervisorUndoMessage(message: Record<string, unknown>): 
   );
 }
 
+/** { type, message, mode? }: a question of 1 to 1000 characters, chat or fix. */
+export function isValidSupervisorAskMessage(message: Record<string, unknown>): boolean {
+  const keys = Object.keys(message);
+  const text = message.message;
+  return (
+    keys.includes('type') &&
+    keys.includes('message') &&
+    keys.every((key) => key === 'type' || key === 'message' || key === 'mode') &&
+    typeof text === 'string' &&
+    text.trim().length >= 1 &&
+    text.length <= SUPERVISOR_ASK_MAX &&
+    !ASK_CONTROL.test(text) &&
+    (!('mode' in message) || message.mode === 'chat' || message.mode === 'fix')
+  );
+}
+
 const str = (value: unknown): string | null => (typeof value === 'string' ? value : null);
 const num = (value: unknown): number | null => (typeof value === 'number' && Number.isFinite(value) ? value : null);
 
@@ -68,11 +94,24 @@ export type SupervisorRow = {
   undoable: boolean;
 };
 
+/** One message of the conversation with the AI, oldest first. */
+export type SupervisorChatMessage = {
+  id: string;
+  at: string | null;
+  role: 'person' | 'ai';
+  text: string;
+  /** The journal rows of what the AI did for this answer. */
+  rows: string[];
+};
+
 export type SupervisorState = {
   enabled: boolean;
   lastRun: string | null;
   intervalMinutes: number;
   journal: SupervisorRow[];
+  chat: SupervisorChatMessage[];
+  /** The AI is still answering the last question. */
+  asking: boolean;
   ignored: Array<{ entryId: string; title: string }>;
   ai: {
     enabled: boolean;
@@ -117,12 +156,25 @@ export function parseSupervisor(value: unknown): SupervisorState | null {
           : [],
       )
     : [];
+  const chat: SupervisorChatMessage[] = [];
+  for (const item of Array.isArray(value.chat) ? value.chat : []) {
+    if (!isRecord(item) || typeof item.id !== 'string' || typeof item.text !== 'string') continue;
+    chat.push({
+      id: item.id,
+      at: str(item.at),
+      role: item.role === 'ai' ? 'ai' : 'person',
+      text: item.text,
+      rows: Array.isArray(item.rows) ? item.rows.filter((row): row is string => typeof row === 'string') : [],
+    });
+  }
   const ai = isRecord(value.ai) ? value.ai : {};
   return {
     enabled: value.enabled !== false,
     lastRun: str(value.last_run),
     intervalMinutes: num(value.interval_minutes) ?? 5,
     journal,
+    chat,
+    asking: value.asking === true,
     ignored,
     ai: {
       enabled: ai.enabled !== false,

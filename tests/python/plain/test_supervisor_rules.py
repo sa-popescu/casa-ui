@@ -174,3 +174,45 @@ def test_the_ai_summary_leads_the_push_with_its_own_title() -> None:
 
     assert title == "Asistentul AI a intervenit"
     assert message.splitlines()[0] == "Am reîncărcat ZHA."
+
+
+def test_the_owner_s_questions_have_their_own_allowance_and_a_short_conversation() -> None:
+    from casaui_plain.supervisor_rules import (
+        AI_CALLS_KEPT,
+        AI_DAILY_LIMIT,
+        MAX_CHAT,
+        add_chat,
+        ai_allowed,
+        ask_allowed,
+        chat_message,
+        say,
+    )
+
+    looks_used = Memory(ai_calls=[(NOW - timedelta(hours=1)).isoformat()] * AI_DAILY_LIMIT)
+    assert not ai_allowed(looks_used, NOW) and ask_allowed(looks_used, NOW)
+    # No gap for a question.
+    assert ask_allowed(Memory(ai_calls=[NOW.isoformat()]), NOW)
+    assert not ask_allowed(Memory(ai_calls=[NOW.isoformat()] * AI_CALLS_KEPT), NOW)
+    # Every call of the day is kept, so the larger limit holds after a restart.
+    kept = Memory.from_dict(Memory(ai_calls=[NOW.isoformat()] * (AI_CALLS_KEPT + 5)).to_dict())
+    assert len(kept.ai_calls) == AI_CALLS_KEPT
+
+    person = chat_message(message_id="a" * 16, at=NOW, role="someone", text="  Rezolvă erorile  ")
+    assert person == {"id": "a" * 16, "at": NOW.isoformat(), "role": "person", "text": "Rezolvă erorile"}
+    answer = chat_message(message_id="b" * 16, at=NOW, role="ai", text="Gata.", rows=["r1", 5, "r2"])
+    assert answer["role"] == "ai" and answer["rows"] == ["r1", "r2"]
+
+    chat: list = []
+    for index in range(MAX_CHAT + 3):
+        chat = add_chat(chat, [chat_message(message_id=str(index), at=NOW, role="person", text=str(index))])
+    assert len(chat) == MAX_CHAT and chat[-1]["text"] == str(MAX_CHAT + 2)
+
+    assert say("ro", "ask.fixing", name="Gree").startswith("Gree: am intervenit deja")
+    for language in ("ro", "en", "it", "fr"):
+        assert say(language, "ask.more", count=2) and say(language, "ask.no_answer", name="x")
+
+
+def test_gree_is_never_reloaded_a_reload_empties_it_while_the_ac_is_out_of_reach() -> None:
+    gone = (("unavailable", LONG_AGO),)
+    entries = [entry("ac", "gree_custom", entities=gone), entry("ac2", "gree_custom", state="setup_retry")]
+    assert plan_entries(entries, Memory(), NOW, {"ac2": LONG_AGO}) == []

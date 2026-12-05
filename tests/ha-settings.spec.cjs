@@ -352,6 +352,42 @@ for (const shell of [
   });
 }
 
+for (const shell of [
+  { name: 'desktop', viewport: VIEWPORTS.desktop, phone: false },
+  { name: 'phone', viewport: VIEWPORTS.phone, phone: true },
+]) {
+  test(`${shell.name}: the supervisor's AI is asked from the log, answers a question and its fix is undone`, async ({ page }) => {
+    const app = await openPanel(page, { viewport: shell.viewport });
+    await navigate(app, 'Settings', { phone: shell.phone });
+    const main = app.getByRole('main');
+
+    // "Fix with AI" on the log hands every problem to the AI and opens its page.
+    await openSetting(app, 'Errors and warnings');
+    await main.getByRole('button', { name: 'Fix with AI' }).click();
+    await expect(app.getByRole('heading', { level: 1, name: 'Supervisor' })).toBeVisible();
+    await expect(main.getByText('Look at the errors in the log now and fix them.')).toBeVisible();
+    await expect(main.getByText(/^• Tuya kept timing out; I reloaded it\.\n• Device 0x4a21/)).toBeVisible({ timeout: 15_000 });
+
+    // A question in the owner's words.
+    const box = main.getByRole('textbox', { name: 'Talk to the AI assistant' });
+    await box.fill('Why is Tuya down?');
+    await main.getByRole('button', { name: 'Send', exact: true }).click();
+    await expect(main.getByText('Why is Tuya down?')).toBeVisible();
+    await expect(box).toHaveValue('');
+    await expect(main.getByText(/^Tuya cannot reach its cloud/)).toBeVisible({ timeout: 15_000 });
+    expect(await hasNoHorizontalOverflow(page)).toBe(true);
+    await shot(page, `${shell.name}-supervisor-chat`);
+
+    // Each answer can take its change back.
+    await main.getByRole('button', { name: 'Undo the change' }).first().click();
+    await expect(main.getByText('Undone: Tuya kept timing out; I reloaded it.').first()).toBeVisible();
+    await expect(main.getByRole('button', { name: 'Undo the change' })).toHaveCount(1);
+
+    await main.getByRole('button', { name: 'Clear the conversation' }).click();
+    await expect(main.getByText('Why is Tuya down?')).toHaveCount(0);
+  });
+}
+
 test("a member is not offered Home Assistant's settings", async ({ page }) => {
   const app = await openPanel(page, { user: { is_admin: false, is_owner: false } });
   await navigate(app, 'Settings');

@@ -85,6 +85,8 @@ async def test_an_assistant_reports_into_the_same_journal(
         {"type": "casaui/ha/supervisor_run"},
         {"type": "casaui/ha/supervisor_clear"},
         {"type": "casaui/ha/supervisor_undo", "row_id": "0123456789abcdef"},
+        {"type": "casaui/ha/supervisor_ask", "message": "Rezolvă erorile"},
+        {"type": "casaui/ha/supervisor_chat_clear"},
     ],
 )
 async def test_a_member_is_refused(
@@ -101,13 +103,16 @@ async def test_a_member_is_refused(
     assert reply["error"]["code"] == "unauthorized"
 
 
-def _ai(hass: HomeAssistant, answers: list[dict[str, Any]]) -> list[dict[str, Any]]:
-    """An ai_task service answering `answers` in turn; answers what it was asked."""
+def _ai(hass: HomeAssistant, answers: list[dict[str, Any]], gate: Any = None) -> list[dict[str, Any]]:
+    """An ai_task service answering `answers` in turn (each once `gate`, an
+    asyncio.Event, is set, when there is one); answers what it was asked."""
     from homeassistant.core import ServiceCall, SupportsResponse
 
     asked: list[dict[str, Any]] = []
 
     async def generate(call: ServiceCall) -> dict[str, Any]:
+        if gate is not None:
+            await gate.wait()
         asked.append(dict(call.data))
         return {"conversation_id": "c", "data": answers[min(len(asked), len(answers)) - 1]}
 
@@ -290,3 +295,171 @@ async def test_an_entity_a_casa_ui_page_uses_is_never_offered_for_disabling(
 
     assert free == frozenset({"sensor.spare"})
 
+
+
+GREE_ERROR = {
+    "name": "custom_components.gree_custom",
+    "level": "ERROR",
+    "message": "Error setting up device f4911e3f3505",
+    "source": "custom_components/gree_custom/__init__.py:240",
+    "count": 4,
+}
+TEMPLATE_WARNING = {
+    "name": "homeassistant.helpers.template.extensions.devices",
+    "level": "WARNING",
+    "message": "A template reads device attribute 'config_entries', which is deprecated",
+    "source": "helpers/template/extensions/devices.py:167",
+    "count": 1,
+}
+
+
+async def test_the_owner_writes_to_the_ai_and_it_works_on_what_the_question_is_about(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator
+) -> None:
+    import asyncio
+
+    from homeassistant.core import ServiceCall
+
+    gate = asyncio.Event()
+    asked = _ai(
+        hass,
+        [
+            {"reply": "Aerul Gree nu răspunde; mă uit la el.", "fix": "1"},
+            {"summary": "Am reîncărcat automatizările.", "action": "reload_yaml", "target": "automation"},
+        ],
+        gate,
+    )
+    reloads: list[str] = []
+
+    async def reload_automations(call: ServiceCall) -> None:
+        reloads.append("automation")
+
+    hass.services.async_register("automation", "reload", reload_automations)
+    supervisor = supervisor_of(hass)
+    client = await hass_ws_client(hass)
+
+    with patch.object(supervisor_module, "_log_rows", return_value=[TEMPLATE_WARNING, GREE_ERROR]):
+        await client.send_json_auto_id({"type": "casaui/ha/supervisor_ask", "message": "  Uită-te acum la aer  "})
+        reply = await client.receive_json()
+        assert reply["success"], reply
+        assert reply["result"]["asking"] is True
+        assert reply["result"]["chat"][-1]["role"] == "person"
+        assert reply["result"]["chat"][-1]["text"] == "Uită-te acum la aer"
+
+        await client.send_json_auto_id({"type": "casaui/ha/supervisor_ask", "message": "Și acum?"})
+        busy = await client.receive_json()
+        assert not busy["success"] and busy["error"]["code"] == "busy"
+
+        gate.set()
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    # The question first, with every problem in the log (the warning too, after the error).
+    question = asked[0]["instructions"]
+    assert "Uită-te acum la aer" in question
+    assert question.index("1. [error] custom_components.gree_custom") < question.index("2. [warning]")
+    assert asked[0]["structure"].keys() == {"reply", "fix"}
+    # Then the one problem it chose, with the owner's words.
+    assert "Error setting up device f4911e3f3505" in asked[1]["instructions"]
+    assert "The owner asked you just now" in asked[1]["instructions"]
+    assert len(asked) == 2 and reloads == ["automation"]
+
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor"})
+    state = (await client.receive_json())["result"]
+    assert state["asking"] is False
+    answer = state["chat"][-1]
+    assert answer["role"] == "ai"
+    assert answer["text"].startswith("Aerul Gree nu răspunde; mă uit la el.\n• Am reîncărcat automatizările.")
+    fix = next(row for row in state["journal"] if row["kind"] == "ai_fix")
+    assert answer["rows"] == [fix["id"]]
+    assert supervisor.memory.issues[fix["issue"]]["status"] == "fixing"
+    # The warning is not taken up by the looks on their own.
+    warning = next(issue for issue in supervisor.memory.issues.values() if issue.get("level") == "WARNING")
+    assert warning["status"] == "watching"
+
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor_chat_clear"})
+    cleared = await client.receive_json()
+    assert cleared["success"] and cleared["result"]["chat"] == []
+
+
+async def test_fix_now_works_on_every_problem_and_leaves_the_harmless_aside_next_time(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry
+) -> None:
+    asked = _ai(
+        hass,
+        [
+            {"summary": "Aerul Gree e fără Wi-Fi; verifică-l.", "action": "none"},
+            {"summary": "Televizorul era în standby; inofensiv.", "action": "mute"},
+            {"summary": "Avertismentul vine dintr-un șablon rulat o dată.", "action": "mute"},
+            {"summary": "Tot fără Wi-Fi.", "action": "none"},
+        ],
+    )
+    supervisor = supervisor_of(hass)
+    tv = {"name": "homeassistant.components.androidtv.entity", "level": "ERROR", "message": "ADB timed out", "source": "e.py:70", "count": 2}
+
+    with patch.object(supervisor_module, "_log_rows", return_value=[TEMPLATE_WARNING, tv, GREE_ERROR]):
+        await supervisor.async_ask("Rezolvă erorile din jurnal", "fix")
+        await hass.async_block_till_done(wait_background_tasks=True)
+        # No question to read first: each problem, errors before the warning.
+        assert len(asked) == 3
+        assert all("Choose exactly ONE action" in item["instructions"] for item in asked)
+        assert "f4911e3f3505" in asked[0]["instructions"] and "ADB timed out" in asked[1]["instructions"]
+        assert supervisor.chat[-1]["text"].split("\n") == [
+            "• Aerul Gree e fără Wi-Fi; verifică-l.",
+            "• Televizorul era în standby; inofensiv.",
+            "• Avertismentul vine dintr-un șablon rulat o dată.",
+        ]
+
+        # Asked again: the two found harmless are only counted.
+        await supervisor.async_ask("Rezolvă erorile din jurnal", "fix")
+        await hass.async_block_till_done(wait_background_tasks=True)
+    assert len(asked) == 4
+    lines = supervisor.chat[-1]["text"].split("\n")
+    assert lines[0] == "• Tot fără Wi-Fi."
+    assert "2" in lines[1]
+
+
+async def test_a_question_needs_the_ai(hass: HomeAssistant, casaui_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator) -> None:
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor_ask", "message": "Rezolvă"})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "no_ai"
+
+    _ai(hass, [{"reply": "x"}])
+    supervisor_of(hass).ai_enabled = False
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor_ask", "message": "Rezolvă"})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "ai_off"
+
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor_ask", "message": "   "})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "invalid_format"
+
+
+async def test_an_integration_whose_device_is_out_of_reach_is_never_reloaded_by_the_ai(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry
+) -> None:
+    gree = MockConfigEntry(domain="gree_custom", title="Local-only Devices", state=ConfigEntryState.LOADED)
+    gree.add_to_hass(hass)
+    tapo = MockConfigEntry(domain="tapo", title="Tapo", state=ConfigEntryState.LOADED)
+    tapo.add_to_hass(hass)
+    asked = _ai(hass, [{"summary": "Reîncarc Tapo.", "action": "reload_entry", "target": tapo.entry_id}])
+    unreachable = {**GREE_ERROR, "message": "Error setting up device f4911e3f3505: Failed to communicate with device '192.168.0.56:7000' after 3 attempts"}
+    reloaded: list[str] = []
+
+    async def reload(entry_id: str) -> bool:
+        reloaded.append(entry_id)
+        return True
+
+    supervisor = supervisor_of(hass)
+    with (
+        patch.object(supervisor_module, "_log_rows", return_value=[unreachable]),
+        patch.object(hass.config_entries, "async_reload", reload),
+    ):
+        await supervisor.async_ask("Rezolvă erorile din jurnal", "fix")
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert len(asked) == 1 and "reload_entry" not in asked[0]["instructions"]
+    assert gree.entry_id not in asked[0]["instructions"]
+    assert reloaded == []
+    fix = supervisor.journal[0]
+    assert fix["kind"] == "ai_fix" and "refused" in fix["detail"]
