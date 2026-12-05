@@ -21,6 +21,12 @@ an undo for every change, and in one push to the administrators, through
 casaui.notify, whose tap opens the journal. The rules are in
 supervisor_rules.py.
 
+The owner can also write to the AI (Settings > System > Supervisor, or "Fix
+with AI" on the log page): it reads the question with every problem in the
+log right now, warnings too, answers, and works on the problems the question
+is about, with the same actions and the same undo. The answer and the rows of
+what it did come back as a conversation.
+
 An assistant that fixes something itself (the scheduled Claude session, with
 the "Casa UI diagnostics" tools) reports it through the
 ``casaui.supervisor_report`` action: the same journal, the same push.
@@ -34,6 +40,11 @@ Commands, administrators only:
 * ``casaui/ha/supervisor_clear`` empties the journal.
 * ``casaui/ha/supervisor_undo`` ``{row_id}`` takes back the AI's change of one
   journal row.
+* ``casaui/ha/supervisor_ask`` ``{message, mode?}`` writes to the AI ("chat":
+  it answers and picks what to work on; "fix": it works on every problem in
+  the log now) and answers at once with ``asking: true``; the AI's answer
+  joins ``chat`` when it is done.
+* ``casaui/ha/supervisor_chat_clear`` empties the conversation.
 """
 
 from __future__ import annotations
@@ -60,7 +71,7 @@ from .const import DOMAIN
 from .ha_admin import _log_rows, _repair_rows
 from .ha_addons import _client as _supervisor_client
 from .supervisor_rules import (
-    AI_DAILY_LIMIT,
+    AI_CALLS_KEPT,
     INTERVAL,
     OUTCOMES,
     RELOAD_LIMIT,
@@ -71,7 +82,11 @@ from .supervisor_rules import (
     FAILED_STATES,
     LOG_LEVELS,
     NEVER_RELOAD,
+    WARNING_LEVELS,
+    add_chat,
     ai_allowed,
+    ask_allowed,
+    chat_message,
     forget_old,
     is_dark,
     journal_row,
@@ -108,6 +123,9 @@ RUN_TYPE = "casaui/ha/supervisor_run"
 CLEAR_TYPE = "casaui/ha/supervisor_clear"
 
 UNDO_TYPE = "casaui/ha/supervisor_undo"
+ASK_TYPE = "casaui/ha/supervisor_ask"
+CHAT_CLEAR_TYPE = "casaui/ha/supervisor_chat_clear"
+ASK_MODES = ("chat", "fix")
 # Casa UI's stores that only record what happened, not what is used.
 UNRELATED_STORES = frozenset({STORAGE_KEY, "casaui_device_log", "casaui_notifications_state"})
 AUDIT_NAME = "Casa UI supervisor"
@@ -153,6 +171,10 @@ class Supervisor:
         # None: the first ai_task entity there is (Google Gemini's, once added).
         self.ai_entity: str | None = None
         self.journal: list[dict[str, Any]] = []
+        # The owner's questions and the AI's answers, oldest first.
+        self.chat: list[dict[str, Any]] = []
+        # A question is being answered (not stored: a restart ends it).
+        self.asking = False
         self.memory = Memory()
         self.last_run: str | None = None
         self._first_failed: dict[str, datetime] = {}
@@ -169,6 +191,8 @@ class Supervisor:
         self.ai_entity = data.get("ai_entity") if isinstance(data.get("ai_entity"), str) else None
         journal = data.get("journal")
         self.journal = [row for row in journal if isinstance(row, dict)] if isinstance(journal, list) else []
+        chat = data.get("chat")
+        self.chat = [item for item in chat if isinstance(item, dict)] if isinstance(chat, list) else []
         self.memory = Memory.from_dict(data.get("memory"))
         self.last_run = data.get("last_run") if isinstance(data.get("last_run"), str) else None
         self._loaded = True
@@ -180,6 +204,7 @@ class Supervisor:
                 "ai_enabled": self.ai_enabled,
                 "ai_entity": self.ai_entity,
                 "journal": self.journal,
+                "chat": self.chat,
                 "memory": self.memory.to_dict(),
                 "last_run": self.last_run,
             }
@@ -350,11 +375,17 @@ class Supervisor:
     # ------------------------------------------------------ the AI fixer
 
     def _observations(
-        self, views: list[EntryView], rows: list[dict[str, Any]], log_rows: list[Any], repairs: list[Any]
+        self,
+        views: list[EntryView],
+        rows: list[dict[str, Any]],
+        log_rows: list[Any],
+        repairs: list[Any],
+        levels: frozenset[str] = LOG_LEVELS,
     ) -> list[Observation]:
         observations = []
         for row in log_rows:
-            if str(row.get("level") or "").upper() not in LOG_LEVELS:
+            level = str(row.get("level") or "").upper()
+            if level not in levels:
                 continue
             name = str(row.get("name") or "")
             if name.startswith("custom_components.casaui.supervisor"):
@@ -364,7 +395,7 @@ class Supervisor:
                 Observation(
                     key=f"log:{log_key(row)}", kind="log", subject=name, message=str(row.get("message") or ""),
                     detail=str(row.get("exception") or "") or None, count=count if isinstance(count, int) else None,
-                    logger=name,
+                    logger=name, level=level,
                 )
             )
         # An entry the rules could not bring back, while it stays down.
@@ -400,9 +431,22 @@ class Supervisor:
         """Watch every issue, judge earlier fixes, and ask the AI about one."""
         issues = self.memory.issues
         fixer.observe(issues, self._observations(views, rows, _log_rows(self.hass) or [], repairs), now)
+        added = self._verdict_rows(fixer.verify(issues, now), now)
+        if not self.ai_enabled or not ai_allowed(self.memory, now):
+            return added
+        key = fixer.pick(issues, now, self.memory.ignored)
+        if key is None:
+            return added
+        row = await self._ask_ai(issues[key], views, now)
+        if row is not None:
+            added.append(row)
+        return added
+
+    def _verdict_rows(self, verdicts: list[fixer.Verdict], now: datetime) -> list[dict[str, Any]]:
+        """The journal rows of the fixes judged now."""
         language = self.hass.config.language
         added: list[dict[str, Any]] = []
-        for verdict in fixer.verify(issues, now):
+        for verdict in verdicts:
             issue = verdict.issue
             kind = {"fixed": "ai_verified", "retry": "ai_retry", "gave_up": "ai_gave_up"}[verdict.outcome]
             title_key = {"fixed": "ai.title.fixed", "retry": "ai.title.acted", "gave_up": "ai.title.failed"}[verdict.outcome]
@@ -416,14 +460,6 @@ class Supervisor:
                     detail=str(issue.get("message") or "") or None, issue=verdict.key,
                 )
             )
-        if not self.ai_enabled or not ai_allowed(self.memory, now):
-            return added
-        key = fixer.pick(issues, now, self.memory.ignored)
-        if key is None:
-            return added
-        row = await self._ask_ai(issues[key], views, now)
-        if row is not None:
-            added.append(row)
         return added
 
     def ai_entities(self) -> list[str]:
@@ -529,7 +565,9 @@ class Supervisor:
         ]
         return [f'{view.entry_id} {view.domain} "{view.title}" {view.state}' for view in (named or eligible)][:40]
 
-    async def _ask_ai(self, issue: dict[str, Any], views: list[EntryView], now: datetime) -> dict[str, Any] | None:
+    async def _ask_ai(
+        self, issue: dict[str, Any], views: list[EntryView], now: datetime, request: str | None = None
+    ) -> dict[str, Any] | None:
         entity_id = self._chosen_ai()
         if entity_id is None or not self.hass.services.has_service("ai_task", "generate_data"):
             return None
@@ -559,7 +597,7 @@ class Supervisor:
                         "task_name": "Casa UI supervisor",
                         "entity_id": entity_id,
                         "instructions": fixer.instructions(
-                            language, issue, excerpts, self._entry_lines(issue, views), addon_lines, can_change
+                            language, issue, excerpts, self._entry_lines(issue, views), addon_lines, can_change, request
                         ),
                         "structure": fixer.structure(),
                     },
@@ -630,6 +668,8 @@ class Supervisor:
         )
         if quiet:
             row["quiet"] = True
+        if outcome == "failed" and len(detail_lines) > 1:
+            row["error"] = detail_lines[1].strip("()")[:300]
         return row
 
     async def _act(self, choice: fixer.Choice) -> dict[str, Any] | None:
@@ -742,6 +782,175 @@ class Supervisor:
             await self.async_save()
         return new
 
+    # ------------------------------------------------- the owner's question
+
+    def _ask_observations(
+        self, views: list[EntryView], log_rows: list[Any], repairs: list[Any], now: datetime
+    ) -> tuple[list[Observation], list[str]]:
+        """Every problem there is right now, warnings too, and the keys of
+        those present (an entry only while it is down)."""
+        observations = self._observations(views, [], log_rows, repairs, LOG_LEVELS | WARNING_LEVELS)
+        seen = {item.key for item in observations}
+        for view in views:
+            key = f"entry:{view.entry_id}"
+            if view.disabled or view.domain in NEVER_RELOAD or key in seen:
+                continue
+            failed = view.state in FAILED_STATES
+            if failed or (view.state == "loaded" and is_dark(view, now)):
+                observations.append(
+                    Observation(
+                        key=key, kind="entry", subject=view.title,
+                        message=f"Integration {view.domain} \"{view.title}\" is {view.state}"
+                        + ("" if failed else ", every entity unavailable"),
+                        entry_id=view.entry_id,
+                    )
+                )
+        present = [item.key for item in observations if item.kind != "entry" or item.active]
+        return observations, present
+
+    def can_ask(self) -> str | None:
+        """Why a question cannot be asked now, or None."""
+        if not self.ai_enabled:
+            return "ai_off"
+        if self._chosen_ai() is None or not self.hass.services.has_service("ai_task", "generate_data"):
+            return "no_ai"
+        if self.asking:
+            return "busy"
+        return None
+
+    async def async_ask(self, message: str, mode: str = "chat") -> None:
+        """Notes the owner's question and answers it in the background."""
+        await self.async_load()
+        if reason := self.can_ask():
+            raise AskRefused(reason)
+        self.asking = True
+        self.chat = add_chat(self.chat, [chat_message(message_id=_new_id(), at=_now(), role="person", text=message)])
+        await self.async_save()
+        self.hass.async_create_background_task(self._answer(message, mode), "casaui supervisor question")
+
+    async def _answer(self, message: str, mode: str) -> None:
+        language = self.hass.config.language
+        lines: list[str] = []
+        row_ids: list[str] = []
+        try:
+            async with self._lock:
+                lines, row_ids = await self._work_on(message, mode)
+        except Exception:  # noqa: BLE001 - the owner gets an answer either way
+            _LOGGER.exception("The Casa UI supervisor could not answer a question")
+            lines = [say(language, "ask.silent")]
+        finally:
+            text = "\n".join(lines) or say(language, "ask.nothing")
+            reply = chat_message(message_id=_new_id(), at=_now(), role="ai", text=text, rows=row_ids)
+            self.chat = add_chat(self.chat, [reply])
+            self.asking = False
+            await self.async_save()
+
+    async def _work_on(self, message: str, mode: str) -> tuple[list[str], list[str]]:
+        """The answer's lines and the journal rows of what was done."""
+        language = self.hass.config.language
+        now = _now()
+        forget_old(self.memory, now)
+        views = self._entry_views()
+        try:
+            repairs = await _repair_rows(self.hass, language or "en")
+        except Exception as err:  # noqa: BLE001
+            _LOGGER.debug("The supervisor could not read the repairs: %s", err)
+            repairs = []
+        observations, present = self._ask_observations(views, _log_rows(self.hass) or [], repairs, now)
+        issues = self.memory.issues
+        fixer.observe(issues, observations, now)
+        rows = self._verdict_rows(fixer.verify(issues, now), now)
+        plan = fixer.ask_plan(issues, present, self.memory.ignored)
+        lines: list[str] = []
+        if mode == "fix":
+            selected = plan.order
+        elif not ask_allowed(self.memory, now):
+            lines.append(say(language, "ask.limit"))
+            selected = []
+        else:
+            routed = await self._route(message, plan.order, views, now)
+            if routed is None:
+                lines.append(say(language, "ask.silent"))
+                selected = []
+            else:
+                reply, chosen = routed
+                if reply:
+                    lines.append(reply)
+                selected = [plan.order[index] for index in chosen]
+        working = mode == "fix" or bool(selected)
+        split = fixer.split_selected(issues, selected)
+        row_ids: list[str] = []
+        for key in split.ask:
+            issue = issues[key]
+            if not ask_allowed(self.memory, _now()):
+                lines.append(say(language, "ask.limit"))
+                break
+            row = await self._ask_ai(issue, views, _now(), request=message)
+            if row is None:
+                lines.append("• " + say(language, "ask.no_answer", name=_short_subject(issue)))
+                continue
+            rows.append(row)
+            row_ids.append(row["id"])
+            text = str(row.get("message") or _short_subject(issue))
+            if row.get("error"):
+                text += " " + say(language, "ask.failed", error=row["error"])
+            lines.append(f"• {text}")
+        for key in split.fixing:
+            lines.append("• " + say(language, "ask.fixing", name=_short_subject(issues[key])))
+        for key in split.fixed:
+            lines.append("• " + say(language, "ask.fixed", name=_short_subject(issues[key])))
+        if working and split.more:
+            lines.append(say(language, "ask.more", count=split.more))
+        if working and plan.muted:
+            lines.append(say(language, "ask.muted", count=plan.muted))
+        if mode == "fix" and not plan.order:
+            lines.append(say(language, "ask.nothing"))
+        if rows:
+            self.journal = add_rows(self.journal, rows)
+        return lines, row_ids
+
+    async def _route(
+        self, message: str, order: list[str], views: list[EntryView], now: datetime
+    ) -> tuple[str, list[int]] | None:
+        """The AI reads the question with the problems: its reply, and what to work on."""
+        entity_id = self._chosen_ai()
+        if entity_id is None:
+            return None
+        issues = self.memory.issues
+        addons = await self._addons()
+        down = [
+            f'{view.entry_id} {view.domain} "{view.title}" {view.state}'
+            for view in views
+            if not view.disabled and (view.state != "loaded" or is_dark(view, now))
+        ]
+        recent = [_recent_line(row) for row in self.journal[:8]]
+        self.memory.ai_calls.append(now.isoformat())
+        try:
+            async with asyncio.timeout(AI_TIMEOUT):
+                answer = await self.hass.services.async_call(
+                    "ai_task",
+                    "generate_data",
+                    {
+                        "task_name": "Casa UI supervisor question",
+                        "entity_id": entity_id,
+                        "instructions": fixer.ask_instructions(
+                            self.hass.config.language,
+                            message,
+                            [fixer.issue_line(issues[key]) for key in order],
+                            down,
+                            [f"{slug} ({state})" if state else slug for slug, state in addons.items()],
+                            recent,
+                        ),
+                        "structure": fixer.ask_structure(),
+                    },
+                    blocking=True,
+                    return_response=True,
+                )
+        except Exception as err:  # noqa: BLE001 - said in the answer
+            _LOGGER.info("The supervisor's AI (%s) did not answer a question: %s", entity_id, err)
+            return None
+        return fixer.parse_ask((answer or {}).get("data"), len(order))
+
     # ------------------------------------------------------------ the push
 
     async def _admin_people(self) -> list[str]:
@@ -797,6 +1006,8 @@ class Supervisor:
             "last_run": self.last_run,
             "interval_minutes": int(INTERVAL.total_seconds() // 60),
             "journal": [_public(row) for row in self.journal],
+            "chat": self.chat,
+            "asking": self.asking,
             "ignored": ignored,
             "ai": {
                 "enabled": self.ai_enabled,
@@ -804,7 +1015,7 @@ class Supervisor:
                 "entities": self.ai_entities(),
                 "active": self._chosen_ai(),
                 "calls_today": len(self.memory.ai_calls),
-                "daily_limit": AI_DAILY_LIMIT,
+                "daily_limit": AI_CALLS_KEPT,
             },
         }
 
@@ -823,6 +1034,22 @@ def _short_subject(issue: dict[str, Any]) -> str:
         return str(issue.get("subject") or "")[:120]
     line = str(issue.get("message") or issue.get("subject") or "").split("\n", 1)[0].strip()
     return line if len(line) <= 120 else f"{line[:119]}…"
+
+
+def _recent_line(row: dict[str, Any]) -> str:
+    """One journal row as the AI reads it with a question."""
+    what = row.get("message") or row.get("subject") or ""
+    head = row.get("title") or row.get("kind") or ""
+    line = " ".join(f"{row.get('at', '')[:16]} {head}: {what} ({row.get('outcome')})".split())
+    return line[:300]
+
+
+class AskRefused(Exception):
+    """A question that cannot be asked now; the code says why."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
 
 
 def supervisor_of(hass: HomeAssistant) -> Supervisor:
@@ -916,6 +1143,39 @@ async def _ws_undo(hass: HomeAssistant, connection: websocket_api.ActiveConnecti
     connection.send_result(msg["id"], supervisor.answer())
 
 
+@websocket_api.websocket_command(
+    {
+        vol.Required("type"): ASK_TYPE,
+        vol.Required("message"): vol.All(cv.string, vol.Strip, vol.Length(min=1, max=1000)),
+        vol.Optional("mode", default="chat"): vol.In(ASK_MODES),
+    }
+)
+@websocket_api.async_response
+async def _ws_ask(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if _refuse(connection, msg):
+        return
+    supervisor = supervisor_of(hass)
+    try:
+        await supervisor.async_ask(msg["message"], msg["mode"])
+    except AskRefused as err:
+        connection.send_error(msg["id"], err.code, say(hass.config.language, f"ask.{err.code}"))
+        return
+    connection.send_result(msg["id"], supervisor.answer())
+
+
+@websocket_api.websocket_command({vol.Required("type"): CHAT_CLEAR_TYPE})
+@websocket_api.async_response
+async def _ws_chat_clear(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if _refuse(connection, msg):
+        return
+    supervisor = supervisor_of(hass)
+    await supervisor.async_load()
+    if not supervisor.asking:
+        supervisor.chat = []
+        await supervisor.async_save()
+    connection.send_result(msg["id"], supervisor.answer())
+
+
 def async_register_supervisor(hass: HomeAssistant) -> None:
     """The store, the commands and the report action, once per start."""
     supervisor = Supervisor(hass)
@@ -932,7 +1192,7 @@ def async_register_supervisor(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN, SERVICE_REPORT, report, schema=REPORT_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
-    for handler in (_ws_get, _ws_set, _ws_run, _ws_clear, _ws_undo):
+    for handler in (_ws_get, _ws_set, _ws_run, _ws_clear, _ws_undo, _ws_ask, _ws_chat_clear):
         websocket_api.async_register_command(hass, handler)
 
 

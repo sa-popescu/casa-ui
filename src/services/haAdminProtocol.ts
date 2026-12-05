@@ -3,11 +3,14 @@ import { HA_ADDON_MESSAGE_TYPES, isValidHaAddonMessage } from './haAddonsProtoco
 import { HA_SETUP_MESSAGE_TYPES, isValidHaSetupMessage } from './haSetupProtocol';
 import { HA_SYSTEM_MESSAGE_TYPES, isValidHaSystemMessage } from './haSystemProtocol';
 import {
+  HA_ADMIN_SUPERVISOR_ASK_TYPE,
+  HA_ADMIN_SUPERVISOR_CHAT_CLEAR_TYPE,
   HA_ADMIN_SUPERVISOR_CLEAR_TYPE,
   HA_ADMIN_SUPERVISOR_RUN_TYPE,
   HA_ADMIN_SUPERVISOR_SET_TYPE,
   HA_ADMIN_SUPERVISOR_TYPE,
   HA_ADMIN_SUPERVISOR_UNDO_TYPE,
+  isValidSupervisorAskMessage,
   isValidSupervisorSetMessage,
   isValidSupervisorUndoMessage,
 } from './supervisorProtocol';
@@ -61,6 +64,8 @@ export const HA_ADMIN_MESSAGE_TYPES = [
   HA_ADMIN_SUPERVISOR_RUN_TYPE,
   HA_ADMIN_SUPERVISOR_CLEAR_TYPE,
   HA_ADMIN_SUPERVISOR_UNDO_TYPE,
+  HA_ADMIN_SUPERVISOR_ASK_TYPE,
+  HA_ADMIN_SUPERVISOR_CHAT_CLEAR_TYPE,
   ...HA_ADDON_MESSAGE_TYPES,
   ...HA_SETUP_MESSAGE_TYPES,
   ...HA_SYSTEM_MESSAGE_TYPES,
@@ -92,6 +97,7 @@ const READ_ONLY_TYPES: ReadonlySet<string> = new Set([
   HA_ADMIN_SUPERVISOR_TYPE,
   HA_ADMIN_SUPERVISOR_RUN_TYPE,
   HA_ADMIN_SUPERVISOR_CLEAR_TYPE,
+  HA_ADMIN_SUPERVISOR_CHAT_CLEAR_TYPE,
 ]);
 
 function hasOnlyKeys(message: Record<string, unknown>, keys: readonly string[]) {
@@ -148,6 +154,8 @@ export function isValidHaAdminMessage(message: Record<string, unknown>): boolean
       return isValidSupervisorSetMessage(message);
     case HA_ADMIN_SUPERVISOR_UNDO_TYPE:
       return isValidSupervisorUndoMessage(message);
+    case HA_ADMIN_SUPERVISOR_ASK_TYPE:
+      return isValidSupervisorAskMessage(message);
     default:
       return isValidHaAddonMessage(message) || isValidHaSetupMessage(message) || isValidHaSystemMessage(message);
   }

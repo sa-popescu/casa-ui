@@ -19,6 +19,12 @@ The fixer then:
 4. a few looks later checks whether the issue stopped: fixed, or tried again
    with another action, at most MAX_ATTEMPTS times, then left to a person.
 
+The owner can also ask (Settings > System > Supervisor, or "Fix with AI" on
+the log page): the AI then reads the question with every problem in the log
+right now, warnings too, answers it, and works on the problems the question
+is about, up to ASK_ISSUES of them, with the same actions (ask_plan,
+ask_instructions, parse_ask).
+
 What the AI may do, and nothing else:
 
 * none / mute: nothing can be done from here (a device out of power) or the
@@ -145,6 +151,8 @@ class Observation:
     count: int | None = None
     entry_id: str | None = None
     logger: str | None = None
+    # A log line's level: WARNING issues are only looked at when the owner asks.
+    level: str | None = None
 
 
 def is_blip(text: str) -> bool:
@@ -182,6 +190,8 @@ def observe(issues: dict[str, dict[str, Any]], observations: Iterable[Observatio
             issue["entry_id"] = item.entry_id
         if item.logger:
             issue["logger"] = item.logger
+        if item.level:
+            issue["level"] = item.level
         if issue.pop("settle", False) and item.kind == "log":
             # The first look after a fix can still count errors logged while
             # the fix was being applied: it sets the new baseline only.
@@ -274,6 +284,8 @@ def pick(issues: Mapping[str, Mapping[str, Any]], now: datetime, ignored_entries
             continue
         if issue.get("kind") == "log" and issue.get("blip") and int(issue.get("looks") or 0) < BLIP_LOOKS:
             continue
+        if issue.get("level") == "WARNING":
+            continue
         # Entries and repairs first, then the log error that repeats most.
         rank = (0 if issue.get("kind") != "log" else 1, -int(issue.get("count") or 0), str(issue.get("first_seen")))
         candidates.append((rank, issue["key"]))
@@ -354,8 +366,9 @@ def instructions(
     entries: Iterable[str],
     addons: Iterable[str],
     can_change: bool,
+    request: str | None = None,
 ) -> str:
-    """What the AI is told about one issue."""
+    """What the AI is told about one issue (and, when the owner asked, their words)."""
     excerpts = list(excerpts)
     tried = [
         f"- {attempt.get('action')} {attempt.get('target') or ''}".rstrip() + f": {attempt.get('result') or 'pending'}"
@@ -379,9 +392,17 @@ def instructions(
                 "unique in the file; replace = what goes instead (valid YAML, same indentation). Use it to fix a "
                 "wrong or stale entity_id, device_id or service in an automation or script, or a broken template."
             )
+    asked = (
+        "The owner asked you just now to look at it, in these words: \"" + _one_line(request, 600) + "\". "
+        "Follow what they ask when it is in the list below.\n"
+        if request
+        else ""
+    )
     text = (
-        "You keep a Home Assistant installation healthy for its owner (Casa UI). One problem is still "
-        "happening. Choose exactly ONE action from the list that is likely to make it stop, and only one; "
+        "You keep a Home Assistant installation healthy for its owner (Casa UI). "
+        + ("One problem is in the log. " if request else "One problem is still happening. ")
+        + asked
+        + "Choose exactly ONE action from the list that is likely to make it stop, and only one; "
         "prefer the smallest change. Never invent ids: use only those shown here.\n"
         f"Write summary and explanation in {LANGUAGE_NAMES[_language(language)]}, informally, without markdown; "
         "summary is one or two short sentences for a phone notification saying what is wrong and what you did.\n\n"
@@ -420,6 +441,180 @@ def structure() -> dict[str, Any]:
         "replace": text("edit_config only: what goes instead."),
         "explanation": text("Why, and what a person should do if it does not help."),
     }
+
+
+# ------------------------------------------------------ the owner's question
+
+# Problems one question may send to the AI (one call each); the rest wait.
+ASK_ISSUES = 5
+# Problems the AI is shown, numbered, when it reads the question.
+ASK_LIST = 15
+ASK_FIX_ALL = re.compile(r"\b(all|toate|tutte|tous|toutes)\b", re.IGNORECASE)
+ASK_STATUS = {
+    "fixing": "a fix is being checked",
+    "fixed": "fixed earlier",
+    "advised": "you advised a person earlier",
+    "gave_up": "earlier fixes did not help",
+}
+
+
+def _one_line(text: Any, limit: int) -> str:
+    line = " ".join(str(text or "").split())
+    return line if len(line) <= limit else f"{line[: limit - 1]}…"
+
+
+def _rank(issue: Mapping[str, Any]) -> tuple[int, int, int, str]:
+    """Entries and repairs first, then errors, then warnings; the most frequent first."""
+    return (
+        0 if issue.get("kind") != "log" else 1,
+        1 if issue.get("level") == "WARNING" else 0,
+        -int(issue.get("count") or 0),
+        str(issue.get("first_seen")),
+    )
+
+
+@dataclass(frozen=True)
+class AskPlan:
+    """The problems in the log right now, for one question of the owner."""
+
+    # Most important first.
+    order: list[str]
+    # Marked harmless earlier: left aside, only counted.
+    muted: int
+
+
+def ask_plan(
+    issues: Mapping[str, Mapping[str, Any]], present: Iterable[str], ignored_entries: Iterable[str] = ()
+) -> AskPlan:
+    """Which of the issues seen right now the owner's question is about."""
+    ignored = set(ignored_entries)
+    keys: list[str] = []
+    muted = 0
+    for key in dict.fromkeys(present):
+        issue = issues.get(key)
+        if issue is None or issue.get("entry_id") in ignored:
+            continue
+        if issue.get("status") == "muted":
+            muted += 1
+            continue
+        keys.append(key)
+    keys.sort(key=lambda key: _rank(issues[key]))
+    return AskPlan(order=keys, muted=muted)
+
+
+@dataclass(frozen=True)
+class AskSplit:
+    # Sent to the AI, one call each, at most ASK_ISSUES.
+    ask: list[str]
+    # A fix of theirs is being checked: only said.
+    fixing: list[str]
+    # Fixed and not back since: only said.
+    fixed: list[str]
+    # Beyond ASK_ISSUES: for the next question.
+    more: int
+
+
+def split_selected(issues: Mapping[str, Mapping[str, Any]], selected: Iterable[str]) -> AskSplit:
+    ask: list[str] = []
+    fixing: list[str] = []
+    fixed: list[str] = []
+    more = 0
+    for key in dict.fromkeys(selected):
+        status = (issues.get(key) or {}).get("status")
+        if status == "fixing":
+            fixing.append(key)
+        elif status == "fixed":
+            fixed.append(key)
+        elif len(ask) < ASK_ISSUES:
+            ask.append(key)
+        else:
+            more += 1
+    return AskSplit(ask, fixing, fixed, more)
+
+
+def issue_line(issue: Mapping[str, Any]) -> str:
+    """One problem as the AI reads it with a question: what, where, how often, how it stands."""
+    level = issue.get("level") or ("error" if issue.get("kind") == "log" else issue.get("kind"))
+    parts = [f"[{str(level).lower()}] {issue.get('subject') or ''}: {_one_line(issue.get('message'), 220)}"]
+    if issue.get("count"):
+        parts.append(f"{issue['count']} times")
+    if status := ASK_STATUS.get(str(issue.get("status"))):
+        parts.append(status)
+    tried = [
+        f"{attempt.get('action')} {attempt.get('target') or ''}".strip() + f" ({attempt.get('result') or 'pending'})"
+        for attempt in issue.get("attempts") or []
+    ]
+    if tried:
+        parts.append("tried: " + ", ".join(tried[-3:]))
+    return " · ".join(parts)
+
+
+def ask_instructions(
+    language: str | None,
+    message: str,
+    problems: Iterable[str],
+    entries: Iterable[str],
+    addons: Iterable[str],
+    recent: Iterable[str],
+) -> str:
+    """What the AI is told when the owner writes to it."""
+    numbered = "\n".join(f"{index}. {line}" for index, line in enumerate(list(problems)[:ASK_LIST], 1))
+    text = (
+        "You keep a Home Assistant installation healthy for its owner (Casa UI). The owner wrote to you:\n"
+        f"\"{_one_line(message, 1000)}\"\n\n"
+        f"Answer them (reply) in {LANGUAGE_NAMES[_language(language)]}, informally, without markdown, in at most "
+        "five short sentences. Base the answer only on what is shown here, and say so when you cannot know. "
+        "Then say which of the numbered problems to work on now (fix): their numbers separated by commas, "
+        "\"all\", or nothing when the owner only asked a question or nothing needs work. Working on a problem "
+        "means a separate step chooses one action for it (reload an integration or YAML, restart an add-on, "
+        "disable an unused entity, edit a YAML file with a backup, or only advise a person); do not describe "
+        "those actions as done in your reply.\n\n"
+        "Problems in the log right now, most important first:\n" + (numbered or "(none)") + "\n\n"
+        "Integration entries that are not working (entry_id domain \"title\" state):\n"
+        + ("\n".join(list(entries)[:30]) or "(none)")
+        + "\nAdd-ons: "
+        + (", ".join(sorted(addons)) or "(none)")
+        + "\n"
+    )
+    recent = list(recent)[:8]
+    if recent:
+        text += "\nWhat the supervisor did lately, newest first:\n" + "\n".join(recent) + "\n"
+    return text[:16000]
+
+
+def ask_structure() -> dict[str, Any]:
+    """The answer ai_task.generate_data must give to the owner's question."""
+    return {
+        "reply": {
+            "description": "The answer to the owner, a few short sentences.",
+            "required": True,
+            "selector": {"text": {"multiline": True}},
+        },
+        "fix": {
+            "description": "Numbers of the problems to work on now, comma separated, all, or empty.",
+            "required": False,
+            "selector": {"text": {}},
+        },
+    }
+
+
+def parse_ask(data: Any, count: int) -> tuple[str, list[int]] | None:
+    """The reply and the 0-based indexes of the problems to work on, of the first `count`."""
+    if not isinstance(data, Mapping):
+        return None
+    reply = _strip_fence(str(data.get("reply") or "")).strip()
+    fix = str(data.get("fix") or "").strip()
+    chosen: list[int] = []
+    if ASK_FIX_ALL.search(fix):
+        chosen = list(range(min(count, ASK_LIST)))
+    else:
+        for number in re.findall(r"\d+", fix):
+            index = int(number) - 1
+            if 0 <= index < min(count, ASK_LIST) and index not in chosen:
+                chosen.append(index)
+    if not reply and not chosen:
+        return None
+    return reply[:2000], chosen
 
 
 @dataclass(frozen=True)

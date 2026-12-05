@@ -1,10 +1,11 @@
 // Casa UI's supervisor (custom_components/casaui/supervisor.py): every few
 // minutes it reloads the integrations that failed or went dark, reports new
 // errors and repairs, asks the AI (an ai_task entity, Google Gemini) about
-// what it could not fix, and pushes what it did. Here: on or off, the AI, and
-// the journal of everything it did, newest first.
+// what it could not fix, and pushes what it did. Here: on or off, the AI, a
+// conversation with the AI (HaSupervisorChat), and the journal of everything
+// it did, newest first.
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Bot, ChevronDown, ChevronUp } from 'lucide-react';
 import { GlassToggle } from '../../../components/ui/GlassToggle';
 import { useI18n } from '../../../i18n/I18nProvider';
@@ -21,9 +22,12 @@ import {
 import { STATUS_DOT, type StatusTone } from '../statusTone';
 import type { SettingsHouse } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton, useHaDateTime } from './HaAdminParts';
+import { HaSupervisorChat } from './HaSupervisorChat';
 import { useHaAdminAction, useHaAdminResource } from './useHaAdmin';
 
 const SUPERVISOR_MESSAGE = { type: HA_ADMIN_SUPERVISOR_TYPE };
+// While the AI answers a question, the page asks for its answer this often.
+const ASKING_POLL_MS = 3000;
 
 const OUTCOME_TONE: Record<SupervisorRow['outcome'], StatusTone> = { fixed: 'ok', failed: 'danger', reported: 'warn' };
 
@@ -58,6 +62,13 @@ export function HaSupervisorPage({ house }: { house: SettingsHouse }) {
   const [openId, setOpenId] = useState<string | null>(null);
   const dateTime = useHaDateTime();
   const rowText = useSupervisorRowText();
+  const asking = state.status === 'ready' && state.value.asking;
+
+  useEffect(() => {
+    if (!asking) return undefined;
+    const timer = window.setInterval(() => void refresh(), ASKING_POLL_MS);
+    return () => window.clearInterval(timer);
+  }, [asking, refresh]);
 
   if (state.status !== 'ready') return <HaAdminStatusNotice status={state.status} />;
   const value = state.value;
@@ -124,6 +135,9 @@ export function HaSupervisorPage({ house }: { house: SettingsHouse }) {
         </li>
       </ul>
 
+      <HaSupervisorChat value={value} action={action} refresh={refresh} onUndo={(rowId) => void undo(rowId)} />
+      <HaAdminFeedbackLine feedback={action.feedback} />
+
       {value.ignored.length > 0 ? (
         <section className="space-y-2">
           <p className="text-sm font-semibold">{t('haSettings.supervisor.ignored')}</p>
@@ -162,7 +176,6 @@ export function HaSupervisorPage({ house }: { house: SettingsHouse }) {
             </HaSmallButton>
           ) : null}
         </HaListHeader>
-        <HaAdminFeedbackLine feedback={action.feedback} />
         {value.journal.length > 0 ? (
           <ul className="dashboard-content-surface divide-y divide-[color:var(--ui-separator)] overflow-hidden rounded-xl">
             {value.journal.map((row) => {

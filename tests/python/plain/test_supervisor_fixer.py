@@ -6,19 +6,27 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 
 from casaui_plain.supervisor_fixer import (
+    ASK_ISSUES,
+    ASK_LIST,
     BLIP_LOOKS,
     MAX_ATTEMPTS,
     VERIFY_AFTER,
     Allowed,
     Observation,
     apply_edit,
+    ask_instructions,
+    ask_plan,
+    ask_structure,
     changes_today,
     instructions,
+    issue_line,
     observe,
     parse,
+    parse_ask,
     pick,
     reload_for,
     snippets,
+    split_selected,
     tokens_of,
     verify,
 )
@@ -198,3 +206,78 @@ def test_changes_are_counted_per_day_and_edits_reload_their_domain() -> None:
     }
     assert changes_today(issues, NOW) == 1
     assert (reload_for("automations.yaml"), reload_for("packages/x.yaml"), reload_for("scripts.yaml")) == ("automation", "all", "script")
+
+
+# ------------------------------------------------------ the owner's question
+
+
+def test_a_warning_is_looked_at_only_when_the_owner_asks() -> None:
+    issues: dict = {}
+    warning = Observation(key="log:w", kind="log", subject="template", message="deprecated", count=1, level="WARNING")
+    observe(issues, [warning], NOW)
+    assert issues["log:w"]["level"] == "WARNING"
+    assert pick(issues, NOW) is None
+    assert ask_plan(issues, ["log:w"]).order == ["log:w"]
+
+
+def test_a_question_is_about_what_is_in_the_log_now_most_important_first() -> None:
+    issues: dict = {}
+    observe(
+        issues,
+        [
+            Observation(key="log:w", kind="log", subject="template", message="deprecated", count=40, level="WARNING"),
+            Observation(key="log:few", kind="log", subject="gree", message="Error setting up", count=2, level="ERROR"),
+            Observation(key="log:many", kind="log", subject="androidtv", message="ADB timed out", count=9, level="ERROR"),
+            Observation(key="entry:e1", kind="entry", subject="Tapo", message="setup_error", entry_id="e1"),
+            Observation(key="entry:e2", kind="entry", subject="Ignorat", message="setup_error", entry_id="e2"),
+            log("log:muted"),
+        ],
+        NOW,
+    )
+    issues["log:muted"]["status"] = "muted"
+
+    plan = ask_plan(issues, ["log:w", "log:few", "log:many", "entry:e1", "entry:e2", "log:muted", "log:gone"], ["e2"])
+    assert plan.order == ["entry:e1", "log:many", "log:few", "log:w"]
+    assert plan.muted == 1
+
+
+def test_a_fix_being_checked_or_done_is_only_said_and_the_rest_waits() -> None:
+    issues = {f"k{index}": {"key": f"k{index}", "status": "watching"} for index in range(ASK_ISSUES + 2)}
+    issues["k0"]["status"] = "fixing"
+    issues["k1"]["status"] = "fixed"
+    issues["k2"]["status"] = "gave_up"
+
+    split = split_selected(issues, list(issues))
+    assert split.fixing == ["k0"] and split.fixed == ["k1"]
+    assert split.ask[0] == "k2" and len(split.ask) == ASK_ISSUES
+    assert split.more == len(issues) - 2 - ASK_ISSUES
+
+
+def test_the_ai_reads_the_question_with_the_problems_and_says_what_to_work_on() -> None:
+    issue = {
+        "kind": "log", "level": "ERROR", "subject": "custom_components.gree_custom", "count": 4, "status": "gave_up",
+        "message": "Error setting up device f4911e3f3505",
+        "attempts": [{"action": "reload_entry", "target": "e1", "result": "failed"}],
+    }
+    line = issue_line(issue)
+    assert line.startswith("[error] custom_components.gree_custom: Error setting up device")
+    assert "4 times" in line and "earlier fixes did not help" in line and "reload_entry e1 (failed)" in line
+
+    prompt = ask_instructions("ro", "Uită-te acum și rezolvă erorile", [line], ['e1 gree_custom "Gree" setup_retry'], ["a0d7b954_cloudflared (started)"], ["2026-12-05T18:00 ai_fix: x (reported)"])
+    assert "Romanian" in prompt and "Uită-te acum" in prompt and "1. [error]" in prompt
+    assert "setup_retry" in prompt and "cloudflared" in prompt and "ai_fix" in prompt
+    assert set(ask_structure()) == {"reply", "fix"}
+
+    assert parse_ask({"reply": "Aerul nu răspunde.", "fix": "2, 1, 9, 2"}, 3) == ("Aerul nu răspunde.", [1, 0])
+    assert parse_ask({"reply": "Le iau pe toate.", "fix": "toate"}, 3) == ("Le iau pe toate.", [0, 1, 2])
+    assert parse_ask({"reply": "x", "fix": "all"}, ASK_LIST + 5)[1] == list(range(ASK_LIST))
+    assert parse_ask({"reply": "Nu e nimic de făcut.", "fix": ""}, 3) == ("Nu e nimic de făcut.", [])
+    assert parse_ask({"reply": "", "fix": ""}, 3) is None
+    assert parse_ask("text", 3) is None
+
+
+def test_the_owner_s_words_reach_the_ai_working_on_one_problem() -> None:
+    issue = {"kind": "log", "subject": "automation", "message": "Device is off", "count": 1}
+    prompt = instructions("ro", issue, [], [], [], True, request="Nu mai opri camera de la TV")
+    assert "The owner asked you just now" in prompt and "Nu mai opri camera de la TV" in prompt
+    assert "The owner asked" not in instructions("ro", issue, [], [], [], True)

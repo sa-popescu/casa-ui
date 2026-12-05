@@ -1,16 +1,20 @@
 // The errors and warnings Home Assistant kept since it started (its
 // system_log), newest first: who logged it, how many times, the message and,
-// opened, the traceback. Copy one for a question; Clear empties the list.
+// opened, the traceback. Copy one for a question; Clear empties the list;
+// "Fix with AI" hands them all to the supervisor's AI and opens its page,
+// where its answer comes in.
 
 import { useState } from 'react';
-import { ChevronDown, ChevronUp, Copy } from 'lucide-react';
+import { Bot, ChevronDown, ChevronUp, Copy } from 'lucide-react';
 import { copyText } from '../../../components/settings/clientLogModel';
 import { useI18n } from '../../../i18n/I18nProvider';
 import { HA_ADMIN_LOG_CLEAR_TYPE, HA_ADMIN_LOG_TYPE, parseHaLog, type HaLogEntry } from '../../../services/haAdminProtocol';
+import { HA_ADMIN_SUPERVISOR_ASK_TYPE } from '../../../services/supervisorProtocol';
 import { STATUS_DOT } from '../statusTone';
 import type { SettingsHouse, SettingsNavigate } from '../settingsPageTypes';
 import { HaAdminFeedbackLine, HaAdminStatusNotice, HaListHeader, HaSmallButton, useHaDateTime } from './HaAdminParts';
 import { openHaEmbeddedPage } from './haEmbeddedOpen';
+import { haSettingsPageRoute } from './haSettingsRoutes';
 import { useHaAdminAction, useHaAdminResource } from './useHaAdmin';
 
 const LOG_MESSAGE = { type: HA_ADMIN_LOG_TYPE };
@@ -49,6 +53,12 @@ export function HaLogPage({ house, onNavigate }: { house: SettingsHouse; onNavig
     if (answer !== undefined) await refresh();
   };
 
+  const fixWithAi = async () => {
+    const message = t('haSettings.supervisor.chat.fixMessage');
+    const answer = await action.run('ai', { type: HA_ADMIN_SUPERVISOR_ASK_TYPE, message, mode: 'fix' }, null);
+    if (answer !== undefined) onNavigate(haSettingsPageRoute('supervisor'));
+  };
+
   const copy = async (entry: HaLogEntry) => {
     const copied = await copyText(formatHaLogEntry(entry));
     action.setFeedback({ tone: copied ? 'ok' : 'danger', text: t(copied ? 'haSettings.log.copied' : 'haSettings.log.copyFailed') });
@@ -74,6 +84,12 @@ export function HaLogPage({ house, onNavigate }: { house: SettingsHouse; onNavig
         ) : null}
       </HaListHeader>
       <div className="flex flex-wrap gap-2">
+        {state.value.entries.length > 0 ? (
+          <HaSmallButton busy={action.busyKey === 'ai'} disabled={action.busyKey !== null} onClick={() => void fixWithAi()}>
+            <Bot size={12} aria-hidden="true" />
+            {t('haSettings.log.fixWithAi')}
+          </HaSmallButton>
+        ) : null}
         {errors > 0 && errors < state.value.entries.length ? (
           <HaSmallButton onClick={() => setOnlyErrors((value) => !value)}>
             {onlyErrors ? t('haSettings.log.showAll') : t('haSettings.log.onlyErrors')}

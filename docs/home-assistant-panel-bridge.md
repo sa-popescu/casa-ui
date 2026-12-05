@@ -167,7 +167,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/network_adapters", "casaui/ha/voice", "casaui/ha/voice_preferred", "casaui/ha/voice_expose",
   "casaui/ha/template", "casaui/ha/action", "casaui/ha/server",
   "casaui/ha/supervisor", "casaui/ha/supervisor_set", "casaui/ha/supervisor_run", "casaui/ha/supervisor_clear",
-  "casaui/ha/supervisor_undo",
+  "casaui/ha/supervisor_undo", "casaui/ha/supervisor_ask", "casaui/ha/supervisor_chat_clear",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
   "casaui/digi/list", "casaui/digi/sign_in", "casaui/digi/send_code", "casaui/digi/verify",
@@ -185,6 +185,7 @@ const HA_ADMIN_BARE_TYPES = new Set([
   "casaui/ha/addons", "casaui/ha/store", "casaui/ha/flow_handlers", "casaui/ha/users",
   "casaui/ha/energy", "casaui/ha/network", "casaui/ha/voice",
   "casaui/ha/supervisor", "casaui/ha/supervisor_run", "casaui/ha/supervisor_clear",
+  "casaui/ha/supervisor_chat_clear",
 ]);
 // Home Assistant's add-ons (custom_components/casaui/ha_addons.py): these take { type, slug }.
 const HA_ADMIN_SLUG_TYPES = new Set([
@@ -984,6 +985,13 @@ const isValidHaAdminMessage = (message) => {
     case "casaui/ha/supervisor_undo":
       // Exactly { type, row_id }: a journal row's id, 16 hex digits.
       return exactly(["type", "row_id"]) && typeof message.row_id === "string" && /^[0-9a-f]{16}$/.test(message.row_id);
+    case "casaui/ha/supervisor_ask":
+      // { type, message, mode? }: a question to the AI, 1 to 1000 characters
+      // (line breaks allowed, no other control characters); mode chat or fix.
+      return within(["type", "message"], ["mode"]) && typeof message.message === "string" &&
+        message.message.trim().length >= 1 && message.message.length <= 1000 &&
+        !/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(message.message) &&
+        (!("mode" in message) || message.mode === "chat" || message.mode === "fix");
     case "casaui/ha/server":
       // Exactly { type, action }: check_config, reload_all or restart.
       return exactly(["type", "action"]) && HA_ADMIN_SERVER_ACTIONS.has(message.action);
@@ -2076,10 +2084,12 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/template` | `{ type, template }`, at most 20000 characters | `{ ok, result, truncated }`, or `{ ok: false, error }` (a render that would take over 5 seconds is `timeout`) |
 | `casaui/ha/action` | `{ type, domain, service, data? }`, data at most 32000 characters as JSON | `{ ok, response, truncated }`: what the action returned, run as this user |
 | `casaui/ha/server` | `{ type, action }`, one of `check_config`, `reload_all`, `restart` | `{ valid, errors, warnings }`; `{ ok }`; `{ ok, valid, errors, warnings }`, a restart only when the configuration checks out |
-| `casaui/ha/supervisor` | `{ type }` | `{ enabled, last_run, interval_minutes, journal, ignored, ai }`: what Casa UI's supervisor fixed and found, newest first (`custom_components/casaui/supervisor.py`) |
+| `casaui/ha/supervisor` | `{ type }` | `{ enabled, last_run, interval_minutes, journal, chat, asking, ignored, ai }`: what Casa UI's supervisor fixed and found, newest first, and the conversation with its AI, oldest first (`custom_components/casaui/supervisor.py`) |
 | `casaui/ha/supervisor_set` | `{ type }` and one or more of `enabled`, `ignore` / `unignore` (an entry_id), `ai_enabled`, `ai_entity` (an `ai_task.*` or null) | the same answer |
 | `casaui/ha/supervisor_run` | `{ type }` | `{ rows }`: it looks now; how many journal rows that added |
 | `casaui/ha/supervisor_clear` | `{ type }` | the same answer as `casaui/ha/supervisor`, with an empty journal |
+| `casaui/ha/supervisor_ask` | `{ type, message, mode? }` (`chat`, the default, or `fix`) | the same answer as `casaui/ha/supervisor`, with `asking: true` and the question last in `chat`; the AI's answer (`{ id, at, role: "ai", text, rows }`, `rows` naming the journal rows of what it did) joins `chat` when it is done. Errors: `busy`, `ai_off`, `no_ai` |
+| `casaui/ha/supervisor_chat_clear` | `{ type }` | the same answer, with an empty `chat` (unless a question is being answered) |
 | `casaui/ha/supervisor_undo` | `{ type, row_id }` | the same answer as `casaui/ha/supervisor`: the AI's change in that journal row taken back (a YAML file restored from its backup, an entity enabled again); rows that can be taken back carry `undoable: true` |
 
 The helpers, zones, people and general settings use Home Assistant's own commands, which it answers to administrators for every write: `<kind>/list`, `<kind>/create`, `<kind>/update` and `<kind>/delete` for `input_boolean`, `input_button`, `input_number`, `input_select`, `input_text`, `input_datetime`, `counter`, `timer`, `zone` and `person`, and `get_config` and `config/core/update`. The parent passes each only with the fields that kind takes, each of the right type (`HA_COLLECTIONS` and `isValidHaCollectionMessage`; the same table in `src/services/haCollectionsProtocol.ts`): an update names its item (`<kind>_id`) and changes at least one field, a delete names only its item, and the general settings take only the location, units, time zone, currency, country and language, never the addresses.

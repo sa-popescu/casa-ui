@@ -242,6 +242,21 @@
   // Home Assistant's own settings (custom_components/casaui/ha_admin.py): an
   // invented installation, enough to see every page with something on it.
   const haAdmin = {
+    // Casa UI's supervisor and its AI (casaui/ha/supervisor*): a question is
+    // answered a moment later, with one fix that can be undone.
+    supervisor: {
+      enabled: true,
+      last_run: '2026-12-01T09:55:00+00:00',
+      interval_minutes: 5,
+      journal: [
+        { id: 'a1b2c3d4e5f60718', at: '2026-12-01T09:40:00+00:00', source: 'casaui', kind: 'reloaded', outcome: 'fixed', subject: 'Sonoff Zigbee 3.0', detail: 'dark', entry_id: 'e1' },
+      ],
+      chat: [],
+      asking: false,
+      ignored: [],
+      ai: { enabled: true, entity: null, entities: ['ai_task.google_ai_task'], active: 'ai_task.google_ai_task', calls_today: 4, daily_limit: 60 },
+    },
+    supervisorIds: 0,
     entries: [
       { entry_id: 'e1', domain: 'zha', name: 'Zigbee Home Automation', title: 'Sonoff Zigbee 3.0', state: 'loaded', reason: null, disabled_by: null, devices: 23, entities: 141, supports_reload: true, is_casaui: false },
       { entry_id: 'e2', domain: 'tuya', name: 'Tuya', title: 'Tuya', state: 'setup_retry', reason: 'The cloud did not answer', disabled_by: null, devices: 4, entities: 12, supports_reload: true, is_casaui: false },
@@ -473,6 +488,10 @@
     if (verb === 'delete') { list.splice(index, 1); return null; }
     return undefined;
   }
+  function supervisorId() {
+    haAdmin.supervisorIds += 1;
+    return haAdmin.supervisorIds.toString(16).padStart(16, '0');
+  }
   function haAdminAnswer(message) {
     switch (message.type) {
       case 'casaui/ha/summary': return {
@@ -546,6 +565,38 @@
       case 'casaui/ha/addon_ingress': return { session: 'dev-harness-session', url: '/api/hassio_ingress/dev-harness/' };
       case 'casaui/ha/store': return { available: true, addons: haAdmin.store, repositories: [{ slug: 'core', name: 'Official add-ons', url: 'https://home-assistant.io/addons' }, { slug: 'a0d7b954', name: 'Home Assistant Community Add-ons', url: 'https://github.com/hassio-addons/repository' }, { slug: '5c53de3b', name: 'ESPHome', url: 'https://github.com/esphome/home-assistant-addon' }] };
       case 'casaui/ha/store_install': return { ok: true };
+      case 'casaui/ha/supervisor': return haAdmin.supervisor;
+      case 'casaui/ha/supervisor_set':
+        if ('enabled' in message) haAdmin.supervisor.enabled = message.enabled;
+        if ('ai_enabled' in message) haAdmin.supervisor.ai.enabled = message.ai_enabled;
+        return haAdmin.supervisor;
+      case 'casaui/ha/supervisor_run': haAdmin.supervisor.last_run = new Date().toISOString(); return { rows: 0 };
+      case 'casaui/ha/supervisor_clear': haAdmin.supervisor.journal = []; return haAdmin.supervisor;
+      case 'casaui/ha/supervisor_chat_clear': haAdmin.supervisor.chat = []; return haAdmin.supervisor;
+      case 'casaui/ha/supervisor_undo': {
+        const row = haAdmin.supervisor.journal.find((candidate) => candidate.id === message.row_id && candidate.undoable);
+        if (!row) throw new Error('Nothing to undo there.');
+        row.undoable = false;
+        haAdmin.supervisor.journal.unshift({ id: supervisorId(), at: new Date().toISOString(), source: 'casaui', kind: 'undone', outcome: 'reported', subject: row.subject, title: 'The AI assistant looked into it', message: `Undone: ${row.message}` });
+        return haAdmin.supervisor;
+      }
+      case 'casaui/ha/supervisor_ask': {
+        const supervisor = haAdmin.supervisor;
+        if (supervisor.asking) throw new Error('The AI assistant is still answering the last question.');
+        supervisor.chat.push({ id: supervisorId(), at: new Date().toISOString(), role: 'person', text: message.message.trim() });
+        supervisor.asking = true;
+        setTimeout(() => {
+          const row = { id: supervisorId(), at: new Date().toISOString(), source: 'ai', kind: 'ai_fix', outcome: 'reported', subject: 'Tuya', title: 'The AI assistant stepped in', message: 'Tuya kept timing out; I reloaded it.', detail: 'reload_entry e2', undoable: true };
+          supervisor.journal.unshift(row);
+          const lines = message.mode === 'fix'
+            ? ['• Tuya kept timing out; I reloaded it.', '• Device 0x4a21 did not answer a ping: harmless, it answers again.']
+            : ['Tuya cannot reach its cloud, so I reloaded it; the Zigbee warning is harmless.', '• Tuya kept timing out; I reloaded it.'];
+          supervisor.chat.push({ id: supervisorId(), at: new Date().toISOString(), role: 'ai', text: lines.join('\n'), rows: [row.id] });
+          supervisor.ai.calls_today += 2;
+          supervisor.asking = false;
+        }, 1200);
+        return supervisor;
+      }
       default: throw new Error('Unknown command.');
     }
   }

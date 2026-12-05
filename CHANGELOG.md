@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.34.0 - 2026-12-05
+
+### Added
+
+- You can write to the supervisor's AI (Settings > System > Supervisor, "Talk
+  to the AI assistant"), for example "look now and fix the errors". It reads
+  your words with every problem in Home Assistant's log right now, warnings
+  included, the integrations that are down and the add-ons, answers you, and
+  works on the problems your message is about (up to five at a time), with
+  the same actions, backups and undo as on its own. Its answer and an undo
+  button for each change come into the conversation.
+- "Fix the errors now" there, and "Fix with AI" on the Errors and warnings
+  page, hand every problem in the log to the AI at once.
+- Questions have their own allowance (30 more AI calls a day, no ten-minute
+  wait); the AI never works on warnings by itself, only when asked.
+
 ## 1.33.2 - 2026-12-05
 
 ### Fixed
