@@ -8,6 +8,7 @@ the same journal, and that only an administrator reads or changes it.
 from __future__ import annotations
 
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 from typing import Any
 from unittest.mock import patch
 
@@ -265,3 +266,23 @@ async def test_the_ai_may_disable_only_an_entity_nothing_uses(
     assert registry.async_get("camera.cam_direct").disabled_by is er.RegistryEntryDisabler.USER
     fix = next(row for row in rows if row["kind"] == "ai_fix")
     assert fix["undo"] == {"type": "entity", "entity_id": "camera.cam_direct"}
+
+
+async def test_an_entity_a_casa_ui_page_uses_is_never_offered_for_disabling(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry
+) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    registry.async_get_or_create("camera", "tapo_control", "bebe", suggested_object_id="bebe")
+    registry.async_get_or_create("camera", "tapo_control", "spare", suggested_object_id="spare")
+    storage = Path(hass.config.config_dir) / ".storage"
+    storage.mkdir(exist_ok=True)
+    (storage / "casaui_modes").write_text('{"data": {"cameras": ["camera.bebe"]}}')
+    # The journal names both; that is not a use.
+    (storage / "casaui.supervisor").write_text('{"data": {"journal": ["camera.bebe camera.spare"]}}')
+
+    free = await supervisor_of(hass)._disable_candidates(["camera.bebe", "camera.spare", "camera.unknown"])
+
+    assert free == frozenset({"camera.spare"})
+

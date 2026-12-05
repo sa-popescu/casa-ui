@@ -108,6 +108,8 @@ RUN_TYPE = "casaui/ha/supervisor_run"
 CLEAR_TYPE = "casaui/ha/supervisor_clear"
 
 UNDO_TYPE = "casaui/ha/supervisor_undo"
+# Casa UI's stores that only record what happened, not what is used.
+UNRELATED_STORES = frozenset({STORAGE_KEY, "casaui_device_log", "casaui_notifications_state"})
 AUDIT_NAME = "Casa UI supervisor"
 
 SERVICE_REPORT = "supervisor_report"
@@ -474,11 +476,18 @@ class Supervisor:
         return {name: text for name, text in files.items() if text}
 
     def _used_by_casaui(self, entity_ids: list[str]) -> set[str]:
-        """The entity ids Casa UI's own stores name (its pages, cameras, rooms)."""
+        """The entity ids Casa UI's stores and its people's preferences name
+        (pages, cameras, rooms, modes), and the dashboards'; not the journals,
+        which name every entity that ever logged an error."""
         storage = Path(self.hass.config.config_dir) / ".storage"
         used: set[str] = set()
         try:
-            texts = [path.read_text(encoding="utf-8", errors="replace") for path in storage.glob("casaui*") if path.is_file()]
+            paths = [*storage.glob("casaui*"), *storage.glob("frontend.user_data_*"), *storage.glob("lovelace*")]
+            texts = [
+                path.read_text(encoding="utf-8", errors="replace")
+                for path in paths
+                if path.is_file() and path.name not in UNRELATED_STORES
+            ]
         except OSError:
             return set(entity_ids)
         for entity_id in entity_ids:
