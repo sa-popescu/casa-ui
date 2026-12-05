@@ -5,9 +5,9 @@ these functions: which integrations to reload, which errors are new, what goes
 in the journal and what the push says. Kept apart so every rule can be tested
 on any machine (tests/python/plain/test_supervisor_rules.py).
 
-The supervisor only ever reloads an integration entry. It never deletes,
-disables or edits anything; whatever it cannot fix that way it reports, so
-someone (Andrei, or the scheduled assistant) can look.
+The rules themselves only ever reload an integration entry. What they cannot
+fix goes, one problem at a time, to the AI fixer (supervisor_fixer.py), which
+may also change configuration, always with a way back.
 """
 
 from __future__ import annotations
@@ -16,7 +16,6 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import hashlib
-import re
 from typing import Any
 
 # How often it looks, and how long it waits after Home Assistant started:
@@ -64,6 +63,14 @@ OFF_IS_NORMAL = frozenset(
 # Never touched by the supervisor: Casa UI itself (a reload would stop the
 # supervisor mid-run) and what Home Assistant needs to run at all.
 NEVER_RELOAD = frozenset({"casaui", "hassio", "backup", "cloud", "homeassistant", "mcp_server"})
+# Helpers built from other entities: all unavailable means their sources are,
+# and reloading the helper never helps (a light group kept being reloaded).
+DERIVED = frozenset(
+    {
+        "group", "template", "min_max", "derivative", "utility_meter", "threshold", "statistics", "filter",
+        "trend", "switch_as_x", "integration", "history_stats", "combine", "bayesian", "mold_indicator",
+    }
+)
 
 FAILED_STATES = frozenset({"setup_error", "setup_retry"})
 LOG_LEVELS = frozenset({"ERROR", "CRITICAL"})
@@ -73,24 +80,11 @@ MAX_SEEN = 600
 # The push lists this many problems; the rest are "and N more".
 PUSH_LIST = 3
 
-# The AI (an ai_task entity: Google Gemini) is asked at most once per look,
-# at most this many times a day and never twice within AI_MIN_GAP, only about
-# what the rules did not fix and what is not a passing network blip. Each
-# question costs money on a paid Gemini key, so the house's entries it is
-# shown are only those the problems are about. It may only pick one of
-# AI_ACTIONS; anything else is ignored.
-AI_DAILY_LIMIT = 8
-AI_MIN_GAP = timedelta(minutes=30)
-AI_ENTRY_LINES = 40
-# Log errors that only say a device or a cloud was out of reach for a moment:
-# the AI always answered "none" to them, so they are journaled, not asked.
-NETWORK_BLIPS = re.compile(
-    r"network unreachable|host is unreachable|device unreachable|unable to connect|"
-    r"timeout while contacting dns|timed out|connection refused|cannot connect to host|"
-    r"temporary failure in name resolution|name or service not known|max retries exceeded",
-    re.IGNORECASE,
-)
-AI_ACTIONS = ("none", "reload_entry", "reload_automations", "reload_scripts", "restart_addon")
+# The AI (an ai_task entity: Google Gemini, on a free key) is asked about one
+# problem per look, at most this many times a day and never twice within
+# AI_MIN_GAP (supervisor_fixer.py chooses the problem).
+AI_DAILY_LIMIT = 30
+AI_MIN_GAP = timedelta(minutes=10)
 
 OUTCOMES = ("fixed", "failed", "reported")
 SOURCES = ("casaui", "ai")
@@ -124,6 +118,8 @@ class Memory:
     ignored: list[str] = field(default_factory=list)
     # ISO times the AI was asked, for its daily limit.
     ai_calls: list[str] = field(default_factory=list)
+    # key -> the fixer's issue (supervisor_fixer.py).
+    issues: dict[str, dict[str, Any]] = field(default_factory=dict)
 
     @classmethod
     def from_dict(cls, data: Mapping[str, Any] | None) -> Memory:
@@ -141,6 +137,13 @@ class Memory:
             seen_repairs=strings(data.get("seen_repairs"))[-MAX_SEEN:],
             ignored=strings(data.get("ignored")),
             ai_calls=strings(data.get("ai_calls"))[-AI_DAILY_LIMIT:],
+            issues={
+                str(key): value
+                for key, value in (data.get("issues") or {}).items()
+                if isinstance(value, dict) and value.get("key") == key
+            }
+            if isinstance(data.get("issues"), dict)
+            else {},
         )
 
     def to_dict(self) -> dict[str, Any]:
@@ -151,6 +154,7 @@ class Memory:
             "seen_repairs": self.seen_repairs[-MAX_SEEN:],
             "ignored": self.ignored,
             "ai_calls": self.ai_calls[-AI_DAILY_LIMIT:],
+            "issues": self.issues,
         }
 
 
@@ -221,7 +225,7 @@ def plan_entries(
             if since is None or now - since < FAILED_GRACE:
                 continue
             reason = "failed"
-        elif entry.domain not in OFF_IS_NORMAL and is_dark(entry, now):
+        elif entry.domain not in OFF_IS_NORMAL and entry.domain not in DERIVED and is_dark(entry, now):
             reason = "dark"
         else:
             continue
@@ -290,12 +294,16 @@ def journal_row(
     entry_id: str | None = None,
     title: str | None = None,
     message: str | None = None,
+    issue: str | None = None,
+    undo: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """One line of the journal Settings shows. kind names what happened:
 
     reloaded / reload_failed / gave_up: an integration entry (reason in detail)
     log_error: a new error in the log;  repair: a new Home Assistant repair
     ai: what the assistant did, in its own words (title, message)
+    ai_fix: what the AI fixer chose and did; ai_verified / ai_retry /
+    ai_gave_up: its check a quarter of an hour later; undone: a fix taken back
     """
     row: dict[str, Any] = {
         "id": row_id,
@@ -313,6 +321,11 @@ def journal_row(
         row["title"] = title[:120]
     if message:
         row["message"] = message[:1000]
+    if issue:
+        row["issue"] = issue
+    if undo:
+        # How to take the fix back (kept here, never sent to the app as is).
+        row["undo"] = undo
     return row
 
 
@@ -328,6 +341,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "title.fixed": "Casa UI a reparat ceva",
         "ai.title.acted": "Asistentul AI a intervenit",
         "ai.title.advice": "Asistentul AI a analizat",
+        "ai.title.fixed": "Problemă rezolvată",
+        "ai.title.failed": "Nu am reușit să repar",
+        "ai.verified": "{name}: nu a mai apărut de când am intervenit. Rezolvat.",
+        "ai.retry": "{name}: tot apare după intervenția mea. Încerc altceva.",
+        "ai.gave_up": "{name}: am încercat de {count} ori și tot apare. Trebuie să te uiți tu.",
+        "ai.undone": "Am anulat: {name}.",
         "title.problems": "Casa UI a găsit probleme",
         "fixed.failed": "{name} nu pornea; l-am reîncărcat și merge.",
         "fixed.dark": "{name} nu mai răspundea; l-am reîncărcat și merge.",
@@ -342,6 +361,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "title.fixed": "Casa UI fixed something",
         "ai.title.acted": "The AI assistant stepped in",
         "ai.title.advice": "The AI assistant looked into it",
+        "ai.title.fixed": "Problem solved",
+        "ai.title.failed": "I could not fix it",
+        "ai.verified": "{name}: gone since I stepped in. Fixed.",
+        "ai.retry": "{name}: still happens after my fix. Trying something else.",
+        "ai.gave_up": "{name}: tried {count} times and it still happens. Please take a look.",
+        "ai.undone": "Undone: {name}.",
         "title.problems": "Casa UI found problems",
         "fixed.failed": "{name} would not start; I reloaded it and it works.",
         "fixed.dark": "{name} stopped responding; I reloaded it and it works.",
@@ -356,6 +381,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "title.fixed": "Casa UI ha riparato qualcosa",
         "ai.title.acted": "L'assistente AI è intervenuto",
         "ai.title.advice": "L'assistente AI ha analizzato",
+        "ai.title.fixed": "Problema risolta",
+        "ai.title.failed": "Non sono riuscito a ripararlo",
+        "ai.verified": "{name}: sparito dopo il mio intervento. Risolto.",
+        "ai.retry": "{name}: succede ancora dopo il mio intervento. Provo altro.",
+        "ai.gave_up": "{name}: provato {count} volte e succede ancora. Dagli un'occhiata.",
+        "ai.undone": "Annullato: {name}.",
         "title.problems": "Casa UI ha trovato problemi",
         "fixed.failed": "{name} non partiva; l'ho ricaricato e funziona.",
         "fixed.dark": "{name} non rispondeva più; l'ho ricaricato e funziona.",
@@ -370,6 +401,12 @@ TEXTS: dict[str, dict[str, str]] = {
         "title.fixed": "Casa UI a réparé quelque chose",
         "ai.title.acted": "L'assistant IA est intervenu",
         "ai.title.advice": "L'assistant IA a analysé",
+        "ai.title.fixed": "Problème résolu",
+        "ai.title.failed": "Je n'ai pas pu réparer",
+        "ai.verified": "{name} : disparu depuis mon intervention. Réparé.",
+        "ai.retry": "{name} : toujours là après mon intervention. J'essaie autre chose.",
+        "ai.gave_up": "{name} : essayé {count} fois, toujours là. Regarde-le, s'il te plaît.",
+        "ai.undone": "Annulé : {name}.",
         "title.problems": "Casa UI a trouvé des problèmes",
         "fixed.failed": "{name} ne démarrait pas ; je l'ai rechargé et il fonctionne.",
         "fixed.dark": "{name} ne répondait plus ; je l'ai rechargé et il fonctionne.",
@@ -408,7 +445,9 @@ def row_sentence(language: str | None, row: Mapping[str, Any]) -> str | None:
         return say(language, "log_error", name=name, text=_short(row.get("message") or ""))
     if kind == "repair":
         return say(language, "repair", text=_short(name))
-    if kind == "ai_fix":
+    if row.get("quiet"):
+        return None
+    if kind in ("ai_fix", "ai_verified", "ai_gave_up", "undone"):
         return str(row.get("message") or "") or None
     return None
 
@@ -427,12 +466,12 @@ def push_for(language: str | None, rows: list[Mapping[str, Any]]) -> tuple[str, 
     if not sentences:
         return None
     # The AI's own summary first, then what was fixed, then the rest.
-    sentences.sort(key=lambda item: 0 if item[0].get("kind") == "ai_fix" else 1 if item[0].get("outcome") == "fixed" else 2)
-    all_fixed = all(row.get("outcome") == "fixed" for row, _ in sentences if row.get("kind") != "ai_fix")
+    sentences.sort(key=lambda item: 0 if str(item[0].get("kind")).startswith("ai_") else 1 if item[0].get("outcome") == "fixed" else 2)
+    all_fixed = all(row.get("outcome") == "fixed" for row, _ in sentences if not str(row.get("kind")).startswith("ai_"))
     lines = [text for _, text in sentences[:PUSH_LIST]]
     if len(sentences) > PUSH_LIST:
         lines.append(say(language, "more", count=len(sentences) - PUSH_LIST))
-    ai_title = next((str(row.get("title")) for row, _ in sentences if row.get("kind") == "ai_fix" and row.get("title")), None)
+    ai_title = next((str(row.get("title")) for row, _ in sentences if str(row.get("kind")).startswith("ai_") and row.get("title")), None)
     title = ai_title or say(language, "title.fixed" if all_fixed else "title.problems")
     return title, "\n".join(lines)[:1000]
 
@@ -447,131 +486,3 @@ def ai_allowed(memory: Memory, now: datetime) -> bool:
     return not any(now - moment < AI_MIN_GAP for moment in recent)
 
 
-def _network_blip(row: Mapping[str, Any]) -> bool:
-    if row.get("kind") != "log_error":
-        return False
-    return bool(NETWORK_BLIPS.search(f"{row.get('message') or ''}\n{row.get('detail') or ''}"))
-
-
-def ai_worth_asking(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The rows of this look the AI should see: what the rules did not fix,
-    without log errors that only report a device or a cloud out of reach."""
-    return [
-        row
-        for row in rows
-        if row.get("outcome") != "fixed" and row.get("source") != "ai" and not _network_blip(row)
-    ]
-
-
-def _relevant_entries(rows: list[Mapping[str, Any]], entries: list[EntryView]) -> list[EntryView]:
-    """The entries the problems are about (named by id or domain), and those not
-    loaded; all of them when none is named, so the AI can still pick one."""
-    text = "\n".join(
-        f"{row.get('subject') or ''} {row.get('message') or ''} {row.get('entry_id') or ''}" for row in rows
-    ).lower()
-    named = [
-        entry
-        for entry in entries
-        if entry.entry_id.lower() in text
-        or re.search(rf"(?<![a-z0-9_]){re.escape(entry.domain.lower())}(?![a-z0-9_])", text)
-        or entry.state != "loaded"
-    ]
-    return named or entries
-
-
-def ai_structure() -> dict[str, Any]:
-    """The answer ai_task.generate_data must give (its `structure`)."""
-    return {
-        "summary": {
-            "description": "One or two short sentences for a phone notification, in the house's language: what is wrong and what you did.",
-            "required": True,
-            "selector": {"text": {}},
-        },
-        "action": {
-            "description": "The one safe action to take, or none.",
-            "required": True,
-            "selector": {"select": {"options": list(AI_ACTIONS)}},
-        },
-        "target": {
-            "description": "For reload_entry the entry_id; for restart_addon the add-on slug; otherwise empty.",
-            "required": False,
-            "selector": {"text": {}},
-        },
-        "explanation": {
-            "description": "Why, and what a person should do if the action does not help.",
-            "required": False,
-            "selector": {"text": {}},
-        },
-    }
-
-
-LANGUAGE_NAMES = {"ro": "Romanian", "en": "English", "it": "Italian", "fr": "French"}
-
-
-def ai_instructions(
-    language: str | None,
-    rows: Iterable[Mapping[str, Any]],
-    entries: Iterable[EntryView],
-    addons: Iterable[str],
-) -> str:
-    """What the AI is told: the problems, the house's entries, the rules."""
-    rows = list(rows)
-    problems = []
-    for row in rows:
-        text = row.get("message") or ""
-        problems.append(
-            f"- [{row.get('kind')}] {row.get('subject')}: {_short(text, 400)}"
-            + (f"\n  detail: {_short(row.get('detail') or '', 600)}" if row.get("detail") else "")
-            + (f"\n  entry_id: {row.get('entry_id')}" if row.get("entry_id") else "")
-        )
-    eligible = [entry for entry in entries if entry.domain not in NEVER_RELOAD and not entry.disabled]
-    entry_lines = [
-        f"- {entry.entry_id} {entry.domain} \"{entry.title}\" {entry.state}"
-        for entry in _relevant_entries(rows, eligible)
-    ][:AI_ENTRY_LINES]
-    addon_list = ", ".join(sorted(addons)) or "(none)"
-    return (
-        "You supervise a Home Assistant installation for Casa UI. Problems were just found "
-        "that simple reloads did not fix. Pick at most ONE safe action from the list, only "
-        "if it is likely to help; otherwise pick none and explain what a person should do.\n"
-        "Actions: none; reload_entry (target: an entry_id below); reload_automations; "
-        "reload_scripts; restart_addon (target: an add-on slug below).\n"
-        "Never suggest deleting anything. Errors from libraries that only warn (SyntaxWarning, "
-        "deprecation) and failed logins from the internet need no action.\n"
-        f"Write summary and explanation in {LANGUAGE_NAMES.get(_language(language), 'English')}, "
-        "addressing the owner informally, without markdown.\n\n"
-        "Problems:\n" + "\n".join(problems) + "\n\nIntegration entries (entry_id domain title state):\n"
-        + "\n".join(entry_lines) + f"\n\nAdd-ons: {addon_list}\n"
-    )[:12000]
-
-
-@dataclass(frozen=True)
-class AiAnswer:
-    summary: str
-    action: str
-    target: str | None
-    explanation: str | None
-
-
-def parse_ai_answer(
-    data: Any, entries: Iterable[EntryView], addons: Iterable[str]
-) -> AiAnswer | None:
-    """The AI's answer, with any action outside the allow-list turned into none."""
-    if not isinstance(data, Mapping):
-        return None
-    summary = str(data.get("summary") or "").strip()
-    if not summary:
-        return None
-    action = str(data.get("action") or "none").strip()
-    target = str(data.get("target") or "").strip() or None
-    explanation = str(data.get("explanation") or "").strip() or None
-    allowed_entries = {entry.entry_id for entry in entries if entry.domain not in NEVER_RELOAD and not entry.disabled}
-    if action not in AI_ACTIONS:
-        action = "none"
-    if action == "reload_entry" and target not in allowed_entries:
-        action = "none"
-    if action == "restart_addon" and target not in set(addons):
-        action = "none"
-    if action in ("none", "reload_automations", "reload_scripts"):
-        target = None
-    return AiAnswer(summary=summary[:500], action=action, target=target, explanation=explanation[:2000] if explanation else None)

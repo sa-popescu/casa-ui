@@ -167,6 +167,7 @@ const ALLOWED_WS_TYPES = new Set([
   "casaui/ha/network_adapters", "casaui/ha/voice", "casaui/ha/voice_preferred", "casaui/ha/voice_expose",
   "casaui/ha/template", "casaui/ha/action", "casaui/ha/server",
   "casaui/ha/supervisor", "casaui/ha/supervisor_set", "casaui/ha/supervisor_run", "casaui/ha/supervisor_clear",
+  "casaui/ha/supervisor_undo",
   "casaui/ebloc/list", "casaui/ebloc/apartments", "casaui/ebloc/add", "casaui/ebloc/update",
   "casaui/ebloc/remove",
   "casaui/digi/list", "casaui/digi/sign_in", "casaui/digi/send_code", "casaui/digi/verify",
@@ -980,6 +981,9 @@ const isValidHaAdminMessage = (message) => {
         (!("ai_entity" in message) || message.ai_entity === null ||
           (typeof message.ai_entity === "string" && /^ai_task\.[a-z0-9_]{1,250}$/.test(message.ai_entity)));
     }
+    case "casaui/ha/supervisor_undo":
+      // Exactly { type, row_id }: a journal row's id, 16 hex digits.
+      return exactly(["type", "row_id"]) && typeof message.row_id === "string" && /^[0-9a-f]{16}$/.test(message.row_id);
     case "casaui/ha/server":
       // Exactly { type, action }: check_config, reload_all or restart.
       return exactly(["type", "action"]) && HA_ADMIN_SERVER_ACTIONS.has(message.action);
@@ -2076,6 +2080,7 @@ Settings › Home Assistant reads and changes Home Assistant's integrations, rep
 | `casaui/ha/supervisor_set` | `{ type }` and one or more of `enabled`, `ignore` / `unignore` (an entry_id), `ai_enabled`, `ai_entity` (an `ai_task.*` or null) | the same answer |
 | `casaui/ha/supervisor_run` | `{ type }` | `{ rows }`: it looks now; how many journal rows that added |
 | `casaui/ha/supervisor_clear` | `{ type }` | the same answer as `casaui/ha/supervisor`, with an empty journal |
+| `casaui/ha/supervisor_undo` | `{ type, row_id }` | the same answer as `casaui/ha/supervisor`: the AI's change in that journal row taken back (a YAML file restored from its backup, an entity enabled again); rows that can be taken back carry `undoable: true` |
 
 The helpers, zones, people and general settings use Home Assistant's own commands, which it answers to administrators for every write: `<kind>/list`, `<kind>/create`, `<kind>/update` and `<kind>/delete` for `input_boolean`, `input_button`, `input_number`, `input_select`, `input_text`, `input_datetime`, `counter`, `timer`, `zone` and `person`, and `get_config` and `config/core/update`. The parent passes each only with the fields that kind takes, each of the right type (`HA_COLLECTIONS` and `isValidHaCollectionMessage`; the same table in `src/services/haCollectionsProtocol.ts`): an update names its item (`<kind>_id`) and changes at least one field, a delete names only its item, and the general settings take only the location, units, time zone, currency, country and language, never the addresses.
 

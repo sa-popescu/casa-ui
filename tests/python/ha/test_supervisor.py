@@ -83,6 +83,7 @@ async def test_an_assistant_reports_into_the_same_journal(
         {"type": "casaui/ha/supervisor_set", "enabled": False},
         {"type": "casaui/ha/supervisor_run"},
         {"type": "casaui/ha/supervisor_clear"},
+        {"type": "casaui/ha/supervisor_undo", "row_id": "0123456789abcdef"},
     ],
 )
 async def test_a_member_is_refused(
@@ -99,32 +100,168 @@ async def test_a_member_is_refused(
     assert reply["error"]["code"] == "unauthorized"
 
 
-async def test_the_ai_is_asked_about_a_new_error_and_its_action_is_run(
-    hass: HomeAssistant, casaui_entry: MockConfigEntry
-) -> None:
+def _ai(hass: HomeAssistant, answers: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """An ai_task service answering `answers` in turn; answers what it was asked."""
     from homeassistant.core import ServiceCall, SupportsResponse
 
     asked: list[dict[str, Any]] = []
-    reloads: list[str] = []
 
     async def generate(call: ServiceCall) -> dict[str, Any]:
         asked.append(dict(call.data))
-        return {"conversation_id": "c", "data": {"summary": "Automatizările nu se încărcau; le-am reîncărcat.", "action": "reload_automations"}}
+        return {"conversation_id": "c", "data": answers[min(len(asked), len(answers)) - 1]}
+
+    hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
+    hass.states.async_set("ai_task.google_ai_task", "unknown")
+    return asked
+
+
+async def test_the_ai_is_asked_about_a_new_error_and_its_action_is_run_then_checked(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry
+) -> None:
+    from homeassistant.core import ServiceCall
+
+    asked = _ai(hass, [{"summary": "Automatizările nu se încărcau; le-am reîncărcat.", "action": "reload_yaml", "target": "automation"}])
+    reloads: list[str] = []
 
     async def reload_automations(call: ServiceCall) -> None:
         reloads.append("automation")
 
-    hass.services.async_register("ai_task", "generate_data", generate, supports_response=SupportsResponse.ONLY)
     hass.services.async_register("automation", "reload", reload_automations)
-    hass.states.async_set("ai_task.google_ai_task", "unknown")
-    error = {"name": "homeassistant.components.automation", "level": "ERROR", "message": "Invalid config", "source": "a.py:1"}
+    error = {"name": "homeassistant.components.automation", "level": "ERROR", "message": "Invalid config", "source": "a.py:1", "count": 3}
+    supervisor = supervisor_of(hass)
 
     with patch.object(supervisor_module, "_log_rows", return_value=[error]):
-        rows = await supervisor_of(hass).async_run()
+        rows = await supervisor.async_run()
 
     assert asked and asked[0]["entity_id"] == "ai_task.google_ai_task"
     assert "Invalid config" in asked[0]["instructions"]
     assert reloads == ["automation"]
     ai = [row for row in rows if row["kind"] == "ai_fix"]
-    assert ai and ai[0]["outcome"] == "fixed" and ai[0]["source"] == "ai"
-    assert supervisor_of(hass).answer()["ai"]["active"] == "ai_task.google_ai_task"
+    assert ai and ai[0]["outcome"] == "reported" and ai[0]["source"] == "ai"
+    issue = supervisor.memory.issues[ai[0]["issue"]]
+    assert issue["status"] == "fixing"
+    assert supervisor.answer()["ai"]["active"] == "ai_task.google_ai_task"
+
+    # A quarter of an hour later the error has not repeated: fixed.
+    issue["last_active"] = (datetime.now(UTC) - timedelta(minutes=21)).isoformat()
+    issue["acted_at"] = (datetime.now(UTC) - timedelta(minutes=20)).isoformat()
+    supervisor.memory.ai_calls.clear()
+    with patch.object(supervisor_module, "_log_rows", return_value=[error]):
+        rows = await supervisor.async_run()
+    assert [row["kind"] for row in rows] == ["ai_verified"]
+    assert rows[0]["outcome"] == "fixed" and issue["status"] == "fixed"
+
+
+async def test_the_ai_edits_a_yaml_file_with_a_backup_and_it_can_be_undone(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry, hass_ws_client: WebSocketGenerator, tmp_path: Any
+) -> None:
+    from homeassistant.core import ServiceCall
+
+    hass.config.config_dir = str(tmp_path)
+    old = "- id: '17'\n  alias: Telecomandă\n  triggers:\n  - device_id: 791ec5a968d3534407ab3ef97f17bfdb\n    domain: zha\n"
+    (tmp_path / "automations.yaml").write_text(old)
+    asked = _ai(
+        hass,
+        [
+            {
+                "summary": "Telecomanda folosea vechiul ZHA; am mutat-o pe MQTT.",
+                "action": "edit_config",
+                "path": "automations.yaml",
+                "find": "    domain: zha",
+                "replace": "    domain: mqtt",
+            }
+        ],
+    )
+    reloads: list[str] = []
+
+    async def reload_automations(call: ServiceCall) -> None:
+        reloads.append("automation")
+
+    hass.services.async_register("automation", "reload", reload_automations)
+    error = {
+        "name": "homeassistant.components.automation.telecomanda",
+        "level": "ERROR",
+        "message": "Got error 'Unable to get zha device 791ec5a968d3534407ab3ef97f17bfdb' when setting up triggers",
+        "source": "a.py:1",
+        "count": 1,
+    }
+    supervisor = supervisor_of(hass)
+
+    with (
+        patch.object(supervisor_module, "_log_rows", return_value=[error]),
+        patch.object(supervisor_module, "check_configuration", return_value=[]),
+    ):
+        rows = await supervisor.async_run()
+
+    assert "File automations.yaml" in asked[0]["instructions"]
+    assert (tmp_path / "automations.yaml").read_text() == old.replace("domain: zha", "domain: mqtt")
+    assert reloads == ["automation"]
+    fix = next(row for row in rows if row["kind"] == "ai_fix")
+    assert "+     domain: mqtt" in fix["detail"]
+
+    client = await hass_ws_client(hass)
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor"})
+    reply = await client.receive_json()
+    public = next(row for row in reply["result"]["journal"] if row["id"] == fix["id"])
+    assert public["undoable"] is True and "undo" not in public
+
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor_undo", "row_id": fix["id"]})
+    reply = await client.receive_json()
+    assert reply["success"], reply
+    assert (tmp_path / "automations.yaml").read_text() == old
+    assert reply["result"]["journal"][0]["kind"] == "undone"
+    assert supervisor.memory.issues[fix["issue"]]["status"] == "advised"
+
+    await client.send_json_auto_id({"type": "casaui/ha/supervisor_undo", "row_id": fix["id"]})
+    reply = await client.receive_json()
+    assert not reply["success"] and reply["error"]["code"] == "not_undoable"
+
+
+async def test_an_edit_the_configuration_check_refuses_is_put_back(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry, tmp_path: Any
+) -> None:
+    hass.config.config_dir = str(tmp_path)
+    old = "- id: '17'\n  triggers:\n  - entity_id: sensor.vechi\n"
+    (tmp_path / "automations.yaml").write_text(old)
+    _ai(hass, [{"summary": "x", "action": "edit_config", "path": "automations.yaml", "find": "sensor.vechi", "replace": "sensor.nou: ["}])
+    error = {"name": "homeassistant.components.automation.x", "level": "ERROR", "message": "sensor.vechi is unknown", "source": "a", "count": 1}
+    checks = iter([[], ["automation: broken"]])
+
+    async def check(_hass: HomeAssistant) -> list[str]:
+        return next(checks)
+
+    with (
+        patch.object(supervisor_module, "_log_rows", return_value=[error]),
+        patch.object(supervisor_module, "check_configuration", check),
+    ):
+        rows = await supervisor_of(hass).async_run()
+
+    assert (tmp_path / "automations.yaml").read_text() == old
+    fix = next(row for row in rows if row["kind"] == "ai_fix")
+    assert fix["outcome"] == "failed" and "configuration check failed" in fix["detail"]
+
+
+async def test_the_ai_may_disable_only_an_entity_nothing_uses(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry, tmp_path: Any
+) -> None:
+    from homeassistant.helpers import entity_registry as er
+
+    registry = er.async_get(hass)
+    registry.async_get_or_create("camera", "tapo_control", "direct", suggested_object_id="cam_direct")
+    hass.states.async_set("camera.cam_direct", "idle")
+    asked = _ai(hass, [{"summary": "Fluxul direct nu merge; l-am oprit.", "action": "disable_entity", "target": "camera.cam_direct"}])
+    error = {
+        "name": "homeassistant.components.stream.stream.camera.cam_direct",
+        "level": "ERROR",
+        "message": "Error from stream worker: Error opening stream (Invalid data found when processing input, pipe:7)",
+        "source": "stream",
+        "count": 2000,
+    }
+
+    with patch.object(supervisor_module, "_log_rows", return_value=[error]):
+        rows = await supervisor_of(hass).async_run()
+
+    assert "disable_entity" in asked[0]["instructions"]
+    assert registry.async_get("camera.cam_direct").disabled_by is er.RegistryEntryDisabler.USER
+    fix = next(row for row in rows if row["kind"] == "ai_fix")
+    assert fix["undo"] == {"type": "entity", "entity_id": "camera.cam_direct"}

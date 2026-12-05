@@ -139,72 +139,28 @@ def test_the_push_lists_three_and_counts_the_rest() -> None:
     assert push_for("en", [journal_row(row_id="a", at=NOW, kind="ai", outcome="fixed", subject="x")]) is None
 
 
-def test_the_ai_may_only_pick_an_allowed_action_on_a_known_target() -> None:
-    from casaui_plain.supervisor_rules import parse_ai_answer
+def test_the_ai_is_asked_within_its_daily_limit_and_not_twice_within_its_gap() -> None:
+    from casaui_plain.supervisor_rules import AI_DAILY_LIMIT, AI_MIN_GAP, ai_allowed
 
-    entries = [entry("e1", "tapo"), entry("me", "casaui")]
-    addons = ["core_mosquitto"]
-
-    ok = parse_ai_answer({"summary": "Tapo picat", "action": "reload_entry", "target": "e1"}, entries, addons)
-    assert (ok.action, ok.target) == ("reload_entry", "e1")
-    for data in (
-        {"summary": "x", "action": "reload_entry", "target": "me"},
-        {"summary": "x", "action": "reload_entry", "target": "nope"},
-        {"summary": "x", "action": "restart_addon", "target": "evil"},
-        {"summary": "x", "action": "delete_everything", "target": "e1"},
-    ):
-        assert parse_ai_answer(data, entries, addons).action == "none"
-    assert parse_ai_answer({"summary": "x", "action": "restart_addon", "target": "core_mosquitto"}, entries, addons).action == "restart_addon"
-    assert parse_ai_answer({"action": "none"}, entries, addons) is None
-    assert parse_ai_answer("text", entries, addons) is None
-
-
-def test_the_ai_is_asked_only_about_what_was_not_fixed_and_within_its_daily_limit() -> None:
-    from casaui_plain.supervisor_rules import AI_DAILY_LIMIT, ai_allowed, ai_instructions, ai_worth_asking
-
-    rows = [
-        journal_row(row_id="1", at=NOW, kind="reloaded", outcome="fixed", subject="Tapo"),
-        journal_row(row_id="2", at=NOW, kind="log_error", outcome="reported", subject="zha", message="Invalid config"),
-    ]
-    assert [row["id"] for row in ai_worth_asking(rows)] == ["2"]
     assert ai_allowed(Memory(), NOW)
-    assert not ai_allowed(Memory(ai_calls=[NOW.isoformat()] * AI_DAILY_LIMIT), NOW)
-    text = ai_instructions("ro", ai_worth_asking(rows), [entry("e1", "tapo"), entry("me", "casaui")], [])
-    assert "Romanian" in text and "e1 tapo" in text and "me casaui" not in text
-
-
-def test_the_ai_is_not_asked_twice_within_half_an_hour() -> None:
-    from casaui_plain.supervisor_rules import AI_MIN_GAP, ai_allowed
-
+    assert not ai_allowed(Memory(ai_calls=[(NOW - timedelta(hours=1)).isoformat()] * AI_DAILY_LIMIT), NOW)
     assert not ai_allowed(Memory(ai_calls=[(NOW - AI_MIN_GAP + timedelta(minutes=1)).isoformat()]), NOW)
     assert ai_allowed(Memory(ai_calls=[(NOW - AI_MIN_GAP).isoformat()]), NOW)
 
 
-def test_network_blips_in_the_log_are_not_worth_asking_the_ai() -> None:
-    from casaui_plain.supervisor_rules import ai_worth_asking
+def test_a_light_group_whose_lights_are_gone_is_not_reloaded() -> None:
+    dark_group = entry("g", "group", entities=(("unavailable", LONG_AGO),))
 
-    rows = [
-        journal_row(row_id="1", at=NOW, kind="log_error", outcome="reported", subject="homeassistant.components.spotify.coordinator",
-                    message="Error requesting spotify data: Cannot connect to host api.spotify.com:443 ssl:default [Network unreachable]"),
-        journal_row(row_id="2", at=NOW, kind="log_error", outcome="reported", subject="custom_components.tapo_control",
-                    message="HTTPSConnectionPool(host='192.168.0.230', port=443): Max retries exceeded with url: /"),
-        journal_row(row_id="3", at=NOW, kind="gave_up", outcome="failed", subject="Lights", detail="dark", entry_id="e1"),
-        journal_row(row_id="4", at=NOW, kind="log_error", outcome="reported", subject="homeassistant.helpers.template",
-                    message="Error parsing value: 'value_json' is undefined"),
-    ]
-    assert [row["id"] for row in ai_worth_asking(rows)] == ["3", "4"]
+    assert plan_entries([dark_group], Memory(), NOW, {}) == []
 
 
-def test_the_ai_sees_only_the_entries_the_problems_are_about() -> None:
-    from casaui_plain.supervisor_rules import ai_instructions
+def test_issues_survive_a_round_trip_and_quiet_rows_are_not_pushed() -> None:
+    memory = Memory(issues={"log:a": {"key": "log:a", "status": "watching"}, "bad": {"key": "other"}})
 
-    rows = [
-        journal_row(row_id="1", at=NOW, kind="log_error", outcome="reported",
-                    subject="homeassistant.components.tplink.coordinator", message="get_device_info not found"),
-    ]
-    entries = [entry("p1", "tplink"), entry("g1", "gree_custom"), entry("t1", "tuya_local", state="setup_retry")]
-    text = ai_instructions("ro", rows, entries, [])
-    assert "p1 tplink" in text and "t1 tuya_local" in text and "g1 gree_custom" not in text
+    assert Memory.from_dict(memory.to_dict()).issues == {"log:a": {"key": "log:a", "status": "watching"}}
+    quiet = journal_row(row_id="q", at=NOW, kind="ai_fix", source="ai", outcome="reported", subject="x", message="Ignor.")
+    quiet["quiet"] = True
+    assert push_for("ro", [quiet]) is None
 
 
 def test_the_ai_summary_leads_the_push_with_its_own_title() -> None:

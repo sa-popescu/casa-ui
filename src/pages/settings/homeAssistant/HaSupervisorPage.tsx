@@ -14,6 +14,7 @@ import {
   HA_ADMIN_SUPERVISOR_RUN_TYPE,
   HA_ADMIN_SUPERVISOR_SET_TYPE,
   HA_ADMIN_SUPERVISOR_TYPE,
+  HA_ADMIN_SUPERVISOR_UNDO_TYPE,
   parseSupervisor,
   type SupervisorRow,
 } from '../../../services/supervisorProtocol';
@@ -40,7 +41,7 @@ const ENTRY_KINDS = new Set(['reloaded', 'reload_failed', 'gave_up']);
 export function useSupervisorRowText() {
   const { t } = useI18n();
   return (row: SupervisorRow) => {
-    if (row.source === 'ai' || row.kind === 'ai' || row.kind === 'ai_fix') {
+    if (row.source === 'ai' || row.kind === 'ai' || row.kind.startsWith('ai_') || row.kind === 'undone') {
       return row.message ? `${row.title ? `${row.title}: ` : ''}${row.message}` : (row.title ?? row.subject);
     }
     const key = KIND_TEXT[row.kind];
@@ -71,6 +72,10 @@ export function HaSupervisorPage({ house }: { house: SettingsHouse }) {
     const rows = typeof answer === 'object' && answer && 'rows' in answer ? Number((answer as { rows: unknown }).rows) || 0 : 0;
     action.setFeedback({ tone: 'ok', text: t('haSettings.supervisor.ranNow', { count: rows }) });
     await refresh();
+  };
+  const undo = async (rowId: string) => {
+    const answer = await action.run(`undo-${rowId}`, { type: HA_ADMIN_SUPERVISOR_UNDO_TYPE, row_id: rowId }, t('haSettings.supervisor.undone'));
+    if (answer !== undefined) await refresh();
   };
   const clear = async () => {
     const answer = await action.run('clear', { type: HA_ADMIN_SUPERVISOR_CLEAR_TYPE }, t('haSettings.supervisor.cleared'));
@@ -198,6 +203,15 @@ export function HaSupervisorPage({ house }: { house: SettingsHouse }) {
                         <pre className="max-h-72 overflow-auto whitespace-pre-wrap rounded-lg bg-[color:var(--ui-fill-tertiary)] p-3 text-[11px] leading-5">
                           {row.detail}
                         </pre>
+                      ) : null}
+                      {row.undoable ? (
+                        <HaSmallButton
+                          busy={action.busyKey === `undo-${row.id}`}
+                          disabled={action.busyKey !== null}
+                          onClick={() => void undo(row.id)}
+                        >
+                          {t('haSettings.supervisor.undo')}
+                        </HaSmallButton>
                       ) : null}
                       {ignorable ? (
                         <HaSmallButton

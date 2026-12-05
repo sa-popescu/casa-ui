@@ -13,9 +13,11 @@ export const HA_ADMIN_SUPERVISOR_TYPE = 'casaui/ha/supervisor';
 export const HA_ADMIN_SUPERVISOR_SET_TYPE = 'casaui/ha/supervisor_set';
 export const HA_ADMIN_SUPERVISOR_RUN_TYPE = 'casaui/ha/supervisor_run';
 export const HA_ADMIN_SUPERVISOR_CLEAR_TYPE = 'casaui/ha/supervisor_clear';
+export const HA_ADMIN_SUPERVISOR_UNDO_TYPE = 'casaui/ha/supervisor_undo';
 
 const ENTRY_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const AI_TASK_ENTITY_ID = /^ai_task\.[a-z0-9_]{1,250}$/;
+const ROW_ID = /^[0-9a-f]{16}$/;
 const SUPERVISOR_SET_KEYS = ['enabled', 'ignore', 'unignore', 'ai_enabled', 'ai_entity'] as const;
 
 /** { type } and at least one of the settings, each of its own type. */
@@ -31,6 +33,18 @@ export function isValidSupervisorSetMessage(message: Record<string, unknown>): b
     (!('ai_entity' in message) ||
       message.ai_entity === null ||
       (typeof message.ai_entity === 'string' && AI_TASK_ENTITY_ID.test(message.ai_entity)))
+  );
+}
+
+/** { type, row_id }: takes back the AI's fix of one journal row. */
+export function isValidSupervisorUndoMessage(message: Record<string, unknown>): boolean {
+  const keys = Object.keys(message);
+  return (
+    keys.length === 2 &&
+    keys.includes('type') &&
+    keys.includes('row_id') &&
+    typeof message.row_id === 'string' &&
+    ROW_ID.test(message.row_id)
   );
 }
 
@@ -50,6 +64,8 @@ export type SupervisorRow = {
   entryId: string | null;
   title: string | null;
   message: string | null;
+  /** The AI changed something here that can be taken back. */
+  undoable: boolean;
 };
 
 export type SupervisorState = {
@@ -86,6 +102,7 @@ export function parseSupervisor(value: unknown): SupervisorState | null {
       entryId: str(row.entry_id),
       title: str(row.title),
       message: str(row.message),
+      undoable: row.undoable === true,
     });
   }
   const ignored = Array.isArray(value.ignored)

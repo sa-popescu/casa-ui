@@ -7,7 +7,9 @@ import {
   HA_ADMIN_SUPERVISOR_RUN_TYPE,
   HA_ADMIN_SUPERVISOR_SET_TYPE,
   HA_ADMIN_SUPERVISOR_TYPE,
+  HA_ADMIN_SUPERVISOR_UNDO_TYPE,
   isValidSupervisorSetMessage,
+  isValidSupervisorUndoMessage,
 } from './supervisorProtocol';
 
 /**
@@ -58,6 +60,7 @@ export const HA_ADMIN_MESSAGE_TYPES = [
   HA_ADMIN_SUPERVISOR_SET_TYPE,
   HA_ADMIN_SUPERVISOR_RUN_TYPE,
   HA_ADMIN_SUPERVISOR_CLEAR_TYPE,
+  HA_ADMIN_SUPERVISOR_UNDO_TYPE,
   ...HA_ADDON_MESSAGE_TYPES,
   ...HA_SETUP_MESSAGE_TYPES,
   ...HA_SYSTEM_MESSAGE_TYPES,
@@ -143,6 +146,8 @@ export function isValidHaAdminMessage(message: Record<string, unknown>): boolean
       );
     case HA_ADMIN_SUPERVISOR_SET_TYPE:
       return isValidSupervisorSetMessage(message);
+    case HA_ADMIN_SUPERVISOR_UNDO_TYPE:
+      return isValidSupervisorUndoMessage(message);
     default:
       return isValidHaAddonMessage(message) || isValidHaSetupMessage(message) || isValidHaSystemMessage(message);
   }

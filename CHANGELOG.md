@@ -1,5 +1,30 @@
 # Changelog
 
+## 1.33.0 - 2026-12-05
+
+### Changed
+
+- The supervisor's AI now fixes things instead of only giving advice. It
+  follows every error in Home Assistant's log (and every integration and
+  repair the rules could not fix) as one problem, however often it repeats,
+  and takes the one still happening to the AI, with the YAML around what the
+  error names and what was already tried. The AI may pick one action:
+  reload an integration or a YAML domain (or all of them), restart an
+  add-on, disable an entity nothing uses (no automation, script or Casa UI
+  page), or replace one exact excerpt of automations.yaml, scripts.yaml,
+  scenes.yaml, configuration.yaml or a package, under Home Assistant's
+  configuration check, with the old file kept and put back when the check
+  fails. A quarter of an hour later it checks the error stopped: the push
+  says "Problem solved", or it tries something else, at most twice, then
+  says what you should do. Harmless messages can be muted. Nothing is ever
+  deleted, at most 10 changes a day, and every change has an "Undo the
+  change" button in Settings > System > Supervisor.
+- Network blips are asked about once they last half an hour (a camera
+  stream failing all day is no longer just reported once).
+- A light group whose lights are all gone is no longer reloaded over and
+  over (helpers built from other entities are skipped).
+- Up to 30 AI questions a day, 10 minutes apart (the key is free now).
+
 ## 1.32.1 - 2026-12-05
 
 ### Changed
