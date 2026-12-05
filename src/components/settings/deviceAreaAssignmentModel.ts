@@ -66,6 +66,13 @@ export type DeviceAreaExclusionReason =
    * add-ons, HACS frontend plugins and cloud accounts.
    */
   | 'service_device'
+  /**
+   * Something carried around rather than standing in a room: a phone or tablet
+   * running the Home Assistant app, a GPS tracker, a Casa UI browser, a Music
+   * Assistant player that lives in a browser or the companion app. Asking for
+   * its room has no right answer.
+   */
+  | 'portable_device'
   /** Only `update` entities: a firmware channel, not a thing. */
   | 'update_only'
   /** Everything it exposes is diagnostic, configuration, hidden or disabled. */
@@ -247,6 +254,54 @@ export function suggestAreaFromText(
 }
 
 /** The single item of a list, or undefined when it holds none or several. */
+/**
+ * Integrations whose `device_tracker` follows a person by GPS. Router based
+ * trackers (UniFi, TP-Link, Fritz!Box…) are left out on purpose: they also
+ * track the TV and the printer, which do stand in a room.
+ */
+export const PORTABLE_TRACKER_PLATFORMS: ReadonlySet<string> = new Set([
+  'mobile_app',
+  'icloud',
+  'icloud3',
+  'life360',
+  'owntracks',
+  'gpslogger',
+  'traccar',
+  'traccar_server',
+  'geofency',
+  'locative',
+  'google_maps',
+  'tile',
+  'fitbit',
+  'garmin_connect',
+]);
+
+/**
+ * True for a device people carry with them. Home Assistant has no flag for it,
+ * so the registry is read for the signs that do not lie: the companion app's
+ * own integration, a GPS tracker, a Casa UI browser device, and Music
+ * Assistant's Sendspin players, which are the web player and the phone and
+ * tablet apps.
+ */
+export function isPortableDevice(
+  device: HaDeviceRegistryEntry,
+  entities: readonly HaEntityRegistryEntry[],
+): boolean {
+  if (entities.some((entity) => entity.platform === 'mobile_app')) return true;
+  if (
+    entities.some(
+      (entity) =>
+        domainOf(entity.entityId) === 'device_tracker' &&
+        PORTABLE_TRACKER_PLATFORMS.has(entity.platform ?? ''),
+    )
+  ) {
+    return true;
+  }
+  if (device.manufacturer === 'Casa UI' && device.model === 'Browser') return true;
+  if (device.manufacturer === 'Sendspin') return true;
+  return false;
+}
+
 function onlyItem<T>(items: readonly T[]): T | undefined {
   return items.length === 1 ? items[0] : undefined;
 }
@@ -281,6 +336,7 @@ export function classifyDeviceForAreaAssignment(
   if (device.disabledBy) return 'device_disabled';
   if (entities.length === 0) return 'no_entities';
   if (device.entryType === 'service') return 'service_device';
+  if (isPortableDevice(device, entities)) return 'portable_device';
   if (entities.every((entity) => domainOf(entity.entityId) === 'update')) return 'update_only';
   if (!entities.some(isPlaceableEntity)) return 'no_placeable_entity';
   return null;
@@ -323,6 +379,7 @@ export function buildDeviceAreaCandidates({
     device_disabled: 0,
     no_entities: 0,
     service_device: 0,
+    portable_device: 0,
     update_only: 0,
     no_placeable_entity: 0,
   };

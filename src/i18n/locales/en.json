@@ -4828,7 +4828,7 @@
   "settings.deviceAreas.error.failed": "Home Assistant did not accept the change. Nothing was changed.",
   "settings.deviceAreas.error.offline": "Home Assistant is not connected. Nothing was changed.",
   "settings.deviceAreas.error.unauthorized": "Home Assistant refused the change: the account is not an administrator. Nothing was changed.",
-  "settings.deviceAreas.excluded": "Left out {count} of the {total} devices with no room: integrations, services and plugins.",
+  "settings.deviceAreas.excluded": "Left out {count} of the {total} devices with no room: integrations, services, plugins and mobile devices (phones, tablets, browsers).",
   "settings.deviceAreas.intro": "Only the devices that plausibly stand in a room. Integrations, add-ons and frontend plugins have no room to be in.",
   "settings.deviceAreas.listAria": "Devices to place",
   "settings.deviceAreas.noRooms": "No rooms defined yet. Create one before assigning devices.",
