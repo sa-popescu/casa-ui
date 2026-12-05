@@ -50,7 +50,7 @@ def allowed(**kwargs) -> Allowed:
     values = {
         "entries": frozenset({"e1"}),
         "addons": frozenset({"core_mosquitto"}),
-        "entities": frozenset({"camera.cam_direct"}),
+        "entities": frozenset({"sensor.broken_feed", "camera.cam_direct"}),
         "files": {"automations.yaml": AUTOMATIONS},
         "can_change": True,
     }
@@ -97,11 +97,15 @@ def test_a_fix_is_judged_after_a_quarter_of_an_hour() -> None:
     issues: dict = {}
     observe(issues, [log(count=5)], NOW)
     issue = issues["log:a"]
-    issue.update(status="fixing", acted_at=NOW.isoformat(), attempts=[{"at": NOW.isoformat(), "action": "reload_yaml", "result": "pending"}])
+    issue.update(
+        status="fixing", settle=True, acted_at=NOW.isoformat(),
+        attempts=[{"at": NOW.isoformat(), "action": "reload_yaml", "result": "pending"}],
+    )
 
     assert verify(issues, NOW + VERIFY_AFTER - timedelta(minutes=1)) == []
-    # The look right after still saw the old count grow: that does not count.
-    observe(issues, [log(count=6)], NOW + timedelta(minutes=1))
+    # The look right after still counts errors logged during the fix: that does not count.
+    observe(issues, [log(count=6)], NOW + timedelta(minutes=5))
+    observe(issues, [log(count=6)], NOW + timedelta(minutes=10))
     verdicts = verify(issues, NOW + VERIFY_AFTER)
     assert [verdict.outcome for verdict in verdicts] == ["fixed"]
     assert issue["status"] == "fixed" and issue["attempts"][-1]["result"] == "fixed"
@@ -131,7 +135,9 @@ def test_a_fix_that_did_not_help_is_retried_then_left_to_a_person() -> None:
 def test_the_ai_may_only_pick_an_allowed_action_on_a_known_target() -> None:
     assert parse({"summary": "Tapo", "action": "reload_entry", "target": "e1"}, allowed()).action == "reload_entry"
     assert parse({"summary": "x", "action": "reload_yaml", "target": "automation"}, allowed()).action == "reload_yaml"
-    assert parse({"summary": "x", "action": "disable_entity", "target": "camera.cam_direct"}, allowed()).action == "disable_entity"
+    assert parse({"summary": "x", "action": "disable_entity", "target": "sensor.broken_feed"}, allowed()).action == "disable_entity"
+    # A camera may be cast to the TV: never disabled, even when offered.
+    assert parse({"summary": "x", "action": "disable_entity", "target": "camera.cam_direct"}, allowed()).action == "none"
     for data in (
         {"summary": "x", "action": "reload_entry", "target": "nope"},
         {"summary": "x", "action": "reload_yaml", "target": "zha"},
@@ -141,7 +147,7 @@ def test_the_ai_may_only_pick_an_allowed_action_on_a_known_target() -> None:
     ):
         choice = parse(data, allowed())
         assert choice.action == "none" and choice.refused
-    assert parse({"summary": "x", "action": "disable_entity", "target": "camera.cam_direct"}, allowed(can_change=False)).action == "none"
+    assert parse({"summary": "x", "action": "disable_entity", "target": "sensor.broken_feed"}, allowed(can_change=False)).action == "none"
     assert parse({"action": "none"}, allowed()) is None
     assert parse("text", allowed()) is None
 

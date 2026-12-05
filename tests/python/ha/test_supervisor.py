@@ -248,14 +248,14 @@ async def test_the_ai_may_disable_only_an_entity_nothing_uses(
     from homeassistant.helpers import entity_registry as er
 
     registry = er.async_get(hass)
-    registry.async_get_or_create("camera", "tapo_control", "direct", suggested_object_id="cam_direct")
-    hass.states.async_set("camera.cam_direct", "idle")
-    asked = _ai(hass, [{"summary": "Fluxul direct nu merge; l-am oprit.", "action": "disable_entity", "target": "camera.cam_direct"}])
+    registry.async_get_or_create("sensor", "rest", "broken", suggested_object_id="broken_feed")
+    hass.states.async_set("sensor.broken_feed", "unknown")
+    asked = _ai(hass, [{"summary": "Senzorul vechi dă doar erori; l-am oprit.", "action": "disable_entity", "target": "sensor.broken_feed"}])
     error = {
-        "name": "homeassistant.components.stream.stream.camera.cam_direct",
+        "name": "homeassistant.components.rest.sensor",
         "level": "ERROR",
-        "message": "Error from stream worker: Error opening stream (Invalid data found when processing input, pipe:7)",
-        "source": "stream",
+        "message": "Error parsing value for sensor.broken_feed: 'value_json' is undefined",
+        "source": "rest",
         "count": 2000,
     }
 
@@ -263,9 +263,9 @@ async def test_the_ai_may_disable_only_an_entity_nothing_uses(
         rows = await supervisor_of(hass).async_run()
 
     assert "disable_entity" in asked[0]["instructions"]
-    assert registry.async_get("camera.cam_direct").disabled_by is er.RegistryEntryDisabler.USER
+    assert registry.async_get("sensor.broken_feed").disabled_by is er.RegistryEntryDisabler.USER
     fix = next(row for row in rows if row["kind"] == "ai_fix")
-    assert fix["undo"] == {"type": "entity", "entity_id": "camera.cam_direct"}
+    assert fix["undo"] == {"type": "entity", "entity_id": "sensor.broken_feed"}
 
 
 async def test_an_entity_a_casa_ui_page_uses_is_never_offered_for_disabling(
@@ -274,15 +274,19 @@ async def test_an_entity_a_casa_ui_page_uses_is_never_offered_for_disabling(
     from homeassistant.helpers import entity_registry as er
 
     registry = er.async_get(hass)
-    registry.async_get_or_create("camera", "tapo_control", "bebe", suggested_object_id="bebe")
-    registry.async_get_or_create("camera", "tapo_control", "spare", suggested_object_id="spare")
+    registry.async_get_or_create("sensor", "rest", "bebe", suggested_object_id="bebe")
+    registry.async_get_or_create("sensor", "rest", "spare", suggested_object_id="spare")
+    # A camera may be cast to the TV, which no store shows: never offered.
+    registry.async_get_or_create("camera", "tapo_control", "direct", suggested_object_id="cam_direct")
     storage = Path(hass.config.config_dir) / ".storage"
     storage.mkdir(exist_ok=True)
-    (storage / "casaui_modes").write_text('{"data": {"cameras": ["camera.bebe"]}}')
+    (storage / "casaui_modes").write_text('{"data": {"sensors": ["sensor.bebe"]}}')
     # The journal names both; that is not a use.
-    (storage / "casaui.supervisor").write_text('{"data": {"journal": ["camera.bebe camera.spare"]}}')
+    (storage / "casaui.supervisor").write_text('{"data": {"journal": ["sensor.bebe sensor.spare"]}}')
 
-    free = await supervisor_of(hass)._disable_candidates(["camera.bebe", "camera.spare", "camera.unknown"])
+    free = await supervisor_of(hass)._disable_candidates(
+        ["sensor.bebe", "sensor.spare", "sensor.unknown", "camera.cam_direct"]
+    )
 
-    assert free == frozenset({"camera.spare"})
+    assert free == frozenset({"sensor.spare"})
 

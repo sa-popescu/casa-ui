@@ -510,7 +510,7 @@ class Supervisor:
             entry = registry.async_get(entity_id)
             if entry is None or entry.disabled_by is not None or entity_id in used:
                 continue
-            if entity_id.split(".", 1)[0] in ("automation", "script", "person", "zone", "ai_task"):
+            if entity_id.split(".", 1)[0] in fixer.NEVER_DISABLE:
                 continue
             if automations_with_entity(self.hass, entity_id) or scripts_with_entity(self.hass, entity_id):
                 continue
@@ -614,6 +614,7 @@ class Supervisor:
                 outcome = "failed"
             else:
                 issue["status"] = "fixing"
+                issue["settle"] = True
                 outcome = "reported"
             if choice.action == "edit_config" and choice.find is not None and choice.replace is not None:
                 detail_lines.append(fixer.diff_text(choice.find, choice.replace))
@@ -701,8 +702,13 @@ class Supervisor:
             raise ValueError("Nothing to undo there.")
         async with self._lock:
             if undo.get("type") == "entity":
-                er.async_get(self.hass).async_update_entity(undo["entity_id"], disabled_by=None)
+                registry = er.async_get(self.hass)
+                registry.async_update_entity(undo["entity_id"], disabled_by=None)
                 await audit(self.hass, AUDIT_NAME, "entity_enable", {"entity_id": undo["entity_id"]})
+                # Back at once, not after Home Assistant's own half-minute wait.
+                entry = registry.async_get(undo["entity_id"])
+                if entry is not None and entry.config_entry_id:
+                    await self._reload(entry.config_entry_id)
             elif undo.get("type") == "file":
                 config_dir = self.hass.config.config_dir
                 backup = Path(str(undo.get("backup") or ""))
@@ -730,7 +736,7 @@ class Supervisor:
             new = journal_row(
                 row_id=_new_id(), at=_now(), kind="undone", source="casaui", outcome="reported",
                 subject=str(row.get("subject") or ""), title=say(language, "ai.title.advice"),
-                message=say(language, "ai.undone", name=str(row.get("message") or row.get("subject") or "")[:200]),
+                message=say(language, "ai.undone", name=str(row.get("message") or row.get("subject") or "")[:200].rstrip(". ")),
             )
             self.journal = add_rows(self.journal, [new])
             await self.async_save()
