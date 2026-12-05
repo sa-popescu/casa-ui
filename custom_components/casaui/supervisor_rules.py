@@ -16,6 +16,7 @@ from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta
 import hashlib
+import re
 from typing import Any
 
 # How often it looks, and how long it waits after Home Assistant started:
@@ -72,10 +73,23 @@ MAX_SEEN = 600
 # The push lists this many problems; the rest are "and N more".
 PUSH_LIST = 3
 
-# The AI (an ai_task entity: Google Gemini's free tier) is asked at most once
-# per look, and at most this many times a day, only about what the rules did
-# not fix. It may only pick one of AI_ACTIONS; anything else is ignored.
-AI_DAILY_LIMIT = 20
+# The AI (an ai_task entity: Google Gemini) is asked at most once per look,
+# at most this many times a day and never twice within AI_MIN_GAP, only about
+# what the rules did not fix and what is not a passing network blip. Each
+# question costs money on a paid Gemini key, so the house's entries it is
+# shown are only those the problems are about. It may only pick one of
+# AI_ACTIONS; anything else is ignored.
+AI_DAILY_LIMIT = 8
+AI_MIN_GAP = timedelta(minutes=30)
+AI_ENTRY_LINES = 40
+# Log errors that only say a device or a cloud was out of reach for a moment:
+# the AI always answered "none" to them, so they are journaled, not asked.
+NETWORK_BLIPS = re.compile(
+    r"network unreachable|host is unreachable|device unreachable|unable to connect|"
+    r"timeout while contacting dns|timed out|connection refused|cannot connect to host|"
+    r"temporary failure in name resolution|name or service not known|max retries exceeded",
+    re.IGNORECASE,
+)
 AI_ACTIONS = ("none", "reload_entry", "reload_automations", "reload_scripts", "restart_addon")
 
 OUTCOMES = ("fixed", "failed", "reported")
@@ -428,12 +442,41 @@ def push_for(language: str | None, rows: list[Mapping[str, Any]]) -> tuple[str, 
 
 def ai_allowed(memory: Memory, now: datetime) -> bool:
     recent = [moment for moment in (_parse(value) for value in memory.ai_calls) if moment and now - moment < RELOAD_WINDOW]
-    return len(recent) < AI_DAILY_LIMIT
+    if len(recent) >= AI_DAILY_LIMIT:
+        return False
+    return not any(now - moment < AI_MIN_GAP for moment in recent)
+
+
+def _network_blip(row: Mapping[str, Any]) -> bool:
+    if row.get("kind") != "log_error":
+        return False
+    return bool(NETWORK_BLIPS.search(f"{row.get('message') or ''}\n{row.get('detail') or ''}"))
 
 
 def ai_worth_asking(rows: Iterable[Mapping[str, Any]]) -> list[Mapping[str, Any]]:
-    """The rows of this look the AI should see: what the rules did not fix."""
-    return [row for row in rows if row.get("outcome") != "fixed" and row.get("source") != "ai"]
+    """The rows of this look the AI should see: what the rules did not fix,
+    without log errors that only report a device or a cloud out of reach."""
+    return [
+        row
+        for row in rows
+        if row.get("outcome") != "fixed" and row.get("source") != "ai" and not _network_blip(row)
+    ]
+
+
+def _relevant_entries(rows: list[Mapping[str, Any]], entries: list[EntryView]) -> list[EntryView]:
+    """The entries the problems are about (named by id or domain), and those not
+    loaded; all of them when none is named, so the AI can still pick one."""
+    text = "\n".join(
+        f"{row.get('subject') or ''} {row.get('message') or ''} {row.get('entry_id') or ''}" for row in rows
+    ).lower()
+    named = [
+        entry
+        for entry in entries
+        if entry.entry_id.lower() in text
+        or re.search(rf"(?<![a-z0-9_]){re.escape(entry.domain.lower())}(?![a-z0-9_])", text)
+        or entry.state != "loaded"
+    ]
+    return named or entries
 
 
 def ai_structure() -> dict[str, Any]:
@@ -472,6 +515,7 @@ def ai_instructions(
     addons: Iterable[str],
 ) -> str:
     """What the AI is told: the problems, the house's entries, the rules."""
+    rows = list(rows)
     problems = []
     for row in rows:
         text = row.get("message") or ""
@@ -480,11 +524,11 @@ def ai_instructions(
             + (f"\n  detail: {_short(row.get('detail') or '', 600)}" if row.get("detail") else "")
             + (f"\n  entry_id: {row.get('entry_id')}" if row.get("entry_id") else "")
         )
+    eligible = [entry for entry in entries if entry.domain not in NEVER_RELOAD and not entry.disabled]
     entry_lines = [
         f"- {entry.entry_id} {entry.domain} \"{entry.title}\" {entry.state}"
-        for entry in entries
-        if entry.domain not in NEVER_RELOAD and not entry.disabled
-    ][:150]
+        for entry in _relevant_entries(rows, eligible)
+    ][:AI_ENTRY_LINES]
     addon_list = ", ".join(sorted(addons)) or "(none)"
     return (
         "You supervise a Home Assistant installation for Casa UI. Problems were just found "
