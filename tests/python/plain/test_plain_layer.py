@@ -53,6 +53,7 @@ PLAIN_MODULES: dict[str, frozenset[str]] = {
     "notification_rules": frozenset(),
     "notification_texts": frozenset(),
     "shared_store": frozenset(),
+    "supervisor_fixer": frozenset(),
     "supervisor_rules": frozenset(),
     "tv_relay": frozenset({"aiohttp", "yarl"}),
     "webpush_crypto": frozenset({"cryptography"}),

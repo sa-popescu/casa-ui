@@ -8,12 +8,18 @@ at:
   minutes: it reloads them, at most three times a day each, and checks they
   came back;
 * errors newly written to Home Assistant's log, and new repairs: it reports
-  them (it cannot fix those by itself; the scheduled assistant can).
+  them.
 
-Reloading an entry is the only thing it ever does to the house: nothing is
-deleted, disabled or edited. What it did goes in a journal (Settings > System
-> Supervisor) and in one push to the administrators, through casaui.notify,
-whose tap opens the journal. The rules are in supervisor_rules.py.
+What keeps happening after that (an error that keeps repeating, an entry the
+reloads did not bring back, an open repair) goes to the AI fixer, one problem
+per look (supervisor_fixer.py): the AI picks one action from an allow-list
+(reload, restart an add-on, disable an unused entity, edit one excerpt of a
+YAML file under the configuration check), it is applied with a way back, and a
+quarter of an hour later the fixer checks the problem stopped. Nothing is ever
+deleted. What it did goes in a journal (Settings > System > Supervisor), with
+an undo for every change, and in one push to the administrators, through
+casaui.notify, whose tap opens the journal. The rules are in
+supervisor_rules.py.
 
 An assistant that fixes something itself (the scheduled Claude session, with
 the "Casa UI diagnostics" tools) reports it through the
@@ -26,6 +32,8 @@ Commands, administrators only:
   off, or leaves one integration entry alone (or no longer).
 * ``casaui/ha/supervisor_run`` looks now and answers ``{rows}``, what it added.
 * ``casaui/ha/supervisor_clear`` empties the journal.
+* ``casaui/ha/supervisor_undo`` ``{row_id}`` takes back the AI's change of one
+  journal row.
 """
 
 from __future__ import annotations
@@ -33,6 +41,8 @@ from __future__ import annotations
 import asyncio
 from datetime import UTC, datetime
 import logging
+from pathlib import Path
+import re
 import secrets
 from typing import Any
 
@@ -58,19 +68,33 @@ from .supervisor_rules import (
     EntryView,
     Memory,
     add_rows,
+    FAILED_STATES,
+    LOG_LEVELS,
+    NEVER_RELOAD,
     ai_allowed,
-    ai_instructions,
-    ai_structure,
-    ai_worth_asking,
     forget_old,
+    is_dark,
     journal_row,
+    log_key,
     new_log_errors,
     new_repairs,
-    parse_ai_answer,
     plan_entries,
     push_for,
     say,
 )
+from . import supervisor_fixer as fixer
+from .llm_admin_tools import (
+    _WRITE_LOCK,
+    BACKUP_DIR,
+    AdminToolError,
+    audit,
+    backup_and_write,
+    check_configuration,
+    prune_backups,
+    read_config_file,
+    restore,
+)
+from .supervisor_fixer import Observation
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -82,6 +106,11 @@ GET_TYPE = "casaui/ha/supervisor"
 SET_TYPE = "casaui/ha/supervisor_set"
 RUN_TYPE = "casaui/ha/supervisor_run"
 CLEAR_TYPE = "casaui/ha/supervisor_clear"
+
+UNDO_TYPE = "casaui/ha/supervisor_undo"
+# Casa UI's stores that only record what happened, not what is used.
+UNRELATED_STORES = frozenset({STORAGE_KEY, "casaui_device_log", "casaui_notifications_state"})
+AUDIT_NAME = "Casa UI supervisor"
 
 SERVICE_REPORT = "supervisor_report"
 # The page a push opens: the journal (panelDeepLinks.ts).
@@ -315,13 +344,87 @@ class Supervisor:
                 )
             )
 
-        if self.ai_enabled and (worth := ai_worth_asking(rows)) and ai_allowed(self.memory, now):
-            ai_row = await self._ask_ai(worth, views)
-            if ai_row is not None:
-                rows.append(ai_row)
+        rows.extend(await self._fix(views, rows, repairs, now))
         return rows
 
-    # -------------------------------------------------------------- the AI
+    # ------------------------------------------------------ the AI fixer
+
+    def _observations(
+        self, views: list[EntryView], rows: list[dict[str, Any]], log_rows: list[Any], repairs: list[Any]
+    ) -> list[Observation]:
+        observations = []
+        for row in log_rows:
+            if str(row.get("level") or "").upper() not in LOG_LEVELS:
+                continue
+            name = str(row.get("name") or "")
+            if name.startswith("custom_components.casaui.supervisor"):
+                continue
+            count = row.get("count")
+            observations.append(
+                Observation(
+                    key=f"log:{log_key(row)}", kind="log", subject=name, message=str(row.get("message") or ""),
+                    detail=str(row.get("exception") or "") or None, count=count if isinstance(count, int) else None,
+                    logger=name,
+                )
+            )
+        # An entry the rules could not bring back, while it stays down.
+        failing = {row.get("entry_id") for row in rows if row.get("kind") in ("reload_failed", "gave_up")}
+        known = {issue.get("entry_id") for issue in self.memory.issues.values() if issue.get("kind") == "entry"}
+        for view in views:
+            if view.entry_id not in failing and view.entry_id not in known:
+                continue
+            down = view.state in FAILED_STATES or (view.state == "loaded" and is_dark(view, _now()))
+            observations.append(
+                Observation(
+                    key=f"entry:{view.entry_id}", kind="entry", subject=view.title,
+                    message=f"Integration {view.domain} \"{view.title}\" is {view.state}"
+                    + ("" if view.state in FAILED_STATES else ", every entity unavailable"),
+                    active=down, entry_id=view.entry_id,
+                )
+            )
+        for row in repairs:
+            if row.get("ignored"):
+                continue
+            observations.append(
+                Observation(
+                    key=f"repair:{row.get('domain')}.{row.get('issue_id')}", kind="repair",
+                    subject=str(row.get("title") or row.get("issue_id") or ""),
+                    message=str(row.get("title") or ""), detail=str(row.get("description") or "") or None,
+                )
+            )
+        return observations
+
+    async def _fix(
+        self, views: list[EntryView], rows: list[dict[str, Any]], repairs: list[Any], now: datetime
+    ) -> list[dict[str, Any]]:
+        """Watch every issue, judge earlier fixes, and ask the AI about one."""
+        issues = self.memory.issues
+        fixer.observe(issues, self._observations(views, rows, _log_rows(self.hass) or [], repairs), now)
+        language = self.hass.config.language
+        added: list[dict[str, Any]] = []
+        for verdict in fixer.verify(issues, now):
+            issue = verdict.issue
+            kind = {"fixed": "ai_verified", "retry": "ai_retry", "gave_up": "ai_gave_up"}[verdict.outcome]
+            title_key = {"fixed": "ai.title.fixed", "retry": "ai.title.acted", "gave_up": "ai.title.failed"}[verdict.outcome]
+            message_key = {"fixed": "ai.verified", "retry": "ai.retry", "gave_up": "ai.gave_up"}[verdict.outcome]
+            added.append(
+                journal_row(
+                    row_id=_new_id(), at=now, kind=kind, source="ai",
+                    outcome={"fixed": "fixed", "retry": "reported", "gave_up": "failed"}[verdict.outcome],
+                    subject=str(issue.get("subject") or ""), title=say(language, title_key),
+                    message=say(language, message_key, name=_short_subject(issue), count=fixer.MAX_ATTEMPTS),
+                    detail=str(issue.get("message") or "") or None, issue=verdict.key,
+                )
+            )
+        if not self.ai_enabled or not ai_allowed(self.memory, now):
+            return added
+        key = fixer.pick(issues, now, self.memory.ignored)
+        if key is None:
+            return added
+        row = await self._ask_ai(issues[key], views, now)
+        if row is not None:
+            added.append(row)
+        return added
 
     def ai_entities(self) -> list[str]:
         return sorted(state.entity_id for state in self.hass.states.async_all("ai_task") if state.state != "unavailable")
@@ -332,20 +435,121 @@ class Supervisor:
             return self.ai_entity if self.ai_entity in available else None
         return available[0] if available else None
 
-    async def _addons(self) -> list[str]:
+    async def _addons(self) -> dict[str, str]:
+        """slug -> state of every add-on, or nothing without a Supervisor."""
         try:
             client = _supervisor_client(self.hass)
-            return sorted(addon.slug for addon in await client.addons.list())
+            return {addon.slug: str(getattr(addon, "state", "") or "") for addon in await client.addons.list()}
         except Exception:  # noqa: BLE001 - no Supervisor, or it did not answer
-            return []
+            return {}
 
-    async def _ask_ai(self, worth: list[dict[str, Any]], views: list[EntryView]) -> dict[str, Any] | None:
+    def _tokens(self, issue: dict[str, Any]) -> list[str]:
+        text = f"{issue.get('logger') or ''}\n{issue.get('message') or ''}\n{issue.get('detail') or ''}"
+        tokens = fixer.tokens_of(text)
+        # An automation's error names its entity; its YAML is found by its id.
+        for token in list(tokens):
+            if token.startswith(("automation.", "script.")):
+                state = self.hass.states.get(token)
+                config_id = state.attributes.get("id") if state is not None else None
+                if isinstance(config_id, str) and config_id:
+                    tokens.append(config_id)
+                if token.startswith("script."):
+                    tokens.append(f"{token.split('.', 1)[1]}:")
+        return tokens
+
+    def _read_config_files(self) -> dict[str, str]:
+        """The YAML the AI may be shown and edit: configuration, automations,
+        scripts, scenes and packages (never secrets or .storage)."""
+        base = Path(self.hass.config.config_dir)
+        names = ["configuration.yaml", "automations.yaml", "scripts.yaml", "scenes.yaml"]
+        packages = base / "packages"
+        if packages.is_dir():
+            names += sorted(
+                str(path.relative_to(base)) for path in packages.rglob("*") if path.suffix in (".yaml", ".yml")
+            )[:40]
+        files = {}
+        for name in names:
+            try:
+                files[name] = read_config_file(str(base), name).get("content") or ""
+            except (AdminToolError, OSError):
+                continue
+        return {name: text for name, text in files.items() if text}
+
+    def _used_by_casaui(self, entity_ids: list[str]) -> set[str]:
+        """The entity ids Casa UI's stores and its people's preferences name
+        (pages, cameras, rooms, modes), and the dashboards'; not the journals,
+        which name every entity that ever logged an error."""
+        storage = Path(self.hass.config.config_dir) / ".storage"
+        used: set[str] = set()
+        try:
+            paths = [*storage.glob("casaui*"), *storage.glob("frontend.user_data_*"), *storage.glob("lovelace*")]
+            texts = [
+                path.read_text(encoding="utf-8", errors="replace")
+                for path in paths
+                if path.is_file() and path.name not in UNRELATED_STORES
+            ]
+        except OSError:
+            return set(entity_ids)
+        for entity_id in entity_ids:
+            if any(entity_id in text for text in texts):
+                used.add(entity_id)
+        return used
+
+    async def _disable_candidates(self, tokens: list[str]) -> frozenset[str]:
+        """Entities an error names that nothing uses: those may be disabled."""
+        from homeassistant.components.automation import automations_with_entity  # noqa: PLC0415
+        from homeassistant.components.script import scripts_with_entity  # noqa: PLC0415
+
+        registry = er.async_get(self.hass)
+        named = [token for token in tokens if "." in token and registry.async_get(token) is not None]
+        if not named:
+            return frozenset()
+        used = await self.hass.async_add_executor_job(self._used_by_casaui, named)
+        free = set()
+        for entity_id in named:
+            entry = registry.async_get(entity_id)
+            if entry is None or entry.disabled_by is not None or entity_id in used:
+                continue
+            if entity_id.split(".", 1)[0] in ("automation", "script", "person", "zone", "ai_task"):
+                continue
+            if automations_with_entity(self.hass, entity_id) or scripts_with_entity(self.hass, entity_id):
+                continue
+            free.add(entity_id)
+        return frozenset(free)
+
+    def _entry_lines(self, issue: dict[str, Any], views: list[EntryView]) -> list[str]:
+        text = f"{issue.get('logger') or ''} {issue.get('subject') or ''} {issue.get('message') or ''} {issue.get('entry_id') or ''}".lower()
+        eligible = [view for view in views if view.domain not in NEVER_RELOAD and not view.disabled]
+        named = [
+            view
+            for view in eligible
+            if view.entry_id.lower() in text
+            or re.search(rf"(?<![a-z0-9_]){re.escape(view.domain.lower())}(?![a-z0-9_])", text)
+            or view.state != "loaded"
+        ]
+        return [f'{view.entry_id} {view.domain} "{view.title}" {view.state}' for view in (named or eligible)][:40]
+
+    async def _ask_ai(self, issue: dict[str, Any], views: list[EntryView], now: datetime) -> dict[str, Any] | None:
         entity_id = self._chosen_ai()
         if entity_id is None or not self.hass.services.has_service("ai_task", "generate_data"):
             return None
-        addons = await self._addons()
         language = self.hass.config.language
-        self.memory.ai_calls.append(_now().isoformat())
+        addons = await self._addons()
+        tokens = self._tokens(issue)
+        can_change = fixer.changes_today(self.memory.issues, now) < fixer.CHANGES_PER_DAY
+        files = await self.hass.async_add_executor_job(self._read_config_files) if can_change else {}
+        excerpts = fixer.snippets(files, tokens) if tokens else []
+        shown = {path: files[path] for path, _ in excerpts}
+        disable = await self._disable_candidates(tokens) if can_change else frozenset()
+        allowed = fixer.Allowed(
+            entries=frozenset(view.entry_id for view in views if view.domain not in NEVER_RELOAD and not view.disabled),
+            addons=frozenset(addons),
+            entities=disable,
+            files=shown,
+            can_change=can_change,
+        )
+        addon_lines = [f"{slug} ({state})" if state else slug for slug, state in addons.items()]
+        self.memory.ai_calls.append(now.isoformat())
         try:
             async with asyncio.timeout(AI_TIMEOUT):
                 answer = await self.hass.services.async_call(
@@ -354,55 +558,183 @@ class Supervisor:
                     {
                         "task_name": "Casa UI supervisor",
                         "entity_id": entity_id,
-                        "instructions": ai_instructions(language, worth, views, addons),
-                        "structure": ai_structure(),
+                        "instructions": fixer.instructions(
+                            language, issue, excerpts, self._entry_lines(issue, views), addon_lines, can_change
+                        ),
+                        "structure": fixer.structure(),
                     },
                     blocking=True,
                     return_response=True,
                 )
-        except Exception as err:  # noqa: BLE001 - a quota or a network error: the rules' push still goes
+        except Exception as err:  # noqa: BLE001 - a quota or a network error: try again later
             _LOGGER.info("The supervisor's AI (%s) did not answer: %s", entity_id, err)
             return None
-        parsed = parse_ai_answer((answer or {}).get("data"), views, addons)
-        if parsed is None:
+        choice = fixer.parse((answer or {}).get("data"), allowed)
+        if choice is None:
             return None
-        outcome = "reported"
-        if parsed.action != "none":
-            done = await self._ai_act(parsed.action, parsed.target)
-            outcome = "fixed" if done else "failed"
-        _LOGGER.info("The supervisor's AI chose %s %s: %s", parsed.action, parsed.target or "", parsed.summary)
-        names = {view.entry_id: view.title for view in views}
-        return journal_row(
-            row_id=_new_id(), at=_now(), kind="ai_fix", source="ai", outcome=outcome,
-            subject=names.get(parsed.target or "", parsed.target or entity_id),
-            title=say(language, "ai.title.acted" if parsed.action != "none" else "ai.title.advice"),
-            message=parsed.summary,
-            detail="\n".join(filter(None, [f"{parsed.action} {parsed.target or ''}".strip(), parsed.explanation])),
-            entry_id=parsed.target if parsed.action == "reload_entry" else None,
-        )
+        _LOGGER.info("The supervisor's AI chose %s %s for %s", choice.action, choice.target or choice.path or "", issue["key"])
+        return await self._carry_out(issue, choice, views, now)
 
-    async def _ai_act(self, action: str, target: str | None) -> bool:
-        """The one action the AI picked, from the allow-list only."""
-        try:
-            if action == "reload_entry" and target:
-                if len(self.memory.reloads.get(target, [])) >= RELOAD_LIMIT:
-                    return False
-                self.memory.reloads.setdefault(target, []).append(_now().isoformat())
-                await self._reload(target)
-                await asyncio.sleep(SETTLE_SECONDS)
-                return self._entry_back(target, "failed")
-            if action == "reload_automations":
-                await self.hass.services.async_call("automation", "reload", {}, blocking=True)
-                return True
-            if action == "reload_scripts":
-                await self.hass.services.async_call("script", "reload", {}, blocking=True)
-                return True
-            if action == "restart_addon" and target:
-                await _supervisor_client(self.hass).addons.restart_addon(target)
-                return True
-        except Exception as err:  # noqa: BLE001
-            _LOGGER.info("The supervisor's AI action %s %s failed: %s", action, target, err)
-        return False
+    async def _carry_out(
+        self, issue: dict[str, Any], choice: fixer.Choice, views: list[EntryView], now: datetime
+    ) -> dict[str, Any]:
+        language = self.hass.config.language
+        attempts = issue.setdefault("attempts", [])
+        target = choice.target or choice.path
+        detail_lines = [f"{choice.action} {target or ''}".strip()]
+        undo: dict[str, Any] | None = None
+        quiet = False
+        if choice.action in ("none", "mute"):
+            if choice.refused:
+                # The AI wanted something it may not do: noted, and asked again later.
+                attempts.append({"at": now.isoformat(), "action": "refused", "target": choice.refused, "result": "failed"})
+                detail_lines.append(f"(refused: {choice.refused})")
+                issue["status"] = "gave_up" if len(attempts) >= fixer.MAX_ATTEMPTS else "watching"
+                issue["acted_at"] = now.isoformat()
+            elif choice.action == "mute":
+                issue["status"] = "muted"
+                quiet = True
+            else:
+                issue["status"] = "advised"
+                issue["advised_at"] = now.isoformat()
+            outcome = "reported"
+        else:
+            error: str | None = None
+            try:
+                undo = await self._act(choice)
+            except Exception as err:  # noqa: BLE001 - reported in the journal
+                error = str(err) or type(err).__name__
+            attempts.append(
+                {"at": now.isoformat(), "action": choice.action, "target": target, "result": "failed" if error else "pending"}
+            )
+            issue["acted_at"] = now.isoformat()
+            if error:
+                detail_lines.append(f"({error})")
+                issue["status"] = "gave_up" if len(attempts) >= fixer.MAX_ATTEMPTS else "watching"
+                outcome = "failed"
+            else:
+                issue["status"] = "fixing"
+                outcome = "reported"
+            if choice.action == "edit_config" and choice.find is not None and choice.replace is not None:
+                detail_lines.append(fixer.diff_text(choice.find, choice.replace))
+        if choice.explanation:
+            detail_lines.append(choice.explanation)
+        names = {view.entry_id: view.title for view in views}
+        row = journal_row(
+            row_id=_new_id(), at=_now(), kind="ai_fix", source="ai", outcome=outcome,
+            subject=names.get(choice.target or "", str(issue.get("subject") or "")),
+            title=say(language, "ai.title.acted" if choice.action not in ("none", "mute") else "ai.title.advice"),
+            message=choice.summary, detail="\n".join(detail_lines),
+            entry_id=choice.target if choice.action == "reload_entry" else None, issue=issue["key"], undo=undo,
+        )
+        if quiet:
+            row["quiet"] = True
+        return row
+
+    async def _act(self, choice: fixer.Choice) -> dict[str, Any] | None:
+        """Applies the AI's choice; answers how to take it back, if it changed anything.
+        Raises when it could not be applied."""
+        action, target = choice.action, choice.target
+        if action == "reload_entry" and target:
+            if len(self.memory.reloads.get(target, [])) >= RELOAD_LIMIT:
+                raise RuntimeError("reloaded too often today")
+            self.memory.reloads.setdefault(target, []).append(_now().isoformat())
+            await self._reload(target)
+            await asyncio.sleep(SETTLE_SECONDS)
+            if not self._entry_back(target, "failed"):
+                raise RuntimeError("the entry did not come back")
+            return None
+        if action == "reload_yaml" and target:
+            await self._reload_yaml(target)
+            return None
+        if action == "restart_addon" and target:
+            client = _supervisor_client(self.hass)
+            try:
+                await client.addons.restart_addon(target)
+            except Exception:  # noqa: BLE001 - a stopped add-on is started instead
+                await client.addons.start_addon(target)
+            return None
+        if action == "disable_entity" and target:
+            er.async_get(self.hass).async_update_entity(target, disabled_by=er.RegistryEntryDisabler.USER)
+            await audit(self.hass, AUDIT_NAME, "entity_disable", {"entity_id": target})
+            return {"type": "entity", "entity_id": target}
+        if action == "edit_config" and choice.path and choice.find is not None and choice.replace is not None:
+            return await self._edit(choice.path, choice.find, choice.replace)
+        raise RuntimeError(f"cannot {action}")
+
+    async def _reload_yaml(self, domain: str) -> None:
+        if domain == "all":
+            await self.hass.services.async_call("homeassistant", "reload_all", {}, blocking=True)
+        elif domain == "homeassistant":
+            await self.hass.services.async_call("homeassistant", "reload_core_config", {}, blocking=True)
+        elif self.hass.services.has_service(domain, "reload"):
+            await self.hass.services.async_call(domain, "reload", {}, blocking=True)
+        else:
+            raise RuntimeError(f"{domain} has nothing to reload")
+
+    async def _edit(self, path: str, find: str, replace: str) -> dict[str, Any]:
+        """One exact replacement in a YAML file, under Home Assistant's
+        configuration check, with the old file kept for undo."""
+        config_dir = self.hass.config.config_dir
+        async with _WRITE_LOCK:
+            current = await self.hass.async_add_executor_job(read_config_file, config_dir, path)
+            content = fixer.apply_edit(current.get("content") or "", find, replace)
+            before = set(await check_configuration(self.hass))
+            stamp = _now().strftime("%Y%m%dT%H%M%S%fZ")
+            written = await self.hass.async_add_executor_job(backup_and_write, config_dir, path, content, stamp)
+            errors = [error for error in await check_configuration(self.hass) if error not in before]
+            if errors:
+                await self.hass.async_add_executor_job(restore, written)
+                await audit(self.hass, AUDIT_NAME, "file_write_reverted", {"path": path, "errors": errors})
+                raise RuntimeError("the configuration check failed, file put back: " + "; ".join(errors)[:300])
+            await self.hass.async_add_executor_job(prune_backups, config_dir)
+        await audit(self.hass, AUDIT_NAME, "file_write", {"path": path, "backup": written["backup_relative"]})
+        await self._reload_yaml(fixer.reload_for(path))
+        return {"type": "file", "path": path, "backup": written["backup"]}
+
+    async def async_undo(self, row_id: str) -> dict[str, Any]:
+        """Takes back the fix of one journal row; answers the new row."""
+        await self.async_load()
+        row = next((item for item in self.journal if item.get("id") == row_id), None)
+        undo = row.get("undo") if row else None
+        if not row or not isinstance(undo, dict) or row.get("undone"):
+            raise ValueError("Nothing to undo there.")
+        async with self._lock:
+            if undo.get("type") == "entity":
+                er.async_get(self.hass).async_update_entity(undo["entity_id"], disabled_by=None)
+                await audit(self.hass, AUDIT_NAME, "entity_enable", {"entity_id": undo["entity_id"]})
+            elif undo.get("type") == "file":
+                config_dir = self.hass.config.config_dir
+                backup = Path(str(undo.get("backup") or ""))
+                base = (Path(config_dir) / BACKUP_DIR).resolve()
+                if not backup.is_file() or base not in backup.resolve().parents:
+                    raise ValueError("The backup of that file is gone.")
+                async with _WRITE_LOCK:
+                    old = await self.hass.async_add_executor_job(backup.read_text, "utf-8")
+                    stamp = _now().strftime("%Y%m%dT%H%M%S%fZ")
+                    await self.hass.async_add_executor_job(backup_and_write, config_dir, undo["path"], old, stamp)
+                await audit(self.hass, AUDIT_NAME, "file_restore", {"path": undo["path"]})
+                await self._reload_yaml(fixer.reload_for(undo["path"]))
+            else:
+                raise ValueError("Nothing to undo there.")
+            row["undone"] = True
+            issue = self.memory.issues.get(str(row.get("issue") or ""))
+            if issue is not None:
+                for attempt in issue.get("attempts") or []:
+                    if attempt.get("result") in ("pending", "fixed"):
+                        attempt["result"] = "undone by the owner"
+                # Not tried again on its own today.
+                issue["status"] = "advised"
+                issue["advised_at"] = _now().isoformat()
+            language = self.hass.config.language
+            new = journal_row(
+                row_id=_new_id(), at=_now(), kind="undone", source="casaui", outcome="reported",
+                subject=str(row.get("subject") or ""), title=say(language, "ai.title.advice"),
+                message=say(language, "ai.undone", name=str(row.get("message") or row.get("subject") or "")[:200]),
+            )
+            self.journal = add_rows(self.journal, [new])
+            await self.async_save()
+        return new
 
     # ------------------------------------------------------------ the push
 
@@ -458,7 +790,7 @@ class Supervisor:
             "enabled": self.enabled,
             "last_run": self.last_run,
             "interval_minutes": int(INTERVAL.total_seconds() // 60),
-            "journal": self.journal,
+            "journal": [_public(row) for row in self.journal],
             "ignored": ignored,
             "ai": {
                 "enabled": self.ai_enabled,
@@ -469,6 +801,22 @@ class Supervisor:
                 "daily_limit": AI_DAILY_LIMIT,
             },
         }
+
+
+def _public(row: dict[str, Any]) -> dict[str, Any]:
+    """A journal row as the app gets it: whether it can be undone, not how."""
+    public = {key: value for key, value in row.items() if key not in ("undo", "quiet")}
+    if row.get("undo") and not row.get("undone"):
+        public["undoable"] = True
+    return public
+
+
+def _short_subject(issue: dict[str, Any]) -> str:
+    """What a push calls an issue: its entry's title, or its error's first line."""
+    if issue.get("kind") != "log":
+        return str(issue.get("subject") or "")[:120]
+    line = str(issue.get("message") or issue.get("subject") or "").split("\n", 1)[0].strip()
+    return line if len(line) <= 120 else f"{line[:119]}…"
 
 
 def supervisor_of(hass: HomeAssistant) -> Supervisor:
@@ -544,6 +892,24 @@ async def _ws_clear(hass: HomeAssistant, connection: websocket_api.ActiveConnect
     connection.send_result(msg["id"], supervisor.answer())
 
 
+@websocket_api.websocket_command({vol.Required("type"): UNDO_TYPE, vol.Required("row_id"): vol.Match(r"^[0-9a-f]{16}\Z")})
+@websocket_api.async_response
+async def _ws_undo(hass: HomeAssistant, connection: websocket_api.ActiveConnection, msg: dict[str, Any]) -> None:
+    if _refuse(connection, msg):
+        return
+    supervisor = supervisor_of(hass)
+    try:
+        await supervisor.async_undo(msg["row_id"])
+    except ValueError as err:
+        connection.send_error(msg["id"], "not_undoable", str(err))
+        return
+    except Exception as err:  # noqa: BLE001 - said to the person, not swallowed
+        _LOGGER.warning("The supervisor could not undo %s: %s", msg["row_id"], err)
+        connection.send_error(msg["id"], "undo_failed", str(err))
+        return
+    connection.send_result(msg["id"], supervisor.answer())
+
+
 def async_register_supervisor(hass: HomeAssistant) -> None:
     """The store, the commands and the report action, once per start."""
     supervisor = Supervisor(hass)
@@ -560,7 +926,7 @@ def async_register_supervisor(hass: HomeAssistant) -> None:
     hass.services.async_register(
         DOMAIN, SERVICE_REPORT, report, schema=REPORT_SCHEMA, supports_response=SupportsResponse.OPTIONAL
     )
-    for handler in (_ws_get, _ws_set, _ws_run, _ws_clear):
+    for handler in (_ws_get, _ws_set, _ws_run, _ws_clear, _ws_undo):
         websocket_api.async_register_command(hass, handler)
 
 
