@@ -374,10 +374,11 @@ def instructions(
         f"- {attempt.get('action')} {attempt.get('target') or ''}".rstrip() + f": {attempt.get('result') or 'pending'}"
         for attempt in issue.get("attempts") or []
     ]
+    unreachable = bool(issue.get("blip"))
     actions = [
         "none: nothing here can fix it (a device without power or Wi-Fi, a cloud down); explain what a person should do",
         "mute: the message is harmless and needs nothing; it will no longer be reported",
-        "reload_entry: target = an entry_id below",
+        *([] if unreachable else ["reload_entry: target = an entry_id below"]),
         "reload_yaml: target = " + " | ".join(RELOAD_DOMAINS),
         "restart_addon: target = an add-on slug below",
     ]
@@ -411,6 +412,11 @@ def instructions(
     )
     if issue.get("detail"):
         text += f"Detail:\n{str(issue['detail'])[:1500]}\n"
+    if unreachable:
+        text += (
+            "A device or a service does not answer on the network. Reloading its integration cannot bring it "
+            "back and can lose its entities, so it is not offered; say what a person should check.\n"
+        )
     if issue.get("count"):
         text += f"It happened {issue['count']} times since Home Assistant started.\n"
     if tried:

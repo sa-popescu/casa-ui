@@ -433,3 +433,33 @@ async def test_a_question_needs_the_ai(hass: HomeAssistant, casaui_entry: MockCo
     await client.send_json_auto_id({"type": "casaui/ha/supervisor_ask", "message": "   "})
     reply = await client.receive_json()
     assert not reply["success"] and reply["error"]["code"] == "invalid_format"
+
+
+async def test_an_integration_whose_device_is_out_of_reach_is_never_reloaded_by_the_ai(
+    hass: HomeAssistant, casaui_entry: MockConfigEntry
+) -> None:
+    gree = MockConfigEntry(domain="gree_custom", title="Local-only Devices", state=ConfigEntryState.LOADED)
+    gree.add_to_hass(hass)
+    tapo = MockConfigEntry(domain="tapo", title="Tapo", state=ConfigEntryState.LOADED)
+    tapo.add_to_hass(hass)
+    asked = _ai(hass, [{"summary": "Reîncarc Tapo.", "action": "reload_entry", "target": tapo.entry_id}])
+    unreachable = {**GREE_ERROR, "message": "Error setting up device f4911e3f3505: Failed to communicate with device '192.168.0.56:7000' after 3 attempts"}
+    reloaded: list[str] = []
+
+    async def reload(entry_id: str) -> bool:
+        reloaded.append(entry_id)
+        return True
+
+    supervisor = supervisor_of(hass)
+    with (
+        patch.object(supervisor_module, "_log_rows", return_value=[unreachable]),
+        patch.object(hass.config_entries, "async_reload", reload),
+    ):
+        await supervisor.async_ask("Rezolvă erorile din jurnal", "fix")
+        await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert len(asked) == 1 and "reload_entry" not in asked[0]["instructions"]
+    assert gree.entry_id not in asked[0]["instructions"]
+    assert reloaded == []
+    fix = supervisor.journal[0]
+    assert fix["kind"] == "ai_fix" and "refused" in fix["detail"]

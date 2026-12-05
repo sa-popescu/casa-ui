@@ -281,3 +281,17 @@ def test_the_owner_s_words_reach_the_ai_working_on_one_problem() -> None:
     prompt = instructions("ro", issue, [], [], [], True, request="Nu mai opri camera de la TV")
     assert "The owner asked you just now" in prompt and "Nu mai opri camera de la TV" in prompt
     assert "The owner asked" not in instructions("ro", issue, [], [], [], True)
+
+
+def test_a_device_out_of_reach_is_not_offered_a_reload() -> None:
+    issues: dict = {}
+    observe(issues, [log("log:g", 4, "Error setting up device f4911e3f3505: Failed to communicate with device '192.168.0.56:7000'")], NOW)
+    issue = issues["log:g"]
+    assert issue["blip"] is True
+
+    prompt = instructions("ro", issue, [], ['e1 tapo "Tapo" loaded'], [], True)
+    assert "reload_entry" not in prompt and "does not answer on the network" in prompt
+    assert "reload_entry" in instructions("ro", {**issue, "blip": False}, [], [], [], True)
+    # And refused if it is chosen anyway (supervisor.py offers no entries then).
+    refused = parse({"summary": "x", "action": "reload_entry", "target": "e1"}, allowed(entries=frozenset()))
+    assert refused is not None and refused.action == "none" and refused.refused

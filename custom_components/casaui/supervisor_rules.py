@@ -62,7 +62,12 @@ OFF_IS_NORMAL = frozenset(
 )
 # Never touched by the supervisor: Casa UI itself (a reload would stop the
 # supervisor mid-run) and what Home Assistant needs to run at all.
-NEVER_RELOAD = frozenset({"casaui", "hassio", "backup", "cloud", "homeassistant", "mcp_server"})
+CORE_DOMAINS = frozenset({"casaui", "hassio", "backup", "cloud", "homeassistant", "mcp_server"})
+# Integrations a reload harms. gree_custom deletes every entity of a device
+# it cannot reach when it is reloaded, and never binds to it again (the A/C's
+# Wi-Fi was down on Dec 5, 2026 and two reloads emptied it).
+RELOAD_HARMS = frozenset({"gree_custom"})
+NEVER_RELOAD = CORE_DOMAINS | RELOAD_HARMS
 # Helpers built from other entities: all unavailable means their sources are,
 # and reloading the helper never helps (a light group kept being reloaded).
 DERIVED = frozenset(

@@ -72,6 +72,7 @@ from .ha_admin import _log_rows, _repair_rows
 from .ha_addons import _client as _supervisor_client
 from .supervisor_rules import (
     AI_CALLS_KEPT,
+    CORE_DOMAINS,
     INTERVAL,
     OUTCOMES,
     RELOAD_LIMIT,
@@ -580,7 +581,10 @@ class Supervisor:
         shown = {path: files[path] for path, _ in excerpts}
         disable = await self._disable_candidates(tokens) if can_change else frozenset()
         allowed = fixer.Allowed(
-            entries=frozenset(view.entry_id for view in views if view.domain not in NEVER_RELOAD and not view.disabled),
+            # A device out of reach is not brought back by a reload, which can lose its entities.
+            entries=frozenset()
+            if issue.get("blip")
+            else frozenset(view.entry_id for view in views if view.domain not in NEVER_RELOAD and not view.disabled),
             addons=frozenset(addons),
             entities=disable,
             files=shown,
@@ -793,7 +797,7 @@ class Supervisor:
         seen = {item.key for item in observations}
         for view in views:
             key = f"entry:{view.entry_id}"
-            if view.disabled or view.domain in NEVER_RELOAD or key in seen:
+            if view.disabled or view.domain in CORE_DOMAINS or key in seen:
                 continue
             failed = view.state in FAILED_STATES
             if failed or (view.state == "loaded" and is_dark(view, now)):

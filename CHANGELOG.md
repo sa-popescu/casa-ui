@@ -16,6 +16,14 @@
 - Questions have their own allowance (30 more AI calls a day, no ten-minute
   wait); the AI never works on warnings by itself, only when asked.
 
+### Fixed
+
+- The supervisor no longer reloads an integration because its device is out
+  of reach: the AI is not offered a reload for a device that does not answer
+  on the network (it says what to check instead), and the Gree A/C
+  integration (gree_custom) is never reloaded, since a reload while the A/C
+  is offline deletes its entities and it never binds again.
+
 ## 1.33.2 - 2026-12-05
 
 ### Fixed

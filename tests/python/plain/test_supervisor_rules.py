@@ -210,3 +210,9 @@ def test_the_owner_s_questions_have_their_own_allowance_and_a_short_conversation
     assert say("ro", "ask.fixing", name="Gree").startswith("Gree: am intervenit deja")
     for language in ("ro", "en", "it", "fr"):
         assert say(language, "ask.more", count=2) and say(language, "ask.no_answer", name="x")
+
+
+def test_gree_is_never_reloaded_a_reload_empties_it_while_the_ac_is_out_of_reach() -> None:
+    gone = (("unavailable", LONG_AGO),)
+    entries = [entry("ac", "gree_custom", entities=gone), entry("ac2", "gree_custom", state="setup_retry")]
+    assert plan_entries(entries, Memory(), NOW, {"ac2": LONG_AGO}) == []
