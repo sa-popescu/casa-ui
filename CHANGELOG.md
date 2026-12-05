@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.33.2 - 2026-12-05
+
+### Fixed
+
+- "Devices without a room" no longer asks for a room for things you carry:
+  phones and tablets running the Home Assistant app, GPS trackers (iCloud,
+  Life360, OwnTracks…), Casa UI browser devices and Music Assistant's web and
+  app players. They are counted with the left-out devices instead.
+
 ## 1.33.1 - 2026-12-05
 
 ### Fixed

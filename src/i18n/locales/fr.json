@@ -4828,7 +4828,7 @@
   "settings.deviceAreas.error.failed": "Home Assistant n’a pas accepté la modification. Rien n’a été modifié.",
   "settings.deviceAreas.error.offline": "Home Assistant n’est pas connecté. Rien n’a été modifié.",
   "settings.deviceAreas.error.unauthorized": "Home Assistant a refusé la modification : le compte n’est pas administrateur. Rien n’a été modifié.",
-  "settings.deviceAreas.excluded": "{count} des {total} appareils sans pièce ont été écartés : intégrations, services et plugins.",
+  "settings.deviceAreas.excluded": "{count} des {total} appareils sans pièce ont été écartés : intégrations, services, plugins et appareils mobiles (téléphones, tablettes, navigateurs).",
   "settings.deviceAreas.intro": "Uniquement les appareils qui se trouvent vraiment dans une pièce. Les intégrations, les modules complémentaires et les plugins d’interface n’en ont pas.",
   "settings.deviceAreas.listAria": "Appareils à placer",
   "settings.deviceAreas.noRooms": "Aucune pièce définie. Créez-en une avant d’attribuer des appareils.",

@@ -4828,7 +4828,7 @@
   "settings.deviceAreas.error.failed": "Home Assistant nu a acceptat modificarea. Nu s-a schimbat nimic.",
   "settings.deviceAreas.error.offline": "Home Assistant nu este conectat. Nu s-a schimbat nimic.",
   "settings.deviceAreas.error.unauthorized": "Home Assistant a refuzat modificarea: contul nu este de administrator. Nu s-a schimbat nimic.",
-  "settings.deviceAreas.excluded": "Au fost lăsate deoparte {count} din cele {total, plural, one {# dispozitiv} few {# dispozitive} other {# de dispozitive}} fără cameră: integrări, servicii și pluginuri.",
+  "settings.deviceAreas.excluded": "Au fost lăsate deoparte {count} din cele {total, plural, one {# dispozitiv} few {# dispozitive} other {# de dispozitive}} fără cameră: integrări, servicii, pluginuri și dispozitive mobile (telefoane, tablete, browsere).",
   "settings.deviceAreas.intro": "Doar dispozitivele care stau efectiv într-o cameră. Integrările, suplimentele și pluginurile de interfață nu au unde să stea.",
   "settings.deviceAreas.listAria": "Dispozitive de repartizat",
   "settings.deviceAreas.noRooms": "Nicio cameră definită. Creează una înainte de a repartiza dispozitivele.",

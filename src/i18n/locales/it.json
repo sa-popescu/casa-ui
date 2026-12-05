@@ -4828,7 +4828,7 @@
   "settings.deviceAreas.error.failed": "Home Assistant non ha accettato la modifica. Nulla è stato cambiato.",
   "settings.deviceAreas.error.offline": "Home Assistant non è collegato. Nulla è stato cambiato.",
   "settings.deviceAreas.error.unauthorized": "Home Assistant ha rifiutato la modifica: l’account non è amministratore. Nulla è stato cambiato.",
-  "settings.deviceAreas.excluded": "Esclusi {count} dei {total} dispositivi senza stanza: sono integrazioni, servizi e plugin.",
+  "settings.deviceAreas.excluded": "Esclusi {count} dei {total} dispositivi senza stanza: sono integrazioni, servizi, plugin e dispositivi mobili (telefoni, tablet, browser).",
   "settings.deviceAreas.intro": "Solo i dispositivi che stanno davvero in una stanza. Integrazioni, add-on e plugin dell’interfaccia non ne hanno una.",
   "settings.deviceAreas.listAria": "Dispositivi da collocare",
   "settings.deviceAreas.noRooms": "Nessuna stanza definita. Creane una prima di assegnare i dispositivi.",

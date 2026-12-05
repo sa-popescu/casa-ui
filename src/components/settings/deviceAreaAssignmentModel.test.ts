@@ -128,6 +128,48 @@ describe('classifyDeviceForAreaAssignment', () => {
     expect(classifyDeviceForAreaAssignment(device, entities)).toBe('service_device');
   });
 
+  it('excludes a phone running the Home Assistant app', () => {
+    const device: HaDeviceRegistryEntry = { id: 'phone', name: 'iPhone', model: 'iPhone16,2' };
+    const entities: HaEntityRegistryEntry[] = [
+      { entityId: 'device_tracker.iphone', deviceId: device.id, platform: 'mobile_app' },
+      { entityId: 'sensor.iphone_battery_level', deviceId: device.id, platform: 'mobile_app' },
+    ];
+    expect(classifyDeviceForAreaAssignment(device, entities)).toBe('portable_device');
+  });
+
+  it('excludes a GPS tracker but keeps a router-tracked TV', () => {
+    const tracker: HaDeviceRegistryEntry = { id: 'icloud-watch', name: 'Apple Watch' };
+    expect(
+      classifyDeviceForAreaAssignment(tracker, [
+        { entityId: 'device_tracker.apple_watch', deviceId: tracker.id, platform: 'icloud' },
+      ]),
+    ).toBe('portable_device');
+    const tv: HaDeviceRegistryEntry = { id: 'tv', name: 'TV' };
+    expect(
+      classifyDeviceForAreaAssignment(tv, [
+        { entityId: 'device_tracker.tv', deviceId: tv.id, platform: 'unifi' },
+        { entityId: 'media_player.tv', deviceId: tv.id, platform: 'webostv' },
+      ]),
+    ).toBeNull();
+  });
+
+  it('excludes Casa UI browsers and Sendspin web players', () => {
+    const browser: HaDeviceRegistryEntry = {
+      id: 'browser', name: 'Casa UI Browser iPhone', manufacturer: 'Casa UI', model: 'Browser',
+    };
+    expect(
+      classifyDeviceForAreaAssignment(browser, [
+        { entityId: 'media_player.casa_ui_browser_iphone', deviceId: browser.id, platform: 'casaui' },
+      ]),
+    ).toBe('portable_device');
+    const web: HaDeviceRegistryEntry = { id: 'web', name: 'Web (Edge on Windows)', manufacturer: 'Sendspin' };
+    expect(
+      classifyDeviceForAreaAssignment(web, [
+        { entityId: 'media_player.web_edge', deviceId: web.id, platform: 'music_assistant' },
+      ]),
+    ).toBe('portable_device');
+  });
+
   it('excludes a device whose only entities are updates', () => {
     const device: HaDeviceRegistryEntry = { id: 'rpi5', name: 'Raspberry Pi 5' };
     const entities: HaEntityRegistryEntry[] = [
@@ -286,6 +328,7 @@ describe('buildDeviceAreaCandidates on a whole registry', () => {
       device_disabled: 3,
       no_entities: 1,
       service_device: SERVICE_COUNT,
+      portable_device: 0,
       update_only: 2,
       no_placeable_entity: 2,
     });
