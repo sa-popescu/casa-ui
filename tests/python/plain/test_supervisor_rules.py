@@ -164,13 +164,47 @@ def test_the_ai_is_asked_only_about_what_was_not_fixed_and_within_its_daily_limi
 
     rows = [
         journal_row(row_id="1", at=NOW, kind="reloaded", outcome="fixed", subject="Tapo"),
-        journal_row(row_id="2", at=NOW, kind="log_error", outcome="reported", subject="zha", message="Timeout"),
+        journal_row(row_id="2", at=NOW, kind="log_error", outcome="reported", subject="zha", message="Invalid config"),
     ]
     assert [row["id"] for row in ai_worth_asking(rows)] == ["2"]
     assert ai_allowed(Memory(), NOW)
     assert not ai_allowed(Memory(ai_calls=[NOW.isoformat()] * AI_DAILY_LIMIT), NOW)
     text = ai_instructions("ro", ai_worth_asking(rows), [entry("e1", "tapo"), entry("me", "casaui")], [])
     assert "Romanian" in text and "e1 tapo" in text and "me casaui" not in text
+
+
+def test_the_ai_is_not_asked_twice_within_half_an_hour() -> None:
+    from casaui_plain.supervisor_rules import AI_MIN_GAP, ai_allowed
+
+    assert not ai_allowed(Memory(ai_calls=[(NOW - AI_MIN_GAP + timedelta(minutes=1)).isoformat()]), NOW)
+    assert ai_allowed(Memory(ai_calls=[(NOW - AI_MIN_GAP).isoformat()]), NOW)
+
+
+def test_network_blips_in_the_log_are_not_worth_asking_the_ai() -> None:
+    from casaui_plain.supervisor_rules import ai_worth_asking
+
+    rows = [
+        journal_row(row_id="1", at=NOW, kind="log_error", outcome="reported", subject="homeassistant.components.spotify.coordinator",
+                    message="Error requesting spotify data: Cannot connect to host api.spotify.com:443 ssl:default [Network unreachable]"),
+        journal_row(row_id="2", at=NOW, kind="log_error", outcome="reported", subject="custom_components.tapo_control",
+                    message="HTTPSConnectionPool(host='192.168.0.230', port=443): Max retries exceeded with url: /"),
+        journal_row(row_id="3", at=NOW, kind="gave_up", outcome="failed", subject="Lights", detail="dark", entry_id="e1"),
+        journal_row(row_id="4", at=NOW, kind="log_error", outcome="reported", subject="homeassistant.helpers.template",
+                    message="Error parsing value: 'value_json' is undefined"),
+    ]
+    assert [row["id"] for row in ai_worth_asking(rows)] == ["3", "4"]
+
+
+def test_the_ai_sees_only_the_entries_the_problems_are_about() -> None:
+    from casaui_plain.supervisor_rules import ai_instructions
+
+    rows = [
+        journal_row(row_id="1", at=NOW, kind="log_error", outcome="reported",
+                    subject="homeassistant.components.tplink.coordinator", message="get_device_info not found"),
+    ]
+    entries = [entry("p1", "tplink"), entry("g1", "gree_custom"), entry("t1", "tuya_local", state="setup_retry")]
+    text = ai_instructions("ro", rows, entries, [])
+    assert "p1 tplink" in text and "t1 tuya_local" in text and "g1 gree_custom" not in text
 
 
 def test_the_ai_summary_leads_the_push_with_its_own_title() -> None:

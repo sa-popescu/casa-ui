@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.32.1 - 2026-12-05
+
+### Changed
+
+- The supervisor asks its AI (Google Gemini) much less, so a paid Gemini key
+  costs close to nothing: at most 8 questions a day (was 20), never two
+  within half an hour, and not at all about log errors that only say a
+  device or a cloud was out of reach for a moment (network unreachable, DNS
+  timeouts, connection refused). Those are still in the journal and the
+  push. Each question now lists only the integrations the problem is about
+  (at most 40), not the whole house, so it is several times shorter.
+
 ## 1.32.0 - 2026-12-04
 
 ### Added
